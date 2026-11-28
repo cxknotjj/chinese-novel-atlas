@@ -70,15 +70,23 @@
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
-      // 区域名固定在区域底边中点附近：先试底边内侧，再退到底边外侧；
-      // label_at 只在明确落在区域底边以下时作为手动锚点。
+      // label_at 是固定的地图锚点：一旦提供就只画这一处，不再按视口/底边自动挪位。
+      const at = r.label_at ? atlasWorldScreen(r.label_at) : null;
+      if (at) {
+        if (fitsStage(at.x, at.y)) {
+          candidates.push({
+            kind: 'region', text, x: at.x, y: at.y,
+            w: tw, h, priority: 0, font, seq: 0, regionGroup: r.id, fixed: true
+          });
+        }
+        return;
+      }
+      // 没有 label_at 时才回退到区域底边中点。
       const padX = (minX + maxX) / 2;
       const insideY = Math.min(Math.max(maxY - h / 2 - gap, minY + h / 2), rect.height - safePad - h / 2);
       const outsideY = maxY + h / 2 + gap;
       const variants = [];
-      const at = r.label_at ? atlasWorldScreen(r.label_at) : null;
-      if (at && at.y > maxY + gap) variants.push({ x: at.x, y: at.y, seq: 0 });
-      else variants.push({ x: padX, y: insideY, seq: 0 });
+      variants.push({ x: padX, y: insideY, seq: 0 });
       variants.push({ x: padX, y: outsideY, seq: 1 });
       if (Math.abs(outsideY - insideY) > h * 0.35) {
         variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
@@ -135,8 +143,14 @@
     candidates.sort((a, b) => a.priority - b.priority || (a.seq || 0) - (b.seq || 0) || (a.y - b.y));
     const kept = [], dropped = [], keptRegionGroups = new Set();
     candidates.forEach(c => {
-      if (c.regionGroup && keptRegionGroups.has(c.regionGroup)) { dropped.push(c); return; }
       const box = { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h };
+      // 固定锚点的区域名不参与避让，始终画在 label_at 指定的位置。
+      if (c.fixed) {
+        kept.push(Object.assign({}, c, { box }));
+        if (c.regionGroup) keptRegionGroups.add(c.regionGroup);
+        return;
+      }
+      if (c.regionGroup && keptRegionGroups.has(c.regionGroup)) { dropped.push(c); return; }
       const hitLabel = kept.some(k => boxHit(box, k.box));
       const hitMarker = obstacles.some(o => o.id !== c.id && boxHit(box, o.box));
       const hitUI = uiBoxes.some(u => boxHit(box, u));
