@@ -348,14 +348,23 @@
     ctx.restore();
   }
 
+  // 嵌套区域配色：按嵌套深度取不同色相，父级赭、子级苔绿、再深一级紫檀。
+  // 不能只看 level：数据里 越国 与 岚州/溪州/蔺州 同为 L2，会全部撞成同一个棕色边界。
+  const ATLAS_DEPTH_TINTS = ['#A66A45', '#5F7A63', '#6E5A78'];
+  function atlasRegionTint(reg) {
+    if (reg.shape === 'sea') return ATLAS_THEME.water;
+    if (reg.shape === 'void') return '#8A7185';
+    const depth = reg.layer ? atlas2dAncestorChain(reg.layer).length : 2;
+    return ATLAS_DEPTH_TINTS[Math.min(ATLAS_DEPTH_TINTS.length - 1, Math.max(0, depth - 2))];
+  }
+
   // L2 区域：在父级 L1 面内铺一层低透明度水洗，用湿边代替硬边界，表达被包裹
   function drawAtlasSubRegion(ctx, reg, rect) {
     if (!reg || !reg.polygon || reg.polygon.length < 3) return;
     const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
     const b = atlasBBox(pts);
-    const tint = reg.shape === 'sea' ? ATLAS_THEME.water
-      : reg.shape === 'void' ? '#8A7185' : ATLAS_THEME.accent;
+    const tint = atlasRegionTint(reg);
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     // 面积越大越淡，小州小国反而要更实一点，否则层级面只看得见最大的那个
     const span = Math.max(60, Math.max(b.w, b.h));
