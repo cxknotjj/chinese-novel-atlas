@@ -3,6 +3,7 @@
 这不是一张“成图”，而是一套能跨多本小说拼装的地图积木：
 
 - **21 件手绘底件（webp）**：地形、水、建筑、植被。负责笔触、纸纹和体积感。
+- **L1–L4 新素材**：4 件区域底形、3 件 L3 stamp、2 件 L4 stamp，以及 5 件结构 / 图例 SVG。
 - **9 件代码 / SVG**：路线、标记、罗盘、题签框、印章框。负责会随小说变化的文字、坐标、颜色和尺寸。
 - **packs/**：5 套配色 token，换纸色、墨色、强调色，不重画构图。
 - **worlds/**：每本小说只写地名、势力、坐标、题签文字。
@@ -79,6 +80,12 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 | 标记 | `type: city / sect / secret / danger` → SVG | 位置、大小、数量随小说变化 |
 | 罗盘 / 题签 / 印章 | SVG 框 + 代码文字 | 书名、图名、印文必须可改 |
 | 海 | `water_bodies` 多边形 + 代码水色/波纹 | 海岸线是数据，不是固定 stamp；`water_sea_01.webp` 可选叠加纹理 |
+
+### L1–L4 新素材的运行时用法
+
+- `resource/l1/*.webp` 是区域底形：`regions[]` 按 `shape` 自动选 land / sea / void，也可用 `regions[].base` 显式指定；绘制时裁剪到区域 `polygon`。
+- `resource/l3/*.webp`（集市、岩岛、礁岛）与 `resource/l4/*.webp`（殿宇、家族院落）通过 `map_layout.atlas.stamps[].asset` 引用，用 `attach` 贴到节点或用 `x/y` 摆放。
+- `l2/boundary.svg`、`l3/icons.svg`、`shared/level-legend.svg` 是结构样例与图例，不直接参与网页渲染。
 
 旧版路线/标记/UI 的 PNG 源图已移出运行时，仅作为本地 `_source/` 备份；默认路线、标记、UI 全部由 SVG / 代码生成。
 

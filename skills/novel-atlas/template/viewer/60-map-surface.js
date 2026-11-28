@@ -88,13 +88,30 @@
     { id: 'veg_pine_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_pine_01.webp' },
     { id: 'veg_bamboo_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_bamboo_01.webp' },
     { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:resource/vegetation/veg_reeds_01.webp' },
-    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' }
+    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' },
+    { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/market.webp' },
+    { id: 'geo_l3_island_rock_01', type: 'terrain', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_rock.webp' },
+    { id: 'geo_l3_island_reef_01', type: 'terrain', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_reef.webp' },
+    { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/grand_hall.webp' },
+    { id: 'geo_l4_family_compound_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/family_compound.webp' }
   ];
   const ATLAS_STAMP_BY_ID = {};
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
   const ATLAS_SUPPORT = {
     paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
     sea: '__ASSET__:resource/water/water_sea_01.webp'
+  };
+  // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
+  const ATLAS_BASES = {
+    land: { id: 'geo_l1_continent_ink_01', src: '__ASSET__:resource/l1/continent_ink.webp' },
+    sea: { id: 'geo_l1_ocean_field_01', src: '__ASSET__:resource/l1/ocean_field.webp' },
+    void: { id: 'geo_l1_realm_void_01', src: '__ASSET__:resource/l1/realm_void.webp' }
+  };
+  const ATLAS_BASE_BY_ID = {
+    geo_l1_continent_ink_01: ATLAS_BASES.land,
+    geo_l1_continent_arid_01: { id: 'geo_l1_continent_arid_01', src: '__ASSET__:resource/l1/continent_arid.webp' },
+    geo_l1_ocean_field_01: ATLAS_BASES.sea,
+    geo_l1_realm_void_01: ATLAS_BASES.void
   };
 
   function atlasRgba(hex, alpha) {
@@ -234,6 +251,26 @@
       ctx.strokeRect(16.5, 16.5, rect.width - 33, rect.height - 33);
       ctx.restore();
     }
+  }
+
+  function drawAtlasRegionBase(ctx, reg, rect) {
+    if (!reg || !reg.polygon) return;
+    const spec = (reg.base && ATLAS_BASE_BY_ID[reg.base]) || ATLAS_BASES[reg.shape];
+    if (!spec) return;
+    const img = mapAsset(spec.src);
+    if (!img.complete || !img.naturalWidth) {
+      img.onload = () => { if (curView === 'map') drawMap(); };
+      return;
+    }
+    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    if (pts.length < 3) return;
+    const box = atlasBBox(pts);
+    ctx.save();
+    atlasPath(ctx, pts);
+    ctx.clip();
+    ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.42 : 0.5);
+    drawBoxCover(ctx, img, box);
+    ctx.restore();
   }
 
   function drawAtlasLand(ctx, reg, rect) {

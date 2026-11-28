@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "style": "浅绛淡彩水墨 · 21 底件 webp + 9 SVG",
   "description": "跨小说的通用底件层：21 件手绘底件负责笔触与纸纹，9 件代码/SVG 负责路线、标记、罗盘、题签、印章；小说专名、势力、坐标放在 worlds/*/world.json。",
-  "asset_count": 30,
+  "asset_count": 39,
   "canvas": [
     640,
     640
@@ -522,6 +522,177 @@
       "media": "png"
     },
     {
+      "id": "geo_l1_continent_ink_01",
+      "name": "大陆底形",
+      "file": "resource/l1/continent_ink.webp",
+      "type": "base",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        1500,
+        1000
+      ],
+      "media": "png",
+      "tags": [
+        "base",
+        "continent"
+      ]
+    },
+    {
+      "id": "geo_l1_continent_arid_01",
+      "name": "荒原底形",
+      "file": "resource/l1/continent_arid.webp",
+      "type": "base",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        1500,
+        1000
+      ],
+      "media": "png",
+      "tags": [
+        "base",
+        "continent"
+      ]
+    },
+    {
+      "id": "geo_l1_ocean_field_01",
+      "name": "海面底形",
+      "file": "resource/l1/ocean_field.webp",
+      "type": "base",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        1500,
+        1000
+      ],
+      "media": "png",
+      "tags": [
+        "base",
+        "ocean"
+      ]
+    },
+    {
+      "id": "geo_l1_realm_void_01",
+      "name": "异界底形",
+      "file": "resource/l1/realm_void.webp",
+      "type": "base",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        1500,
+        1000
+      ],
+      "media": "png",
+      "tags": [
+        "base",
+        "realm"
+      ]
+    },
+    {
+      "id": "geo_l3_market_01",
+      "name": "集市",
+      "file": "resource/l3/market.webp",
+      "type": "stamp",
+      "pivot": [
+        0.5,
+        0.875
+      ],
+      "size": [
+        768,
+        768
+      ],
+      "media": "png",
+      "tags": [
+        "stamp",
+        "settlement"
+      ]
+    },
+    {
+      "id": "geo_l3_island_rock_01",
+      "name": "岩岛",
+      "file": "resource/l3/island_rock.webp",
+      "type": "stamp",
+      "pivot": [
+        0.5,
+        0.78
+      ],
+      "size": [
+        768,
+        768
+      ],
+      "media": "png",
+      "tags": [
+        "stamp",
+        "island"
+      ]
+    },
+    {
+      "id": "geo_l3_island_reef_01",
+      "name": "礁岛",
+      "file": "resource/l3/island_reef.webp",
+      "type": "stamp",
+      "pivot": [
+        0.5,
+        0.78
+      ],
+      "size": [
+        768,
+        768
+      ],
+      "media": "png",
+      "tags": [
+        "stamp",
+        "island"
+      ]
+    },
+    {
+      "id": "geo_l4_grand_hall_01",
+      "name": "大型殿宇",
+      "file": "resource/l4/grand_hall.webp",
+      "type": "stamp",
+      "pivot": [
+        0.5,
+        0.875
+      ],
+      "size": [
+        768,
+        768
+      ],
+      "media": "png",
+      "tags": [
+        "stamp",
+        "architecture"
+      ]
+    },
+    {
+      "id": "geo_l4_family_compound_01",
+      "name": "家族院落",
+      "file": "resource/l4/family_compound.webp",
+      "type": "stamp",
+      "pivot": [
+        0.5,
+        0.875
+      ],
+      "size": [
+        768,
+        768
+      ],
+      "media": "png",
+      "tags": [
+        "stamp",
+        "architecture"
+      ]
+    },
+    {
       "id": "route_land_01",
       "name": "陆路",
       "file": "resource/vector/routes/route_land.svg",
@@ -852,7 +1023,7 @@
     "worlds/test-novel/world.json"
   ],
   "renderer": "render_map.py",
-  "raster_count": 21,
+  "raster_count": 30,
   "vector_count": 9,
   "vector_system": {
     "library": "vector_lib.py",

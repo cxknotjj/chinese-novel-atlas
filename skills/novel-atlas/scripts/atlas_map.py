@@ -105,6 +105,7 @@ def audit_data(data: dict, root: Path) -> dict:
 
     region_ids: set[str] = set()
     region_layers: set[str] = set()
+    png_ids, support_ids = atlas_asset_ids(root)
     for i, r in enumerate(regions):
         where = f"regions[{i}]"
         if not isinstance(r, dict):
@@ -121,6 +122,10 @@ def audit_data(data: dict, root: Path) -> dict:
             errors.append(f"{where}.name 不能为空")
         if r.get("shape") not in REGION_SHAPES:
             errors.append(f"{where}.shape 必须是 land/sea/void")
+        if r.get("base") and r["base"] not in png_ids:
+            errors.append(f"{where}.base 不在可用底件：{r['base']}")
+        if "baseOpacity" in r and (not is_num(r["baseOpacity"]) or not 0 <= r["baseOpacity"] <= 1):
+            errors.append(f"{where}.baseOpacity 必须在 0–1")
         poly = r.get("polygon")
         if not isinstance(poly, list) or len(poly) < 3 or not all(
             isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1]) for p in poly
@@ -226,7 +231,6 @@ def audit_data(data: dict, root: Path) -> dict:
                 if not isinstance(spec, dict):
                     errors.append(f"atlas.titleByLayer[{layer}] 必须是对象")
 
-        png_ids, support_ids = atlas_asset_ids(root)
         stamps = atlas.get("stamps", [])
         if stamps is not None and not isinstance(stamps, list):
             errors.append("atlas.stamps 必须是数组")

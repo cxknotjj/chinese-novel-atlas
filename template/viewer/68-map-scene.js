@@ -19,10 +19,10 @@
     ctx.rect(framePad, framePad, rect.width - framePad * 2, rect.height - framePad * 2);
     ctx.clip();
 
-    // 2) 区域：陆地只留极淡水色，海/秘境是可见主体
-    regions.filter(r => r.shape === 'land').forEach(r => drawAtlasLand(ctx, r, rect));
-    regions.filter(r => r.shape === 'void').forEach(r => drawAtlasVoid(ctx, r, rect));
-    regions.filter(r => r.shape === 'sea').forEach(r => drawAtlasSea(ctx, r, rect));
+    // 2) 区域：L1 底形自动铺底，再叠陆地淡水色 / 海面水彩 / 秘境留白
+    regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
+    regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
+    regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);

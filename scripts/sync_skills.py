@@ -55,7 +55,7 @@ VENDOR = {
     },
 }
 
-# 地图页面真正消费的 23 张运行时 webp（21 件底件 + 纸底 + 海纹）。
+# 地图页面真正消费的 32 张运行时 webp（21 件底件 + 纸底/海纹 + 9 件 L1–L4）。
 # 源在 atlas-kit/resource/，skill 内复制到同路径，build.py 按 resource/ 前缀读取。
 VIEWER_ASSETS = [
     "terrain/terrain_far_01.webp",
@@ -81,6 +81,15 @@ VIEWER_ASSETS = [
     "vegetation/veg_reeds_01.webp",
     "vegetation/veg_dead_tree_01.webp",
     "support/ui_paper_ornate.webp",
+    "l1/continent_ink.webp",
+    "l1/continent_arid.webp",
+    "l1/ocean_field.webp",
+    "l1/realm_void.webp",
+    "l3/market.webp",
+    "l3/island_rock.webp",
+    "l3/island_reef.webp",
+    "l4/grand_hall.webp",
+    "l4/family_compound.webp",
 ]
 
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。

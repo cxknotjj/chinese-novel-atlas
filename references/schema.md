@@ -566,6 +566,8 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].layer` | 可空；若有必须是已有 `places` id（用来做层筛选归属） |
 | `regions[].polygon` | ≥3 个 `[x,y]`，每点 0–100 |
 | `regions[].label_at` | 可选 `[x,y]`，0–100；只有 y 明确低于区域底边时才作为手动锚点，否则区域名自动贴底边中点 |
+| `regions[].base` | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void |
+| `regions[].baseOpacity` | 可选 0–1；L1 底形透明度，默认 land 0.42、sea/void 0.5 |
 | `nodes[].place` | 必填，必须是已有 `places` id；同一 place 只能出现一次 |
 | `nodes[].x` / `y` | 必填，0–100 |
 | `nodes[].layer` | 可空；若有必须是已有 `places` id |
@@ -712,7 +714,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件，转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
 
-**体积预算**：运行时 23 张 webp 约 1.07 MB；base64 后约 1.44 MB。实测单文件：虚构样例 **1.66 MB**，凡人 500 章 **2.24 MB**。
+**体积预算**：运行时 32 张 webp 约 3.0 MB；base64 后约 4.1 MB。实测单文件：虚构样例 **4.3 MB**，凡人 800 章 **5.4 MB**。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 

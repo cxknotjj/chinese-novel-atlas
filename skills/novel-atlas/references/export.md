@@ -131,7 +131,7 @@ export/site/
 ## 位图内联（single / reader 单文件）
 
 - 单文件 HTML 必须把当前消费的位图资产内联：`atlas-kit/resource/` 的 21 件底件 webp + 纸底 + 海纹；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
-- 当前内联 23 张，原始约 1,075 KB，base64 后约 1.44 MB；样例单文件约 1.7 MB，凡人 500 章约 2.3 MB，满足 <3 MB 预算。
+- 当前内联 32 张，原始约 3,038 KB，base64 后约 4.1 MB；样例单文件约 4.3 MB，凡人 800 章约 5.4 MB。站点发布仍用 external + link，避免首屏加载全部底件。
 - `fs` / `md` / `csv` / `site` 不内联图片，也不导出位图资源。
 
 ## 硬性约束

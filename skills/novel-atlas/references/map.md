@@ -72,7 +72,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
 2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
 3. **地形**：`terrain.ridges / rivers / lakes / islets` 只做水洗与氛围，不承担精确地理。`islets` 必须是 `{x,y,r}` 对象，不能写成数组。
 4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离。
-5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。
+5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。`resource/l1/*.webp` 会按 `regions[].shape` 自动铺底（也可用 `regions[].base` 指定）；`resource/l3|l4/*.webp` 通过 `atlas.stamps[].asset` 引用。
 
 详细字段、21 个资产 id、`stamps` 规则见 [references/web-contract.md](references/web-contract.md)。
 

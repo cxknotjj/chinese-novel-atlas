@@ -25,6 +25,7 @@
       }
     ],
     "terrain": [
+      {"asset": "geo_l1_continent_ink_01", "x": 0.30, "y": 0.46, "w": 0.55, "opacity": 0.34},
       {"asset": "terrain_far_01", "x": 0.24, "y": 0.27, "w": 0.28, "opacity": 0.60},
       {"asset": "terrain_far_02", "x": 0.50, "y": 0.24, "w": 0.28, "opacity": 0.56},
       {"asset": "terrain_peak_01", "x": 0.50, "y": 0.38, "w": 0.19, "opacity": 0.88},
@@ -33,13 +34,14 @@
     ],
     "water": [
       {"asset": "water_cloud_01", "x": 0.17, "y": 0.40, "w": 0.26, "opacity": 0.60},
-      {"asset": "terrain_slope_01", "x": 0.86, "y": 0.38, "w": 0.10, "opacity": 0.55},
-      {"asset": "water_bank_01", "x": 0.68, "y": 0.58, "w": 0.24, "opacity": 0.80}
+      {"asset": "water_bank_01", "x": 0.68, "y": 0.58, "w": 0.24, "opacity": 0.80},
+      {"asset": "geo_l3_island_rock_01", "x": 0.78, "y": 0.30, "w": 0.09, "opacity": 0.85},
+      {"asset": "geo_l3_island_reef_01", "x": 0.86, "y": 0.38, "w": 0.10, "opacity": 0.85}
     ],
     "architecture": [
-      {"asset": "arch_city_wall_01", "x": 0.33, "y": 0.55, "w": 0.075},
-      {"asset": "arch_sect_gate_01", "x": 0.45, "y": 0.43, "w": 0.060},
-      {"asset": "arch_village_01", "x": 0.55, "y": 0.64, "w": 0.060},
+      {"asset": "geo_l4_family_compound_01", "x": 0.33, "y": 0.55, "w": 0.075},
+      {"asset": "geo_l4_grand_hall_01", "x": 0.45, "y": 0.43, "w": 0.085},
+      {"asset": "geo_l3_market_01", "x": 0.55, "y": 0.64, "w": 0.075},
       {"asset": "arch_dock_01", "x": 0.78, "y": 0.66, "w": 0.070}
     ],
     "vegetation": [
