@@ -83,7 +83,7 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 
 ### L1–L4 新素材的运行时用法
 
-- `resource/l1/*.webp` 是区域底形：`regions[]` 按 `shape` 自动选 land / sea / void，也可用 `regions[].base` 显式指定；绘制时裁剪到区域 `polygon`。
+- `resource/l1/*.webp` 是区域底形：`regions[]` 按 `shape` 自动选 land / sea / void，也可用 `regions[].base` 显式指定；按 contain 完整展示，不裁切。
 - `resource/l3/*.webp`（集市、岩岛、礁岛）与 `resource/l4/*.webp`（殿宇、家族院落）通过 `map_layout.atlas.stamps[].asset` 引用，用 `attach` 贴到节点或用 `x/y` 摆放。
 - `l2/boundary.svg`、`l3/icons.svg`、`shared/level-legend.svg` 是结构样例与图例，不直接参与网页渲染。
 

@@ -566,7 +566,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].layer` | 可空；若有必须是已有 `places` id（用来做层筛选归属） |
 | `regions[].polygon` | ≥3 个 `[x,y]`，每点 0–100 |
 | `regions[].label_at` | 可选 `[x,y]`，0–100；提供后作为区域名的固定锚点，不随视口/底边自动挪位；未提供时贴区域底边中点 |
-| `regions[].base` | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void |
+| `regions[].base` | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切 |
 | `regions[].baseOpacity` | 可选 0–1；L1 底形透明度，默认 land 0.42、sea/void 0.5 |
 | `nodes[].place` | 必填，必须是已有 `places` id；同一 place 只能出现一次 |
 | `nodes[].x` / `y` | 必填，0–100 |

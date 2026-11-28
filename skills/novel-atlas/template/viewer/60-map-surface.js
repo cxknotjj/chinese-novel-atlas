@@ -266,10 +266,9 @@
     if (pts.length < 3) return;
     const box = atlasBBox(pts);
     ctx.save();
-    atlasPath(ctx, pts);
-    ctx.clip();
+    // L1 底形按 contain 完整展示，不裁切；素材本身是透明底，不会盖住相邻区域。
     ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.42 : 0.5);
-    drawBoxCover(ctx, img, box);
+    drawContain(ctx, img, box.x, box.y, box.w, box.h);
     ctx.restore();
   }
 
