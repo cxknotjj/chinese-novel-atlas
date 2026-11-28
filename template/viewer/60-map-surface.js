@@ -335,11 +335,14 @@
       return;
     }
     const img = featheredImage(rawImg, atlasNum(reg.baseFeather, 0.16));
-    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    const pts = atlasChaikin(reg.polygon, 3).map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
     const box = atlasBBox(pts);
     ctx.save();
-    // L1 底形按 contain 完整展示，不裁切；素材本身是透明底，不会盖住相邻区域。
+    // 按本级轮廓裁切：底图仍 contain 完整展示、不缩放裁边，只在本级区域内显形；
+    // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
+    atlasPath(ctx, pts);
+    ctx.clip();
     ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.42 : 0.5);
     drawContain(ctx, img, box.x, box.y, box.w, box.h);
     ctx.restore();
