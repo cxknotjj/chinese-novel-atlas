@@ -100,7 +100,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 `-g` 全局安装，所有目录可用；去掉 `-g` 只装到当前目录。更新时重跑同一条命令即可。
 
-**skill 是自包含的**：`novel-atlas` 约 2.1MB，`scripts/`、`template/`、`references/` 都随它一起装进去（六个流程共用同一套脚本与模板，不再各带一份），装完即可运行，**不需要 clone 仓库**。唯一的例外是地图渲染需要仓库里 20MB 的 `atlas-kit/` 手绘素材。资源由 `scripts/sync_skills.py` 从源码同步，CI 会校验副本与源码逐字节一致。
+**skill 是自包含的**：`novel-atlas` 约 1.8MB，`scripts/`、`template/`、`references/` 都随它一起装进去（六个流程共用同一套脚本与模板，不再各带一份），装完即可运行，**不需要 clone 仓库**。唯一的例外是地图渲染需要仓库里 20MB 的 `atlas-kit/` 手绘素材。资源由 `scripts/sync_skills.py` 从源码同步，CI 会校验副本与源码逐字节一致。
 
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
@@ -135,7 +135,7 @@ git clone https://github.com/cxknotjj/chinese-novel-atlas.git
 
 ## 快速开始（命令行）
 
-下面是从仓库根直接跑的用法（需先 clone）。五个 skill 自带同样的脚本，装好后不 clone 也能跑，把 `scripts/` 换成 `<SKILL_DIR>/scripts/` 即可。
+下面是从仓库根直接跑的用法（需先 clone）。这个 skill 自带同样的脚本，装好后不 clone 也能跑，把 `scripts/` 换成 `<SKILL_DIR>/scripts/` 即可。
 
 ### 1. 分析一本完本小说
 
@@ -295,11 +295,15 @@ atlas-kit/            21 件 PNG + 9 件变量层
 template/             读者站渲染模板
 template/viewer.js    薄入口，只负责 IIFE 和模块占位
 template/viewer/      12 个按职责拆分的渲染模块（地图/图谱/百科/搜索等）
+template/assets/map/  地图运行时素材（atlas/ 下 23 张 webp）
+demo/                 线上演示站（GitHub Pages 发布面）
 docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）
 samples/fictional/    虚构样例
 tests/                单元测试与契约回归
 ```
+
+`template/assets/map/` 的原始高清图、`atlas-kit/_source/` 与 `atlas-kit/geo/` 只在本机保留，已写入 `.gitignore`，不进仓库。
 
 ---
 

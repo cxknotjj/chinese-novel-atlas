@@ -80,7 +80,7 @@ http://deerfect.me/chinese-novel-atlas/demo/
 
 **它做什么**
 
-6 个 skill：分析、问答、对比、导出、地图、疑点复核。挂在 Claude Code / Codex 这类 Agent 下用自然语言调用。
+1 个 skill、6 条流程：分析、问答、对比、导出、地图、疑点复核。挂在 Claude Code / Codex 这类 Agent 下用自然语言调用。
 
 跑完一本 720 万字的书（前 500 章）大概产出：
 - 384 实体 / 459 关系 / 119 地点 / 215 伏笔
