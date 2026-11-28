@@ -648,7 +648,7 @@
       if (!pick) return;
       const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
       // L4 是院落内部建筑，再小一档，才不会盖住它所属的 L3 城
-      const levelScale = placeLevel(n.ref) === 4 ? 0.72 : 1;
+      const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
       const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
       if (!out) return;
       drawn++;

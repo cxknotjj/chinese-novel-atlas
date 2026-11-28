@@ -312,7 +312,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         if (!anchor) return;
         const dx = n.x - anchor.x, dy = n.y - anchor.y;
         const d = Math.hypot(dx, dy);
-        const limit = 0.9;
+        const limit = 2.2;
         if (d <= limit) return;
         const ang = d > 0.01 ? Math.atan2(dy, dx) : 0.6;
         n.x = anchor.x + Math.cos(ang) * limit;

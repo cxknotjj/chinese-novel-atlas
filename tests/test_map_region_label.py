@@ -20,7 +20,7 @@ class MapRegionExpressionContractTest(unittest.TestCase):
         self.assertIn("const poly = (r.polygon || []).map(atlasWorldScreen)", scene)
         self.assertIn("maxY - h / 2 - gap", scene)
         self.assertIn("const outsideY = maxY + h / 2 + gap", scene)
-        self.assertIn("keptRegionGroups", scene)
+        self.assertIn("keptGroups", scene)
         # 区域名必须按实测宽度居中绘制
         overlays = (VIEWER / "65-map-overlays.js").read_text(encoding="utf-8")
         self.assertIn("function drawAtlasRegionLabel", overlays)

@@ -164,6 +164,15 @@
       ctx.strokeStyle = 'rgba(43,42,38,0.26)';
       ctx.lineWidth = 1;
       ctx.stroke();
+    } else if (cand.anchorX != null) {
+      // 侧向兜底位：横向短引线，说明名字属于旁边那栋建筑
+      const toRight = cand.x > cand.anchorX;
+      ctx.beginPath();
+      ctx.moveTo(cand.anchorX + (toRight ? 1 : -1), cand.y);
+      ctx.lineTo(cand.x + (toRight ? -cand.w / 2 - 1 : cand.w / 2 + 1), cand.y);
+      ctx.strokeStyle = 'rgba(43,42,38,0.26)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
     ctx.font = `${cand.rank === 1 ? '600 ' : ''}${cand.font}px -apple-system,"PingFang SC",sans-serif`;
     // 用实测文字宽度反推左边界，避免某些浏览器在 textAlign=center 下的字宽/字形偏差。

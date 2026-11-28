@@ -3514,7 +3514,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         if (!anchor) return;
         const dx = n.x - anchor.x, dy = n.y - anchor.y;
         const d = Math.hypot(dx, dy);
-        const limit = 0.9;
+        const limit = 2.2;
         if (d <= limit) return;
         const ang = d > 0.01 ? Math.atan2(dy, dx) : 0.6;
         n.x = anchor.x + Math.cos(ang) * limit;
@@ -4558,7 +4558,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (!pick) return;
       const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
       // L4 是院落内部建筑，再小一档，才不会盖住它所属的 L3 城
-      const levelScale = placeLevel(n.ref) === 4 ? 0.72 : 1;
+      const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
       const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
       if (!out) return;
       drawn++;
@@ -4805,6 +4805,15 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.beginPath();
       ctx.moveTo(cand.x, cand.anchorY + (below ? 1 : -1));
       ctx.lineTo(cand.x, cand.y + (below ? -cand.h / 2 - 1 : cand.h / 2 + 1));
+      ctx.strokeStyle = 'rgba(43,42,38,0.26)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else if (cand.anchorX != null) {
+      // 侧向兜底位：横向短引线，说明名字属于旁边那栋建筑
+      const toRight = cand.x > cand.anchorX;
+      ctx.beginPath();
+      ctx.moveTo(cand.anchorX + (toRight ? 1 : -1), cand.y);
+      ctx.lineTo(cand.x + (toRight ? -cand.w / 2 - 1 : cand.w / 2 + 1), cand.y);
       ctx.strokeStyle = 'rgba(43,42,38,0.26)';
       ctx.lineWidth = 1;
       ctx.stroke();
@@ -5100,7 +5109,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         if (fitsStage(at.x, at.y)) {
           candidates.push({
             kind: 'region', text, x: at.x, y: at.y, level: lv,
-            w: tw, h, priority: 0, font, seq: 0, regionGroup: r.id, fixed: true
+            w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
           });
         }
         return;
@@ -5111,10 +5120,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const outsideY = maxY + h / 2 + gap;
       const variants = [];
       if (lv === 2) {
-        // 子区域名放面心更像疆域名；面心被建筑占住时，退到上沿/下沿
-        variants.push({ x: padX, y: Math.min(Math.max((minY + maxY) / 2, minY + h / 2), maxY - h / 2), seq: 0 });
+        // 子区域名：面心 → 上沿 → 下沿 → 左右，逐级让位（参考分层标注的候选位策略）
+        const midY = Math.min(Math.max((minY + maxY) / 2, minY + h / 2), maxY - h / 2);
+        variants.push({ x: padX, y: midY, seq: 0 });
         variants.push({ x: padX, y: Math.max(safePad + h / 2, minY - h / 2 - gap), seq: 1 });
         variants.push({ x: padX, y: insideY, seq: 2 });
+        variants.push({ x: Math.max(safePad + tw / 2, minX + tw / 2 - gap), y: midY, seq: 3 });
+        variants.push({ x: Math.min(rect.width - safePad - tw / 2, maxX - tw / 2 + gap), y: midY, seq: 4 });
       } else {
         variants.push({ x: padX, y: insideY, seq: 0 });
         variants.push({ x: padX, y: outsideY, seq: 1 });
@@ -5126,7 +5138,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         if (!fitsStage(v.x, v.y)) return;
         candidates.push({
           kind: 'region', text, x: v.x, y: v.y, level: lv,
-          w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, regionGroup: r.id
+          w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, group: r.id
         });
       });
     });
@@ -5134,6 +5146,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const visibleNodeCount = nodes.filter(n => !n.unknown).length;
     nodes.forEach(n => {
       if (n.label === false || regionLayerIds.has(n.id)) return;
+      const lvl = n.ref ? placeLevel(n.ref) : 4;
+      // 分层标注：L4 院落名放到更深的缩放级别才出现，避免和城名挤在同一层
+      if (lvl >= 4 && zoomZ < 1.5) return;
       if (n.rank === 2 && visibleNodeCount > 26 && zoomZ < 1.12) return;
       if (n.rank === 3 && zoomZ < 1.55) return;
       const s = atlasNodeScreen(n);
@@ -5146,28 +5161,59 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.font = `${n.rank === 1 ? '600 ' : ''}${font}px -apple-system,"PingFang SC",sans-serif`;
       const tw = ctx.measureText(n.name).width;
       ctx.restore();
-      // 文字固定在图标正下方（空间不够才翻到上方），x 与图标中心严格一致；
-      // anchorY 记下图标边缘，画一条短连接线，避免看起来像属于旁边的图标。
-      // 名字贴着建筑底边：有素材时按素材框算，没素材才按标记半径算
+      // 名字贴着建筑底边；底边被占时依次退到上方、右侧、左侧（带短引线）
       const sb = n._stampBox;
       const bottom = sb ? sb.y + sb.h : s.y + size / 2;
       const top = sb ? sb.y : s.y - size / 2;
-      let below = true;
-      let ly = bottom - 1 + font * 0.55;
-      if (ly + font * 0.6 > rect.height - framePad) { below = false; ly = top - font * 0.4; }
-      if (ly < framePad + font * 0.9 || ly > rect.height - framePad - font * 0.9) return;
-      candidates.push({
-        kind: 'node', id: n.id, text: n.name, x: s.x, y: ly,
-        anchorY: below ? bottom : top, gap: 0,
-        w: tw + 10, h: font * 1.35, priority: n.rank === 1 ? 1 : (n.rank === 3 ? 4 : 2),
-        font, rank: n.rank
+      const boxL = sb ? sb.x : s.x - size / 2;
+      const boxR = sb ? sb.x + sb.w : s.x + size / 2;
+      const cx = sb ? sb.x + sb.w / 2 : s.x;
+      const cy = sb ? sb.y + sb.h / 2 : s.y;
+      const hh = font * 1.35, tw2 = tw + 10;
+      const spots = [
+        { x: cx, y: bottom - 1 + font * 0.55, anchorY: bottom, up: false, seq: 0 },
+        { x: cx, y: top - font * 0.4, anchorY: top, up: true, seq: 1 },
+        { x: boxR + 6 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 2 },
+        { x: boxL - 6 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 3 },
+        // 近位全被占时再向外退一格，用长一点的引线保住名字
+        { x: boxR + 18 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 4 },
+        { x: boxL - 18 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 5 },
+        { x: cx, y: bottom + hh * 0.9, anchorY: bottom, up: false, seq: 6 }
+      ];
+      // L4 嵌在父级建筑里时，名字和父级排同一条底线：父名居中，子名靠父级右端
+      if (lvl >= 4) {
+        const anchorNode = atlas2dAncestorChain(n.id).slice(1)
+          .map(p => nodesById.get(p.id))
+          .find(a => a && a._stampBox && placeLevel(a.ref) < 4);
+        if (anchorNode) {
+          const pb = anchorNode._stampBox;
+          spots.unshift({
+            x: pb.x + pb.w + 8 + tw2 / 2,
+            y: pb.y + pb.h + font * 0.55,
+            anchorX: pb.x + pb.w, up: false, seq: -1
+          });
+        }
+      }
+      spots.forEach(sp => {
+        if (sp.y - hh / 2 < framePad + 2 || sp.y + hh / 2 > rect.height - framePad - 2) return;
+        if (sp.x - tw2 / 2 < framePad + 2 || sp.x + tw2 / 2 > rect.width - framePad - 2) return;
+        candidates.push({
+          kind: 'node', id: n.id, text: n.name, x: sp.x, y: sp.y,
+          anchorY: sp.anchorY != null ? sp.anchorY : null,
+          anchorUp: sp.up === true, anchorX: sp.anchorX != null ? sp.anchorX : null,
+          w: tw2, h: hh, font, rank: n.rank, level: lvl, seq: sp.seq, group: 'n_' + n.id,
+          priority: n.rank === 1 ? 1 : (lvl >= 4 || n.rank === 3 ? 4 : 2)
+        });
       });
     });
     routeLabels.forEach(l => { if (onStage(l.x, l.y, 12)) candidates.push(l); });
 
     // 标记 icon 的保留框：文字不得压住别的标记；rank3 在远景不占位；
     // 区域层节点不再画小点，不占标签位置。
-    const reserved = nodes.filter(n => !hideMarker(n) && !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
+    // 配了建筑素材的节点已由素材框占位，不再按放大的图标半径重复占位，
+    // 否则缩放后图标框会把周围文字全部挤掉。
+    const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) &&
+      !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
       const s = atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       return { id: n.id, box: { x: s.x - size / 2 - 2, y: s.y - size / 2 - 2, w: size + 4, h: size + 4 } };
@@ -5176,23 +5222,24 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const boxHit = (a, b) => !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
 
     candidates.sort((a, b) => a.priority - b.priority || (a.seq || 0) - (b.seq || 0) || (a.y - b.y));
-    const kept = [], dropped = [], keptRegionGroups = new Set();
+    const kept = [], dropped = [], keptGroups = new Set();
     candidates.forEach(c => {
       const box = { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h };
-      // 固定锚点的区域名不参与避让，始终画在 label_at 指定的位置。
+      // 固定锚点的 L1 区域名不参与避让，始终画在 label_at 指定的位置。
       if (c.fixed) {
         kept.push(Object.assign({}, c, { box }));
-        if (c.regionGroup) keptRegionGroups.add(c.regionGroup);
+        if (c.group) keptGroups.add(c.group);
         return;
       }
-      if (c.regionGroup && keptRegionGroups.has(c.regionGroup)) { dropped.push(c); return; }
+      // 同一地物/区域只落一个候选位，后面的位只是备份
+      if (c.group && keptGroups.has(c.group)) { dropped.push(c); return; }
       const hitLabel = kept.some(k => boxHit(box, k.box));
       // 只放过「自己的标记」，绝不能因为双方都没有 id 就连建筑框也一起放过
       const hitMarker = obstacles.some(o => !(c.id && o.id === c.id) && boxHit(box, o.box));
       const hitUI = uiBoxes.some(u => boxHit(box, u));
       if (hitLabel || hitMarker || hitUI) { dropped.push(c); return; }
       kept.push(Object.assign({}, c, { box }));
-      if (c.regionGroup) keptRegionGroups.add(c.regionGroup);
+      if (c.group) keptGroups.add(c.group);
     });
 
     // 7) 区域名
@@ -5222,7 +5269,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
     // 9) 节点名 / 航路名
     kept.filter(c => c.kind === 'node').forEach(c => {
-      c.color = c.rank === 1 ? '#2B2A26' : '#4A4234';
+      c.color = c.rank === 1 ? '#2B2A26' : (c.level >= 4 ? '#6B6154' : '#4A4234');
       drawAtlasNodeLabel(ctx, c);
     });
     kept.filter(c => c.kind === 'route').forEach(c => {
