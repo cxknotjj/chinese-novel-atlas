@@ -408,8 +408,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (f) { foot.set(n.id, f); n._fp = f; }
     });
     const chainIds = n => atlas2dAncestorChain(n.id).map(p => p.id);
-    for (let pass = 0; pass < 40; pass++) {
-      let moved = 0;
+    // 素材锚点在底边偏上（pivot 0.78），框心不是 y - h/2；按真实框心算，否则上下两排永远差半个框。
+    const boxCenter = (n, f) => ({ x: n.x, y: n.y - f.h * 0.28 });
+    const pairConflicts = () => {
+      const out = [];
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i], fa = foot.get(a.id);
         if (!fa) continue;
@@ -417,23 +419,44 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
           const b = nodes[j], fb = foot.get(b.id);
           if (!fb || placeLevel(a.ref) !== placeLevel(b.ref)) continue;
           if (chainIds(a).includes(b.id) || chainIds(b).includes(a.id)) continue;
-          const ax = a.x, ay = a.y - fa.h / 2;
-          const bx = b.x, by = b.y - fb.h / 2;
-          const dx = bx - ax, dy = by - ay;
-          const ox = (fa.w + fb.w) / 2 + 0.15 - Math.abs(dx);
-          const oy = (fa.h + fb.h) / 2 + 0.15 - Math.abs(dy);
-          if (ox <= 0 || oy <= 0) continue;
-          if (ox <= oy) {
-            const s = (dx >= 0 ? 1 : -1) * (ox / 2 + 0.02);
-            a.x -= s; b.x += s;
-          } else {
-            const s = (dy >= 0 ? 1 : -1) * (oy / 2 + 0.02);
-            a.y -= s; b.y += s;
-          }
-          moved++;
+          const ca = boxCenter(a, fa), cb = boxCenter(b, fb);
+          const dx = cb.x - ca.x, dy = cb.y - ca.y;
+          const ox = (fa.w + fb.w) / 2 + 0.2 - Math.abs(dx);
+          const oy = (fa.h + fb.h) / 2 + 0.2 - Math.abs(dy);
+          if (ox > 0 && oy > 0) out.push({ a, fa, b, fb, dx, dy, ox, oy });
         }
       }
-      if (!moved) break;
+      return out;
+    };
+    // 第一步：对称松弛，沿「推得最少」的那一轴把双方各推开一半。
+    for (let pass = 0; pass < 80; pass++) {
+      const list = pairConflicts();
+      if (!list.length) break;
+      list.forEach(c => {
+        if (c.ox <= c.oy) {
+          const s = (c.dx >= 0 ? 1 : -1) * (c.ox / 2 + 0.02);
+          c.a.x -= s; c.b.x += s;
+        } else {
+          const s = (c.dy >= 0 ? 1 : -1) * (c.oy / 2 + 0.02);
+          c.a.y -= s; c.b.y += s;
+        }
+      });
+    }
+    // 第二步：对称松弛在密集簇里会互相顶住、原地打转，剩下的重叠改成
+    // 「小框让大框」——只移动素材更小的那个，大步推到位，才能真的分开。
+    for (let pass = 0; pass < 80; pass++) {
+      const list = pairConflicts();
+      if (!list.length) break;
+      list.forEach(c => {
+        const aBig = c.fa.w * c.fa.h >= c.fb.w * c.fb.h;
+        const big = aBig ? c.a : c.b;
+        const small = aBig ? c.b : c.a;
+        if (c.ox <= c.oy) {
+          small.x += (small.x >= big.x ? 1 : -1) * (c.ox + 0.02);
+        } else {
+          small.y += (small.y >= big.y ? 1 : -1) * (c.oy + 0.02);
+        }
+      });
     }
     nodes.forEach(n => {
       n.x = Math.max(2, Math.min(98, n.x));

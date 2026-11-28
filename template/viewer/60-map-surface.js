@@ -109,9 +109,11 @@
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
     dock: { asset: 'arch_dock_01', w: 3.2 },
-    island: { asset: 'geo_l3_island_rock_01', w: 4.6 },
-    reef: { asset: 'geo_l3_island_reef_01', w: 3.8 },
-    seaPeak: { asset: 'geo_l3_island_rock_01', w: 4.2 }
+    island: { asset: 'geo_l3_island_rock_01', w: 4.0 },
+    reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
+    // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
+    // 再贴一张岛图会和父级岛屿糊成「两块叠在一起」。
+    seaPeak: { asset: 'terrain_peak_01', w: 4.2 }
   };
   function atlasAutoStamp(n) {
     if (!n || n.unknown || n.stamp === false) return null;
@@ -665,7 +667,10 @@
     if (spec.flip) ctx.scale(-1, 1);
     ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
     // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
-    if (asset.type === 'architecture' || asset.type === 'stamp') ctx.globalCompositeOperation = 'multiply';
+    // 山形类底件压在海面上时同样需要叠底，否则山体自带的水彩色会把海面盖成一块实色。
+    if (asset.type === 'architecture' || asset.type === 'stamp' || (asset.type === 'terrain' && spec.attach)) {
+      ctx.globalCompositeOperation = 'multiply';
+    }
     // L4 建筑先垫一层台基，形成「院里有殿」的层叠感
     const plinth = node && placeLevel(node.ref) === 4 && asset.type === 'architecture' && spec.plinth !== false
       ? ATLAS_STAMP_BY_ID.geo_l4_plinth_01 : null;
