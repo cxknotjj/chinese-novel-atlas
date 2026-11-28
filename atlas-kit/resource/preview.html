@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L1–L4 地理素材 · P0</title>
+<style>
+  :root{
+    --paper:#f4ecdb;
+    --paper2:#eadfc9;
+    --ink:#3e372d;
+    --muted:#82715c;
+    --line:#c9b89f;
+    --continent:#8d5f3f;
+    --ocean:#466f82;
+    --realm:#6e667b;
+    --l3:#5f7163;
+    --l4:#8a5d50;
+  }
+  *{box-sizing:border-box}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% 0%, #fff9ec 0%, transparent 60%),
+      radial-gradient(900px 500px at 85% 20%, #efe2cc 0%, transparent 55%),
+      #efe4d0;
+    color:var(--ink);
+    font-family:"Noto Serif SC","Source Han Serif SC","Songti SC",Georgia,serif;
+  }
+  .wrap{width:min(1460px,calc(100% - 40px));margin:0 auto;padding:38px 0 70px}
+  header{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
+    padding:26px 30px 22px;border:1px solid #c9b69c;background:rgba(248,241,227,.88);
+    box-shadow:0 14px 40px rgba(78,60,38,.08);position:relative;
+  }
+  header:before{content:"";position:absolute;inset:8px;border:1px solid rgba(160,139,108,.35);pointer-events:none}
+  h1{font-size:34px;line-height:1.2;margin:0;letter-spacing:2px}
+  .sub{margin-top:8px;color:var(--muted);font-size:13px;letter-spacing:.5px}
+  .counts{display:flex;gap:22px;text-align:right;color:var(--muted);font-size:12px;white-space:nowrap}
+  .counts b{display:block;font-size:24px;color:var(--ink);font-family:Georgia,serif;font-weight:600}
+  section{margin-top:38px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid #c8b69d;padding-bottom:10px;margin-bottom:18px}
+  .sec-head h2{font-size:19px;letter-spacing:1.5px;margin:0}
+  .sec-head span{font-size:11px;color:var(--muted);letter-spacing:1px}
+  .grid{display:grid;gap:16px}
+  .grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .card{
+    background:linear-gradient(145deg,#f8f0df,#eee1c9);
+    border:1px solid #cdbb9f;
+    padding:12px;
+    position:relative;
+    min-width:0;
+    max-width:100%;
+    overflow:hidden;
+  }
+  .card:after{content:"";position:absolute;inset:6px;border:1px solid rgba(170,149,116,.22);pointer-events:none}
+  .thumb{
+    height:172px;display:flex;align-items:center;justify-content:center;
+    background:
+      linear-gradient(135deg,rgba(255,255,255,.35) 25%,transparent 25%) 0 0/12px 12px,
+      linear-gradient(315deg,rgba(255,255,255,.25) 25%,transparent 25%) 0 0/12px 12px,
+      #eee2cd;
+    overflow:hidden;
+  }
+  .thumb img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(77,56,30,.15))}
+  .meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 2px 2px}
+  .meta b{font-size:14px;letter-spacing:.5px}
+  .meta em{font-style:normal;font-size:10px;color:var(--muted);letter-spacing:.8px}
+  .kv{font-size:10px;color:#8b7963;line-height:1.6;margin-top:2px}
+  .large .thumb{height:245px}
+  .stamp .thumb{height:170px}
+  .stamp .thumb img{max-width:78%;max-height:92%}
+  .wide{grid-column:span 2}
+  .svg-card{padding:0;background:#f6eddc;border:1px solid #cbb89e}
+  .svg-card .cap{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(170,150,118,.28);font-size:11px;color:var(--muted)}
+  .svg-card .cap b{font-size:14px;color:var(--ink);letter-spacing:.6px}
+  .svg-card img{display:block;width:100%;height:auto;background:#f4ecdb}
+  .split{display:grid;grid-template-columns:1.35fr .95fr;gap:16px}
+  .stack{display:grid;gap:16px}
+  .note{margin-top:14px;font-size:11px;color:#7f6e59;line-height:1.8;border-left:2px solid #b99d78;padding-left:12px}
+  .legendline{display:flex;flex-wrap:wrap;gap:16px;font-size:11px;color:var(--muted);margin:12px 0 0}
+  .legendline i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .split .svg-card img{max-height:520px;object-fit:contain}
+  @media(max-width:900px){
+    .wrap{width:calc(100% - 28px)}
+    header{align-items:flex-start;flex-direction:column}
+    .counts{text-align:left;gap:18px}
+    .grid-4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .grid-5{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .split{grid-template-columns:minmax(0,1fr)}
+    .large .thumb{height:180px}
+  }
+  @media(max-width:640px){
+    .grid-4,.grid-5{grid-template-columns:minmax(0,1fr)}
+    .large .thumb{height:210px}
+    .stamp .thumb{height:210px}
+    .counts{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>L1–L4 地理素材</h1>
+      <div class="sub">面状底形 · 点状 stamp · 淡色水洗边界 · 嵌套圈层 · 世界总览</div>
+    </div>
+    <div class="counts">
+      <div><b>14</b> 新素材</div>
+      <div><b>25</b> 旧运行时</div>
+      <div><b>4</b> 层级</div>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head"><h2>L1 · 面状底形</h2><span>大陆 / 海洋 / 异界 · 只做地貌，不烘字</span></div>
+    <div class="grid grid-4">
+      <article class="card large">
+        <div class="thumb"><img src="l1/continent_ink.webp" alt="墨色大陆底形"></div>
+        <div class="meta"><b>大陆底形</b><em>L1 · CONTINENT</em></div>
+        <div class="kv">大陆 / 多山；中央山脉、河湖、破碎海岸</div>
+      </article>
+      <article class="card large">
+        <div class="thumb"><img src="l1/continent_arid.webp" alt="荒原大陆底形"></div>
+        <div class="meta"><b>荒原底形</b><em>L1 · CONTINENT</em></div>
+        <div class="kv">干旱大陆；风蚀台地、干涸河床、低山</div>
+      </article>
+      <article class="card large">
+        <div class="thumb"><img src="l1/ocean_field.webp" alt="海面底形"></div>
+        <div class="meta"><b>海面底形</b><em>L1 · OCEAN</em></div>
+        <div class="kv">海洋 / 近海；波纹、云影、暗流</div>
+      </article>
+      <article class="card large">
+        <div class="thumb"><img src="l1/realm_void.webp" alt="异界虚空底形"></div>
+        <div class="meta"><b>异界底形</b><em>L1 · REALM</em></div>
+        <div class="kv">异界 / 虚空；云环、裂缝、浮岛剪影、星点</div>
+      </article>
+    </div>
+    <div class="legendline"><span><i style="background:var(--continent)"></i>大陆</span><span><i style="background:var(--ocean)"></i>海洋</span><span><i style="background:var(--realm)"></i>异界</span><span>透明底；地名、题签、印章不烘焙进图片</span></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>L3 / L4 · 点状 stamp</h2><span>同一类型复用；地点靠数据换色、缩放、镜像</span></div>
+    <div class="grid grid-5">
+      <article class="card stamp">
+        <div class="thumb"><img src="l3/market.webp" alt="集市"></div>
+        <div class="meta"><b>集市</b><em>L3 · MARKET</em></div>
+        <div class="kv">牌楼 / 摊位 / 灯笼 / 石阶</div>
+      </article>
+      <article class="card stamp">
+        <div class="thumb"><img src="l3/island_rock.webp" alt="岩岛"></div>
+        <div class="meta"><b>岩岛</b><em>L3 · ISLAND</em></div>
+        <div class="kv">陡岩 / 松树 / 小码头</div>
+      </article>
+      <article class="card stamp">
+        <div class="thumb"><img src="l3/island_reef.webp" alt="礁岛"></div>
+        <div class="meta"><b>礁岛</b><em>L3 · ISLAND</em></div>
+        <div class="kv">环礁 / 浅滩 / 低植被</div>
+      </article>
+      <article class="card stamp">
+        <div class="thumb"><img src="l4/grand_hall.webp" alt="大型殿宇"></div>
+        <div class="meta"><b>大型殿宇</b><em>L4 · HALL</em></div>
+        <div class="kv">重檐 / 石阶 / 广场 / 配殿</div>
+      </article>
+      <article class="card stamp">
+        <div class="thumb"><img src="l4/family_compound.webp" alt="家族院落"></div>
+        <div class="meta"><b>家族院落</b><em>L4 · FAMILY</em></div>
+        <div class="kv">围墙 / 祠堂 / 演武场 / 池塘</div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>SVG 组件</h2><span>代码生成，不烘焙文字；可直接做交互入口</span></div>
+    <div class="split">
+      <div class="svg-card">
+        <div class="cap"><b>世界总览图</b><span>7 个 L1 · 3 分支 · 点击入口</span></div>
+        <img src="l1/world-overview.svg" alt="世界总览图">
+      </div>
+      <div class="stack">
+        <div class="svg-card">
+          <div class="cap"><b>L2 · 淡色水洗边界</b><span>regions.polygon 动态生成</span></div>
+          <img src="l2/boundary.svg" alt="L2 淡色水洗边界">
+        </div>
+        <div class="svg-card">
+          <div class="cap"><b>L3 · 点状图标组</b><span>城池 / 集市 / 山脉 / 海岛</span></div>
+          <img src="l3/icons.svg" alt="L3 点状图标组">
+        </div>
+      </div>
+    </div>
+    <div class="split" style="margin-top:16px">
+      <div class="svg-card">
+        <div class="cap"><b>L4 · 嵌套圈层</b><span>L3 包 L4 · 只表达 parent</span></div>
+        <img src="l4/nested.svg" alt="L4 嵌套圈层">
+      </div>
+      <div class="svg-card">
+        <div class="cap"><b>L1–L4 图例</b><span>地点面板 / 地图共用</span></div>
+        <img src="shared/level-legend.svg" alt="L1–L4 图例">
+      </div>
+    </div>
+    <div class="note">P0 范围：9 张 PNG/WebP + 5 个 SVG。L1 是面，L2 是面/边界，L3 是点，L4 是嵌套建筑；不按具体地点逐个出图。层级清单位于 <b>assets.yaml</b>。</div>
+  </section>
+  <section>
+    <div class="sec-head"><h2>旧素材 · 运行时复用</h2><span>25 件；已与新素材一起收进 geo</span></div>
+    <div class="grid grid-5">
+      <article class="card stamp" data-legacy-id="terrain_far_01">
+        <div class="thumb"><img src="terrain/terrain_far_01.webp" alt="远山 A"></div>
+        <div class="meta"><b>远山 A</b><em>L1 / L2 · TERRAIN</em></div>
+        <div class="kv">远山</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_far_02">
+        <div class="thumb"><img src="terrain/terrain_far_02.webp" alt="远山 B"></div>
+        <div class="meta"><b>远山 B</b><em>L1 / L2 · TERRAIN</em></div>
+        <div class="kv">远山</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_peak_01">
+        <div class="thumb"><img src="terrain/terrain_peak_01.webp" alt="主峰 A"></div>
+        <div class="meta"><b>主峰 A</b><em>L1 / L3 · TERRAIN</em></div>
+        <div class="kv">主峰</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_peak_02">
+        <div class="thumb"><img src="terrain/terrain_peak_02.webp" alt="主峰 B"></div>
+        <div class="meta"><b>主峰 B</b><em>L1 / L3 · TERRAIN</em></div>
+        <div class="kv">主峰</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_ridge_01">
+        <div class="thumb"><img src="terrain/terrain_ridge_01.webp" alt="山脊 A"></div>
+        <div class="meta"><b>山脊 A</b><em>L3 · TERRAIN</em></div>
+        <div class="kv">山脊</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_ridge_02">
+        <div class="thumb"><img src="terrain/terrain_ridge_02.webp" alt="山脊 B"></div>
+        <div class="meta"><b>山脊 B</b><em>L3 · TERRAIN</em></div>
+        <div class="kv">山脊</div>
+      </article>
+      <article class="card stamp" data-legacy-id="terrain_slope_01">
+        <div class="thumb"><img src="terrain/terrain_slope_01.webp" alt="坡脚"></div>
+        <div class="meta"><b>坡脚</b><em>L3 · TERRAIN</em></div>
+        <div class="kv">坡脚</div>
+      </article>
+      <article class="card stamp" data-legacy-id="water_cloud_01">
+        <div class="thumb"><img src="water/water_cloud_01.webp" alt="云雾 A"></div>
+        <div class="meta"><b>云雾 A</b><em>L1 / L2 · WATER</em></div>
+        <div class="kv">云雾</div>
+      </article>
+      <article class="card stamp" data-legacy-id="water_cloud_02">
+        <div class="thumb"><img src="water/water_cloud_02.webp" alt="云雾 B"></div>
+        <div class="meta"><b>云雾 B</b><em>L1 / L2 · WATER</em></div>
+        <div class="kv">云雾</div>
+      </article>
+      <article class="card stamp" data-legacy-id="water_bank_01">
+        <div class="thumb"><img src="water/water_bank_01.webp" alt="水岸 A"></div>
+        <div class="meta"><b>水岸 A</b><em>L2 / L3 · WATER</em></div>
+        <div class="kv">水岸</div>
+      </article>
+      <article class="card stamp" data-legacy-id="water_bank_02">
+        <div class="thumb"><img src="water/water_bank_02.webp" alt="水岸 B"></div>
+        <div class="meta"><b>水岸 B</b><em>L2 / L3 · WATER</em></div>
+        <div class="kv">水岸</div>
+      </article>
+      <article class="card stamp" data-legacy-id="water_sea_01">
+        <div class="thumb"><img src="water/water_sea_01.webp" alt="海面纹理"></div>
+        <div class="meta"><b>海面纹理</b><em>L1 / L2 · WATER</em></div>
+        <div class="kv">海面纹理</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_sect_gate_01">
+        <div class="thumb"><img src="architecture/arch_sect_gate_01.webp" alt="入口门楼"></div>
+        <div class="meta"><b>入口门楼</b><em>L4 · ARCHITECTURE</em></div>
+        <div class="kv">入口门楼</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_city_wall_01">
+        <div class="thumb"><img src="architecture/arch_city_wall_01.webp" alt="城郭"></div>
+        <div class="meta"><b>城郭</b><em>L3 · ARCHITECTURE</em></div>
+        <div class="kv">城郭</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_pass_01">
+        <div class="thumb"><img src="architecture/arch_pass_01.webp" alt="关隘"></div>
+        <div class="meta"><b>关隘</b><em>L3 · ARCHITECTURE</em></div>
+        <div class="kv">关隘</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_cave_01">
+        <div class="thumb"><img src="architecture/arch_cave_01.webp" alt="洞室"></div>
+        <div class="meta"><b>洞室</b><em>L4 · ARCHITECTURE</em></div>
+        <div class="kv">洞室</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_village_01">
+        <div class="thumb"><img src="architecture/arch_village_01.webp" alt="村落"></div>
+        <div class="meta"><b>村落</b><em>L3 · ARCHITECTURE</em></div>
+        <div class="kv">村落</div>
+      </article>
+      <article class="card stamp" data-legacy-id="arch_dock_01">
+        <div class="thumb"><img src="architecture/arch_dock_01.webp" alt="码头"></div>
+        <div class="meta"><b>码头</b><em>L3 · ARCHITECTURE</em></div>
+        <div class="kv">码头</div>
+      </article>
+      <article class="card stamp" data-legacy-id="veg_pine_01">
+        <div class="thumb"><img src="vegetation/veg_pine_01.webp" alt="松林"></div>
+        <div class="meta"><b>松林</b><em>L3 / L4 · VEGETATION</em></div>
+        <div class="kv">松林</div>
+      </article>
+      <article class="card stamp" data-legacy-id="veg_bamboo_01">
+        <div class="thumb"><img src="vegetation/veg_bamboo_01.webp" alt="竹林"></div>
+        <div class="meta"><b>竹林</b><em>L3 / L4 · VEGETATION</em></div>
+        <div class="kv">竹林</div>
+      </article>
+      <article class="card stamp" data-legacy-id="veg_reeds_01">
+        <div class="thumb"><img src="vegetation/veg_reeds_01.webp" alt="芦苇"></div>
+        <div class="meta"><b>芦苇</b><em>L2 / L3 · VEGETATION</em></div>
+        <div class="kv">芦苇</div>
+      </article>
+      <article class="card stamp" data-legacy-id="veg_dead_tree_01">
+        <div class="thumb"><img src="vegetation/veg_dead_tree_01.webp" alt="枯树"></div>
+        <div class="meta"><b>枯树</b><em>L3 / L4 · VEGETATION</em></div>
+        <div class="kv">枯树</div>
+      </article>
+      <article class="card stamp" data-legacy-id="ui_paper_ornate">
+        <div class="thumb"><img src="support/ui_paper_ornate.webp" alt="纸底"></div>
+        <div class="meta"><b>纸底</b><em>shared · SUPPORT</em></div>
+        <div class="kv">纸底</div>
+      </article>
+      <article class="card stamp" data-legacy-id="ornament_corner_cloud">
+        <div class="thumb"><img src="support/ornament_corner_cloud.webp" alt="云纹角饰"></div>
+        <div class="meta"><b>云纹角饰</b><em>shared · SUPPORT</em></div>
+        <div class="kv">云纹角饰</div>
+      </article>
+      <article class="card stamp" data-legacy-id="ornament_divider_cloud">
+        <div class="thumb"><img src="support/ornament_divider_cloud.webp" alt="云纹分隔"></div>
+        <div class="meta"><b>云纹分隔</b><em>shared · SUPPORT</em></div>
+        <div class="kv">云纹分隔</div>
+      </article>
+    </div>
+    <div class="note">旧素材是库内副本；原运行时路径不变。位图在 <b>resource/</b>，原始 PNG 在本地 <b>_source/geo-src</b>。</div>
+  </section>
+</div>
+</body>
+</html>

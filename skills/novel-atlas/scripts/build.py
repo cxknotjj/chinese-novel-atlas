@@ -30,25 +30,32 @@ CSS_TAG = "/*__ATLAS_CSS__*/"
 JS_TAG = "/*__ATLAS_JS__*/"
 VIEWER_MODULE_TAG = "// __VIEWER_MODULES__"
 
-# 图片占位：模板里写 __ASSET__:map/web/base-clean.webp，构建时换成 data URI。
-# 路径相对 template/assets/，这样单文件 HTML 里不带任何外部图片依赖。
+# 图片占位：模板里写 __ASSET__:resource/terrain/terrain_far_01.webp。
+# resource/ 前缀读 atlas-kit/resource/；其余路径相对 template/assets/。
 ASSET_RE = re.compile(r"__ASSET__:([A-Za-z0-9_./-]+)")
 MIME = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".gif": "image/gif"}
 _inline_stats = {"count": 0, "bytes": 0, "files": []}
 
 
-def inline_images(text, tpl_path, mode="inline", out_dir=None):
-    """把 __ASSET__:<相对 template/assets/ 的路径> 换成 base64 data URI。
+def asset_source(tpl_path: Path, rel: str) -> Path:
+    if rel.startswith("resource/"):
+        return ROOT / "atlas-kit" / rel
+    return tpl_path.parent / "assets" / rel
 
+
+def inline_images(text, tpl_path, mode="inline", out_dir=None):
+    """把 __ASSET__:<路径> 换成 base64 data URI。
+
+    `resource/` 前缀读 atlas-kit/resource/，其余相对 template/assets/。
     mode="link" 时改成相对路径 assets/<rel>，并把文件拷到 out_dir/assets/。
-    单文件交付仍然默认 inline；站点 demo 用 link——1.2MB 素材不必跟着首屏一起下载。
+    单文件交付仍然默认 inline；站点 demo 用 link——素材不必跟着首屏一起下载。
     """
     def repl(m):
         rel = m.group(1)
-        src = tpl_path.parent / "assets" / rel
+        src = asset_source(tpl_path, rel)
         if not src.exists():
-            raise SystemExit(f"找不到占位图片 {rel}（应在 {tpl_path.parent / 'assets'} 下）")
+            raise SystemExit(f"找不到占位图片 {rel}（应在 atlas-kit/resource/ 或 {tpl_path.parent / 'assets'} 下）")
         if mode == "link":
             if out_dir is None:
                 raise SystemExit("link 模式必须提供 out_dir")

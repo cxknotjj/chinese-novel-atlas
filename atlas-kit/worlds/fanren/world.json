@@ -4,7 +4,7 @@
   "caption": "示意舆图 · 方位与比例非精确",
   "theme": {
     "paper": "#E8DCC5",
-    "paper_image": "base/ui/paper_ornate.webp",
+    "paper_image": "resource/support/ui_paper_ornate.webp",
     "paper_tint": "#C49A62",
     "paper_tint_alpha": 0.035,
     "ink": "#3B332A",

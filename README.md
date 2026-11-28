@@ -25,7 +25,7 @@
 - **每条结论都能回到原文。** 人物、地点、关系、伏笔、地图节点都带 `chN:pM` 坐标；没有证据的推断不写入档案。
 - **一份 `data.json` 投影成多种产物。** 读者站、单文件八视图、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
 - **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。
-- **视觉不是贴图。** 地图由 21 件手绘 PNG + 9 类代码/SVG 变量层组成；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
+- **视觉不是贴图。** 地图由 21 件手绘底件 webp + 9 类代码/SVG 变量层组成；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
 
 ## 用 STAR 看懂
 
@@ -65,7 +65,7 @@
 |---|---|
 | ![疑点索引：第 7 章埋下的线索，到第 800 章仍未再提，沉默 793 章](docs/screenshots/reader-anomalies-fanren.png) | ![境界轨迹：同境界内由浅到深，突破换色](docs/screenshots/realm-colors-fanren.png) |
 
-![《凡人修仙传》多层地图：21 件手绘 PNG + 9 类 SVG 变量层](docs/screenshots/map-fanren.png)
+![《凡人修仙传》多层地图：21 件手绘底件 + 9 类 SVG 变量层](docs/screenshots/map-fanren.png)
 
 > **「未回收」不等于「作者忘了」。** 只分析了前 800 章，全书 2443 章，大量线索在第 800 章后才收。准确表述是「到第 800 章为止仍未回收」——这是读者视角的事实记录，不是对作品的判断。原文与分析档案不随仓库分发（`novals/`、`output/` 均已忽略）。
 
@@ -100,7 +100,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 `-g` 全局安装，所有目录可用；去掉 `-g` 只装到当前目录。更新时重跑同一条命令即可。
 
-**skill 是自包含的**：`novel-atlas` 约 1.8MB，`scripts/`、`template/`、`references/` 都随它一起装进去（六个流程共用同一套脚本与模板，不再各带一份），装完即可运行，**不需要 clone 仓库**。唯一的例外是地图渲染需要仓库里 20MB 的 `atlas-kit/` 手绘素材。资源由 `scripts/sync_skills.py` 从源码同步，CI 会校验副本与源码逐字节一致。
+**skill 是自包含的**：`novel-atlas` 约 1.8MB，`scripts/`、`template/`、`references/` 都随它一起装进去（六个流程共用同一套脚本与模板，不再各带一份），装完即可运行，**不需要 clone 仓库**。唯一的例外是地图渲染需要仓库里 3MB 的 `atlas-kit/resource/` 素材。资源由 `scripts/sync_skills.py` 从源码同步，CI 会校验副本与源码逐字节一致。
 
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
@@ -125,7 +125,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 2. 解压后把 `skills/novel-atlas/` 这一个目录拷进 skill root：Claude Code 是 `~/.claude/skills/`，WorkBuddy 是 `~/.workbuddy/skills/`
 3. 重开会话，skill 列表里出现 `novel-atlas` 即成功
 
-**唯一例外是地图流程**：地图渲染依赖 `atlas-kit/` 的 20MB 手绘素材，没法随 skill 分发，所以做地图时要有一份仓库：
+**唯一例外是地图流程**：地图渲染依赖 `atlas-kit/resource/` 的 3MB 底件，没法随 skill 分发，所以做地图时要有一份仓库：
 
 ```bash
 git clone https://github.com/cxknotjj/chinese-novel-atlas.git
@@ -291,11 +291,11 @@ skills/               novel-atlas 单 Skill（六条流程，自带 scripts/temp
 scripts/              分析、合并、校验、导出、读者站、地图 CLI（源码）
 scripts/sync_skills.py 把 CLI 同步进 novel-atlas；--check 供 CI 校验副本一致性
 references/schema.md  数据契约
-atlas-kit/            21 件 PNG + 9 件变量层
+atlas-kit/            通用底件与 L1–L4 素材库（resource/）
 template/             读者站渲染模板
 template/viewer.js    薄入口，只负责 IIFE 和模块占位
 template/viewer/      12 个按职责拆分的渲染模块（地图/图谱/百科/搜索等）
-template/assets/map/  地图运行时素材（atlas/ 下 23 张 webp）
+atlas-kit/resource/  地图素材库（L1–L4 新素材 + 旧底件 webp/SVG）
 demo/                 线上演示站（GitHub Pages 发布面）
 docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）
@@ -303,7 +303,7 @@ output/fictional/     虚构样例（随仓库分发，CI 使用）
 tests/                单元测试与契约回归
 ```
 
-`output/` 除 `fictional/` 外的分析产物、`template/assets/map/` 的原始高清图、`atlas-kit/_source/` 与 `atlas-kit/geo/` 只在本机保留，已写入 `.gitignore`，不进仓库。
+`output/` 除 `fictional/` 外的分析产物与 `atlas-kit/_source/` 的原始源图只在本机保留，已写入 `.gitignore`，不进仓库。
 
 ---
 

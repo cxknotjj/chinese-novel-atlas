@@ -2,7 +2,7 @@
 
 这不是一张“成图”，而是一套能跨多本小说拼装的地图积木：
 
-- **21 件手绘 PNG**：地形、水、建筑、植被。负责笔触、纸纹和体积感。
+- **21 件手绘底件（webp）**：地形、水、建筑、植被。负责笔触、纸纹和体积感。
 - **9 件代码 / SVG**：路线、标记、罗盘、题签框、印章框。负责会随小说变化的文字、坐标、颜色和尺寸。
 - **packs/**：5 套配色 token，换纸色、墨色、强调色，不重画构图。
 - **worlds/**：每本小说只写地名、势力、坐标、题签文字。
@@ -12,7 +12,7 @@
 
 - `preview/world-fanren-map.png`：《凡人修仙传》越国示意。
 - `preview/world-test-map.png`：虚构《苍梧洲》示意。
-- `preview/base-contact-sheet.png`：21 件手绘 PNG 总览。
+- `preview/base-contact-sheet.png`：21 件手绘底件总览。
 - `preview/vector-contact-sheet.png`：9 件代码 / SVG 总览。
 - `preview/world-fanren-vector.svg`、`world-test-vector.svg`：纯路线 / 标记 / UI 的透明 SVG 叠加层。
 
@@ -20,20 +20,13 @@
 
 ```text
 atlas-kit/
-  base/
-    terrain/        远山、主峰、山脊、坡脚          PNG
-    water/          云雾、水岸、海面纹理（可选）    PNG
-    architecture/   山门、城郭、关隘、洞府、村落、码头 PNG
-    vegetation/     松林、竹林、芦苇、枯树          PNG
-    routes/         旧版路线 PNG（仅作可选手绘 stamp）
-    ui/             纸底、云纹；旧版 UI PNG（可选 stamp）
-    markers/        旧版标记 PNG（可选 stamp）
-  vector/
-    routes/         陆路 / 海路线型样本 SVG
-    ui/             罗盘、题签框、印章框 SVG
-    markers/        城、宗门、秘境、危险 SVG
-    tokens.json     SVG 组件色板与 viewBox
-    README.md       代码 / SVG 组件说明
+  resource/                    唯一素材库
+    terrain/ water/ architecture/ vegetation/ support/   旧底件 webp
+    l1/ l2/ l3/ l4/ shared/                              L1–L4 新素材
+    vector/                                              9 件 SVG + tokens.json + README
+    assets.yaml                                          新老素材统一清单
+    preview.html                                         素材总览
+    README.md
   packs/
     ink-light/      浅绛，默认
     ink-mono/       墨骨
@@ -50,6 +43,8 @@ atlas-kit/
   README.md
   LICENSE.md
 ```
+
+`atlas-kit/resource/` 是唯一素材源；网页运行时、Python 渲染器和 skill 都直接读这里，不再保留第二份副本。
 
 ## 快速使用
 
@@ -75,26 +70,26 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 
 **不需要重画通用山、城、树、云。**
 
-## 21 件 PNG 与 9 件 SVG 的分工
+## 21 件底件与 9 件 SVG 的分工
 
 | 层 | 默认实现 | 原因 |
 |---|---|---|
-| 地形 / 水 / 建筑 / 植被 | PNG | 水墨笔触、纸纹、山石体积，代码画不出同等质感 |
+| 地形 / 水 / 建筑 / 植被 | webp | 水墨笔触、纸纹、山石体积，代码画不出同等质感 |
 | 路线 | `world.layers.routes` 坐标 → 代码平滑 + 虚线 | 固定 PNG 路线不能连接任意节点 |
 | 标记 | `type: city / sect / secret / danger` → SVG | 位置、大小、数量随小说变化 |
 | 罗盘 / 题签 / 印章 | SVG 框 + 代码文字 | 书名、图名、印文必须可改 |
-| 海 | `water_bodies` 多边形 + 代码水色/波纹 | 海岸线是数据，不是固定 stamp；`water_sea_01.png` 可选叠加纹理 |
+| 海 | `water_bodies` 多边形 + 代码水色/波纹 | 海岸线是数据，不是固定 stamp；`water_sea_01.webp` 可选叠加纹理 |
 
-9 件旧 PNG（`base/routes`、`base/ui`、`base/markers`）仍保留为**可选手绘 stamp**。只有当某本小说需要特别手绘的路线/标记/UI 时，在 `world.json` 项里写 `"style": "png"` 才会走 PNG 分支；默认不读取。
+旧版路线/标记/UI 的 PNG 源图已移出运行时，仅作为本地 `_source/` 备份；默认路线、标记、UI 全部由 SVG / 代码生成。
 
 ## 资产规则
 
-- PNG 统一 640×640 透明画布、统一左上柔光、地标脚点 `(50%, 87.5%)`，云 / 水 / UI 用中心点。
+- 底件统一 640×640 透明画布、统一左上柔光、地标脚点 `(50%, 87.5%)`，云 / 水 / UI 用中心点。
 - 平视偏俯 15–25°，不要等距透视。
 - 不烘焙文字、不出现专名、不画人物脸。
 - 题签、印章、地名、路线、标记优先代码 / SVG。
 - 每件资产在 `manifest.json` 里区分 `media: "png"` 或 `media: "vector"`；SVG 件带 `viewBox` 和 `vector` 类型。
-- 换风格包只换颜色 token；`vector/tokens.json` 记录 SVG 组件色板。
+- 换风格包只换颜色 token；`resource/vector/tokens.json` 记录 SVG 组件色板。
 
 ## 图层顺序
 
@@ -116,7 +111,7 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 ```json
 "theme": {
   "paper": "#E8DCC5",
-  "paper_image": "base/ui/paper_ornate.webp",
+  "paper_image": "resource/support/ui_paper_ornate.webp",
   "paper_tint": "#C49A62",
   "paper_tint_alpha": 0.035,
   "ink": "#3B332A",
@@ -134,11 +129,11 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 
 `preview/reuse-report.json` / `reuse-report.md` 的当前结果：
 
-- 手绘 PNG：21 件，两个世界实际用到 21 件（21/21）。
+- 手绘底件：21 件，两个世界实际用到 21 件（21/21）。
 - 代码 / SVG：9 件，两个世界实际用到 9 件（9/9）。
-- 两个世界共享 PNG 9 件、SVG 8 件。
-- 只出现在《凡人》：PNG 5 件。
-- 只出现在《苍梧》：PNG 7 件、SVG 1 件（危险标记）。
+- 两个世界共享底件 9 件、SVG 8 件。
+- 只出现在《凡人》：底件 5 件。
+- 只出现在《苍梧》：底件 7 件、SVG 1 件（危险标记）。
 
 这说明底件不是“为《凡人》画的一套图”，而是两个不同世界都能共用的积木；同时，会随小说变化的 9 件已经交给代码 / SVG。
 
@@ -148,20 +143,18 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 
 ```powershell
 cd D:\Desktop\project\chinese-novel-atlas
-python scripts\prepare_atlas_web.py
 python scripts\build.py --data output\fictional\data.json --out demo\ --name index.html
 ```
 
-- `prepare_atlas_web.py` 读本目录 `manifest.json`，把 21 件 PNG 转成 webp（质量 86，保持 640 画布和 pivot），再复制 `paper_ornate.webp`、`water_sea_01.webp`，输出到 `template/assets/map/atlas/`。
-- `viewer.js` 的资产表读网页侧 `manifest.json`；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制，不消费固定 PNG。
-- `build.py` 构建单文件时内联 23 张图（21 件 + 纸底 + 海纹）；网页地图数据来自 `map_layout` 的 `regions / nodes / terrain / routes / atlas`。
+- `viewer.js` 的资产表直接引用 `atlas-kit/resource/` 下的 webp；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制。
+- `build.py` 构建单文件时按 `__ASSET__:resource/...` 内联 23 张图（21 件 + 纸底 + 海纹）；网页地图数据来自 `map_layout` 的 `regions / nodes / terrain / routes / atlas`。
 - 网页裁剪/摆放与 Python 渲染器共用同一套 `asset id`、pivot 和 21+9 分工。
 
 ## 重新生成
 
 ```powershell
 cd D:\Desktop\project\chinese-novel-atlas\atlas-kit
-python _source\build_vectors.py       # 生成 vector/ 下 9 件 SVG
+python _source\build_vectors.py       # 生成 resource/vector/ 下 9 件 SVG
 python _source\build_contact_sheets.py # 生成两张总览表
 python _source\rebuild_meta.py         # 更新 manifest + 复用报告
 ```

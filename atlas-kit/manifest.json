@@ -1,8 +1,8 @@
 {
   "name": "东方国风地图通用底件库",
   "version": "0.2.0",
-  "style": "浅绛淡彩水墨 · 21 PNG + 9 SVG",
-  "description": "跨小说的通用底件层：21 件手绘 PNG 负责笔触与纸纹，9 件代码/SVG 负责路线、标记、罗盘、题签、印章；小说专名、势力、坐标放在 worlds/*/world.json。",
+  "style": "浅绛淡彩水墨 · 21 底件 webp + 9 SVG",
+  "description": "跨小说的通用底件层：21 件手绘底件负责笔触与纸纹，9 件代码/SVG 负责路线、标记、罗盘、题签、印章；小说专名、势力、坐标放在 worlds/*/world.json。",
   "asset_count": 30,
   "canvas": [
     640,
@@ -19,7 +19,7 @@
     {
       "id": "terrain_far_01",
       "name": "远山 A",
-      "file": "base/terrain/far/terrain_far_01.png",
+      "file": "resource/terrain/terrain_far_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -44,7 +44,7 @@
     {
       "id": "terrain_far_02",
       "name": "远山 B",
-      "file": "base/terrain/far/terrain_far_02.png",
+      "file": "resource/terrain/terrain_far_02.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -69,7 +69,7 @@
     {
       "id": "terrain_peak_01",
       "name": "主峰 A",
-      "file": "base/terrain/main-peak/terrain_peak_01.png",
+      "file": "resource/terrain/terrain_peak_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -93,7 +93,7 @@
     {
       "id": "terrain_peak_02",
       "name": "主峰 B",
-      "file": "base/terrain/main-peak/terrain_peak_02.png",
+      "file": "resource/terrain/terrain_peak_02.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -117,7 +117,7 @@
     {
       "id": "terrain_ridge_01",
       "name": "山脊 A",
-      "file": "base/terrain/ridge/terrain_ridge_01.png",
+      "file": "resource/terrain/terrain_ridge_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -141,7 +141,7 @@
     {
       "id": "terrain_ridge_02",
       "name": "山脊 B",
-      "file": "base/terrain/ridge/terrain_ridge_02.png",
+      "file": "resource/terrain/terrain_ridge_02.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -166,7 +166,7 @@
     {
       "id": "terrain_slope_01",
       "name": "坡脚",
-      "file": "base/terrain/slope/terrain_slope_01.png",
+      "file": "resource/terrain/terrain_slope_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -190,7 +190,7 @@
     {
       "id": "water_cloud_01",
       "name": "云雾 A",
-      "file": "base/water/cloud/water_cloud_01.png",
+      "file": "resource/water/water_cloud_01.webp",
       "type": "water",
       "tags": [
         "water",
@@ -214,7 +214,7 @@
     {
       "id": "water_cloud_02",
       "name": "云雾 B",
-      "file": "base/water/cloud/water_cloud_02.png",
+      "file": "resource/water/water_cloud_02.webp",
       "type": "water",
       "tags": [
         "water",
@@ -238,7 +238,7 @@
     {
       "id": "water_bank_01",
       "name": "水岸 A",
-      "file": "base/water/bank/water_bank_01.png",
+      "file": "resource/water/water_bank_01.webp",
       "type": "water",
       "tags": [
         "water",
@@ -263,7 +263,7 @@
     {
       "id": "water_bank_02",
       "name": "水岸 B",
-      "file": "base/water/bank/water_bank_02.png",
+      "file": "resource/water/water_bank_02.webp",
       "type": "water",
       "tags": [
         "water",
@@ -287,7 +287,7 @@
     {
       "id": "arch_sect_gate_01",
       "name": "山门",
-      "file": "base/architecture/sect-gate/arch_sect_gate_01.png",
+      "file": "resource/architecture/arch_sect_gate_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -311,7 +311,7 @@
     {
       "id": "arch_city_wall_01",
       "name": "城郭",
-      "file": "base/architecture/city-wall/arch_city_wall_01.png",
+      "file": "resource/architecture/arch_city_wall_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -335,7 +335,7 @@
     {
       "id": "arch_pass_01",
       "name": "关隘",
-      "file": "base/architecture/pass/arch_pass_01.png",
+      "file": "resource/architecture/arch_pass_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -359,7 +359,7 @@
     {
       "id": "arch_cave_01",
       "name": "洞府",
-      "file": "base/architecture/cave/arch_cave_01.png",
+      "file": "resource/architecture/arch_cave_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -383,7 +383,7 @@
     {
       "id": "arch_village_01",
       "name": "村落",
-      "file": "base/architecture/village/arch_village_01.png",
+      "file": "resource/architecture/arch_village_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -406,7 +406,7 @@
     {
       "id": "arch_dock_01",
       "name": "码头",
-      "file": "base/architecture/dock/arch_dock_01.png",
+      "file": "resource/architecture/arch_dock_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -430,7 +430,7 @@
     {
       "id": "veg_pine_01",
       "name": "松林",
-      "file": "base/vegetation/pine/veg_pine_01.png",
+      "file": "resource/vegetation/veg_pine_01.webp",
       "type": "vegetation",
       "tags": [
         "vegetation",
@@ -454,7 +454,7 @@
     {
       "id": "veg_bamboo_01",
       "name": "竹林",
-      "file": "base/vegetation/bamboo/veg_bamboo_01.png",
+      "file": "resource/vegetation/veg_bamboo_01.webp",
       "type": "vegetation",
       "tags": [
         "vegetation",
@@ -477,7 +477,7 @@
     {
       "id": "veg_reeds_01",
       "name": "芦苇",
-      "file": "base/vegetation/reeds/veg_reeds_01.png",
+      "file": "resource/vegetation/veg_reeds_01.webp",
       "type": "vegetation",
       "tags": [
         "vegetation",
@@ -501,7 +501,7 @@
     {
       "id": "veg_dead_tree_01",
       "name": "枯树",
-      "file": "base/vegetation/dead-tree/veg_dead_tree_01.png",
+      "file": "resource/vegetation/veg_dead_tree_01.webp",
       "type": "vegetation",
       "tags": [
         "vegetation",
@@ -524,7 +524,7 @@
     {
       "id": "route_land_01",
       "name": "陆路",
-      "file": "vector/routes/route_land.svg",
+      "file": "resource/vector/routes/route_land.svg",
       "type": "route",
       "tags": [
         "route",
@@ -548,13 +548,12 @@
         470,
         150
       ],
-      "note": "线型样本；真实路线由 world.layers.routes 坐标生成，不是固定 stamp。",
-      "legacy_png": "base/routes/route_land_01.png"
+      "note": "线型样本；真实路线由 world.layers.routes 坐标生成，不是固定 stamp。"
     },
     {
       "id": "route_sea_01",
       "name": "水路",
-      "file": "vector/routes/route_sea.svg",
+      "file": "resource/vector/routes/route_sea.svg",
       "type": "route",
       "tags": [
         "route",
@@ -578,13 +577,12 @@
         470,
         150
       ],
-      "note": "线型样本；真实路线由 world.layers.routes 坐标生成。",
-      "legacy_png": "base/routes/route_sea_01.png"
+      "note": "线型样本；真实路线由 world.layers.routes 坐标生成。"
     },
     {
       "id": "ui_compass_01",
       "name": "罗盘",
-      "file": "vector/ui/compass.svg",
+      "file": "resource/vector/ui/compass.svg",
       "type": "ui",
       "tags": [
         "ui",
@@ -608,13 +606,12 @@
         100,
         100
       ],
-      "note": "罗盘线稿；方向针与刻度可缩放。",
-      "legacy_png": "base/ui/ui_compass_01.png"
+      "note": "罗盘线稿；方向针与刻度可缩放。"
     },
     {
       "id": "ui_cartouche_01",
       "name": "题签",
-      "file": "vector/ui/cartouche_frame.svg",
+      "file": "resource/vector/ui/cartouche_frame.svg",
       "type": "ui",
       "tags": [
         "ui",
@@ -638,13 +635,12 @@
         100,
         205
       ],
-      "note": "空题签框；文字由 world.ui[].text 写入。",
-      "legacy_png": "base/ui/ui_cartouche_01.png"
+      "note": "空题签框；文字由 world.ui[].text 写入。"
     },
     {
       "id": "ui_seal_01",
       "name": "印章",
-      "file": "vector/ui/seal_frame.svg",
+      "file": "resource/vector/ui/seal_frame.svg",
       "type": "ui",
       "tags": [
         "ui",
@@ -668,13 +664,12 @@
         100,
         100
       ],
-      "note": "空印章框；印文由 world.ui[].text 写入。",
-      "legacy_png": "base/ui/ui_seal_01.png"
+      "note": "空印章框；印文由 world.ui[].text 写入。"
     },
     {
       "id": "marker_city_01",
       "name": "城标记",
-      "file": "vector/markers/marker_city.svg",
+      "file": "resource/vector/markers/marker_city.svg",
       "type": "marker",
       "tags": [
         "marker",
@@ -698,13 +693,12 @@
         100,
         100
       ],
-      "note": "城标记；默认替换固定 PNG 标记。",
-      "legacy_png": "base/markers/marker_city_01.png"
+      "note": "城标记；默认替换固定 PNG 标记。"
     },
     {
       "id": "marker_sect_01",
       "name": "宗门标记",
-      "file": "vector/markers/marker_sect.svg",
+      "file": "resource/vector/markers/marker_sect.svg",
       "type": "marker",
       "tags": [
         "marker",
@@ -728,13 +722,12 @@
         100,
         100
       ],
-      "note": "宗门标记；默认替换固定 PNG 标记。",
-      "legacy_png": "base/markers/marker_sect_01.png"
+      "note": "宗门标记；默认替换固定 PNG 标记。"
     },
     {
       "id": "marker_secret_01",
       "name": "秘境标记",
-      "file": "vector/markers/marker_secret.svg",
+      "file": "resource/vector/markers/marker_secret.svg",
       "type": "marker",
       "tags": [
         "marker",
@@ -758,13 +751,12 @@
         100,
         100
       ],
-      "note": "秘境标记；默认替换固定 PNG 标记。",
-      "legacy_png": "base/markers/marker_secret_01.png"
+      "note": "秘境标记；默认替换固定 PNG 标记。"
     },
     {
       "id": "marker_danger_01",
       "name": "危险标记",
-      "file": "vector/markers/marker_danger.svg",
+      "file": "resource/vector/markers/marker_danger.svg",
       "type": "marker",
       "tags": [
         "marker",
@@ -788,15 +780,14 @@
         100,
         100
       ],
-      "note": "危险标记；默认替换固定 PNG 标记。",
-      "legacy_png": "base/markers/marker_danger_01.png"
+      "note": "危险标记；默认替换固定 PNG 标记。"
     }
   ],
   "support_assets": [
     {
       "id": "ui_paper_ornate",
       "name": "空白 ornate 纸底",
-      "file": "base/ui/paper_ornate.webp",
+      "file": "resource/support/ui_paper_ornate.webp",
       "type": "support",
       "tags": [
         "paper",
@@ -812,7 +803,7 @@
     {
       "id": "ornament_corner_cloud",
       "name": "如意云纹角饰",
-      "file": "base/ui/ornament_corner_cloud.webp",
+      "file": "resource/support/ornament_corner_cloud.webp",
       "type": "support",
       "tags": [
         "ornament",
@@ -827,7 +818,7 @@
     {
       "id": "ornament_divider_cloud",
       "name": "云纹分隔",
-      "file": "base/ui/ornament_divider_cloud.webp",
+      "file": "resource/support/ornament_divider_cloud.webp",
       "type": "support",
       "tags": [
         "ornament",
@@ -842,7 +833,7 @@
     {
       "id": "water_sea_01",
       "name": "海面纹理（可选）",
-      "file": "base/water/sea/water_sea_01.png",
+      "file": "resource/water/water_sea_01.webp",
       "type": "support",
       "tags": [
         "water",
@@ -865,9 +856,9 @@
   "vector_count": 9,
   "vector_system": {
     "library": "vector_lib.py",
-    "tokens": "vector/tokens.json",
-    "docs": "vector/README.md",
-    "svg_assets": "vector/",
+    "tokens": "resource/vector/tokens.json",
+    "docs": "resource/vector/README.md",
+    "svg_assets": "resource/vector/",
     "default": true,
     "legacy_png_note": "9 件旧 PNG 保留为可选手绘 stamp；默认渲染不读取。"
   }

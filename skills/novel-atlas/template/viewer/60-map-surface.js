@@ -59,7 +59,7 @@
     ctx.stroke();
   }
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
-  // 21 件手绘 PNG 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
+  // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
   // 文字、路线、标记位置都来自 map_layout，不烘焙进图片。
   const ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
   const ATLAS_THEME = Object.assign({
@@ -68,33 +68,33 @@
   }, ATLAS.palette || {});
 
   const ATLAS_STAMPS = [
-    { id: 'terrain_far_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_far_01.webp' },
-    { id: 'terrain_far_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_far_02.webp' },
-    { id: 'terrain_peak_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_peak_01.webp' },
-    { id: 'terrain_peak_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_peak_02.webp' },
-    { id: 'terrain_ridge_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_ridge_01.webp' },
-    { id: 'terrain_ridge_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_ridge_02.webp' },
-    { id: 'terrain_slope_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/terrain_slope_01.webp' },
-    { id: 'water_cloud_01', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:map/atlas/water_cloud_01.webp' },
-    { id: 'water_cloud_02', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:map/atlas/water_cloud_02.webp' },
-    { id: 'water_bank_01', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/water_bank_01.webp' },
-    { id: 'water_bank_02', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/water_bank_02.webp' },
-    { id: 'arch_sect_gate_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_sect_gate_01.webp' },
-    { id: 'arch_city_wall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_city_wall_01.webp' },
-    { id: 'arch_pass_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_pass_01.webp' },
-    { id: 'arch_cave_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_cave_01.webp' },
-    { id: 'arch_village_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_village_01.webp' },
-    { id: 'arch_dock_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/arch_dock_01.webp' },
-    { id: 'veg_pine_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/veg_pine_01.webp' },
-    { id: 'veg_bamboo_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/veg_bamboo_01.webp' },
-    { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:map/atlas/veg_reeds_01.webp' },
-    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:map/atlas/veg_dead_tree_01.webp' }
+    { id: 'terrain_far_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_far_01.webp' },
+    { id: 'terrain_far_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_far_02.webp' },
+    { id: 'terrain_peak_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_peak_01.webp' },
+    { id: 'terrain_peak_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_peak_02.webp' },
+    { id: 'terrain_ridge_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_ridge_01.webp' },
+    { id: 'terrain_ridge_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_ridge_02.webp' },
+    { id: 'terrain_slope_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_slope_01.webp' },
+    { id: 'water_cloud_01', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:resource/water/water_cloud_01.webp' },
+    { id: 'water_cloud_02', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:resource/water/water_cloud_02.webp' },
+    { id: 'water_bank_01', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:resource/water/water_bank_01.webp' },
+    { id: 'water_bank_02', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:resource/water/water_bank_02.webp' },
+    { id: 'arch_sect_gate_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_sect_gate_01.webp' },
+    { id: 'arch_city_wall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_city_wall_01.webp' },
+    { id: 'arch_pass_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_pass_01.webp' },
+    { id: 'arch_cave_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_cave_01.webp' },
+    { id: 'arch_village_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_village_01.webp' },
+    { id: 'arch_dock_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_dock_01.webp' },
+    { id: 'veg_pine_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_pine_01.webp' },
+    { id: 'veg_bamboo_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_bamboo_01.webp' },
+    { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:resource/vegetation/veg_reeds_01.webp' },
+    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' }
   ];
   const ATLAS_STAMP_BY_ID = {};
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
   const ATLAS_SUPPORT = {
-    paper: '__ASSET__:map/atlas/ui_paper_ornate.webp',
-    sea: '__ASSET__:map/atlas/water_sea_01.webp'
+    paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
+    sea: '__ASSET__:resource/water/water_sea_01.webp'
   };
 
   function atlasRgba(hex, alpha) {
@@ -436,7 +436,7 @@
     const visibleRegions = new Set((mapModel.regions || []).map(r => r.id));
     const featureVisible = f => !f.region || visibleRegions.has(f.region);
 
-    // 山脊：默认直接使用手绘 PNG ridge；无图时退回代码墨线
+    // 山脊：默认直接使用手绘底件 ridge；无图时退回代码墨线
     (terrain.ridges || []).filter(featureVisible).forEach((ridge, i) => {
       const pts = ridge.points || [];
       if (ATLAS.terrainStamps !== false && pts.length >= 2) {
@@ -452,7 +452,7 @@
       }
     });
 
-    // 河流：双线水脉，不用固定 PNG
+    // 河流：双线水脉，不用固定底件
     (terrain.rivers || []).filter(featureVisible).forEach(r => {
       const pts = smoothWorldPoints(r.points).map(p => atlasWorldScreen(p));
       if (pts.length < 2) return;

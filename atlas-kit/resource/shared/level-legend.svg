@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="title desc">
+  <title id="title">L1–L4 图例</title>
+  <desc id="desc">地理层级 L1–L4 与大陆 / 海洋 / 异界三分支的统一图例，地点面板和地图共用。</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5eddc"/>
+      <stop offset="1" stop-color="#eadfc9"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="220" fill="url(#paper)"/>
+  <rect x="18" y="18" width="924" height="184" fill="none" stroke="#a28c72" opacity=".5"/>
+  <g font-family="'Noto Serif SC','Source Han Serif SC','Songti SC',serif">
+    <text x="42" y="52" font-size="19" fill="#40382e" letter-spacing="1.5">地理层级图例</text>
+    <text x="42" y="72" font-size="10" fill="#8a7862">LEVEL &amp; BRANCH · 地点面板 / 地图共用</text>
+
+    <g transform="translate(42 106)">
+      <rect width="190" height="34" rx="4" fill="#f7efe1" stroke="#b6a58d" stroke-width=".7"/>
+      <rect width="34" height="34" rx="4" fill="#8d5f3f"/>
+      <text x="17" y="22" text-anchor="middle" font-size="14" fill="#fff8eb">L1</text>
+      <text x="46" y="22" font-size="13" fill="#40382e">世界分支</text>
+      <text x="180" y="22" text-anchor="end" font-size="10" fill="#8d7a64">大陆 / 海洋 / 异界</text>
+    </g>
+    <g transform="translate(250 106)">
+      <rect width="190" height="34" rx="4" fill="#f7efe1" stroke="#b6a58d" stroke-width=".7"/>
+      <rect width="34" height="34" rx="4" fill="#a97c58"/>
+      <text x="17" y="22" text-anchor="middle" font-size="14" fill="#fff8eb">L2</text>
+      <text x="46" y="22" font-size="13" fill="#40382e">区域 / 州 / 国</text>
+      <text x="180" y="22" text-anchor="end" font-size="10" fill="#8d7a64">可同级嵌套</text>
+    </g>
+    <g transform="translate(458 106)">
+      <rect width="190" height="34" rx="4" fill="#f7efe1" stroke="#b6a58d" stroke-width=".7"/>
+      <rect width="34" height="34" rx="4" fill="#667f6e"/>
+      <text x="17" y="22" text-anchor="middle" font-size="14" fill="#fff8eb">L3</text>
+      <text x="46" y="22" font-size="13" fill="#40382e">城池 / 山脉 / 集市</text>
+      <text x="180" y="22" text-anchor="end" font-size="10" fill="#8d7a64">含岛屿</text>
+    </g>
+    <g transform="translate(666 106)">
+      <rect width="190" height="34" rx="4" fill="#f7efe1" stroke="#b6a58d" stroke-width=".7"/>
+      <rect width="34" height="34" rx="4" fill="#5a7480"/>
+      <text x="17" y="22" text-anchor="middle" font-size="14" fill="#fff8eb">L4</text>
+      <text x="46" y="22" font-size="13" fill="#40382e">建筑群 / 院落 / 洞室</text>
+      <text x="180" y="22" text-anchor="end" font-size="10" fill="#8d7a64">可续嵌套</text>
+    </g>
+
+    <g transform="translate(42 166)">
+      <circle r="4" fill="#8d5f3f"/><text x="12" y="4" font-size="11" fill="#6f5c49">大陆</text>
+      <circle cx="86" r="4" fill="#4e7480"/><text x="98" y="4" font-size="11" fill="#6f5c49">海洋</text>
+      <circle cx="172" r="4" fill="#6e667b"/><text x="184" y="4" font-size="11" fill="#6f5c49">异界</text>
+      <text x="310" y="4" font-size="10" fill="#8a7862">色相只区分分支，不区分等级；L 标签始终显示在行首。</text>
+    </g>
+    <text x="902" y="166" text-anchor="end" font-size="10" fill="#8a7862">不追加“大陆 / 海域 / 秘境”后缀</text>
+  </g>
+</svg>

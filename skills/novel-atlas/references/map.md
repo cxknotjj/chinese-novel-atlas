@@ -1,7 +1,7 @@
 # 小说地图渲染
 
 > 本文件是 `novel-atlas` 的「小说地图渲染」流程，按需读取；公共契约见 `SKILL.md`。
-> **地图流程需要一份完整仓库**：渲染依赖 `atlas-kit/` 的 21 件手绘素材（约 20MB），
+> **地图流程需要一份完整仓库**：渲染依赖 `atlas-kit/resource/` 的底件与 SVG（约 3MB），
 > 没法随 skill 分发。`scripts/atlas_map.py` 只负责编排，素材在项目根里。
 > 其余五个流程装完即可用，不依赖仓库。
 
@@ -13,6 +13,7 @@
 
 ```text
 atlas-kit/manifest.json
+atlas-kit/resource/
 scripts/build.py
 template/viewer.js
 template/viewer/
@@ -21,7 +22,7 @@ template/viewer/
 默认从当前目录向上找；也可以显式传：
 
 ```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" info --project-root "<项目根>"
+python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
 ```
 
 `SKILL_DIR` 是本 skill 所在目录。项目根不是本 skill 目录；不要在里面找 `atlas-kit`。
@@ -31,7 +32,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" info --project-root "<项目根>"
 | 层 | 内容 | 谁负责 |
 |---|---|---|
 | 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `data.json` |
-| 共用底件 | 21 件手绘 PNG（地形 7 / 水 4 / 建筑 6 / 植被 4）+ 纸底 / 海纹 | `atlas-kit/` |
+| 共用底件 | 21 件手绘底件 webp（地形 7 / 水 4 / 建筑 6 / 植被 4）+ 纸底 / 海纹 | `atlas-kit/resource/` |
 | 变量渲染 | 路线、标记、题签、印章、罗盘、海面、标签避让、缩放 LOD | `template/viewer.js` 的 atlas 段 |
 
 21 件 PNG 只作为 `stamps` 摆放，不是整张底图。9 件变量组件全部由 Canvas 画：航线/道路 2 类、题签/印章/罗盘 3 类、地点标记 4 类。**不要把地名、题签、印章、路线文字烘焙进图片。**
@@ -124,7 +125,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" levels --
 ### 4. 审计
 
 ```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" audit --project-root "<项目根>" --data "output\fictional\data.json"
+python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" audit --data "output\fictional\data.json"
 ```
 
 审计会检查：

@@ -30,7 +30,7 @@ The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `
 - **Every claim carries a source coordinate.** People, places, relations, plot threads and map nodes all reference `chN:pM`. Inferences without textual evidence are not written into the archive.
 - **One dataset, many outputs.** Reader site, single-file eight-view HTML, map, setting compendium, character table, cross-book metrics.
 - **Reader-facing, spoiler-free.** A `cutoff_ch` truncates characters, relations, plot threads and map layers to your reading progress.
-- **Maps aren't stickers.** 21 hand-drawn PNG assets composited with 9 code/SVG variable layers.
+- **Maps aren't stickers.** 21 hand-drawn webp base assets composited with 9 code/SVG variable layers.
 
 ## Install
 
@@ -40,7 +40,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 The skill is **self-contained**: `novel-atlas` is ~1.8 MB with `scripts/`, `template/` and `references/` inside it. All six flows share one copy of the CLI and viewer template, so there is nothing to clone. Those copies are generated from source by `scripts/sync_skills.py`, and CI fails if a copy drifts from its source.
 
-The one exception is the `map` flow: map rendering needs the 20 MB hand-drawn `atlas-kit/` assets, which are not vendored. Clone the repo if you want to build maps.
+The one exception is the `map` flow: map rendering needs the 3 MB hand-drawn `atlas-kit/resource/` assets, which are not vendored. Clone the repo if you want to build maps.
 
 ## Quick start
 

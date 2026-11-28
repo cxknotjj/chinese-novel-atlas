@@ -704,15 +704,15 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 #### 位图资源与内联约定（asset）
 
-示意 2D 的网页素材在 `template/assets/map/atlas/`，由 `scripts/prepare_atlas_web.py` 从 `atlas-kit/manifest.json` 生成：
+示意 2D 的网页素材在 `atlas-kit/resource/`，直接消费 webp，不再经过构建转换：
 
-- 21 件 PNG 转 webp（质量 86，保持 640 画布与 pivot），复制 `ui_paper_ornate.webp`、`water_sea_01.webp`；
-- 生成网页侧 `manifest.json`，字段 `id / name / type / pivot / size / file / source / bytes`；
-- `template/viewer/60-map-surface.js` 的资产表读这份 manifest；缺图时构建失败。
+- `terrain/` `water/` `architecture/` `vegetation/` `support/` 共 25 件 webp；
+- `template/viewer/60-map-surface.js` 的资产表按类别引用这些 webp；缺图时构建失败；
+- `atlas-kit/manifest.json` 记录同一批资产的 id / pivot / size / file，Python 渲染器共用。
 
-**内联机制**：模板 JS 用占位符 `__ASSET__:map/atlas/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `template/assets/<相对路径>` 读文件，转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
+**内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件，转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
 
-**体积预算**：21 件 PNG 原始约 11 MB，转 webp 后约 1.07 MB；构建内联 23 张，原始 1,075 KB，base64 后约 1.44 MB。实测单文件：虚构样例 **1.66 MB**，凡人 500 章 **2.24 MB**。
+**体积预算**：运行时 23 张 webp 约 1.07 MB；base64 后约 1.44 MB。实测单文件：虚构样例 **1.66 MB**，凡人 500 章 **2.24 MB**。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 

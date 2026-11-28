@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
 
-只做四件事：审计 map_layout/atlas、输出 M0–M4 证据等级、准备网页底件、调用项目 build.py 出单文件页。
+只做三件事：审计 map_layout/atlas、输出 M0–M4 证据等级、调用项目 build.py 出单文件页。
 不生成像素地图，不猜证据坐标，不替代项目自带的 validate.py。示意 2D 的节点坐标可以按包含关系随机/自动摆放，但必须避让建筑与标签。
 
 用法：
-    python atlas_map.py info   --project-root D:\Desktop\project\chinese-novel-atlas
-    python atlas_map.py audit  --project-root ... --data output\fictional\data.json
-    python atlas_map.py levels --project-root ... --data output\fictional\data.json
-    python atlas_map.py build  --project-root ... --data ... --out demo --name index.html
-    python atlas_map.py prepare --project-root ...
+    python atlas_map.py --project-root D:\Desktop\project\chinese-novel-atlas info
+    python atlas_map.py --project-root ... audit  --data output\fictional\data.json
+    python atlas_map.py --project-root ... levels --data output\fictional\data.json
+    python atlas_map.py --project-root ... build  --data ... --out demo --name index.html
 """
 
 from __future__ import annotations
@@ -37,16 +36,16 @@ def find_project_root(explicit: str | None) -> Path:
     for cand in candidates:
         cand = cand.expanduser().resolve()
         for p in [cand, *cand.parents]:
-            # atlas-kit/base 是关键区分：skill 里也带了 manifest.json 与 scripts/build.py，
+            # atlas-kit/resource 是关键区分：skill 里也带了 manifest.json 与 scripts/build.py，
             # 但没有 21 件手绘素材，渲染会失败，所以不能把 skill 目录当项目根。
             if ((p / "atlas-kit" / "manifest.json").is_file()
-                    and (p / "atlas-kit" / "base").is_dir()
+                    and (p / "atlas-kit" / "resource").is_dir()
                     and (p / "scripts" / "build.py").is_file()):
                 return p
     raise SystemExit(
         "找不到 Novel Atlas 项目根：需要同时包含 atlas-kit/manifest.json、"
-        "atlas-kit/base/ 与 scripts/build.py。\n"
-        "地图渲染依赖 20MB 手绘素材，无法随 skill 分发，请 clone 仓库后指定：\n"
+        "atlas-kit/resource/ 与 scripts/build.py。\n"
+        "地图渲染依赖 3MB 的 atlas-kit/resource/ 素材，无法随 skill 分发，请 clone 仓库后指定：\n"
         "  git clone https://github.com/cxknotjj/chinese-novel-atlas.git\n"
         "  或设置 NOVEL_ATLAS_ROOT=<仓库根>"
     )
@@ -67,11 +66,6 @@ def atlas_asset_ids(root: Path) -> tuple[set[str], set[str]]:
         a["id"] for a in kit.get("assets", []) if a.get("media") == "png"
     }
     support_ids = {a["id"] for a in kit.get("support_assets", [])}
-    web_path = root / "template" / "assets" / "map" / "atlas" / "manifest.json"
-    if web_path.is_file():
-        web = load_json(web_path)
-        png_ids |= {a["id"] for a in web.get("assets", [])}
-        support_ids |= {a["id"] for a in web.get("support_assets", [])}
     return png_ids, support_ids
 
 
@@ -311,12 +305,10 @@ def run_python(root: Path, script: str, extra: list[str]) -> None:
 def cmd_info(args) -> None:
     root = find_project_root(args.project_root)
     png_ids, support_ids = atlas_asset_ids(root)
-    web_manifest = root / "template" / "assets" / "map" / "atlas" / "manifest.json"
     print(f"project      {root}")
     print(f"atlas-kit    {len(png_ids)} raster assets")
     print(f"support      {len(support_ids)} assets")
     print(f"viewer       {root / 'template' / 'viewer.js'}")
-    print(f"web manifest {'ok' if web_manifest.is_file() else 'missing'}")
     print(f"build        {root / 'scripts' / 'build.py'}")
 
 
@@ -346,11 +338,6 @@ def cmd_levels(args) -> None:
     print(json.dumps(compute_map_levels(data), ensure_ascii=False, indent=2))
 
 
-def cmd_prepare(args) -> None:
-    root = find_project_root(args.project_root)
-    run_python(root, "scripts/prepare_atlas_web.py", [])
-
-
 def cmd_build(args) -> None:
     root = find_project_root(args.project_root)
     data_path = Path(args.data)
@@ -364,10 +351,6 @@ def cmd_build(args) -> None:
     print_audit(report, False)
     if report["errors"]:
         raise SystemExit("审计失败，未构建。")
-
-    web_manifest = root / "template" / "assets" / "map" / "atlas" / "manifest.json"
-    if args.refresh_assets or not web_manifest.is_file():
-        run_python(root, "scripts/prepare_atlas_web.py", [])
 
     out_dir.mkdir(parents=True, exist_ok=True)
     name = args.name
@@ -400,15 +383,11 @@ def main() -> None:
     p_levels.add_argument("--cutoff", type=int, default=None, help="按第 N 章截断后再分级")
     p_levels.set_defaults(func=cmd_levels)
 
-    p_prepare = sub.add_parser("prepare", help="把 atlas-kit PNG 转成网页 webp")
-    p_prepare.set_defaults(func=cmd_prepare)
-
-    p_build = sub.add_parser("build", help="审计 + 准备底件 + 构建单文件页面")
+    p_build = sub.add_parser("build", help="审计后构建单文件页面")
     p_build.add_argument("--data", required=True, help="data.json 路径")
     p_build.add_argument("--out", required=True, help="输出目录")
     p_build.add_argument("--name", default="atlas.html", help="输出文件名，默认 atlas.html")
     p_build.add_argument("--external", action="store_true", help="数据外置为 data.js，不内联")
-    p_build.add_argument("--refresh-assets", action="store_true", help="强制重转 21 件 webp")
     p_build.set_defaults(func=cmd_build)
 
     args = ap.parse_args()

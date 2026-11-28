@@ -41,7 +41,7 @@ NEVER_VENDOR = {"sync_skills.py"}
 # 每个 skill 自带什么。
 #
 # scripts: "all" = 整棵 scripts/ 树（含 novel_atlas 包）；list = 只带指定文件
-# template: True = 带 viewer 源码 + 模板真正引用的 23 张素材
+# template: True = 带 viewer 源码 + 地图运行时素材
 # references: 额外的按需资源
 #
 # 只有一个 skill：六个流程（拆书/问答/疑点/对比/导出/地图）共用一套脚本与模板，
@@ -54,6 +54,34 @@ VENDOR = {
         "references": ["schema.md", "place-taxonomy.md", "map-research.md"],
     },
 }
+
+# 地图页面真正消费的 23 张运行时 webp（21 件底件 + 纸底 + 海纹）。
+# 源在 atlas-kit/resource/，skill 内复制到同路径，build.py 按 resource/ 前缀读取。
+VIEWER_ASSETS = [
+    "terrain/terrain_far_01.webp",
+    "terrain/terrain_far_02.webp",
+    "terrain/terrain_peak_01.webp",
+    "terrain/terrain_peak_02.webp",
+    "terrain/terrain_ridge_01.webp",
+    "terrain/terrain_ridge_02.webp",
+    "terrain/terrain_slope_01.webp",
+    "water/water_cloud_01.webp",
+    "water/water_cloud_02.webp",
+    "water/water_bank_01.webp",
+    "water/water_bank_02.webp",
+    "water/water_sea_01.webp",
+    "architecture/arch_sect_gate_01.webp",
+    "architecture/arch_city_wall_01.webp",
+    "architecture/arch_pass_01.webp",
+    "architecture/arch_cave_01.webp",
+    "architecture/arch_village_01.webp",
+    "architecture/arch_dock_01.webp",
+    "vegetation/veg_pine_01.webp",
+    "vegetation/veg_bamboo_01.webp",
+    "vegetation/veg_reeds_01.webp",
+    "vegetation/veg_dead_tree_01.webp",
+    "support/ui_paper_ornate.webp",
+]
 
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。
 # audit.py / atlas_map.py 是 skill 自己维护的包装脚本，源码不在 scripts/ 下；
@@ -69,7 +97,7 @@ def is_own(dst_root: Path, f: Path) -> bool:
 
 
 BANNER = """<!-- 由 scripts/sync_skills.py 生成，请勿手改。 -->
-<!-- 改逻辑请改仓库根的 scripts/ 或 template/，然后重跑同步脚本。 -->
+<!-- 改逻辑请改仓库根的 scripts/、template/ 或 atlas-kit/resource/，然后重跑同步脚本。 -->
 """
 
 
@@ -116,10 +144,10 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
             out.append((tpl / name, dst_root / "template" / name))
         for f in iter_files(tpl / "viewer"):
             out.append((f, dst_root / "template" / "viewer" / f.relative_to(tpl / "viewer")))
-        # 只有被 __ASSET__: 真正引用的素材才需要，其余 90MB 是素材库
-        assets = tpl / "assets" / "map" / "atlas"
-        for f in iter_files(assets):
-            out.append((f, dst_root / "template" / "assets" / "map" / "atlas" / f.name))
+        # 地图运行时素材：只带 viewer 真正引用的 23 张 webp
+        for rel in VIEWER_ASSETS:
+            out.append((ROOT / "atlas-kit" / "resource" / rel,
+                        dst_root / "atlas-kit" / "resource" / rel))
 
     for name in spec.get("references") or []:
         out.append((ROOT / "references" / name, dst_root / "references" / name))

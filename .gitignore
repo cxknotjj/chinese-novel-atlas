@@ -42,17 +42,6 @@ build-reader/
 /*.zip
 /*.jpg
 
-# 地图原始素材库（本地维护，不进仓库；网页只消费 template/assets/map/atlas/ 下 23 张 webp）
-template/assets/map/backgrounds/
-template/assets/map/icons/
-template/assets/map/ornaments/
-template/assets/map/manifest.json
-template/assets/map/*.jpg
-template/assets/map/*.png
-template/assets/map/*.zip
-template/assets/map/web/
-
-# atlas-kit 的素材生成源与实验性地理层（体积大，仅本地保留）
+# atlas-kit 原始源图与生成脚本（仅本地保留；运行时素材在 atlas-kit/resource/ 入库）
 atlas-kit/_source/
-atlas-kit/geo/
 atlas-kit/preview/geo-*.png

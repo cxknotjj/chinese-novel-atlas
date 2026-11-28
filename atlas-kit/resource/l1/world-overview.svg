@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">界图 · 世界总览</title>
+  <desc id="desc">L1 地理分支总览：大陆、海洋、异界三分支，共 7 个 L1 入口；只表达分支与入口，不表示精确方位。</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5eddc"/>
+      <stop offset=".55" stop-color="#efe5d1"/>
+      <stop offset="1" stop-color="#e9dcc4"/>
+    </linearGradient>
+    <radialGradient id="landWash" cx=".45" cy=".42" r=".7">
+      <stop offset="0" stop-color="#c9a67a" stop-opacity=".72"/>
+      <stop offset=".55" stop-color="#c8aa82" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#d9c4a6" stop-opacity=".08"/>
+    </radialGradient>
+    <radialGradient id="aridWash" cx=".58" cy=".5" r=".66">
+      <stop offset="0" stop-color="#c9a478" stop-opacity=".62"/>
+      <stop offset=".6" stop-color="#bdaa8c" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#d8c7ae" stop-opacity=".06"/>
+    </radialGradient>
+    <linearGradient id="seaWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a9c5cc" stop-opacity=".65"/>
+      <stop offset=".5" stop-color="#c3d8dc" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#e3eceb" stop-opacity=".1"/>
+    </linearGradient>
+    <radialGradient id="voidWash" cx=".5" cy=".5" r=".7">
+      <stop offset="0" stop-color="#d9dce5" stop-opacity=".8"/>
+      <stop offset=".55" stop-color="#b9c1d2" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#d8dee8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="watercolor" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="4" seed="11" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation=".8"/>
+    </filter>
+    <filter id="softInk" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="28" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="7"/>
+      <feGaussianBlur stdDeviation=".35"/>
+    </filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <symbol id="icon-mountain" viewBox="0 0 48 32">
+      <path d="M3 29 L16 7 L22 17 L27 11 L45 29 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M16 7 L18 18 M27 11 L25 22" stroke="currentColor" stroke-width="1" opacity=".75"/>
+    </symbol>
+    <symbol id="icon-wave" viewBox="0 0 48 24">
+      <path d="M2 15 C8 8 14 8 20 15 C26 22 32 22 38 15 C42 10 45 10 47 12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M4 20 C10 14 16 14 21 20 C27 25 34 25 39 18" fill="none" stroke="currentColor" stroke-width="1" opacity=".6"/>
+    </symbol>
+    <symbol id="icon-realm" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <circle cx="24" cy="24" r="8" fill="none" stroke="currentColor" stroke-width="1" opacity=".65"/>
+      <path d="M24 4 L28 24 L24 44 L20 24 Z" fill="none" stroke="currentColor" stroke-width=".8" opacity=".45"/>
+    </symbol>
+  </defs>
+
+  <rect width="1440" height="900" fill="url(#paper)"/>
+  <rect x="28" y="26" width="1384" height="848" fill="none" stroke="#9f8d73" stroke-width="1.2" opacity=".7"/>
+  <rect x="38" y="36" width="1364" height="828" fill="none" stroke="#b7a88e" stroke-width=".6" opacity=".65"/>
+  <path d="M28 120 H1412 M28 650 H1412" stroke="#ab977b" stroke-width=".7" opacity=".45"/>
+
+  <g font-family="'Noto Serif SC','Source Han Serif SC','Songti SC',serif" fill="#40382e">
+    <text x="62" y="82" font-size="40" letter-spacing="4">界图 · 世界总览</text>
+    <text x="64" y="108" font-size="15" fill="#766755" letter-spacing="1.4">L1 地理分支与入口 · 只表达归属，不表示精确方位</text>
+    <text x="1380" y="74" text-anchor="end" font-size="13" fill="#887864">世界地理 · L1</text>
+    <text x="1380" y="98" text-anchor="end" font-size="12" fill="#9b8a74">7 个入口 / 3 条分支</text>
+  </g>
+
+  <!-- 大陆 -->
+  <g id="branch-continent">
+    <text x="72" y="168" font-size="16" fill="#8d5f3f" letter-spacing="2">大陆</text>
+    <text x="132" y="168" font-size="12" fill="#9c8972">CONTINENT · 3 个 L1</text>
+    <text x="630" y="168" text-anchor="end" font-size="12" fill="#a08c76">面状底形 / 可复用</text>
+
+    <path d="M74 264 C96 210 158 190 218 204 C258 176 328 178 366 208 C416 190 470 204 502 232 C522 258 520 302 540 328 C568 354 566 398 540 424 C536 470 498 502 446 500 C414 534 360 540 318 516 C276 532 224 522 198 492 C154 486 126 452 132 410 C106 386 96 354 110 320 C88 304 78 286 74 264 Z"
+      fill="url(#landWash)" filter="url(#watercolor)" opacity=".72"/>
+    <path d="M116 302 C170 286 218 294 262 316 C302 336 348 326 382 300 C402 342 398 394 370 424 C334 458 282 464 244 440 C206 466 168 444 158 410 C142 376 150 342 116 302 Z"
+      fill="url(#aridWash)" filter="url(#watercolor)" opacity=".5"/>
+    <path d="M160 338 C186 320 214 316 238 326 M292 242 C314 230 340 228 358 238 M356 388 C390 374 418 378 438 396" stroke="#7c6a58" stroke-width=".9" opacity=".36" fill="none"/>
+    <path d="M240 248 L264 220 L282 244 L300 212 L326 250 L310 270 L270 278 L252 264 Z" fill="none" stroke="#5e5d57" stroke-width="1" opacity=".55" filter="url(#softInk)"/>
+    <path d="M186 392 L210 360 L228 384 L246 354 L270 392 L248 402 L208 406 Z" fill="none" stroke="#6e6254" stroke-width=".9" opacity=".45" filter="url(#softInk)"/>
+    <path d="M338 252 C352 270 344 292 328 304 M302 310 C286 330 290 352 306 368" stroke="#587b86" stroke-width="1.3" opacity=".48" fill="none"/>
+
+    <g class="l1-node" data-node-id="L1-A" data-level="1" data-branch="continent" transform="translate(228 294)">
+      <circle r="24" fill="#f6eddd" fill-opacity=".82" stroke="#8d5f3f" stroke-width="1.1"/>
+      <circle r="6" fill="#8d5f3f"/>
+      <use href="#icon-mountain" x="-13" y="-25" width="26" height="18" color="#8d5f3f" opacity=".8"/>
+      <text x="35" y="-2" font-size="22" fill="#40382e">L1-A</text>
+      <text x="35" y="17" font-size="11" fill="#9a7658">L1 · 大陆 · 下级区域</text>
+    </g>
+    <g class="l1-node" data-node-id="L1-B" data-level="1" data-branch="continent" transform="translate(500 246)">
+      <circle r="19" fill="#f6eddd" fill-opacity=".8" stroke="#8d5f3f" stroke-width="1"/>
+      <circle r="5" fill="#8d5f3f"/>
+      <text x="28" y="-2" font-size="20" fill="#40382e">L1-B</text>
+      <text x="28" y="16" font-size="10" fill="#9a7658">L1 · 大陆</text>
+    </g>
+    <g class="l1-node" data-node-id="L1-C" data-level="1" data-branch="continent" transform="translate(392 464)">
+      <circle r="18" fill="#f6eddd" fill-opacity=".8" stroke="#a07a50" stroke-width="1"/>
+      <circle r="5" fill="#a07a50"/>
+      <text x="26" y="-2" font-size="18" fill="#40382e">L1-C</text>
+      <text x="26" y="15" font-size="10" fill="#9a7658">L1 · 大陆</text>
+    </g>
+    <text x="88" y="586" font-size="12" fill="#9b856d">大陆底形 · 赭石 / 留白 / 山脊</text>
+  </g>
+
+  <!-- 海洋 -->
+  <g id="branch-ocean">
+    <text x="714" y="168" font-size="16" fill="#466f82" letter-spacing="2">海洋</text>
+    <text x="774" y="168" font-size="12" fill="#8298a0">OCEAN · 3 个 L1</text>
+    <text x="1370" y="168" text-anchor="end" font-size="12" fill="#8fa1a5">水洗海面 / 岛链 / 内外海</text>
+
+    <path d="M704 210 C806 194 910 208 998 236 C1082 218 1180 224 1266 252 C1352 276 1378 330 1362 390 C1376 454 1338 502 1276 514 C1234 548 1150 550 1096 526 C1030 548 950 534 910 502 C842 512 774 488 756 448 C724 410 710 356 728 310 C704 282 692 244 704 210 Z"
+      fill="url(#seaWash)" filter="url(#watercolor)" opacity=".76"/>
+    <path d="M746 330 C824 306 888 316 948 338 C1010 360 1086 352 1144 328 C1200 344 1248 370 1260 402 M772 428 C832 406 894 412 948 432 C1016 456 1092 448 1156 424 M902 262 C954 270 1000 286 1030 308" stroke="#5e8793" stroke-width=".9" opacity=".4" fill="none"/>
+    <path d="M906 408 C922 386 944 384 958 406 C974 388 996 392 1006 412 C1022 430 1008 452 984 452 C960 464 930 460 916 440 Z" fill="none" stroke="#6f8e96" stroke-width=".8" opacity=".42"/>
+    <path d="M1120 292 C1140 274 1164 276 1178 294 C1194 282 1212 292 1214 314 C1212 334 1188 342 1170 330 C1150 342 1128 330 1120 292 Z" fill="none" stroke="#7897a0" stroke-width=".7" opacity=".36"/>
+
+    <g class="l1-node" data-node-id="L1-D" data-level="1" data-branch="ocean" transform="translate(846 292)">
+      <circle r="24" fill="#f4f0e4" fill-opacity=".82" stroke="#466f82" stroke-width="1.1"/>
+      <circle r="6" fill="#466f82"/>
+      <use href="#icon-wave" x="-13" y="-10" width="26" height="14" color="#466f82" opacity=".85"/>
+      <text x="35" y="-2" font-size="22" fill="#40382e">L1-D</text>
+      <text x="35" y="17" font-size="11" fill="#6b8a94">L1 · 海洋 · 内海 / 外海</text>
+    </g>
+    <g class="l1-node" data-node-id="L1-E" data-level="1" data-branch="ocean" transform="translate(1096 248)">
+      <circle r="19" fill="#f4f0e4" fill-opacity=".8" stroke="#466f82" stroke-width="1"/>
+      <circle r="5" fill="#466f82"/>
+      <text x="28" y="-2" font-size="19" fill="#40382e">L1-E</text>
+      <text x="28" y="16" font-size="10" fill="#6b8a94">L1 · 海洋</text>
+    </g>
+    <g class="l1-node" data-node-id="L1-F" data-level="1" data-branch="ocean" transform="translate(1228 402)">
+      <circle r="18" fill="#f4f0e4" fill-opacity=".8" stroke="#466f82" stroke-width="1"/>
+      <circle r="5" fill="#466f82"/>
+      <text x="26" y="-2" font-size="18" fill="#40382e">L1-F</text>
+      <text x="26" y="15" font-size="10" fill="#6b8a94">L1 · 海洋</text>
+    </g>
+    <text x="716" y="586" font-size="12" fill="#6f8d96">海面底形 · 花青 / 波纹 / 暗流</text>
+  </g>
+
+  <!-- 异界 -->
+  <g id="branch-realm">
+    <rect x="72" y="672" width="1296" height="148" fill="#e7e7e9" opacity=".26"/>
+    <text x="90" y="704" font-size="16" fill="#6e667b" letter-spacing="2">异界</text>
+    <text x="150" y="704" font-size="12" fill="#8e8797">REALM · 1 个 L1 · 纵向进阶 / 旁支平行界</text>
+    <path d="M104 742 C200 702 306 704 398 736 C486 766 590 766 686 738 C760 714 850 716 926 738 C1024 768 1142 766 1240 728" stroke="#807b90" stroke-width=".8" opacity=".32" fill="none"/>
+    <ellipse cx="722" cy="752" rx="142" ry="40" fill="url(#voidWash)" filter="url(#watercolor)" opacity=".7"/>
+    <g class="l1-node" data-node-id="L1-G" data-level="1" data-branch="realm" transform="translate(722 752)">
+      <circle r="22" fill="#f3f1e8" fill-opacity=".86" stroke="#6e667b" stroke-width="1.1"/>
+      <circle r="6" fill="#6e667b"/>
+      <use href="#icon-realm" x="-15" y="-15" width="30" height="30" color="#6e667b" opacity=".7"/>
+      <text x="34" y="-1" font-size="21" fill="#40382e">L1-G</text>
+      <text x="34" y="17" font-size="10" fill="#8d839d">L1 · 异界 · 核心遗迹 / 禁地</text>
+    </g>
+    <text x="1278" y="704" text-anchor="end" font-size="12" fill="#8e8797">异界底形 · 云环 / 裂缝 / 星点</text>
+  </g>
+
+  <g font-family="'Noto Serif SC','Source Han Serif SC','Songti SC',serif" fill="#7e6e5b">
+    <text x="72" y="846" font-size="12">仅作 L1 分支导航：不画未证实航线，不写精确坐标。点击 L1 入口进入对应地图层。</text>
+    <text x="1368" y="846" text-anchor="end" font-size="12">示意舆图 · 方位与比例非精确</text>
+  </g>
+</svg>

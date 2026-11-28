@@ -53,11 +53,11 @@
 
 ## 构建报“找不到占位图片”
 
-- `template/assets/map/atlas/manifest.json` 缺资产，或 21 件 webp 没生成。
+- `atlas-kit/resource/` 缺资产，或 `atlas-kit/manifest.json` 里的路径与实际文件不一致。
 - 先跑：
 
 ```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" prepare --project-root "<项目根>"
+python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
 ```
 
 - 构建日志应显示内联 23 张；如果只有 21 张，检查纸底 `ui_paper_ornate.webp` 与海纹 `water_sea_01.webp`。
