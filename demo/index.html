@@ -4432,19 +4432,48 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
   function drawAtlasLand(ctx, reg, rect) {
     if (!reg.polygon) return;
-    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    const pts = atlasChaikin(reg.polygon, 3).map(p => atlasWorldScreen(p));
+    if (pts.length < 3) return;
     const b = atlasBBox(pts);
     ctx.save();
     atlasPath(ctx, pts);
-    // 陆地不画边界；整块疆域垫一层暖色水洗，底形图只负责中间的纹理，
-    // 这样贴边的国（天罗国/车骑国）也不会看起来漂在纸外。
-    const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.45, 0,
-      b.x + b.w / 2, b.y + b.h * 0.45, Math.max(20, Math.max(b.w, b.h) * 0.62));
-    g.addColorStop(0, 'rgba(218,199,164,0.12)');
-    g.addColorStop(0.72, 'rgba(218,199,164,0.08)');
-    g.addColorStop(1, 'rgba(218,199,164,0.03)');
+    // 陆块要有可辨识的底色：只靠底形图时，大陆在纸上几乎和空白纸一样
+    const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+    g.addColorStop(0, 'rgba(214,193,157,0.12)');
+    g.addColorStop(0.55, 'rgba(208,186,148,0.17)');
+    g.addColorStop(1, 'rgba(196,172,132,0.21)');
     ctx.fillStyle = g;
     ctx.fill();
+    // 低频水彩斑驳，避免整块死板
+    ctx.save();
+    atlasPath(ctx, pts);
+    ctx.clip();
+    [
+      [0.30, 0.30, 0.40, 0.26, 0.035],
+      [0.62, 0.52, 0.30, 0.20, 0.028],
+      [0.44, 0.76, 0.36, 0.16, 0.024]
+    ].forEach(([fx, fy, fw, fh, a], i) => {
+      ctx.beginPath();
+      ctx.ellipse(b.x + b.w * fx, b.y + b.h * fy, b.w * fw, b.h * fh, 0.2, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? `rgba(246,241,228,${a})` : `rgba(150,120,80,${a})`;
+      ctx.fill();
+    });
+    ctx.restore();
+    // 海岸湿边：宽描边 + 阴影把边界化开，再压一条很淡的墨线收形
+    ctx.save();
+    atlasPath(ctx, pts);
+    ctx.strokeStyle = 'rgba(150,124,86,0.16)';
+    ctx.lineWidth = Math.max(8, rect.width * 0.007);
+    ctx.shadowColor = 'rgba(120,96,64,0.22)';
+    ctx.shadowBlur = Math.max(10, rect.width * 0.009);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    atlasPath(ctx, pts);
+    ctx.strokeStyle = 'rgba(96,78,54,0.15)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 
