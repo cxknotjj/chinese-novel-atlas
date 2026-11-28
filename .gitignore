@@ -1,5 +1,6 @@
-# 输出目录（分析产物，不进仓库）
-output/
+# 输出目录（分析产物不进仓库；虚构样例 output/fictional/ 例外，随仓库分发）
+output/*
+!output/fictional/
 
 # 本地密钥 / 凭据（即使当前不需要外部 API，也避免误提交）
 .env
@@ -54,3 +55,4 @@ template/assets/map/web/
 # atlas-kit 的素材生成源与实验性地理层（体积大，仅本地保留）
 atlas-kit/_source/
 atlas-kit/geo/
+atlas-kit/preview/geo-*.png
