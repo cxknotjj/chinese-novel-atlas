@@ -208,31 +208,50 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       return [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
     });
   }
-  function atlas2dCentroid(poly) {
-    let x = 0, y = 0;
-    poly.forEach(p => { x += p[0]; y += p[1]; });
-    return [x / poly.length, y / poly.length];
-  }
-  // 半平面裁剪：只保留靠近 keep 的一侧，用来把同级区域按重心平分线切开
-  function atlas2dClipHalf(poly, keep, cut) {
-    if (!poly || poly.length < 3) return poly;
-    const nx = keep[0] - cut[0], ny = keep[1] - cut[1];
-    const mx = (keep[0] + cut[0]) / 2, my = (keep[1] + cut[1]) / 2;
-    const side = p => (p[0] - mx) * nx + (p[1] - my) * ny;
-    const out = [];
+  function atlas2dArea(poly) {
+    let a = 0;
     for (let i = 0; i < poly.length; i++) {
-      const cur = poly[i], prev = poly[(i + poly.length - 1) % poly.length];
-      const sc = side(cur), sp = side(prev);
-      if (sc >= 0) {
-        if (sp < 0) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a / 2;
+  }
+  function atlas2dConvex(poly) {
+    if (!poly || poly.length < 3) return false;
+    let sign = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], c = poly[(i + 2) % poly.length];
+      const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(cr) < 1e-9) continue;
+      const s = cr > 0 ? 1 : -1;
+      if (!sign) sign = s; else if (s !== sign) return false;
+    }
+    return true;
+  }
+  // 两凸多边形求交（Sutherland–Hodgman），用于给兄弟区域挖重叠洞
+  function atlas2dIntersect(subject, clip) {
+    if (!subject || !clip || subject.length < 3 || clip.length < 3) return [];
+    const hull = atlas2dArea(clip) < 0 ? clip.slice().reverse() : clip;
+    let out = subject.slice();
+    for (let i = 0; i < hull.length && out.length >= 3; i++) {
+      const a = hull[i], b = hull[(i + 1) % hull.length];
+      const side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+      const next = [];
+      for (let j = 0; j < out.length; j++) {
+        const cur = out[j], prev = out[(j + out.length - 1) % out.length];
+        const sc = side(cur), sp = side(prev);
+        if (sc >= 0) {
+          if (sp < 0) {
+            const t = sp / (sp - sc);
+            next.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
+          }
+          next.push(cur);
+        } else if (sp >= 0) {
           const t = sp / (sp - sc);
-          out.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
+          next.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
         }
-        out.push(cur);
-      } else if (sp >= 0) {
-        const t = sp / (sp - sc);
-        out.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
       }
+      out = next;
     }
     return out;
   }
@@ -247,7 +266,22 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const collectAncestors = pid => atlas2dAncestorChain(pid)
       .filter(p => { const lv = placeLevel(p); return lv === 1 || lv === 2; });
     allNodes.forEach(n => {
-      collectAncestors(n.id).forEach(p => touch(p).points.push([n.x, n.y]));
+      // 容器面不仅包住节点坐标，还要包住该节点建筑的可见外框，
+      // 否则城楼/岛石会从所属区块的边缘探出去。
+      const fp = n._fp;
+      const pts = [[n.x, n.y]];
+      if (fp) {
+        const hw = fp.w / 2 + 0.4, h = fp.h + 0.3;
+        pts.push([n.x - hw, n.y], [n.x + hw, n.y]);
+        pts.push([n.x - hw, n.y - h], [n.x + hw, n.y - h], [n.x, n.y - h]);
+        // 岛屿等素材的锚点不在底边，图会向下探出一截，容器面也要跟着包住
+        const down = fp.h * 0.25;
+        pts.push([n.x - hw, n.y + down], [n.x + hw, n.y + down]);
+      }
+      collectAncestors(n.id).forEach(p => {
+        const c = touch(p);
+        pts.forEach(q => c.points.push(q));
+      });
     });
     const regions = [];
     const byPlace = new Map();
@@ -296,7 +330,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       r.parentId = parent.id;
       if (parent.polygon) r.polygon = atlas2dClampPoly(r.polygon, parent.polygon);
     });
-    // 同级区域不重叠：同一父级下的兄弟按重心平分线切开，父子才允许嵌套
+    // 同级区域不重复上色：只把「与兄弟重叠的那一块」挖成洞，交给面积更大的一方，
+    // 不按平分线切掉整片地，否则会把边上的城（如岚州的嘉元城）切到区块外。
     const sib = new Map();
     regions.forEach(r => {
       if (!r.parentId || !r.polygon || r.polygon.length < 3) return;
@@ -305,13 +340,19 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     sib.forEach(list => {
       if (list.length < 2) return;
-      const centroids = list.map(r => atlas2dCentroid(r.polygon));
-      list.forEach((r, i) => {
-        for (let j = 0; j < list.length; j++) {
-          if (i === j) continue;
-          const cut = atlas2dClipHalf(r.polygon, centroids[i], centroids[j]);
-          if (cut.length >= 3) r.polygon = cut;
-        }
+      list.forEach(a => {
+        if (!atlas2dConvex(a.polygon)) return;
+        const areaA = Math.abs(atlas2dArea(a.polygon));
+        list.forEach(b => {
+          if (a === b || !atlas2dConvex(b.polygon)) return;
+          const areaB = Math.abs(atlas2dArea(b.polygon));
+          if (!(areaA < areaB || (areaA === areaB && a.id < b.id))) return;
+          const inter = atlas2dIntersect(a.polygon, b.polygon);
+          if (inter.length < 3) return;
+          if (Math.abs(atlas2dArea(inter)) < areaA * 0.015) return;
+          a.holes = a.holes || [];
+          a.holes.push(inter);
+        });
       });
     });
     return regions;
@@ -364,7 +405,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     nodes.forEach(n => {
       if (placeLevel(n.ref) < 3) return;
       const f = stampWorldSize(n);
-      if (f) foot.set(n.id, f);
+      if (f) { foot.set(n.id, f); n._fp = f; }
     });
     const chainIds = n => atlas2dAncestorChain(n.id).map(p => p.id);
     for (let pass = 0; pass < 40; pass++) {

@@ -356,13 +356,26 @@
     const span = Math.max(60, Math.max(b.w, b.h));
     const a0 = 0.10 + Math.min(0.12, 120 / span);
     ctx.save();
-    atlasPath(ctx, pts);
+    // 水洗路径支持「洞」：同级区域重叠的那一块只由面积大的一方上色
+    const addLoop = poly => {
+      const pp = atlasChaikin(poly, 2).map(p => atlasWorldScreen(p));
+      if (pp.length < 3) return;
+      ctx.moveTo(pp[0].x, pp[0].y);
+      for (let i = 1; i < pp.length; i++) ctx.lineTo(pp[i].x, pp[i].y);
+      ctx.closePath();
+    };
+    const buildWashPath = () => {
+      ctx.beginPath();
+      addLoop(reg.polygon);
+      (reg.holes || []).forEach(addLoop);
+    };
+    buildWashPath();
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
     g.addColorStop(0, atlasRgba(tint, a0));
     g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
     g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
     ctx.fillStyle = g;
-    ctx.fill();
+    ctx.fill('evenodd');
     // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
     const wash = mapAsset(ATLAS_SUPPORT.wash);
     if (wash.complete && wash.naturalWidth) {
@@ -382,7 +395,7 @@
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = ATLAS_WASH_PATTERN;
-        ctx.fill();
+        ctx.fill('evenodd');
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
       }
