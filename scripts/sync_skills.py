@@ -88,8 +88,13 @@ VIEWER_ASSETS = [
     "l3/market.webp",
     "l3/island_rock.webp",
     "l3/island_reef.webp",
+    "l3/town_01.webp",
+    "l3/town_02.webp",
     "l4/grand_hall.webp",
     "l4/family_compound.webp",
+    "l4/plinth_01.webp",
+    "l2/wash_stain_tile.webp",
+    "l2/edge_cloud_01.webp",
 ]
 
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。

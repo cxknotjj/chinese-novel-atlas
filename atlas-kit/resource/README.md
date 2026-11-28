@@ -9,15 +9,15 @@ atlas-kit/resource/
 ├── assets.yaml                  # 唯一素材清单
 ├── preview.html                 # 素材总览
 ├── terrain/                     # 远山 / 主峰 / 山脊 / 坡脚
-├── water/                       # 云雾 / 水岸 / 海面纹理
+├── water/                       # 云雾 / 水岸 / 海面纹理 / 海岸湿边
 ├── architecture/                # 山门 / 城郭 / 关隘 / 洞府 / 村落 / 码头
 ├── vegetation/                  # 松林 / 竹林 / 芦苇 / 枯树
 ├── support/                     # 纸底 / 云纹角饰 / 云纹分隔
 ├── l1/                          # 世界分支底形 + 世界总览 SVG
-├── l2/                          # 淡色水洗边界 SVG
-├── l3/                          # 集市 / 岛屿 stamp + 点状图标 SVG
-├── l4/                          # 大型殿宇 / 家族院落 stamp + 嵌套 SVG
-├── shared/                      # L1–L4 图例
+├── l2/                          # 水洗填充 / 云气带 + 淡色水洗边界 SVG
+├── l3/                          # 集市 / 小城变体 / 岛屿 stamp + 点状图标 SVG
+├── l4/                          # 大型殿宇 / 家族院落 / 台基 stamp + 嵌套 SVG
+├── shared/                      # L1–L4 图例 / 层级角标
 └── vector/                      # 9 件 SVG（routes / ui / markers）+ tokens.json
 ```
 
@@ -49,7 +49,17 @@ common: { assets: [...] }    # 旧底件 webp
 vector: [...]                # 旧 SVG（routes / ui / markers）
 ```
 
-`levels` / `shared` 条目记录 `id / kind / file / format / size / alpha / branch / tags / use / runtime_role / status`；SVG 额外有 `data_hook`。`common` / `vector` 条目记录 `id / name / kind / levels / role / file`。
+`levels` / `shared` 条目记录 `id / kind / file / format / size / alpha / branch / tags / use / runtime_role / priority / status`；SVG 额外有 `data_hook`。`common` / `vector` 条目记录 `id / name / kind / levels / role / file`。
+
+
+## 本轮补充
+
+- `l2/wash_stain_tile.webp`：1024²，灰阶水墨水渍，四方连续，透明底；代码按分支染色。
+- `l2/edge_cloud_01.webp`：1024×256，横向云气，左右连续、两端淡出，用于压 L2 边界。
+- `water/coast_wet_01.webp`：1024×256，海岸湿边，左右连续，用于 L1 大陆与海面过渡。
+- `l4/plinth_01.webp`：768²，等距俯视台基/院基，底边对齐 `pivot_y=0.875`。
+- `l3/town_01.webp` / `town_02.webp`：768²，两版小城，底边对齐 `pivot_y=0.875`，按 rank 轮换。
+- `shared/level-badge-1.svg`–`level-badge-4.svg`：64²，L1–L4 方章角标，透明底。
 
 ## 规则
 

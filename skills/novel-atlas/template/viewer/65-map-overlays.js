@@ -137,9 +137,10 @@
     ctx.restore();
   }
 
-  function drawAtlasRegionLabel(ctx, box, text, fontPx) {
+  function drawAtlasRegionLabel(ctx, box, text, fontPx, opt) {
+    const style = opt || {};
     ctx.save();
-    ctx.font = `600 ${fontPx}px "Songti SC","SimSun",serif`;
+    ctx.font = `${style.weight || 600} ${fontPx}px "Songti SC","SimSun",serif`;
     // 用实测宽度把区域名的几何中心放在区域底边中点，不依赖浏览器 textAlign 的字形余量。
     const textW = ctx.measureText(text).width;
     const textX = box.x + box.w / 2 - textW / 2;
@@ -148,7 +149,7 @@
     ctx.lineWidth = Math.max(3, fontPx * 0.12);
     ctx.strokeStyle = 'rgba(243,236,221,0.88)';
     ctx.strokeText(text, textX, box.y + box.h / 2);
-    ctx.fillStyle = ATLAS_THEME.ink;
+    ctx.fillStyle = style.color || ATLAS_THEME.ink;
     ctx.fillText(text, textX, box.y + box.h / 2);
     ctx.restore();
   }

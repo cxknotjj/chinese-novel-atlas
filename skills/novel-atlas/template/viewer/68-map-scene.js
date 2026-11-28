@@ -19,10 +19,13 @@
     ctx.rect(framePad, framePad, rect.width - framePad * 2, rect.height - framePad * 2);
     ctx.clip();
 
-    // 2) 区域：L1 底形自动铺底，再叠陆地淡水色 / 海面水彩 / 秘境留白
-    regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
-    regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
-    regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
+    // 2) 区域：L1 底形 + 海陆水洗；L2 在父级面内叠一层淡水洗表达包裹
+    const l1Regions = regions.filter(r => (r.level || 1) === 1);
+    const l2Regions = regions.filter(r => r.level === 2);
+    l1Regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
+    l1Regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
+    l1Regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
+    l2Regions.forEach(r => drawAtlasSubRegion(ctx, r, rect));
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
@@ -53,6 +56,7 @@
     uiBoxes.push({ x: dsX - 4, y: dsY - dsFs * 1.1, w: dsW + 8, h: dsFs * 2.2 });
     regions.forEach(r => {
       if (!r.name) return;
+      const lv = r.level || 1;
       const poly = (r.polygon || []).map(atlasWorldScreen);
       if (poly.length < 3) return;
       const minX = Math.min(...poly.map(p => p.x)), maxX = Math.max(...poly.map(p => p.x));
@@ -61,11 +65,13 @@
       const regionPlace = r.layer ? nodesById.get(r.layer) : null;
       const text = String((regionPlace && regionPlace.name) || r.name || '').trim();
       if (!text) return;
-      const font = Math.max(17, Math.min(30, rect.width * 0.022)) * mapLabelScale();
+      const font = lv === 1
+        ? Math.max(17, Math.min(30, rect.width * 0.022)) * mapLabelScale()
+        : Math.max(11, Math.min(16, rect.width * 0.012)) * mapLabelScale();
       const h = font * 1.3;
       const gap = Math.max(6, font * 0.28);
       ctx.save();
-      ctx.font = `600 ${font}px "Songti SC","SimSun",serif`;
+      ctx.font = `${lv === 1 ? 600 : 500} ${font}px "Songti SC","SimSun",serif`;
       const tw = ctx.measureText(text).width + 12;
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
@@ -76,7 +82,7 @@
         if (fitsStage(at.x, at.y)) {
           candidates.push({
             kind: 'region', text, x: at.x, y: at.y,
-            w: tw, h, priority: 0, font, seq: 0, regionGroup: r.id, fixed: true
+            w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: 0, regionGroup: r.id, fixed: true
           });
         }
         return;
@@ -86,16 +92,23 @@
       const insideY = Math.min(Math.max(maxY - h / 2 - gap, minY + h / 2), rect.height - safePad - h / 2);
       const outsideY = maxY + h / 2 + gap;
       const variants = [];
-      variants.push({ x: padX, y: insideY, seq: 0 });
-      variants.push({ x: padX, y: outsideY, seq: 1 });
-      if (Math.abs(outsideY - insideY) > h * 0.35) {
-        variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
+      if (lv === 2) {
+        // 子区域名放面心更像疆域名；面心被建筑占住时，退到上沿/下沿
+        variants.push({ x: padX, y: Math.min(Math.max((minY + maxY) / 2, minY + h / 2), maxY - h / 2), seq: 0 });
+        variants.push({ x: padX, y: Math.max(safePad + h / 2, minY - h / 2 - gap), seq: 1 });
+        variants.push({ x: padX, y: insideY, seq: 2 });
+      } else {
+        variants.push({ x: padX, y: insideY, seq: 0 });
+        variants.push({ x: padX, y: outsideY, seq: 1 });
+        if (Math.abs(outsideY - insideY) > h * 0.35) {
+          variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
+        }
       }
       variants.forEach(v => {
         if (!fitsStage(v.x, v.y)) return;
         candidates.push({
-          kind: 'region', text, x: v.x, y: v.y,
-          w: tw, h, priority: 0, font, seq: v.seq, regionGroup: r.id
+          kind: 'region', text, x: v.x, y: v.y, level: lv,
+          w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, regionGroup: r.id
         });
       });
     });
@@ -160,7 +173,9 @@
     });
 
     // 7) 区域名
-    kept.filter(c => c.kind === 'region').forEach(c => drawAtlasRegionLabel(ctx, c.box, c.text, c.font));
+    kept.filter(c => c.kind === 'region').forEach(c => drawAtlasRegionLabel(
+      ctx, c.box, c.text, c.font,
+      c.level === 2 ? { weight: 500, color: '#5B5145' } : null));
 
     // 8) 标记：区域层节点已由区域面承载，不再单独画小点
     nodes.forEach(n => {

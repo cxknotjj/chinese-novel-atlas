@@ -3316,6 +3316,162 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const reg = (MAP_LAYOUT.regions || []).find(r => r.layer && (r.layer === root || mapSubtree(r.layer).has(placeId)));
     return reg ? reg.layer : null;
   }
+  /* ---------- 示意 2D：按 places.parent 推导 L1/L2 容器面 ---------- */
+  // 容器面只表达「谁包着谁」，不做真实地理；L1 由子级包络生成，L2 收紧进父级。
+  function atlas2dAncestorChain(id) {
+    const out = [];
+    let cur = placeById.get(id);
+    const seen = new Set();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      out.push(cur);
+      cur = cur.parent && placeById.has(cur.parent) ? placeById.get(cur.parent) : null;
+    }
+    return out;
+  }
+  function atlas2dPolyContains(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function atlas2dHull(points) {
+    const pts = points.map(p => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (pts.length < 3) return pts;
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    pts.forEach(p => {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    });
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    lower.pop(); upper.pop();
+    return lower.concat(upper);
+  }
+  function atlas2dCircle(c, r, n = 14) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 2 * i / n;
+      out.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]);
+    }
+    return out;
+  }
+  function atlas2dBufferedHull(points, margin) {
+    const hull = atlas2dHull(points);
+    if (!hull.length) return [];
+    if (hull.length === 1) return atlas2dCircle(hull[0], Math.max(1.6, margin * 0.8));
+    if (hull.length === 2) {
+      const [a, b] = hull;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const r = Math.max(1.2, margin * 0.7);
+      const out = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = ang - Math.PI / 2 + Math.PI * i / 6;
+        out.push([b[0] + Math.cos(t) * r, b[1] + Math.sin(t) * r]);
+      }
+      for (let i = 0; i <= 6; i++) {
+        const t = ang + Math.PI / 2 + Math.PI * i / 6;
+        out.push([a[0] + Math.cos(t) * r, a[1] + Math.sin(t) * r]);
+      }
+      return out;
+    }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    hull.forEach(p => {
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+    });
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const k = 1 + (margin * 2) / Math.max(1, Math.max(x1 - x0, y1 - y0));
+    return hull.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
+  }
+  // 子级多边形越界时，沿父级重心方向收回来，保证视觉上被包住
+  function atlas2dClampPoly(poly, clip, inset = 0.7) {
+    if (!poly || poly.length < 3 || !clip || clip.length < 3) return poly;
+    let cx = 0, cy = 0;
+    clip.forEach(p => { cx += p[0]; cy += p[1]; });
+    cx /= clip.length; cy /= clip.length;
+    return poly.map(p => {
+      if (atlas2dPolyContains(p, clip)) return p;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 16; i++) {
+        const t = (lo + hi) / 2;
+        const q = [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
+        if (atlas2dPolyContains(q, clip)) hi = t; else lo = t;
+      }
+      const dist = Math.max(1, Math.hypot(p[0] - cx, p[1] - cy));
+      const t = Math.min(1, hi + inset / dist);
+      return [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
+    });
+  }
+  function buildAtlasRegions(allNodes, authored) {
+    const containers = new Map();
+    const touch = place => {
+      if (!containers.has(place.id)) {
+        containers.set(place.id, { place, points: [], level: placeLevel(place) });
+      }
+      return containers.get(place.id);
+    };
+    const collectAncestors = pid => atlas2dAncestorChain(pid)
+      .filter(p => { const lv = placeLevel(p); return lv === 1 || lv === 2; });
+    allNodes.forEach(n => {
+      collectAncestors(n.id).forEach(p => touch(p).points.push([n.x, n.y]));
+    });
+    const regions = [];
+    const byPlace = new Map();
+    authored.forEach(r => {
+      if (!r.layer || !placeById.has(r.layer)) return;
+      const place = placeById.get(r.layer);
+      const lv = placeLevel(place);
+      if (lv !== 1 && lv !== 2) return;
+      const reg = Object.assign({}, r, { level: lv, derived: false });
+      // L1 面积就是底形，沿用数据里的手绘轮廓；L2 一律按子节点包络重建，
+      // 再收紧进手绘轮廓，避免旧的大陆级 polygon 把父级整个盖住。
+      if (lv === 2 && Array.isArray(r.polygon)) {
+        const hull = atlas2dBufferedHull(touch(place).points, 1.7);
+        if (hull.length >= 3) {
+          reg.derived = true;
+          reg.polygon = atlas2dClampPoly(hull, r.polygon);
+        }
+      }
+      regions.push(reg);
+      byPlace.set(r.layer, reg);
+      touch(place);
+      if (Array.isArray(r.polygon)) {
+        collectAncestors(r.layer).slice(1).forEach(p => touch(p).points.push(...r.polygon));
+      }
+    });
+    containers.forEach((c, pid) => {
+      if (byPlace.has(pid) || !c.points.length) return;
+      const branch = c.place.branch || '';
+      const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
+      const polygon = atlas2dBufferedHull(c.points, c.level === 1 ? 2.8 : 1.7);
+      if (polygon.length < 3) return;
+      const reg = {
+        id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
+        shape, derived: true, polygon
+      };
+      regions.push(reg);
+      byPlace.set(pid, reg);
+    });
+    // 先 L1 后 L2、先外后内，逐个收紧进父级
+    const depthOf = reg => atlas2dAncestorChain(reg.layer).length;
+    regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
+    regions.forEach(r => {
+      const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
+      if (!parentPlace) return;
+      const parent = byPlace.get(parentPlace.id);
+      r.parentId = parent.id;
+      if (parent.polygon) r.polygon = atlas2dClampPoly(r.polygon, parent.polygon);
+    });
+    return regions;
+  }
   function buildMap2dModel() {
     if (!MAP_LAYOUT) {
       return {
@@ -3346,14 +3502,39 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         unknown: false, inLayer: true
       };
     });
+    // L4 收进最近的锚点祖先：建筑要看起来在城/山里，而不是散在野外
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
+    const chainLen = n => atlas2dAncestorChain(n.id).length;
+    nodes.filter(n => placeLevel(n.ref) === 4)
+      .sort((a, b) => chainLen(a) - chainLen(b))
+      .forEach(n => {
+        const anchor = atlas2dAncestorChain(n.id).slice(1)
+          .map(p => nodeById.get(p.id))
+          .find(a => a && placeLevel(a.ref) >= 3);
+        if (!anchor) return;
+        const dx = n.x - anchor.x, dy = n.y - anchor.y;
+        const d = Math.hypot(dx, dy);
+        const limit = 0.9;
+        if (d <= limit) return;
+        const ang = d > 0.01 ? Math.atan2(dy, dx) : 0.6;
+        n.x = anchor.x + Math.cos(ang) * limit;
+        n.y = anchor.y + Math.sin(ang) * limit;
+      });
     const availLayers = new Set();
     nodes.forEach(n => { if (n.layer) availLayers.add(n.layer); });
     (MAP_LAYOUT.regions || []).forEach(r => { if (r.layer) availLayers.add(r.layer); });
     // 当前选中层在本数据中不存在时，回退「全部」，不得整层隐藏成空
     const layerFilter = (map2dLayer === 'all' || availLayers.has(map2dLayer)) ? map2dLayer : 'all';
-    const regions = (MAP_LAYOUT.regions || []).filter(r =>
-      (!sliceRegions.size || sliceRegions.has(r.id) || !sliceFiltered) &&
-      (layerFilter === 'all' || !r.layer || r.layer === layerFilter));
+    const authoredRegions = (MAP_LAYOUT.regions || []).filter(r =>
+      !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id));
+    let regions = buildAtlasRegions(nodes, authoredRegions);
+    if (layerFilter !== 'all') {
+      // 选中某层时，祖先容器必须保留，否则 L1 底形会整块消失
+      const keep = new Set([layerFilter]);
+      atlas2dAncestorChain(layerFilter).forEach(p => keep.add(p.id));
+      mapSubtree(layerFilter).forEach(id => keep.add(id));
+      regions = regions.filter(r => !r.layer || keep.has(r.layer));
+    }
     const visibleNodes = nodes.filter(n => layerFilter === 'all' || n.layer === layerFilter);
     const visibleIds = new Set(visibleNodes.map(n => n.id));
     const edges = SPATIAL
@@ -3819,6 +4000,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: 'assets/resource/vegetation/veg_reeds_01.webp' },
     { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: 'assets/resource/vegetation/veg_dead_tree_01.webp' },
     { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/market.webp' },
+    { id: 'geo_l3_town_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/town_01.webp' },
+    { id: 'geo_l3_town_02', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/town_02.webp' },
+    { id: 'geo_l4_plinth_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l4/plinth_01.webp' },
     { id: 'geo_l3_island_rock_01', type: 'stamp', pivot: [0.5, 0.78], src: 'assets/resource/l3/island_rock.webp' },
     { id: 'geo_l3_island_reef_01', type: 'stamp', pivot: [0.5, 0.78], src: 'assets/resource/l3/island_reef.webp' },
     { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l4/grand_hall.webp' },
@@ -3829,6 +4013,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {
     city: { asset: 'arch_city_wall_01', w: 3.6 },
+    town: { asset: 'geo_l3_town_01', w: 3.4 },
+    hamlet: { asset: 'geo_l3_town_02', w: 3.0 },
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
@@ -3840,13 +4026,17 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
     const type = atlasMarkerTypeOf(n);
     if (type === 'city') {
-      return /村|寨|堡|集|街|镇|乡/.test(name) ? ATLAS_AUTO_STAMP.village : ATLAS_AUTO_STAMP.city;
+      if (/村|寨|集|乡/.test(name)) return ATLAS_AUTO_STAMP.village;
+      // 堡/镇/街和 rank3 的小地方用低墙小城，避免一路全是同款城墙
+      if (/堡|镇|街/.test(name) || n.rank === 3) return ATLAS_AUTO_STAMP.hamlet;
+      return n.rank === 1 ? ATLAS_AUTO_STAMP.city : ATLAS_AUTO_STAMP.town;
     }
     if (type === 'sect') return ATLAS_AUTO_STAMP.sect;
     if (type === 'secret') return ATLAS_AUTO_STAMP.secret;
     return null;
   }
   const FEATHER_CACHE = new Map();
+  let ATLAS_WASH_PATTERN = null;
   // 给素材四周做透明度渐隐，避免贴图硬边；结果按图片 + 羽化比例缓存。
   function featheredImage(img, feather = 0.08) {
     if (!img || !img.complete || !img.naturalWidth) return img;
@@ -3887,7 +4077,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
   const ATLAS_SUPPORT = {
     paper: 'assets/resource/support/ui_paper_ornate.webp',
-    sea: 'assets/resource/water/water_sea_01.webp'
+    sea: 'assets/resource/water/water_sea_01.webp',
+    wash: 'assets/resource/l2/wash_stain_tile.webp',
+    edgeCloud: 'assets/resource/l2/edge_cloud_01.webp'
   };
   // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
   const ATLAS_BASES = {
@@ -4061,13 +4253,93 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.restore();
   }
 
+  // L2 区域：在父级 L1 面内铺一层低透明度水洗，用湿边代替硬边界，表达被包裹
+  function drawAtlasSubRegion(ctx, reg, rect) {
+    if (!reg || !reg.polygon || reg.polygon.length < 3) return;
+    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    if (pts.length < 3) return;
+    const b = atlasBBox(pts);
+    const tint = reg.shape === 'sea' ? ATLAS_THEME.water
+      : reg.shape === 'void' ? '#8A7185' : ATLAS_THEME.accent;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    // 面积越大越淡，小州小国反而要更实一点，否则层级面只看得见最大的那个
+    const span = Math.max(60, Math.max(b.w, b.h));
+    const a0 = 0.10 + Math.min(0.12, 120 / span);
+    ctx.save();
+    atlasPath(ctx, pts);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
+    g.addColorStop(0, atlasRgba(tint, a0));
+    g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
+    g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
+    ctx.fillStyle = g;
+    ctx.fill();
+    // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
+    const wash = mapAsset(ATLAS_SUPPORT.wash);
+    if (wash.complete && wash.naturalWidth) {
+      if (!ATLAS_WASH_PATTERN) {
+        ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
+        if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
+        }
+      }
+      if (ATLAS_WASH_PATTERN) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = ATLAS_WASH_PATTERN;
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+    }
+    // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
+    ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
+    ctx.lineWidth = Math.max(5, rect.width * 0.005);
+    ctx.shadowColor = atlasRgba(tint, a0);
+    ctx.shadowBlur = Math.max(8, rect.width * 0.007);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // 边界云气：沿边撒雾带，把多边形的直边和两区硬缝压掉
+    const cloud = mapAsset(ATLAS_SUPPORT.edgeCloud);
+    if (cloud.complete && cloud.naturalWidth && Math.max(b.w, b.h) > 110) {
+      const step = Math.max(96, rect.width * 0.065);
+      let k = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], next = pts[(i + 1) % pts.length];
+        const len = Math.hypot(next.x - a.x, next.y - a.y);
+        if (len < 4) continue;
+        const ang = Math.atan2(next.y - a.y, next.x - a.x);
+        for (let d = step * 0.5; d < len; d += step, k++) {
+          const t = d / len;
+          const cw = step * 1.5, ch = cw * 0.25;
+          ctx.save();
+          ctx.translate(a.x + (next.x - a.x) * t, a.y + (next.y - a.y) * t + ((k % 3) - 1) * 2);
+          ctx.rotate(ang);
+          ctx.globalAlpha = 0.3;
+          ctx.drawImage(cloud, -cw / 2, -ch / 2, cw, ch);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function drawAtlasLand(ctx, reg, rect) {
     if (!reg.polygon) return;
     const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    const b = atlasBBox(pts);
     ctx.save();
     atlasPath(ctx, pts);
-    // 陆地不画边界，避免出现“多边形选区”；只给纸面一层几乎看不出的暖色水洗
-    ctx.fillStyle = 'rgba(218,199,164,0.05)';
+    // 陆地不画边界；整块疆域垫一层暖色水洗，底形图只负责中间的纹理，
+    // 这样贴边的国（天罗国/车骑国）也不会看起来漂在纸外。
+    const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.45, 0,
+      b.x + b.w / 2, b.y + b.h * 0.45, Math.max(20, Math.max(b.w, b.h) * 0.62));
+    g.addColorStop(0, 'rgba(218,199,164,0.12)');
+    g.addColorStop(0.72, 'rgba(218,199,164,0.08)');
+    g.addColorStop(1, 'rgba(218,199,164,0.03)');
+    ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
   }
@@ -4235,6 +4507,18 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
     // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
     if (asset.type === 'architecture' || asset.type === 'stamp') ctx.globalCompositeOperation = 'multiply';
+    // L4 建筑先垫一层台基，形成「院里有殿」的层叠感
+    const plinth = node && placeLevel(node.ref) === 4 && asset.type === 'architecture' && spec.plinth !== false
+      ? ATLAS_STAMP_BY_ID.geo_l4_plinth_01 : null;
+    if (plinth) {
+      const pi = mapAsset(plinth.src);
+      if (pi.complete && pi.naturalWidth) {
+        const pw = w * 1.24, ph = pw * img.naturalHeight / img.naturalWidth;
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(pi, -pw * pivot[0], -ph * pivot[1] + h * 0.04, pw, ph);
+        ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
+      }
+    }
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
     ctx.restore();
     const box = { x: x - w * pivot[0] - 2, y: y - h * pivot[1] - 2, w: w + 4, h: h + 4 };
@@ -4269,8 +4553,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (!n.id || explicit.has(n.id) || regionIds.has(n.id)) return;
       const pick = atlasAutoStamp(n);
       if (!pick) return;
-      const w = pick.w * (n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1));
-      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w }, rect, nodesById);
+      const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
+      // L4 是院落内部建筑，再小一档，才不会盖住它所属的 L3 城
+      const levelScale = placeLevel(n.ref) === 4 ? 0.72 : 1;
+      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
       if (!out) return;
       drawn++;
       if (out.architecture && out.box) boxes.push(out.box);
@@ -4492,9 +4778,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.restore();
   }
 
-  function drawAtlasRegionLabel(ctx, box, text, fontPx) {
+  function drawAtlasRegionLabel(ctx, box, text, fontPx, opt) {
+    const style = opt || {};
     ctx.save();
-    ctx.font = `600 ${fontPx}px "Songti SC","SimSun",serif`;
+    ctx.font = `${style.weight || 600} ${fontPx}px "Songti SC","SimSun",serif`;
     // 用实测宽度把区域名的几何中心放在区域底边中点，不依赖浏览器 textAlign 的字形余量。
     const textW = ctx.measureText(text).width;
     const textX = box.x + box.w / 2 - textW / 2;
@@ -4503,7 +4790,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.lineWidth = Math.max(3, fontPx * 0.12);
     ctx.strokeStyle = 'rgba(243,236,221,0.88)';
     ctx.strokeText(text, textX, box.y + box.h / 2);
-    ctx.fillStyle = ATLAS_THEME.ink;
+    ctx.fillStyle = style.color || ATLAS_THEME.ink;
     ctx.fillText(text, textX, box.y + box.h / 2);
     ctx.restore();
   }
@@ -4746,10 +5033,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.rect(framePad, framePad, rect.width - framePad * 2, rect.height - framePad * 2);
     ctx.clip();
 
-    // 2) 区域：L1 底形自动铺底，再叠陆地淡水色 / 海面水彩 / 秘境留白
-    regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
-    regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
-    regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
+    // 2) 区域：L1 底形 + 海陆水洗；L2 在父级面内叠一层淡水洗表达包裹
+    const l1Regions = regions.filter(r => (r.level || 1) === 1);
+    const l2Regions = regions.filter(r => r.level === 2);
+    l1Regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
+    l1Regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
+    l1Regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
+    l2Regions.forEach(r => drawAtlasSubRegion(ctx, r, rect));
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
@@ -4780,6 +5070,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     uiBoxes.push({ x: dsX - 4, y: dsY - dsFs * 1.1, w: dsW + 8, h: dsFs * 2.2 });
     regions.forEach(r => {
       if (!r.name) return;
+      const lv = r.level || 1;
       const poly = (r.polygon || []).map(atlasWorldScreen);
       if (poly.length < 3) return;
       const minX = Math.min(...poly.map(p => p.x)), maxX = Math.max(...poly.map(p => p.x));
@@ -4788,11 +5079,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const regionPlace = r.layer ? nodesById.get(r.layer) : null;
       const text = String((regionPlace && regionPlace.name) || r.name || '').trim();
       if (!text) return;
-      const font = Math.max(17, Math.min(30, rect.width * 0.022)) * mapLabelScale();
+      const font = lv === 1
+        ? Math.max(17, Math.min(30, rect.width * 0.022)) * mapLabelScale()
+        : Math.max(11, Math.min(16, rect.width * 0.012)) * mapLabelScale();
       const h = font * 1.3;
       const gap = Math.max(6, font * 0.28);
       ctx.save();
-      ctx.font = `600 ${font}px "Songti SC","SimSun",serif`;
+      ctx.font = `${lv === 1 ? 600 : 500} ${font}px "Songti SC","SimSun",serif`;
       const tw = ctx.measureText(text).width + 12;
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
@@ -4803,7 +5096,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         if (fitsStage(at.x, at.y)) {
           candidates.push({
             kind: 'region', text, x: at.x, y: at.y,
-            w: tw, h, priority: 0, font, seq: 0, regionGroup: r.id, fixed: true
+            w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: 0, regionGroup: r.id, fixed: true
           });
         }
         return;
@@ -4813,16 +5106,23 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const insideY = Math.min(Math.max(maxY - h / 2 - gap, minY + h / 2), rect.height - safePad - h / 2);
       const outsideY = maxY + h / 2 + gap;
       const variants = [];
-      variants.push({ x: padX, y: insideY, seq: 0 });
-      variants.push({ x: padX, y: outsideY, seq: 1 });
-      if (Math.abs(outsideY - insideY) > h * 0.35) {
-        variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
+      if (lv === 2) {
+        // 子区域名放面心更像疆域名；面心被建筑占住时，退到上沿/下沿
+        variants.push({ x: padX, y: Math.min(Math.max((minY + maxY) / 2, minY + h / 2), maxY - h / 2), seq: 0 });
+        variants.push({ x: padX, y: Math.max(safePad + h / 2, minY - h / 2 - gap), seq: 1 });
+        variants.push({ x: padX, y: insideY, seq: 2 });
+      } else {
+        variants.push({ x: padX, y: insideY, seq: 0 });
+        variants.push({ x: padX, y: outsideY, seq: 1 });
+        if (Math.abs(outsideY - insideY) > h * 0.35) {
+          variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
+        }
       }
       variants.forEach(v => {
         if (!fitsStage(v.x, v.y)) return;
         candidates.push({
-          kind: 'region', text, x: v.x, y: v.y,
-          w: tw, h, priority: 0, font, seq: v.seq, regionGroup: r.id
+          kind: 'region', text, x: v.x, y: v.y, level: lv,
+          w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, regionGroup: r.id
         });
       });
     });
@@ -4887,7 +5187,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
 
     // 7) 区域名
-    kept.filter(c => c.kind === 'region').forEach(c => drawAtlasRegionLabel(ctx, c.box, c.text, c.font));
+    kept.filter(c => c.kind === 'region').forEach(c => drawAtlasRegionLabel(
+      ctx, c.box, c.text, c.font,
+      c.level === 2 ? { weight: 500, color: '#5B5145' } : null));
 
     // 8) 标记：区域层节点已由区域面承载，不再单独画小点
     nodes.forEach(n => {

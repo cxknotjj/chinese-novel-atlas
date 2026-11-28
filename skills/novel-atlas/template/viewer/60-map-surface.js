@@ -90,6 +90,9 @@
     { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:resource/vegetation/veg_reeds_01.webp' },
     { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' },
     { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/market.webp' },
+    { id: 'geo_l3_town_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/town_01.webp' },
+    { id: 'geo_l3_town_02', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/town_02.webp' },
+    { id: 'geo_l4_plinth_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/plinth_01.webp' },
     { id: 'geo_l3_island_rock_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_rock.webp' },
     { id: 'geo_l3_island_reef_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_reef.webp' },
     { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/grand_hall.webp' },
@@ -100,6 +103,8 @@
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {
     city: { asset: 'arch_city_wall_01', w: 3.6 },
+    town: { asset: 'geo_l3_town_01', w: 3.4 },
+    hamlet: { asset: 'geo_l3_town_02', w: 3.0 },
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
@@ -111,13 +116,17 @@
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
     const type = atlasMarkerTypeOf(n);
     if (type === 'city') {
-      return /村|寨|堡|集|街|镇|乡/.test(name) ? ATLAS_AUTO_STAMP.village : ATLAS_AUTO_STAMP.city;
+      if (/村|寨|集|乡/.test(name)) return ATLAS_AUTO_STAMP.village;
+      // 堡/镇/街和 rank3 的小地方用低墙小城，避免一路全是同款城墙
+      if (/堡|镇|街/.test(name) || n.rank === 3) return ATLAS_AUTO_STAMP.hamlet;
+      return n.rank === 1 ? ATLAS_AUTO_STAMP.city : ATLAS_AUTO_STAMP.town;
     }
     if (type === 'sect') return ATLAS_AUTO_STAMP.sect;
     if (type === 'secret') return ATLAS_AUTO_STAMP.secret;
     return null;
   }
   const FEATHER_CACHE = new Map();
+  let ATLAS_WASH_PATTERN = null;
   // 给素材四周做透明度渐隐，避免贴图硬边；结果按图片 + 羽化比例缓存。
   function featheredImage(img, feather = 0.08) {
     if (!img || !img.complete || !img.naturalWidth) return img;
@@ -158,7 +167,9 @@
   }
   const ATLAS_SUPPORT = {
     paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
-    sea: '__ASSET__:resource/water/water_sea_01.webp'
+    sea: '__ASSET__:resource/water/water_sea_01.webp',
+    wash: '__ASSET__:resource/l2/wash_stain_tile.webp',
+    edgeCloud: '__ASSET__:resource/l2/edge_cloud_01.webp'
   };
   // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
   const ATLAS_BASES = {
@@ -332,13 +343,93 @@
     ctx.restore();
   }
 
+  // L2 区域：在父级 L1 面内铺一层低透明度水洗，用湿边代替硬边界，表达被包裹
+  function drawAtlasSubRegion(ctx, reg, rect) {
+    if (!reg || !reg.polygon || reg.polygon.length < 3) return;
+    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    if (pts.length < 3) return;
+    const b = atlasBBox(pts);
+    const tint = reg.shape === 'sea' ? ATLAS_THEME.water
+      : reg.shape === 'void' ? '#8A7185' : ATLAS_THEME.accent;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    // 面积越大越淡，小州小国反而要更实一点，否则层级面只看得见最大的那个
+    const span = Math.max(60, Math.max(b.w, b.h));
+    const a0 = 0.10 + Math.min(0.12, 120 / span);
+    ctx.save();
+    atlasPath(ctx, pts);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
+    g.addColorStop(0, atlasRgba(tint, a0));
+    g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
+    g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
+    ctx.fillStyle = g;
+    ctx.fill();
+    // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
+    const wash = mapAsset(ATLAS_SUPPORT.wash);
+    if (wash.complete && wash.naturalWidth) {
+      if (!ATLAS_WASH_PATTERN) {
+        ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
+        if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
+        }
+      }
+      if (ATLAS_WASH_PATTERN) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = ATLAS_WASH_PATTERN;
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+    }
+    // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
+    ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
+    ctx.lineWidth = Math.max(5, rect.width * 0.005);
+    ctx.shadowColor = atlasRgba(tint, a0);
+    ctx.shadowBlur = Math.max(8, rect.width * 0.007);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // 边界云气：沿边撒雾带，把多边形的直边和两区硬缝压掉
+    const cloud = mapAsset(ATLAS_SUPPORT.edgeCloud);
+    if (cloud.complete && cloud.naturalWidth && Math.max(b.w, b.h) > 110) {
+      const step = Math.max(96, rect.width * 0.065);
+      let k = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], next = pts[(i + 1) % pts.length];
+        const len = Math.hypot(next.x - a.x, next.y - a.y);
+        if (len < 4) continue;
+        const ang = Math.atan2(next.y - a.y, next.x - a.x);
+        for (let d = step * 0.5; d < len; d += step, k++) {
+          const t = d / len;
+          const cw = step * 1.5, ch = cw * 0.25;
+          ctx.save();
+          ctx.translate(a.x + (next.x - a.x) * t, a.y + (next.y - a.y) * t + ((k % 3) - 1) * 2);
+          ctx.rotate(ang);
+          ctx.globalAlpha = 0.3;
+          ctx.drawImage(cloud, -cw / 2, -ch / 2, cw, ch);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function drawAtlasLand(ctx, reg, rect) {
     if (!reg.polygon) return;
     const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    const b = atlasBBox(pts);
     ctx.save();
     atlasPath(ctx, pts);
-    // 陆地不画边界，避免出现“多边形选区”；只给纸面一层几乎看不出的暖色水洗
-    ctx.fillStyle = 'rgba(218,199,164,0.05)';
+    // 陆地不画边界；整块疆域垫一层暖色水洗，底形图只负责中间的纹理，
+    // 这样贴边的国（天罗国/车骑国）也不会看起来漂在纸外。
+    const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h * 0.45, 0,
+      b.x + b.w / 2, b.y + b.h * 0.45, Math.max(20, Math.max(b.w, b.h) * 0.62));
+    g.addColorStop(0, 'rgba(218,199,164,0.12)');
+    g.addColorStop(0.72, 'rgba(218,199,164,0.08)');
+    g.addColorStop(1, 'rgba(218,199,164,0.03)');
+    ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
   }
@@ -506,6 +597,18 @@
     ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
     // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
     if (asset.type === 'architecture' || asset.type === 'stamp') ctx.globalCompositeOperation = 'multiply';
+    // L4 建筑先垫一层台基，形成「院里有殿」的层叠感
+    const plinth = node && placeLevel(node.ref) === 4 && asset.type === 'architecture' && spec.plinth !== false
+      ? ATLAS_STAMP_BY_ID.geo_l4_plinth_01 : null;
+    if (plinth) {
+      const pi = mapAsset(plinth.src);
+      if (pi.complete && pi.naturalWidth) {
+        const pw = w * 1.24, ph = pw * img.naturalHeight / img.naturalWidth;
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(pi, -pw * pivot[0], -ph * pivot[1] + h * 0.04, pw, ph);
+        ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
+      }
+    }
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
     ctx.restore();
     const box = { x: x - w * pivot[0] - 2, y: y - h * pivot[1] - 2, w: w + 4, h: h + 4 };
@@ -540,8 +643,10 @@
       if (!n.id || explicit.has(n.id) || regionIds.has(n.id)) return;
       const pick = atlasAutoStamp(n);
       if (!pick) return;
-      const w = pick.w * (n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1));
-      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w }, rect, nodesById);
+      const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
+      // L4 是院落内部建筑，再小一档，才不会盖住它所属的 L3 城
+      const levelScale = placeLevel(n.ref) === 4 ? 0.72 : 1;
+      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
       if (!out) return;
       drawn++;
       if (out.architecture && out.box) boxes.push(out.box);

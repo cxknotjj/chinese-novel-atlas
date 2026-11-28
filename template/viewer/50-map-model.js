@@ -114,6 +114,162 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const reg = (MAP_LAYOUT.regions || []).find(r => r.layer && (r.layer === root || mapSubtree(r.layer).has(placeId)));
     return reg ? reg.layer : null;
   }
+  /* ---------- 示意 2D：按 places.parent 推导 L1/L2 容器面 ---------- */
+  // 容器面只表达「谁包着谁」，不做真实地理；L1 由子级包络生成，L2 收紧进父级。
+  function atlas2dAncestorChain(id) {
+    const out = [];
+    let cur = placeById.get(id);
+    const seen = new Set();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      out.push(cur);
+      cur = cur.parent && placeById.has(cur.parent) ? placeById.get(cur.parent) : null;
+    }
+    return out;
+  }
+  function atlas2dPolyContains(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function atlas2dHull(points) {
+    const pts = points.map(p => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (pts.length < 3) return pts;
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    pts.forEach(p => {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    });
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    lower.pop(); upper.pop();
+    return lower.concat(upper);
+  }
+  function atlas2dCircle(c, r, n = 14) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 2 * i / n;
+      out.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]);
+    }
+    return out;
+  }
+  function atlas2dBufferedHull(points, margin) {
+    const hull = atlas2dHull(points);
+    if (!hull.length) return [];
+    if (hull.length === 1) return atlas2dCircle(hull[0], Math.max(1.6, margin * 0.8));
+    if (hull.length === 2) {
+      const [a, b] = hull;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const r = Math.max(1.2, margin * 0.7);
+      const out = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = ang - Math.PI / 2 + Math.PI * i / 6;
+        out.push([b[0] + Math.cos(t) * r, b[1] + Math.sin(t) * r]);
+      }
+      for (let i = 0; i <= 6; i++) {
+        const t = ang + Math.PI / 2 + Math.PI * i / 6;
+        out.push([a[0] + Math.cos(t) * r, a[1] + Math.sin(t) * r]);
+      }
+      return out;
+    }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    hull.forEach(p => {
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+    });
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const k = 1 + (margin * 2) / Math.max(1, Math.max(x1 - x0, y1 - y0));
+    return hull.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
+  }
+  // 子级多边形越界时，沿父级重心方向收回来，保证视觉上被包住
+  function atlas2dClampPoly(poly, clip, inset = 0.7) {
+    if (!poly || poly.length < 3 || !clip || clip.length < 3) return poly;
+    let cx = 0, cy = 0;
+    clip.forEach(p => { cx += p[0]; cy += p[1]; });
+    cx /= clip.length; cy /= clip.length;
+    return poly.map(p => {
+      if (atlas2dPolyContains(p, clip)) return p;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 16; i++) {
+        const t = (lo + hi) / 2;
+        const q = [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
+        if (atlas2dPolyContains(q, clip)) hi = t; else lo = t;
+      }
+      const dist = Math.max(1, Math.hypot(p[0] - cx, p[1] - cy));
+      const t = Math.min(1, hi + inset / dist);
+      return [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
+    });
+  }
+  function buildAtlasRegions(allNodes, authored) {
+    const containers = new Map();
+    const touch = place => {
+      if (!containers.has(place.id)) {
+        containers.set(place.id, { place, points: [], level: placeLevel(place) });
+      }
+      return containers.get(place.id);
+    };
+    const collectAncestors = pid => atlas2dAncestorChain(pid)
+      .filter(p => { const lv = placeLevel(p); return lv === 1 || lv === 2; });
+    allNodes.forEach(n => {
+      collectAncestors(n.id).forEach(p => touch(p).points.push([n.x, n.y]));
+    });
+    const regions = [];
+    const byPlace = new Map();
+    authored.forEach(r => {
+      if (!r.layer || !placeById.has(r.layer)) return;
+      const place = placeById.get(r.layer);
+      const lv = placeLevel(place);
+      if (lv !== 1 && lv !== 2) return;
+      const reg = Object.assign({}, r, { level: lv, derived: false });
+      // L1 面积就是底形，沿用数据里的手绘轮廓；L2 一律按子节点包络重建，
+      // 再收紧进手绘轮廓，避免旧的大陆级 polygon 把父级整个盖住。
+      if (lv === 2 && Array.isArray(r.polygon)) {
+        const hull = atlas2dBufferedHull(touch(place).points, 1.7);
+        if (hull.length >= 3) {
+          reg.derived = true;
+          reg.polygon = atlas2dClampPoly(hull, r.polygon);
+        }
+      }
+      regions.push(reg);
+      byPlace.set(r.layer, reg);
+      touch(place);
+      if (Array.isArray(r.polygon)) {
+        collectAncestors(r.layer).slice(1).forEach(p => touch(p).points.push(...r.polygon));
+      }
+    });
+    containers.forEach((c, pid) => {
+      if (byPlace.has(pid) || !c.points.length) return;
+      const branch = c.place.branch || '';
+      const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
+      const polygon = atlas2dBufferedHull(c.points, c.level === 1 ? 2.8 : 1.7);
+      if (polygon.length < 3) return;
+      const reg = {
+        id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
+        shape, derived: true, polygon
+      };
+      regions.push(reg);
+      byPlace.set(pid, reg);
+    });
+    // 先 L1 后 L2、先外后内，逐个收紧进父级
+    const depthOf = reg => atlas2dAncestorChain(reg.layer).length;
+    regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
+    regions.forEach(r => {
+      const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
+      if (!parentPlace) return;
+      const parent = byPlace.get(parentPlace.id);
+      r.parentId = parent.id;
+      if (parent.polygon) r.polygon = atlas2dClampPoly(r.polygon, parent.polygon);
+    });
+    return regions;
+  }
   function buildMap2dModel() {
     if (!MAP_LAYOUT) {
       return {
@@ -144,14 +300,39 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         unknown: false, inLayer: true
       };
     });
+    // L4 收进最近的锚点祖先：建筑要看起来在城/山里，而不是散在野外
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
+    const chainLen = n => atlas2dAncestorChain(n.id).length;
+    nodes.filter(n => placeLevel(n.ref) === 4)
+      .sort((a, b) => chainLen(a) - chainLen(b))
+      .forEach(n => {
+        const anchor = atlas2dAncestorChain(n.id).slice(1)
+          .map(p => nodeById.get(p.id))
+          .find(a => a && placeLevel(a.ref) >= 3);
+        if (!anchor) return;
+        const dx = n.x - anchor.x, dy = n.y - anchor.y;
+        const d = Math.hypot(dx, dy);
+        const limit = 0.9;
+        if (d <= limit) return;
+        const ang = d > 0.01 ? Math.atan2(dy, dx) : 0.6;
+        n.x = anchor.x + Math.cos(ang) * limit;
+        n.y = anchor.y + Math.sin(ang) * limit;
+      });
     const availLayers = new Set();
     nodes.forEach(n => { if (n.layer) availLayers.add(n.layer); });
     (MAP_LAYOUT.regions || []).forEach(r => { if (r.layer) availLayers.add(r.layer); });
     // 当前选中层在本数据中不存在时，回退「全部」，不得整层隐藏成空
     const layerFilter = (map2dLayer === 'all' || availLayers.has(map2dLayer)) ? map2dLayer : 'all';
-    const regions = (MAP_LAYOUT.regions || []).filter(r =>
-      (!sliceRegions.size || sliceRegions.has(r.id) || !sliceFiltered) &&
-      (layerFilter === 'all' || !r.layer || r.layer === layerFilter));
+    const authoredRegions = (MAP_LAYOUT.regions || []).filter(r =>
+      !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id));
+    let regions = buildAtlasRegions(nodes, authoredRegions);
+    if (layerFilter !== 'all') {
+      // 选中某层时，祖先容器必须保留，否则 L1 底形会整块消失
+      const keep = new Set([layerFilter]);
+      atlas2dAncestorChain(layerFilter).forEach(p => keep.add(p.id));
+      mapSubtree(layerFilter).forEach(id => keep.add(id));
+      regions = regions.filter(r => !r.layer || keep.has(r.layer));
+    }
     const visibleNodes = nodes.filter(n => layerFilter === 'all' || n.layer === layerFilter);
     const visibleIds = new Set(visibleNodes.map(n => n.id));
     const edges = SPATIAL

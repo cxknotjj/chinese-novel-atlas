@@ -108,6 +108,30 @@ levels:
       use: 云环、裂缝、浮岛剪影、星点；中心留白
       runtime_role: background
       status: p0
+    - id: geo_l1_coast_wet_01
+      name: 海岸湿边带
+      kind: coast-transition
+      format:
+      - webp
+      file: water/coast_wet_01.webp
+      size:
+      - 1024
+      - 256
+      alpha: true
+      branch:
+      - continent
+      - ocean
+      tile:
+      - true
+      - false
+      tags:
+      - 海岸
+      - 湿边
+      - 过渡
+      use: 叠在大陆底形与海面底形之间，压住硬接缝
+      runtime_role: coast-transition
+      priority: P2
+      status: p2
     svg:
     - id: geo_l1_world_overview_01
       name: 世界总览图
@@ -123,7 +147,51 @@ levels:
   L2:
     title: 区域 · 州 · 国 · 内海
     role: 面与边界；淡色水洗，不画硬边框；形状由 regions.polygon 数据生成
-    assets: []
+    assets:
+    - id: geo_l2_wash_stain_tile_01
+      name: 水洗填充纹理
+      kind: fill
+      format:
+      - webp
+      file: l2/wash_stain_tile.webp
+      size:
+      - 1024
+      - 1024
+      alpha: true
+      tile:
+      - true
+      - true
+      tintable: true
+      tags:
+      - 灰阶
+      - 水渍
+      - 可染色
+      use: 铺进 L2 多边形；代码按分支染成赭石/花青/藕紫
+      runtime_role: region-fill
+      priority: P0
+      status: p0
+    - id: geo_l2_edge_cloud_01
+      name: 区域边界云气带
+      kind: boundary-cloud
+      format:
+      - webp
+      file: l2/edge_cloud_01.webp
+      size:
+      - 1024
+      - 256
+      alpha: true
+      tile:
+      - true
+      - false
+      edge_fade: true
+      tags:
+      - 云气
+      - 雾带
+      - 边界
+      use: 压在 L1→L2、L2→L2 交界，遮硬缝；两端淡出
+      runtime_role: boundary-softener
+      priority: P0
+      status: p0
     svg:
     - id: geo_l2_boundary_01
       name: 淡色水洗边界
@@ -206,6 +274,57 @@ levels:
       use: 环礁、浅滩、低植被
       runtime_role: stamp
       status: p0
+    - id: geo_l3_town_01
+      name: 小城 A
+      kind: stamp
+      format:
+      - webp
+      file: l3/town_01.webp
+      size:
+      - 768
+      - 768
+      alpha: true
+      branch:
+      - continent
+      pivot:
+      - 0.5
+      - 0.875
+      rank: 2-3
+      variant: A
+      tags:
+      - 城郭
+      - 小城
+      - 低墙
+      use: 方形低墙小城，按 rank 与 town_02 轮换
+      runtime_role: stamp
+      priority: P1
+      status: p1
+    - id: geo_l3_town_02
+      name: 小城 B
+      kind: stamp
+      format:
+      - webp
+      file: l3/town_02.webp
+      size:
+      - 768
+      - 768
+      alpha: true
+      branch:
+      - continent
+      - ocean
+      pivot:
+      - 0.5
+      - 0.875
+      rank: 2-3
+      variant: B
+      tags:
+      - 城郭
+      - 小城
+      - 水岸
+      use: 不规则低墙水岸小城，按 rank 与 town_01 轮换
+      runtime_role: stamp
+      priority: P1
+      status: p1
     svg:
     - id: geo_l3_icons_01
       name: 点状图标组
@@ -275,6 +394,29 @@ levels:
       use: 围墙、祠堂、演武场、池塘
       runtime_role: stamp
       status: p0
+    - id: geo_l4_plinth_01
+      name: 台基 / 院基
+      kind: base
+      format:
+      - webp
+      file: l4/plinth_01.webp
+      size:
+      - 768
+      - 768
+      alpha: true
+      branch:
+      - continent
+      pivot:
+      - 0.5
+      - 0.875
+      tags:
+      - 台基
+      - 院基
+      - 建筑底盘
+      use: 垫在大型殿宇/院落下方，略大于建筑轮廓
+      runtime_role: base
+      priority: P1
+      status: p1
     svg:
     - id: geo_l4_nested_01
       name: 嵌套圈层
@@ -307,6 +449,66 @@ shared:
     data_hook: level / branch
     runtime_role: legend
     status: p0
+  - id: geo_shared_level_badge_01
+    name: L1 角标
+    kind: level-badge
+    format:
+    - svg
+    file: shared/level-badge-1.svg
+    size:
+    - 64
+    - 64
+    level: L1
+    color: '#A66A45'
+    use: 图上层级角标，40–120px 内直读层级
+    runtime_role: level-badge
+    priority: P2
+    status: p2
+  - id: geo_shared_level_badge_02
+    name: L2 角标
+    kind: level-badge
+    format:
+    - svg
+    file: shared/level-badge-2.svg
+    size:
+    - 64
+    - 64
+    level: L2
+    color: '#6E8E96'
+    use: 图上层级角标，40–120px 内直读层级
+    runtime_role: level-badge
+    priority: P2
+    status: p2
+  - id: geo_shared_level_badge_03
+    name: L3 角标
+    kind: level-badge
+    format:
+    - svg
+    file: shared/level-badge-3.svg
+    size:
+    - 64
+    - 64
+    level: L3
+    color: '#3B332A'
+    use: 图上层级角标，40–120px 内直读层级
+    runtime_role: level-badge
+    priority: P2
+    status: p2
+  - id: geo_shared_level_badge_04
+    name: L4 角标
+    kind: level-badge
+    format:
+    - svg
+    file: shared/level-badge-4.svg
+    size:
+    - 64
+    - 64
+    level: L4
+    color: '#8A6E75'
+    use: 图上层级角标，40–120px 内直读层级
+    runtime_role: level-badge
+    priority: P2
+    status: p2
   reuse:
   - ui_paper_ornate
   - water_sea_01
