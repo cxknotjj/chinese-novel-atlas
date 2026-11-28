@@ -108,12 +108,19 @@
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
-    dock: { asset: 'arch_dock_01', w: 3.2 }
+    dock: { asset: 'arch_dock_01', w: 3.2 },
+    island: { asset: 'geo_l3_island_rock_01', w: 4.6 },
+    reef: { asset: 'geo_l3_island_reef_01', w: 3.8 },
+    seaPeak: { asset: 'geo_l3_island_rock_01', w: 4.2 }
   };
   function atlasAutoStamp(n) {
     if (!n || n.unknown || n.stamp === false) return null;
     const name = String(n.name || '');
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
+    // 岛礁必须用岛屿底件：没有这条规则时，未显式配图的海岛只能画成一个空心圆点
+    if (/岛|屿|礁/.test(name)) return n.rank === 3 ? ATLAS_AUTO_STAMP.reef : ATLAS_AUTO_STAMP.island;
+    // 海上的山（如青云山）按「海上孤峰」处理，同样不再留空点
+    if (n.ref && n.ref.branch === 'ocean' && /山|峰|崖|岭/.test(name)) return ATLAS_AUTO_STAMP.seaPeak;
     const type = atlasMarkerTypeOf(n);
     if (type === 'city') {
       if (/村|寨|集|乡/.test(name)) return ATLAS_AUTO_STAMP.village;
