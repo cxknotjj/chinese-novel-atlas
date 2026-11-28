@@ -90,13 +90,52 @@
     { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:resource/vegetation/veg_reeds_01.webp' },
     { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' },
     { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/market.webp' },
-    { id: 'geo_l3_island_rock_01', type: 'terrain', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_rock.webp' },
-    { id: 'geo_l3_island_reef_01', type: 'terrain', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_reef.webp' },
+    { id: 'geo_l3_island_rock_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_rock.webp' },
+    { id: 'geo_l3_island_reef_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_reef.webp' },
     { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/grand_hall.webp' },
     { id: 'geo_l4_family_compound_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/family_compound.webp' }
   ];
   const ATLAS_STAMP_BY_ID = {};
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
+  const FEATHER_CACHE = new Map();
+  // 给素材四周做透明度渐隐，避免贴图硬边；结果按图片 + 羽化比例缓存。
+  function featheredImage(img, feather = 0.08) {
+    if (!img || !img.complete || !img.naturalWidth) return img;
+    const key = img.src + '|' + feather;
+    if (FEATHER_CACHE.has(key)) return FEATHER_CACHE.get(key);
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const mask = document.createElement('canvas');
+    mask.width = w; mask.height = h;
+    const m = mask.getContext('2d');
+    m.fillStyle = '#fff';
+    m.fillRect(0, 0, w, h);
+    m.globalCompositeOperation = 'destination-out';
+    const f = Math.max(1, Math.min(w, h) * feather);
+    let grad = m.createLinearGradient(0, 0, f, 0);
+    grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = grad; m.fillRect(0, 0, f, h);
+    grad = m.createLinearGradient(w, 0, w - f, 0);
+    grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = grad; m.fillRect(w - f, 0, f, h);
+    grad = m.createLinearGradient(0, 0, 0, f);
+    grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = grad; m.fillRect(0, 0, w, f);
+    grad = m.createLinearGradient(0, h, 0, h - f);
+    grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = grad; m.fillRect(0, h - f, w, f);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(mask, 0, 0);
+    // 离屏 canvas 当作 Image 用：补齐 drawContain / stamp 依赖的尺寸字段
+    canvas.complete = true;
+    canvas.naturalWidth = w;
+    canvas.naturalHeight = h;
+    FEATHER_CACHE.set(key, canvas);
+    return canvas;
+  }
   const ATLAS_SUPPORT = {
     paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
     sea: '__ASSET__:resource/water/water_sea_01.webp'
@@ -257,11 +296,12 @@
     if (!reg || !reg.polygon) return;
     const spec = (reg.base && ATLAS_BASE_BY_ID[reg.base]) || ATLAS_BASES[reg.shape];
     if (!spec) return;
-    const img = mapAsset(spec.src);
-    if (!img.complete || !img.naturalWidth) {
-      img.onload = () => { if (curView === 'map') drawMap(); };
+    const rawImg = mapAsset(spec.src);
+    if (!rawImg.complete || !rawImg.naturalWidth) {
+      rawImg.onload = () => { if (curView === 'map') drawMap(); };
       return;
     }
+    const img = featheredImage(rawImg, atlasNum(reg.baseFeather, 0.16));
     const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
     const box = atlasBBox(pts);
@@ -412,7 +452,14 @@
   function drawAtlasStamp(ctx, spec, rect, nodesById) {
     const asset = ATLAS_STAMP_BY_ID[spec.asset];
     if (!asset) return false;
-    const img = mapAsset(asset.src);
+    const rawImg = mapAsset(asset.src);
+    if (!rawImg.complete || !rawImg.naturalWidth) {
+      rawImg.onload = () => { if (curView === 'map') drawMap(); };
+      return false;
+    }
+    // 建筑/岛屿是白底水彩，羽化只削边，纸色仍会露成浅色方块，故默认多削一圈
+    const typeFeather = { architecture: 0.12, stamp: 0.12 };
+    const img = featheredImage(rawImg, atlasNum(spec.feather, typeFeather[asset.type] || 0.08));
     let cx = atlasNum(spec.x, 50), cy = atlasNum(spec.y, 50);
     let node = null;
     if (spec.attach) {
@@ -424,15 +471,11 @@
     } else if (spec.layer && map2dLayer !== 'all' && spec.layer !== map2dLayer) {
       return false;
     }
-    const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6 };
+    const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
     const wWorld = atlasNum(spec.w, defaults[asset.type] || 8);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
-    if (!img.complete || !img.naturalWidth) {
-      img.onload = () => { if (curView === 'map') drawMap(); };
-      return false;
-    }
     const w = wWorld / 100 * rect.width * mapZoomScale();
     const h = w * img.naturalHeight / img.naturalWidth;
     const pivot = spec.anchor === 'center' ? [0.5, 0.5] : (asset.pivot || [0.5, 0.875]);
@@ -441,6 +484,8 @@
     if (spec.rotation) ctx.rotate(spec.rotation * Math.PI / 180);
     if (spec.flip) ctx.scale(-1, 1);
     ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
+    // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
+    if (asset.type === 'architecture' || asset.type === 'stamp') ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
     ctx.restore();
     if (node && asset.type === 'architecture') {
