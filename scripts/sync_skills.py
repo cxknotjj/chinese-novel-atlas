@@ -42,7 +42,7 @@ NEVER_VENDOR = {"sync_skills.py"}
 #
 # scripts: "all" = 整棵 scripts/ 树（含 novel_atlas 包）；list = 只带指定文件
 # template: True = 带 viewer 源码 + 模板真正引用的 23 张素材
-# references / atlas_kit: 额外的按需资源
+# references: 额外的按需资源
 #
 # 只有一个 skill：六个流程（拆书/问答/疑点/对比/导出/地图）共用一套脚本与模板，
 # 拆成六个 skill 时每个都要带一份 300KB 的 scripts/，装齐要 5MB 且六份副本互相发散。
@@ -51,8 +51,7 @@ VENDOR = {
     "novel-atlas": {
         "scripts": "all",
         "template": True,
-        "references": ["schema.md", "place-taxonomy.md"],
-        "atlas_kit": ["manifest.json"],
+        "references": ["schema.md", "place-taxonomy.md", "map-research.md"],
     },
 }
 
@@ -124,9 +123,6 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 
     for name in spec.get("references") or []:
         out.append((ROOT / "references" / name, dst_root / "references" / name))
-
-    for name in spec.get("atlas_kit") or []:
-        out.append((ROOT / "atlas-kit" / name, dst_root / "atlas-kit" / name))
 
     return out
 
