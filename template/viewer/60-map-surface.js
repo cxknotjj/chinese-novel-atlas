@@ -373,6 +373,12 @@
         }
       }
       if (ATLAS_WASH_PATTERN) {
+        // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
+        if (ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+          const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
+          const tile = 25 * kx / 1024;
+          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
+        }
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = ATLAS_WASH_PATTERN;
@@ -615,9 +621,6 @@
     if (node) {
       node._hasStamp = true;
       node._stampBox = box;
-      if (asset.type === 'architecture') {
-        node._markerDy = Math.max(node._markerDy || 0, atlasNum(spec.markerOffset, 2.0));
-      }
     }
     return { box, architecture: asset.type === 'architecture' };
   }
@@ -635,7 +638,7 @@
       const out = drawAtlasStamp(ctx, s, rect, nodesById);
       if (!out) return;
       drawn++;
-      if (out.architecture && out.box) boxes.push(out.box);
+      if (out.architecture && out.box) boxes.push({ id: s.attach || null, box: out.box });
     });
     // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑
     const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
@@ -649,7 +652,7 @@
       const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
       if (!out) return;
       drawn++;
-      if (out.architecture && out.box) boxes.push(out.box);
+      if (out.architecture && out.box) boxes.push({ id: n.id, box: out.box });
     });
     return { drawn, boxes };
   }

@@ -76,13 +76,14 @@
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
-      // label_at 是固定的地图锚点：一旦提供就只画这一处，不再按视口/底边自动挪位。
-      const at = r.label_at ? atlasWorldScreen(r.label_at) : null;
+      // label_at 是 L1 的固定地图锚点：L1 一旦提供就只画这一处；
+      // L2 是子区域，锚点容易压在城郭上，改为自动选面心并参与避让。
+      const at = lv === 1 && r.label_at ? atlasWorldScreen(r.label_at) : null;
       if (at) {
         if (fitsStage(at.x, at.y)) {
           candidates.push({
-            kind: 'region', text, x: at.x, y: at.y,
-            w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: 0, regionGroup: r.id, fixed: true
+            kind: 'region', text, x: at.x, y: at.y, level: lv,
+            w: tw, h, priority: 0, font, seq: 0, regionGroup: r.id, fixed: true
           });
         }
         return;
@@ -130,13 +131,17 @@
       ctx.restore();
       // 文字固定在图标正下方（空间不够才翻到上方），x 与图标中心严格一致；
       // anchorY 记下图标边缘，画一条短连接线，避免看起来像属于旁边的图标。
+      // 名字贴着建筑底边：有素材时按素材框算，没素材才按标记半径算
+      const sb = n._stampBox;
+      const bottom = sb ? sb.y + sb.h : s.y + size / 2;
+      const top = sb ? sb.y : s.y - size / 2;
       let below = true;
-      let ly = s.y + size / 2 + font * 1.25;
-      if (ly + font > rect.height - 12) { below = false; ly = s.y - size / 2 - font * 1.15; }
+      let ly = bottom - 1 + font * 0.55;
+      if (ly + font * 0.6 > rect.height - framePad) { below = false; ly = top - font * 0.4; }
       if (ly < framePad + font * 0.9 || ly > rect.height - framePad - font * 0.9) return;
       candidates.push({
         kind: 'node', id: n.id, text: n.name, x: s.x, y: ly,
-        anchorY: s.y + (below ? size / 2 : -size / 2),
+        anchorY: below ? bottom : top, gap: 0,
         w: tw + 10, h: font * 1.35, priority: n.rank === 1 ? 1 : (n.rank === 3 ? 4 : 2),
         font, rank: n.rank
       });
@@ -150,7 +155,7 @@
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       return { id: n.id, box: { x: s.x - size / 2 - 2, y: s.y - size / 2 - 2, w: size + 4, h: size + 4 } };
     });
-    const obstacles = reserved.concat(stampBoxes.map(box => ({ box })));
+    const obstacles = reserved.concat(stampBoxes.map(sb => ({ id: sb.id || null, box: sb.box })));
     const boxHit = (a, b) => !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
 
     candidates.sort((a, b) => a.priority - b.priority || (a.seq || 0) - (b.seq || 0) || (a.y - b.y));
@@ -165,7 +170,8 @@
       }
       if (c.regionGroup && keptRegionGroups.has(c.regionGroup)) { dropped.push(c); return; }
       const hitLabel = kept.some(k => boxHit(box, k.box));
-      const hitMarker = obstacles.some(o => o.id !== c.id && boxHit(box, o.box));
+      // 只放过「自己的标记」，绝不能因为双方都没有 id 就连建筑框也一起放过
+      const hitMarker = obstacles.some(o => !(c.id && o.id === c.id) && boxHit(box, o.box));
       const hitUI = uiBoxes.some(u => boxHit(box, u));
       if (hitLabel || hitMarker || hitUI) { dropped.push(c); return; }
       kept.push(Object.assign({}, c, { box }));
