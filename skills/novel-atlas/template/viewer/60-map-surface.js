@@ -325,7 +325,8 @@
 
   function drawAtlasRegionBase(ctx, reg, rect) {
     if (!reg || !reg.polygon) return;
-    const spec = (reg.base && ATLAS_BASE_BY_ID[reg.base]) || ATLAS_BASES[reg.shape];
+    // 底形只属于 L1：子区域即使带了 base 字段也不使用，避免越国/虚天殿抢大陆底图
+    const spec = ((reg.level || 1) === 1 && reg.base && ATLAS_BASE_BY_ID[reg.base]) || ATLAS_BASES[reg.shape];
     if (!spec) return;
     const rawImg = mapAsset(spec.src);
     if (!rawImg.complete || !rawImg.naturalWidth) {
