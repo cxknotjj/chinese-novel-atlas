@@ -2,7 +2,7 @@
 
 面向**中文长篇网络小说**设计。不追求兼容古典小说——目标单一，字段才能贴紧网文的真实结构。
 
-- 参考实现：`samples/fictional/`（虚构网文《青云签到三十年》，覆盖全部字段）
+- 参考实现：`output/fictional/`（虚构网文《青云签到三十年》，覆盖全部字段）
 - 校验脚本：`scripts/validate.py`
 - 版本规则：破坏性变更升主版本号；新增可选字段升次版本号
 
@@ -827,7 +827,7 @@ merge 行为：
 | `concepts[]` | 新增 `kind`（必填） |
 | — | 新增 `volumes` / `realms` / `chapters` / `foreshadows` / `knowledge` |
 
-v1.0 的古典小说样例已归档到 `samples/_archive/`，不再维护，不参与校验。
+v1.0 的古典小说样例已移除，不再维护，不参与校验。
 
 ---
 

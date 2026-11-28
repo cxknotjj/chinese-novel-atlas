@@ -2,7 +2,7 @@
    职责：FULL_D / D / 阅读进度 / 调色板 / 实体索引 */
   const FULL_D = window.ATLAS_DATA;
   if (!FULL_D) {
-    document.body.innerHTML = '<p style="padding:40px">未找到数据文件 samples/fictional/data.js</p>';
+    document.body.innerHTML = '<p style="padding:40px">未找到数据文件 data.js</p>';
     return;
   }
 

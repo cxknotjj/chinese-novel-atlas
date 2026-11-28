@@ -124,7 +124,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" levels --
 ### 4. 审计
 
 ```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" audit --project-root "<项目根>" --data "samples\fictional\data.json"
+python "<SKILL_DIR>\scripts\atlas_map.py" audit --project-root "<项目根>" --data "output\fictional\data.json"
 ```
 
 审计会检查：
@@ -139,7 +139,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" audit --project-root "<项目根>" --d
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
 ```powershell
-python scripts\validate.py samples\fictional\data.json
+python scripts\validate.py output\fictional\data.json
 ```
 
 ### 4.5 网页编排器 / 发布
@@ -160,7 +160,7 @@ python scripts\validate.py samples\fictional\data.json
 ```powershell
 python "<SKILL_DIR>\scripts\atlas_map.py" build `
   --project-root "<项目根>" `
-  --data "samples\fictional\data.json" `
+  --data "output\fictional\data.json" `
   --out "demo" `
   --name "index.html"
 ```

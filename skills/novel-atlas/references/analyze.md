@@ -222,7 +222,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 | 组件 | 状态 |
 |---|---|
 | 数据契约 `references/schema.md` | ✅ 完成（v2.4，含可选 `spatial_relations` / `map_layout`） |
-| 虚构样例 | ✅ 完成（仓库 `samples/fictional/`，18 角色 / 25 关系 / 12 伏笔） |
+| 虚构样例 | ✅ 完成（仓库 `output/fictional/`，18 角色 / 25 关系 / 12 伏笔） |
 | 视图模板 `template/viewer.*` | ✅ 完成（HTML 骨架 + CSS + JS，构建时内联为单文件；八视图，含地图三子视图：示意 2D / 证据方位 / 拓扑） |
 | `scripts/chunk.py` | ✅ 分章 + 编码探测 + 模式打分 + 兜底 |
 | `scripts/prompts/batch_template.md` | ✅ 执行 agent 的批次输出模板 |

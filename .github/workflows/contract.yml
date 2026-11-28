@@ -15,15 +15,15 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate samples
-        run: python scripts/validate.py samples/fictional/data.json
+        run: python scripts/validate.py output/fictional/data.json
       - name: Build sample viewer
-        run: python scripts/build.py --data samples/fictional/data.json --out build-check --name index.html
+        run: python scripts/build.py --data output/fictional/data.json --out build-check --name index.html
       - name: Generate anomalies
-        run: python scripts/anomalies.py --data samples/fictional/data.json --out build-check/anomalies.json
+        run: python scripts/anomalies.py --data output/fictional/data.json --out build-check/anomalies.json
       - name: Map levels
-        run: python scripts/map_levels.py --data samples/fictional/data.json
+        run: python scripts/map_levels.py --data output/fictional/data.json
       - name: Build reader
-        run: python scripts/build_reader.py --data samples/fictional/data.json --out build-reader --single --allow-partial
+        run: python scripts/build_reader.py --data output/fictional/data.json --out build-reader --single --allow-partial
 
   skills:
     # skill 是独立安装的：npx skills add 只拷 skills/<name>/，仓库根的 scripts/ 不会跟过去。
@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/install/skills" "$RUNNER_TEMP/work"
           cp -r skills/novel-atlas "$RUNNER_TEMP/install/skills/"
-          cp samples/fictional/data.json "$RUNNER_TEMP/work/data.json"
+          cp output/fictional/data.json "$RUNNER_TEMP/work/data.json"
 
       - name: One skill routes to all six workflows
         run: |

@@ -149,7 +149,7 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 ```powershell
 cd D:\Desktop\project\chinese-novel-atlas
 python scripts\prepare_atlas_web.py
-python scripts\build.py --data samples\fictional\data.json --out demo\ --name index.html
+python scripts\build.py --data output\fictional\data.json --out demo\ --name index.html
 ```
 
 - `prepare_atlas_web.py` 读本目录 `manifest.json`，把 21 件 PNG 转成 webp（质量 86，保持 640 画布和 pivot），再复制 `paper_ornate.webp`、`water_sea_01.webp`，输出到 `template/assets/map/atlas/`。

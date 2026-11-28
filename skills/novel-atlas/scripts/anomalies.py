@@ -3,7 +3,7 @@
 
 用法：
     python scripts/anomalies.py --data output/凡人修仙传/data.json
-    python scripts/anomalies.py --data samples/fictional/data.json --out samples/fictional/anomalies.json
+    python scripts/anomalies.py --data output/fictional/data.json --out output/fictional/anomalies.json
 """
 
 import argparse

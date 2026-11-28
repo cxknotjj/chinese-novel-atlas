@@ -47,7 +47,7 @@ def check_places(testcase: unittest.TestCase, data: dict, label: str) -> None:
 
 class PlaceTaxonomyTest(unittest.TestCase):
     def test_sample(self):
-        path = ROOT / "samples" / "fictional" / "data.json"
+        path = ROOT / "output" / "fictional" / "data.json"
         check_places(self, json.loads(path.read_text(encoding="utf-8")), "sample")
 
     def test_real_book_if_present(self):

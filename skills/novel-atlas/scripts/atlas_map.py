@@ -6,8 +6,8 @@ r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
 
 用法：
     python atlas_map.py info   --project-root D:\Desktop\project\chinese-novel-atlas
-    python atlas_map.py audit  --project-root ... --data samples\fictional\data.json
-    python atlas_map.py levels --project-root ... --data samples\fictional\data.json
+    python atlas_map.py audit  --project-root ... --data output\fictional\data.json
+    python atlas_map.py levels --project-root ... --data output\fictional\data.json
     python atlas_map.py build  --project-root ... --data ... --out demo --name index.html
     python atlas_map.py prepare --project-root ...
 """

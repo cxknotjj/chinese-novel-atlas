@@ -20,7 +20,7 @@ from validate import Report, validate  # noqa: E402
 class ContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sample_path = ROOT / "samples" / "fictional" / "data.json"
+        cls.sample_path = ROOT / "output" / "fictional" / "data.json"
         cls.sample = json.loads(cls.sample_path.read_text(encoding="utf-8"))
 
     def check(self, data):

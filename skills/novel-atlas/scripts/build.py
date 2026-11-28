@@ -12,7 +12,7 @@ atlas.html 都由同一份源码生成，不再手工复制，避免模板分叉
 
 用法：
     python scripts/build.py --data output/青云签到三十年/data.json --out output/青云签到三十年/
-    python scripts/build.py --data samples/fictional/data.json --out demo/ --name index.html
+    python scripts/build.py --data output/fictional/data.json --out demo/ --name index.html
     python scripts/build.py --data output/凡人修仙传/data.json --out output/凡人修仙传/ --external
 """
 

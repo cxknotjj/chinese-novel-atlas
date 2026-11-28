@@ -2,7 +2,7 @@
 """build_reader.py — 生成读者向世界档案页面 / 静态站。
 
 用法：
-    python scripts/build_reader.py --data samples/fictional/data.json --out demo/reader/
+    python scripts/build_reader.py --data output/fictional/data.json --out demo/reader/
     python scripts/build_reader.py --data output/凡人修仙传/data.json --out output/凡人修仙传/reader/ --external
     python scripts/build_reader.py --data ... --out ... --cutoff 120 --single
 """

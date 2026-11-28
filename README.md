@@ -299,11 +299,11 @@ template/assets/map/  地图运行时素材（atlas/ 下 23 张 webp）
 demo/                 线上演示站（GitHub Pages 发布面）
 docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）
-samples/fictional/    虚构样例
+output/fictional/     虚构样例（随仓库分发，CI 使用）
 tests/                单元测试与契约回归
 ```
 
-`template/assets/map/` 的原始高清图、`atlas-kit/_source/` 与 `atlas-kit/geo/` 只在本机保留，已写入 `.gitignore`，不进仓库。
+`output/` 除 `fictional/` 外的分析产物、`template/assets/map/` 的原始高清图、`atlas-kit/_source/` 与 `atlas-kit/geo/` 只在本机保留，已写入 `.gitignore`，不进仓库。
 
 ---
 

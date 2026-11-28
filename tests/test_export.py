@@ -15,7 +15,7 @@ from novel_atlas.export.markdown import build_markdown  # noqa: E402
 class ExportTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = load(ROOT / "samples" / "fictional")
+        cls.data = load(ROOT / "output" / "fictional")
 
     def test_status_semantics_are_shared(self):
         self.assertEqual(status_of({"status": "dropped"}, 200, 50), "dropped")
