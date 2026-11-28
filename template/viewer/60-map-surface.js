@@ -97,6 +97,26 @@
   ];
   const ATLAS_STAMP_BY_ID = {};
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
+  // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
+  const ATLAS_AUTO_STAMP = {
+    city: { asset: 'arch_city_wall_01', w: 3.6 },
+    village: { asset: 'arch_village_01', w: 3.2 },
+    sect: { asset: 'arch_sect_gate_01', w: 3.6 },
+    secret: { asset: 'arch_cave_01', w: 3.2 },
+    dock: { asset: 'arch_dock_01', w: 3.2 }
+  };
+  function atlasAutoStamp(n) {
+    if (!n || n.unknown || n.stamp === false) return null;
+    const name = String(n.name || '');
+    if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
+    const type = atlasMarkerTypeOf(n);
+    if (type === 'city') {
+      return /村|寨|堡|集|街|镇|乡/.test(name) ? ATLAS_AUTO_STAMP.village : ATLAS_AUTO_STAMP.city;
+    }
+    if (type === 'sect') return ATLAS_AUTO_STAMP.sect;
+    if (type === 'secret') return ATLAS_AUTO_STAMP.secret;
+    return null;
+  }
   const FEATHER_CACHE = new Map();
   // 给素材四周做透明度渐隐，避免贴图硬边；结果按图片 + 羽化比例缓存。
   function featheredImage(img, feather = 0.08) {
@@ -488,22 +508,40 @@
     if (asset.type === 'architecture' || asset.type === 'stamp') ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
     ctx.restore();
-    if (node && asset.type === 'architecture') {
-      node._markerDy = Math.max(node._markerDy || 0, atlasNum(spec.markerOffset, 2.0));
+    const box = { x: x - w * pivot[0] - 2, y: y - h * pivot[1] - 2, w: w + 4, h: h + 4 };
+    if (node) {
+      node._hasStamp = true;
+      node._stampBox = box;
+      if (asset.type === 'architecture') {
+        node._markerDy = Math.max(node._markerDy || 0, atlasNum(spec.markerOffset, 2.0));
+      }
     }
-    return {
-      box: { x: x - w * pivot[0] - 2, y: y - h * pivot[1] - 2, w: w + 4, h: h + 4 },
-      architecture: asset.type === 'architecture'
-    };
+    return { box, architecture: asset.type === 'architecture' };
   }
   function drawAtlasStamps(ctx, rect) {
     const list = Array.isArray(ATLAS.stamps) ? ATLAS.stamps.slice() : [];
-    const nodesById = new Map((mapModel.nodes || []).map(n => [n.id, n]));
+    const nodes = mapModel.nodes || [];
+    const nodesById = new Map(nodes.map(n => [n.id, n]));
+    nodes.forEach(n => { n._hasStamp = false; n._stampBox = null; n._markerDy = 0; });
     list.sort((a, b) => atlasNum(a.order, 0) - atlasNum(b.order, 0));
     let drawn = 0;
     const boxes = [];
+    const explicit = new Set();
     list.forEach(s => {
+      if (s.attach) explicit.add(s.attach);
       const out = drawAtlasStamp(ctx, s, rect, nodesById);
+      if (!out) return;
+      drawn++;
+      if (out.architecture && out.box) boxes.push(out.box);
+    });
+    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑
+    const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
+    nodes.forEach(n => {
+      if (!n.id || explicit.has(n.id) || regionIds.has(n.id)) return;
+      const pick = atlasAutoStamp(n);
+      if (!pick) return;
+      const w = pick.w * (n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1));
+      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w }, rect, nodesById);
       if (!out) return;
       drawn++;
       if (out.architecture && out.box) boxes.push(out.box);

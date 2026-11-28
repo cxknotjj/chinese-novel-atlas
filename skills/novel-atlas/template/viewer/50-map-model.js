@@ -138,7 +138,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       return {
         id: n.place, ref: p, name: p.name, x: n.x, y: n.y,
         rank: n.rank || 2, label: n.label !== false, layer,
-        marker: n.marker || null, markerOffset: n.markerOffset,
+        marker: n.marker || null, markerOffset: n.markerOffset, stamp: n.stamp,
         rootId: mapRootOf(n.place), kids: (placeChildren.get(n.place) || []).length,
         r: 7, evidence: evidenceEndpoints.has(n.place),
         unknown: false, inLayer: true

@@ -573,6 +573,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `nodes[].layer` | 可空；若有必须是已有 `places` id |
 | `nodes[].rank` | 可选，1=关键（低缩放显示）、2=次级、3=细节；默认 2 |
 | `nodes[].label` | 可选布尔，默认 `true`（受 LOD 控制） |
+| `nodes[].stamp` | 可选布尔，默认 `true`；`false` 表示不使用自动兜底建筑素材（显式 `atlas.stamps` 仍可指定） |
 
 #### terrain（可选，2D 会渲染）
 
@@ -692,6 +693,8 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `anchor` | 可选 `center`；默认用资产 manifest 的 pivot（多为脚底 `[0.5,0.875]`） |
 | `markerOffset` | 可选，建筑 stamp 会让节点点击标记向下让位的百分比 |
 | `order` / `offsetY` / `layer` | 可选绘制顺序、Y 偏移、层归属 |
+
+**自动兜底**：`stamps` 里没有显式条目的节点，会按标记类型自动配一张通用 kit——城/州/国/京 → `arch_city_wall_01`；村/寨/堡/集/街/镇/乡 → `arch_village_01`；宗门/殿 → `arch_sect_gate_01`；秘境 → `arch_cave_01`；渡/港/埠/码头/船 → `arch_dock_01`。山脉、谷、原、岛、海、沙漠等地理实体不配建筑，仍用矢量标记。自动素材按 `rank` 缩放（rank1 ×1.1、rank3 ×0.85），显式条目优先，`nodes[].stamp: false` 可对单点关闭。配了建筑素材的节点不画常驻圆点，鼠标悬停时才在素材正中显示。
 
 **21 件网页资产**：
 

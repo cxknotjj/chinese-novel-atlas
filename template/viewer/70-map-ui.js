@@ -28,6 +28,15 @@
       let best = null, bd = 1e9;
       mapModel.nodes.forEach(n => {
         if (n.unknown || n._hidden || atlasMarkerTypeOf(n) === 'none') return;
+        // 已配素材的节点按素材矩形命中，圆点只是悬停时才出现的高亮
+        const box = n._stampBox;
+        if (box) {
+          const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+          const inside = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
+          const d = Math.hypot(px - cx, py - cy);
+          if (inside && d < bd) { bd = d; best = n; }
+          return;
+        }
         const s = atlasNodeScreen(n);
         const rad = Math.max(12, n._markerR || 12);
         const d = Math.hypot(px - s.x, py - s.y);
@@ -216,6 +225,8 @@
       const assetId = document.getElementById('miStamp').value;
       const asset = ATLAS_STAMP_BY_ID[assetId];
       if (!asset || !MAP_LAYOUT || !mapEditSelected) return;
+      const src = (MAP_LAYOUT.nodes || []).find(n => n.place === mapEditSelected);
+      if (src) delete src.stamp;          // 显式指定后不再走自动兜底
       if (!MAP_LAYOUT.atlas) MAP_LAYOUT.atlas = ATLAS;
       if (!ATLAS.stamps) ATLAS.stamps = [];
       const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6 };
@@ -232,6 +243,9 @@
       const keep = (ATLAS.stamps || []).filter(s => s.attach !== mapEditSelected);
       ATLAS.stamps = keep;
       if (MAP_LAYOUT.atlas) MAP_LAYOUT.atlas.stamps = keep;
+      // 只删显式条目会回落到自动素材，所以显式关掉这个点的兜底
+      const src = (MAP_LAYOUT.nodes || []).find(n => n.place === mapEditSelected);
+      if (src) src.stamp = false;
       setMapDirty(true);
       drawMap();
     });

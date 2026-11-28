@@ -167,10 +167,15 @@
       if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id)) {
         n._markerR = 0; n._hidden = true; return;
       }
-      const s = atlasNodeScreen(n);
       const type = atlasMarkerTypeOf(n);
       n._hidden = type === 'none';
       if (type === 'none') { n._markerR = 0; return; }
+      // 已配建筑素材的节点：圆点默认收起，指到素材上才显示在素材正中
+      const stamped = n._hasStamp && n._stampBox;
+      if (stamped && n !== mapHoverNode && n.id !== mapEditSelected) { n._markerR = 0; return; }
+      const s = stamped
+        ? { x: n._stampBox.x + n._stampBox.w / 2, y: n._stampBox.y + n._stampBox.h / 2 }
+        : atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       if (!onStage(s.x, s.y, size)) { n._markerR = 0; n._hidden = true; return; }
       drawAtlasMarker(ctx, type, s.x, s.y, size, n === mapHoverNode || n.id === mapEditSelected);
