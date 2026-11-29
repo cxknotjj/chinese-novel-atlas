@@ -3525,11 +3525,22 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
           if (!atlas2dConvex(a.polygon) || !atlas2dConvex(b.polygon)) continue;
           const inter = atlas2dIntersect(a.polygon, b.polygon);
           if (inter.length < 3) continue;
-          const room = Math.min(Math.abs(atlas2dArea(a.polygon)), Math.abs(atlas2dArea(b.polygon)));
-          if (Math.abs(atlas2dArea(inter)) < room * 0.008) continue;
-          // 两边都挖掉交集：交界处只剩一条共用边线，不会出现两条边界互相穿过
-          a.holes = a.holes || []; a.holes.push(inter);
-          b.holes = b.holes || []; b.holes.push(inter);
+          const areaA = Math.abs(atlas2dArea(a.polygon));
+          const areaB = Math.abs(atlas2dArea(b.polygon));
+          const ia = Math.abs(atlas2dArea(inter));
+          if (ia < Math.min(areaA, areaB) * 0.008) continue;
+          if (ia > Math.min(areaA, areaB) * 0.5) {
+            // 一方基本落在另一方里面（典型：内海被外星海包住）：
+            // 把小区整块挖成大区的洞，形成真正的嵌套，不再让两片色块压在一起。
+            const small = areaA <= areaB ? a : b;
+            const large = small === a ? b : a;
+            large.holes = large.holes || [];
+            large.holes.push(small.polygon);
+          } else {
+            // 只是边缘相交：两边各挖掉交集，交界处只剩一条共用边线
+            a.holes = a.holes || []; a.holes.push(inter);
+            b.holes = b.holes || []; b.holes.push(inter);
+          }
         }
       }
     });
