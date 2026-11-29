@@ -251,7 +251,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const containers = new Map();
     const touch = place => {
       if (!containers.has(place.id)) {
-        containers.set(place.id, { place, points: [], level: placeLevel(place), count: 0, maxW: 0 });
+        containers.set(place.id, {
+          place, points: [], kernels: [], level: placeLevel(place), count: 0, maxW: 0
+        });
       }
       return containers.get(place.id);
     };
@@ -270,9 +272,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         const down = fp.h * 0.25;
         pts.push([n.x - hw, n.y + down], [n.x + hw, n.y + down]);
       }
+      // 素材核：像素场生成区块面时，每个地点按自己的素材宽度撑开一块
+      const kernel = { x: n.x, y: n.y, r: fp ? fp.w * 0.5 + 0.25 : 1.2 };
       collectAncestors(n.id).forEach(p => {
         const c = touch(p);
         pts.forEach(q => c.points.push(q));
+        c.kernels.push(kernel);
         c.count += 1;
         c.maxW = Math.max(c.maxW, fp ? fp.w : 1.6);
       });
@@ -285,9 +290,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const lv = placeLevel(place);
       if (lv !== 1 && lv !== 2) return;
       const reg = Object.assign({}, r, { level: lv, derived: false });
-      // 边界一律由「下级素材的外框 + 子地点数量」生成；数据里的手绘 polygon
-      // 只用来标记这里是 L2，不再决定形状，避免区块比里面的建筑大出好几圈。
-      if (lv === 2) {
+      // L1 的面积就是底形，沿用数据里的手绘轮廓；缺轮廓时按子级包络补一个。
+      // L2 不在这里定形状，交给下面的像素场生成器。
+      if (lv === 1 && (!Array.isArray(r.polygon) || r.polygon.length < 3)) {
         const c = touch(place);
         const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
         if (hull.length >= 3) {
@@ -303,29 +308,95 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (byPlace.has(pid) || !c.points.length) return;
       const branch = c.place.branch || '';
       const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
-      const polygon = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
-      if (polygon.length < 3) return;
       const reg = {
         id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
-        shape, derived: true, polygon
+        shape, derived: true, polygon: null
       };
+      if (c.level === 1) {
+        const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
+        if (hull.length < 3) return;
+        reg.polygon = hull;
+      }
       regions.push(reg);
       byPlace.set(pid, reg);
     });
-    // 先 L1 后 L2、先外后内，逐个收紧进父级
     const depthOf = reg => atlas2dAncestorChain(reg.layer).length;
     regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
     regions.forEach(r => {
       const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
       if (parentPlace) r.parentId = byPlace.get(parentPlace.id).id;
     });
-    // 父级不反过来削子区：子区按素材长成完整形状，越出父级的部分
-    // 交给绘制时的父级裁剪收口，父级仍保留手绘的海岸线。
-    // 同级区域不重复上色：只把「与兄弟重叠的那一块」挖成洞，交给面积更大的一方，
-    // 不按平分线切掉整片地，否则会把边上的城（如岚州的嘉元城）切到区块外。
+
+    // ——— L2 区块面：像素场生成 ———
+    // 每个子地点的素材核在网格上竞争归属：同级严格互斥（没有交集可挖），
+    // 形状跟着子地点的分布走（该凹就凹），并且只在自己的父级轮廓内取格。
+    const byRegId = new Map(regions.map(r => [r.id, r]));
+    const surfaceGrid = ATLAS_SURFACE_GRID;
+    const surfaceMasks = new Map();
+    const groups = new Map();
+    regions.forEach(r => {
+      if ((r.level || 1) !== 2) return;
+      const c = containers.get(r.layer);
+      if (!c || !c.kernels.length) return;
+      const key = r.parentId || '@root';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ reg: r, c });
+    });
+    const groupKeys = Array.from(groups.keys()).sort((a, b) => {
+      if (a === '@root') return -1;
+      if (b === '@root') return 1;
+      return depthOf(byRegId.get(a) || { layer: a }) - depthOf(byRegId.get(b) || { layer: b });
+    });
+    groupKeys.forEach(key => {
+      const parent = byRegId.get(key);
+      const items = groups.get(key).map(({ reg, c }) => ({
+        id: reg.id,
+        kernels: c.kernels,
+        clip: parent && parent.polygon ? parent.polygon : null
+      }));
+      const got = atlas2dSurfaceMasks(items, { grid: surfaceGrid, spread: 1.12 });
+      got.forEach((mask, id) => {
+        surfaceMasks.set(id, mask);
+        // 先按自身份额出一个初版轮廓，供下一层子区域当裁剪边界用
+        const s = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+        if (!s) return;
+        const reg = byRegId.get(id);
+        if (!reg) return;
+        reg.polygon = s.polygon;
+        reg.holes = s.holes;
+        reg.parts = s.parts;
+        reg.derived = true;
+        reg.surface = true;
+      });
+    });
+    // 自深向浅合并：父级辖域并入所有子区域的格，父子才是真包裹
+    regions.slice().sort((a, b) => depthOf(b) - depthOf(a)).forEach(r => {
+      const mask = surfaceMasks.get(r.id);
+      if (!mask) return;
+      regions.forEach(k => {
+        if (k.parentId !== r.id) return;
+        const cm = surfaceMasks.get(k.id);
+        if (!cm) return;
+        for (let g = 0; g < mask.length; g++) if (cm[g]) mask[g] = 1;
+      });
+      const got = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+      if (got && got.polygon && got.polygon.length >= 3) {
+        r.polygon = got.polygon;
+        r.holes = got.holes;
+        r.parts = got.parts;
+        r.derived = true;
+        r.surface = true;
+      } else {
+        // 没有核或太小：退回凸包，保证不会出现空区块
+        const c = containers.get(r.layer);
+        const hull = c ? atlas2dBufferedHull(c.points, atlas2dRegionMargin(c)) : [];
+        if (hull.length >= 3) { r.polygon = hull; r.derived = true; }
+      }
+    });
+    // 像素场已经保证同级互斥；这里只兜底「退回凸包」的那几个区域。
     const sib = new Map();
     regions.forEach(r => {
-      if (!r.parentId || !r.polygon || r.polygon.length < 3) return;
+      if (r.surface || !r.parentId || !r.polygon || r.polygon.length < 3) return;
       if (!sib.has(r.parentId)) sib.set(r.parentId, []);
       sib.get(r.parentId).push(r);
     });
@@ -334,6 +405,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
           const a = list[i], b = list[j];
+          if (b.surface) continue;
           if (!atlas2dConvex(a.polygon) || !atlas2dConvex(b.polygon)) continue;
           const inter = atlas2dIntersect(a.polygon, b.polygon);
           if (inter.length < 3) continue;

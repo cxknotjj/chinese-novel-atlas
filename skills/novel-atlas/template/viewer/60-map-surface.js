@@ -374,9 +374,9 @@
     const b = atlasBBox(pts);
     const tint = atlasRegionTint(reg);
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    // 面积越大越淡，小州小国反而要更实一点，否则层级面只看得见最大的那个
+    // 面积越大越淡，小州小国反而要更实一点；上下级叠在一起时才看得出层次
     const span = Math.max(60, Math.max(b.w, b.h));
-    const a0 = 0.10 + Math.min(0.12, 120 / span);
+    const a0 = 0.13 + Math.min(0.15, 150 / span);
     ctx.save();
     // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
     // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
@@ -390,7 +390,7 @@
         ctx.clip();
       }
     }
-    // 水洗路径支持「洞」：同级区域重叠的那一块只由面积大的一方上色
+    // 水洗路径支持「洞」；一个区域可能由好几片组成（被兄弟顶开），逐片画
     const addLoop = poly => {
       const pp = atlasChaikin(poly, 2).map(p => atlasWorldScreen(p));
       if (pp.length < 3) return;
@@ -398,34 +398,38 @@
       for (let i = 1; i < pp.length; i++) ctx.lineTo(pp[i].x, pp[i].y);
       ctx.closePath();
     };
-    const buildWashPath = () => {
+    const parts = (reg.parts && reg.parts.length)
+      ? reg.parts
+      : [{ polygon: reg.polygon, holes: reg.holes || [] }];
+    const buildWashPath = part => {
       ctx.beginPath();
-      addLoop(reg.polygon);
-      (reg.holes || []).forEach(addLoop);
+      addLoop(part.polygon);
+      (part.holes || []).forEach(addLoop);
     };
-    buildWashPath();
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
     g.addColorStop(0, atlasRgba(tint, a0));
     g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
     g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
-    ctx.fillStyle = g;
-    ctx.fill('evenodd');
     // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
     const wash = mapAsset(ATLAS_SUPPORT.wash);
-    if (wash.complete && wash.naturalWidth) {
-      if (!ATLAS_WASH_PATTERN) {
-        ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
-        if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
-          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
-        }
+    const hasWash = wash.complete && !!wash.naturalWidth;
+    if (hasWash && !ATLAS_WASH_PATTERN) {
+      ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
+      if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+        ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
       }
-      if (ATLAS_WASH_PATTERN) {
-        // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
-        if (ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
-          const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
-          const tile = 25 * kx / 1024;
-          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
-        }
+    }
+    // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
+    if (hasWash && ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+      const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
+      const tile = 25 * kx / 1024;
+      ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
+    }
+    parts.forEach(part => {
+      buildWashPath(part);
+      ctx.fillStyle = g;
+      ctx.fill('evenodd');
+      if (hasWash && ATLAS_WASH_PATTERN) {
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = ATLAS_WASH_PATTERN;
@@ -433,17 +437,17 @@
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
       }
-    }
-    // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
-    ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
-    ctx.lineWidth = Math.max(5, rect.width * 0.005);
-    ctx.shadowColor = atlasRgba(tint, a0);
-    ctx.shadowBlur = Math.max(8, rect.width * 0.007);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
-    ctx.lineWidth = 1;
-    ctx.stroke();
+      // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
+      ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
+      ctx.lineWidth = Math.max(5, rect.width * 0.005);
+      ctx.shadowColor = atlasRgba(tint, a0);
+      ctx.shadowBlur = Math.max(8, rect.width * 0.007);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
     ctx.restore();
   }
 

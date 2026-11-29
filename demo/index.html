@@ -3439,7 +3439,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const containers = new Map();
     const touch = place => {
       if (!containers.has(place.id)) {
-        containers.set(place.id, { place, points: [], level: placeLevel(place), count: 0, maxW: 0 });
+        containers.set(place.id, {
+          place, points: [], kernels: [], level: placeLevel(place), count: 0, maxW: 0
+        });
       }
       return containers.get(place.id);
     };
@@ -3458,9 +3460,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         const down = fp.h * 0.25;
         pts.push([n.x - hw, n.y + down], [n.x + hw, n.y + down]);
       }
+      // 素材核：像素场生成区块面时，每个地点按自己的素材宽度撑开一块
+      const kernel = { x: n.x, y: n.y, r: fp ? fp.w * 0.5 + 0.25 : 1.2 };
       collectAncestors(n.id).forEach(p => {
         const c = touch(p);
         pts.forEach(q => c.points.push(q));
+        c.kernels.push(kernel);
         c.count += 1;
         c.maxW = Math.max(c.maxW, fp ? fp.w : 1.6);
       });
@@ -3473,9 +3478,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const lv = placeLevel(place);
       if (lv !== 1 && lv !== 2) return;
       const reg = Object.assign({}, r, { level: lv, derived: false });
-      // 边界一律由「下级素材的外框 + 子地点数量」生成；数据里的手绘 polygon
-      // 只用来标记这里是 L2，不再决定形状，避免区块比里面的建筑大出好几圈。
-      if (lv === 2) {
+      // L1 的面积就是底形，沿用数据里的手绘轮廓；缺轮廓时按子级包络补一个。
+      // L2 不在这里定形状，交给下面的像素场生成器。
+      if (lv === 1 && (!Array.isArray(r.polygon) || r.polygon.length < 3)) {
         const c = touch(place);
         const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
         if (hull.length >= 3) {
@@ -3491,29 +3496,95 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (byPlace.has(pid) || !c.points.length) return;
       const branch = c.place.branch || '';
       const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
-      const polygon = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
-      if (polygon.length < 3) return;
       const reg = {
         id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
-        shape, derived: true, polygon
+        shape, derived: true, polygon: null
       };
+      if (c.level === 1) {
+        const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
+        if (hull.length < 3) return;
+        reg.polygon = hull;
+      }
       regions.push(reg);
       byPlace.set(pid, reg);
     });
-    // 先 L1 后 L2、先外后内，逐个收紧进父级
     const depthOf = reg => atlas2dAncestorChain(reg.layer).length;
     regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
     regions.forEach(r => {
       const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
       if (parentPlace) r.parentId = byPlace.get(parentPlace.id).id;
     });
-    // 父级不反过来削子区：子区按素材长成完整形状，越出父级的部分
-    // 交给绘制时的父级裁剪收口，父级仍保留手绘的海岸线。
-    // 同级区域不重复上色：只把「与兄弟重叠的那一块」挖成洞，交给面积更大的一方，
-    // 不按平分线切掉整片地，否则会把边上的城（如岚州的嘉元城）切到区块外。
+
+    // ——— L2 区块面：像素场生成 ———
+    // 每个子地点的素材核在网格上竞争归属：同级严格互斥（没有交集可挖），
+    // 形状跟着子地点的分布走（该凹就凹），并且只在自己的父级轮廓内取格。
+    const byRegId = new Map(regions.map(r => [r.id, r]));
+    const surfaceGrid = ATLAS_SURFACE_GRID;
+    const surfaceMasks = new Map();
+    const groups = new Map();
+    regions.forEach(r => {
+      if ((r.level || 1) !== 2) return;
+      const c = containers.get(r.layer);
+      if (!c || !c.kernels.length) return;
+      const key = r.parentId || '@root';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ reg: r, c });
+    });
+    const groupKeys = Array.from(groups.keys()).sort((a, b) => {
+      if (a === '@root') return -1;
+      if (b === '@root') return 1;
+      return depthOf(byRegId.get(a) || { layer: a }) - depthOf(byRegId.get(b) || { layer: b });
+    });
+    groupKeys.forEach(key => {
+      const parent = byRegId.get(key);
+      const items = groups.get(key).map(({ reg, c }) => ({
+        id: reg.id,
+        kernels: c.kernels,
+        clip: parent && parent.polygon ? parent.polygon : null
+      }));
+      const got = atlas2dSurfaceMasks(items, { grid: surfaceGrid, spread: 1.12 });
+      got.forEach((mask, id) => {
+        surfaceMasks.set(id, mask);
+        // 先按自身份额出一个初版轮廓，供下一层子区域当裁剪边界用
+        const s = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+        if (!s) return;
+        const reg = byRegId.get(id);
+        if (!reg) return;
+        reg.polygon = s.polygon;
+        reg.holes = s.holes;
+        reg.parts = s.parts;
+        reg.derived = true;
+        reg.surface = true;
+      });
+    });
+    // 自深向浅合并：父级辖域并入所有子区域的格，父子才是真包裹
+    regions.slice().sort((a, b) => depthOf(b) - depthOf(a)).forEach(r => {
+      const mask = surfaceMasks.get(r.id);
+      if (!mask) return;
+      regions.forEach(k => {
+        if (k.parentId !== r.id) return;
+        const cm = surfaceMasks.get(k.id);
+        if (!cm) return;
+        for (let g = 0; g < mask.length; g++) if (cm[g]) mask[g] = 1;
+      });
+      const got = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+      if (got && got.polygon && got.polygon.length >= 3) {
+        r.polygon = got.polygon;
+        r.holes = got.holes;
+        r.parts = got.parts;
+        r.derived = true;
+        r.surface = true;
+      } else {
+        // 没有核或太小：退回凸包，保证不会出现空区块
+        const c = containers.get(r.layer);
+        const hull = c ? atlas2dBufferedHull(c.points, atlas2dRegionMargin(c)) : [];
+        if (hull.length >= 3) { r.polygon = hull; r.derived = true; }
+      }
+    });
+    // 像素场已经保证同级互斥；这里只兜底「退回凸包」的那几个区域。
     const sib = new Map();
     regions.forEach(r => {
-      if (!r.parentId || !r.polygon || r.polygon.length < 3) return;
+      if (r.surface || !r.parentId || !r.polygon || r.polygon.length < 3) return;
       if (!sib.has(r.parentId)) sib.set(r.parentId, []);
       sib.get(r.parentId).push(r);
     });
@@ -3522,6 +3593,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
           const a = list[i], b = list[j];
+          if (b.surface) continue;
           if (!atlas2dConvex(a.polygon) || !atlas2dConvex(b.polygon)) continue;
           const inter = atlas2dIntersect(a.polygon, b.polygon);
           if (inter.length < 3) continue;
@@ -4057,6 +4129,220 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
 
 
+/* Novel Atlas viewer · 区块面生成器
+   职责：把「一组子地点的素材外壳」变成贴合分布、同级互斥的区域轮廓。
+
+   做法是像素场，不是解析几何：
+   1. 每个子地点是一个核：位置取节点，半径由它自己的素材宽度决定。
+      画布纵向被压到约 1/3，所以核在视觉上是圆、在世界坐标里是竖椭圆。
+   2. 网格上每格归给「距离 / 半径」最小的核，比值超过 spread 的格算空白。
+      同级区域一起竞争，格集天然不相交，没有交集可挖、也不会两条边界互穿。
+   3. 逐区域取格集边界，连成环，再 Chaikin 平滑成手绘感轮廓。
+
+   输出仍是 { polygon, holes }，渲染层不需要知道它是怎么长出来的。 */
+
+  const ATLAS_SURFACE_GRID = 150;
+  // 世界 y 的 1 单位在屏幕上只有 x 的 1/3，核的视觉圆在世界坐标里是竖椭圆
+  const ATLAS_SURFACE_ASPECT = 3;
+
+  // 在前景格与空白格之间收集有向边（顺时针绕前景），用于连成闭合环。
+  function atlas2dSurfaceEdges(mask, G) {
+    const key = (i, j) => j * (G + 1) + i;
+    const map = new Map();
+    const push = (i0, j0, i1, j1) => {
+      const k = key(i0, j0);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push({ to: key(i1, j1), dx: i1 - i0, dy: j1 - j0 });
+    };
+    for (let j = 0; j < G; j++) {
+      for (let i = 0; i < G; i++) {
+        if (!mask[j * G + i]) continue;
+        if (!(j > 0 && mask[(j - 1) * G + i])) push(i, j, i + 1, j);
+        if (!(i < G - 1 && mask[j * G + i + 1])) push(i + 1, j, i + 1, j + 1);
+        if (!(j < G - 1 && mask[(j + 1) * G + i])) push(i + 1, j + 1, i, j + 1);
+        if (!(i > 0 && mask[j * G + i - 1])) push(i, j + 1, i, j);
+      }
+    }
+    return map;
+  }
+
+  // 把有向边首尾相接成环；顶点处有多条出边时（对角相接）优先右转。
+  function atlas2dSurfaceLoops(mask, G) {
+    const edges = atlas2dSurfaceEdges(mask, G);
+    const used = new Set();
+    const loops = [];
+    const turn = (inDx, inDy, dx, dy) => {
+      const a = Math.atan2(dy, dx) - Math.atan2(inDy, inDx);
+      let t = a;
+      while (t <= -Math.PI) t += Math.PI * 2;
+      while (t > Math.PI) t -= Math.PI * 2;
+      return t;
+    };
+    Array.from(edges.keys()).forEach(start => {
+      if (used.has(start)) return;
+      const loop = [];
+      let cur = start, inDx = 0, inDy = 0, first = true, guard = 0;
+      while (guard++ < G * G * 2) {
+        const outs = edges.get(cur);
+        if (!outs || !outs.length) break;
+        let pick = null;
+        for (let k = 0; k < outs.length; k++) {
+          const e = outs[k];
+          if (used.has(cur + '>' + e.to)) continue;
+          if (first) { pick = e; break; }
+          const t = turn(inDx, inDy, e.dx, e.dy);
+          if (!pick || t < turn(inDx, inDy, pick.dx, pick.dy)) pick = e;
+        }
+        if (!pick) break;
+        used.add(cur + '>' + pick.to);
+        loop.push(cur);
+        cur = pick.to;
+        inDx = pick.dx; inDy = pick.dy;
+        first = false;
+        if (cur === start) break;
+      }
+      if (loop.length >= 4) loops.push(loop);
+    });
+    return loops;
+  }
+
+  // 从网格里取出的边界是一圈 90° 台阶，必须先把台阶抹掉再平滑，
+  // 否则 Chaikin 只会把每个小拐角切一下，整体仍是锯齿。
+  function atlas2dSurfaceSimplify(points, tol) {
+    if (!points || points.length < 4) return (points || []).slice();
+    const d2seg = (p, a, b) => {
+      const vx = b[0] - a[0], vy = b[1] - a[1];
+      const len2 = vx * vx + vy * vy;
+      if (!len2) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+      let t = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(p[0] - (a[0] + vx * t), p[1] - (a[1] + vy * t));
+    };
+    const dp = pts => {
+      if (pts.length < 3) return pts.slice();
+      let idx = -1, far = tol;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const d = d2seg(pts[i], pts[0], pts[pts.length - 1]);
+        if (d > far) { far = d; idx = i; }
+      }
+      if (idx < 0) return [pts[0], pts[pts.length - 1]];
+      const left = dp(pts.slice(0, idx + 1));
+      const right = dp(pts.slice(idx));
+      return left.slice(0, -1).concat(right);
+    };
+    // 闭合环先按最远点切成两段，再各自简化
+    let far = 1, best = -1;
+    for (let i = 1; i < points.length; i++) {
+      const d = Math.hypot(points[i][0] - points[0][0], points[i][1] - points[0][1]);
+      if (d > best) { best = d; far = i; }
+    }
+    const a = dp(points.slice(0, far + 1));
+    const b = dp(points.slice(far).concat([points[0]]));
+    const out = a.slice(0, -1).concat(b.slice(0, -1));
+    return out.length >= 3 ? out : points.slice();
+  }
+
+  function atlas2dSurfaceRingArea(poly) {    let a = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a / 2;
+  }
+
+  // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
+  // items: [{ id, kernels: [{x,y,r}], clip?: polygon }]
+  function atlas2dSurfaceMasks(items, opts) {
+    const o = opts || {};
+    const G = o.grid || ATLAS_SURFACE_GRID;
+    const spread = o.spread || 1.1;
+    const cell = 100 / G;
+    // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
+    // 没有父级的组：只用核的势力范围，不允许铺到全图。
+    const fill = o.fillParent !== false;
+    const owner = new Int16Array(G * G).fill(-1);
+    const best = new Float32Array(G * G).fill(Infinity);
+    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙
+    const scanAll = fill;
+    items.forEach((it, idx) => {
+      (it.kernels || []).forEach(k => {
+        const r = Math.max(0.4, k.r || 1);
+        const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread) / cell));
+        const i1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.x + r * spread) / cell));
+        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * ATLAS_SURFACE_ASPECT) / cell));
+        const j1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.y + r * spread * ATLAS_SURFACE_ASPECT) / cell));
+        for (let j = j0; j <= j1; j++) {
+          const wy = (j + 0.5) * cell;
+          const ny = (wy - k.y) / (r * ATLAS_SURFACE_ASPECT);
+          for (let i = i0; i <= i1; i++) {
+            const wx = (i + 0.5) * cell;
+            const nx = (wx - k.x) / r;
+            const q = Math.hypot(nx, ny);
+            const g = j * G + i;
+            // 只在「更靠近自己的核」时才换归属，同级区域因此严格互斥
+            if (q < best[g]) { best[g] = q; owner[g] = idx; }
+          }
+        }
+      });
+    });
+    const out = new Map();
+    items.forEach((it, idx) => {
+      const mask = new Uint8Array(G * G);
+      let any = false;
+      const hasClip = !!(it.clip && it.clip.length >= 3);
+      const needSpread = !hasClip || !fill;
+      for (let j = 0; j < G; j++) {
+        for (let i = 0; i < G; i++) {
+          const g = j * G + i;
+          if (owner[g] !== idx) continue;
+          // 瓜分父级时不看距离，只要求这格离自己的核最近；否则限制在核的势力范围内
+          if (needSpread && best[g] > spread) continue;
+          if (hasClip) {
+            const wx = (i + 0.5) * cell, wy = (j + 0.5) * cell;
+            if (!atlas2dPolyContains([wx, wy], it.clip)) continue;
+          }
+          mask[g] = 1;
+          any = true;
+        }
+      }
+      if (any) out.set(it.id, mask);
+    });
+    return out;
+  }
+
+  // 掩码 → 轮廓：可有多片（被兄弟顶开）、可带洞（内海被外海包住）
+  function atlas2dSurfaceFromMask(mask, opts) {
+    const o = opts || {};
+    const G = o.grid || ATLAS_SURFACE_GRID;
+    const cell = 100 / G;
+    const rings = atlas2dSurfaceLoops(mask, G).map(loop => {
+      const pts = loop.map(k => {
+        const i = k % (G + 1), j = Math.floor(k / (G + 1));
+        return [i * cell, j * cell];
+      });
+      return { pts: atlasChaikin(atlas2dSurfaceSimplify(pts, cell * 2), 3), area: Math.abs(atlas2dSurfaceRingArea(pts)) };
+    }).filter(r => r.pts.length >= 4);
+    if (!rings.length) return null;
+    // 被别的环包住就加一层深度：偶数层是外轮廓，奇数层是洞
+    rings.forEach(r => {
+      r.depth = 0;
+      rings.forEach(other => {
+        if (other !== r && other.area > r.area && atlas2dPolyContains(r.pts[0], other.pts)) r.depth++;
+      });
+    });
+    const outers = rings.filter(r => r.depth % 2 === 0);
+    if (!outers.length) return null;
+    // 一个区域可能被兄弟切出好几片（越国被元武国、车骑国顶开的那种），
+    // 全部保留，不能只留最大的一块，否则地图上会凭空缺一块辖区
+    const parts = outers.map(outer => ({
+      polygon: outer.pts,
+      holes: rings.filter(r => r.depth % 2 === 1 && atlas2dPolyContains(r.pts[0], outer.pts)).map(r => r.pts)
+    }));
+    parts.sort((a, b) => Math.abs(atlas2dSurfaceRingArea(b.polygon)) - Math.abs(atlas2dSurfaceRingArea(a.polygon)));
+    return { polygon: parts[0].polygon, holes: parts[0].holes, parts };
+  }
+
+
 /* Novel Atlas viewer · 地图纸面、地形与 stamp
    职责：纸底 / 海陆水洗 / 地形 / 山脊 / 建筑与植被 stamp */
   /* ---------- 示意 2D 绘制 ---------- */
@@ -4433,9 +4719,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const b = atlasBBox(pts);
     const tint = atlasRegionTint(reg);
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    // 面积越大越淡，小州小国反而要更实一点，否则层级面只看得见最大的那个
+    // 面积越大越淡，小州小国反而要更实一点；上下级叠在一起时才看得出层次
     const span = Math.max(60, Math.max(b.w, b.h));
-    const a0 = 0.10 + Math.min(0.12, 120 / span);
+    const a0 = 0.13 + Math.min(0.15, 150 / span);
     ctx.save();
     // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
     // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
@@ -4449,7 +4735,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ctx.clip();
       }
     }
-    // 水洗路径支持「洞」：同级区域重叠的那一块只由面积大的一方上色
+    // 水洗路径支持「洞」；一个区域可能由好几片组成（被兄弟顶开），逐片画
     const addLoop = poly => {
       const pp = atlasChaikin(poly, 2).map(p => atlasWorldScreen(p));
       if (pp.length < 3) return;
@@ -4457,34 +4743,38 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       for (let i = 1; i < pp.length; i++) ctx.lineTo(pp[i].x, pp[i].y);
       ctx.closePath();
     };
-    const buildWashPath = () => {
+    const parts = (reg.parts && reg.parts.length)
+      ? reg.parts
+      : [{ polygon: reg.polygon, holes: reg.holes || [] }];
+    const buildWashPath = part => {
       ctx.beginPath();
-      addLoop(reg.polygon);
-      (reg.holes || []).forEach(addLoop);
+      addLoop(part.polygon);
+      (part.holes || []).forEach(addLoop);
     };
-    buildWashPath();
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
     g.addColorStop(0, atlasRgba(tint, a0));
     g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
     g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
-    ctx.fillStyle = g;
-    ctx.fill('evenodd');
     // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
     const wash = mapAsset(ATLAS_SUPPORT.wash);
-    if (wash.complete && wash.naturalWidth) {
-      if (!ATLAS_WASH_PATTERN) {
-        ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
-        if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
-          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
-        }
+    const hasWash = wash.complete && !!wash.naturalWidth;
+    if (hasWash && !ATLAS_WASH_PATTERN) {
+      ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
+      if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+        ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
       }
-      if (ATLAS_WASH_PATTERN) {
-        // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
-        if (ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
-          const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
-          const tile = 25 * kx / 1024;
-          ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
-        }
+    }
+    // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
+    if (hasWash && ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+      const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
+      const tile = 25 * kx / 1024;
+      ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
+    }
+    parts.forEach(part => {
+      buildWashPath(part);
+      ctx.fillStyle = g;
+      ctx.fill('evenodd');
+      if (hasWash && ATLAS_WASH_PATTERN) {
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = ATLAS_WASH_PATTERN;
@@ -4492,17 +4782,17 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
       }
-    }
-    // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
-    ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
-    ctx.lineWidth = Math.max(5, rect.width * 0.005);
-    ctx.shadowColor = atlasRgba(tint, a0);
-    ctx.shadowBlur = Math.max(8, rect.width * 0.007);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
-    ctx.lineWidth = 1;
-    ctx.stroke();
+      // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
+      ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
+      ctx.lineWidth = Math.max(5, rect.width * 0.005);
+      ctx.shadowColor = atlasRgba(tint, a0);
+      ctx.shadowBlur = Math.max(8, rect.width * 0.007);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
     ctx.restore();
   }
 
