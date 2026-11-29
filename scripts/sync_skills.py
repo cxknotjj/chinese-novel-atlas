@@ -214,7 +214,8 @@ def sync(skill: str, prune: bool) -> tuple[int, int]:
         shutil.copy2(src, dst)
         written += 1
 
-    (dst_root / "_VENDORED.md").write_text(BANNER, encoding="utf-8")
+    with open(dst_root / "_VENDORED.md", "w", encoding="utf-8", newline="\n") as f:
+        f.write(BANNER)
 
     pruned = 0
     if prune:

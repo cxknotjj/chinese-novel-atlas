@@ -37,7 +37,9 @@ def main():
         report["counts"] = dict(Counter(a.get("kind") for a in report["anomalies"]))
         report["cutoff_ch"] = args.cutoff
     out = Path(args.out) if args.out else Path(args.data).parent / "anomalies.json"
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 产物统一 LF，避免 Windows 重建后 git status 出现假变更
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(report, ensure_ascii=False, indent=2))
 
     print(f"疑点 {report['total']} 条 → {out}")
     for kind, n in sorted(report["counts"].items(), key=lambda x: -x[1]):

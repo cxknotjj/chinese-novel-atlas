@@ -65,7 +65,9 @@ def build_reader(data: dict, out_dir: str | Path, *, name: str = "index.html",
     annotated = annotate(data, cutoff=cutoff, anomalies=report)
 
     anomalies_path = out / "anomalies.json"
-    anomalies_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 产物统一 LF，避免 Windows 重建后 git status 出现假变更
+    with open(anomalies_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(report, ensure_ascii=False, indent=2))
 
     if snapshot:
         snap = create_snapshot(data, out, label=label)
@@ -124,7 +126,7 @@ def build_reader(data: dict, out_dir: str | Path, *, name: str = "index.html",
             "foreshadows": len(annotated.get("foreshadows") or []),
         },
     }
-    (out / "reader-manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    with open(out / "reader-manifest.json", "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(manifest, ensure_ascii=False, indent=2))
     return {"out": str(out), "entry": str(out / name), "manifest": manifest,
             "anomalies": report, "stdout": proc.stdout}

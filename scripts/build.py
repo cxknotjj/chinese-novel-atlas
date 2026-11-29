@@ -187,9 +187,10 @@ def main():
     out_file = out_dir / out_name
 
     if args.external:
-        (out_dir / "data.js").write_text(
-            "/* 由 scripts/build.py 生成，勿手改 */\n"
-            f"window.ATLAS_DATA = {payload};\n", encoding="utf-8")
+        # 产物统一 LF：Windows 文本模式默认写 CRLF，重建后 git status 会出现假变更
+        with open(out_dir / "data.js", "w", encoding="utf-8", newline="\n") as f:
+            f.write("/* 由 scripts/build.py 生成，勿手改 */\n"
+                    f"window.ATLAS_DATA = {payload};\n")
         html = tpl
     else:
         inline = ("<script>\n/* 由 scripts/build.py 内嵌生成，勿手改 */\n"
@@ -208,7 +209,8 @@ def main():
     if "__ASSET__:" in html:
         raise SystemExit("构建后有未替换的 __ASSET__: 占位，请检查模板里的图片路径")
 
-    out_file.write_text(html, encoding="utf-8")
+    with open(out_file, "w", encoding="utf-8", newline="\n") as f:
+        f.write(html)
 
     # 汇报关键指标，方便一眼判断这份视图值不值得发
     print(f"模板    {tpl_path}")
