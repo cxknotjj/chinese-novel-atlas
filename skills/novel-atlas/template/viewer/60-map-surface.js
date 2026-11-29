@@ -177,8 +177,7 @@
   const ATLAS_SUPPORT = {
     paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
     sea: '__ASSET__:resource/water/water_sea_01.webp',
-    wash: '__ASSET__:resource/l2/wash_stain_tile.webp',
-    edgeCloud: '__ASSET__:resource/l2/edge_cloud_01.webp'
+    wash: '__ASSET__:resource/l2/wash_stain_tile.webp'
   };
   // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
   const ATLAS_BASES = {
@@ -433,28 +432,6 @@
     ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
     ctx.lineWidth = 1;
     ctx.stroke();
-    // 边界云气：沿边撒雾带，把多边形的直边和两区硬缝压掉
-    const cloud = mapAsset(ATLAS_SUPPORT.edgeCloud);
-    if (cloud.complete && cloud.naturalWidth && Math.max(b.w, b.h) > 110) {
-      const step = Math.max(96, rect.width * 0.065);
-      let k = 0;
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i], next = pts[(i + 1) % pts.length];
-        const len = Math.hypot(next.x - a.x, next.y - a.y);
-        if (len < 4) continue;
-        const ang = Math.atan2(next.y - a.y, next.x - a.x);
-        for (let d = step * 0.5; d < len; d += step, k++) {
-          const t = d / len;
-          const cw = step * 1.5, ch = cw * 0.25;
-          ctx.save();
-          ctx.translate(a.x + (next.x - a.x) * t, a.y + (next.y - a.y) * t + ((k % 3) - 1) * 2);
-          ctx.rotate(ang);
-          ctx.globalAlpha = 0.3;
-          ctx.drawImage(cloud, -cw / 2, -ch / 2, cw, ch);
-          ctx.restore();
-        }
-      }
-    }
     ctx.restore();
   }
 
