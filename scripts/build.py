@@ -24,6 +24,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import _bootstrap  # noqa: F401  (支持 novel_atlas.zip 分发形态)
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
 CSS_TAG = "/*__ATLAS_CSS__*/"
@@ -40,7 +42,11 @@ _inline_stats = {"count": 0, "bytes": 0, "files": []}
 
 def asset_source(tpl_path: Path, rel: str) -> Path:
     if rel.startswith("resource/"):
-        return ROOT / "atlas-kit" / rel
+        nested = ROOT / "atlas-kit" / rel
+        if nested.exists():
+            return nested
+        # 上传版 skill 受「两级目录」限制，把 resource/l1/x.webp 平铺成 resource_l1_x.webp
+        return ROOT / "atlas-kit" / ("resource_" + rel[len("resource/"):].replace("/", "_"))
     return tpl_path.parent / "assets" / rel
 
 

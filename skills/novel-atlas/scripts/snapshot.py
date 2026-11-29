@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持 novel_atlas.zip 分发形态)
 from novel_atlas.reader.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 

@@ -6,6 +6,7 @@
 
 import argparse
 
+import _bootstrap  # noqa: F401  (支持 novel_atlas.zip 分发形态)
 from novel_atlas.merge.foreshadows import apply_status  # noqa: F401  (mentions.py 兼容)
 from novel_atlas.merge.pipeline import merge_book
 

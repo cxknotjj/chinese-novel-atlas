@@ -16,7 +16,17 @@ from .map_levels import compute_map_levels
 from .versions import create_snapshot
 
 
-ROOT = Path(__file__).resolve().parents[3]
+def _root() -> Path:
+    """仓库里是仓库根；打包成 novel_atlas.zip 后 __file__ 在压缩包内，
+    往上第一个 .zip 的上一级才是 scripts/，再上一级才是 skill 根。"""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if parent.suffix == ".zip":
+            return parent.parent.parent
+    return here.parents[3]
+
+
+ROOT = _root()
 
 
 def _anomaly_known(a: dict, cutoff: int) -> bool:

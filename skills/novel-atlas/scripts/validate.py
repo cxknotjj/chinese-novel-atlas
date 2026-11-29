@@ -19,6 +19,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import _bootstrap  # noqa: F401  (支持 novel_atlas.zip 分发形态)
 from novel_atlas.foreshadow_rules import expected_status, threshold
 
 RELATION_TYPES = {"kinship", "marriage", "romance", "service",

@@ -36,7 +36,7 @@ EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 
 # 仓库维护工具，不是 skill 的运行时依赖，不随副本分发。
 # 留在副本里会误导 agent 去「重新同步」一个不存在的仓库。
-NEVER_VENDOR = {"sync_skills.py"}
+NEVER_VENDOR = {"sync_skills.py", "pack_skill.py"}
 
 # 每个 skill 自带什么。
 #
