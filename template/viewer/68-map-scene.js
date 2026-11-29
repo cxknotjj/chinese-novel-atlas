@@ -25,7 +25,11 @@
     l1Regions.filter(r => r.shape === 'land').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasLand(ctx, r, rect); });
     l1Regions.filter(r => r.shape === 'void').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasVoid(ctx, r, rect); });
     l1Regions.filter(r => r.shape === 'sea').forEach(r => { drawAtlasRegionBase(ctx, r, rect); drawAtlasSea(ctx, r, rect); });
-    l2Regions.forEach(r => drawAtlasSubRegion(ctx, r, rect));
+    const regionById = new Map(regions.map(r => [r.id, r]));
+    l2Regions.forEach(r => {
+      const parent = r.parentId ? regionById.get(r.parentId) : null;
+      drawAtlasSubRegion(ctx, r, rect, parent && parent.polygon);
+    });
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);

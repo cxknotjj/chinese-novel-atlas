@@ -164,11 +164,11 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function atlas2dBufferedHull(points, margin) {
     const hull = atlas2dHull(points);
     if (!hull.length) return [];
-    if (hull.length === 1) return atlas2dCircle(hull[0], Math.max(1.6, margin * 0.8));
+    if (hull.length === 1) return atlas2dCircle(hull[0], Math.max(1.2, margin));
     if (hull.length === 2) {
       const [a, b] = hull;
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      const r = Math.max(1.2, margin * 0.7);
+      const r = Math.max(0.9, margin);
       const out = [];
       for (let i = 0; i <= 6; i++) {
         const t = ang - Math.PI / 2 + Math.PI * i / 6;
@@ -180,33 +180,25 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       }
       return out;
     }
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    hull.forEach(p => {
-      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
-      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
-    });
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const k = 1 + (margin * 2) / Math.max(1, Math.max(x1 - x0, y1 - y0));
-    return hull.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
-  }
-  // 子级多边形越界时，沿父级重心方向收回来，保证视觉上被包住
-  function atlas2dClampPoly(poly, clip, inset = 0.7) {
-    if (!poly || poly.length < 3 || !clip || clip.length < 3) return poly;
+    // 沿质心方向外扩「固定的世界距离」。不要按包围盒等比放大：
+    // 那样小容器会被放大好几倍，区块面比里面的建筑大出一圈甚至几圈。
     let cx = 0, cy = 0;
-    clip.forEach(p => { cx += p[0]; cy += p[1]; });
-    cx /= clip.length; cy /= clip.length;
-    return poly.map(p => {
-      if (atlas2dPolyContains(p, clip)) return p;
-      let lo = 0, hi = 1;
-      for (let i = 0; i < 16; i++) {
-        const t = (lo + hi) / 2;
-        const q = [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
-        if (atlas2dPolyContains(q, clip)) hi = t; else lo = t;
-      }
-      const dist = Math.max(1, Math.hypot(p[0] - cx, p[1] - cy));
-      const t = Math.min(1, hi + inset / dist);
-      return [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t];
+    hull.forEach(p => { cx += p[0]; cy += p[1]; });
+    cx /= hull.length; cy /= hull.length;
+    return hull.map(p => {
+      const dx = p[0] - cx, dy = p[1] - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      const t = (d + margin) / d;
+      return [cx + dx * t, cy + dy * t];
     });
+  }
+  // 区域外扩量：按「容器里最大的素材」和「子地点数量」定，而不是一刀切。
+  // 素材大、子地点多，区块才需要更多呼吸；单点小素材就贴着外框走。
+  function atlas2dRegionMargin(c) {
+    if (c.level === 1) return 0.9;
+    const n = Math.max(1, c.count || 1);
+    const maxW = Math.max(1.6, c.maxW || 1.6);
+    return Math.min(1.2, 0.4 + maxW * 0.06 + Math.sqrt(n) * 0.06);
   }
   function atlas2dArea(poly) {
     let a = 0;
@@ -259,7 +251,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const containers = new Map();
     const touch = place => {
       if (!containers.has(place.id)) {
-        containers.set(place.id, { place, points: [], level: placeLevel(place) });
+        containers.set(place.id, { place, points: [], level: placeLevel(place), count: 0, maxW: 0 });
       }
       return containers.get(place.id);
     };
@@ -281,6 +273,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       collectAncestors(n.id).forEach(p => {
         const c = touch(p);
         pts.forEach(q => c.points.push(q));
+        c.count += 1;
+        c.maxW = Math.max(c.maxW, fp ? fp.w : 1.6);
       });
     });
     const regions = [];
@@ -291,27 +285,25 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const lv = placeLevel(place);
       if (lv !== 1 && lv !== 2) return;
       const reg = Object.assign({}, r, { level: lv, derived: false });
-      // L1 面积就是底形，沿用数据里的手绘轮廓；L2 一律按子节点包络重建，
-      // 再收紧进手绘轮廓，避免旧的大陆级 polygon 把父级整个盖住。
-      if (lv === 2 && Array.isArray(r.polygon)) {
-        const hull = atlas2dBufferedHull(touch(place).points, 1.7);
+      // 边界一律由「下级素材的外框 + 子地点数量」生成；数据里的手绘 polygon
+      // 只用来标记这里是 L2，不再决定形状，避免区块比里面的建筑大出好几圈。
+      if (lv === 2) {
+        const c = touch(place);
+        const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
         if (hull.length >= 3) {
           reg.derived = true;
-          reg.polygon = atlas2dClampPoly(hull, r.polygon);
+          reg.polygon = hull;
         }
       }
       regions.push(reg);
       byPlace.set(r.layer, reg);
       touch(place);
-      if (Array.isArray(r.polygon)) {
-        collectAncestors(r.layer).slice(1).forEach(p => touch(p).points.push(...r.polygon));
-      }
     });
     containers.forEach((c, pid) => {
       if (byPlace.has(pid) || !c.points.length) return;
       const branch = c.place.branch || '';
       const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
-      const polygon = atlas2dBufferedHull(c.points, c.level === 1 ? 2.8 : 1.7);
+      const polygon = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
       if (polygon.length < 3) return;
       const reg = {
         id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
@@ -325,11 +317,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
     regions.forEach(r => {
       const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
-      if (!parentPlace) return;
-      const parent = byPlace.get(parentPlace.id);
-      r.parentId = parent.id;
-      if (parent.polygon) r.polygon = atlas2dClampPoly(r.polygon, parent.polygon);
+      if (parentPlace) r.parentId = byPlace.get(parentPlace.id).id;
     });
+    // 父级不反过来削子区：子区按素材长成完整形状，越出父级的部分
+    // 交给绘制时的父级裁剪收口，父级仍保留手绘的海岸线。
     // 同级区域不重复上色：只把「与兄弟重叠的那一块」挖成洞，交给面积更大的一方，
     // 不按平分线切掉整片地，否则会把边上的城（如岚州的嘉元城）切到区块外。
     const sib = new Map();
@@ -340,20 +331,19 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     sib.forEach(list => {
       if (list.length < 2) return;
-      list.forEach(a => {
-        if (!atlas2dConvex(a.polygon)) return;
-        const areaA = Math.abs(atlas2dArea(a.polygon));
-        list.forEach(b => {
-          if (a === b || !atlas2dConvex(b.polygon)) return;
-          const areaB = Math.abs(atlas2dArea(b.polygon));
-          if (!(areaA < areaB || (areaA === areaB && a.id < b.id))) return;
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i], b = list[j];
+          if (!atlas2dConvex(a.polygon) || !atlas2dConvex(b.polygon)) continue;
           const inter = atlas2dIntersect(a.polygon, b.polygon);
-          if (inter.length < 3) return;
-          if (Math.abs(atlas2dArea(inter)) < areaA * 0.015) return;
-          a.holes = a.holes || [];
-          a.holes.push(inter);
-        });
-      });
+          if (inter.length < 3) continue;
+          const room = Math.min(Math.abs(atlas2dArea(a.polygon)), Math.abs(atlas2dArea(b.polygon)));
+          if (Math.abs(atlas2dArea(inter)) < room * 0.008) continue;
+          // 两边都挖掉交集：交界处只剩一条共用边线，不会出现两条边界互相穿过
+          a.holes = a.holes || []; a.holes.push(inter);
+          b.holes = b.holes || []; b.holes.push(inter);
+        }
+      }
     });
     return regions;
   }

@@ -367,7 +367,7 @@
   }
 
   // L2 区域：在父级 L1 面内铺一层低透明度水洗，用湿边代替硬边界，表达被包裹
-  function drawAtlasSubRegion(ctx, reg, rect) {
+  function drawAtlasSubRegion(ctx, reg, rect, parentPoly) {
     if (!reg || !reg.polygon || reg.polygon.length < 3) return;
     const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
@@ -378,6 +378,18 @@
     const span = Math.max(60, Math.max(b.w, b.h));
     const a0 = 0.10 + Math.min(0.12, 120 / span);
     ctx.save();
+    // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
+    // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
+    if (parentPoly && parentPoly.length >= 3) {
+      const outer = atlasChaikin(parentPoly, 3).map(p => atlasWorldScreen(p));
+      if (outer.length >= 3) {
+        ctx.beginPath();
+        ctx.moveTo(outer[0].x, outer[0].y);
+        for (let i = 1; i < outer.length; i++) ctx.lineTo(outer[i].x, outer[i].y);
+        ctx.closePath();
+        ctx.clip();
+      }
+    }
     // 水洗路径支持「洞」：同级区域重叠的那一块只由面积大的一方上色
     const addLoop = poly => {
       const pp = atlasChaikin(poly, 2).map(p => atlasWorldScreen(p));
