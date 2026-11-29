@@ -35,6 +35,8 @@
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
 let mapEditMode = false, mapDirty = false, mapEditSelected = null;
+  // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
+  const ATLAS_STAMP_SCALE = 1.4;
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
@@ -207,6 +209,29 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       a += p[0] * q[1] - q[0] * p[1];
     }
     return a / 2;
+  }
+  /** 区域名的「正居中」锚点（世界坐标 0–100）。
+      优先用包围盒中心：它才是视觉上的正中，面积质心会被宽的一侧拉偏；
+      包围盒中心落在面外（凹形）时退回面积质心；都不可用返回 null。 */
+  function atlas2dRegionLabelPoint(poly) {
+    if (!Array.isArray(poly) || poly.length < 3) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    poly.forEach(p => {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+    });
+    const bb = [(minX + maxX) / 2, (minY + maxY) / 2];
+    if (atlas2dPolyContains(bb, poly)) return bb;
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const cr = p[0] * q[1] - q[0] * p[1];
+      a += cr; cx += (p[0] + q[0]) * cr; cy += (p[1] + q[1]) * cr;
+    }
+    a *= 0.5;
+    if (Math.abs(a) < 1e-6) return null;
+    const cen = [cx / (6 * a), cy / (6 * a)];
+    return atlas2dPolyContains(cen, poly) ? cen : null;
   }
   function atlas2dConvex(poly) {
     if (!poly || poly.length < 3) return false;
@@ -463,13 +488,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 同级建筑不重叠：把同级节点的素材框轻微推开；父子嵌套不算冲突
     const stampWorldSize = n => {
       const spec = ((MAP_LAYOUT.atlas || {}).stamps || []).find(s => s.attach === n.id);
-      let w = spec && typeof spec.w === 'number' ? spec.w : null;
+      let w = spec && typeof spec.w === 'number' ? spec.w * ATLAS_STAMP_SCALE : null;
       if (w == null) {
         const pick = atlasAutoStamp(n);
         if (!pick) return null;
         const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
         const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
-        w = pick.w * rankScale * levelScale;
+        w = pick.w * rankScale * levelScale * ATLAS_STAMP_SCALE;
       }
       // 画布 100x100 但显示为宽屏：竖向 1 单位约等于横向 1/3，按屏幕比例换算高度
       return { w: w + 0.3, h: w * 3.03 + 0.9 };

@@ -275,17 +275,19 @@
           </div>
         </div>
         ${mapEditInspectorHtml()}
+        <div class="map-subbar">
         <div class="map-note-bar" id="mapNote"></div>
-        <div class="map-stage" id="mapStage">
-          <canvas id="mapCanvas" class="map-canvas"></canvas>
-          <div class="map-zoom" id="mapZoom">
+        <div class="map-zoom" id="mapZoom">
             <button data-zoom="in" title="放大">＋</button>
             <button data-zoom="out" title="缩小">－</button>
             <button data-zoom="reset" title="适配画布">复位</button>
             <button data-zoom="one" id="mapZoomValue" class="map-zoom-value" title="当前缩放 · 点击恢复到 100%">100%</button>
             <button data-map-export="png" title="导出当前视图 PNG">PNG</button>
             <button data-map-export="svg" title="导出当前视图 SVG（位图封装，非矢量重绘）">SVG</button>
-          </div>
+        </div>
+        </div>
+        <div class="map-stage" id="mapStage">
+          <canvas id="mapCanvas" class="map-canvas"></canvas>
           <div class="map-fallback" id="mapFallback" hidden></div>
           <div class="map-legend" id="mapLegend"></div>
         </div>

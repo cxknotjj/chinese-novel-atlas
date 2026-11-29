@@ -129,6 +129,9 @@ def main():
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
                     help="跳过构建前的 data.json 契约校验（仅用于临时预览）")
+    ap.add_argument("--anomalies", default="",
+                    help="anomalies.json 路径；传入后首页疑点卡片与疑点视图有数据，"
+                         "地图等级也与读者站一致（默认不注入）")
     args = ap.parse_args()
 
     data = load_json(args.data)
@@ -149,6 +152,16 @@ def main():
             for rule, msg in rep.warnings[:8]:
                 print(f"  ! [{rule}] {msg}", file=sys.stderr)
             raise SystemExit(f"严格模式：data.json 有 {len(rep.warnings)} 条警告")
+
+    # 可选：把 anomalies.json 注入为视图数据。demo 想和读者站一致时传这个；
+    # 不传则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。
+    if args.anomalies:
+        report = load_json(args.anomalies)
+        data["anomalies"] = report.get("anomalies") or []
+        data["_anomalyMeta"] = {k: v for k, v in report.items() if k != "anomalies"}
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from novel_atlas.reader.map_levels import compute_map_levels
+        data["_mapLevels"] = compute_map_levels(data)
     tpl_path = Path(args.template)
     if not tpl_path.exists():
         raise SystemExit(f"找不到模板 {tpl_path}")

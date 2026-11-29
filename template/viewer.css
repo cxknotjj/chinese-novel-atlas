@@ -561,7 +561,10 @@
   .map-legend i.dot.sm { width: 5.5px; height: 5.5px; }
   .map-legend i.dot.hollow { background: #FBF8F1; border: 1.4px solid #9A9488; }
   .map-legend i.void-box { width: 13px; height: 10px; border: 1.4px dashed #C9B98F; border-radius: 3px; background: #F7F3EC; }
-  .map-zoom { position: absolute; right: 14px; top: 12px; display: flex; gap: 4px; z-index: 5; }
+  /* 缩放/导出工具条与地图说明同占一行、放在纸面上方：不再压住纸底角花和地图内容 */
+  .map-subbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .map-subbar .map-note-bar { flex: 1 1 300px; }
+  .map-zoom { display: flex; gap: 4px; z-index: 5; flex: none; margin-left: auto; }
   .map-zoom button {
     border: 1px solid var(--line); background: #fff; border-radius: 6px;
     padding: 4px 9px; font: 11.5px inherit; color: var(--ink-2); cursor: pointer;

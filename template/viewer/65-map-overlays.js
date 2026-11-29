@@ -44,7 +44,7 @@
       if (route.label) {
         const idx = Math.max(0, Math.floor(pts.length * 0.56));
         const p = pts[idx];
-        const labelFont = 11 * mapLabelScale();
+        const labelFont = 12 * mapLabelScale();
         ctx.save();
         ctx.font = `${labelFont}px -apple-system,"PingFang SC",sans-serif`;
         const tw = ctx.measureText(route.label).width;
@@ -146,13 +146,32 @@
     const textX = box.x + box.w / 2 - textW / 2;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
+    const y = box.y + box.h / 2;
     ctx.lineWidth = Math.max(3, fontPx * 0.12);
-    ctx.strokeStyle = 'rgba(243,236,221,0.88)';
-    ctx.strokeText(text, textX, box.y + box.h / 2);
+    ctx.strokeStyle = style.halo || 'rgba(243,236,221,0.88)';
+    if (style.tracking) {
+      // 疏排：逐字绘制，字距 = tracking × 字号。一级地区名当「背景大字」，淡墨不压内容。
+      const chars = Array.from(text);
+      const gap = fontPx * style.tracking;
+      const widths = chars.map(ch => ctx.measureText(ch).width);
+      const total = widths.reduce((s, w) => s + w, 0) + gap * (chars.length - 1);
+      let x = box.x + box.w / 2 - total / 2;
+      ctx.globalAlpha = style.alpha == null ? 1 : style.alpha;
+      ctx.fillStyle = style.color || ATLAS_THEME.ink;
+      chars.forEach((ch, i) => {
+        ctx.strokeText(ch, x, y);
+        ctx.fillText(ch, x, y);
+        x += widths[i] + gap;
+      });
+      ctx.restore();
+      return;
+    }
+    ctx.strokeText(text, textX, y);
     ctx.fillStyle = style.color || ATLAS_THEME.ink;
-    ctx.fillText(text, textX, box.y + box.h / 2);
+    ctx.fillText(text, textX, y);
     ctx.restore();
   }
+
   function drawAtlasNodeLabel(ctx, cand) {
     ctx.save();
     // 图标底缘 → 文字顶缘的短引线：文字始终在图标正下方，不会看成旁边点的标签
@@ -360,6 +379,11 @@
     return { text: `${base}舆图`, sealCh: Array.from(base)[0] || '山' };
   }
 
+  // 罗盘默认落在左下方的留白里：四角是纸底云纹，压在角花上既看不清也互相打架
+  function atlasCompassSpec() {
+    return Object.assign({ x: 17, y: 81, size: 7.2, opacity: 0.72 }, ATLAS.compass || {});
+  }
+
   function drawAtlasFixedUI(ctx, rect) {
     const titleSpec = atlasTitleSpec();
     const title = drawAtlasCartouche(ctx, rect, titleSpec);
@@ -367,9 +391,9 @@
     if (map2dLayer !== 'all' && titleSpec.sealCh) sealSpec.ch = titleSpec.sealCh;
     drawAtlasSeal(ctx, rect, sealSpec);
     if (ATLAS.compass !== false) {
-      const compass = Object.assign({ x: 91.5, y: 87.5, size: 7.2, opacity: 0.46 }, ATLAS.compass || {});
+      const compass = atlasCompassSpec();
       drawAtlasCompass(ctx, (compass.x / 100) * rect.width, (compass.y / 100) * rect.height,
-        (compass.size / 100) * rect.width, atlasNum(compass.opacity, 0.46));
+        (compass.size / 100) * rect.width, atlasNum(compass.opacity, 0.72));
     }
     drawAtlasDisclaimer(ctx, rect, ATLAS.disclaimer);
   }

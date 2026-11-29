@@ -308,6 +308,34 @@
     return 'place';
   }
 
+  // 纸底九宫格：四角云纹按高度等比缩放原样绘制，只拉伸四边与中段。
+  // 之前整张纸被拉到画布宽高比（宽屏约 2.2 : 1），角花与边框线跟着变形。
+  function drawPaperNineSlice(ctx, img, rect) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    // 源图切块：横向 17%、纵向 26%，刚好包住角上的云纹
+    const sx = iw * 0.17, sy = ih * 0.26;
+    // 角块按「画布高 / 源图高」等比缩放；窄屏时角块最多各占 30% 宽
+    const k = Math.min(rect.height / ih, rect.width * 0.3 / sx);
+    // 接缝取整，避免切片之间出现半透明的细缝
+    const dx = Math.round(sx * k), dy = Math.round(sy * k);
+    const w = rect.width, h = rect.height;
+    const x2 = w - dx, y2 = h - dy;
+    const mw = iw - 2 * sx, mh = ih - 2 * sy;
+    const cw = x2 - dx, ch = y2 - dy;
+    // 四角：不变形
+    ctx.drawImage(img, 0, 0, sx, sy, 0, 0, dx, dy);
+    ctx.drawImage(img, iw - sx, 0, sx, sy, x2, 0, w - x2, dy);
+    ctx.drawImage(img, 0, ih - sy, sx, sy, 0, y2, dx, h - y2);
+    ctx.drawImage(img, iw - sx, ih - sy, sx, sy, x2, y2, w - x2, h - y2);
+    // 四边：只沿边方向拉伸，边框线粗细不变
+    ctx.drawImage(img, sx, 0, mw, sy, dx, 0, cw, dy);
+    ctx.drawImage(img, sx, ih - sy, mw, sy, dx, y2, cw, h - y2);
+    ctx.drawImage(img, 0, sy, sx, mh, 0, dy, dx, ch);
+    ctx.drawImage(img, iw - sx, sy, sx, mh, x2, dy, w - x2, ch);
+    // 中段
+    ctx.drawImage(img, sx, sy, mw, mh, dx, dy, cw, ch);
+  }
+
   function drawAtlasPaper(ctx, rect) {
     ctx.fillStyle = ATLAS_THEME.paper;
     ctx.fillRect(0, 0, rect.width, rect.height);
@@ -316,9 +344,8 @@
     if (!ready) { paper.onload = () => { if (curView === 'map') drawMap(); }; }
 
     if (ready) {
-      // 整张纸底铺满：容纳画布宽高比，不再 cover 裁掉上下装饰边
-      ctx.drawImage(paper, 0, 0, paper.naturalWidth, paper.naturalHeight,
-        0, 0, rect.width, rect.height);
+      // 纸底九宫格：角花与边框线不变形，只拉伸四边与中段
+      drawPaperNineSlice(ctx, paper, rect);
     } else {
       // 素材未就绪时的代码框，避免白屏
       ctx.save();
@@ -351,32 +378,65 @@
     // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
     atlasPath(ctx, pts);
     ctx.clip();
-    ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.42 : 0.5);
+    // 大陆底图只当纹理：0.42 的墨色底图会把上面的分区色洗盖成灰蒙蒙一片
+    ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.26 : 0.5);
     drawContain(ctx, img, box.x, box.y, box.w, box.h);
     ctx.restore();
   }
 
-  // 嵌套区域配色：按嵌套深度取不同色相，父级赭、子级苔绿、再深一级紫檀。
-  // 不能只看 level：数据里 越国 与 岚州/溪州/蔺州 同为 L2，会全部撞成同一个棕色边界。
-  const ATLAS_DEPTH_TINTS = ['#A66A45', '#5F7A63', '#6E5A78'];
+  // 嵌套区域配色：按嵌套深度分「色系」，同系内再按区域 id 选一个变体。
+  // 父级暖赭、子级青绿、再深一级紫檀；相邻的兄弟不会全撞成同一个颜色。
+  const ATLAS_TINT_FAMILIES = [
+    ['#B27A4C', '#A8874F', '#B08958'],   // 赭石 / 秋香 / 黄栌
+    ['#5F7F66', '#5E8A80', '#6E8A57'],   // 苔绿 / 青瓷 / 竹青
+    ['#7A5F7C', '#5F7089', '#86625A']   // 紫檀 / 黛蓝 / 赭紫
+  ];
+  function atlasHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function atlasShade(hex, f) {
+    const n = parseInt(String(hex || '#000').replace('#', ''), 16);
+    const c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+    return '#' + [c(n >> 16), c((n >> 8) & 255), c(n & 255)]
+      .map(v => v.toString(16).padStart(2, '0')).join('');
+  }
   function atlasRegionTint(reg) {
-    if (reg.shape === 'sea') return ATLAS_THEME.water;
+    // 海面下的二级海域用更深的靛青，才能在蓝色海面上分出内外
+    if (reg.shape === 'sea') return '#3F6C76';
     if (reg.shape === 'void') return '#8A7185';
     const depth = reg.layer ? atlas2dAncestorChain(reg.layer).length : 2;
-    return ATLAS_DEPTH_TINTS[Math.min(ATLAS_DEPTH_TINTS.length - 1, Math.max(0, depth - 2))];
+    const fam = ATLAS_TINT_FAMILIES[Math.min(ATLAS_TINT_FAMILIES.length - 1, Math.max(0, depth - 2))];
+    return fam[atlasHash(String(reg.id || reg.layer || '')) % fam.length];
   }
 
-  // L2 区域：在父级 L1 面内铺一层低透明度水洗，用湿边代替硬边界，表达被包裹
+  // L2 区域：平涂一层低透明度色洗，边界处向内加深，让辖区有明确的「边」。
+  // 之前用径向渐变、边缘反而最淡，分区在大陆底图上只剩一圈若有若无的细线。
   function drawAtlasSubRegion(ctx, reg, rect, parentPoly) {
     if (!reg || !reg.polygon || reg.polygon.length < 3) return;
-    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
-    if (pts.length < 3) return;
-    const b = atlasBBox(pts);
     const tint = atlasRegionTint(reg);
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    // 面积越大越淡，小州小国反而要更实一点；上下级叠在一起时才看得出层次
-    const span = Math.max(60, Math.max(b.w, b.h));
-    const a0 = 0.13 + Math.min(0.15, 150 / span);
+    const sea = reg.shape === 'sea';
+    // 面积越大越淡，小州小国反而要实一点；上下级叠在一起时才看得出层次
+    const bb = atlasBBox(atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p)));
+    const span = Math.max(60, Math.max(bb.w, bb.h));
+    const a0 = (sea ? 0.12 : 0.15) + Math.min(0.12, 150 / span);
+    // 一个区域可能由好几片组成（被兄弟顶开），每片都可带洞（内海被外海包住）
+    const rings = [];
+    (reg.parts && reg.parts.length ? reg.parts : [{ polygon: reg.polygon, holes: reg.holes || [] }])
+      .forEach(part => {
+        rings.push(atlasChaikin(part.polygon, 2).map(p => atlasWorldScreen(p)));
+        (part.holes || []).forEach(h => rings.push(atlasChaikin(h, 2).map(p => atlasWorldScreen(p))));
+      });
+    if (!rings.length) return;
+    const traceAll = () => {
+      ctx.beginPath();
+      rings.forEach(pp => {
+        ctx.moveTo(pp[0].x, pp[0].y);
+        for (let i = 1; i < pp.length; i++) ctx.lineTo(pp[i].x, pp[i].y);
+        ctx.closePath();
+      });
+    };
     ctx.save();
     // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
     // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
@@ -390,64 +450,45 @@
         ctx.clip();
       }
     }
-    // 水洗路径支持「洞」；一个区域可能由好几片组成（被兄弟顶开），逐片画
-    const addLoop = poly => {
-      const pp = atlasChaikin(poly, 2).map(p => atlasWorldScreen(p));
-      if (pp.length < 3) return;
-      ctx.moveTo(pp[0].x, pp[0].y);
-      for (let i = 1; i < pp.length; i++) ctx.lineTo(pp[i].x, pp[i].y);
-      ctx.closePath();
-    };
-    const parts = (reg.parts && reg.parts.length)
-      ? reg.parts
-      : [{ polygon: reg.polygon, holes: reg.holes || [] }];
-    const buildWashPath = part => {
-      ctx.beginPath();
-      addLoop(part.polygon);
-      (part.holes || []).forEach(addLoop);
-    };
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, Math.max(b.w, b.h) * 0.62));
-    g.addColorStop(0, atlasRgba(tint, a0));
-    g.addColorStop(0.6, atlasRgba(tint, a0 * 0.65));
-    g.addColorStop(1, atlasRgba(tint, a0 * 0.2));
-    // 水洗纹理：灰阶水渍铺在渐变上，避免整片纯色；正片叠底让斑驳压进纸里
+    ctx.lineJoin = 'round';
+    // 1) 平涂
+    traceAll();
+    ctx.fillStyle = atlasRgba(tint, a0);
+    ctx.fill('evenodd');
+    // 2) 边界向内加深：裁进本区后沿轮廓描两道宽线，只留内侧一半，形成内沿晕边
+    ctx.save();
+    traceAll();
+    ctx.clip('evenodd');
+    [[rect.width * 0.009, a0 * 0.5], [rect.width * 0.0035, a0 * 0.65]].forEach(([half, la]) => {
+      traceAll();
+      ctx.strokeStyle = atlasRgba(tint, la);
+      ctx.lineWidth = half * 2;
+      ctx.stroke();
+    });
+    // 3) 水渍纹理：正片叠底压进纸里，避免整片纯色
     const wash = mapAsset(ATLAS_SUPPORT.wash);
     const hasWash = wash.complete && !!wash.naturalWidth;
-    if (hasWash && !ATLAS_WASH_PATTERN) {
-      ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
-      if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
-        ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([0.45, 0, 0, 0.45, 0, 0]));
-      }
-    }
+    if (hasWash && !ATLAS_WASH_PATTERN) ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
     // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
     if (hasWash && ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
       const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
-      const tile = 25 * kx / 1024;
-      ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([tile, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
+      ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([25 * kx / 1024, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
     }
-    parts.forEach(part => {
-      buildWashPath(part);
-      ctx.fillStyle = g;
+    if (hasWash && ATLAS_WASH_PATTERN) {
+      traceAll();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = sea ? 0.18 : 0.26;
+      ctx.fillStyle = ATLAS_WASH_PATTERN;
       ctx.fill('evenodd');
-      if (hasWash && ATLAS_WASH_PATTERN) {
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.globalAlpha = 0.3;
-        ctx.fillStyle = ATLAS_WASH_PATTERN;
-        ctx.fill('evenodd');
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = 1;
-      }
-      // 湿边：宽描边 + 阴影把边界化开，再压一条几乎看不见的墨线收形
-      ctx.strokeStyle = atlasRgba(tint, a0 * 0.8);
-      ctx.lineWidth = Math.max(5, rect.width * 0.005);
-      ctx.shadowColor = atlasRgba(tint, a0);
-      ctx.shadowBlur = Math.max(8, rect.width * 0.007);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.10);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    });
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    // 4) 同色细线收形
+    traceAll();
+    ctx.strokeStyle = atlasRgba(tint, sea ? 0.34 : 0.42);
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -632,8 +673,8 @@
       rawImg.onload = () => { if (curView === 'map') drawMap(); };
       return false;
     }
-    // 建筑/岛屿是白底水彩，羽化只削边，纸色仍会露成浅色方块，故默认多削一圈
-    const typeFeather = { architecture: 0.12, stamp: 0.12 };
+    // 建筑/岛屿走正片叠底，白底已是中性色，羽化只需削掉贴图硬边；削多了会糊成灰团
+    const typeFeather = { architecture: 0.06, stamp: 0.06 };
     const img = featheredImage(rawImg, atlasNum(spec.feather, typeFeather[asset.type] || 0.08));
     let cx = atlasNum(spec.x, 50), cy = atlasNum(spec.y, 50);
     let node = null;
@@ -647,7 +688,9 @@
       return false;
     }
     const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
-    const wWorld = atlasNum(spec.w, defaults[asset.type] || 8);
+    // 挂在节点上的建筑/岛屿整体放大一档：原来只有画布宽的 2.6%–4.8%，宽屏上只有 30px 左右。
+    // 模型里的碰撞框（50-map-model 的 stampWorldSize）用的是同一个倍数。
+    const wWorld = atlasNum(spec.w, defaults[asset.type] || 8) * (spec.attach ? ATLAS_STAMP_SCALE : 1);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
@@ -658,7 +701,7 @@
     ctx.translate(x, y);
     if (spec.rotation) ctx.rotate(spec.rotation * Math.PI / 180);
     if (spec.flip) ctx.scale(-1, 1);
-    ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
+    ctx.globalAlpha = atlasNum(spec.opacity, spec.attach ? 0.95 : 0.86);
     // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
     // 山形类底件压在海面上时同样需要叠底，否则山体自带的水彩色会把海面盖成一块实色。
     if (asset.type === 'architecture' || asset.type === 'stamp' || (asset.type === 'terrain' && spec.attach)) {
@@ -673,7 +716,7 @@
         const pw = w * 1.24, ph = pw * img.naturalHeight / img.naturalWidth;
         ctx.globalAlpha = 0.55;
         ctx.drawImage(pi, -pw * pivot[0], -ph * pivot[1] + h * 0.04, pw, ph);
-        ctx.globalAlpha = atlasNum(spec.opacity, 0.86);
+        ctx.globalAlpha = atlasNum(spec.opacity, spec.attach ? 0.95 : 0.86);
       }
     }
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
@@ -710,7 +753,12 @@
       const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
       // L4 是院落内部建筑，再小一档，才不会盖住它所属的 L3 城
       const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
-      const out = drawAtlasStamp(ctx, { asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale }, rect, nodesById);
+      // 同一底件反复出现会看出「复制粘贴」：按节点 id 做确定性的翻转与 ±3° 微旋转
+      const hv = atlasHash(n.id);
+      const out = drawAtlasStamp(ctx, {
+        asset: pick.asset, attach: n.id, w: pick.w * rankScale * levelScale,
+        flip: hv % 2 === 1, rotation: (hv % 7) - 3
+      }, rect, nodesById);
       if (!out) return;
       drawn++;
       if (out.architecture && out.box) boxes.push({ id: n.id, box: out.box });

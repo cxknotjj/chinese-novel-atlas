@@ -109,7 +109,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             "coverage": {"chapters_done": len(chaps),
                          "chapters_skipped": max(total_chapters - len(chaps), 0)},
             "note": (f"分批抽取后合并；{len(ents)} 个实体经名称/别名归并"
-                     + "；原生抽取，未调用外部 API"
+                     + "；原生抽取"
                      + ("" if book_chars else "；chars 仅为已切分章节字数")),
         },
         "volumes": build_volumes(cm, chaps),

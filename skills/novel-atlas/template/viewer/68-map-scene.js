@@ -1,5 +1,43 @@
 /* Novel Atlas viewer · 地图场景合成
    职责：drawMap2d 的绘制顺序 / 标签避让 / 悬停提示 */
+  // 一级地区名是背景大字、不参与避让，但正好压在建筑上仍显脏。
+  // 在面心附近试几个位置，挑离所有建筑最远、且整块仍落在区域面内的那一个。
+  function atlasPlaceL1Label(reg, box, stampBoxes, fitsStage) {
+    const poly = reg.polygon || [];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    poly.forEach(p => {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+    });
+    const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || mapView.k || 1;
+    const cw = atlasWorldScreen([(minX + maxX) / 2, (minY + maxY) / 2]);
+    const dx = (maxX - minX) * 0.17 * kx, dy = (maxY - minY) * 0.2 * ky;
+    const score = (x, y) => {
+      const b = { x: x - box.w / 2, y: y - box.h / 2, w: box.w, h: box.h };
+      let gap = Infinity;
+      (stampBoxes || []).forEach(sb => {
+        const o = sb.box;
+        const ox = Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x);
+        const oy = Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y);
+        // 压住时按压住的面积记负分，否则按最近距离记分
+        gap = Math.min(gap, (ox > 0 && oy > 0) ? -(ox + oy) : Math.hypot(Math.max(-ox, 0), Math.max(-oy, 0)));
+      });
+      return gap;
+    };
+    let best = box, bestScore = -Infinity;
+    [[cw.x, cw.y], [cw.x - dx, cw.y], [cw.x + dx, cw.y], [cw.x, cw.y - dy], [cw.x, cw.y + dy]].forEach(([x, y]) => {
+      if (!fitsStage(x, y)) return;
+      // 四个角都要落在面内，否则字会压到海岸线外面
+      const inside = [[x - box.w / 2, y - box.h / 2], [x + box.w / 2, y - box.h / 2],
+        [x - box.w / 2, y + box.h / 2], [x + box.w / 2, y + box.h / 2]].every(s =>
+        atlas2dPolyContains([(s[0] - mapView.x) / kx, (s[1] - mapView.y) / ky], poly));
+      if (!inside) return;
+      const s = score(x, y);
+      if (s > bestScore) { bestScore = s; best = { x, y }; }
+    });
+    return best;
+  }
+
   function drawMap2d(ctx, rect) {
     const regions = mapModel.regions || [];
     const nodes = mapModel.nodes || [];
@@ -10,7 +48,9 @@
     const hideMarker = n => n.rank === 3 && zoomZ < 1.32;
     // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
     // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
-    const LABEL_ZOOM_FLOOR = { 1: 0, 2: 0.6, 3: 0.85, 4: 1.4 };
+    // L3（城 / 岛 / 山）的门槛抬到 1.15×：100% 下十来个这样的名字挤在一起谁也读不出来；
+    // rank1 的主要地点不受门槛限制，始终参与避让。
+    const LABEL_ZOOM_FLOOR = { 1: 0, 2: 0.6, 3: 1.15, 4: 1.4 };
 
     // 1) 纸底 + 内框
     drawAtlasPaper(ctx, rect);
@@ -51,19 +91,23 @@
     const titleBox = atlasTitleBox(ctx, rect);
     const uiBoxes = [{ x: titleBox.x - 10, y: titleBox.y - 10, w: titleBox.w + 20, h: titleBox.h + 20 }];
     if (ATLAS.compass !== false) {
-      const comp = Object.assign({ x: 91.5, y: 87.5, size: 7.2 }, ATLAS.compass || {});
+      const comp = atlasCompassSpec();
       const cs = (comp.size / 100) * rect.width;
       const cx = (comp.x / 100) * rect.width, cy = (comp.y / 100) * rect.height;
       uiBoxes.push({ x: cx - cs / 2 - 6, y: cy - cs / 2 - 6, w: cs + 12, h: cs + 12 });
     }
     const ds = ATLAS.disclaimer || {};
     const dsFs = Math.max(9, Math.min(12, rect.width / 120));
-    const dsX = (atlasNum(ds.x, 1.7) / 100) * rect.width, dsY = (atlasNum(ds.y, 95.5) / 100) * rect.height;
-    const dsW = (ds.text || '示意舆图 · 方位与比例非精确').length * dsFs * 1.02 + dsFs * 3;
+    // 免责小印由 drawAtlasDisclaimer 居中绘制；避让框要按同一算法算，否则标签会让开一个空位
+    const dsText = ds.text || '示意舆图 · 方位与比例非精确';
+    const dsY = (atlasNum(ds.y, 95.5) / 100) * rect.height;
+    const dsW = dsText.length * dsFs * 1.02 + dsFs * 2.1;
+    const dsX = rect.width * 0.5 - dsW / 2;
     uiBoxes.push({ x: dsX - 4, y: dsY - dsFs * 1.1, w: dsW + 8, h: dsFs * 2.2 });
     regions.forEach(r => {
       if (!r.name) return;
       const lv = r.level || 1;
+      const tint = atlasRegionTint(r);
       // 缩小后收起子区域名，只留一级地区；门槛与节点名共用同一套层级阶梯
       if (zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lv)] || 0)) return;
       const poly = (r.polygon || []).map(atlasWorldScreen);
@@ -74,14 +118,17 @@
       const regionPlace = r.layer ? nodesById.get(r.layer) : null;
       const text = String((regionPlace && regionPlace.name) || r.name || '').trim();
       if (!text) return;
+      // 一级地区名：疏排大字（字距 0.5 字）；二三级区域名略放大，与地点名拉开一档
       const font = lv === 1
-        ? Math.max(17, Math.min(30, rect.width * 0.022)) * mapLabelScale()
-        : Math.max(11, Math.min(16, rect.width * 0.012)) * mapLabelScale();
+        ? Math.max(20, Math.min(36, rect.width * 0.027)) * mapLabelScale()
+        : Math.max(12, Math.min(17, rect.width * 0.0135)) * mapLabelScale();
+      const tracking = lv === 1 ? 0.5 : 0;
       const h = font * 1.3;
       const gap = Math.max(6, font * 0.28);
       ctx.save();
-      ctx.font = `${lv === 1 ? 600 : 500} ${font}px "Songti SC","SimSun",serif`;
-      const tw = ctx.measureText(text).width + 12;
+      ctx.font = `500 ${font}px "Songti SC","SimSun",serif`;
+      // 避让框按疏排后的实际宽度算
+      const tw = ctx.measureText(text).width + 12 + tracking * font * Math.max(0, Array.from(text).length - 1);
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
@@ -91,13 +138,27 @@
       if (at) {
         if (fitsStage(at.x, at.y)) {
           candidates.push({
-            kind: 'region', text, x: at.x, y: at.y, level: lv,
+            kind: 'region', text, tint, x: at.x, y: at.y, level: lv,
             w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
           });
         }
         return;
       }
-      // 没有 label_at 时才回退到区域底边中点。
+      // 派生出来的 L1（人界 / 天南这类没有手写 label_at 的容器）统一取面的视觉中心。
+      // 之前回退到「底边中点」，同一层里有的居中、有的贴底，看起来就不整齐。
+      if (lv === 1) {
+        const c = atlas2dRegionLabelPoint(r.polygon);
+        const pt = c ? atlasWorldScreen(c) : null;
+        if (pt && fitsStage(pt.x, pt.y)) {
+          const placed = atlasPlaceL1Label(r, { x: pt.x, y: pt.y, w: tw, h }, stampBoxes, fitsStage);
+          candidates.push({
+            kind: 'region', text, tint, x: placed.x, y: placed.y, level: lv,
+            w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
+          });
+          return;
+        }
+      }
+      // 面心不可用（凹形落在面外 / 超出画布）才回退到区域底边中点。
       const padX = (minX + maxX) / 2;
       const insideY = Math.min(Math.max(maxY - h / 2 - gap, minY + h / 2), rect.height - safePad - h / 2);
       const outsideY = maxY + h / 2 + gap;
@@ -120,7 +181,7 @@
       variants.forEach(v => {
         if (!fitsStage(v.x, v.y)) return;
         candidates.push({
-          kind: 'region', text, x: v.x, y: v.y, level: lv,
+          kind: 'region', text, tint, x: v.x, y: v.y, level: lv,
           w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, group: r.id
         });
       });
@@ -130,14 +191,14 @@
       if (n.label === false || regionLayerIds.has(n.id)) return;
       const lvl = n.ref ? placeLevel(n.ref) : 4;
       // 分层标注：缩小后先收起低级别名字，只留区域名和主要地点
-      if (zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lvl)] || 0)) return;
+      if (n.rank !== 1 && zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lvl)] || 0)) return;
       if (n.rank === 3 && zoomZ < 1.3) return;
       const s = atlasNodeScreen(n);
       const type = atlasMarkerTypeOf(n);
       const size = type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
       markerSizes[n.id] = size;
       if (!onStage(s.x, s.y, size)) return;
-      const font = (n.rank === 1 ? Math.max(12, Math.min(15, rect.width / 105)) : Math.max(11, Math.min(13, rect.width / 125))) * mapLabelScale();
+      const font = (n.rank === 1 ? Math.max(14.5, Math.min(17.5, rect.width / 68)) : Math.max(13, Math.min(15, rect.width / 80))) * mapLabelScale();
       ctx.save();
       ctx.font = `${n.rank === 1 ? '600 ' : ''}${font}px -apple-system,"PingFang SC",sans-serif`;
       const tw = ctx.measureText(n.name).width;
@@ -222,8 +283,11 @@
 
     // 7) 区域名
     kept.filter(c => c.kind === 'region').forEach(c => drawAtlasRegionLabel(
-      ctx, c.box, c.text, c.font,
-      c.level === 2 ? { weight: 500, color: '#5B5145' } : null));
+      ctx, c.box, c.text, c.font, c.level === 1
+        // 一级地区名：淡墨疏排的背景大字，不与地点名抢注意力
+        ? { weight: 500, tracking: 0.5, alpha: 0.62, halo: 'rgba(243,236,221,0.55)', color: ATLAS_THEME.ink }
+        // 二三级区域名与区界同色（加深一档保证可读）
+        : { weight: 500, color: c.tint ? atlasShade(c.tint, 0.72) : '#5B5145' }));
 
     // 8) 标记：区域层节点已由区域面承载，不再单独画小点
     nodes.forEach(n => {
@@ -280,7 +344,7 @@
     });
     const useW = rect.width > 0 && sx1 > -1e8 ? +((sx1 - sx0) / rect.width).toFixed(3) : 0;
     const useH = rect.height > 0 && sy1 > -1e8 ? +((sy1 - sy0) / rect.height).toFixed(3) : 0;
-    const comp = Object.assign({ x: 91.5, y: 87.5, size: 7.2 }, ATLAS.compass || {});
+    const comp = atlasCompassSpec();
     const compR = comp.size / 100 * rect.width / 2;
     let compassGap = 1e9;
     nodes.forEach(n => {
