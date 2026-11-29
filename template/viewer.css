@@ -42,22 +42,19 @@
   .entity-icon-sm { width: 14px; height: 14px; }
   .entity-icon-lg { width: 20px; height: 20px; }
 
-  /* 顶部 GitHub Star 入口：嵌在 header 中间，不占独立横条 */
+  /* 顶部 GitHub Star 入口：深色胶囊 + 猫标 + 加粗 Star，嵌在 header 中间 */
   .gh-star-strip {
-    display: flex; align-items: center; justify-content: center; gap: 7px;
-    height: 28px; padding: 0 12px; flex: none;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 28px; padding: 0 13px 0 10px; flex: none;
     margin-left: auto; margin-right: auto;
-    border: 1px solid var(--line); border-radius: 999px;
-    background: #F2EFE7; color: var(--ink-2);
-    font-size: 11.5px; letter-spacing: .01em; text-decoration: none;
-    white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+    border: 1px solid #12161C; border-radius: 999px;
+    background: #1B2027; color: #F7F4EC;
+    font-size: 12px; font-weight: 600; letter-spacing: .01em; text-decoration: none;
+    white-space: nowrap; transition: background .15s, border-color .15s;
   }
-  .gh-star-strip:hover { background: #EDE8DC; color: var(--ink); border-color: #D8D1C1; }
-  .gh-star-icon { width: 14px; height: 14px; flex: none; display: block; opacity: .8; }
-  .gh-star-text b { color: var(--crimson); font-weight: 600; }
-  .gh-star-repo { color: var(--ink-3); font-size: 10.5px; }
-  .gh-star-strip:hover .gh-star-repo { color: var(--ink-2); }
-  .gh-star-arrow { color: var(--ink-3); font-size: 11px; }
+  .gh-star-strip:hover { background: #2A3038; border-color: #2A3038; }
+  .gh-star-icon { width: 15px; height: 15px; flex: none; display: block; }
+  .gh-star-text b { font-weight: 700; }
 
   header {
     height: 56px; display: flex; align-items: center; gap: 16px;
@@ -772,16 +769,11 @@
   }
   input[type=search]:focus { border-color: var(--gold); width: 176px; }
 
-  @media (max-width: 1700px) {
-    /* 中等桌面宽度收起仓库名，让中间 Star 入口不与两侧导航挤压 */
-    .gh-star-repo { display: none; }
-  }
   @media (max-width: 1500px) {
     /* 1440 级桌面给中间 Star 入口让位：保留覆盖与字数，收起角色/实体计数 */
     .stats .book, .stats .entities { display: none; }
   }
   @media (max-width: 1320px) {
-    .gh-star-arrow { display: none; }
     .tab { padding: 6px 8px; font-size: 12px; }
     .stats { gap: 10px; }
   }
@@ -795,11 +787,8 @@
     header { height: auto; min-height: 54px; flex-wrap: wrap; padding: 8px 12px; gap: 6px 10px; overflow: visible; }
     .brand { flex: 1 1 auto; min-width: 0; }
     .gh-star-strip {
-      order: 3; flex: 1 1 100%; height: 28px; margin: 0; padding: 0 8px;
-      border: 0; border-top: 1px solid var(--line); border-radius: 0;
-      background: transparent;
+      order: 3; flex: none; height: 26px; margin: 0 0 0 auto; padding: 0 11px 0 9px;
     }
-    .gh-star-strip:hover { background: transparent; }
     .tabs { order: 4; width: 100%; margin-left: 0; overflow-x: auto; padding-bottom: 2px; }
     .tab { flex: none; }
     #readerBar { height: auto; min-height: 42px; flex-wrap: wrap; padding: 6px 12px; gap: 5px 8px; }
@@ -809,8 +798,7 @@
   }
   @media (max-width: 800px) { aside { width: 100%; } input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
-    .gh-star-strip { height: 28px; padding: 0 8px; gap: 6px; font-size: 11px; }
-    .gh-star-repo, .gh-star-arrow { display: none; }
+    .gh-star-strip { height: 24px; padding: 0 10px 0 8px; gap: 5px; font-size: 11px; }
     .realm-step { flex: 1 1 calc(50% - 4px); min-width: 0; }
     header { padding: 8px 10px; }
     .brand h1 { font-size: 15px; }

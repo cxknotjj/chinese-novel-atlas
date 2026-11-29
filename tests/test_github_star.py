@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STAR_URL = "https://github.com/cxknotjj/chinese-novel-atlas"
-STAR_TEXT = "觉得好用的话，就给个 <b>Star</b> 吧"
+STAR_TEXT = '<span class="gh-star-text"><b>Star</b></span>'
 STAR_LABEL = "觉得好用的话，就给个 Star 吧"
 
 
