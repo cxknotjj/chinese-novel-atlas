@@ -5530,6 +5530,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const zoomZ = mapView.fitKx ? (mapView.kx / mapView.fitKx) : 1;
     const markerSizes = {};
     const hideMarker = n => n.rank === 3 && zoomZ < 1.32;
+    // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
+    // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
+    const LABEL_ZOOM_FLOOR = { 1: 0, 2: 0.6, 3: 0.85, 4: 1.4 };
 
     // 1) 纸底 + 内框
     drawAtlasPaper(ctx, rect);
@@ -5583,6 +5586,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     regions.forEach(r => {
       if (!r.name) return;
       const lv = r.level || 1;
+      // 缩小后收起子区域名，只留一级地区；门槛与节点名共用同一套层级阶梯
+      if (zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lv)] || 0)) return;
       const poly = (r.polygon || []).map(atlasWorldScreen);
       if (poly.length < 3) return;
       const minX = Math.min(...poly.map(p => p.x)), maxX = Math.max(...poly.map(p => p.x));
@@ -5643,14 +5648,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       });
     });
 
-    const visibleNodeCount = nodes.filter(n => !n.unknown).length;
     nodes.forEach(n => {
       if (n.label === false || regionLayerIds.has(n.id)) return;
       const lvl = n.ref ? placeLevel(n.ref) : 4;
-      // 分层标注：L4 院落名放到更深的缩放级别才出现，避免和城名挤在同一层
-      if (lvl >= 4 && zoomZ < 1.5) return;
-      if (n.rank === 2 && visibleNodeCount > 26 && zoomZ < 1.12) return;
-      if (n.rank === 3 && zoomZ < 1.55) return;
+      // 分层标注：缩小后先收起低级别名字，只留区域名和主要地点
+      if (zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lvl)] || 0)) return;
+      if (n.rank === 3 && zoomZ < 1.3) return;
       const s = atlasNodeScreen(n);
       const type = atlasMarkerTypeOf(n);
       const size = type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
@@ -5670,15 +5673,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const cx = sb ? sb.x + sb.w / 2 : s.x;
       const cy = sb ? sb.y + sb.h / 2 : s.y;
       const hh = font * 1.35, tw2 = tw + 10;
+      // 只允许贴着建筑的四个位置：名字宁可藏起来，也不要飘到别的地物上
       const spots = [
         { x: cx, y: bottom - 1 + font * 0.55, anchorY: bottom, up: false, seq: 0 },
         { x: cx, y: top - font * 0.4, anchorY: top, up: true, seq: 1 },
-        { x: boxR + 6 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 2 },
-        { x: boxL - 6 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 3 },
-        // 近位全被占时再向外退一格，用长一点的引线保住名字
-        { x: boxR + 18 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 4 },
-        { x: boxL - 18 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 5 },
-        { x: cx, y: bottom + hh * 0.9, anchorY: bottom, up: false, seq: 6 }
+        { x: boxR + 3 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 2 },
+        { x: boxL - 3 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 3 }
       ];
       // L4 嵌在父级建筑里时，名字和父级排同一条底线：父名居中，子名靠父级右端
       if (lvl >= 4) {
