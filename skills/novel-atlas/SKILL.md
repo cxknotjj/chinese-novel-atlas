@@ -1,5 +1,5 @@
 ---
-name: novel-atlas
+name: webnovel-world-atlas
 version: 1.0.0
 display_name: 网文世界档案
 display_name_en: Novel Atlas
