@@ -9,7 +9,7 @@
 
 **[八视图档案](https://deerfect.me/chinese-novel-atlas/demo/)** ·
 **[读者站（按阅读进度截断，不剧透）](https://deerfect.me/chinese-novel-atlas/demo/reader/)** ·
-[数据契约](references/schema.md) ·
+[数据契约](skills/novel-atlas/references/schema.md) ·
 [功能文档](docs/功能文档.md) ·
 [English](README_EN.md)
 
@@ -55,11 +55,11 @@
 
 跑完得到三个结论：
 
-**一、336 条伏笔里，101 条已回收；另有 92 条到第 800 章已超期仍未回收。** 判据不是「埋了多久」，而是**多久没被再提过**——第 7 章埋、第 196 章还在提的主线不该报警；第 20 章埋、第 73 章后再没出现的才该报。这一条否掉了两种常见做法，理由见[判定规则](references/schema.md#status-判定规则)。
+**一、336 条伏笔里，101 条已回收；另有 92 条到第 800 章已超期仍未回收。** 判据不是「埋了多久」，而是**多久没被再提过**——第 7 章埋、第 196 章还在提的主线不该报警；第 20 章埋、第 73 章后再没出现的才该报。这一条否掉了两种常见做法，理由见[判定规则](skills/novel-atlas/references/schema.md#status-判定规则)。
 
 **二、沉默最久的一条从第 7 章起就没再出现，跨 793 章。** 它是韩立修行的起点（一丝与正阳劲截然不同的凉气），此后再未被文本提及。工具标「超期」是对的——对读者来说，这个来历确实悬了 793 章。
 
-**三、原著用的是功法层数，不是「练气 / 筑基」。** 前 800 章里标准境界词几乎不出现。逐批抽取时 10 个批次有 9 个的 `realms` 是空的，剩下那个自己编了 `order: 1` 的「筑基」。所以境界必须**全局定义**（`realms.py` 全文扫描 → 人工确认 → `merge.py` 注入），不能由批次各自建立。这正是 [schema v2.1](references/schema.md) 那条硬约束的来历。
+**三、原著用的是功法层数，不是「练气 / 筑基」。** 前 800 章里标准境界词几乎不出现。逐批抽取时 10 个批次有 9 个的 `realms` 是空的，剩下那个自己编了 `order: 1` 的「筑基」。所以境界必须**全局定义**（`realms.py` 全文扫描 → 人工确认 → `merge.py` 注入），不能由批次各自建立。这正是 [境界全局定义](skills/novel-atlas/references/schema.md) 那条硬约束的来历。
 
 | 疑点索引：每条带证据，可标已核实/误报 | 境界轨迹：多色相 + 同境界浅到深 |
 |---|---|
@@ -100,7 +100,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 `-g` 全局安装，所有目录可用；去掉 `-g` 只装到当前目录。更新时重跑同一条命令即可。
 
-**skill 是自包含的**：`novel-atlas` 约 1.8MB，`scripts/`、`template/`、`references/` 都随它一起装进去（六个流程共用同一套脚本与模板，不再各带一份），装完即可运行，**不需要 clone 仓库**。唯一的例外是地图渲染需要仓库里 3MB 的 `atlas-kit/resource/` 素材。资源由 `scripts/sync_skills.py` 从源码同步，CI 会校验副本与源码逐字节一致。
+**skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。资源由 `scripts/sync_skills.py` 同步；素材路径与数量以 `atlas-kit/manifest.json` 为准。
 
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
@@ -125,11 +125,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 2. 解压后把 `skills/novel-atlas/` 这一个目录拷进 skill root：Claude Code 是 `~/.claude/skills/`，WorkBuddy 是 `~/.workbuddy/skills/`
 3. 重开会话，skill 列表里出现 `novel-atlas` 即成功
 
-**唯一例外是地图流程**：地图渲染依赖 `atlas-kit/resource/` 的 3MB 底件，没法随 skill 分发，所以做地图时要有一份仓库：
-
-```bash
-git clone https://github.com/cxknotjj/chinese-novel-atlas.git
-```
+地图流程也随 skill 可用：平铺素材与 `atlas-kit/manifest.json` 都在包内，`atlas_map.py` 直接以 skill 目录为项目根。
 
 ---
 
@@ -210,7 +206,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --data ou
 | `_mapLevels` | 地图 M0–M4 分级与每层方向约束数 |
 | `_reader` | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
 
-完整字段、`cutoff_ch` 投影规则、疑点对象、`map_layout` 与 `time_slices` 契约见 [`references/schema.md`](references/schema.md)。
+完整字段、`cutoff_ch` 投影规则、疑点对象、`map_layout` 与 `time_slices` 契约见 [`references/schema.md`](skills/novel-atlas/references/schema.md)。
 
 **硬规则**：所有实体、地点、关系、伏笔、地图节点都要能回到 `chN:pM`；没有证据不进入结论。疑点只给证据和可能解释，不给“应该怎么改”。
 
@@ -290,12 +286,12 @@ python -m unittest discover -s tests -v
 skills/               novel-atlas 单 Skill（六条流程，自带 scripts/template/references）
 scripts/              分析、合并、校验、导出、读者站、地图 CLI（源码）
 scripts/sync_skills.py 把 CLI 同步进 novel-atlas；--check 供 CI 校验副本一致性
-references/schema.md  数据契约
-atlas-kit/            通用底件与 L1–L4 素材库（resource/）
+references/          仅存开发期调研；流程文档统一在 skills/novel-atlas/references/
+atlas-kit/            通用底件与 L1–L4 素材库（平铺 resource_*.webp）
 template/             读者站渲染模板
 template/viewer.js    薄入口，只负责 IIFE 和模块占位
-template/viewer/      12 个按职责拆分的渲染模块（地图/图谱/百科/搜索等）
-atlas-kit/resource/  地图素材库（L1–L4 新素材 + 旧底件 webp/SVG）
+template/*.js        按职责平铺的渲染模块（地图/图谱/百科/搜索等）
+atlas-kit/resource_*.webp 地图素材（平铺，清单见 atlas-kit/manifest.json）
 demo/                 线上演示站（GitHub Pages 发布面）
 docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）

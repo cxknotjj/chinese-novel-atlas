@@ -1,5 +1,5 @@
 (function () {
-  // 渲染源码按职责拆在 template/viewer/*.js；build.py 会按文件名顺序拼到下面这个占位处。
+  // 渲染源码按职责平铺在 template/*.js；build.py 会按文件名顺序拼到下面这个占位处。
   /* Novel Atlas viewer · 数据、截断、颜色与公共小工具
    职责：FULL_D / D / 阅读进度 / 调色板 / 实体索引 */
   const FULL_D = window.ATLAS_DATA;
@@ -3589,38 +3589,20 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});
 
-  const ATLAS_STAMPS = [
-    { id: 'terrain_far_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_far_01.webp' },
-    { id: 'terrain_far_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_far_02.webp' },
-    { id: 'terrain_peak_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_peak_01.webp' },
-    { id: 'terrain_peak_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_peak_02.webp' },
-    { id: 'terrain_ridge_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_ridge_01.webp' },
-    { id: 'terrain_ridge_02', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_ridge_02.webp' },
-    { id: 'terrain_slope_01', type: 'terrain', pivot: [0.5, 0.875], src: '__ASSET__:resource/terrain/terrain_slope_01.webp' },
-    { id: 'water_cloud_01', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:resource/water/water_cloud_01.webp' },
-    { id: 'water_cloud_02', type: 'water', pivot: [0.5, 0.5], src: '__ASSET__:resource/water/water_cloud_02.webp' },
-    { id: 'water_bank_01', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:resource/water/water_bank_01.webp' },
-    { id: 'water_bank_02', type: 'water', pivot: [0.5, 0.875], src: '__ASSET__:resource/water/water_bank_02.webp' },
-    { id: 'arch_sect_gate_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_sect_gate_01.webp' },
-    { id: 'arch_city_wall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_city_wall_01.webp' },
-    { id: 'arch_pass_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_pass_01.webp' },
-    { id: 'arch_cave_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_cave_01.webp' },
-    { id: 'arch_village_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_village_01.webp' },
-    { id: 'arch_dock_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/architecture/arch_dock_01.webp' },
-    { id: 'veg_pine_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_pine_01.webp' },
-    { id: 'veg_bamboo_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_bamboo_01.webp' },
-    { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: '__ASSET__:resource/vegetation/veg_reeds_01.webp' },
-    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: '__ASSET__:resource/vegetation/veg_dead_tree_01.webp' },
-    { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/market.webp' },
-    { id: 'geo_l3_town_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/town_01.webp' },
-    { id: 'geo_l3_town_02', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l3/town_02.webp' },
-    { id: 'geo_l4_plinth_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/plinth_01.webp' },
-    { id: 'geo_l3_island_rock_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_rock.webp' },
-    { id: 'geo_l3_island_reef_01', type: 'stamp', pivot: [0.5, 0.78], src: '__ASSET__:resource/l3/island_reef.webp' },
-    { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/grand_hall.webp' },
-    { id: 'geo_l4_family_compound_01', type: 'architecture', pivot: [0.5, 0.875], src: '__ASSET__:resource/l4/family_compound.webp' }
-  ];
-  const ATLAS_STAMP_BY_ID = {};
+  // 素材路径与 id 都不写死：构建时把 atlas-kit/manifest.json 的 web 条目解析成 src，
+  // 随数据注入 _assets；这里只按 type / role / web 取素材。
+  const ASSET_MANIFEST = FULL_D._assets || {};
+  const ASSET_LIST = (ASSET_MANIFEST.assets || [])
+    .concat(ASSET_MANIFEST.support_assets || [])
+    .filter(a => a.web && a.src);
+  const EMPTY_SRC = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  const assetByRole = role => ASSET_LIST.find(a => a.role === role) || null;
+  const assetObj = a => a ? { id: a.id, src: a.src } : null;
+  const ATLAS_STAMPS = ASSET_LIST
+    .filter(a => !a.role && a.type !== 'support' && a.type !== 'base')
+    .map(a => ({ id: a.id, type: a.type,
+                 pivot: a.pivot || ASSET_MANIFEST.pivot_default || [0.5, 0.875],
+                 src: a.src }));
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {
@@ -3697,22 +3679,19 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     return canvas;
   }
   const ATLAS_SUPPORT = {
-    paper: '__ASSET__:resource/support/ui_paper_ornate.webp',
-    sea: '__ASSET__:resource/water/water_sea_01.webp',
-    wash: '__ASSET__:resource/l2/wash_stain_tile.webp'
+    paper: (assetByRole('paper') || {}).src || EMPTY_SRC,
+    sea: (assetByRole('seaTexture') || {}).src || EMPTY_SRC,
+    wash: (assetByRole('wash') || {}).src || EMPTY_SRC
   };
-  // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
+  // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖（id 同样来自清单）。
   const ATLAS_BASES = {
-    land: { id: 'geo_l1_continent_ink_01', src: '__ASSET__:resource/l1/continent_ink.webp' },
-    sea: { id: 'geo_l1_ocean_field_01', src: '__ASSET__:resource/l1/ocean_field.webp' },
-    void: { id: 'geo_l1_realm_void_01', src: '__ASSET__:resource/l1/realm_void.webp' }
+    land: assetObj(assetByRole('land')),
+    sea: assetObj(assetByRole('sea')),
+    void: assetObj(assetByRole('void'))
   };
-  const ATLAS_BASE_BY_ID = {
-    geo_l1_continent_ink_01: ATLAS_BASES.land,
-    geo_l1_continent_arid_01: { id: 'geo_l1_continent_arid_01', src: '__ASSET__:resource/l1/continent_arid.webp' },
-    geo_l1_ocean_field_01: ATLAS_BASES.sea,
-    geo_l1_realm_void_01: ATLAS_BASES.void
-  };
+  const ATLAS_BASE_BY_ID = Object.fromEntries(
+    ASSET_LIST.filter(a => a.type === 'base').map(a => [a.id, assetObj(a)]));
+
 
   function atlasRgba(hex, alpha) {
     const s = String(hex || '#000').replace('#', '');

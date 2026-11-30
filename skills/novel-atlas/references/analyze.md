@@ -5,7 +5,7 @@
 把一本已完结小说编译成一套可查询、可按章截断、可发布的世界档案：
 
 ```text
-output/{书名}/data.json         结构化数据（schema v2.0）
+output/{书名}/data.json         结构化数据
 output/{书名}/anomalies.json    疑点索引（规则引擎生成）
 output/{书名}/atlas.html        单文件视图，双击打开
 output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点）
@@ -20,6 +20,7 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 ## 什么时候用
 
 用户给了一个小说文件（.txt / .md / .epub），并且想要：
+
 - 看清人物关系
 - 整理设定
 - 查询"某人在哪一章出现过"
@@ -37,11 +38,11 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 
 确认三件事，任何一项不满足就停下来告诉用户：
 
-| 检查项 | 不满足时怎么做 |
-|---|---|
-| Python 3.9+ | 提示安装 |
-| 目标文件存在且是文本 | 提示支持的格式 |
-| 分析范围明确 | 全书，或指定前 N 章；长书先和用户确认 |
+| 检查项         | 不满足时怎么做              |
+| ----------- | -------------------- |
+| Python 3.9+ | 提示安装                 |
+| 目标文件存在且是文本  | 提示支持的格式              |
+| 分析范围明确      | 全书，或指定前 N 章；长书先和用户确认 |
 
 **不需要 API key。** 先跑 `chunk.py` 拿到真实章数与字数，按每批 10 章报告批次数和分析范围；不要估算金额，也不要伪造固定耗时。
 
@@ -51,10 +52,17 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 ```
 
-纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
+纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。  
 要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json`
-写进 `_work/`，`data.json` / `atlas.html` / `reader-*/` 仍留在 `output/{书名}/`；
-此时后续命令的书目录参数指向 `_work/`，成品目录另行指定。
+写进 `_work/`。后续命令的书目录参数指向 `_work/`，成品要显式指定：
+
+```bash
+python "<SKILL_DIR>/scripts/merge.py" _work/ --out output/{书名}/data.json
+python "<SKILL_DIR>/scripts/mentions.py" _work/ --apply
+python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
+```
+
+`seek.py` / `ask.md` 的 `--dir` 也要指向 `_work/`。
 
 支持 7 种章节模式自动探测：`第X卷 第Y章` / `第X章` / `第X节` / `第X卷` / `一、` / `1.` / `Chapter 1`，全都不中时按字数兜底。
 
@@ -77,8 +85,8 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
-- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它
-**建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
+- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它  
+  **建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
 
 每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），经用户同意后把批次分给多个子 agent 并行抽取，产物与串行完全一致——merge 会统一 id 和别名。
 
@@ -100,8 +108,8 @@ python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。
 
-误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
-`{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}`。
+误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：  
+`{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}`。  
 主记录默认按「出现频次 > 首现章早」选，`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
@@ -137,7 +145,7 @@ python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 - `spatial_relations` 的方向/距离/包含必须有原文证据，不得编造；没有原文句子就留空。
 - `map_layout` 是示意 2D，不受“无证据不得摆方位”的约束：只要求尊重 `places.parent` 包含关系；原文没写方位时可以随机/自动摆放，但必须避开建筑 stamp、题签和其他节点标签。
 - 随机/自动摆放的坐标仍是叙事示意，不写回 `places`，不当证据展示，也不得声称精确距离、方位或经纬度；“旁边”“不远处”“一天路程”不得折算成里数或像素。
-- 地图的 atlas 配置、21 件 PNG + 9 件代码/SVG 分工、层筛选、缩放 LOD、构建与浏览器验收，一律读 `references/map.md`。
+- 地图的 atlas 配置、清单资产 + 9 类代码/SVG 分工、层筛选、缩放 LOD、构建与浏览器验收，一律读 `references/map.md`。
 
 `map_layout` 的字段规则以 `references/schema.md` 的「地图规则」为准；渲染规则以 `references/web-contract.md` 为准。
 
@@ -159,9 +167,9 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 viewer.js 由 template/viewer 目录下的 13 个模块按文件名拼成，安装包里是合并后的单文件）。
-构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
-加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 viewer.js 由 template/viewer 目录下的 13 个模块按文件名拼成，安装包里是合并后的单文件）。  
+构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。  
+加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。  
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
 ### 第 7 步 · 疑点索引与读者站
@@ -183,28 +191,18 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 
 ## 参数（以脚本实际支持为准）
 
-`chunk.py <原文> --out <目录>` 的真实参数：
+- `chunk.py <原文> --out <目录>`：`--limit N`、`--range ch1-ch50`（与 `--limit` 互斥）、`--workdir _work/`、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
+- `lint_batch.py --batch <批次> --chapters <章节目录> --meta chunk-meta.json`：单批校验，输出 error/warning，退出码 1 表示必须修。
+- `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`。
+- `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
+- `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
+- `anomalies.py`：疑点生成入口，参数以 `--help` 为准。
+- `project.py --data <data.json> --cutoff N --out <目录>`：`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
+- `build.py --data <data.json> --out <目录>`：`--external`、`--assets auto|inline|link`、`--template`、`--strict`、`--skip-validate`、`--anomalies`、`--name`。
+- `build_reader.py --data <data.json> --out <目录>`：`--name`、`--cutoff`、`--single`、`--snapshot`、`--label`、`--allow-partial`、`--assets inline|link`。
 
-| 参数 | 作用 | 默认 |
-|---|---|---|
-| `--limit N` | 只保留前 N 章（`ch1-chN`） | 全部 |
-| `--range ch1-ch50` | 只保留指定章段，也支持 `ch50-` / `-ch50`；与 `--limit` 互斥 | 全部 |
-| `--workdir _work/` | 章节 txt / `chunk-meta.json` 写到这里，与成品分离 | `--out` 目录 |
-| `--min-chars 300` | 低于该字数的章不写出 | 300 |
-| `--mode <模式名>` | 强制章节识别模式，跳过自动探测 | 自动 |
-| `--quiet` | 只打印模式/章数/字数 | 关 |
-
-`lint_batch.py --batch ... --chapters chapters/ --meta chunk-meta.json`：单批校验，
-输出 error/warning，退出码 1 表示必须修。
-
-`project.py --data ... --cutoff N --out ...` 的参数：`--text safe|strict|raw`（默认 `safe`）、
-`--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
-
-`build_reader.py` 的参数：`--data`、`--out`、`--cutoff`、`--single`、`--snapshot`、
-`--label`、`--allow-partial`、`--assets inline|link`。
-
-**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——
-读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的
+**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——  
+读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的  
 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
 ---
@@ -212,23 +210,22 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 ## 硬性约束
 
 1. **不要把整本原文塞进上下文。** 抽取由执行 agent 按批（约 10 章）读取 `chapters/` 下的单章文件，写完批次 JSON 就丢弃原文。哪怕用户要求“你先读一遍整本”，也拒绝并解释：百万字读不进上下文，分批才可靠。
-2. **不要调用外部模型 API。** 这个 skill 不包含 API 客户端、key、代理地址或费用配置；用户要求“用 API 跑”时，说明该功能已移除，改用当前 agent 原生抽取。
-3. **不要内嵌原文到产物。** `atlas.html` 只含结构化数据，原文用坐标引用（`ch03:p12`）。
-4. **不要跳过校验。** 数据不合法时 viewer 会崩，用户只会看到白屏。
-5. **不要自己编造人物关系。** 抽取不到就留空，宁可图谱稀疏，也不要幻觉。
-6. **证据方位不编造；示意 2D 可随机摆放。** `spatial_relations` 只吃带原文证据的 `direction` / `distance` / `contain` / `adjacent`；没有原文句子就留空，证据不足的层留在拓扑。`map_layout` 只表达 `places.parent` 包含关系，原文没写方位时可以随机/自动摆放，但必须避开建筑 stamp、题签和其他节点标签；示意坐标不写回 `places`，也不当成证据坐标展示。
+2. **不要内嵌原文到产物。** `atlas.html` 只含结构化数据，原文用坐标引用（`ch03:p12`）。
+3. **不要跳过校验。** 数据不合法时 viewer 会崩，用户只会看到白屏。
+4. **不要自己编造人物关系。** 抽取不到就留空，宁可图谱稀疏，也不要幻觉。
+5. **证据方位不编造；示意 2D 可随机摆放。** `spatial_relations` 只吃带原文证据的 `direction` / `distance` / `contain` / `adjacent`；没有原文句子就留空，证据不足的层留在拓扑。`map_layout` 只表达 `places.parent` 包含关系，原文没写方位时可以随机/自动摆放，但必须避开建筑 stamp、题签和其他节点标签；示意坐标不写回 `places`，也不当成证据坐标展示。
 
 ---
 
 ## 失败处理
 
-| 情况 | 处理 |
-|---|---|
-| 分章数明显错误 | 停下问用户章节格式 |
+| 情况          | 处理                            |
+| ----------- | ----------------------------- |
+| 分章数明显错误     | 停下问用户章节格式                     |
 | 单批 JSON 不合法 | 重写该批；连续失败则标记未完成，最后报告"共 N 批失败" |
-| 别名消解召回率低 | 报告给用户，人工补 aliases 后重跑 merge |
-| 中途中断 | 已完成批次保留，重跑只补缺失/未完成批次 |
-| 校验失败 | 报告具体字段，不自行修改 |
+| 别名消解召回率低    | 报告给用户，人工补 aliases 后重跑 merge   |
+| 中途中断        | 已完成批次保留，重跑只补缺失/未完成批次          |
+| 校验失败        | 报告具体字段，不自行修改                  |
 
 ---
 
@@ -245,17 +242,17 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 
 ## 实现状态
 
-| 组件 | 状态 |
-|---|---|
-| 数据契约 `references/schema.md` | ✅ 完成（v2.4，含可选 `spatial_relations` / `map_layout`） |
-| 虚构样例 | ✅ 完成（仓库 `output/fictional/`，18 角色 / 25 关系 / 12 伏笔） |
-| 视图模板 `template/viewer.*` | ✅ 完成（HTML 骨架 + CSS + JS，构建时内联为单文件；八视图，含地图三子视图：示意 2D / 证据方位 / 拓扑） |
-| `scripts/chunk.py` | ✅ 分章 + 编码探测 + 模式打分 + 兜底 |
-| `scripts/batch_template.md` | ✅ 执行 agent 的批次输出模板 |
-| `scripts/realms.py` | ✅ 境界扫描 / 候选生成 / 体系校验 |
-| `scripts/merge.py` + 包内 merge 实现 | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生 |
-| `scripts/mentions.py` | ✅ 伏笔提及追踪（沉默时长判定 + `--apply` 回写） |
-| `scripts/validate.py` | ✅ schema 全量校验（含「空间」规则：两端 id、枚举、evidence 完整性；「地图」规则：map_layout 枚举、引用 id 与坐标范围） |
-| `scripts/build.py` | ✅ 单文件内嵌 / 外链 data.js |
+| 组件                               | 状态                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| 数据契约 `references/schema.md`      | ✅ 已覆盖字段语义（含可选 `spatial_relations` / `map_layout`）                             |
+| 样例数据                             | 仓库内保留，文档不绑定具体目录                            |
+| 视图模板 `template/viewer.*`         | ✅ 完成（HTML 骨架 + CSS + JS，构建时内联为单文件；八视图，含地图三子视图：示意 2D / 证据方位 / 拓扑）              |
+| `scripts/chunk.py`               | ✅ 分章 + 编码探测 + 模式打分 + 兜底                                                       |
+| `scripts/batch_template.md`      | ✅ 执行 agent 的批次输出模板                                                            |
+| `scripts/realms.py`              | ✅ 境界扫描 / 候选生成 / 体系校验                                                          |
+| `scripts/merge.py` + 包内 merge 实现 | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生                                                |
+| `scripts/mentions.py`            | ✅ 伏笔提及追踪（沉默时长判定 + `--apply` 回写）                                               |
+| `scripts/validate.py`            | ✅ schema 全量校验（含「空间」规则：两端 id、枚举、evidence 完整性；「地图」规则：map_layout 枚举、引用 id 与坐标范围） |
+| `scripts/build.py`               | ✅ 单文件内嵌 / 外链 data.js                                                          |
 
 **当前阶段**：契约、视图、分章 / 原生抽取 / 合并 / 校验 / 出图均已可用。项目不包含外部 API 客户端、key 配置和费用估算；抽取必须按批读取、按批落盘，不要整本进上下文。

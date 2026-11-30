@@ -57,7 +57,7 @@ class PlaceTaxonomyTest(unittest.TestCase):
         check_places(self, json.loads(path.read_text(encoding="utf-8")), "凡人修仙传")
 
     def test_taxonomy_doc_exists(self):
-        doc = (ROOT / "references" / "place-taxonomy.md").read_text(encoding="utf-8")
+        doc = (ROOT / "skills" / "novel-atlas" / "references" / "place-taxonomy.md").read_text(encoding="utf-8")
         for token in ("L1 不能空", "不跨级", "virtual", "map_layer"):
             self.assertIn(token, doc)
 

@@ -1,14 +1,14 @@
-# 数据契约 · schema v2.0
+# 数据契约
 
 面向**中文长篇网络小说**设计。不追求兼容古典小说——目标单一，字段才能贴紧网文的真实结构。
 
-- 参考实现：`output/fictional/`（虚构网文《青云签到三十年》，覆盖全部字段）
+- 校验入口：`scripts/validate.py`；字段以当前脚本与数据实例为准
 - 校验脚本：`scripts/validate.py`
-- 版本规则：破坏性变更升主版本号；新增可选字段升次版本号
+- 本文档只描述字段语义，不记录会漂移的版本号或资产数量
 
 **题材差异**：玄幻/仙侠的 `realms` 必填；都市/悬疑可为空数组。但 `chapters` 和 `foreshadows` 对所有网文类型都必填——**没有伏笔的长篇网文不存在**，只是埋得深浅不同。
 
-**v2.0 相对 v1.0 的破坏性变更**：移除 `events`（由 `chapters` 替代），新增 `volumes` / `realms` / `chapters` / `foreshadows` / `knowledge`。见文末迁移说明。
+**字段演进要点**：`events` 已由 `chapters` 替代；`volumes` / `realms` / `chapters` / `foreshadows` / `knowledge` 为当前顶层字段。
 
 ---
 
@@ -35,7 +35,7 @@
 
 ## 读者向派生字段（v2.0-reader，可选）
 
-`data.json` 仍是唯一事实源；下面四个字段由 `novel_atlas.reader` 在构建读者站时注入，
+`data.json` 仍是唯一事实源；下面四个字段由读者站构建脚本在生成时注入，
 **不是作者手写字段，也不进入 `validate.py` 的原始数据校验**。
 
 | 字段 | 生成者 | 说明 |
@@ -95,7 +95,7 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `schema_version` | string | ✓ | 固定 `"2.0"` |
+| `schema_version` | string | ✓ | 按当前校验脚本要求填写，勿按文档版本号猜测 |
 | `title` | string | ✓ | 书名 |
 | `author` | string | ✓ | 作者 |
 | `genre` | string | ✓ | 题材：`玄幻` `仙侠` `都市` `悬疑` `历史` `言情` `名著` … |
@@ -399,7 +399,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 **这个阈值必须动态**。固定值对短书太松、对长书太紧，告警就没人看了。
 
-**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 scripts/novel_atlas 目录，安装包里是 scripts 下 `na_` 前缀的扁平模块）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
+**Python 侧必须统一调用** `scripts/na_foreshadow_rules.py` 的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
 
 **为什么派生**：如果 `status` 是手写死的，作者每更新一章都要回头改一遍所有伏笔状态，必然漏。派生规则保证"当前章一推进，超期告警自动更新"。
 
@@ -493,7 +493,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 | 子视图 | 定位 | 数据 | 默认 |
 |---|---|---|---|
-| **示意 2D（map2d）** | 默认地图视图。人工/自动近似坐标的示意布局，用于叙事导航；有 `atlas.stamps` 时叠 21 件手绘底件 | `map_layout.nodes` + `.regions`；连线来自 `spatial_relations` | ✅ 打开「地图」即进入 |
+| **示意 2D（map2d）** | 默认地图视图。人工/自动近似坐标的示意布局，用于叙事导航；有 `atlas.stamps` 时叠 manifest 中的景物素材 | `map_layout.nodes` + `.regions`；连线来自 `spatial_relations` | ✅ 打开「地图」即进入 |
 | **证据方位**（原 M2） | 只消费带原文证据的 `direction` / `distance` / `contain`(带位置值) / `adjacent` | `spatial_relations` | 手动切换 |
 | **拓扑（topo）**（原 M1） | 次要视图。保留 `places.parent` 层级/拓扑树，不做美化 | `places.parent` | 手动切换 |
 
@@ -559,7 +559,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 ### map_layout（示意坐标）· 可选
 
-`map_layout` 位于 data.json 顶层，是示意 2D 视图的人工/自动近似布局；源头是书目录下的 `spatial.json`。2D 的视觉层由 `map_layout.atlas` 控制：21 件手绘 PNG 作为 `stamps` 景物层，9 件代码/SVG 作为路线、标记、题签、印章、罗盘。
+`map_layout` 位于 data.json 顶层，是示意 2D 视图的人工/自动近似布局；源头是书目录下的 `spatial.json`。2D 的视觉层由 `map_layout.atlas` 控制：清单中的景物素材作为 `stamps` 景物层，9 件代码/SVG 作为路线、标记、题签、印章、罗盘。
 
 ```json
 "map_layout": {
@@ -711,7 +711,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 | 字段 | 规则 |
 |---|---|
-| `asset` | 必填，必须是 21 件网页资产之一（见下） |
+| `asset` | 必填，必须是 manifest 中 `web: true` 的资产之一 |
 | `attach` | 可选，必须是已有 `places` id；吸附到节点坐标，节点被层筛选隐藏时整个 stamp 一并隐藏 |
 | `x` / `y` | 无 `attach` 时必填，0–100 绝对坐标 |
 | `w` | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 8 / 植被 6） |
@@ -722,30 +722,19 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `markerOffset` | 可选，建筑 stamp 会让节点点击标记向下让位的百分比 |
 | `order` / `offsetY` / `layer` | 可选绘制顺序、Y 偏移、层归属 |
 
-**自动兜底**：`stamps` 里没有显式条目的节点，会按标记类型自动配一张通用 kit——城/州/国/京 → `arch_city_wall_01`；村/寨/堡/集/街/镇/乡 → `arch_village_01`；宗门/殿 → `arch_sect_gate_01`；秘境 → `arch_cave_01`；渡/港/埠/码头/船 → `arch_dock_01`。山脉、谷、原、岛、海、沙漠等地理实体不配建筑，仍用矢量标记。自动素材按 `rank` 缩放（rank1 ×1.1、rank3 ×0.85），显式条目优先，`nodes[].stamp: false` 可对单点关闭。配了建筑素材的节点不画常驻圆点，鼠标悬停时才在素材正中显示。
-
-**21 件网页资产**：
-
-| 类型 | id |
-|---|---|
-| 地形 7 | `terrain_far_01` `terrain_far_02` `terrain_peak_01` `terrain_peak_02` `terrain_ridge_01` `terrain_ridge_02` `terrain_slope_01` |
-| 水 4 | `water_cloud_01` `water_cloud_02` `water_bank_01` `water_bank_02` |
-| 建筑 6 | `arch_sect_gate_01` `arch_city_wall_01` `arch_pass_01` `arch_cave_01` `arch_village_01` `arch_dock_01` |
-| 植被 4 | `veg_pine_01` `veg_bamboo_01` `veg_reeds_01` `veg_dead_tree_01` |
-
-另有两件 support asset：`ui_paper_ornate`（纸底，始终全幅绘制）、`water_sea_01`（可选海纹）。
+**自动兜底**：`stamps` 里没有显式条目的节点，会按标记类型自动配一张通用 kit；具体可用 id 见 `atlas-kit/manifest.json` 中 `web: true` 的条目。山脉、谷、原、岛、海、沙漠等地理实体不配建筑，仍用矢量标记。
 
 #### 位图资源与内联约定（asset）
 
-示意 2D 的网页素材在 atlas-kit/resource 目录下（安装包里平铺为 `atlas-kit/resource_*.webp`），直接消费 webp，不再经过构建转换：
+示意 2D 的网页素材平铺在 atlas-kit 目录下（`resource_*.webp`），直接消费 webp，不再经过构建转换：
 
-- `terrain/` `water/` `architecture/` `vegetation/` `support/` `l1/` `l2/` `l3/` `l4/` 共 36 件 webp；
+- 素材集合以 `atlas-kit/manifest.json` 的 `web` 标记为准；
 - 仓库里的 60-map-surface 模块（安装包中已合并进 `template/viewer.js`）按类别引用这些 webp；缺图时构建失败；
-- `atlas-kit/manifest.json` 记录同一批资产的 id / pivot / size / file，Python 渲染器共用（安装包也带一份元数据副本）。
+- `atlas-kit/manifest.json` 是素材路径与 id 的唯一来源：`web: true` 的条目随包分发；构建时解析成 `_assets` 注入页面，代码不写死路径或 asset id。
 
-**内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件（安装包里素材平铺为 `atlas-kit/resource_terrain_terrain_peak_02.webp`，构建器会自动回退到平铺名），转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
+**内联机制**：渲染代码不写素材路径与 id；构建时读取 `atlas-kit/manifest.json` 的 `web` 条目，把对应素材解析成 `data:` URI（inline）或相对路径（link），注入页面数据 `_assets`。构建日志打印实际张数与体积。
 
-**体积预算**：运行时 36 张 webp 约 2.2 MB（L1 底形按 1000px 存储）；base64 后约 2.9 MB。实测单文件：虚构样例约 **3.2 MB**。
+**体积预算**：运行时 28 张 webp 约 2.2 MB（L1 底形按 1000px 存储）；base64 后约 2.9 MB。实测单文件：虚构样例约 **3.2 MB**。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 
@@ -761,7 +750,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 规则标签「地图」。规则类别如下（error/warning 具体条数以 `validate.py` 实际实现为准）：
 
-- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[100,100]`；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或坐标越出 0–100；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–100；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`islets` 必须是 `{x,y,r}` 对象且坐标/半径越界、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出 0–100；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 21 件、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
+- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[100,100]`；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或坐标越出 0–100；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–100；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`islets` 必须是 `{x,y,r}` 对象且坐标/半径越界、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出 0–100；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
 - **warning 类别**：`label_at` 坐标越界或格式异常；`rank` / `label` 取值非法；`islets` 少于 4 个时海面可能偏空（以实现为准）。`terrain` 缺失不触发回退告警。
 
 ### validate 空间规则
@@ -869,14 +858,14 @@ v1.0 的古典小说样例已移除，不再维护，不参与校验。
 | 版本 | 变更 |
 |---|---|
 | 1.0 | 初版。6 个顶层字段，8 类关系，古典小说样本（已归档） |
-| 2.0 | 面向中文网文。新增境界/伏笔/逐章/分卷/认知隔离；移除 events |
-| 2.1 | 境界体系改为**全局定义**（`realms.json` + `scripts/realms.py`）。禁止逐批建立 `realms`，`power_history` 须逐条对回原文 |
-| 2.2 | 伏笔新增 `last_mention_ch` / `keywords`。超期判定从「埋了多久」改为「多久没提」，四处实现统一口径 |
-| 2.3 | 新增可选 `spatial_relations`（每条带 `evidence` 章号 + 原文片段）与「地图」视图（M1 拓扑 / M2 证据化示意）；`places` 语义不变、无坐标字段；M2 约束不足自动回退 M1 |
-| 2.4 | 地图视图调整为三子视图：示意 2D（默认，可选 `map_layout` 人工近似坐标）/ 证据方位（原 M2）/ 拓扑（原 M1，次要）；示意坐标与原文方位证据分开标注，缺失 `map_layout` 时 2D 回退拓扑 |
-| 2.5 | `map_layout` 新增可选 `terrain`（装饰地形：脊线/河流/湖泊/岛链）与 `routes`（弯曲航路）；地形与海岸轮廓标注为装饰性示意、非原文地理事实，印章 `示意地图 · 非精确比例` |
-| 2.6 | 2D 改为位图底图（仓库 template/assets/map/web 目录，`__ASSET__` 占位符构建内联）；`terrain` 字段保留但当前视图不渲染；默认层改「全部」；字号/节点半径/LOD 按 1920 底图尺度更新 |
-| 2.7 | 2D 改为空地图背景（`backgrounds/web/blank-map-light.webp` / `blank-map-dark.webp`）+ 图标组织（徽章/头像/标记）；撤掉地形底图、浮空岛、祥云、山林等资产（保留备用、当前不消费）；两簇构图、仅一条远海航路；印章改 `空图示意 · 非精确比例`；体积预算按当前消费资产重算（原始约 0.95MB / base64 后约 1.27MB） |
-| 2.8 | 读者向：新增 `_reader` / `anomalies` / `_mapLevels` / `_anomalyMeta` 派生字段；支持 `cutoff_ch` 投影、疑点索引、M0–M4 分级、`time_slices` 时态切片 |
-| 2.9 | 地图编排器内置拖拽节点、节点分层、挂/移除 21 件底件并导出 map-layout；示意 2D 显示 M 等级、层筛选、时间切片下拉与 PNG/SVG |
-| 2.10 | `realms[]` 新增 `kind: technique_tier` 与 `parallel`；`foreshadows[].evergreen` 常驻设定不进超期统计；`meta.chars_full` 区分全书字数；投影新增按章安全简介字段 |
+| 初版 | 面向中文网文。新增境界/伏笔/逐章/分卷/认知隔离；移除 events |
+| 网文化 | 境界体系改为**全局定义**（`realms.json` + `scripts/realms.py`）。禁止逐批建立 `realms`，`power_history` 须逐条对回原文 |
+| 境界全局化 | 伏笔新增 `last_mention_ch` / `keywords`。超期判定从「埋了多久」改为「多久没提」，四处实现统一口径 |
+| 伏笔沉默 | 新增可选 `spatial_relations`（每条带 `evidence` 章号 + 原文片段）与「地图」视图（M1 拓扑 / M2 证据化示意）；`places` 语义不变、无坐标字段；M2 约束不足自动回退 M1 |
+| 空间证据 | 地图视图调整为三子视图：示意 2D（默认，可选 `map_layout` 人工近似坐标）/ 证据方位（原 M2）/ 拓扑（原 M1，次要）；示意坐标与原文方位证据分开标注，缺失 `map_layout` 时 2D 回退拓扑 |
+| 三子视图 | `map_layout` 新增可选 `terrain`（装饰地形：脊线/河流/湖泊/岛链）与 `routes`（弯曲航路）；地形与海岸轮廓标注为装饰性示意、非原文地理事实，印章 `示意地图 · 非精确比例` |
+| 装饰地形 | 2D 改为位图底图（仓库 template/assets/map/web 目录，`__ASSET__` 占位符构建内联）；`terrain` 字段保留但当前视图不渲染；默认层改「全部」；字号/节点半径/LOD 按 1920 底图尺度更新 |
+| 位图底图 | 2D 改为空地图背景（`backgrounds/web/blank-map-light.webp` / `blank-map-dark.webp`）+ 图标组织（徽章/头像/标记）；撤掉地形底图、浮空岛、祥云、山林等资产（保留备用、当前不消费）；两簇构图、仅一条远海航路；印章改 `空图示意 · 非精确比例`；体积预算按当前消费资产重算（原始约 0.95MB / base64 后约 1.27MB） |
+| 空图方案（已废） | 读者向：新增 `_reader` / `anomalies` / `_mapLevels` / `_anomalyMeta` 派生字段；支持 `cutoff_ch` 投影、疑点索引、M0–M4 分级、`time_slices` 时态切片 |
+| 读者向 | 地图编排器内置拖拽节点、节点分层、挂/移除清单资产并导出 map-layout；示意 2D 显示 M 等级、层筛选、时间切片下拉与 PNG/SVG |
+| 编排器 | `realms[]` 新增 `kind: technique_tier` 与 `parallel`；`foreshadows[].evergreen` 常驻设定不进超期统计；`meta.chars_full` 区分全书字数；投影新增按章安全简介字段 |

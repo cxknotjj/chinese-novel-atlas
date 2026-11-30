@@ -1,10 +1,9 @@
 # 小说地图渲染
 
 > 本文件是 `novel-atlas` 的「小说地图渲染」流程，按需读取；公共契约见 `SKILL.md`。
-> **地图编排需要一份项目仓库**：`atlas_map.py` 要在完整仓库里运行（仓库含 atlas-kit/resource 目录、
-> `scripts/build.py`、`template/viewer.js` 与按职责拆开的 viewer 模块）。skill 安装包只内置
-> 平铺素材 `atlas-kit/resource_*.webp` 和一份 `atlas-kit/manifest.json` 元数据，
-> 只保证 `build.py` 能直接渲染，不参与编排。
+> **地图编排与 skill 目录同构**：`atlas_map.py` 需要的 `atlas-kit/manifest.json`、
+> 平铺素材 `atlas-kit/resource_*.webp` 与 `scripts/build.py`，skill 包里都已内置。
+> 不再需要另 clone 仓库；素材路径与数量以 `atlas-kit/manifest.json` 为准。
 
 地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库里按职责拆成 50-map-model / 60-map-surface / 65-map-overlays / 68-map-scene 等模块，安装包内已合并）。
 
@@ -16,26 +15,26 @@
 完整仓库的 atlas-kit 目录（含 resource 子目录与 manifest.json）
 scripts/build.py
 template/viewer.js
-仓库里的 template/viewer 模块目录
+仓库 template 下的平铺 viewer 模块（安装包内已合并）
 ```
 
 默认从当前目录向上找；也可以显式传：
 
-```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" info
 ```
 
-`SKILL_DIR` 是本 skill 所在目录。项目根不是本 skill 目录；不要在里面找 `atlas-kit`。
+`SKILL_DIR` 是本 skill 所在目录；skill 目录本身就是可用的项目根。
 
 ## 地图的三层结构
 
 | 层 | 内容 | 谁负责 |
 |---|---|---|
 | 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `data.json` |
-| 共用底件 | 21 件手绘底件 webp（地形 7 / 水 4 / 建筑 6 / 植被 4）+ 纸底 / 海纹 | 仓库 atlas-kit/resource 目录（安装包内平铺） |
+| 共用底件 | manifest 中 `web: true` 的素材 | atlas-kit 下的平铺素材（清单见 manifest.json） |
 | 变量渲染 | 路线、标记、题签、印章、罗盘、海面、标签避让、缩放 LOD | `template/viewer.js` 的 atlas 段 |
 
-21 件 PNG 只作为 `stamps` 摆放，不是整张底图。9 件变量组件全部由 Canvas 画：航线/道路 2 类、题签/印章/罗盘 3 类、地点标记 4 类。**不要把地名、题签、印章、路线文字烘焙进图片。**
+清单中的景物素材只作为 `stamps` 摆放，不是整张底图。9 件变量组件全部由 Canvas 画：航线/道路 2 类、题签/印章/罗盘 3 类、地点标记 4 类。**不要把地名、题签、印章、路线文字烘焙进图片。**
 
 ## 工作流
 
@@ -74,14 +73,14 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
 4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离。
 5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。`resource/l1/*.webp` 会按 `regions[].shape` 自动铺底（也可用 `regions[].base` 指定）；`resource/l3|l4/*.webp` 通过 `atlas.stamps[].asset` 引用。
 
-详细字段、21 个资产 id、`stamps` 规则见 [references/web-contract.md](references/web-contract.md)。
+详细字段与 `stamps` 规则见 [web-contract.md](web-contract.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
 ### 2.5 地图成熟度 M0–M4
 
 地图等级表示**证据能力**，不是视觉好坏。先跑：
 
-```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" levels --data output/青云签到三十年/data.json
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" levels --data <书目录>/data.json
 ```
 
 | 等级 | 条件 | 渲染行为 |
@@ -97,18 +96,12 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" levels --
 - 没有数据就不升级：不要为了“看起来高级”硬造 z 轴、时间切片或方向证据。
 - M2 的约束数按根层统计；同一对地点的重复描述去重后计数。
 - 每个层要在选择器里显示 `· M2` 之类等级；全局等级写在页脚/免责条。
-- `time_slices` 字段契约见 `references/schema.md` 的「time_slices（时态地图）」。
+- `time_slices` 字段契约见 `schema.md` 的「time_slices（时态地图）」。
 - 示意坐标永远不写回 `places`，不显示比例尺/经纬网；罗盘只作装饰，不能解读为真实方位。
 
 ### 3. 摆放景物
 
-只从 21 个 id 里选：
-
-
-- 山体：`terrain_peak_01/02`、`terrain_ridge_01/02`、`terrain_far_01/02`、`terrain_slope_01`
-- 水：`water_cloud_01/02`、`water_bank_01/02`
-- 建筑：`arch_sect_gate_01`、`arch_city_wall_01`、`arch_pass_01`、`arch_cave_01`、`arch_village_01`、`arch_dock_01`
-- 植被：`veg_pine_01`、`veg_bamboo_01`、`veg_reeds_01`、`veg_dead_tree_01`
+只从 `atlas-kit/manifest.json` 中 `web: true` 的资产里选，景物素材作为 `stamps`，支撑素材由渲染器自动取用。
 
 摆放规则：
 
@@ -120,12 +113,12 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" levels --
 - 陆地区域只保留极淡暖色水洗，不画明显多边形边界；海/虚空才是主体。
 - 题签 `seal.x/y` 省略时自动落在题签正下方；不要手写一个会压住末字的坐标。
 
-视觉与验收规则见 [references/style-and-qa.md](references/style-and-qa.md)。
+视觉与验收规则见 [style-and-qa.md](style-and-qa.md)。
 
 ### 4. 审计
 
-```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" audit --data "output\fictional\data.json"
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" audit --data "<书目录>/data.json"
 ```
 
 审计会检查：
@@ -133,14 +126,14 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" audit --d
 - `mode/canvas/note`
 - 区域、节点、地形、路线引用
 - `atlas.markers` 类型
-- `atlas.stamps.asset` 是否属于 21 件
+- `atlas.stamps.asset` 是否属于 manifest 的 web 资产
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
 
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
-```powershell
-python scripts\validate.py output\fictional\data.json
+```bash
+python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
 ```
 
 ### 4.5 网页编排器 / 发布
@@ -148,7 +141,7 @@ python scripts\validate.py output\fictional\data.json
 `template/viewer.html` 的地图页内置轻量编排器：
 
 1. 切到「示意 2D」，点工具栏「编排」进入编辑；点节点选中，拖拽改 `x/y`。
-2. 选中节点后，下方检查器可改 `layer`、从 21 件底件里选一件 `attach` 到该节点，或移除该节点的底件。
+2. 选中节点后，下方检查器可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
 3. 「导出」下载 `<书名>-map-layout.json`，包含节点、区域、路线、地形、atlas、time_slices。这是示意坐标，不是证据坐标；合并回 `data.json` 前先跑 `atlas_map.py audit`。
 4. 「PNG / SVG」导出当前视图；SVG 当前是位图封装，不是矢量重绘。
 5. M3 用层筛选下钻；M4 数据出现 `时间切片` 下拉（全部 / 第 N 章），选中后按切片过滤。读者版地图受 `cutoff_ch` 约束，未来层/节点/路线/切片不画。
@@ -158,21 +151,21 @@ python scripts\validate.py output\fictional\data.json
 ### 5. 构建页面
 
 
-```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" build `
-  --project-root "<项目根>" `
-  --data "output\fictional\data.json" `
-  --out "demo" `
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" build \
+  \
+  --data "<书目录>/data.json" \
+  --out "demo" \
   --name "index.html"
 ```
 
-`build` 会自动：审计 → 需要时把 21 件 PNG 转成网页 webp → 调 `scripts/build.py` 内联页面。正式书页把 `--out` 换成书目录、`--name` 换成 `atlas.html`：
+`build` 会自动：审计 → 调 `scripts/build.py` 内联页面。正式书页把 `--out` 换成书目录、`--name` 换成 `atlas.html`：
 
-```powershell
-python "<SKILL_DIR>\scripts\atlas_map.py" build `
-  --project-root "<项目根>" `
-  --data "output\凡人修仙传\data.json" `
-  --out "output\凡人修仙传" `
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" build \
+  \
+  --data "<书目录>/data.json" \
+  --out "<书目录>" \
   --name "atlas.html"
 ```
 
@@ -200,7 +193,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" build `
 ## 不要做
 
 - 不要用图片生成模型产出一张“看起来像地图”的 PNG 当交付；文字、路线、标记会不可维护。
-- 不要把某一本小说的专名写进渲染代码或底件；多本书共用同一套 21 件 + 9 类变量。
+- 不要把某一本小说的专名写进渲染代码或底件；多本书共用同一套清单资产 + 9 类代码变量。
 - 不要编造原文没有的地点或海岸线；`spatial_relations` 不编造方向/距离。示意 2D 可以随机摆放无方位证据的节点，但不能把随机坐标当证据，也不能压住建筑/题签。
 - 不要把 `spatial_relations` 的方向/距离直接换算成像素；示意图不承担测量。
 - 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `data.json` 和 `titleByLayer`。
@@ -215,6 +208,6 @@ python "<SKILL_DIR>\scripts\atlas_map.py" build `
 
 ## 资源
 
-- 契约与字段：[references/web-contract.md](references/web-contract.md)
-- 视觉、构图、验收：[references/style-and-qa.md](references/style-and-qa.md)
-- 命令行：[scripts/atlas_map.py](scripts/atlas_map.py)
+- 契约与字段：[web-contract.md](web-contract.md)
+- 视觉、构图、验收：[style-and-qa.md](style-and-qa.md)
+- 命令行：[../scripts/atlas_map.py](../scripts/atlas_map.py)

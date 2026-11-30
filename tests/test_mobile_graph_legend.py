@@ -14,8 +14,8 @@ class MobileGraphLegendTest(unittest.TestCase):
     def assert_mobile_legend(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
         css = (base / "viewer.css").read_text(encoding="utf-8")
-        # 仓库里是拆分模块；skill 是两级目录，13 个模块已合并进 viewer.js
-        module = base / "viewer" / "90-search-boot.js"
+        # 仓库里模块平铺在 template/；skill 只放合并后的 viewer.js
+        module = base / "90-search-boot.js"
         js = module.read_text(encoding="utf-8") if module.exists() \
             else (base / "viewer.js").read_text(encoding="utf-8")
 

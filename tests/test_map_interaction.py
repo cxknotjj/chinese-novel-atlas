@@ -8,13 +8,18 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VIEWER = ROOT / "template" / "viewer"
+VIEWER = ROOT / "template"
+
+
+def read_viewer():
+    return "\n\n".join(p.read_text(encoding="utf-8")
+                        for p in sorted(VIEWER.glob("*.js")))
 
 
 class MapInteractionContractTest(unittest.TestCase):
     def test_pointer_drag_and_live_zoom_label(self):
-        ui = (VIEWER / "70-map-ui.js").read_text(encoding="utf-8")
-        model = (VIEWER / "50-map-model.js").read_text(encoding="utf-8")
+        ui = read_viewer()
+        model = read_viewer()
         css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
 
         for handler in ("onpointerdown", "onpointermove", "onpointerup", "onpointercancel"):

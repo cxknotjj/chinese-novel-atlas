@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.merge.entities import merge_entities, normalize_groups  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402

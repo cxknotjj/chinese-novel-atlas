@@ -36,18 +36,15 @@ def find_project_root(explicit: str | None) -> Path:
     for cand in candidates:
         cand = cand.expanduser().resolve()
         for p in [cand, *cand.parents]:
-            # atlas-kit/resource 是关键区分：skill 里也带了 manifest.json 与 scripts/build.py，
-            # 但没有 21 件手绘素材，渲染会失败，所以不能把 skill 目录当项目根。
+            # 唯一结构：atlas-kit 下平铺的 resource_*.webp。
             if ((p / "atlas-kit" / "manifest.json").is_file()
-                    and (p / "atlas-kit" / "resource").is_dir()
+                    and any((p / "atlas-kit").glob("resource_*.webp"))
                     and (p / "scripts" / "build.py").is_file()):
                 return p
     raise SystemExit(
         "找不到 Novel Atlas 项目根：需要同时包含 atlas-kit/manifest.json、"
-        "atlas-kit/resource/ 与 scripts/build.py。\n"
-        "地图渲染依赖 3MB 的 atlas-kit/resource/ 素材，无法随 skill 分发，请 clone 仓库后指定：\n"
-        "  git clone https://github.com/cxknotjj/chinese-novel-atlas.git\n"
-        "  或设置 NOVEL_ATLAS_ROOT=<仓库根>"
+        "atlas-kit/resource_*.webp 与 scripts/build.py。\n"
+        "也可设置 NOVEL_ATLAS_ROOT=<项目根>。"
     )
 
 
@@ -62,10 +59,10 @@ def load_json(path: Path) -> dict:
 
 def atlas_asset_ids(root: Path) -> tuple[set[str], set[str]]:
     kit = load_json(root / "atlas-kit" / "manifest.json")
-    png_ids = {
-        a["id"] for a in kit.get("assets", []) if a.get("media") == "png"
-    }
-    support_ids = {a["id"] for a in kit.get("support_assets", [])}
+    web = [a for a in (kit.get("assets", []) + kit.get("support_assets", []))
+           if a.get("web")]
+    png_ids = {a["id"] for a in web}
+    support_ids = {a["id"] for a in web if a.get("type") == "support" or a.get("role")}
     return png_ids, support_ids
 
 
@@ -243,7 +240,7 @@ def audit_data(data: dict, root: Path) -> dict:
                     continue
                 asset = s.get("asset")
                 if asset not in png_ids:
-                    errors.append(f"{where}.asset 不在 21 件网页资产：{asset}")
+                    errors.append(f"{where}.asset 不在 manifest 的 web 资产：{asset}")
                 else:
                     used_assets.add(asset)
                 attach = s.get("attach")

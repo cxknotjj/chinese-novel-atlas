@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.export.common import load, status_of  # noqa: E402
 from novel_atlas.export.html import build_html  # noqa: E402

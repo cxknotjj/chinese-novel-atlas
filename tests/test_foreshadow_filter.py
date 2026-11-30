@@ -4,12 +4,17 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VIEWER = ROOT / "template" / "viewer"
+VIEWER = ROOT / "template"
+
+
+def read_viewer():
+    return "\n\n".join(p.read_text(encoding="utf-8")
+                        for p in sorted(VIEWER.glob("*.js")))
 
 
 class ForeshadowFilterTest(unittest.TestCase):
     def test_status_cards_filter_the_ledger(self):
-        analysis = (VIEWER / "80-analysis.js").read_text(encoding="utf-8")
+        analysis = read_viewer()
         css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
 
         for status in ("all", "overdue", "planted", "paid", "dropped"):

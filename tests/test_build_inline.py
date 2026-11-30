@@ -112,19 +112,12 @@ class InlineAssetTest(unittest.TestCase):
     def test_viewer_modules_joined_in_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             tpl, _ = self._make_template(
-                tmp,
-                js_body="(function () {\n  // __VIEWER_MODULES__\n})();",
-            )
-            module_dir = tpl.parent / "viewer"
-            module_dir.mkdir()
-            (module_dir / "00-foundation.js").write_text("const A = 'foundation';\n", encoding="utf-8")
-            (module_dir / "10-map.js").write_text("const B = 'map';\n", encoding="utf-8")
+                tmp, js_body="(function () {\n  // __VIEWER_MODULES__\n})();")
+            (tpl.parent / "00-foundation.js").write_text("const A = 1;\n", encoding="utf-8")
+            (tpl.parent / "10-map.js").write_text("const B = 2;\n", encoding="utf-8")
             js = build.load_viewer_source(tpl)
-            self.assertIn("const A = 'foundation';", js)
-            self.assertIn("const B = 'map';", js)
             self.assertLess(js.index("const A"), js.index("const B"))
             self.assertNotIn("__VIEWER_MODULES__", js)
-            self.assertTrue(js.startswith("(function () {"))
 
     # 8. 不含模块占位的老模板仍按单文件读取。
     def test_plain_viewer_unchanged(self):

@@ -21,7 +21,6 @@
 {
   "id": "r_yueguo",
   "name": "越国",
-  "label": "越国",
   "shape": "land",
   "layer": "p_yueguo",
   "label_at": [18, 68],
@@ -32,7 +31,7 @@
 - `shape`：`land` / `sea` / `void`。`sea` 与 `void` 是明显主体；`land` 只做极淡水洗，不画粗边。
 - `layer`：点击层切换后，这个区域只在对应层显示；可为 `null`（全层显示）。
 - `polygon`：≥3 个 `[x,y]`，0–100。
-- `label_at`：可选的手动锚点；只有它明确落在区域底边以下时才采用。默认区域名自动放在底边中点内侧，碰撞时退到底边外侧。
+- `label_at`：可选的固定锚点，不随视口挪位；未给出时区域名自动放在底边中点内侧，碰撞时退到底边外侧。
 - 区域 `layer` 指向的入口节点只用于层归属，不再单独画点；区域面本身就是一级地区。
 
 ## nodes
@@ -77,7 +76,7 @@
 | `disclaimer` | object | `{text,x,y}`；建议“示意舆图 · 方位与比例非精确” |
 | `markers` | object | `{place_id: "city" / "sect" / "secret" / "danger" / "place" / "none"}` |
 | `titleByLayer` | object | `{layer_id: {text,sealCh,...}}`；切层时替换题签 |
-| `stamps` | array | 21 件 PNG 的摆放 |
+| `stamps` | array | manifest 中 web 资产的摆放 |
 | `seaTexture` | bool | 默认 `false`，代码画海面；`true` 叠 `water_sea_01` 纹理 |
 | `terrainStamps` | bool | 默认山脊用 `terrain_ridge_01/02` PNG；`false` 回退代码墨线 |
 | `palette` | object | 可覆盖颜色 token |
@@ -92,7 +91,7 @@
 
 | 字段 | 规则 |
 |---|---|
-| `asset` | 必须是 21 件 PNG 之一 |
+| `asset` | 必须是 manifest 中 `web: true` 的资产 id |
 | `attach` | 可选；有则跟随节点；节点必须存在且有 `nodes` 项 |
 | `x` / `y` | 无 `attach` 时必填，0–100 |
 | `w` | 画布宽度百分比，默认按类型 6–14 |
@@ -117,7 +116,7 @@
 
 植被 4：`veg_pine_01`、`veg_bamboo_01`、`veg_reeds_01`、`veg_dead_tree_01`
 
-支持资产：`ui_paper_ornate`（纸底）、`water_sea_01`（可选海纹）。构建实际内联 23 张：21 + 纸底 + 海纹。
+支持资产：`ui_paper_ornate`（纸底）、`water_sea_01`（可选海纹）。构建实际内联 28 张：21 + 纸底 + 海纹。
 
 ## 颜色 token
 

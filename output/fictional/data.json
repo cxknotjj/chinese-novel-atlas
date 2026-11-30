@@ -1957,7 +1957,7 @@
           "markerOffset": 1.6
         },
         {
-          "asset": "arch_dock_01",
+          "asset": "arch_pass_01",
           "x": 61.5,
           "y": 56,
           "w": 6,
@@ -1965,7 +1965,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 24,
           "y": 28,
           "w": 5,
@@ -1973,7 +1973,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_bamboo_01",
+          "asset": "veg_dead_tree_01",
           "x": 34,
           "y": 42,
           "w": 4.5,
@@ -1989,7 +1989,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_reeds_01",
+          "asset": "veg_dead_tree_01",
           "x": 60,
           "y": 55,
           "w": 4,
@@ -2005,7 +2005,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "terrain_far_01",
+          "asset": "terrain_far_02",
           "x": 37,
           "y": 32,
           "w": 20,
@@ -2013,7 +2013,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 17,
           "y": 49,
           "w": 4,
@@ -2021,7 +2021,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 23,
           "y": 56,
           "w": 3.6,
@@ -2029,7 +2029,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_bamboo_01",
+          "asset": "veg_dead_tree_01",
           "x": 38,
           "y": 52,
           "w": 4,
@@ -2037,7 +2037,7 @@
           "layer": "p_dongyu"
         },
         {
-          "asset": "water_cloud_02",
+          "asset": "water_cloud_01",
           "x": 47,
           "y": 28,
           "w": 8,

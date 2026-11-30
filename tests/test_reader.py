@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
 from novel_atlas.reader.cutoff import filter_data, reader_meta  # noqa: E402

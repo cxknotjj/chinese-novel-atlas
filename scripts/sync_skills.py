@@ -38,65 +38,30 @@ EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 # 留在副本里会误导 agent 去「重新同步」一个不存在的仓库。
 NEVER_VENDOR = {"sync_skills.py", "pack_skill.py"}
 
-# 每个 skill 自带什么。
-#
-# scripts: "all" = scripts/ 顶层入口；novel_atlas 包会平铺成 scripts/na_*.py
-# template: True = viewer.html/css + 合并后的 viewer.js + 平铺的地图素材
-# references: 额外的按需资源
-#
-# 为什么是两级：上传平台只接受「根目录 / 二级目录 / 文件」。
-# 所以包压成 zip、viewer 模块合并成单文件、resource/a/b.webp 平铺成 resource_a_b.webp，
-# 三件事都在 generated() 里生成，不靠发布时再做一次转换。
+# 仓库与 skill 是同一套扁平结构，打包只是复制；流程文档只在 skill 内维护。
 VENDOR = {
     "novel-atlas": {
         "scripts": "all",
         "template": True,
-        "references": ["schema.md", "place-taxonomy.md"],
+        "references": [],
     },
 }
 
-# 地图页面真正消费的 36 张运行时 webp（terrain 7 / water 5 / architecture 6 /
-# vegetation 4 / support 1 / L1 4 / L3 5 / L4 3 / L2 1）。
-# 源在 atlas-kit/resource/，skill 里平铺成 atlas-kit/resource_<段>_<文件>.webp；
-# build.py 先找嵌套路径，找不到再按平铺名回退。
-VIEWER_ASSETS = [
-    "terrain/terrain_far_01.webp",
-    "terrain/terrain_far_02.webp",
-    "terrain/terrain_peak_01.webp",
-    "terrain/terrain_peak_02.webp",
-    "terrain/terrain_ridge_01.webp",
-    "terrain/terrain_ridge_02.webp",
-    "terrain/terrain_slope_01.webp",
-    "water/water_cloud_01.webp",
-    "water/water_cloud_02.webp",
-    "water/water_bank_01.webp",
-    "water/water_bank_02.webp",
-    "water/water_sea_01.webp",
-    "architecture/arch_sect_gate_01.webp",
-    "architecture/arch_city_wall_01.webp",
-    "architecture/arch_pass_01.webp",
-    "architecture/arch_cave_01.webp",
-    "architecture/arch_village_01.webp",
-    "architecture/arch_dock_01.webp",
-    "vegetation/veg_pine_01.webp",
-    "vegetation/veg_bamboo_01.webp",
-    "vegetation/veg_reeds_01.webp",
-    "vegetation/veg_dead_tree_01.webp",
-    "support/ui_paper_ornate.webp",
-    "l1/continent_ink.webp",
-    "l1/continent_arid.webp",
-    "l1/ocean_field.webp",
-    "l1/realm_void.webp",
-    "l3/market.webp",
-    "l3/island_rock.webp",
-    "l3/island_reef.webp",
-    "l3/town_01.webp",
-    "l3/town_02.webp",
-    "l4/grand_hall.webp",
-    "l4/family_compound.webp",
-    "l4/plinth_01.webp",
-    "l2/wash_stain_tile.webp",
-]
+# 素材文件平铺在 atlas-kit/ 下，web 集合由 manifest.json 决定；代码不写素材路径。
+def _viewer_assets():
+    manifest = ROOT / "atlas-kit" / "manifest.json"
+    if not manifest.exists():
+        return []
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    files = []
+    for a in data.get("assets", []) + data.get("support_assets", []):
+        rel = a.get("file") or ""
+        if a.get("web") and rel.startswith("resource_") and rel.lower().endswith(".webp"):
+            files.append(rel)
+    return sorted(files)
+
+
+VIEWER_ASSETS = _viewer_assets()
 
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。
 # audit.py / atlas_map.py 是 skill 自己维护的包装脚本，源码不在 scripts/ 下；
@@ -122,52 +87,32 @@ def digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
 
 
-MODULE_TAG = "// __VIEWER_MODULES__"
-
 
 def generated(skill: str) -> dict[str, bytes]:
-    """两级目录下不能 1:1 拷贝的文件，全部在这里生成。
+    """生成 skill 包里与仓库同构的文件（当前只有 manifest 与素材引用）。
 
-    - novel_atlas 包 → scripts/na_<路径>.py，包 __init__ → na_pkg_<路径>.py
-      （_bootstrap 的 MetaPathFinder 按名字映射，包与模块必须能区分）
-    - template/viewer/*.js → 合并进 template/viewer.js
-    - scripts/prompts/batch_template.md → scripts/batch_template.md
-    - atlas-kit/resource/a/b.webp → atlas-kit/resource_a_b.webp
+    仓库与 skill 统一为：脚本扁平、viewer.js 单文件、素材平铺。
+    流程文档只存在于 skills/<name>/references/，不再从仓库根复制。
     """
     out: dict[str, bytes] = {}
-    pkg = ROOT / "scripts" / "novel_atlas"
-    if pkg.is_dir():
-        for f in sorted(pkg.rglob("*.py")):
-            if "__pycache__" in f.parts:
-                continue
-            parts = f.relative_to(pkg).with_suffix("").parts
-            if parts[-1] == "__init__":
-                stem = "root" if len(parts) == 1 else "_".join(parts[:-1])
-                name = f"na_pkg_{stem}"
-            else:
-                name = "na_" + "_".join(parts)
-            out[f"scripts/{name}.py"] = f.read_bytes()
-
     entry = (ROOT / "template" / "viewer.js").read_text(encoding="utf-8")
-    if MODULE_TAG in entry:
-        modules = sorted((ROOT / "template" / "viewer").glob("*.js"))
-        entry = entry.replace(MODULE_TAG, "\n\n".join(
+    tag = "// __VIEWER_MODULES__"
+    if tag in entry:
+        modules = sorted(p for p in (ROOT / "template").glob("*.js")
+                         if p.name != "viewer.js")
+        entry = entry.replace(tag, "\n\n".join(
             p.read_text(encoding="utf-8") for p in modules), 1)
     out["template/viewer.js"] = entry.encode("utf-8")
 
-    prompt = ROOT / "scripts" / "prompts" / "batch_template.md"
-    if prompt.exists():
-        out["scripts/batch_template.md"] = prompt.read_bytes()
-
-    # 资产清单随 skill 分发，文档与审计可直接引用；地图编排仍需要完整仓库。
     manifest = ROOT / "atlas-kit" / "manifest.json"
-    if manifest.exists():
-        out["atlas-kit/manifest.json"] = manifest.read_bytes()
-
-    for rel in VIEWER_ASSETS:
-        src = ROOT / "atlas-kit" / "resource" / rel
-        if src.exists():
-            out["atlas-kit/resource_" + rel.replace("/", "_")] = src.read_bytes()
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    out["atlas-kit/manifest.json"] = manifest.read_bytes()
+    for a in data.get("assets", []) + data.get("support_assets", []):
+        rel = a.get("file") or ""
+        if a.get("web") and rel.startswith("resource_"):
+            src = ROOT / "atlas-kit" / rel
+            if src.exists():
+                out["atlas-kit/" + rel] = src.read_bytes()
     return out
 
 
@@ -198,23 +143,19 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 
     sc = spec.get("scripts")
     if sc == "all":
-        # 两级目录：只带顶层入口；novel_atlas 包由 generated() 平铺成 na_*.py
-        for f in sorted((ROOT / "scripts").glob("*.py")):
-            if f.name in NEVER_VENDOR:
+        for f in sorted((ROOT / "scripts").iterdir()):
+            if not f.is_file() or f.name in NEVER_VENDOR:
                 continue
-            out.append((f, dst_root / "scripts" / f.name))
+            if f.suffix in (".py", ".md"):
+                out.append((f, dst_root / "scripts" / f.name))
     elif isinstance(sc, list):
         for name in sc:
             out.append((ROOT / "scripts" / name, dst_root / "scripts" / name))
 
     if spec.get("template"):
         tpl = ROOT / "template"
-        # viewer.js 要合并模块，素材要平铺，都在 generated() 里生成
         for name in ("viewer.html", "viewer.css"):
             out.append((tpl / name, dst_root / "template" / name))
-
-    for name in spec.get("references") or []:
-        out.append((ROOT / "references" / name, dst_root / "references" / name))
 
     return out
 
@@ -289,7 +230,6 @@ def sync(skill: str, prune: bool) -> tuple[int, int]:
     with open(dst_root / "_VENDORED.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(BANNER)
         f.write(f"\n- 整体指纹：`{manifest_digest()}`\n")
-        f.write(f"- 内置文件数：{len({str(d.relative_to(dst_root)) for _, d in pairs} | set(gen))}\n")
 
     pruned = 0
     if prune:

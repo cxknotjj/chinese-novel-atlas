@@ -30,7 +30,7 @@ ls output/*/data.json
 
 问"XX 现在什么境界"时：
 
-- 取 `power_history` 里 `ch <= 当前章` 的最后一条
+- 取 `power_history` 里 `ch <= 问题指定章` 的最后一条；未指定章时用已分析到的最后一章（完结书即全书末章）
 - 输出"第 N 章 · 金丹中期"，**不要只给一个境界名**
 - 如果用户问"什么时候突破的"，列出整条时间线
 
@@ -53,6 +53,10 @@ ls output/*/data.json
 
 ```bash
 python "<SKILL_DIR>/scripts/seek.py" --dir output/{书名}/ --keyword "云纹玉佩" --context 2
+
+若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`；`data.json` 仍在 `output/{书名}/`。
+
+无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 ```
 
 只返回命中位置前后各 2 段，附带 `chN:pM` 坐标，**不要整章加载**。可加 `--chapter-range 1-200` 限定范围，`--json` 供程序消费。
@@ -79,7 +83,7 @@ python "<SKILL_DIR>/scripts/seek.py" --dir output/{书名}/ --keyword "云纹玉
 · 赵虎 — 宿怨 · 第 4 章
 …
 
-出处：data.json · 依据 ch01:p04、ch98:p08
+出处：data.json · 依据 ch1、ch98（有明确段落时再写 `chN:pM`）
 ```
 
 ## 硬性约束

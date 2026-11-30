@@ -5,13 +5,18 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VIEWER = ROOT / "template" / "viewer"
+VIEWER = ROOT / "template"
+
+
+def read_viewer():
+    return "\n\n".join(p.read_text(encoding="utf-8")
+                        for p in sorted(VIEWER.glob("*.js")))
 
 
 class RealmPaletteTest(unittest.TestCase):
     def test_realm_palette_has_distinct_hues_and_stage_gradient(self):
-        foundation = (VIEWER / "00-foundation.js").read_text(encoding="utf-8")
-        analysis = (VIEWER / "80-analysis.js").read_text(encoding="utf-8")
+        foundation = read_viewer()
+        analysis = read_viewer()
 
         block = foundation.split("const REALM_COLOR = [", 1)[1].split("];", 1)[0]
         colors = set(re.findall(r"#[0-9A-Fa-f]{6}", block))

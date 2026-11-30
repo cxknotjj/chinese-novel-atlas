@@ -40,7 +40,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 The skill is **self-contained**: `novel-atlas` is ~1.8 MB with `scripts/`, `template/` and `references/` inside it. All six flows share one copy of the CLI and viewer template, so there is nothing to clone. Those copies are generated from source by `scripts/sync_skills.py`, and CI fails if a copy drifts from its source.
 
-The one exception is the `map` flow: map rendering needs the 3 MB hand-drawn `atlas-kit/resource/` assets, which are not vendored. Clone the repo if you want to build maps.
+The `map` flow is vendored too: flat assets and `atlas-kit/manifest.json` ship with the skill, so `atlas_map.py` works with the skill directory as project root.
 
 ## Quick start
 
