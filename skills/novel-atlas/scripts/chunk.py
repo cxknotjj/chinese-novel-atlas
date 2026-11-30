@@ -229,7 +229,7 @@ def scan_mode(lines, pat):
     return hits
 
 
-def score(hits, total_lines):
+def score(hits):
     """给一个模式打分。返回 (score, 诊断字典)。"""
     n = len(hits)
     if n < 3:
@@ -269,7 +269,7 @@ def detect(lines):
     best = None
     for name, pat, desc in MODES:
         hits = scan_mode(lines, pat)
-        s, d = score(hits, len(lines))
+        s, d = score(hits)
         d.update({"mode": name, "desc": desc, "score": round(s, 1)})
         diag.append(d)
         if s > 0 and (best is None or s > best[0]):

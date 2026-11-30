@@ -202,7 +202,6 @@ def rule_knowledge(data: dict) -> list[dict]:
     out = []
     for k in data.get("knowledge") or []:
         truth = _ch(k.get("truth_ch"), 0) or 0
-        reader_known = _ch(k.get("reader_known_ch"), truth) or truth
         for x in k.get("known_by") or []:
             ch = _ch(x.get("ch"), 0) or 0
             if truth and ch and ch < truth:

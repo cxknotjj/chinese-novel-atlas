@@ -26,11 +26,6 @@ def _root(place_id: str, places: dict[str, dict]) -> str:
     return cur
 
 
-def _directions(layout: dict | None) -> dict[str, int]:
-    """按根层统计方向/距离约束数。"""
-    return {k: v for k, v in (layout or {}).items()}
-
-
 def compute_map_levels(data: dict) -> dict:
     places = {p.get("id"): p for p in data.get("places") or [] if p.get("id")}
     layout = data.get("map_layout") if isinstance(data.get("map_layout"), dict) else None

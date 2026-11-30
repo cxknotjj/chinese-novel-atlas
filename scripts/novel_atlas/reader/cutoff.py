@@ -8,7 +8,6 @@ power / knowledge / map 层全部裁掉，避免 UI 层漏剧透。
 from __future__ import annotations
 
 import copy
-import json
 import re
 from typing import Any
 
@@ -265,7 +264,3 @@ def filter_data(data: dict, cutoff: int | None = None) -> dict:
 
     out["_reader"] = meta
     return out
-
-
-def dump_filtered(data: dict, cutoff: int) -> str:
-    return json.dumps(filter_data(data, cutoff), ensure_ascii=False, separators=(",", ":"))

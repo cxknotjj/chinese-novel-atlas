@@ -2631,7 +2631,6 @@
   });
 
   /* ================= 总览 ================= */
-  function statNumber(n) { return Number(n || 0).toLocaleString('zh-CN'); }
 
   /* ---------- 证据覆盖率 ----------
      读者可见指标：多少条目真的带坐标，而不是只听「有证据」。
@@ -4374,10 +4373,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 /* Novel Atlas viewer · 地图纸面、地形与 stamp
    职责：纸底 / 海陆水洗 / 地形 / 山脊 / 建筑与植被 stamp */
   /* ---------- 示意 2D 绘制 ---------- */
-  function worldToScreenPt(pt) {
-    const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
-    return { x: pt[0] * kx + mapView.x, y: pt[1] * ky + mapView.y };
-  }
   // 位图资产：构建时资源占位被替换为 data URI；运行时缓存 Image。
   const mapAssetCache = {};
   function mapAsset(full) {
@@ -4418,18 +4413,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function drawPolyline(ctx, pts) {
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  }
-  function drawArrowhead(ctx, tip, from) {
-    const ang = Math.atan2(tip.y - from.y, tip.x - from.x);
-    const s = 7, a1 = ang + Math.PI * 0.85, a2 = ang - Math.PI * 0.85;
-    ctx.beginPath();
-    ctx.moveTo(tip.x, tip.y);
-    ctx.lineTo(tip.x + Math.cos(a1) * s, tip.y + Math.sin(a1) * s);
-    ctx.moveTo(tip.x, tip.y);
-    ctx.lineTo(tip.x + Math.cos(a2) * s, tip.y + Math.sin(a2) * s);
-    ctx.strokeStyle = 'rgba(240,235,220,0.85)';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
   }
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
   // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。

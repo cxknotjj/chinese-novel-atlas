@@ -54,10 +54,6 @@ def esc(x):
     return html.escape(str(x or ""))
 
 
-def status_class(st):
-    return st
-
-
 def build_html(d):
     m = d["meta"]
     deg = degree_map(d)

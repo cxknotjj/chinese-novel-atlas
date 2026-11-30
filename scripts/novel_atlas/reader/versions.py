@@ -63,7 +63,6 @@ def create_snapshot(data: dict, out_dir: str | Path, label: str = "") -> dict:
     root = Path(out_dir)
     versions = root / "versions"
     versions.mkdir(parents=True, exist_ok=True)
-    existing = sorted(versions.glob("v*.json"))
     n = 1
     while (versions / f"v{n}.json").exists():
         n += 1
