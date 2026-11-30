@@ -38,7 +38,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 93525,
+      "bytes": 15442,
       "media": "png"
     },
     {
@@ -63,7 +63,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 76386,
+      "bytes": 12728,
       "media": "png"
     },
     {
@@ -87,7 +87,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 246344,
+      "bytes": 32388,
       "media": "png"
     },
     {
@@ -111,7 +111,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 264164,
+      "bytes": 32246,
       "media": "png"
     },
     {
@@ -135,7 +135,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 101783,
+      "bytes": 20130,
       "media": "png"
     },
     {
@@ -160,7 +160,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 209125,
+      "bytes": 27918,
       "media": "png"
     },
     {
@@ -184,7 +184,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 108478,
+      "bytes": 16546,
       "media": "png"
     },
     {
@@ -208,7 +208,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 131767,
+      "bytes": 20688,
       "media": "png"
     },
     {
@@ -232,7 +232,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 147727,
+      "bytes": 24708,
       "media": "png"
     },
     {
@@ -257,7 +257,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 233612,
+      "bytes": 44806,
       "media": "png"
     },
     {
@@ -281,7 +281,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 198980,
+      "bytes": 30794,
       "media": "png"
     },
     {
@@ -305,7 +305,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 336412,
+      "bytes": 44978,
       "media": "png"
     },
     {
@@ -329,7 +329,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 334612,
+      "bytes": 42900,
       "media": "png"
     },
     {
@@ -353,7 +353,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 359939,
+      "bytes": 41970,
       "media": "png"
     },
     {
@@ -377,7 +377,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 423133,
+      "bytes": 46476,
       "media": "png"
     },
     {
@@ -400,7 +400,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 310156,
+      "bytes": 44036,
       "media": "png"
     },
     {
@@ -424,7 +424,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 266338,
+      "bytes": 48036,
       "media": "png"
     },
     {
@@ -448,7 +448,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 364671,
+      "bytes": 75298,
       "media": "png"
     },
     {
@@ -471,7 +471,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 254549,
+      "bytes": 77500,
       "media": "png"
     },
     {
@@ -495,7 +495,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 230413,
+      "bytes": 61776,
       "media": "png"
     },
     {
@@ -518,7 +518,7 @@
       "light": "top-left",
       "palette": "ink-light",
       "license": "original",
-      "bytes": 107103,
+      "bytes": 31374,
       "media": "png"
     },
     {
@@ -531,14 +531,15 @@
         0.5
       ],
       "size": [
-        1500,
-        1000
+        1000,
+        667
       ],
       "media": "png",
       "tags": [
         "base",
         "continent"
-      ]
+      ],
+      "bytes": 94892
     },
     {
       "id": "geo_l1_continent_arid_01",
@@ -550,14 +551,15 @@
         0.5
       ],
       "size": [
-        1500,
-        1000
+        1000,
+        667
       ],
       "media": "png",
       "tags": [
         "base",
         "continent"
-      ]
+      ],
+      "bytes": 91402
     },
     {
       "id": "geo_l1_ocean_field_01",
@@ -569,14 +571,15 @@
         0.5
       ],
       "size": [
-        1500,
-        1000
+        1000,
+        667
       ],
       "media": "png",
       "tags": [
         "base",
         "ocean"
-      ]
+      ],
+      "bytes": 89106
     },
     {
       "id": "geo_l1_realm_void_01",
@@ -588,14 +591,15 @@
         0.5
       ],
       "size": [
-        1500,
-        1000
+        1000,
+        667
       ],
       "media": "png",
       "tags": [
         "base",
         "realm"
-      ]
+      ],
+      "bytes": 122062
     },
     {
       "id": "geo_l3_market_01",
@@ -614,7 +618,8 @@
       "tags": [
         "stamp",
         "settlement"
-      ]
+      ],
+      "bytes": 138786
     },
     {
       "id": "geo_l3_island_rock_01",
@@ -633,7 +638,8 @@
       "tags": [
         "stamp",
         "island"
-      ]
+      ],
+      "bytes": 94460
     },
     {
       "id": "geo_l3_island_reef_01",
@@ -652,7 +658,8 @@
       "tags": [
         "stamp",
         "island"
-      ]
+      ],
+      "bytes": 92158
     },
     {
       "id": "geo_l4_grand_hall_01",
@@ -671,7 +678,8 @@
       "tags": [
         "stamp",
         "architecture"
-      ]
+      ],
+      "bytes": 133862
     },
     {
       "id": "geo_l4_family_compound_01",
@@ -690,7 +698,8 @@
       "tags": [
         "stamp",
         "architecture"
-      ]
+      ],
+      "bytes": 121120
     },
     {
       "id": "route_land_01",

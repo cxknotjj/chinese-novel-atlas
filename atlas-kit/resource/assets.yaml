@@ -41,8 +41,8 @@ levels:
       - webp
       file: l1/continent_ink.webp
       size:
-      - 1500
       - 1000
+      - 667
       alpha: true
       branch: continent
       tags:
@@ -60,8 +60,8 @@ levels:
       - webp
       file: l1/continent_arid.webp
       size:
-      - 1500
       - 1000
+      - 667
       alpha: true
       branch: continent
       tags:
@@ -79,8 +79,8 @@ levels:
       - webp
       file: l1/ocean_field.webp
       size:
-      - 1500
       - 1000
+      - 667
       alpha: true
       branch: ocean
       tags:
@@ -97,8 +97,8 @@ levels:
       - webp
       file: l1/realm_void.webp
       size:
-      - 1500
       - 1000
+      - 667
       alpha: true
       branch: realm
       tags:

@@ -720,7 +720,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件（安装包里素材平铺为 `atlas-kit/resource_terrain_terrain_peak_02.webp`，构建器会自动回退到平铺名），转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
 
-**体积预算**：运行时 36 张 webp 约 2.7 MB；base64 后约 3.6 MB。实测单文件：虚构样例约 **3.9 MB**。
+**体积预算**：运行时 36 张 webp 约 2.2 MB（L1 底形按 1000px 存储）；base64 后约 2.9 MB。实测单文件：虚构样例约 **3.2 MB**。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 
