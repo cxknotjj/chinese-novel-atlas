@@ -17,14 +17,14 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 
 `--format all` 一次产出全部；`--out` 可改输出目录（默认 `export/`）。
 
-| format | 产出 | 给谁用 |
-|---|---|---|
+| format       | 产出                                                                                 | 给谁用                               |
+| ------------ | ---------------------------------------------------------------------------------- | --------------------------------- |
 | **`reader`** | `export/reader/index.html` + `data.js` + `anomalies.json` + `reader-manifest.json` | **读者站主产物**：总览、阅读进度、剧透截断、疑点索引、全书搜索 |
-| `single` | `export/设定集.html` | 单文件，发给不用电脑的人；内嵌地图与八视图 |
-| `md` | `export/设定集.md` | 贴进笔记、提交到 Wiki |
-| `csv` | `export/角色表.csv` | 导入 Excel 做统计 |
-| `fs` | `export/伏笔清单.csv` | 书评/考据者查回收率，不再称“作者改稿清单” |
-| `site` | `export/site/`（多页静态站） | 挂 GitHub Pages，同人和读者能搜到 |
+| `single`     | `export/设定集.html`                                                                  | 单文件，发给不用电脑的人；内嵌地图与八视图             |
+| `md`         | `export/设定集.md`                                                                    | 贴进笔记、提交到 Wiki                     |
+| `csv`        | `export/角色表.csv`                                                                   | 导入 Excel 做统计                      |
+| `fs`         | `export/伏笔清单.csv`                                                                  | 书评/考据者查回收率，不再称“作者改稿清单”            |
+| `site`       | `export/site/`（多页静态站）                                                              | 挂 GitHub Pages，同人和读者能搜到           |
 
 ## `reader` — 读者站（主产物）
 
@@ -137,19 +137,11 @@ export/site/
 ## 硬性约束
 
 1. **不要导出章节原文。** 只导出结构化数据，`evidence` 坐标保留，正文不带。空间关系的 `evidence.quote` 是契约允许的短原文片段（≤120 字），随 `spatial_relations` 用于点节点溯源，不属于整章正文导出。
-2. **不要丢掉 `meta`。** 每个导出物顶部都要有书名、作者、题材、平台、章数、生成时间——否则别人拿到一份设定集不知道是哪来的。
+2. **不要丢掉** **`meta`。** 每个导出物顶部都要有书名、作者、题材、平台、章数、生成时间——否则别人拿到一份设定集不知道是哪来的。
 3. **CSV 要处理逗号和引号。** 中文简介里有逗号，必须加引号；内容里已有「」的不要再套引号。
 4. **伏笔状态要现算。** 用 `plant_ch` / `payoff_ch` / 阈值派生，不要照抄存储的 `status`。
 
-## 与其他 skill 的关系
-
-```
-analyze → data.json ─┬→ ask
-                      ├→ audit
-                      ├→ compare
-                      ├→ map
-                      └→ export → reader / single / md / csv / fs / site
-```
+<br />
 
 `export` 是终点，不产出新的 `data.json`；`reader` 的截断副本只写输出目录，不改源数据。
 
