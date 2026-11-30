@@ -5,10 +5,10 @@ r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
 不生成像素地图，不猜证据坐标，不替代项目自带的 validate.py。示意 2D 的节点坐标可以按包含关系随机/自动摆放，但必须避让建筑与标签。
 
 用法：
-    python atlas_map.py --project-root D:\Desktop\project\chinese-novel-atlas info
-    python atlas_map.py --project-root ... audit  --data output\fictional\data.json
-    python atlas_map.py --project-root ... levels --data output\fictional\data.json
-    python atlas_map.py --project-root ... build  --data ... --out demo --name index.html
+    python atlas_map.py --project-root "<项目根>" info
+    python atlas_map.py --project-root "<项目根>" audit  --data output/fictional/data.json
+    python atlas_map.py --project-root "<项目根>" levels --data output/fictional/data.json
+    python atlas_map.py --project-root "<项目根>" build  --data ... --out demo --name index.html
 """
 
 from __future__ import annotations
