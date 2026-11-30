@@ -188,6 +188,28 @@ def validate(data, report):
                 cur = place[cur["parent"]]
             if isinstance(cur.get("level"), int) and cur["level"] != 1:
                 report.err("规则9", f"地点 {p.get('id')} 的路径没有落到 L1：终止于 {cur.get('id')}")
+    # ---------- first_ch 语义：首现章不是「详写章」 ----------
+    for p in data.get("places") or []:
+        parent = place.get(p.get("parent")) if p.get("parent") else None
+        if not parent or p.get("virtual") or p.get("_structure_only") \
+                or parent.get("_structure_only"):
+            continue
+        pf, cf = parent.get("first_ch"), p.get("first_ch")
+        if isinstance(pf, int) and isinstance(cf, int) and pf > cf:
+            report.warn("字段", f"地点 {p.get('id')} 的 first_ch={cf} 早于父级 "
+                                f"{parent.get('id')} 的 first_ch={pf}，"
+                                "检查是否把建立条目的章误当成首现章")
+    realm_first = {}
+    for r in data.get("realms") or []:
+        fc = r.get("first_ch")
+        if not isinstance(fc, int):
+            continue
+        if fc in realm_first:
+            report.warn("字段", f"境界 {r.get('name')} 与 {realm_first[fc]} "
+                                f"同为 first_ch={fc}，检查首现章是否被后期信息覆盖")
+        else:
+            realm_first[fc] = r.get("name")
+
     for e in data.get("entities") or []:
         if e.get("parent") and e["parent"] not in ent:
             report.err("规则1", f"实体 {e.get('id')} 的 parent 不存在：{e['parent']}")

@@ -247,7 +247,7 @@
         <span class="chip grp" style="background:${GROUP_COLOR[e.group] || '#999'}">${e.group}</span>
         ${(e.aliases || []).map(a => `<span class="chip">${a}</span>`).join('')}
       </div>
-      <p class="ent-desc">${e.desc || ''}</p>
+      <p class="ent-desc">${e.desc || ''}${textSafetyBadge(e)}</p>
       ${e.attrs ? `<div class="sec-title">档案</div><div class="attrs">${
         Object.entries(e.attrs).map(([k, v]) => `<b>${k}</b> · ${v}`).join('<br>')
       }</div>` : ''}

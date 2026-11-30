@@ -32,6 +32,34 @@
     if (!Number.isFinite(value) || value <= 0) value = max;
     return Math.max(1, Math.min(Math.round(value), max));
   }
+  /* 按章取安全简介：desc_safe / desc_by_ch 优先，老数据标 unbounded 由 UI 打标 */
+  function textAt(item, field, c) {
+    const by = item[field + '_by_ch'];
+    if (by && typeof by === 'object') {
+      const keys = Object.keys(by).map(Number)
+        .filter(n => Number.isFinite(n) && n > 0 && n <= c).sort((a, b) => a - b);
+      if (keys.length) return { value: by[String(keys[keys.length - 1])], state: 'safe' };
+    }
+    if (item[field + '_safe'] != null) return { value: item[field + '_safe'], state: 'safe' };
+    if (field in item) return { value: item[field], state: 'unbounded' };
+    return { value: undefined, state: 'safe' };
+  }
+  function safeCopy(item, c) {
+    const x = JSON.parse(JSON.stringify(item));
+    if (x._structure_only) return x;
+    const flags = {};
+    ['desc', 'attrs'].forEach(field => {
+      const hit = textAt(item, field, c);
+      if (hit.value !== undefined) x[field] = hit.value;
+      flags[field] = hit.state;
+    });
+    x._text_safety = flags;
+    if (x.lore_by_ch && typeof x.lore_by_ch === 'object') {
+      x.lore_by_ch = Object.fromEntries(
+        Object.entries(x.lore_by_ch).filter(([k]) => Number(k) <= c));
+    }
+    return x;
+  }
   function cutForReader(full, cutoff) {
     const copy = JSON.parse(JSON.stringify(full));
     const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
@@ -41,7 +69,7 @@
     const entityIds = new Set((full.entities || []).filter(visibleEntity).map(e => e.id));
 
     copy.entities = (full.entities || []).filter(visibleEntity).map(e => {
-      const x = JSON.parse(JSON.stringify(e));
+      const x = safeCopy(e, c);
       x.power_history = (x.power_history || []).filter(p => typeof p.ch === 'number' && p.ch <= c);
       if (typeof x.last_ch === 'number' && x.last_ch > c) x.last_ch = null;
       return x;
@@ -75,16 +103,57 @@
       return x;
     });
 
+    const placeById = new Map((full.places || []).map(p => [p.id, p]));
     const placeIds = new Set((full.places || []).filter(p =>
-      typeof p.first_ch === 'number' && p.first_ch <= c).map(p => p.id));
-    copy.places = (full.places || []).filter(p => placeIds.has(p.id));
+      p._structure_only || p.virtual ||
+      (typeof p.first_ch === 'number' && p.first_ch > 0 && p.first_ch <= c)).map(p => p.id));
+    // 祖先闭包：投影后 parent 必须存在、路径必须落到 L1；补进来的节点不带文字。
+    (full.places || []).filter(p => placeIds.has(p.id)).forEach(p => {
+      let cur = p;
+      const seen = new Set([p.id]);
+      while (cur && cur.parent && !placeIds.has(cur.parent) && !seen.has(cur.parent)) {
+        seen.add(cur.parent);
+        const anc = placeById.get(cur.parent);
+        if (!anc) break;
+        const stub = JSON.parse(JSON.stringify(anc));
+        stub._structure_only = true;
+        stub.desc = ''; stub.attrs = {};
+        stub._text_safety = { desc: 'hidden', attrs: 'hidden' };
+        ['lore', 'lore_by_ch', 'desc_safe', 'desc_by_ch', 'attrs_safe', 'attrs_by_ch']
+          .forEach(k => delete stub[k]);
+        copy.places.push(stub);
+        placeIds.add(anc.id);
+        cur = anc;
+      }
+    });
+    copy.places = copy.places.filter(p => placeIds.has(p.id)).map(p => safeCopy(p, c));
     copy.spatial_relations = (full.spatial_relations || []).filter(r =>
       placeIds.has(r.s) && placeIds.has(r.t) &&
       (typeof r.first_ch !== 'number' || r.first_ch <= c) &&
       (!r.evidence || typeof r.evidence.ch !== 'number' || r.evidence.ch <= c));
     copy.concepts = (full.concepts || []).filter(x =>
-      typeof x.first_ch !== 'number' || x.first_ch <= c);
-    copy.volumes = full.volumes || [];
+      typeof x.first_ch !== 'number' || (x.first_ch > 0 && x.first_ch <= c)).map(x => safeCopy(x, c));
+    // 境界表同受进度约束：第 20 章不该看到「后面还有三个大境界」。
+    // 已读章节的 power_history 若引用了 first_ch 偏晚的境界，只留结构定义。
+    const usedRealms = new Set();
+    copy.entities.forEach(e => (e.power_history || []).forEach(p => {
+      if (p.realm) usedRealms.add(p.realm);
+    }));
+    copy.realms = (full.realms || []).filter(r =>
+      (typeof r.first_ch === 'number' ? r.first_ch : 0) <= c || usedRealms.has(r.id))
+      .map(r => {
+        const x = safeCopy(r, c);
+        if ((typeof r.first_ch === 'number' ? r.first_ch : 0) > c) {
+          x._structure_only = true;
+          x.desc = ''; x.attrs = {};
+          x._text_safety = { desc: 'hidden', attrs: 'hidden' };
+        }
+        return x;
+      })
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    copy.realms.forEach((r, i) => { r.order = i + 1; });
+    copy.volumes = (full.volumes || []).filter(v =>
+      (typeof v.first_ch === 'number' ? v.first_ch : 1) <= c);
 
     if (copy.map_layout && typeof copy.map_layout === 'object') {
       const ml = copy.map_layout;
@@ -294,6 +363,15 @@
   const escHtml = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
+  function textSafetyBadge(item) {
+    const f = (item && item._text_safety) || {};
+    if (f.desc === 'hidden' || f.attrs === 'hidden')
+      return '<span class="spoiler-badge">简介按进度隐藏</span>';
+    if (f.desc === 'unbounded' || f.attrs === 'unbounded')
+      return '<span class="spoiler-badge" title="该条目来自全书视角抽取，无法可靠按章裁剪">简介含全书信息</span>';
+    return '';
+  }
 
   /* 地点层级树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
   const byFirstCh = (a, b) => {

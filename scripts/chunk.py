@@ -14,6 +14,7 @@
 
 用法：
     python scripts/chunk.py novals/某书.txt --out output/某书/ --limit 100
+    python scripts/chunk.py novals/某书.txt --out output/某书/ --range ch1-ch50
     python scripts/chunk.py 某书.epub --out output/某书/
 """
 
@@ -302,6 +303,19 @@ def merge_special(hits, lines):
     return merged
 
 
+def parse_range(value):
+    """解析 --range ch1-ch50 / 1-50 / ch50- / -ch50。"""
+    s = value.strip().lower().replace(" ", "")
+    m = re.fullmatch(r"(?:ch)?(\d+)?-(?:ch)?(\d+)?", s)
+    if not m or (not m.group(1) and not m.group(2)):
+        raise SystemExit(f"--range 格式错误：{value}（示例：ch1-ch50、ch50-、-ch50）")
+    start = int(m.group(1)) if m.group(1) else 1
+    end = int(m.group(2)) if m.group(2) else 10 ** 9
+    if end < start:
+        raise SystemExit(f"--range 起止章号颠倒：{value}")
+    return start, end
+
+
 def fallback_split(lines, target_chars=3000):
     """识别不到章节时的兜底：按累计字数切。"""
     chunks, buf, count = [], [], 0
@@ -324,7 +338,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0, help="只保留前 N 章（等价于 --range ch1-chN）")
+    ap.add_argument("--range", dest="chapter_range", default="",
+                    help="只保留指定章段，如 ch1-ch50 / ch50- / -ch50")
     ap.add_argument("--min-chars", type=int, default=300)
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true")
@@ -376,7 +392,12 @@ def main():
 
     total_found = len(chunks)   # 全书识别到的章数（limit 之前）
 
-    if args.limit:
+    if args.chapter_range and args.limit:
+        raise SystemExit("--range 与 --limit 不能同时使用")
+    if args.chapter_range:
+        start, end = parse_range(args.chapter_range)
+        chunks = [c for c in chunks if start <= c["num"] <= end]
+    elif args.limit:
         chunks = [c for c in chunks if c["num"] <= args.limit]
 
     out_dir = Path(args.out)

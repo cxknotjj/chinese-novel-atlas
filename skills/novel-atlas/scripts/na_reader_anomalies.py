@@ -435,6 +435,23 @@ def build_anomalies(data: dict, *, live: int | None = None, generated_at: str = 
                                a.get("chapter_range") or [999999],
                                a.get("title") or ""))
     counts = Counter(a.get("kind") for a in unique)
+    # 短样本下 max(50, n×0.15) 固定为 50 章，最长沉默往往还没到阈值。
+    # 不写原因就输出干净的 0 条，会被读成「这本书没问题」。
+    disabled_reason = ""
+    sample = analyzed or live
+    if sample < 100 or live < 100:
+        longest_silence = 0
+        for f in data.get("foreshadows") or []:
+            if f.get("payoff_ch"):
+                continue
+            last = (_ch(f.get("last_mention_ch"), 0) or
+                    _ch(f.get("plant_ch"), 0) or 0)
+            if last:
+                longest_silence = max(longest_silence, live - last)
+        if thr > longest_silence:
+            disabled_reason = (f"样本不足（已分析 {sample} 章）：伏笔超期阈值 {thr} 章 "
+                               f"> 最长沉默 {longest_silence} 章，该规则未启用；"
+                               "0 条不代表作品没有问题")
     return {
         "version": "1.0",
         "generated_at": generated_at or meta.get("analyzed_at") or "",
@@ -443,6 +460,7 @@ def build_anomalies(data: dict, *, live: int | None = None, generated_at: str = 
         "coverage": meta.get("coverage"),
         "threshold": thr,
         "live_ch": live,
+        "disabled_reason": disabled_reason,
         "counts": dict(counts),
         "total": len(unique),
         "anomalies": unique,

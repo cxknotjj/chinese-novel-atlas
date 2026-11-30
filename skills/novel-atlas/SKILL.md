@@ -53,6 +53,9 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 # 3) 出页面：单文件档案 / 按进度截断的读者站
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single --allow-partial
+
+# 4) 只看前 N 章：一条命令产出独立副本（文本安全 + 祖先闭包 + 自动校验）
+python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/
 ```
 
 ## 数据契约

@@ -144,6 +144,18 @@
     margin: 16px 0 0; border-left: 2px solid var(--gold); padding: 8px 0 8px 12px;
     color: var(--ink-2); font-size: 12px; line-height: 1.8; background: #FCFAF4;
   }
+  /* 短样本疑点判定禁用 / 简介含全书信息：显式提示，不输出干净的 0 */
+  .analysis-banner {
+    margin: 12px 0; padding: 10px 14px; border: 1px solid #E2C9A6;
+    border-radius: 8px; background: #FDF9F1; color: #7A5A2E;
+    font-size: 12px; line-height: 1.7;
+  }
+  .spoiler-badge {
+    display: inline-block; margin-left: 6px; padding: 1px 6px;
+    border: 1px solid #E2C9A6; border-radius: 4px; background: #FDF9F1;
+    color: #8A642C; font-size: 10px; line-height: 1.5; vertical-align: middle;
+    white-space: nowrap;
+  }
   /* 证据覆盖率：读者能直接看到多少条目带坐标，而不是只听「有证据」 */
   .evidence-card {
     margin: 10px 0 0; border: 1px solid var(--line); border-radius: 10px;

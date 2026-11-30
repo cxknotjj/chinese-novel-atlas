@@ -10,6 +10,8 @@
 4. **逐章全量**：本批每一章都要有一条 `chapters` 记录，章号必须与输入一致。
 5. **摘要 ≤ 80 字，章末钩子 ≤ 30 字**，超了会被校验器打回。
 6. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
+7. **`first_ch` 一律取文本首次出现章**：名字或别名第一次在原文里出现的章，不是「条目建立章」「详细描写章」「首次建立势力关系的章」。后期才出现的信息只写进 `desc` / `attrs` / `lore`，**不得**用来抬高 `first_ch`。例：某地第 2 章只被顺口提到、第 660 章才详写，`first_ch` 必须写 2；父级地点 `first_ch` 不得晚于子级。
+8. **简介必须分安全层**：`desc` / `attrs` 可以写全书视角，但凡能按进度展示的条目，必须同时给 `desc_safe` / `attrs_safe`（只含到 `first_ch` 为止、读者此刻已知的信息）或 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。没有安全版的老数据会在读者站被标「简介含全书信息」；`lore` 只放后期补充，配合 `lore_by_ch` 按章裁掉。
 
 ## 本书已确认的境界体系（权威，不要改动 order）
 
@@ -38,8 +40,10 @@
 {
   "entities": [
     {"id":"e_xxx","name":"正名","type":"character|org|item|creature","group":"阵营",
-     "parent":null,"aliases":["别名"],"desc":"≤100字","first_ch":1,"last_ch":null,
-     "attrs":{"身份":"…","所修":"…"},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],
+     "parent":null,"aliases":["别名"],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,
+     "desc_safe":"到第1章为止可知的简介","attrs":{"身份":"后期身份"},
+     "attrs_safe":{"身份":"此刻身份"},"lore":{},"lore_by_ch":{},
+     "power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],
      "ranks":[]}
   ],
   "relations": [
@@ -58,17 +62,21 @@
   ],
   "realms": [],
   "places": [
-    {"id":"p_xxx","name":"青云宗","parent":null,"desc":"…","first_ch":1,"attrs":{"所属":"东域"}}
+    {"id":"p_xxx","name":"青云宗","parent":null,"desc":"全书视角","first_ch":1,
+     "desc_safe":"到第1章为止可知的描述","attrs":{"所属":"东域"},
+     "attrs_safe":{"所属":"此刻已知"}}
   ],
   "concepts": [
     {"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy",
-     "name":"签到系统","desc":"…","first_ch":1,"rules":["…"],"limits":["…"]}
+     "name":"签到系统","desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知",
+     "rules":["…"],"limits":["…"]}
   ]
 }
 ```
 
 补充要求：
 
+- `realms` 的权威体系由 `realms.py` 全局生成；每条境界同样可带 `desc_safe` / `desc_by_ch`，避免「练气之后还有三个境界」提前剧透。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
 - `born` / `battles`：有明确交手才填，`gap` 用双方境界 `order` 差（a 比 b 强为正）。

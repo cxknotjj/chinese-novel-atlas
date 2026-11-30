@@ -41,14 +41,26 @@
 | 字段 | 生成者 | 说明 |
 |---|---|---|
 | `anomalies` | `reader.anomalies.build_anomalies` | 疑点索引；见 5.3 对象结构 |
-| `_anomalyMeta` | `reader.publish.annotate` | 疑点统计、阈值、live 章、规则错误等 |
+| `_anomalyMeta` | `reader.publish.annotate` | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason` |
 | `_mapLevels` | `reader.map_levels.compute_map_levels` | 地图 M0–M4 分级；按层给 `direction_constraints` |
 | `_reader` | `reader.cutoff.reader_meta` | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
 
-**按章截断**：`filter_data(data, cutoff)` 返回 UI 投影，只保留
-`first_ch <= cutoff` 的实体/地点/关系/概念、`truth_ch/reader_known_ch <= cutoff`
+**按章截断**：`filter_data(data, cutoff, redact_text=True)` 返回 UI 投影，只保留
+`first_ch <= cutoff` 的实体/地点/关系/概念/境界、`truth_ch/reader_known_ch <= cutoff`
 的认知记录、`plant_ch <= cutoff` 的伏笔（未来 `payoff_ch` 置 null）、
 `first_ch <= cutoff` 的地图节点/区域/路线/stamp，以及证据章不晚于 cutoff 的疑点。
+
+文字同样按进度裁：`entities / places / concepts / realms` 上的
+`desc_safe` / `attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
+（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`；`lore_by_ch` 只保留已读章。
+老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
+「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字。
+投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
+保证 `parent` 不悬空、路径能落到 L1。
+
+一次性产出独立副本：`python scripts/project.py --data ... --cutoff 50 --out ...`
+（投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate，可选 `--reader`）。
+
 这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应按 cutoff 生成静态副本。
 
 **疑点对象**（每条必须有 `id` 和至少一条 `evidence`）：
@@ -131,8 +143,10 @@
 | `name` | string | ✓ | 境界名 |
 | `order` | int | ✓ | **严格递增的序数**，从 1 开始，决定强弱 |
 | `stages` | string[] | ✓ | 小阶段，可为空数组 |
-| `first_ch` | int | | 首次出现章号 |
-| `desc` | string | | 说明 |
+| `first_ch` | int | | 名字首次出现的章号；不是「体系建立章」，也不能晚于下一境界 |
+| `desc` | string | | 全书视角说明；投影时优先用 `desc_safe` / `desc_by_ch` |
+| `desc_safe` / `attrs_safe` | string / object | | 到 `first_ch` 为止读者可知的说明 |
+| `desc_by_ch` / `attrs_by_ch` | object | | 章号 → 该章可知文本，投影时取 ≤ cutoff 的最大章 |
 
 **为什么必须是独立表**：`order` 是「有序链」。放进无序的 `concepts` 里，后面每次比较都要写特例。境界是网文战力的唯一标尺，必须一等公民。
 
@@ -204,10 +218,13 @@
 | `group` | string | ✓ | 阵营，决定节点颜色，建议 ≤ 10 种 |
 | `parent` | string | | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树 |
 | `aliases` | string[] | ✓ | 别名（称号、外号、尊称），可为空 |
-| `desc` | string | ✓ | 简介，≤ 100 字 |
-| `first_ch` | int | ✓ | 首次登场章 |
+| `desc` | string | ✓ | 全书视角简介，≤ 100 字；投影时优先用安全层 |
+| `first_ch` | int | ✓ | 名字/别名首次出现章，不是获得当前身份的章 |
 | `last_ch` | int \| null | | 最后出现章；`null` 表示仍未退场 |
-| `attrs` | object | | 自由键值 |
+| `attrs` | object | | 全书视角自由键值 |
+| `desc_safe` / `attrs_safe` | string / object | | 到 `first_ch` 为止读者可知的简介/属性 |
+| `desc_by_ch` / `attrs_by_ch` | object | | 章号 → 该章可知文本（优先于 `_safe`） |
+| `lore` / `lore_by_ch` | object | | 全书视角补充设定；投影按章裁掉未来部分 |
 | `power_history` | array | | **战力时间线**，见下 |
 | `ranks` | string[] | | 仅 `org`：内部等级（宗主/长老/弟子），由低到高 |
 
@@ -440,10 +457,14 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `virtual` | bool | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0` |
 | `map_layer` | bool | 可选。该地点仍是地图层根；地图层计算到这里停止上溯 |
 | `geo_order` | int | 可选。同层 L1 的阅读顺序，不参与层级判定 |
+| `desc_safe` / `attrs_safe` | string / object | 到 `first_ch` 为止可知的描述/属性，投影优先使用 |
+| `desc_by_ch` / `attrs_by_ch` | object | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章 |
+| `_structure_only` | bool | 派生。投影时为补齐祖先后链加入的节点，只有结构没有文字 |
 
 **硬规则**：
 
 - 除 L1 外必须有 `parent`；沿 `parent` 上溯必须终止在 `level=1` 的地点。**L1 不能空**。
+- `first_ch` 取地名/别名在原文**首次出现**的章，不是条目建立章或详写章；父级 `first_ch` 不得晚于子级。校验器会对此出警告，`mentions.py --check-places` 可反查原文首现章交叉核对。
 - 子级 `level` 最多比父级大 1；允许同级嵌套：国下挂州仍是 L2，岛上城池与岛同为 L3，宗门下堂口同为 L4。
 - L1 用真实地名，**不追加「大陆」「海域」「秘境」等后缀**；分支由 `branch` 表达。
 - 找不到地理上级时挂最近已知 L1/L2，不为了凑树虚构地名；势力归属写 `attrs`，不拿势力当 `parent`。

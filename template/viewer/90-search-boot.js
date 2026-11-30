@@ -17,6 +17,7 @@
       out.push({
         kind: e.type === 'character' ? '人物' : e.type === 'org' ? '势力' : e.type === 'item' ? '器物' : '妖兽',
         id: e.id, name: e.name, desc: e.desc || '',
+        badge: textSafetyBadge(e),
         text: searchText(e, ['name', 'aliases', 'desc', 'group']),
         first: e.first_ch
       });
@@ -24,11 +25,13 @@
     (data.places || []).forEach(p => {
       if (!all && typeof p.first_ch === 'number' && p.first_ch > cutoffCh) return;
       out.push({ kind: '地点', id: p.id, name: p.name, desc: p.desc || '',
+        badge: textSafetyBadge(p),
         text: searchText(p, ['name', 'desc']), first: p.first_ch });
     });
     (data.concepts || []).forEach(c => {
       if (!all && typeof c.first_ch === 'number' && c.first_ch > cutoffCh) return;
       out.push({ kind: '设定', id: c.id, name: c.name, desc: c.desc || '',
+        badge: textSafetyBadge(c),
         text: searchText(c, ['name', 'desc', 'rules', 'limits']), first: c.first_ch });
     });
     (data.foreshadows || []).forEach(f => {
@@ -95,7 +98,7 @@
         <div class="sp-kind">${escHtml(x.kind)}</div>
         <div class="sp-main">
           <div class="sp-name">${escHtml(x.name)}</div>
-          <div class="sp-desc">${escHtml((x.desc || '').slice(0, 90))}</div>
+          <div class="sp-desc">${escHtml((x.desc || '').slice(0, 90))}${x.badge || ''}</div>
         </div>
       </div>`).join('');
     const locked = future.map(x => `

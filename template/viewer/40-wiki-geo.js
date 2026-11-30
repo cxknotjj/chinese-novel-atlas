@@ -68,7 +68,7 @@
           <div class="card" data-id="${it.id}">
             ${s.showType && it.type ? `<div class="card-type">${entityIcon(it.type)}<span>${TYPE_NAME[it.type] || it.type}</span></div>` : ''}
             <div class="n">${!s.showType && it.type ? entityIcon(it.type, 'entity-icon-sm') : ''}${it.name}</div>
-            <div class="d">${(it.desc || '').slice(0, 64)}</div>
+            <div class="d">${(it.desc || '').slice(0, 64)}${textSafetyBadge(it)}</div>
           </div>`).join('')}
       </div>
       ${s.attr ? pagerHTML(s.total, s.page, WIKI_PAGE_SIZE, s.attr) : ''}`).join('');
@@ -214,7 +214,7 @@
       <h2 class="geo-detail-title">${escHtml(p.name)}</h2>
       <div class="geo-meta">${escHtml(placeGeoTag(p))} · 第 ${p.first_ch || '—'} 章首现${p.virtual ? ' · 地理分支容器' : ''}</div>
       <div class="geo-badges">${ownerBadgesHTML(info)}<span class="geo-badge">${kids.length} 个下级地点</span></div>
-      <p class="geo-desc">${escHtml(p.desc || '暂无档案描述。')}</p>
+      <p class="geo-desc">${escHtml(p.desc || '暂无档案描述。')}${textSafetyBadge(p)}</p>
 
       <div class="geo-sec-title">位置档案</div>
       <div class="geo-kv">

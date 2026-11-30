@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""回归测试：P0/P1 投影、文本安全、校验与入口修复。
+
+不依赖 pytest：python tests/test_p0_p1_fixes.py
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import _bootstrap  # noqa: E402,F401
+
+from mentions import check_place_first  # noqa: E402
+from chunk import parse_range  # noqa: E402
+from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
+from novel_atlas.reader.cutoff import filter_data  # noqa: E402
+from validate import Report, validate  # noqa: E402
+
+
+FIXTURE = ROOT / "output" / "fictional" / "data.json"
+
+
+def load():
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def test_text_policy():
+    data = load()
+    e = next(x for x in data["entities"] if x["id"] == "e_linyun")
+    e["desc"] = "全书视角：后来飞升成仙，又当了掌门"
+    e["desc_safe"] = "此刻：青云门杂役弟子"
+    e["attrs"] = {"境界": "飞升"}
+    e["attrs_safe"] = {"境界": "练气"}
+    other = next(x for x in data["entities"] if x["id"] != "e_linyun")
+    other["desc"] = "全书视角：后来叛出师门"
+    by_ch = next(x for x in data["entities"]
+                 if x["id"] != "e_linyun" and x is not other)
+    by_ch["desc_by_ch"] = {"2": "第 2 章可知", "40": "第 40 章可知"}
+
+    out = filter_data(data, 20)
+    got = next(x for x in out["entities"] if x["id"] == "e_linyun")
+    assert got["desc"] == "此刻：青云门杂役弟子"
+    assert got["attrs"] == {"境界": "练气"}
+    assert got["_text_safety"]["desc"] == "safe"
+    leaked = next(x for x in out["entities"] if x["id"] == other["id"])
+    assert leaked["_text_safety"]["desc"] == "unbounded"
+    staged = next(x for x in out["entities"] if x["id"] == by_ch["id"])
+    assert staged["desc"] == "第 2 章可知" and staged["_text_safety"]["desc"] == "safe"
+
+    strict = filter_data(data, 20, redact_text="strict")
+    leaked = next(x for x in strict["entities"] if x["id"] == other["id"])
+    assert leaked["desc"] == "" and leaked["_text_safety"]["desc"] == "hidden"
+
+
+def test_realms_and_ancestors():
+    data = load()
+    out = filter_data(data, 20)
+    visible = {p["id"] for p in out["places"]}
+    for p in out["places"]:
+        assert not p.get("parent") or p["parent"] in visible, p["id"]
+        if p.get("_structure_only"):
+            assert not p.get("desc") and not p.get("attrs")
+    assert all(r["first_ch"] <= 20 or r.get("_structure_only") for r in out["realms"]), out["realms"]
+    for r in out["realms"]:
+        if r.get("_structure_only"):
+            assert not r.get("desc")
+    assert [r["order"] for r in out["realms"]] == list(range(1, len(out["realms"]) + 1))
+
+    rep = Report()
+    validate(out, rep)
+    assert not rep.errors, rep.errors
+
+
+def test_validate_warns_first_ch():
+    data = load()
+    p = next(x for x in data["places"] if x.get("parent"))
+    parent = next(x for x in data["places"] if x["id"] == p["parent"])
+    parent["first_ch"] = 999
+    data["realms"][1]["first_ch"] = data["realms"][0]["first_ch"]
+    rep = Report()
+    validate(data, rep)
+    msgs = " ".join(m for _, m in rep.warnings)
+    assert p["id"] in msgs and "first_ch" in msgs
+    assert "同为 first_ch" in msgs
+
+
+def test_anomaly_disabled_reason():
+    data = load()
+    data["meta"]["coverage"]["chapters_done"] = 50
+    report = build_anomalies(data)
+    assert "样本不足" in report["disabled_reason"], report
+    assert "阈值" in report["disabled_reason"] and "沉默" in report["disabled_reason"]
+    full = load()
+    assert not build_anomalies(full)["disabled_reason"]
+
+
+def test_chunk_range():
+    assert parse_range("ch1-ch50") == (1, 50)
+    assert parse_range("ch50-") == (50, 10 ** 9)
+    assert parse_range("-ch50") == (1, 50)
+    try:
+        parse_range("ch50-ch1")
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("倒置章段应被拒绝")
+
+
+def test_place_fingerprint():
+    texts = {1: "青牛镇是故里", 5: "曾一度雄霸镜州数十载"}
+    corpus, spans, pos = "", [], 0
+    for ch, text in sorted(texts.items()):
+        spans.append((ch, pos, pos + len(text)))
+        corpus += ("\n" if corpus else "") + text
+        pos += len(text) + 1
+    data = {"places": [{"id": "p_jingzhou", "name": "镜州", "first_ch": 660}]}
+    rows = check_place_first(data, corpus, spans)
+    assert len(rows) == 1 and rows[0]["text_first_ch"] == 5, rows
+
+
+def test_project_entry():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "p50"
+        cmd = [sys.executable, str(SCRIPTS / "project.py"),
+               "--data", str(FIXTURE), "--cutoff", "20", "--out", str(out)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        payload = json.loads((out / "data.json").read_text(encoding="utf-8"))
+        assert payload["_reader"]["cutoff_ch"] == 20
+        assert payload["meta"]["coverage"]["chapters_done"] == 20
+        rep = Report()
+        validate(payload, rep)
+        assert not rep.errors, rep.errors
+
+
+def main():
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for fn in tests:
+        fn()
+        print(f"✓ {fn.__name__}")
+    print(f"全部 {len(tests)} 项通过")
+
+
+if __name__ == "__main__":
+    main()

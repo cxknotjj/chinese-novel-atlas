@@ -112,7 +112,7 @@
       </div>
       <div class="sec-title">坐标来源</div>
       <div class="attrs">${escHtml(sourceNote)}</div>
-      <p class="ent-desc">${escHtml(p.desc || '暂无档案描述。')}</p>
+      <p class="ent-desc">${escHtml(p.desc || '暂无档案描述。')}${textSafetyBadge(p)}</p>
       <div class="sec-title">父级路径</div>
       <div class="attrs">${path.map(x => `<button class="geo-jump" data-map-goto="${x.id}">${escHtml(x.name)}</button>`).join(' › ') || '—'}</div>
       <div class="sec-title" style="margin-top:14px">子地点</div>

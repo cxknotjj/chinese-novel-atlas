@@ -31,6 +31,102 @@ def _visible_ch(obj: dict, cutoff: int) -> bool:
     return ch <= cutoff and ch > 0
 
 
+def _text_at(obj: dict, field: str, cutoff: int):
+    """按章取安全文本；返回 (值, 状态)，状态为 safe / unbounded。
+
+    抽取端写 `desc_safe` / `attrs_safe`（只含 first_ch 之前的信息），
+    或者 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。
+    老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
+    """
+    by_ch = obj.get(f"{field}_by_ch")
+    if isinstance(by_ch, dict):
+        candidates = []
+        for key, value in by_ch.items():
+            ch = _int(key)
+            if ch is None:
+                try:
+                    ch = int(str(key).strip())
+                except (TypeError, ValueError):
+                    continue
+            if 0 < ch <= cutoff:
+                candidates.append((ch, value))
+        if candidates:
+            return max(candidates, key=lambda x: x[0])[1], "safe"
+    safe = obj.get(f"{field}_safe")
+    if safe is not None:
+        return safe, "safe"
+    if field in obj:
+        return obj[field], "unbounded"
+    return None, "safe"
+
+
+def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
+    """处理简介/属性/后期设定；返回新对象，不改动入参。"""
+    if not redact_text:
+        return obj
+    out = copy.deepcopy(obj)
+    if obj.get("_structure_only"):
+        # 祖先闭包节点只用来撑住地理树，不能带未来章节的文字。
+        out["desc"] = ""
+        out["attrs"] = {}
+        for field in ("desc", "attrs", "lore"):
+            out.pop(f"{field}_safe", None)
+            out.pop(f"{field}_by_ch", None)
+        out.pop("lore", None)
+        out["_text_safety"] = {"desc": "hidden", "attrs": "hidden"}
+        return out
+    flags = {}
+    for field in ("desc", "attrs"):
+        value, state = _text_at(obj, field, cutoff)
+        if state == "unbounded" and redact_text == "strict":
+            out[field] = "" if field == "desc" else {}
+            state = "hidden"
+        elif value is not None:
+            out[field] = value
+        flags[field] = state
+    if flags:
+        out["_text_safety"] = flags
+    # lore 是全书视角的补充设定；按章表只放读者已读到的部分。
+    lore_by_ch = obj.get("lore_by_ch")
+    if isinstance(lore_by_ch, dict):
+        out["lore_by_ch"] = {k: v for k, v in lore_by_ch.items()
+                             if (_int(k) if _int(k) is not None else 0) <= cutoff}
+    lore = obj.get("lore")
+    if isinstance(lore, list):
+        out["lore"] = [x for x in lore if not isinstance(x, dict)
+                       or _first(x) <= cutoff or x.get("ch") is None
+                       or (_int(x.get("ch")) or 0) <= cutoff]
+    return out
+
+
+def _close_place_ancestors(source: list[dict], visible: list[dict]) -> list[dict]:
+    """补全可见地点的祖先链，避免投影后 parent 悬空 / 路径到不了 L1。
+
+    祖先本身还没在读者进度里出现，因此只保留结构性字段，附上
+    `_structure_only` 标记：UI 能画出树，但不会提前泄露未来地点设定。
+    """
+    by_id = {p.get("id"): p for p in source}
+    out = list(visible)
+    ids = {p.get("id") for p in out}
+    for place in list(visible):
+        cur = place
+        seen = {place.get("id")}
+        while cur.get("parent") and cur["parent"] not in ids:
+            parent_id = cur["parent"]
+            if parent_id in seen:
+                break
+            seen.add(parent_id)
+            anc = by_id.get(parent_id)
+            if anc is None:
+                break
+            stub = _apply_text_policy({**anc, "_structure_only": True}, 0, True)
+            out.append(stub)
+            ids.add(parent_id)
+            cur = stub
+    out.sort(key=lambda p: (p.get("level") or 0, str(p.get("id") or "")))
+    return out
+
+
 def _evidence_ch(ev: Any) -> int | None:
     if not isinstance(ev, dict):
         return None
@@ -129,8 +225,15 @@ def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int) -> dict
     return out
 
 
-def filter_data(data: dict, cutoff: int | None = None) -> dict:
+def filter_data(data: dict, cutoff: int | None = None, *,
+                redact_text: bool | str = True) -> dict:
     """返回只包含第 1..cutoff 章读者可知内容的数据副本。
+
+    `redact_text`：
+      - True（默认）：优先用 `desc_safe` / `desc_by_ch` 等按章安全文本；
+        老数据只有全书视角简介时保留原文并打 `_text_safety=unbounded`，UI 标注。
+      - "strict"：没有安全文本的简介/属性直接隐藏（适合真正不剧透的冻结副本）。
+      - False：不处理文字（仅兼容旧调用，不推荐）。
 
     注意：这是 UI 投影，不替代服务端鉴权。静态单文件 HTML 仍携带完整
     data.json；若要真正不发布未来内容，应由发布端按 cutoff 生成对应副本。
@@ -144,7 +247,7 @@ def filter_data(data: dict, cutoff: int | None = None) -> dict:
     for e in out.get("entities") or []:
         if not _visible_ch(e, c):
             continue
-        e = copy.deepcopy(e)
+        e = _apply_text_policy(e, c, redact_text)
         e["power_history"] = [p for p in (e.get("power_history") or [])
                               if (_int(p.get("ch"), 0) or 0) <= c]
         last = _int(e.get("last_ch"))
@@ -200,12 +303,16 @@ def filter_data(data: dict, cutoff: int | None = None) -> dict:
 
     places = []
     place_ids = set()
-    for p in out.get("places") or []:
+    source_places = out.get("places") or []
+    visible_places = []
+    for p in source_places:
         # 地理分支容器没有剧情首现章；它们必须留下，否则所有子树会掉回
         # 越国/乱星海这些旧根，L1 又空了。
         if not p.get("virtual") and not _visible_ch(p, c):
             continue
-        places.append(p)
+        visible_places.append(p)
+    for p in _close_place_ancestors(source_places, visible_places):
+        places.append(_apply_text_policy(p, c, redact_text))
         place_ids.add(p.get("id"))
     out["places"] = places
     out["spatial_relations"] = [
@@ -215,7 +322,25 @@ def filter_data(data: dict, cutoff: int | None = None) -> dict:
         and (_evidence_ch(r.get("evidence")) or c) <= c
     ]
 
-    out["concepts"] = [x for x in out.get("concepts") or [] if _visible_ch(x, c)]
+    out["concepts"] = [_apply_text_policy(x, c, redact_text)
+                       for x in out.get("concepts") or [] if _visible_ch(x, c)]
+    # 境界同样是全书视角：练气之后还有三个大境界，不能贴在第 20 章首页。
+    # 但已读章节的 power_history 可能引用标注 first_ch 偏晚的境界，
+    # 这类境界只作为结构性定义保留（无说明文字），避免校验器报悬空引用。
+    used_realms = {p.get("realm") for e in entities for p in (e.get("power_history") or [])
+                   if p.get("realm")}
+    realms = []
+    for r in out.get("realms") or []:
+        if _first(r) > c and r.get("id") not in used_realms:
+            continue
+        if _first(r) > c:
+            r = {**r, "_structure_only": True}
+        realms.append(_apply_text_policy(r, c, redact_text))
+    # 只留可见境界后 order 会出现空洞（如 1,2,4），校验规则5要求连续。
+    realms.sort(key=lambda r: r.get("order") or 0)
+    for idx, r in enumerate(realms, 1):
+        r["order"] = idx
+    out["realms"] = realms
     out["volumes"] = [v for v in out.get("volumes") or []
                       if (_int(v.get("first_ch"), 0) or 1) <= c]
 

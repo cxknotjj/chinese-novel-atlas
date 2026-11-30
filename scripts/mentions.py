@@ -20,6 +20,8 @@
 用法：
     python scripts/mentions.py output/凡人修仙传            # 生成 mentions.json
     python scripts/mentions.py output/凡人修仙传 --report   # 顺带打印统计
+    python scripts/mentions.py output/凡人修仙传 --check-places
+        # 反查地点名/别名的首现章，交叉校验 data.json 里的 first_ch
 """
 
 import argparse
@@ -99,10 +101,40 @@ def pick_keywords(content, names, df, total_ch):
     return keep[:3] if keep else hits[:1]
 
 
+def check_place_first(data, corpus, spans):
+    """复用指纹词能力反查地点首现章，输出与 first_ch 不一致的候选。
+
+    只做交叉校验，不自动改数据：别名/简称可能误命中，需人工确认后再回写。
+    """
+    rows = []
+    for p in data.get("places") or []:
+        if p.get("virtual"):
+            continue
+        needles = [p.get("name")] + list(p.get("aliases") or [])
+        needles = [n for n in needles if n and len(n) >= MIN_KW_LEN]
+        if not needles:
+            continue
+        hits = sorted(set().union(*(set(chapters_of(corpus, spans, n)) for n in needles)))
+        if not hits:
+            continue
+        declared = p.get("first_ch")
+        first = hits[0]
+        if isinstance(declared, int) and declared != first:
+            rows.append({
+                "id": p.get("id"), "name": p.get("name"),
+                "first_ch": declared, "text_first_ch": first,
+                "delta": first - declared, "keywords": needles,
+                "mentions": hits[:20],
+            })
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir", help="书目录（含 data.json 与 chapters/）")
     ap.add_argument("--report", action="store_true", help="打印统计")
+    ap.add_argument("--check-places", action="store_true",
+                    help="反查地点名首现章，交叉校验 first_ch（报告不改数据）")
     ap.add_argument("--apply", action="store_true",
                     help="把 last_mention_ch 写回 data.json 并重算 status")
     ap.add_argument("--min-silent", type=int, default=50,
@@ -122,6 +154,17 @@ def main():
     on_disk = len(list((root / "chapters").glob("ch-*.txt")))
     if analyzed and on_disk > total_ch:
         print(f"注意：原文 {on_disk} 章，只算已分析的 {total_ch} 章（第 {live} 章为止）")
+
+    if args.check_places:
+        rows = check_place_first(data, corpus, spans)
+        dst = root / "place-first-check.json"
+        dst.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"地点首现交叉校验：{len(rows)} 条与 first_ch 不一致 → {dst}")
+        for row in rows[:12]:
+            print(f"  {row['id']:<28} 标注 {row['first_ch']:>4} · 原文 {row['text_first_ch']:>4}"
+                  f"  {row['name']}")
+        if args.apply:
+            print("  注意：--apply 只写回伏笔提及；地点 first_ch 需人工确认后修改")
 
     names = entity_names(data)
     # 先算每个实体的文档频率，用于稀有度过滤

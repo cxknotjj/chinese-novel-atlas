@@ -168,18 +168,34 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引。
 - `build_reader.py` 默认要求 100% 覆盖；试读/当前只分析前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
 - 要真正冻结到第 N 章，加 `--cutoff N`；否则页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
+- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介，`--reader --single` 直接产出试读版页面。不要再手写 build-50.py。
+- 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
 - 读者站必须有总览、阅读进度、全书搜索、疑点视图；未来内容默认锁定。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
 
 ---
 
-## 参数
+## 参数（以脚本实际支持为准）
+
+`chunk.py <原文> --out <目录>` 的真实参数：
 
 | 参数 | 作用 | 默认 |
 |---|---|---|
-| `--range ch1-ch50` | 只分析指定章节范围 | 全部 |
-| `--batch-size 10` | 每批读取章数（执行 agent 的批次边界） | 10 |
-| `--resume` | 续跑，已完成批次跳过 | 开 |
+| `--limit N` | 只保留前 N 章（`ch1-chN`） | 全部 |
+| `--range ch1-ch50` | 只保留指定章段，也支持 `ch50-` / `-ch50`；与 `--limit` 互斥 | 全部 |
+| `--min-chars 300` | 低于该字数的章不写出 | 300 |
+| `--mode <模式名>` | 强制章节识别模式，跳过自动探测 | 自动 |
+| `--quiet` | 只打印模式/章数/字数 | 关 |
+
+`project.py --data ... --cutoff N --out ...` 的参数：`--text safe|strict|raw`（默认 `safe`）、
+`--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
+
+`build_reader.py` 的参数：`--data`、`--out`、`--cutoff`、`--single`、`--snapshot`、
+`--label`、`--allow-partial`、`--assets inline|link`。
+
+**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——
+读 `batch_digests/` 与 `batches/` 里已有文件决定从哪批继续。不要把不存在的
+`--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
 ---
 

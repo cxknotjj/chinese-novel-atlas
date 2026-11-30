@@ -138,6 +138,7 @@
     if (!home) return;
     const chars = D.entities.filter(e => e.type === 'character');
     const anomalyN = (D.anomalies || []).length;
+    const anomalyNote = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     const mapLevel = (D._mapLevels && D._mapLevels.global) || 'M1';
     const meta = FULL_D.meta || {};
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
@@ -165,6 +166,8 @@
           <span>档案覆盖 <b>${done}</b> / ${total} 章</span>
         </div>
       </section>
+
+      ${anomalyNote ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(anomalyNote)}</div>` : ''}
 
       <div class="home-grid">
         <div class="home-card static">
@@ -236,8 +239,10 @@
         : anomalyFilter === 'other'
           ? all.filter(a => a.kind !== 'foreshadow_unresolved' && a.kind !== 'entity_after_last')
           : all;
+    const note = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     wrap.innerHTML = `
       <h2>作品疑点索引 <span class="n">${all.length} 条 · 第 1–${cutoff} 章范围内</span></h2>
+      ${note ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(note)}</div>` : ''}
       <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
         <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v">${sev.high || 0}</div><div class="hc-n">明确冲突或高置信候选</div></div>
         <div class="home-card"><div class="hc-k">待复核</div><div class="hc-v">${sev.warning || 0}</div><div class="hc-n">需要回原文确认</div></div>
