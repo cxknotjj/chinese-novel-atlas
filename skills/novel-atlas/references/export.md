@@ -130,8 +130,8 @@ export/site/
 
 ## 位图内联（single / reader 单文件）
 
-- 单文件 HTML 必须把当前消费的位图资产内联：`atlas-kit/resource/` 的 21 件底件 webp + 纸底 + 海纹；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
-- 当前内联 32 张，原始约 3,038 KB，base64 后约 4.1 MB；样例单文件约 4.3 MB，凡人 800 章约 5.4 MB。站点发布仍用 external + link，避免首屏加载全部底件。
+- 单文件 HTML 必须把当前消费的位图资产内联：`atlas-kit/` 下的底件 webp（仓库里是 `atlas-kit/resource/`，安装包里平铺为 `resource_*.webp`）；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
+- 当前内联 36 张，原始约 2.7 MB，base64 后约 3.6 MB；样例单文件约 3.9 MB。站点发布仍用 external + link，避免首屏加载全部底件。
 - `fs` / `md` / `csv` / `site` 不内联图片，也不导出位图资源。
 
 ## 硬性约束
@@ -155,4 +155,4 @@ analyze → data.json ─┬→ ask
 
 ## 扩展点
 
-想加新格式（PDF、Notion、Obsidian vault），在 `novel_atlas/export/` 下新建一个导出模块，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。**不要改核心数据结构。**
+想加新格式（PDF、Notion、Obsidian vault），在 `novel_atlas.zip` 内的 `novel_atlas/export/` 下新建一个导出模块，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。**不要改核心数据结构。**

@@ -1,11 +1,11 @@
 # 小说地图渲染
 
 > 本文件是 `novel-atlas` 的「小说地图渲染」流程，按需读取；公共契约见 `SKILL.md`。
-> **地图流程需要一份完整仓库**：渲染依赖 `atlas-kit/resource/` 的底件与 SVG（约 3MB），
-> 没法随 skill 分发。`scripts/atlas_map.py` 只负责编排，素材在项目根里。
-> 其余五个流程装完即可用，不依赖仓库。
+> **地图编排需要一份项目仓库**：`atlas_map.py` 要在同时包含 `atlas-kit/manifest.json`、
+> `atlas-kit/resource/` 与 `scripts/build.py` 的仓库里运行。skill 内置的平铺素材
+> （`atlas-kit/resource_*.webp`）只保证 `build.py` 能直接渲染，不参与编排。
 
-地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer/50-map-model.js` 与 `60-map-surface.js` / `65-map-overlays.js` / `68-map-scene.js` 的 atlas 渲染段画出来。
+地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库里按职责拆在 `template/viewer/` 的 `50-map-model.js` / `60-map-surface.js` / `65-map-overlays.js` / `68-map-scene.js`）。
 
 ## 先定位项目根
 

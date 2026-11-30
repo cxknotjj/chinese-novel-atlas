@@ -14,7 +14,10 @@ class MobileGraphLegendTest(unittest.TestCase):
     def assert_mobile_legend(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
         css = (base / "viewer.css").read_text(encoding="utf-8")
-        js = (base / "viewer" / "90-search-boot.js").read_text(encoding="utf-8")
+        # 仓库里是拆分模块；skill 是两级目录，13 个模块已合并进 viewer.js
+        module = base / "viewer" / "90-search-boot.js"
+        js = module.read_text(encoding="utf-8") if module.exists() \
+            else (base / "viewer.js").read_text(encoding="utf-8")
 
         self.assertIn('id="legendToggle"', html, f"{label} 缺少手机端图例按钮")
         self.assertIn('aria-controls="legend"', html, f"{label} 图例按钮缺少 aria-controls")

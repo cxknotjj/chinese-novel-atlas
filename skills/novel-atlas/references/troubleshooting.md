@@ -53,7 +53,7 @@
 
 ## 构建报“找不到占位图片”
 
-- `atlas-kit/resource/` 缺资产，或 `atlas-kit/manifest.json` 里的路径与实际文件不一致。
+- `atlas-kit/resource/` 缺资产（安装包里是平铺的 `atlas-kit/resource_*.webp`），或 `atlas-kit/manifest.json` 里的路径与实际文件不一致。
 - 先跑：
 
 ```powershell

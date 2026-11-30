@@ -378,7 +378,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 **这个阈值必须动态**。固定值对短书太松、对长书太紧，告警就没人看了。
 
-**Python 侧必须统一调用** `scripts/novel_atlas/foreshadow_rules.py` 的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
+**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 `scripts/novel_atlas/`，安装包里在 `scripts/novel_atlas.zip`）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
 
 **为什么派生**：如果 `status` 是手写死的，作者每更新一章都要回头改一遍所有伏笔状态，必然漏。派生规则保证"当前章一推进，超期告警自动更新"。
 
@@ -714,13 +714,13 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 示意 2D 的网页素材在 `atlas-kit/resource/`，直接消费 webp，不再经过构建转换：
 
-- `terrain/` `water/` `architecture/` `vegetation/` `support/` 共 25 件 webp；
-- `template/viewer/60-map-surface.js` 的资产表按类别引用这些 webp；缺图时构建失败；
+- `terrain/` `water/` `architecture/` `vegetation/` `support/` `l1/` `l2/` `l3/` `l4/` 共 36 件 webp；
+- `template/viewer/60-map-surface.js`（安装包里合并进 `template/viewer.js`）的资产表按类别引用这些 webp；缺图时构建失败；
 - `atlas-kit/manifest.json` 记录同一批资产的 id / pivot / size / file，Python 渲染器共用。
 
-**内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件，转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
+**内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件（安装包里素材平铺为 `atlas-kit/resource_terrain_terrain_peak_02.webp`，构建器会自动回退到平铺名），转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
 
-**体积预算**：运行时 32 张 webp 约 3.0 MB；base64 后约 4.1 MB。实测单文件：虚构样例 **4.3 MB**，凡人 800 章 **5.4 MB**。
+**体积预算**：运行时 36 张 webp 约 2.7 MB；base64 后约 3.6 MB。实测单文件：虚构样例约 **3.9 MB**。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 

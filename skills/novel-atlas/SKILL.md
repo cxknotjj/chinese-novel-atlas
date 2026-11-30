@@ -24,7 +24,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 导出读者站 / 单文件 / 设定集 / 角色表 / CSV | `references/export.md` | `export.py`、`build_reader.py` |
 | 给书画地图、补 `map_layout`、排查渲染 | `references/map.md` | `atlas_map.py` + `atlas-kit` |
 
-**只读需要的那一份。** 六份加起来约 900 行，一次全读会挤掉正文预算；流程之间没有隐藏依赖，按意图取用即可。地图流程额外需要一份完整仓库（`atlas-kit/resource/` 素材约 3MB），其余五个装完即用。
+**只读需要的那一份。** 六份加起来约 900 行，一次全读会挤掉正文预算；流程之间没有隐藏依赖，按意图取用即可。地图素材已内置在 `atlas-kit/`（36 张 webp，平铺为 `resource_*.webp`），六个流程都装完即用。
 
 ## 四条共同契约
 
@@ -36,7 +36,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ## 最短路径
 
 ```bash
-# 1) 分章（抽取由 agent 读 chapters/ 完成，模板见 scripts/prompts/batch_template.md）
+# 1) 分章（抽取由 agent 读 chapters/ 完成，模板见 scripts/batch_template.md）
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 
 # 2) 合并批次 → 全局境界 → 重跑合并 → 提及追踪 → 校验

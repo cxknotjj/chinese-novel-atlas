@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,13 +42,13 @@ NEVER_VENDOR = {"sync_skills.py", "pack_skill.py"}
 
 # 每个 skill 自带什么。
 #
-# scripts: "all" = 整棵 scripts/ 树（含 novel_atlas 包）；list = 只带指定文件
-# template: True = 带 viewer 源码 + 地图运行时素材
+# scripts: "all" = scripts/ 顶层入口；novel_atlas 包会压成 scripts/novel_atlas.zip
+# template: True = viewer.html/css + 合并后的 viewer.js + 平铺的地图素材
 # references: 额外的按需资源
 #
-# 只有一个 skill：六个流程（拆书/问答/疑点/对比/导出/地图）共用一套脚本与模板，
-# 拆成六个 skill 时每个都要带一份 300KB 的 scripts/，装齐要 5MB 且六份副本互相发散。
-# 现在 SKILL.md 只做路由，具体流程放 references/*.md，按需读取。
+# 为什么是两级：上传平台只接受「根目录 / 二级目录 / 文件」。
+# 所以包压成 zip、viewer 模块合并成单文件、resource/a/b.webp 平铺成 resource_a_b.webp，
+# 三件事都在 generated() 里生成，不靠发布时再做一次转换。
 VENDOR = {
     "novel-atlas": {
         "scripts": "all",
@@ -55,8 +57,10 @@ VENDOR = {
     },
 }
 
-# 地图页面真正消费的 32 张运行时 webp（21 件底件 + 纸底/海纹 + 9 件 L1–L4）。
-# 源在 atlas-kit/resource/，skill 内复制到同路径，build.py 按 resource/ 前缀读取。
+# 地图页面真正消费的 36 张运行时 webp（terrain 7 / water 5 / architecture 6 /
+# vegetation 4 / support 1 / L1 4 / L3 5 / L4 3 / L2 1）。
+# 源在 atlas-kit/resource/，skill 里平铺成 atlas-kit/resource_<段>_<文件>.webp；
+# build.py 先找嵌套路径，找不到再按平铺名回退。
 VIEWER_ASSETS = [
     "terrain/terrain_far_01.webp",
     "terrain/terrain_far_02.webp",
@@ -104,9 +108,11 @@ OWN_REL = {"SKILL.md", "_VENDORED.md", "scripts/audit.py", "scripts/atlas_map.py
 
 def is_own(dst_root: Path, f: Path) -> bool:
     """判断副本里的文件是否属于 skill 自己（而非同步进来的）。"""
-    if f.suffix == ".md":            # SKILL.md、references/*.md、_VENDORED.md
+    rel = f.relative_to(dst_root).as_posix()
+    # 手写的流程文档与入口：根目录的 SKILL.md / _VENDORED.md、references/*.md
+    if rel in ("SKILL.md", "_VENDORED.md") or rel.startswith("references/"):
         return True
-    return f.relative_to(dst_root).as_posix() in OWN_REL
+    return rel in OWN_REL
 
 
 BANNER = """<!-- 由 scripts/sync_skills.py 生成，请勿手改。 -->
@@ -116,6 +122,65 @@ BANNER = """<!-- 由 scripts/sync_skills.py 生成，请勿手改。 -->
 
 def digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+
+
+MODULE_TAG = "// __VIEWER_MODULES__"
+ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+
+
+def _zip_bytes(files: dict[str, bytes]) -> bytes:
+    """固定时间戳 + 排序，保证同一份源码打出同一份字节。"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, files[name])
+    return buf.getvalue()
+
+
+def _zip_members(data: bytes) -> dict[str, str]:
+    """zip 只比成员哈希：压缩算法版本不同不影响一致性判断。"""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        return {n: hashlib.sha256(zf.read(n)).hexdigest()
+                for n in zf.namelist() if not n.endswith("/")}
+
+
+def generated(skill: str) -> dict[str, bytes]:
+    """两级目录下不能 1:1 拷贝的文件，全部在这里生成。
+
+    - novel_atlas 包 → scripts/novel_atlas.zip（入口用 _bootstrap 走 zipimport）
+    - template/viewer/*.js → 合并进 template/viewer.js
+    - scripts/prompts/batch_template.md → scripts/batch_template.md
+    - atlas-kit/resource/a/b.webp → atlas-kit/resource_a_b.webp
+    """
+    out: dict[str, bytes] = {}
+    pkg = ROOT / "scripts" / "novel_atlas"
+    if pkg.is_dir():
+        members = {}
+        for f in sorted(pkg.rglob("*")):
+            if not f.is_file() or "__pycache__" in f.parts or f.suffix == ".pyc":
+                continue
+            members["novel_atlas/" + f.relative_to(pkg).as_posix()] = f.read_bytes()
+        out["scripts/novel_atlas.zip"] = _zip_bytes(members)
+
+    entry = (ROOT / "template" / "viewer.js").read_text(encoding="utf-8")
+    if MODULE_TAG in entry:
+        modules = sorted((ROOT / "template" / "viewer").glob("*.js"))
+        entry = entry.replace(MODULE_TAG, "\n\n".join(
+            p.read_text(encoding="utf-8") for p in modules), 1)
+    out["template/viewer.js"] = entry.encode("utf-8")
+
+    prompt = ROOT / "scripts" / "prompts" / "batch_template.md"
+    if prompt.exists():
+        out["scripts/batch_template.md"] = prompt.read_bytes()
+
+    for rel in VIEWER_ASSETS:
+        src = ROOT / "atlas-kit" / "resource" / rel
+        if src.exists():
+            out["atlas-kit/resource_" + rel.replace("/", "_")] = src.read_bytes()
+    return out
 
 
 def iter_files(src: Path, skip_vendor_tools: bool = True):
@@ -145,22 +210,20 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 
     sc = spec.get("scripts")
     if sc == "all":
-        for f in iter_files(ROOT / "scripts"):
-            out.append((f, dst_root / "scripts" / f.relative_to(ROOT / "scripts")))
+        # 两级目录：只带顶层入口；novel_atlas 包由 generated() 压成 zip
+        for f in sorted((ROOT / "scripts").glob("*.py")):
+            if f.name in NEVER_VENDOR:
+                continue
+            out.append((f, dst_root / "scripts" / f.name))
     elif isinstance(sc, list):
         for name in sc:
             out.append((ROOT / "scripts" / name, dst_root / "scripts" / name))
 
     if spec.get("template"):
         tpl = ROOT / "template"
-        for name in ("viewer.html", "viewer.css", "viewer.js"):
+        # viewer.js 要合并模块，素材要平铺，都在 generated() 里生成
+        for name in ("viewer.html", "viewer.css"):
             out.append((tpl / name, dst_root / "template" / name))
-        for f in iter_files(tpl / "viewer"):
-            out.append((f, dst_root / "template" / "viewer" / f.relative_to(tpl / "viewer")))
-        # 地图运行时素材：只带 viewer 真正引用的 23 张 webp
-        for rel in VIEWER_ASSETS:
-            out.append((ROOT / "atlas-kit" / "resource" / rel,
-                        dst_root / "atlas-kit" / "resource" / rel))
 
     for name in spec.get("references") or []:
         out.append((ROOT / "references" / name, dst_root / "references" / name))
@@ -171,9 +234,10 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 def check(skill: str, verbose: bool) -> tuple[int, int, int]:
     """比较源与副本。返回 (缺失, 过期, 多余)。"""
     pairs = plan(skill)
+    gen = generated(skill)
     dst_root = SKILLS / skill
     missing = outdated = extra = 0
-    expected = {d for _, d in pairs}
+    expected = {d for _, d in pairs} | {dst_root / rel for rel in gen}
 
     for src, dst in pairs:
         if not src.exists():
@@ -185,6 +249,23 @@ def check(skill: str, verbose: bool) -> tuple[int, int, int]:
             if verbose:
                 print(f"  缺  {dst.relative_to(SKILLS)}")
         elif digest(src) != digest(dst):
+            outdated += 1
+            if verbose:
+                print(f"  旧  {dst.relative_to(SKILLS)}")
+
+    for rel, data in gen.items():
+        dst = dst_root / rel
+        if not dst.exists():
+            missing += 1
+            if verbose:
+                print(f"  缺  {dst.relative_to(SKILLS)}")
+            continue
+        try:
+            same = (_zip_members(dst.read_bytes()) == _zip_members(data)
+                    if rel.endswith(".zip") else dst.read_bytes() == data)
+        except zipfile.BadZipFile:
+            same = False
+        if not same:
             outdated += 1
             if verbose:
                 print(f"  旧  {dst.relative_to(SKILLS)}")
@@ -201,6 +282,7 @@ def check(skill: str, verbose: bool) -> tuple[int, int, int]:
 
 def sync(skill: str, prune: bool) -> tuple[int, int]:
     pairs = plan(skill)
+    gen = generated(skill)
     dst_root = SKILLS / skill
     written = 0
     for src, dst in pairs:
@@ -213,17 +295,34 @@ def sync(skill: str, prune: bool) -> tuple[int, int]:
         shutil.copy2(src, dst)
         written += 1
 
+    for rel, data in gen.items():
+        dst = dst_root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            if rel.endswith(".zip"):
+                try:
+                    if _zip_members(dst.read_bytes()) == _zip_members(data):
+                        continue
+                except zipfile.BadZipFile:
+                    pass
+            elif dst.read_bytes() == data:
+                continue
+        dst.write_bytes(data)
+        written += 1
+
     with open(dst_root / "_VENDORED.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(BANNER)
 
     pruned = 0
     if prune:
-        expected = {d for _, d in pairs}
+        expected = {d for _, d in pairs} | {dst_root / rel for rel in gen}
         for f in list(iter_files(dst_root, skip_vendor_tools=False)):
             if f in expected or is_own(dst_root, f):
                 continue
             f.unlink()
             pruned += 1
+        for d in list(dst_root.rglob("__pycache__")):
+            shutil.rmtree(d, ignore_errors=True)
         for d in sorted(dst_root.rglob("*"), reverse=True):
             if d.is_dir() and not any(d.iterdir()):
                 d.rmdir()
@@ -239,6 +338,9 @@ def manifest_digest() -> str:
             if src.exists():
                 h.update(src.relative_to(ROOT).as_posix().encode())
                 h.update(src.read_bytes())
+        for rel, data in sorted(generated(skill).items()):
+            h.update(("gen:" + rel).encode())
+            h.update(_zip_members(data).__repr__().encode() if rel.endswith(".zip") else data)
     return h.hexdigest()[:12]
 
 

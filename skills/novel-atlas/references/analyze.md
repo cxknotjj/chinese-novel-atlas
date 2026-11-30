@@ -68,7 +68,7 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
-- 每批 10 章，只读 `chapters/ch-XXX.txt` 的当前批次，按 `<SKILL_DIR>/scripts/prompts/batch_template.md` 的模板写成 `out/batch-XX.json`
+- 每批 10 章，只读 `chapters/ch-XXX.txt` 的当前批次，按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完后立即做 JSON 解析和字段自检；每批每一章都要有记录，章号必须与输入一致
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
@@ -81,7 +81,7 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），把批次分给多个子 agent 并行抽取，产物与串行完全一致——merge 会统一 id 和别名。
 
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
-- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/prompts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。
+- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。
 - **并行度 4–8。** 按机器和额度调，不要一章开一个 agent；子 agent 之间不共享上下文，命名不一致属正常，交给 merge 归并。
 - **父 agent 只做四件事。** 拆批次表并分派 → 逐批验收（JSON 可解析、章号齐全）→ 汇总进度并重跑失败批次 → 单点执行第 3 步 merge，不要并行 merge。
 - **子 agent 同样受硬性约束。** 只读当前批次的 `chapters/`，写完落盘就丢弃原文；整本塞进子 agent 的上下文等于没拆。
@@ -153,7 +153,7 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，构建时按职责拼接 `template/viewer/*.js`，再内联样式和入口，产出单文件 `atlas.html`。
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 `viewer.js` 由 `template/viewer/` 的 13 个模块按文件名拼成，安装包里是合并后的单文件）。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
@@ -225,9 +225,9 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 | 虚构样例 | ✅ 完成（仓库 `output/fictional/`，18 角色 / 25 关系 / 12 伏笔） |
 | 视图模板 `template/viewer.*` | ✅ 完成（HTML 骨架 + CSS + JS，构建时内联为单文件；八视图，含地图三子视图：示意 2D / 证据方位 / 拓扑） |
 | `scripts/chunk.py` | ✅ 分章 + 编码探测 + 模式打分 + 兜底 |
-| `scripts/prompts/batch_template.md` | ✅ 执行 agent 的批次输出模板 |
+| `scripts/batch_template.md` | ✅ 执行 agent 的批次输出模板 |
 | `scripts/realms.py` | ✅ 境界扫描 / 候选生成 / 体系校验 |
-| `scripts/merge.py` + `novel_atlas/merge/` | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生 |
+| `scripts/merge.py` + `novel_atlas.zip` 内的 `novel_atlas/merge/` | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生 |
 | `scripts/mentions.py` | ✅ 伏笔提及追踪（沉默时长判定 + `--apply` 回写） |
 | `scripts/validate.py` | ✅ schema 全量校验（含「空间」规则：两端 id、枚举、evidence 完整性；「地图」规则：map_layout 枚举、引用 id 与坐标范围） |
 | `scripts/build.py` | ✅ 单文件内嵌 / 外链 data.js |
