@@ -28,7 +28,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 导出读者站 / 单文件 / 设定集 / 角色表 / CSV | `references/export.md` | `export.py`、`build_reader.py` |
 | 给书画地图、补 `map_layout`、排查渲染 | `references/map.md` | `atlas_map.py` + `atlas-kit` |
 
-**只读需要的那一份。** 六份加起来约 900 行，一次全读会挤掉正文预算；流程之间没有隐藏依赖，按意图取用即可。地图素材已内置在 `atlas-kit/`（36 张 webp，平铺为 `resource_*.webp`），六个流程都装完即用。
+**只读需要的那一份。** 六份加起来约 900 行，一次全读会挤掉正文预算；流程之间没有隐藏依赖，按意图取用即可。地图素材也随包内置（36 张 webp，放在 atlas-kit 目录，文件名以 resource 开头），六个流程装完即用。
 
 ## 四条共同契约
 
