@@ -172,13 +172,17 @@ def main():
     for n in names:
         df[n] = len(chapters_of(corpus, spans, n))
 
-    out, no_kw = {}, 0
+    out, no_kw = {}, []
     for f in data.get("foreshadows") or []:
         fid = f.get("id")
         content = f.get("content") or ""
         kws = pick_keywords(content, names, df, total_ch)
         if not kws:
-            no_kw += 1
+            # 没匹配到实体名时给可执行建议，别只报一个数字。
+            candidates = [n for n in names if n not in content and len(n) >= 2]
+            candidates.sort(key=lambda n: (df.get(n, 0), -len(n)))
+            no_kw.append({"id": fid, "content": content[:48],
+                          "suggest": candidates[:3]})
             continue
         chs = sorted(set().union(*(set(chapters_of(corpus, spans, k)) for k in kws)))
         # 只看埋设之后（含埋设章）
@@ -196,7 +200,9 @@ def main():
 
     print(f"章节 {total_ch} · 已分析到第 {live} 章")
     print(f"伏笔 {len(data.get('foreshadows') or [])} 条，追踪成功 {len(out)} 条"
-          f"（{'%d 条无可用关键词' % no_kw if no_kw else '全部命中'}）")
+          f"（{'%d 条无可用关键词' % len(no_kw) if no_kw else '全部命中'}）")
+    for row in no_kw:
+        print(f"  未匹配 {row['id']}：{row['content']} → 建议 {', '.join(row['suggest']) or '无稀有专名，改为从原文补关键词'}")
     print(f"输出 {dst}")
 
     if args.apply:

@@ -102,7 +102,8 @@
 | `platform` | string | | 首发平台：`起点` `番茄` `晋江` `七猫` `其他` |
 | `status` | enum | | `连载中` / `完结` / `太监` |
 | `source_file` | string | | 源文件名（不含路径） |
-| `chars` | int | ✓ | 正文字数 |
+| `chars` | int | ✓ | **已分析部分**正文字数（= 已切章节字数） |
+| `chars_full` | int | | 源文件全文去空白字数；找不到源文件时与 `chars` 相同 |
 | `chapters` | int | ✓ | 总章数 |
 | `analyzed_at` | string | ✓ | ISO 8601 UTC |
 | `model` | string | ✓ | 抽取方式标记；当前由执行 agent 原生抽取，固定 `"manual"` |
@@ -147,6 +148,8 @@
 | `desc` | string | | 全书视角说明；投影时优先用 `desc_safe` / `desc_by_ch` |
 | `desc_safe` / `attrs_safe` | string / object | | 到 `first_ch` 为止读者可知的说明 |
 | `desc_by_ch` / `attrs_by_ch` | object | | 章号 → 该章可知文本，投影时取 ≤ cutoff 的最大章 |
+| `kind` | enum | | `realm`（默认）/ `technique_tier`（功法层级，甘特图换色并显示标注） |
+| `parallel` | string[] | | `kind=technique_tier` 时并列的功法名（如 `象甲功`） |
 
 **为什么必须是独立表**：`order` 是「有序链」。放进无序的 `concepts` 里，后面每次比较都要写特例。境界是网文战力的唯一标尺，必须一等公民。
 
@@ -361,7 +364,8 @@
 | `payoff_ch` | int \| null | | 回收章；未回收为 `null` |
 | `payoff_quote` | string | | 坐标 |
 | `last_mention_ch` | int \| null | | 最后一次被提及的章，由 `scripts/mentions.py` 生成 |
-| `keywords` | string[] | | 用于追踪提及的指纹词（自动挑选的稀有实体名） |
+| `keywords` | string[] | | 抽取阶段能填就填的指纹词（1–3 个稀有专名，排除主角名） |
+| `evergreen` | bool | | 常驻设定：不进 overdue 统计，页面单列「常驻设定」 |
 | `status` | enum | | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，见下 |
 | `thread` | string | | 所属线索，便于分组查看 |
 | `importance` | number | ✓ | 0–1，影响告警优先级 |
@@ -395,7 +399,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 **这个阈值必须动态**。固定值对短书太松、对长书太紧，告警就没人看了。
 
-**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 `scripts/novel_atlas/`，安装包里是 scripts 下 `na_` 前缀的扁平模块）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
+**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 scripts/novel_atlas 目录，安装包里是 scripts 下 `na_` 前缀的扁平模块）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
 
 **为什么派生**：如果 `status` 是手写死的，作者每更新一章都要回头改一遍所有伏笔状态，必然漏。派生规则保证"当前章一推进，超期告警自动更新"。
 
@@ -475,7 +479,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 ### 地图成熟度分级 M0–M4
 
-地图不是一种渲染样式，而是一种证据等级：没有方位、距离、边界证据时，只能画拓扑关系图，不能画带东南西北和比例尺的地图。分级表述参考公开的证据化拆书规范（调研见 `references/map-research.md` §3.1）：
+地图不是一种渲染样式，而是一种证据等级：没有方位、距离、边界证据时，只能画拓扑关系图，不能画带东南西北和比例尺的地图。分级表述参考公开的证据化拆书规范（调研结论已并入本文）：
 
 | 等级 | 名称 | 允许表达 | 不允许做 |
 |---|---|---|---|
@@ -733,11 +737,11 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 #### 位图资源与内联约定（asset）
 
-示意 2D 的网页素材在 `atlas-kit/resource/`，直接消费 webp，不再经过构建转换：
+示意 2D 的网页素材在 atlas-kit/resource 目录下（安装包里平铺为 `atlas-kit/resource_*.webp`），直接消费 webp，不再经过构建转换：
 
 - `terrain/` `water/` `architecture/` `vegetation/` `support/` `l1/` `l2/` `l3/` `l4/` 共 36 件 webp；
-- `template/viewer/60-map-surface.js`（安装包里合并进 `template/viewer.js`）的资产表按类别引用这些 webp；缺图时构建失败；
-- `atlas-kit/manifest.json` 记录同一批资产的 id / pivot / size / file，Python 渲染器共用。
+- 仓库里的 60-map-surface 模块（安装包中已合并进 `template/viewer.js`）按类别引用这些 webp；缺图时构建失败；
+- `atlas-kit/manifest.json` 记录同一批资产的 id / pivot / size / file，Python 渲染器共用（安装包也带一份元数据副本）。
 
 **内联机制**：模板 JS 用占位符 `__ASSET__:resource/terrain/terrain_peak_02.webp`；`scripts/build.py` 构建时按 `atlas-kit/resource/<相对路径>` 读文件（安装包里素材平铺为 `atlas-kit/resource_terrain_terrain_peak_02.webp`，构建器会自动回退到平铺名），转 `data:<mime>;base64,…` 内联进单文件 HTML。占位符残留或图片缺失时构建**直接失败**；构建日志打印「内联 N 张 / 原始 KB / base64 后约 KB」。
 
@@ -871,7 +875,8 @@ v1.0 的古典小说样例已移除，不再维护，不参与校验。
 | 2.3 | 新增可选 `spatial_relations`（每条带 `evidence` 章号 + 原文片段）与「地图」视图（M1 拓扑 / M2 证据化示意）；`places` 语义不变、无坐标字段；M2 约束不足自动回退 M1 |
 | 2.4 | 地图视图调整为三子视图：示意 2D（默认，可选 `map_layout` 人工近似坐标）/ 证据方位（原 M2）/ 拓扑（原 M1，次要）；示意坐标与原文方位证据分开标注，缺失 `map_layout` 时 2D 回退拓扑 |
 | 2.5 | `map_layout` 新增可选 `terrain`（装饰地形：脊线/河流/湖泊/岛链）与 `routes`（弯曲航路）；地形与海岸轮廓标注为装饰性示意、非原文地理事实，印章 `示意地图 · 非精确比例` |
-| 2.6 | 2D 改为位图底图（`template/assets/map/web/`，`__ASSET__` 占位符构建内联）；`terrain` 字段保留但当前视图不渲染；默认层改「全部」；字号/节点半径/LOD 按 1920 底图尺度更新 |
+| 2.6 | 2D 改为位图底图（仓库 template/assets/map/web 目录，`__ASSET__` 占位符构建内联）；`terrain` 字段保留但当前视图不渲染；默认层改「全部」；字号/节点半径/LOD 按 1920 底图尺度更新 |
 | 2.7 | 2D 改为空地图背景（`backgrounds/web/blank-map-light.webp` / `blank-map-dark.webp`）+ 图标组织（徽章/头像/标记）；撤掉地形底图、浮空岛、祥云、山林等资产（保留备用、当前不消费）；两簇构图、仅一条远海航路；印章改 `空图示意 · 非精确比例`；体积预算按当前消费资产重算（原始约 0.95MB / base64 后约 1.27MB） |
 | 2.8 | 读者向：新增 `_reader` / `anomalies` / `_mapLevels` / `_anomalyMeta` 派生字段；支持 `cutoff_ch` 投影、疑点索引、M0–M4 分级、`time_slices` 时态切片 |
 | 2.9 | 地图编排器内置拖拽节点、节点分层、挂/移除 21 件底件并导出 map-layout；示意 2D 显示 M 等级、层筛选、时间切片下拉与 PNG/SVG |
+| 2.10 | `realms[]` 新增 `kind: technique_tier` 与 `parallel`；`foreshadows[].evergreen` 常驻设定不进超期统计；`meta.chars_full` 区分全书字数；投影新增按章安全简介字段 |

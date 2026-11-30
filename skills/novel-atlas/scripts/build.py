@@ -128,9 +128,9 @@ def main():
     ap.add_argument("--template", default=str(ROOT / "template" / "viewer.html"))
     ap.add_argument("--external", action="store_true",
                     help="数据写成 data.js 外链，而不是内嵌")
-    ap.add_argument("--assets", choices=["inline", "link"], default="inline",
-                    help="素材处理：inline 内嵌 base64（单文件，默认）；"
-                         "link 写相对路径并拷到 <out>/assets/（站点 demo 用，首屏小 1.5MB）")
+    ap.add_argument("--assets", choices=["auto", "inline", "link"], default="auto",
+                    help="素材处理：auto（默认，无 map_layout 时 link，否则 inline）；"
+                         "inline 内嵌 base64；link 写相对路径并拷到 <out>/assets/")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
@@ -182,7 +182,27 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     tpl = tpl_path.read_text(encoding="utf-8")
-    tpl = inline_assets(tpl, tpl_path, args.assets, out_dir)
+    asset_sources = [tpl]
+    for name in ("viewer.css",):
+        p = tpl_path.parent / name
+        if p.exists():
+            asset_sources.append(p.read_text(encoding="utf-8"))
+    if (tpl_path.parent / "viewer.js").exists():
+        try:
+            asset_sources.append(load_viewer_source(tpl_path))
+        except SystemExit:
+            pass
+    used_assets = sorted(set(ASSET_RE.findall("\n".join(asset_sources))))
+    asset_mode = args.assets
+    if asset_mode == "auto":
+        # 没有 map_layout 时地图回退拓扑，底图一张也用不到：别把 2.9MB 塞进 HTML。
+        asset_mode = "inline" if data.get("map_layout") else "link"
+        if asset_mode == "link" and used_assets:
+            size = sum((asset_source(tpl_path, p).stat().st_size
+                        for p in used_assets if asset_source(tpl_path, p).exists()), 0)
+            print(f"未使用素材 {len(used_assets)} 张 / 可省 {size / 1024 / 1024:.2f} MB"
+                  "（无 map_layout，改用 link 模式）")
+    tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir)
 
     if DATA_TAG not in tpl:
         raise SystemExit(f"模板里找不到数据占位 {DATA_TAG}，请检查 {tpl_path}")

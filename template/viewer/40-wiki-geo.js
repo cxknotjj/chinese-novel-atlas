@@ -50,7 +50,9 @@
         title: '势力 / 器物 / 妖兽', items: others.slice(wikiOtherPage * WIKI_PAGE_SIZE, (wikiOtherPage + 1) * WIKI_PAGE_SIZE),
         total: others.length, page: wikiOtherPage, attr: 'wother', showType: true
       },
-      { title: '境界体系', items: REALMS.map(r => ({ id: r.id, name: r.name, desc: r.desc })), total: REALMS.length, showType: false },
+      { title: '境界体系', items: REALMS.map(r => ({ id: r.id,
+        name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
+        desc: r.desc })), total: REALMS.length, showType: false },
       {
         title: '地点', items: D.places.slice(wikiPlacePage * WIKI_PAGE_SIZE, (wikiPlacePage + 1) * WIKI_PAGE_SIZE),
         total: D.places.length, page: wikiPlacePage, attr: 'wplace', showType: false

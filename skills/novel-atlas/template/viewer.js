@@ -286,6 +286,7 @@
   const STATUS_META = {
     overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
     planted: { cn: '待回收', color: '#B8925A', bg: '#FBF5EA' },
+    evergreen: { cn: '常驻设定', color: '#6B7F9E', bg: '#EEF2F7' },
     paid:    { cn: '有回收章', color: '#5A7A5E', bg: '#EFF5EE' },
     dropped: { cn: '已放弃', color: '#9A9488', bg: '#F2EFE7' }
   };
@@ -301,6 +302,7 @@
     return CURRENT_CH - last;
   }
   function fsStatus(f) {
+    if (f.evergreen) return 'evergreen';   // 常驻设定不进超期统计
     if (f.payoff_ch !== null && f.payoff_ch !== undefined && f.payoff_ch !== f.plant_ch) return 'paid';
     if (f.status === 'dropped') return 'dropped';
     return fsSilent(f) > FS_THRESHOLD ? 'overdue' : 'planted';
@@ -2062,7 +2064,9 @@
         title: '势力 / 器物 / 妖兽', items: others.slice(wikiOtherPage * WIKI_PAGE_SIZE, (wikiOtherPage + 1) * WIKI_PAGE_SIZE),
         total: others.length, page: wikiOtherPage, attr: 'wother', showType: true
       },
-      { title: '境界体系', items: REALMS.map(r => ({ id: r.id, name: r.name, desc: r.desc })), total: REALMS.length, showType: false },
+      { title: '境界体系', items: REALMS.map(r => ({ id: r.id,
+        name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
+        desc: r.desc })), total: REALMS.length, showType: false },
       {
         title: '地点', items: D.places.slice(wikiPlacePage * WIKI_PAGE_SIZE, (wikiPlacePage + 1) * WIKI_PAGE_SIZE),
         total: D.places.length, page: wikiPlacePage, attr: 'wplace', showType: false
@@ -6098,7 +6102,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ? (D.entities.flatMap(e => e.power_history || []).filter(p => p.realm === r.id).length) : 0;
       return `
       <div class="realm-step" style="background:linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)});border-color:${shade(base, 66)};border-left:3px solid ${shade(base, 48)}">
-        <div class="rn" style="color:${shade(base, 32)}">${r.name}</div>
+        <div class="rn" style="color:${shade(base, 32)}">${r.name}${r.kind === 'technique_tier' ? ' · 功法层级' : ''}</div>
         <div class="rs">${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}</div>
         ${bars}
       </div>`;
@@ -6182,7 +6186,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   const FS_PAGE_SIZE = 15;
   let fsPage = 0;
   let fsFilter = 'all';
-  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', paid: '有回收章', dropped: '已放弃' };
+  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
   const chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
 
   function fsEvidence(f) {
@@ -6211,10 +6215,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
 
   function renderForeshadow() {
-    const counts = { overdue: 0, planted: 0, paid: 0, dropped: 0 };
+    const counts = { overdue: 0, planted: 0, evergreen: 0, paid: 0, dropped: 0 };
     FORESHADOWS.forEach(f => counts[fsStatus(f)]++);
 
-    const order = { overdue: 0, planted: 1, dropped: 2, paid: 3 };
+    const order = { overdue: 0, planted: 1, evergreen: 2, dropped: 3, paid: 4 };
     const filtered = fsFilter === 'all'
       ? FORESHADOWS.slice()
       : FORESHADOWS.filter(f => fsStatus(f) === fsFilter);
@@ -6248,6 +6252,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         </div>
         <div class="fs-stat${fsFilter === 'planted' ? ' on' : ''}" data-fs-filter="planted" role="button" tabindex="0">
           <div class="v">${counts.planted}</div><div class="k">待回收</div>
+        </div>
+        <div class="fs-stat${fsFilter === 'evergreen' ? ' on' : ''}" data-fs-filter="evergreen" role="button" tabindex="0">
+          <div class="v">${counts.evergreen}</div><div class="k">常驻设定</div>
         </div>
         <div class="fs-stat${fsFilter === 'paid' ? ' on' : ''}" data-fs-filter="paid" role="button" tabindex="0">
           <div class="v">${counts.paid}</div><div class="k">有回收章</div>

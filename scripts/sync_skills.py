@@ -51,7 +51,7 @@ VENDOR = {
     "novel-atlas": {
         "scripts": "all",
         "template": True,
-        "references": ["schema.md", "place-taxonomy.md", "map-research.md"],
+        "references": ["schema.md", "place-taxonomy.md"],
     },
 }
 
@@ -158,6 +158,11 @@ def generated(skill: str) -> dict[str, bytes]:
     prompt = ROOT / "scripts" / "prompts" / "batch_template.md"
     if prompt.exists():
         out["scripts/batch_template.md"] = prompt.read_bytes()
+
+    # 资产清单随 skill 分发，文档与审计可直接引用；地图编排仍需要完整仓库。
+    manifest = ROOT / "atlas-kit" / "manifest.json"
+    if manifest.exists():
+        out["atlas-kit/manifest.json"] = manifest.read_bytes()
 
     for rel in VIEWER_ASSETS:
         src = ROOT / "atlas-kit" / "resource" / rel
@@ -283,6 +288,8 @@ def sync(skill: str, prune: bool) -> tuple[int, int]:
 
     with open(dst_root / "_VENDORED.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(BANNER)
+        f.write(f"\n- 整体指纹：`{manifest_digest()}`\n")
+        f.write(f"- 内置文件数：{len({str(d.relative_to(dst_root)) for _, d in pairs} | set(gen))}\n")
 
     pruned = 0
     if prune:

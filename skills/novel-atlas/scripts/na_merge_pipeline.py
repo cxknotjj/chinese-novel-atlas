@@ -21,6 +21,47 @@ from .relations import merge_relations
 from .spatial import load_spatial
 
 
+def _ch_range(batch):
+    chs = [c.get("ch") for c in (batch.get("chapters") or [])
+           if isinstance(c.get("ch"), int)]
+    return [min(chs), max(chs)] if chs else None
+
+
+def _write_progress(root, batch_dir, batches, cm):
+    """记录每批状态，供 agent 判断续跑点，不再靠 ls out/。"""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    done = {name: _ch_range(b) for name, b in batches}
+    rows = []
+    for f in sorted(batch_dir.glob("batch-*.json")):
+        status = "failed" if f.name.endswith(".failed.json") else (
+            "done" if f.name in done else "pending")
+        rng = done.get(f.name)
+        if rng is None and status == "pending":
+            try:
+                rng = _ch_range(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                rng = None
+        rows.append({"batch": f.stem, "ch_range": rng, "status": status,
+                     "at": now if status == "done" else None})
+    # chunk-meta 里有全部章号时，把尚未写出的批次也列为 pending。
+    all_ch = [c.get("ch") for c in (cm.get("chapters") or [])
+              if isinstance(c.get("ch"), int)]
+    covered = set()
+    for row in rows:
+        if row["ch_range"]:
+            covered.update(range(row["ch_range"][0], row["ch_range"][1] + 1))
+    for start in range(0, len(all_ch), 10):
+        chunk = all_ch[start:start + 10]
+        if any(ch in covered for ch in chunk):
+            continue
+        idx = start // 10 + 1
+        rows.append({"batch": f"batch-{idx:02d}",
+                     "ch_range": [chunk[0], chunk[-1]], "status": "pending", "at": None})
+    rows.sort(key=lambda r: r["batch"])
+    (root / "progress.json").write_text(
+        json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def merge_book(root, *, out="", batches="", title="", author="", genre="未标注",
                platform="", status="完结", elapsed=0):
     """读取批次并写出 data.json / merge-log.json，返回 (data, log, out, stats)。"""
@@ -35,8 +76,12 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
 
     cm_path = root / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else {}
+    ov_path = root / "merge_overrides.json"
+    overrides = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
+    if overrides:
+        print(f"读入归并覆盖 {ov_path.name}")
 
-    ents, id_map, merge_log = merge_entities(batches)
+    ents, id_map, merge_log = merge_entities(batches, overrides)
     ents = normalize_groups(ents)
     rels = merge_relations(batches, id_map)
     chaps = merge_chapters(batches, cm, id_map)
@@ -100,7 +145,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             "platform": platform,
             "status": status,
             "source_file": source_file,
-            "chars": book_chars if book_chars else cm.get("total_chars", 0),
+            # chars = 已分析部分；chars_full = 源文件全文（找不到源文件时与 chars 相同）
+            "chars": cm.get("total_chars", 0),
+            "chars_full": book_chars if book_chars else cm.get("total_chars", 0),
             "chapters": total_chapters,
             "analyzed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "model": "manual",
@@ -110,7 +157,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
                          "chapters_skipped": max(total_chapters - len(chaps), 0)},
             "note": (f"分批抽取后合并；{len(ents)} 个实体经名称/别名归并"
                      + "；原生抽取"
-                     + ("" if book_chars else "；chars 仅为已切分章节字数")),
+                     + ("；chars 为已分析部分，chars_full 为全书" if book_chars
+                        else "；未找到源文件，chars/chars_full 均为已切分章节字数")),
         },
         "volumes": build_volumes(cm, chaps),
         "realms": realms,
@@ -140,6 +188,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     merge_log["summary"]["foreshadows_out"] = len(fores)
     (out_path.parent / "merge-log.json").write_text(
         json.dumps(merge_log, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_progress(root, batch_dir, batches, cm)
 
     stats = {
         "entities_in": sum(len(b.get("entities", [])) for _, b in batches),

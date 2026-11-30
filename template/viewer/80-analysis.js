@@ -288,7 +288,7 @@
         ? (D.entities.flatMap(e => e.power_history || []).filter(p => p.realm === r.id).length) : 0;
       return `
       <div class="realm-step" style="background:linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)});border-color:${shade(base, 66)};border-left:3px solid ${shade(base, 48)}">
-        <div class="rn" style="color:${shade(base, 32)}">${r.name}</div>
+        <div class="rn" style="color:${shade(base, 32)}">${r.name}${r.kind === 'technique_tier' ? ' · 功法层级' : ''}</div>
         <div class="rs">${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}</div>
         ${bars}
       </div>`;
@@ -372,7 +372,7 @@
   const FS_PAGE_SIZE = 15;
   let fsPage = 0;
   let fsFilter = 'all';
-  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', paid: '有回收章', dropped: '已放弃' };
+  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
   const chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
 
   function fsEvidence(f) {
@@ -401,10 +401,10 @@
   }
 
   function renderForeshadow() {
-    const counts = { overdue: 0, planted: 0, paid: 0, dropped: 0 };
+    const counts = { overdue: 0, planted: 0, evergreen: 0, paid: 0, dropped: 0 };
     FORESHADOWS.forEach(f => counts[fsStatus(f)]++);
 
-    const order = { overdue: 0, planted: 1, dropped: 2, paid: 3 };
+    const order = { overdue: 0, planted: 1, evergreen: 2, dropped: 3, paid: 4 };
     const filtered = fsFilter === 'all'
       ? FORESHADOWS.slice()
       : FORESHADOWS.filter(f => fsStatus(f) === fsFilter);
@@ -438,6 +438,9 @@
         </div>
         <div class="fs-stat${fsFilter === 'planted' ? ' on' : ''}" data-fs-filter="planted" role="button" tabindex="0">
           <div class="v">${counts.planted}</div><div class="k">待回收</div>
+        </div>
+        <div class="fs-stat${fsFilter === 'evergreen' ? ' on' : ''}" data-fs-filter="evergreen" role="button" tabindex="0">
+          <div class="v">${counts.evergreen}</div><div class="k">常驻设定</div>
         </div>
         <div class="fs-stat${fsFilter === 'paid' ? ' on' : ''}" data-fs-filter="paid" role="button" tabindex="0">
           <div class="v">${counts.paid}</div><div class="k">有回收章</div>

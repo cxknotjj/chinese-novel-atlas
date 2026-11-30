@@ -153,7 +153,7 @@ class InlineAssetTest(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
                  "--data", str(data_json), "--out", str(out_dir),
-                 "--template", str(tpl), "--skip-validate"],
+                 "--template", str(tpl), "--skip-validate", "--assets", "inline"],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0,
                              f"构建失败：{proc.stderr or proc.stdout}")

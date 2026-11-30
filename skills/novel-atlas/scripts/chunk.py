@@ -341,6 +341,9 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="只保留前 N 章（等价于 --range ch1-chN）")
     ap.add_argument("--range", dest="chapter_range", default="",
                     help="只保留指定章段，如 ch1-ch50 / ch50- / -ch50")
+    ap.add_argument("--workdir", default="",
+                    help="中间件目录：章节 txt 与 chunk-meta.json 写到这里（如 _work/），"
+                         "交付物仍留在 --out")
     ap.add_argument("--min-chars", type=int, default=300)
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true")
@@ -401,7 +404,8 @@ def main():
         chunks = [c for c in chunks if c["num"] <= args.limit]
 
     out_dir = Path(args.out)
-    ch_dir = out_dir / "chapters"
+    work_dir = Path(args.workdir) if args.workdir else out_dir
+    ch_dir = work_dir / "chapters"
     ch_dir.mkdir(parents=True, exist_ok=True)
     for old in ch_dir.glob("ch-*.txt"):
         old.unlink()
@@ -422,7 +426,7 @@ def main():
         total += chars
 
     if front:
-        (out_dir / "front-matter.txt").write_text(front, encoding="utf-8")
+        (work_dir / "front-matter.txt").write_text(front, encoding="utf-8")
 
     meta = {
         "source": Path(args.src).name,
@@ -439,7 +443,7 @@ def main():
         "has_front_matter": bool(front),
         "chapters": records,
     }
-    (out_dir / "chunk-meta.json").write_text(
+    (work_dir / "chunk-meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if args.quiet:

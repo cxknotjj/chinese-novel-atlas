@@ -45,6 +45,12 @@ STOP_PREFIX = ("这是", "那是", "你能", "我能", "他把", "她把", "并"
 CN_NUM = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
           "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "百": 100}
 
+# 常见误词：出现频繁但多半不是境界（"后天加染""怦然心动""融合到一起"）。
+# 默认降权，命中句一并打印，由执行 agent 决定是否真正建条目。
+NOISE_WORDS = {"后天", "心动", "融合", "通灵", "练气打坐", "先天"}
+NOISE_WEIGHT = 0.2
+QUOTE_RE = re.compile(r"ch\d+(?::p\d+)?")
+
 
 def cn2int(s):
     """中文数字转整数，支持 1-99 与百位。失败返回 None。"""
@@ -88,7 +94,8 @@ def load_chapters(root):
 
 def scan(chapters):
     """返回 {realm_word: {count, first_ch, chapters:set}} 与功法层级候选。"""
-    words = defaultdict(lambda: {"count": 0, "first_ch": None, "chapters": set()})
+    words = defaultdict(lambda: {"count": 0, "weight": 0.0, "first_ch": None,
+                                 "chapters": set(), "sample": ""})
     layers = defaultdict(lambda: {"count": 0, "first_ch": None, "chapters": set(), "max": 0})
     techs = defaultdict(lambda: {"count": 0, "first_ch": None, "max_layer": 0, "chapters": set()})
 
@@ -107,9 +114,12 @@ def scan(chapters):
             if c:
                 r = words[w]
                 r["count"] += c
+                r["weight"] += c * (NOISE_WEIGHT if w in NOISE_WORDS else 1.0)
                 r["chapters"].add(ch)
                 if r["first_ch"] is None:
                     r["first_ch"] = ch
+                    i = text.find(w)
+                    r["sample"] = re.sub(r"\s+", " ", text[max(0, i - 12):i + len(w) + 12])
 
         for m in LAYER_RE.finditer(text):
             n = cn2int(m.group(1))
@@ -143,10 +153,12 @@ def report(words, layers, techs, chapters):
     print(f"扫描 {len(chapters)} 章，共 {sum(len(t) for _, t in chapters):,} 字\n")
 
     if words:
-        print("=== 境界词（按首次出现章排序）===")
-        print(f"  {'境界':<6} {'次数':>5}  {'首现':>5}  {'覆盖章数':>6}")
-        for w, r in sorted(words.items(), key=lambda x: (x[1]["first_ch"], -x[1]["count"])):
-            print(f"  {w:<6} {r['count']:>5}  {r['first_ch']:>5}  {len(r['chapters']):>6}")
+        print("=== 境界词（按首次出现章排序；噪声词已降权）===")
+        print(f"  {'境界':<6} {'次数':>5} {'权重':>6}  {'首现':>5}  {'覆盖章数':>6}  命中句")
+        for w, r in sorted(words.items(), key=lambda x: (x[1]["first_ch"], -x[1]["weight"])):
+            flag = " ⚠噪声" if w in NOISE_WORDS else ""
+            print(f"  {w:<6} {r['count']:>5} {r['weight']:>6.1f}  {r['first_ch']:>5}  "
+                  f"{len(r['chapters']):>6}  {r['sample'][:40]}{flag}")
     else:
         print("=== 境界词 ===\n  未命中任何常见境界词")
 
@@ -176,13 +188,35 @@ def report(words, layers, techs, chapters):
 
 
 def check(root, spec_path):
-    """校验 data.json 的 power_history 是否符合给定体系。"""
+    """校验体系文件；有 data.json 时再校验 power_history。"""
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
-    order = {r["id"]: r.get("order", 99) for r in spec.get("realms", [])}
-    stages = {r["id"]: set(r.get("stages") or []) for r in spec.get("realms", [])}
-
-    data = json.loads((Path(root) / "data.json").read_text(encoding="utf-8"))
     errs, warns = [], []
+    realm_list = spec.get("realms") or []
+    orders = [r.get("order") for r in realm_list]
+    if orders != list(range(1, len(realm_list) + 1)):
+        errs.append(f"realms[].order 必须从 1 连续递增：{orders}")
+    ids = [r.get("id") for r in realm_list]
+    if len(ids) != len(set(ids)):
+        errs.append("realms[].id 有重复")
+    for r in realm_list:
+        stages = r.get("stages") or []
+        if len(stages) != len(set(stages)):
+            errs.append(f"{r.get('name')} 的 stages 有重复")
+        for key in ("quote", "evidence", "first_quote"):
+            val = r.get(key)
+            if isinstance(val, str) and not QUOTE_RE.search(val):
+                errs.append(f"{r.get('name')} 的 {key} 格式应为 chN:pM：{val}")
+
+    data_path = Path(root) / "data.json"
+    if not data_path.exists():
+        print(f"校验体系 {spec_path}: {len(realm_list)} 个境界")
+        print("\n".join(errs) if errs else "无错误（未找到 data.json，只校验体系文件）")
+        return 0 if not errs else 1
+
+    order = {r["id"]: r.get("order", 99) for r in realm_list}
+    stages = {r["id"]: set(r.get("stages") or []) for r in realm_list}
+
+    data = json.loads(data_path.read_text(encoding="utf-8"))
 
     for e in data["entities"]:
         ph = e.get("power_history") or []
@@ -222,8 +256,9 @@ def main():
         cand = {
             "note": "自动扫描的候选体系，需人工确认 order 与 stages 后再用于 merge",
             "realm_words": [
-                {"name": w, "count": r["count"], "first_ch": r["first_ch"]}
-                for w, r in sorted(words.items(), key=lambda x: x[1]["first_ch"] or 0)
+                {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
+                 "first_ch": r["first_ch"], "sample": r["sample"]}
+                for w, r in sorted(words.items(), key=lambda x: -(x[1]["weight"]))
             ],
             "layer_max": {k: v["max"] for k, v in layers.items()},
             "techniques": [

@@ -58,7 +58,7 @@
   "foreshadows": [
     {"id":"f_xxx","content":"≤50字","plant_ch":12,"plant_quote":"ch12:p8",
      "payoff_ch":null,"payoff_quote":null,"status":"planted","thread":"身世之谜",
-     "importance":0.85,"note":"…"}
+     "importance":0.85,"keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}
   ],
   "realms": [],
   "places": [
@@ -77,7 +77,9 @@
 补充要求：
 
 - `realms` 的权威体系由 `realms.py` 全局生成；每条境界同样可带 `desc_safe` / `desc_by_ch`，避免「练气之后还有三个境界」提前剧透。
+- `foreshadows.keywords`：能填就填。取 1–3 个只在少数章节出现的**稀有专名**（物名、地名、独门术语），排除主角名和「韩立」这类满篇都有的名字；`mentions.py` 会优先用它们追踪提及。
+- `foreshadows.evergreen`：长期作为世界设定反复出现、不宜按「沉默多久」判超期的伏笔填 `true`（如主线随身物），页面单列「常驻设定」。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
-- `born` / `battles`：有明确交手才填，`gap` 用双方境界 `order` 差（a 比 b 强为正）。
+- `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted` 或 `paid`，最终由合并脚本重算。

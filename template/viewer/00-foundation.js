@@ -284,6 +284,7 @@
   const STATUS_META = {
     overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
     planted: { cn: '待回收', color: '#B8925A', bg: '#FBF5EA' },
+    evergreen: { cn: '常驻设定', color: '#6B7F9E', bg: '#EEF2F7' },
     paid:    { cn: '有回收章', color: '#5A7A5E', bg: '#EFF5EE' },
     dropped: { cn: '已放弃', color: '#9A9488', bg: '#F2EFE7' }
   };
@@ -299,6 +300,7 @@
     return CURRENT_CH - last;
   }
   function fsStatus(f) {
+    if (f.evergreen) return 'evergreen';   // 常驻设定不进超期统计
     if (f.payoff_ch !== null && f.payoff_ch !== undefined && f.payoff_ch !== f.plant_ch) return 'paid';
     if (f.status === 'dropped') return 'dropped';
     return fsSilent(f) > FS_THRESHOLD ? 'overdue' : 'planted';

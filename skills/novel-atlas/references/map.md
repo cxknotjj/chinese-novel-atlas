@@ -1,22 +1,22 @@
 # 小说地图渲染
 
 > 本文件是 `novel-atlas` 的「小说地图渲染」流程，按需读取；公共契约见 `SKILL.md`。
-> **地图编排需要一份项目仓库**：`atlas_map.py` 要在同时包含 `atlas-kit/manifest.json`、
-> `atlas-kit/resource/` 与 `scripts/build.py` 的仓库里运行。skill 内置的平铺素材
-> （`atlas-kit/resource_*.webp`）只保证 `build.py` 能直接渲染，不参与编排。
+> **地图编排需要一份项目仓库**：`atlas_map.py` 要在完整仓库里运行（仓库含 atlas-kit/resource 目录、
+> `scripts/build.py`、`template/viewer.js` 与按职责拆开的 viewer 模块）。skill 安装包只内置
+> 平铺素材 `atlas-kit/resource_*.webp` 和一份 `atlas-kit/manifest.json` 元数据，
+> 只保证 `build.py` 能直接渲染，不参与编排。
 
-地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库里按职责拆在 `template/viewer/` 的 `50-map-model.js` / `60-map-surface.js` / `65-map-overlays.js` / `68-map-scene.js`）。
+地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库里按职责拆成 50-map-model / 60-map-surface / 65-map-overlays / 68-map-scene 等模块，安装包内已合并）。
 
 ## 先定位项目根
 
 项目根必须同时包含：
 
 ```text
-atlas-kit/manifest.json
-atlas-kit/resource/
+完整仓库的 atlas-kit 目录（含 resource 子目录与 manifest.json）
 scripts/build.py
 template/viewer.js
-template/viewer/
+仓库里的 template/viewer 模块目录
 ```
 
 默认从当前目录向上找；也可以显式传：
@@ -32,7 +32,7 @@ python "<SKILL_DIR>\scripts\atlas_map.py" --project-root "<项目根>" info
 | 层 | 内容 | 谁负责 |
 |---|---|---|
 | 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `data.json` |
-| 共用底件 | 21 件手绘底件 webp（地形 7 / 水 4 / 建筑 6 / 植被 4）+ 纸底 / 海纹 | `atlas-kit/resource/` |
+| 共用底件 | 21 件手绘底件 webp（地形 7 / 水 4 / 建筑 6 / 植被 4）+ 纸底 / 海纹 | 仓库 atlas-kit/resource 目录（安装包内平铺） |
 | 变量渲染 | 路线、标记、题签、印章、罗盘、海面、标签避让、缩放 LOD | `template/viewer.js` 的 atlas 段 |
 
 21 件 PNG 只作为 `stamps` 摆放，不是整张底图。9 件变量组件全部由 Canvas 画：航线/道路 2 类、题签/印章/罗盘 3 类、地点标记 4 类。**不要把地名、题签、印章、路线文字烘焙进图片。**
@@ -203,11 +203,11 @@ python "<SKILL_DIR>\scripts\atlas_map.py" build `
 - 不要把某一本小说的专名写进渲染代码或底件；多本书共用同一套 21 件 + 9 类变量。
 - 不要编造原文没有的地点或海岸线；`spatial_relations` 不编造方向/距离。示意 2D 可以随机摆放无方位证据的节点，但不能把随机坐标当证据，也不能压住建筑/题签。
 - 不要把 `spatial_relations` 的方向/距离直接换算成像素；示意图不承担测量。
-- 不要在 `template/viewer/` 里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `data.json` 和 `titleByLayer`。
+- 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `data.json` 和 `titleByLayer`。
 
 ## 常见故障
 
-先看 [references/troubleshooting.md](references/troubleshooting.md)。最常见的三个：
+最常见的三个：
 
 - **层切换后建筑全跑到画布中心**：`attach` 的节点被当前层过滤了，或 `attach` 根本不是节点。给 stamp 加正确的 `layer`，并确认 attach 的 place 有 `map_layout.nodes`。
 - **1920 题签末字被印章压住**：不要给 `seal` 写固定 `x/y`，省略后让它自动落在题签下方；同时把 `title.size` 控制在 `≤0.053`。
@@ -217,5 +217,4 @@ python "<SKILL_DIR>\scripts\atlas_map.py" build `
 
 - 契约与字段：[references/web-contract.md](references/web-contract.md)
 - 视觉、构图、验收：[references/style-and-qa.md](references/style-and-qa.md)
-- 故障排查：[references/troubleshooting.md](references/troubleshooting.md)
 - 命令行：[scripts/atlas_map.py](scripts/atlas_map.py)

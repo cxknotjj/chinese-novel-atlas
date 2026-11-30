@@ -69,7 +69,7 @@ def num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def validate(data, report):
+def validate(data, report, chunk_meta=None):
     # ---------- 结构 ----------
     for key in ("meta", "volumes", "realms", "entities", "relations",
                 "chapters", "foreshadows", "knowledge", "places", "concepts"):
@@ -146,6 +146,10 @@ def validate(data, report):
                 if b.get(side) not in ent:
                     report.err("规则1",
                                f"ch{c.get('ch')} battles[{bi}] 的 {side}={b.get(side)} 不是已有实体")
+                elif ent[b[side]].get("type") != "character":
+                    report.err("规则6",
+                               f"ch{c.get('ch')} battles[{bi}] 的 {side}={b[side]} "
+                               f"type={ent[b[side]].get('type')}，battles 只允许 character↔character")
             if b.get("a") and b.get("a") == b.get("b"):
                 report.err("规则1", f"ch{c.get('ch')} battles[{bi}] 双方相同：{b.get('a')}")
             if b.get("gap") is not None and not num(b.get("gap")):
@@ -237,6 +241,12 @@ def validate(data, report):
             report.err("规则5", f"realms.order 应从 1 连续递增，当前 {orders}")
         if len(set(orders)) != len(orders):
             report.err("规则5", "realms.order 有重复")
+    for r in data.get("realms") or []:
+        kind = r.get("kind", "realm")
+        if kind not in ("realm", "technique_tier"):
+            report.err("规则5", f"境界 {r.get('name')} 的 kind 越界：{kind}")
+        if r.get("parallel") is not None and not isinstance(r.get("parallel"), list):
+            report.err("规则5", f"境界 {r.get('name')} 的 parallel 必须是数组")
 
     # ---------- 规则6 战力时间线 ----------
     stages = {rid: set(r.get("stages") or []) for rid, r in realm.items()}
@@ -292,6 +302,14 @@ def validate(data, report):
             if gaps:
                 report.warn("规则8", f"章节序列有 {len(gaps)} 处断档"
                                      f"（如 {gaps[:5]}）")
+        if chunk_meta:
+            ref = {c.get("ch"): c.get("words") for c in (chunk_meta.get("chapters") or [])
+                   if isinstance(c.get("ch"), int) and isinstance(c.get("words"), int)}
+            for c in data.get("chapters") or []:
+                want = ref.get(c.get("ch"))
+                got = c.get("words")
+                if want and isinstance(got, int) and abs(got - want) / want > 0.05:
+                    report.warn("规则8", f"ch{c['ch']} words={got} 与 chunk-meta {want} 差异 >5%")
 
     # ---------- 规则9 伏笔回收章 ----------
     for f in data.get("foreshadows") or []:
@@ -796,7 +814,9 @@ def main():
         raise SystemExit(f"{p} 不是合法 JSON：{e}")
 
     rep = Report()
-    validate(data, rep)
+    cm_path = p.parent / "chunk-meta.json"
+    cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
+    validate(data, rep, chunk_meta=cm)
 
     e_cnt = Counter(r for r, _ in rep.errors)
     w_cnt = Counter(r for r, _ in rep.warnings)

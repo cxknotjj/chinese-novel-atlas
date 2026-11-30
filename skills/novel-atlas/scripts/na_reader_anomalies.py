@@ -124,7 +124,7 @@ def _find_chapters_mentioning(data: dict, names: list[str], after: int) -> list[
 def rule_foreshadow(data: dict, live: int, thr: int) -> list[dict]:
     out = []
     for f in data.get("foreshadows") or []:
-        if f.get("status") == "dropped" or f.get("payoff_ch"):
+        if f.get("status") == "dropped" or f.get("payoff_ch") or f.get("evergreen"):
             continue
         plant = _ch(f.get("plant_ch"), 0) or 0
         last = _ch(f.get("last_mention_ch")) or plant
@@ -177,14 +177,19 @@ def rule_power_regression(data: dict) -> list[dict]:
 
 def rule_battle_gap(data: dict) -> list[dict]:
     out = []
-    names = {e.get("id"): e.get("name") or e.get("id") for e in data.get("entities") or []}
+    ents = {e.get("id"): e for e in data.get("entities") or []}
+    names = {k: e.get("name") or k for k, e in ents.items()}
     for c in data.get("chapters") or []:
         for b in c.get("battles") or []:
-            gap = _ch(b.get("gap"), 0) or 0
-            if abs(gap) < 2:
-                continue
+            gap = _ch(b.get("gap"))
+            if gap is None or abs(gap) < 2:
+                continue   # gap 未核实（任一端无 power_history）时不猜差值
             a, t = b.get("a") or b.get("s"), b.get("b") or b.get("t")
             if not a or not t or a == t:
+                continue
+            # 只有 character↔character 且两端都有战力时间线时，越级才有意义。
+            if any((ents.get(x) or {}).get("type") != "character"
+                   or not (ents.get(x) or {}).get("power_history") for x in (a, t)):
                 continue
             ch = _ch(c.get("ch"), 0) or 0
             _add(out, kind="battle_gap",
@@ -232,7 +237,10 @@ def rule_entity_after_last(data: dict) -> list[dict]:
         hits = _find_chapters_mentioning(data, [e.get("name")] + list(e.get("aliases") or []), last)
         if not hits:
             continue
+        hit_chs = [_ch(h.get("ch")) for h in hits]
+        hit_chs = [c for c in hit_chs if c is not None]
         ch = hits[0]
+        suggest = max(hit_chs) if hit_chs else None
         attrs = e.get("attrs") or {}
         status = " ".join(str(attrs.get(k) or "") for k in ("状态", "结局", "生死"))
         dead = any(w in status for w in ("死", "亡", "陨落", "被杀", "身亡"))
@@ -241,7 +249,8 @@ def rule_entity_after_last(data: dict) -> list[dict]:
              title=(f"{e.get('name')}：记录已死亡，第 {_ch(ch.get('ch'))} 章仍被点名"
                     if dead else f"{e.get('name')}：记录最后出场第 {last} 章，后续仍被点名"),
              detail=(f"attrs 标记死亡/退场，但第 {_ch(ch.get('ch'))} 章摘要仍出现该角色名/别名。"
-                     if dead else f"第 {_ch(ch.get('ch'))} 章摘要仍出现该角色名/别名；last_ch 可能偏早。"),
+                     if dead else f"第 {_ch(ch.get('ch'))} 章摘要仍出现该角色名/别名；last_ch 可能偏早。")
+                     + (f" 建议 last_ch={suggest}（后续仍被点名的最大章）。" if suggest else ""),
              chapter_range=[last, _ch(ch.get("ch"), last) or last],
              entities=[e.get("id")],
              evidence=[_evidence(last, None, "entities.last_ch"),
@@ -249,7 +258,8 @@ def rule_entity_after_last(data: dict) -> list[dict]:
              confidence="medium" if dead else "low",
              severity="warning" if dead else "info",
              reader_note=("可能是回忆/残魂/同名，也可能是死亡记录错误；需回原文确认。"
-                          if dead else "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。"))
+                          if dead else "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。"),
+             extra={"suggested_last_ch": suggest})
     return out
 
 

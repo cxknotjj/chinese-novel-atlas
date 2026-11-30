@@ -13,7 +13,7 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 
 核心产物是 `data.json` + 证据链，不是 HTML；HTML/读者站只是投影。
 
-> **长书建议用子 agent 并行抽批。** 100 章以上（20+ 批）单线程抽取很慢；把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致，速度能快数倍。具体做法见「第 2 步」。
+> **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 2 步」。
 
 ---
 
@@ -51,7 +51,10 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 ```
 
-纯字符处理，零 LLM 调用。产出 `chapters/ch-001.txt` … 和 `chunk-meta.json`。
+纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
+要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json`
+写进 `_work/`，`data.json` / `atlas.html` / `reader-*/` 仍留在 `output/{书名}/`；
+此时后续命令的书目录参数指向 `_work/`，成品目录另行指定。
 
 支持 7 种章节模式自动探测：`第X卷 第Y章` / `第X章` / `第X节` / `第X卷` / `一、` / `1.` / `Chapter 1`，全都不中时按字数兜底。
 
@@ -68,17 +71,16 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
-- 每批 10 章，只读 `chapters/ch-XXX.txt` 的当前批次，按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
-- 写完后立即做 JSON 解析和字段自检；每批每一章都要有记录，章号必须与输入一致
+- 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
+- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --batch out/batch-XX.json --chapters chapters/ --meta chunk-meta.json`，错误必须当场修，非零退出码表示不可用
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
-- 抽取期间每隔约 30 秒向用户报一次进度
+- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它
+**建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
 
-**建议：长书用子 agent 并行抽批**
-
-每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），把批次分给多个子 agent 并行抽取，产物与串行完全一致——merge 会统一 id 和别名。
+每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），经用户同意后把批次分给多个子 agent 并行抽取，产物与串行完全一致——merge 会统一 id 和别名。
 
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
 - **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。
@@ -96,7 +98,11 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 ```
 
-`merge.py` 做四件事：正名 + 别名归并（`韩老魔 → 韩立`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。
+`merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。
+
+误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
+`{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}`。
+主记录默认按「出现频次 > 首现章早」选，`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
@@ -153,7 +159,7 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 `viewer.js` 由 `template/viewer/` 的 13 个模块按文件名拼成，安装包里是合并后的单文件）。
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 viewer.js 由 template/viewer 目录下的 13 个模块按文件名拼成，安装包里是合并后的单文件）。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
@@ -183,9 +189,13 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 |---|---|---|
 | `--limit N` | 只保留前 N 章（`ch1-chN`） | 全部 |
 | `--range ch1-ch50` | 只保留指定章段，也支持 `ch50-` / `-ch50`；与 `--limit` 互斥 | 全部 |
+| `--workdir _work/` | 章节 txt / `chunk-meta.json` 写到这里，与成品分离 | `--out` 目录 |
 | `--min-chars 300` | 低于该字数的章不写出 | 300 |
 | `--mode <模式名>` | 强制章节识别模式，跳过自动探测 | 自动 |
 | `--quiet` | 只打印模式/章数/字数 | 关 |
+
+`lint_batch.py --batch ... --chapters chapters/ --meta chunk-meta.json`：单批校验，
+输出 error/warning，退出码 1 表示必须修。
 
 `project.py --data ... --cutoff N --out ...` 的参数：`--text safe|strict|raw`（默认 `safe`）、
 `--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
@@ -194,7 +204,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 `--label`、`--allow-partial`、`--assets inline|link`。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——
-读 `batch_digests/` 与 `batches/` 里已有文件决定从哪批继续。不要把不存在的
+读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的
 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
 ---

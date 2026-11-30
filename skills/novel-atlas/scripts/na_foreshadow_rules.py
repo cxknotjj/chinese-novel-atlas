@@ -15,6 +15,8 @@ def expected_status(f, live, thr):
     """按 schema 派生状态；dropped 是唯一允许人工保留的覆盖值。"""
     if f.get("status") == "dropped":
         return "dropped"
+    if f.get("evergreen"):
+        return "planted"   # 常驻设定不进 overdue 统计
     payoff = f.get("payoff_ch")
     if payoff and payoff != f.get("plant_ch"):
         return "paid"
