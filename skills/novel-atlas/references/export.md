@@ -155,4 +155,4 @@ analyze → data.json ─┬→ ask
 
 ## 扩展点
 
-想加新格式（PDF、Notion、Obsidian vault），在 `novel_atlas.zip` 内的 `novel_atlas/export/` 下新建一个导出模块，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。**不要改核心数据结构。**
+想加新格式（PDF、Notion、Obsidian vault），在包内的 export 实现里新建一个导出模块，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。**不要改核心数据结构。**

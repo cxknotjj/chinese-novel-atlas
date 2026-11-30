@@ -2,7 +2,7 @@
 """pack_skill.py — 把 skills/novel-atlas 打成平台可上传的 zip。
 
 skill 目录本身已经是平台要求的两级结构（根目录 / 二级目录 / 文件）：
-novel_atlas 包在 scripts/novel_atlas.zip 里，viewer 模块合并成 template/viewer.js，
+novel_atlas 包平铺成 scripts/na_*.py，viewer 模块合并成 template/viewer.js，
 素材平铺成 atlas-kit/resource_*.webp。这里只负责校验层级并压缩。
 
 用法：

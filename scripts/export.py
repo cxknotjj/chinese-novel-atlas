@@ -21,7 +21,7 @@
 import argparse
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持 novel_atlas.zip 分发形态)
+import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
 from novel_atlas.export.common import load
 from novel_atlas.export.csv import export_csv, export_fs
 from novel_atlas.export.html import export_single

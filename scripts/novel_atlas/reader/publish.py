@@ -16,12 +16,11 @@ from .versions import create_snapshot
 
 
 def _root() -> Path:
-    """仓库里是仓库根；打包成 novel_atlas.zip 后 __file__ 在压缩包内，
-    往上第一个 .zip 的上一级才是 scripts/，再上一级才是 skill 根。"""
+    """仓库里是仓库根；扁平分发时本文件是 scripts/na_reader_publish.py，
+    上一级是 scripts，再上一级就是 skill 根。"""
     here = Path(__file__).resolve()
-    for parent in here.parents:
-        if parent.suffix == ".zip":
-            return parent.parent.parent
+    if here.name.startswith("na_"):
+        return here.parents[1]
     return here.parents[3]
 
 

@@ -1,7 +1,8 @@
 """pack_skill 的上传契约：只能两级目录，且打包后仍能跑脚本。
 
 平台（配置技能 → 上传压缩包）只接受「根目录 / 二级目录 / 文件」，
-超过就会拒绝解析；而 zipimport 形态又必须真的能加载 novel_atlas 包。
+超过就会拒绝解析；而 novel_atlas 包在安装包里是 scripts/na_*.py 扁平模块，
+必须真的能被 _bootstrap 的 MetaPathFinder 加载，且包内不能再套任何归档。
 两个约定都在这条测试里守住。
 """
 
@@ -30,10 +31,13 @@ class PackSkillTest(unittest.TestCase):
                 deepest = max(len(Path(n).parts) for n in names)
                 self.assertLessEqual(deepest, 3, "压缩包超过两级目录")
                 self.assertIn("novel-atlas/SKILL.md", names)
-                self.assertIn("novel-atlas/scripts/novel_atlas.zip", names)
-                self.assertFalse([n for n in names if "__pycache__" in n or n.endswith(".pyc")])
+                self.assertIn("novel-atlas/scripts/na_pkg_root.py", names)
+                self.assertFalse(
+                    [n for n in names if n.endswith(".zip") or "__pycache__" in n or n.endswith(".pyc")],
+                    "包内不允许出现归档或编译产物",
+                )
 
-            # 解包后在脱离仓库的环境里跑一次校验，确认 zipimport 与平铺素材都能用
+            # 解包后在脱离仓库的环境里跑一次校验，确认扁平模块与平铺素材都能用
             skill = Path(td) / "novel-atlas"
             with zipfile.ZipFile(out) as zf:
                 zf.extractall(td)

@@ -22,11 +22,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import shutil
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +40,7 @@ NEVER_VENDOR = {"sync_skills.py", "pack_skill.py"}
 
 # 每个 skill 自带什么。
 #
-# scripts: "all" = scripts/ 顶层入口；novel_atlas 包会压成 scripts/novel_atlas.zip
+# scripts: "all" = scripts/ 顶层入口；novel_atlas 包会平铺成 scripts/na_*.py
 # template: True = viewer.html/css + 合并后的 viewer.js + 平铺的地图素材
 # references: 额外的按需资源
 #
@@ -125,32 +123,13 @@ def digest(p: Path) -> str:
 
 
 MODULE_TAG = "// __VIEWER_MODULES__"
-ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-
-
-def _zip_bytes(files: dict[str, bytes]) -> bytes:
-    """固定时间戳 + 排序，保证同一份源码打出同一份字节。"""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name in sorted(files):
-            info = zipfile.ZipInfo(name, ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            zf.writestr(info, files[name])
-    return buf.getvalue()
-
-
-def _zip_members(data: bytes) -> dict[str, str]:
-    """zip 只比成员哈希：压缩算法版本不同不影响一致性判断。"""
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        return {n: hashlib.sha256(zf.read(n)).hexdigest()
-                for n in zf.namelist() if not n.endswith("/")}
 
 
 def generated(skill: str) -> dict[str, bytes]:
     """两级目录下不能 1:1 拷贝的文件，全部在这里生成。
 
-    - novel_atlas 包 → scripts/novel_atlas.zip（入口用 _bootstrap 走 zipimport）
+    - novel_atlas 包 → scripts/na_<路径>.py，包 __init__ → na_pkg_<路径>.py
+      （_bootstrap 的 MetaPathFinder 按名字映射，包与模块必须能区分）
     - template/viewer/*.js → 合并进 template/viewer.js
     - scripts/prompts/batch_template.md → scripts/batch_template.md
     - atlas-kit/resource/a/b.webp → atlas-kit/resource_a_b.webp
@@ -158,12 +137,16 @@ def generated(skill: str) -> dict[str, bytes]:
     out: dict[str, bytes] = {}
     pkg = ROOT / "scripts" / "novel_atlas"
     if pkg.is_dir():
-        members = {}
-        for f in sorted(pkg.rglob("*")):
-            if not f.is_file() or "__pycache__" in f.parts or f.suffix == ".pyc":
+        for f in sorted(pkg.rglob("*.py")):
+            if "__pycache__" in f.parts:
                 continue
-            members["novel_atlas/" + f.relative_to(pkg).as_posix()] = f.read_bytes()
-        out["scripts/novel_atlas.zip"] = _zip_bytes(members)
+            parts = f.relative_to(pkg).with_suffix("").parts
+            if parts[-1] == "__init__":
+                stem = "root" if len(parts) == 1 else "_".join(parts[:-1])
+                name = f"na_pkg_{stem}"
+            else:
+                name = "na_" + "_".join(parts)
+            out[f"scripts/{name}.py"] = f.read_bytes()
 
     entry = (ROOT / "template" / "viewer.js").read_text(encoding="utf-8")
     if MODULE_TAG in entry:
@@ -210,7 +193,7 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 
     sc = spec.get("scripts")
     if sc == "all":
-        # 两级目录：只带顶层入口；novel_atlas 包由 generated() 压成 zip
+        # 两级目录：只带顶层入口；novel_atlas 包由 generated() 平铺成 na_*.py
         for f in sorted((ROOT / "scripts").glob("*.py")):
             if f.name in NEVER_VENDOR:
                 continue
@@ -260,12 +243,7 @@ def check(skill: str, verbose: bool) -> tuple[int, int, int]:
             if verbose:
                 print(f"  缺  {dst.relative_to(SKILLS)}")
             continue
-        try:
-            same = (_zip_members(dst.read_bytes()) == _zip_members(data)
-                    if rel.endswith(".zip") else dst.read_bytes() == data)
-        except zipfile.BadZipFile:
-            same = False
-        if not same:
+        if dst.read_bytes() != data:
             outdated += 1
             if verbose:
                 print(f"  旧  {dst.relative_to(SKILLS)}")
@@ -298,15 +276,8 @@ def sync(skill: str, prune: bool) -> tuple[int, int]:
     for rel, data in gen.items():
         dst = dst_root / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if dst.exists():
-            if rel.endswith(".zip"):
-                try:
-                    if _zip_members(dst.read_bytes()) == _zip_members(data):
-                        continue
-                except zipfile.BadZipFile:
-                    pass
-            elif dst.read_bytes() == data:
-                continue
+        if dst.exists() and dst.read_bytes() == data:
+            continue
         dst.write_bytes(data)
         written += 1
 
@@ -340,7 +311,7 @@ def manifest_digest() -> str:
                 h.update(src.read_bytes())
         for rel, data in sorted(generated(skill).items()):
             h.update(("gen:" + rel).encode())
-            h.update(_zip_members(data).__repr__().encode() if rel.endswith(".zip") else data)
+            h.update(data)
     return h.hexdigest()[:12]
 
 

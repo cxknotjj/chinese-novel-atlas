@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _bootstrap  # noqa: E402,F401  (支持 novel_atlas.zip 分发形态)
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
 
 

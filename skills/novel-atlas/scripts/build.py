@@ -24,7 +24,7 @@ import shutil
 import sys
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持 novel_atlas.zip 分发形态)
+import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'

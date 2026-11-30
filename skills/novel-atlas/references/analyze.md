@@ -227,7 +227,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 | `scripts/chunk.py` | ✅ 分章 + 编码探测 + 模式打分 + 兜底 |
 | `scripts/batch_template.md` | ✅ 执行 agent 的批次输出模板 |
 | `scripts/realms.py` | ✅ 境界扫描 / 候选生成 / 体系校验 |
-| `scripts/merge.py` + `novel_atlas.zip` 内的 `novel_atlas/merge/` | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生 |
+| `scripts/merge.py` + 包内 merge 实现 | ✅ 归并 + 别名消解 + 伏笔去重 + status 派生 |
 | `scripts/mentions.py` | ✅ 伏笔提及追踪（沉默时长判定 + `--apply` 回写） |
 | `scripts/validate.py` | ✅ schema 全量校验（含「空间」规则：两端 id、枚举、evidence 完整性；「地图」规则：map_layout 枚举、引用 id 与坐标范围） |
 | `scripts/build.py` | ✅ 单文件内嵌 / 外链 data.js |

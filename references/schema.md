@@ -378,7 +378,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 **这个阈值必须动态**。固定值对短书太松、对长书太紧，告警就没人看了。
 
-**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 `scripts/novel_atlas/`，安装包里在 `scripts/novel_atlas.zip`）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
+**Python 侧必须统一调用** `novel_atlas/foreshadow_rules.py`（仓库里在 `scripts/novel_atlas/`，安装包里是 scripts 下 `na_` 前缀的扁平模块）的阈值和状态派生；`template/viewer.js` 是浏览器运行时，必须同步同一套公式。曾经因为 view 用全书章数、脚本用已分析章数，界面显示 0 条超期而导出文件写 37 条，同一个数据两套结论。
 
 **为什么派生**：如果 `status` 是手写死的，作者每更新一章都要回头改一遍所有伏笔状态，必然漏。派生规则保证"当前章一推进，超期告警自动更新"。
 
