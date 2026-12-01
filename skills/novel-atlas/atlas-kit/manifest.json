@@ -39,7 +39,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 12728,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -64,7 +64,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 32388,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -89,7 +89,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 32246,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -114,7 +114,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 20130,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -139,7 +139,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 16546,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -164,7 +164,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 20688,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -189,7 +189,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 30794,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -214,7 +214,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 44978,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -239,7 +239,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 42900,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -264,7 +264,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 41970,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -289,7 +289,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 46476,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -313,7 +313,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 44036,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -337,7 +337,7 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 31374,
-      "media": "png",
+      "media": "webp",
       "web": true
     },
     {
@@ -353,7 +353,7 @@
         1000,
         667
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "base",
         "continent"
@@ -375,7 +375,7 @@
         1000,
         667
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "base",
         "continent"
@@ -397,7 +397,7 @@
         1000,
         667
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "base",
         "ocean"
@@ -419,7 +419,7 @@
         1000,
         667
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "base",
         "realm"
@@ -441,7 +441,7 @@
         768,
         768
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "stamp",
         "settlement"
@@ -462,7 +462,7 @@
         768,
         768
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "stamp",
         "island"
@@ -483,7 +483,7 @@
         768,
         768
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "stamp",
         "island"
@@ -504,7 +504,7 @@
         768,
         768
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "stamp",
         "architecture"
@@ -525,7 +525,7 @@
         768,
         768
       ],
-      "media": "png",
+      "media": "webp",
       "tags": [
         "stamp",
         "architecture"

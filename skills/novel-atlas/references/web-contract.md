@@ -63,6 +63,7 @@
 ```
 
 - `s` / `t`：必须是 `places` id。
+- `id`：可选；`map_layout.time_slices[].routes` 用它引用这条路线，不写 id 时该切片只能按节点可见性过滤。
 - `kind`：`portal` / `travel_path` / `road` / `river`。
 - `curve`：可选控制点，渲染时 Catmull-Rom 平滑；不表示可测量距离。
 
@@ -78,7 +79,7 @@
 | `titleByLayer`  | object       | `{layer_id: {text,sealCh,...}}`；切层时替换题签                                |
 | `stamps`        | array        | manifest 中 web 资产的摆放                                                   |
 | `seaTexture`    | bool         | 默认 `false`，代码画海面；`true` 叠 `water_sea_01` 纹理                            |
-| `terrainStamps` | bool         | 默认山脊用 `terrain_ridge_01/02` PNG；`false` 回退代码墨线                         |
+| `terrainStamps` | bool         | 默认山脊用 `terrain_ridge_01` webp；`false` 回退代码墨线                          |
 | `palette`       | object       | 可覆盖颜色 token                                                            |
 
 `titleByLayer` 的 key 必须是当前 `regions[].layer` 或 `nodes[].layer` 的真实层 id。切到 `p_luanxinghai` 时题签可以变成“乱星海舆图 / 乱”。
@@ -106,7 +107,9 @@
 
 **隐藏层规则**：节点被当前层过滤时，`attach` 的 stamp 直接不画，绝不落到画布中心。
 
-## 网页资产 列表见manifest.json
+## 网页资产
+
+资产清单见 `atlas-kit/manifest.json`，代码只按 `web/type/role` 取用。
 
 ## 颜色 token
 

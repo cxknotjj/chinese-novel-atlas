@@ -53,11 +53,11 @@ ls output/*/data.json
 
 ```bash
 python "<SKILL_DIR>/scripts/seek.py" --dir output/{书名}/ --keyword "云纹玉佩" --context 2
+```
 
-若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`；`data.json` 仍在 `output/{书名}/`。
+若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`（章节在那里），`data.json` 仍在 `output/{书名}/`。
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
-```
 
 只返回命中位置前后各 2 段，附带 `chN:pM` 坐标，**不要整章加载**。可加 `--chapter-range 1-200` 限定范围，`--json` 供程序消费。
 

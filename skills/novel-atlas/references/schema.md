@@ -3,8 +3,9 @@
 面向**中文长篇网络小说**设计。不追求兼容古典小说——目标单一，字段才能贴紧网文的真实结构。
 
 - 校验入口：`scripts/validate.py`；字段以当前脚本与数据实例为准
-- 校验脚本：`scripts/validate.py`
-- 本文档只描述字段语义，不记录会漂移的版本号或资产数量
+- 当前 `schema_version` 固定为 **`2.0`**（`validate.py` 硬校验，不是文档版本号）
+- 本文档只描述字段语义，不记录会漂移的资产数量
+- 表格「必填」列的 `✓` 为必填，`—` 为可选
 
 **题材差异**：玄幻/仙侠的 `realms` 必填；都市/悬疑可为空数组。但 `chapters` 和 `foreshadows` 对所有网文类型都必填——**没有伏笔的长篇网文不存在**，只是埋得深浅不同。
 
@@ -33,17 +34,17 @@
 
 ***
 
-## 读者向派生字段（v2.0-reader，可选）
+## 读者向派生字段（可选）
 
 `data.json` 仍是唯一事实源；下面四个字段由读者站构建脚本在生成时注入，
 **不是作者手写字段，也不进入** **`validate.py`** **的原始数据校验**。
 
 | 字段             | 生成者                                    | 说明                                                                                             |
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `anomalies`    | `reader.anomalies.build_anomalies`     | 疑点索引；见 5.3 对象结构                                                                                |
-| `_anomalyMeta` | `reader.publish.annotate`              | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason`                                                   |
-| `_mapLevels`   | `reader.map_levels.compute_map_levels` | 地图 M0–M4 分级；按层给 `direction_constraints`                                                        |
-| `_reader`      | `reader.cutoff.reader_meta`            | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
+| `anomalies`    | `na_reader_anomalies.build_anomalies`     | 疑点索引；见 5.3 对象结构                                                                                |
+| `_anomalyMeta` | `na_reader_publish.annotate`              | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason`                                                   |
+| `_mapLevels`   | `na_reader_map_levels.compute_map_levels` | 地图 M0–M4 分级；按层给 `direction_constraints`                                                        |
+| `_reader`      | `na_reader_cutoff.reader_meta`            | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
 
 **按章截断**：`filter_data(data, cutoff, redact_text=True)` 返回 UI 投影，只保留
 `first_ch <= cutoff` 的实体/地点/关系/概念/境界、`truth_ch/reader_known_ch <= cutoff`
@@ -58,7 +59,7 @@
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 
-一次性产出独立副本：`python scripts/project.py --data ... --cutoff 50 --out ...`
+一次性产出独立副本：`python "<SKILL_DIR>/scripts/project.py" --data ... --cutoff 50 --out ...`
 （投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate，可选 `--reader`）。
 
 这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应按 cutoff 生成静态副本。
@@ -86,7 +87,7 @@
 }
 ```
 
-坐标口径：源数据有段落坐标时用 `chN:pM`；当前 `chapters` 只有摘要、没有段落表，
+坐标口径：源数据有段落坐标时用 `chN[:pM]`；当前 `chapters` 只有摘要、没有段落表，
 规则引擎会退化为 `chN` 章节级证据。**不允许伪造** **`pM`。** 无证据的条目不会进入索引。
 
 ***
@@ -95,22 +96,22 @@
 
 | 字段               | 类型     | 必填     | 说明                                      |
 | ---------------- | ------ | ------ | --------------------------------------- |
-| `schema_version` | string | ✓      | 按当前校验脚本要求填写，勿按文档版本号猜测                   |
+| `schema_version` | string | ✓      | 固定 `2.0`；其它值直接校验失败                        |
 | `title`          | string | ✓      | 书名                                      |
 | `author`         | string | ✓      | 作者                                      |
 | `genre`          | string | ✓      | 题材：`玄幻` `仙侠` `都市` `悬疑` `历史` `言情` `名著` … |
-| `platform`       | string | <br /> | 首发平台：`起点` `番茄` `晋江` `七猫` `其他`           |
-| `status`         | enum   | <br /> | `连载中` / `完结` / `太监`                     |
-| `source_file`    | string | <br /> | 源文件名（不含路径）                              |
+| `platform`       | string | — | 首发平台：`起点` `番茄` `晋江` `七猫` `其他`           |
+| `status`         | enum   | — | `连载中` / `完结` / `太监`                     |
+| `source_file`    | string | — | 源文件名（不含路径）                              |
 | `chars`          | int    | ✓      | **已分析部分**正文字数（= 已切章节字数）                 |
-| `chars_full`     | int    | <br /> | 源文件全文去空白字数；找不到源文件时与 `chars` 相同          |
+| `chars_full`     | int    | — | 源文件全文去空白字数；找不到源文件时与 `chars` 相同          |
 | `chapters`       | int    | ✓      | 总章数                                     |
 | `analyzed_at`    | string | ✓      | ISO 8601 UTC                            |
 | `model`          | string | ✓      | 抽取方式标记；当前由执行 agent 原生抽取，固定 `"manual"`   |
-| `cost_cny`       | number | <br /> | 兼容字段；当前固定 `0`，不参与分析                     |
-| `elapsed_sec`    | int    | <br /> | 耗时（秒）                                   |
+| `cost_cny`       | number | — | 兼容字段；当前固定 `0`，不参与分析                     |
+| `elapsed_sec`    | int    | — | 耗时（秒）                                   |
 | `coverage`       | object | ✓      | `{ chapters_done, chapters_skipped }`   |
-| `note`           | string | <br /> | 备注                                      |
+| `note`           | string | — | 备注                                      |
 
 **网文特有**：`genre` 和 `platform` 不是装饰。番茄读者要"3 章 1 小爽"，起点可以"前 50 万字铺伏笔"——**节奏评分标准必须按平台区分**，这两个字段是判定基准。
 
@@ -144,12 +145,12 @@
 | `name`                       | string          | ✓      | 境界名                                            |
 | `order`                      | int             | ✓      | **严格递增的序数**，从 1 开始，决定强弱                        |
 | `stages`                     | string\[]       | ✓      | 小阶段，可为空数组                                      |
-| `first_ch`                   | int             | <br /> | 名字首次出现的章号；不是「体系建立章」，也不能晚于下一境界                  |
-| `desc`                       | string          | <br /> | 全书视角说明；投影时优先用 `desc_safe` / `desc_by_ch`       |
-| `desc_safe` / `attrs_safe`   | string / object | <br /> | 到 `first_ch` 为止读者可知的说明                         |
-| `desc_by_ch` / `attrs_by_ch` | object          | <br /> | 章号 → 该章可知文本，投影时取 ≤ cutoff 的最大章                 |
-| `kind`                       | enum            | <br /> | `realm`（默认）/ `technique_tier`（功法层级，甘特图换色并显示标注） |
-| `parallel`                   | string\[]       | <br /> | `kind=technique_tier` 时并列的功法名（如 `象甲功`）         |
+| `first_ch`                   | int             | — | 名字首次出现的章号；不是「体系建立章」，也不能晚于下一境界                  |
+| `desc`                       | string          | — | 全书视角说明；投影时优先用 `desc_safe` / `desc_by_ch`       |
+| `desc_safe` / `attrs_safe`   | string / object | — | 到 `first_ch` 为止读者可知的说明                         |
+| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本，投影时取 ≤ cutoff 的最大章                 |
+| `kind`                       | enum            | — | `realm`（默认）/ `technique_tier`（功法层级，甘特图换色并显示标注） |
+| `parallel`                   | string\[]       | — | `kind=technique_tier` 时并列的功法名（如 `象甲功`）         |
 
 **为什么必须是独立表**：`order` 是「有序链」。放进无序的 `concepts` 里，后面每次比较都要写特例。境界是网文战力的唯一标尺，必须一等公民。
 
@@ -157,7 +158,7 @@
 
 ### ⚠ 境界体系必须全局定义，禁止逐批各自建立
 
-这是 v2.1 用真实文本踩出来的坑，写进规范：
+这是用真实文本踩出来的坑，写进规范：
 
 **逐批抽取会系统性毁掉境界数据。** 每批只看 10 章，看不到体系全貌；各批 `order` 独立编号，合并后必然错乱。实测《凡人修仙传》前 100 章，10 个批次里 9 个 `realms` 为空，剩下 1 个建了「筑基 order:1」——**把筑基排成了最低境界**，且 105 个实体`power_history` 全空，境界甘特图完全空白。
 
@@ -165,7 +166,7 @@
 
 | 步骤                | 工具                        | 产出                                    |
 | ----------------- | ------------------------- | ------------------------------------- |
-| 1. 全文扫描           | `scripts/realms.py <dir>` | 境界词、层级表述、功法层级的候选统计                    |
+| 1. 全文扫描           | `scripts/realms.py <dir> --write` | `realms.candidate.json`：境界词、层级表述、功法层级的候选统计（扫描报告，不是 data 结构） |
 | 2. 人工/执行 agent 确认 | 核对原文关键章                   | `output/<书名>/realms.json`（体系 + 修为时间线） |
 | 3. merge 注入       | `scripts/merge.py`        | 权威定义覆盖批次数据，`power_history` 由实在原文的节点注入 |
 
@@ -187,7 +188,7 @@
 
 **扫描器的判定逻辑**：境界词命中经常是假阳性（"后天""心动""融合"在中文里都是普通词），层级表述（第 X 层 / 重 / 品）才是强信号。若全书只出现层级、不出现标准境界词，说明作者用「功法层数」代替境界名，此时 `realms.name` 用功法对应的通用境界，`stages` 直接装层数，并在 `mapping` 字段写明换算依据。
 
-校验：`python scripts/realms.py <dir> --check output/<书名>/realms.json`
+校验：`python "<SKILL_DIR>/scripts/realms.py" <dir> --check output/<书名>/realms.json`（`--check` 只认手写的 `realms.json`，不要传 `realms.candidate.json`）
 
 ***
 
@@ -219,17 +220,17 @@
 | `name`                       | string          | ✓      | 正名                                        |
 | `type`                       | enum            | ✓      | `character` / `org` / `item` / `creature` |
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
-| `parent`                     | string          | <br /> | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
+| `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
 | `desc`                       | string          | ✓      | 全书视角简介，≤ 100 字；投影时优先用安全层                  |
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
-| `last_ch`                    | int \| null     | <br /> | 最后出现章；`null` 表示仍未退场                       |
-| `attrs`                      | object          | <br /> | 全书视角自由键值                                  |
-| `desc_safe` / `attrs_safe`   | string / object | <br /> | 到 `first_ch` 为止读者可知的简介/属性                 |
-| `desc_by_ch` / `attrs_by_ch` | object          | <br /> | 章号 → 该章可知文本（优先于 `_safe`）                  |
-| `lore` / `lore_by_ch`        | object          | <br /> | 全书视角补充设定；投影按章裁掉未来部分                       |
-| `power_history`              | array           | <br /> | **战力时间线**，见下                              |
-| `ranks`                      | string\[]       | <br /> | 仅 `org`：内部等级（宗主/长老/弟子），由低到高               |
+| `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
+| `attrs`                      | object          | — | 全书视角自由键值                                  |
+| `desc_safe` / `attrs_safe`   | string / object | — | 到 `first_ch` 为止读者可知的简介/属性                 |
+| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（优先于 `_safe`）                  |
+| `lore` / `lore_by_ch`        | object          | — | 全书视角补充设定；投影按章裁掉未来部分                       |
+| `power_history`              | array           | — | **战力时间线**，见下                              |
+| `ranks`                      | string\[]       | — | 仅 `org`：内部等级（宗主/长老/弟子），由低到高               |
 
 ### power\_history（战力时间线）
 
@@ -256,7 +257,7 @@
 
 ## relations
 
-与 v1.0 一致，**8 类封闭枚举不变**。
+**8 类封闭枚举**，不随版本变动。
 
 ```json
 { "s": "e_linyun", "t": "e_suqing", "type": "mentorship",
@@ -305,15 +306,15 @@
 | `ch`              | int       | ✓      | 章号                           |
 | `title`           | string    | ✓      | 章节标题（已清洗）                    |
 | `words`           | int       | ✓      | 本章字数                         |
-| `volume`          | string    | <br /> | 所属卷 id                       |
+| `volume`          | string    | — | 所属卷 id                       |
 | `summary`         | string    | ✓      | 摘要，**≤ 80 字**                |
-| `hook`            | string    | <br /> | 章末钩子，**≤ 30 字**；无钩子留空        |
-| `hook_type`       | enum      | <br /> | `悬念` `反转` `冲突` `危机` `爽点` `无` |
-| `emotion`         | enum      | <br /> | `爽` `压抑` `紧张` `温情` `悲` `平`   |
+| `hook`            | string    | — | 章末钩子，**≤ 30 字**；无钩子留空        |
+| `hook_type`       | enum      | — | `悬念` `反转` `冲突` `危机` `爽点` `无` |
+| `emotion`         | enum      | — | `爽` `压抑` `紧张` `温情` `悲` `平`   |
 | `tension`         | number    | ✓      | 0–1 情节强度                     |
-| `new_entities`    | string\[] | <br /> | 本章首次登场的实体                    |
-| `new_foreshadows` | string\[] | <br /> | 本章埋下的新伏笔                     |
-| `battles`         | array     | <br /> | 战斗记录，见下                      |
+| `new_entities`    | string\[] | — | 本章首次登场的实体                    |
+| `new_foreshadows` | string\[] | — | 本章埋下的新伏笔                     |
+| `battles`         | array     | — | 战斗记录，见下                      |
 
 ### battles（战斗记录）
 
@@ -361,16 +362,16 @@
 | `id`              | string      | ✓      | `f_` 前缀                                                |
 | `content`         | string      | ✓      | 埋了什么，**≤ 50 字**                                        |
 | `plant_ch`        | int         | ✓      | 埋设章                                                    |
-| `plant_quote`     | string      | <br /> | 坐标 `ch12:p8`                                           |
-| `payoff_ch`       | int \| null | <br /> | 回收章；未回收为 `null`                                        |
-| `payoff_quote`    | string      | <br /> | 坐标                                                     |
-| `last_mention_ch` | int \| null | <br /> | 最后一次被提及的章，由 `scripts/mentions.py` 生成                   |
-| `keywords`        | string\[]   | <br /> | 抽取阶段能填就填的指纹词（1–3 个稀有专名，排除主角名）                          |
-| `evergreen`       | bool        | <br /> | 常驻设定：不进 overdue 统计，页面单列「常驻设定」                          |
-| `status`          | enum        | <br /> | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，见下 |
-| `thread`          | string      | <br /> | 所属线索，便于分组查看                                            |
+| `plant_quote`     | string      | — | 坐标 `ch12:p8`                                           |
+| `payoff_ch`       | int \| null | — | 回收章；未回收为 `null`                                        |
+| `payoff_quote`    | string      | — | 坐标                                                     |
+| `last_mention_ch` | int \| null | — | 最后一次被提及的章，由 `scripts/mentions.py` 生成                   |
+| `keywords`        | string\[]   | — | 指纹词，由 `scripts/mentions.py` 按正文重算并覆盖；手填只作参考 |
+| `evergreen`       | bool        | — | 常驻设定：不进 overdue 统计，页面单列「常驻设定」                          |
+| `status`          | enum        | — | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，见下 |
+| `thread`          | string      | — | 所属线索，便于分组查看                                            |
 | `importance`      | number      | ✓      | 0–1，影响告警优先级                                            |
-| `note`            | string      | <br /> | 补充说明                                                   |
+| `note`            | string      | — | 补充说明                                                   |
 
 ### status 判定规则
 
@@ -385,14 +386,14 @@
 
 **只有明确的回收章才算** **`paid`。** 仅 `last_mention_ch` 更新、没有 `payoff_ch` 的，仍按沉默时长归入 `overdue` 或 `planted`；viewer 会把这类记作「最后提及 · 仅提及」，不会显示成已回收。
 
-**判超期看「沉默时长」，不看「埋了多久」。** 这是 v2.2 的关键修正：
+**判超期看「沉默时长」，不看「埋了多久」。** 这是伏笔判定的关键修正：
 
 ```
 span   = 当前章 - plant_ch        埋了多久
 silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 ```
 
-第 7 章埋、第 196 章还在提的主线伏笔（如《凡人修仙传》的神秘小瓶），跨度 190 章但不是遗忘；而第 20 章埋、第 73 章后再没提的支线（抽髓丸），沉默 127 章才是真问题。**只按 span 判会把 37 条判成超期，加上 silent 后降到 23 条，且剩下的是真该补的。**
+第 7 章埋、第 196 章还在提的主线伏笔（如《凡人修仙传》的神秘小瓶），跨度 190 章但不是遗忘；而第 20 章埋、第 73 章后再没提的支线（抽髓丸），沉默 127 章才是真问题。只按 span 判会把很多仍在推进的主线误判成超期；用 silent 后剩下的才是真该补的。
 
 `last_mention_ch` 由 `scripts/mentions.py` 生成：从伏笔描述里提取实体名作关键词，按稀有度筛掉"韩立"这类满篇都有的名字，再回全文定位每次提及的章号。
 
@@ -536,23 +537,23 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `first_ch`       | int    | ✓      | 1..`meta.chapters` 的整数      |
 | `evidence.ch`    | int    | ✓      | 1..`meta.chapters` 的整数      |
 | `evidence.quote` | string | ✓      | 原文片段，≤120 字，不含换行，不得改写原文     |
-| `note`           | string | <br /> | ≤60 字                       |
+| `note`           | string | — | ≤60 字                       |
 
 ### kind 枚举与 value 语义
 
 方向语义统一为「s 位于 t 的该方位」。
 
-| kind             | value                                                                                                 | 进证据方位？            | <br /> |
-| ---------------- | ----------------------------------------------------------------------------------------------------- | ----------------- | :----- |
-| `direction`      | `north_of` `south_of` `east_of` `west_of` `northeast_of` `northwest_of` `southeast_of` `southwest_of` | 是                 | <br /> |
-| `distance`       | 原文距离/时长短语，如 `百余里`、`一天一夜`、`三天路程`                                                                       | 是（弱约束）            | <br /> |
-| `contain`        | `north_part` `south_part` `east_part` `west_part` `center` `edge` `northeast_edge` 等区域位置；s=父，t=子      | 是（区域提示，不进象限）      | <br /> |
-| `adjacent`       | `borders` 或 `nearby`                                                                                  | 是（软约束）            | <br /> |
-| `portal`         | 自由短语，如 `古传送阵`、`随机降落`                                                                                  | 否，只画拓扑            | <br /> |
-| `travel_path`    | 自由短语，如 `神风舟一天一夜`                                                                                      | 否，只画拓扑            | <br /> |
-| `road` / `river` | 自由短语                                                                                                  | 否，只画拓扑            | <br /> |
-| `separated_by`   | 分隔物短语，如 `山脉`                                                                                          | 否                 | <br /> |
-| `in_between`     | \`p\_x                                                                                                | p\_y\`（两个已有地点 id） | 否      |
+| kind             | value                                                                                                 | 进证据方位？       |
+| ---------------- | ----------------------------------------------------------------------------------------------------- | ------------ |
+| `direction`      | `north_of` `south_of` `east_of` `west_of` `northeast_of` `northwest_of` `southeast_of` `southwest_of` | 是            |
+| `distance`       | 原文距离/时长短语，如 `百余里`、`一天一夜`、`三天路程`                                                                       | 是（弱约束）       |
+| `contain`        | `north_part` `south_part` `east_part` `west_part` `center` `edge` `northeast_edge` 等区域位置；s=父，t=子      | 是（区域提示，不进象限） |
+| `adjacent`       | `borders` 或 `nearby`                                                                                  | 是（软约束）       |
+| `portal`         | 自由短语，如 `古传送阵`、`随机降落`                                                                                  | 否，只画拓扑       |
+| `travel_path`    | 自由短语，如 `神风舟一天一夜`                                                                                      | 否，只画拓扑       |
+| `road` / `river` | 自由短语                                                                                                  | 否，只画拓扑       |
+| `separated_by`   | 分隔物短语，如 `山脉`                                                                                          | 否            |
+| `in_between`     | `p_x` 与 `p_y`（两个已有地点 id）                                                                              | 否            |
 
 ### 可选性与回退
 
@@ -606,7 +607,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 #### terrain（可选，2D 会渲染）
 
-`terrain` 是示意 2D 的代码地形层。山脊默认摆 `terrain_ridge_01/02` 手绘 stamp；河流、湖泊、岛链由代码绘制。坐标 0–100：
+`terrain` 是示意 2D 的代码地形层。山脊默认摆 `terrain_ridge_01` 手绘 stamp；河流、湖泊、岛链由代码绘制。坐标 0–100：
 
 ```json
 "terrain": {
@@ -630,7 +631,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 ```json
 "routes": [
-  { "s": "p_yueguo", "t": "p_luanxinghai", "kind": "portal", "curve": [[40,70],[50,60]], "label": "古传送阵" }
+  { "id": "rt_yueguo_luanxinghai", "s": "p_yueguo", "t": "p_luanxinghai", "kind": "portal", "curve": [[40,70],[50,60]], "label": "古传送阵" }
 ]
 ```
 
@@ -638,6 +639,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | ------------------ | ---------------------------------------------- |
 | `routes[].s` / `t` | 必填，必须是已有 `places` id                           |
 | `routes[].kind`    | 枚举 `portal` / `travel_path` / `road` / `river` |
+| `routes[].id`      | 可选；`time_slices[].routes` 用它引用这条路线（不写 id 时该切片只能按节点可见性过滤） |
 | `routes[].curve`   | 可选 `[x,y]` 控制点列表，0–100；无则自动弧度                  |
 | `routes[].label`   | 可选短语，如 `古传送阵`、`一天一夜`                           |
 
@@ -670,7 +672,8 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | ------------------------------ | --------------------------------------------- |
 | `ch`                           | 必填，切片对应的读者章号；`first_ch` 可作为兼容回退               |
 | `label` / `note`               | 可选，给读者看的切片名与说明                                |
-| `regions` / `nodes` / `routes` | 可选，引用已有 id；读者版按 cutoff 只保留 `ch <= cutoff` 的切片 |
+| `regions` / `nodes` / `routes` | 可选，引用已有 id（`routes` 写的是 `routes[].id`）；读者版按 cutoff 只保留 `ch <= cutoff` 的切片 |
+| 未写 id 的路线                     | 不受 `routes` 切片过滤，只随两端节点可见性隐藏                    |
 
 M4 只表示“数据里有时态切片”，不表示渲染器必须做动画。读者站按 `cutoff` 隐藏未来切片，并在示意 2D 工具栏提供切片下拉：`全部` 或 `第 N 章 · 切片名`；选中切片后按 `regions` / `nodes` / `routes` 过滤。没有 `time_slices` 时不显示该控件。
 
@@ -735,7 +738,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **内联机制**：渲染代码不写素材路径与 id；构建时读取 `atlas-kit/manifest.json` 的 `web` 条目，把对应素材解析成 `data:` URI（inline）或相对路径（link），注入页面数据 `_assets`。构建日志打印实际张数与体积。
 
-**体积预算**：运行时 28 张 webp 约 2.2 MB（L1 底形按 1000px 存储）；base64 后约 2.9 MB。实测单文件：虚构样例约 **3.2 MB**。
+**体积**：以 `atlas-kit/manifest.json` 的 `web` 条数和构建日志为准；文档不写固定张数或体积。
 
 **缺失行为**：`map_layout` 缺失时不报错，2D 视图显示「未提供示意坐标，已回退拓扑视图」并给切换按钮。`atlas` 缺失时用默认纸面、自动题签、代码罗盘。
 

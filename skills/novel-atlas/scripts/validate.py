@@ -157,6 +157,8 @@ def validate(data, report, chunk_meta=None):
     for p in data.get("places") or []:
         if p.get("parent") and p["parent"] not in place:
             report.err("规则1", f"地点 {p.get('id')} 的 parent 不存在：{p['parent']}")
+        if not p.get("desc"):
+            report.err("字段", f"地点 {p.get('name')} 缺少 desc")
     # ---------- 规则9 地理层级 L1–L4 ----------
     # level 表示地理类型而不是 parent 深度；旧档案没有这两个字段时跳过。
     for p in data.get("places") or []:
@@ -328,7 +330,7 @@ def validate(data, report, chunk_meta=None):
         # 超期看「沉默时长」（距最后一次提及），没有提及数据时退回埋设章。
         # 阈值与派生规则统一来自 novel_atlas.foreshadow_rules，viewer.js 同步。
         expect = expected_status(f, live, thr)
-        if f.get("status") != expect:
+        if f.get("status") is not None and f.get("status") != expect:
             report.err("status", f"伏笔 {f.get('id')} status={f.get('status')}，"
                                  f"按派生规则应为 {expect}（阈值 {thr} 章）")
 
@@ -337,13 +339,17 @@ def validate(data, report, chunk_meta=None):
         if e.get("type") not in ENTITY_TYPES:
             report.err("枚举", f"实体 {e.get('id')} type 越界：{e.get('type')}")
         if not e.get("group"):
-            report.warn("字段", f"实体 {e.get('name')} 缺少 group")
+            report.err("字段", f"实体 {e.get('name')} 缺少 group")
+        if "aliases" not in e:
+            report.err("字段", f"实体 {e.get('name')} 缺少 aliases（可为空数组）")
+        if not e.get("desc"):
+            report.err("字段", f"实体 {e.get('name')} 缺少 desc")
         if len(e.get("desc") or "") > 100:
             report.warn("长度", f"实体 {e.get('name')} 简介超过 100 字")
     for c in data.get("chapters") or []:
-        if c.get("hook_type") not in HOOK_TYPES:
+        if c.get("hook_type") not in (None, "") and c.get("hook_type") not in HOOK_TYPES:
             report.err("枚举", f"ch{c.get('ch')} hook_type 越界：{c.get('hook_type')}")
-        if c.get("emotion") not in EMOTIONS:
+        if c.get("emotion") not in (None, "") and c.get("emotion") not in EMOTIONS:
             report.err("枚举", f"ch{c.get('ch')} emotion 越界：{c.get('emotion')}")
         if len(c.get("summary") or "") > 80:
             report.warn("长度", f"ch{c.get('ch')} 摘要超过 80 字")
@@ -696,7 +702,7 @@ def validate(data, report, chunk_meta=None):
                     known_assets = set()
                     if kit_manifest.exists():
                         _m = _json.loads(kit_manifest.read_text(encoding="utf-8"))
-                        known_assets = {a["id"] for a in _m.get("assets", []) if a.get("media") == "png"}
+                        known_assets = {a["id"] for a in (_m.get("assets", []) + _m.get("support_assets", [])) if a.get("web")}
 
                     title = atlas.get("title")
                     if title is not None:

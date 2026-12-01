@@ -5,26 +5,30 @@
 > 平铺素材 `atlas-kit/resource_*.webp` 与 `scripts/build.py`，skill 包里都已内置。
 > 不再需要另 clone 仓库；素材路径与数量以 `atlas-kit/manifest.json` 为准。
 
-地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库里按职责拆成 50-map-model / 60-map-surface / 65-map-overlays / 68-map-scene 等模块，安装包内已合并）。
+地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库把渲染逻辑平铺在 `template/*.js`，安装包内是合并后的单文件）。
 
 ## 先定位项目根
 
 项目根必须同时包含：
 
 ```text
-完整仓库的 atlas-kit 目录（含 resource 子目录与 manifest.json）
+atlas-kit/manifest.json
+atlas-kit/resource_*.webp（平铺素材）
 scripts/build.py
 template/viewer.js
-仓库 template 下的平铺 viewer 模块（安装包内已合并）
 ```
 
-默认从当前目录向上找；也可以显式传：
+skill 目录本身就是项目根；不需要额外的 `atlas-kit/resource/` 子目录。
+
+脚本从当前目录向上找项目根，找不到就直接报错退出。**在书目录或任意 cwd 执行时，必须带 `--project-root "<SKILL_DIR>"`**：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" info
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 ```
 
-`SKILL_DIR` 是本 skill 所在目录；skill 目录本身就是可用的项目根。
+也可以先 `cd "<SKILL_DIR>"`，或设环境变量 `NOVEL_ATLAS_ROOT="<SKILL_DIR>"`，之后省略 `--project-root`。下文所有 `atlas_map.py` 命令都假设项目根已经按这三种方式之一指定。
+
+**路径口径**：`--data` 的相对路径先按当前目录找，找不到再按项目根找；`--out` 的相对路径按当前目录。拿不准就写绝对路径，跨目录执行时最稳。
 
 ## 地图的三层结构
 
@@ -70,8 +74,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" info
 1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域给 `polygon`、`layer`，`label_at` 可选。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画小点；区域名自动落在区域底边中点内侧，碰撞时退到底边外侧，不压建筑。
 2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
 3. **地形**：`terrain.ridges / rivers / lakes / islets` 只做水洗与氛围，不承担精确地理。`islets` 必须是 `{x,y,r}` 对象，不能写成数组。
-4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离。
-5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。`resource/l1/*.webp` 会按 `regions[].shape` 自动铺底（也可用 `regions[].base` 指定）；`resource/l3|l4/*.webp` 通过 `atlas.stamps[].asset` 引用。
+4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离；可选 `routes[].id` 供 `time_slices[].routes` 引用。
+5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。L1 底形按 `regions[].shape` 或 `regions[].base` 从 manifest 的 `role/type` 选取；景物通过 `atlas.stamps[].asset` 引用 asset id，不写文件路径。
 
 详细字段与 `stamps` 规则见 [web-contract.md](web-contract.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
@@ -80,8 +84,10 @@ python "<SKILL_DIR>/scripts/atlas_map.py" info
 地图等级表示**证据能力**，不是视觉好坏。先跑：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" levels --data <书目录>/data.json
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --data <书目录>/data.json
 ```
+
+只关心分级、不想指定项目根时，也可以用 `python "<SKILL_DIR>/scripts/map_levels.py" --data <书目录>/data.json`。
 
 | 等级 | 条件 | 渲染行为 |
 |---|---|---|
@@ -118,7 +124,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" levels --data <书目录>/data.json
 ### 4. 审计
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" audit --data "<书目录>/data.json"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --data "<书目录>/data.json"
 ```
 
 审计会检查：
@@ -152,8 +158,7 @@ python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
 
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" build \
-  \
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build \
   --data "<书目录>/data.json" \
   --out "demo" \
   --name "index.html"
@@ -162,12 +167,13 @@ python "<SKILL_DIR>/scripts/atlas_map.py" build \
 `build` 会自动：审计 → 调 `scripts/build.py` 内联页面。正式书页把 `--out` 换成书目录、`--name` 换成 `atlas.html`：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" build \
-  \
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build \
   --data "<书目录>/data.json" \
   --out "<书目录>" \
   --name "atlas.html"
 ```
+
+`build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
 
 数据很大或要反复改时加 `--external`，页面只引用同目录 `data.js`，不把数据塞进 HTML。
 

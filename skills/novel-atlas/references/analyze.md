@@ -52,28 +52,30 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 ```
 
-纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。\
-要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json`
-写进 `_work/`。后续命令的书目录参数指向 `_work/`，成品要显式指定：
+纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
+
+要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json` 写进 `_work/`。此后 `data.json` 也以 `_work/` 为准（`mentions.py` 要求它与 `chapters/` 同目录），最后再复制到成品目录：
 
 ```bash
-python "<SKILL_DIR>/scripts/merge.py" _work/ --out output/{书名}/data.json
+python "<SKILL_DIR>/scripts/merge.py" _work/ --out _work/data.json
 python "<SKILL_DIR>/scripts/mentions.py" _work/ --apply
-python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
+python "<SKILL_DIR>/scripts/validate.py" _work/data.json
+mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json
 ```
 
-`seek.py` / `ask.md` 的 `--dir` 也要指向 `_work/`。
+`seek.py` / `ask.md` 的 `--dir` 也指向 `_work/`。
 
 支持 7 种章节模式自动探测：`第X卷 第Y章` / `第X章` / `第X节` / `第X卷` / `一、` / `1.` / `Chapter 1`，全都不中时按字数兜底。
 
 **输入格式**：`.txt`（utf-8 / GBK / Big5 / utf-16 自动探测）、`.md`（`## 第X章` 这类标题也能认）、`.epub`（按 OPF spine 顺序读正文，带 DRM 的会明确报错）。三个都直接给路径即可，不用预转换。
 
-如果识别出的章数明显不对（比如整本只切出 1 章），停下来问用户章节格式，**不要猜**。
+如果识别出的章数、写出章数或字数明显不对（比如整本只切出 1 章，或输出「写出章节 0」），停下来问用户章节格式或确认 `--min-chars`，**不要猜**。
 
-两个已知边界，遇到时如实说明而不是当故障：
+三个已知边界，遇到时如实说明而不是当故障：
 
 - **不足 3 章的文件**会走固定字数兜底（3000 字一块），因为章号递增率无从判断。短篇/单篇属正常情况。
 - **全本没有章节标题**（通篇混排）也走兜底，此时 `chapters` 是等长切片，伏笔的章号定位只能精确到切片。
+- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**退出码仍是 0**。短章、样书或短篇加 `--min-chars 0`。
 
 ### 第 2 步 · 原生分批抽取
 
@@ -85,8 +87,9 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
-- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它\
-  **建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
+- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它
+
+**建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
 
 每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），经用户同意后把批次分给多个子 agent 并行抽取，产物与串行完全一致——merge 会统一 id 和别名。
 
@@ -108,8 +111,12 @@ python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。
 
-误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：\
-`{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}`。\
+误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
+
+```json
+{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}
+```
+
 主记录默认按「出现频次 > 首现章早」选，`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
@@ -117,10 +124,14 @@ python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform
 境界必须先有权威表，否则各批次各自编号，`筑基` 会被排成第一境：
 
 ```bash
-python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write   # 扫描候选
-# 人工/执行 agent 核对后写 realms.json（含 realms 与 power_history）
-python "<SKILL_DIR>/scripts/merge.py" output/{书名}/            # 重跑，以此为准
+python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write   # 产出 realms.candidate.json（扫描报告）
+# 读候选，按 references/schema.md 的 realms / power_history 结构手写 realms.json
+python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点   # 重跑，以此为准
 ```
+
+`realms.candidate.json` 只是扫描结果（`realm_words` / `layer_max` / `techniques`），**不是 data 结构**；直接改名成 `realms.json` 会让 merge 报 `KeyError: 'realms'`。`realms.json` 要含 `realms`（order 从 1 连续递增）与可选的 `power_history`。
+
+重跑 merge 时 `--genre` / `--platform` 不会沿用上一轮的值，省略就会被重置为「未标注」/空，每次都带同一组参数。
 
 ### 第 4 步 · 提及追踪（决定超期判得准不准）
 
@@ -132,7 +143,7 @@ python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 
 **为什么必要**：只按「埋了多少章」判超期会大面积误报。第 7 章埋、第 196 章还在提的主线伏笔不该报警，第 20 章埋、第 73 章后再没提的才该。实测同一本书，只用埋设跨度判出 37 条超期，加上沉默时长后是 23 条，且剩下的是真问题。
 
-指纹词的挑法：从伏笔描述里取出现的实体名，按稀有度过滤掉「韩立」这类满篇都有的名字，留 1–3 个只在少数章节出现的（如「抽髓丸」「眨眼剑谱」）。没匹配到实体名的伏笔会退回用埋设章，判定偏保守。
+指纹词的挑法：`mentions.py` 会从伏笔描述里取**出现的实体名**，按稀有度过滤掉「韩立」这类满篇都有的名字，留 1–3 个只在少数章节出现的（如「抽髓丸」「眨眼剑谱」），并把结果**覆盖写回** `foreshadows[].keywords`。批次里手填的 `keywords` 不会被采用，只当抽取阶段的参考；描述里没有任何实体名时这条伏笔追不到，`last_mention_ch` 不写，判定退回埋设章，偏保守。
 
 `--apply` 会直接写回 `data.json` 并重算 `status`，不用再跑一次 merge。
 
@@ -167,9 +178,9 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库里 viewer.js 由 template/viewer 目录下的 13 个模块按文件名拼成，安装包里是合并后的单文件）。\
-构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。\
-加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。\
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件）。
+构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
+加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
 ### 第 7 步 · 疑点索引与读者站
@@ -179,7 +190,7 @@ python "<SKILL_DIR>/scripts/anomalies.py" --data output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single --allow-partial
 ```
 
-- `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引。
+- `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
 - `build_reader.py` 默认要求 100% 覆盖；试读/当前只分析前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
 - 要真正冻结到第 N 章，加 `--cutoff N`；否则页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
 - **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介，`--reader --single` 直接产出试读版页面。不要再手写 build-50.py。
@@ -196,14 +207,12 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 - `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`。
 - `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
 - `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
-- `anomalies.py`：疑点生成入口，参数以 `--help` 为准。
+- `anomalies.py --data <data.json>`：`--out`、`--live`、`--cutoff`、`--list`。
 - `project.py --data <data.json> --cutoff N --out <目录>`：`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
 - `build.py --data <data.json> --out <目录>`：`--external`、`--assets auto|inline|link`、`--template`、`--strict`、`--skip-validate`、`--anomalies`、`--name`。
 - `build_reader.py --data <data.json> --out <目录>`：`--name`、`--cutoff`、`--single`、`--snapshot`、`--label`、`--allow-partial`、`--assets inline|link`。
 
-**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——\
-读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的\
-`--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
+**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
 ***
 

@@ -66,7 +66,7 @@ VIEWER_ASSETS = _viewer_assets()
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。
 # audit.py / atlas_map.py 是 skill 自己维护的包装脚本，源码不在 scripts/ 下；
 # references/*.md 是六个流程的说明，.md 一律视为自有（见 is_own）。
-OWN_REL = {"SKILL.md", "_VENDORED.md", "scripts/audit.py", "scripts/atlas_map.py"}
+OWN_REL = {"SKILL.md", "_VENDORED.md"}
 
 
 def is_own(dst_root: Path, f: Path) -> bool:

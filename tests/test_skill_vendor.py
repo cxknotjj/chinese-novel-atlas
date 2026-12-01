@@ -81,14 +81,12 @@ class SkillVendorTest(unittest.TestCase):
         spec.loader.exec_module(mod)
 
         root = ROOT / "skills" / "novel-atlas"
-        self.assertTrue(mod.is_own(root, root / "scripts" / "audit.py"))
-        self.assertTrue(mod.is_own(root, root / "scripts" / "atlas_map.py"))
         self.assertTrue(mod.is_own(root, root / "SKILL.md"))
         self.assertTrue(mod.is_own(root, root / "references" / "analyze.md"))
         # 同步进来的文件不享受保护，否则漂移永远清不掉
         self.assertFalse(mod.is_own(root, root / "scripts" / "anomalies.py"))
-        self.assertTrue((root / "scripts" / "audit.py").exists(),
-                        "audit.py 是 skill 自有脚本，不该被同步流程删除")
+        self.assertFalse(mod.is_own(root, root / "scripts" / "audit.py"))
+        self.assertTrue((root / "scripts" / "audit.py").exists())
 
 
 class MentionsScopeTest(unittest.TestCase):

@@ -25,7 +25,7 @@
 - **每条结论都能回到原文。** 人物、地点、关系、伏笔、地图节点都带 `chN:pM` 坐标；没有证据的推断不写入档案。
 - **一份 `data.json` 投影成多种产物。** 读者站、单文件八视图、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
 - **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。
-- **视觉不是贴图。** 地图由 21 件手绘底件 webp + 9 类代码/SVG 变量层组成，并按 L1–L4 叠加区域底形与聚落 stamp；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
+- **视觉不是贴图。** 地图由 manifest 中的底件 webp + 代码/SVG 变量层组成，并按 L1–L4 叠加区域底形与聚落 stamp；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
 
 ## 用 STAR 看懂
 
@@ -65,7 +65,7 @@
 |---|---|
 | ![疑点索引：第 7 章埋下的线索，到第 800 章仍未再提，沉默 793 章](docs/screenshots/reader-anomalies-fanren.png) | ![境界轨迹：同境界内由浅到深，突破换色](docs/screenshots/realm-colors-fanren.png) |
 
-![《凡人修仙传》多层地图：21 件手绘底件 + 9 类 SVG 变量层](docs/screenshots/map-fanren.png)
+![《凡人修仙传》多层地图：manifest 底件 + 代码/SVG 变量层](docs/screenshots/map-fanren.png)
 
 > **「未回收」不等于「作者忘了」。** 只分析了前 800 章，全书 2443 章，大量线索在第 800 章后才收。准确表述是「到第 800 章为止仍未回收」——这是读者视角的事实记录，不是对作品的判断。原文与分析档案不随仓库分发（`novals/`、`output/` 均已忽略）。
 
@@ -188,7 +188,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --data ou
 地图是 `map` 流程的输出，不是产品入口：
 
 1. **M0–M4 自动分级**：M0 地点索引；M1 拓扑/示意；M2 方向/距离证据 ≥3 条；M3 多层；M4 `time_slices` 时态切片。
-2. **网页编排器**：示意 2D 里点「编排」，拖节点、给节点选层、挂/移除 21 件底件、导出 `map-layout.json`；M4 数据出现时间切片下拉；PNG/SVG 导出当前视图。
+2. **网页编排器**：示意 2D 里点「编排」，拖节点、给节点选层、挂/移除清单底件、导出 `map-layout.json`；M4 数据出现时间切片下拉；PNG/SVG 导出当前视图。
 3. **读者版截断**：只画 `first_ch <= cutoff_ch` 的区域、节点、路线、stamp；未来层不画。
 4. **示意 2D 可以随机摆放**：`map_layout` 只保证 `places.parent` 包含关系；原文没写方位时可随机/自动摆放并避开建筑。坐标仍不是经纬度或原文方位证据，只有 `spatial_relations` 的 direction/distance 才对回原文。
 5. **缩放不裁装饰**：地图内容随缩放变化，纸底、题签和工具条保持屏幕尺寸；桌面右键拖拽、移动端单指拖拽平移，缩放百分比实时更新。
@@ -197,7 +197,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --data ou
 
 ## 数据契约
 
-`data.json` 是唯一事实源，schema v2.0。读者向派生字段：
+`data.json` 是唯一事实源，字段以 `scripts/validate.py` 与 `skills/novel-atlas/references/schema.md` 为准。读者向派生字段：
 
 | 字段 | 说明 |
 |---|---|
@@ -235,7 +235,7 @@ reader-manifest.json coverage / cutoff / 地图等级 / 疑点可见数
 
 ```text
 output/我的书/
-  data.json               schema v2.0；唯一事实源
+  data.json               唯一事实源（字段以 schema 文档与校验器为准）
   anomalies.json          疑点索引
   anomalies-verdicts.json 人工复核（可选，不修改 anomalies.json）
   atlas.html              单文件八视图

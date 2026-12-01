@@ -13,7 +13,7 @@ data.json          # 由 analyze 流程产出
 anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.py 生成
 ```
 
-`--data` 传绝对路径最稳；传相对路径时先按当前目录解析，若当前目录在仓库内则按仓库根解析。不需要指定项目根，也不需要仓库存在。
+`--data` 传绝对路径最稳；传相对路径时先按当前目录解析，若当前目录在仓库内则按仓库根解析。`stats` / `list` / `mark` 不需要项目根；只有要核对地图资产 id 时才需要，可用 `--project-root "<SKILL_DIR>"` 显式指定。
 
 默认只读；`--web` 模式只写 `review/`，不修改 `data.json` 或 `anomalies.json`。
 
@@ -32,7 +32,7 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 | `reader_note` | 可能解释，不是改稿建议 |
 | `verified` | 生成时的默认值；人工复核结果另存 |
 
-**没有证据的条目不应进入索引。** 如果 `evidence` 为空，直接指出数据不合格，不要替它编原文。
+**没有证据的条目不应进入索引**（`rule_error` 这类规则自身报错除外）。`evidence` 为空时，直接指出数据不合格，不要替它编原文。
 
 ## 工作流
 

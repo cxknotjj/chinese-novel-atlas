@@ -150,10 +150,10 @@ def main():
     args = ap.parse_args()
 
     da, db = load(args.a), load(args.b)
-    if (da.get("meta") or {}).get("schema_version") != (db.get("meta") or {}).get("schema_version"):
-        raise SystemExit("schema 版本不一致，先转换再比")
-    if (da.get("meta") or {}).get("schema_version") != "2.0":
-        raise SystemExit("只支持 schema 2.0")
+    va = (da.get("meta") or {}).get("schema_version")
+    vb = (db.get("meta") or {}).get("schema_version")
+    if va != vb:
+        raise SystemExit(f"schema 版本不一致（{va or '缺失'} vs {vb or '缺失'}），先转换再比")
 
     ma, mb = metrics(da), metrics(db)
     out = Path(args.out)

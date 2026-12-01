@@ -20,9 +20,27 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
+
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
 ROUTE_KINDS = {"portal", "travel_path", "road", "river"}
 REGION_SHAPES = {"land", "sea", "void"}
+
+
+def resolve_input(raw: str, root: Path) -> Path:
+    """--data 的相对路径按「当前目录 → 项目根」解析。
+
+    从书目录执行、项目根指向 skill 包时，若按项目根解析会错落到包内；
+    先认当前目录，再退回项目根（仓库内两者相同，行为不变）。
+    """
+    p = Path(raw)
+    if p.is_absolute():
+        return p.resolve()
+    cand = Path.cwd() / p
+    if cand.exists():
+        return cand.resolve()
+    return (root / p).resolve()
 
 
 def find_project_root(explicit: str | None) -> Path:
@@ -307,17 +325,14 @@ def cmd_info(args) -> None:
     root = find_project_root(args.project_root)
     png_ids, support_ids = atlas_asset_ids(root)
     print(f"project      {root}")
-    print(f"atlas-kit    {len(png_ids)} raster assets")
-    print(f"support      {len(support_ids)} assets")
+    print(f"atlas-kit    {len(png_ids)} web assets（含 {len(support_ids)} 个 support/role）")
     print(f"viewer       {root / 'template' / 'viewer.js'}")
     print(f"build        {root / 'scripts' / 'build.py'}")
 
 
 def cmd_audit(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = Path(args.data)
-    if not data_path.is_absolute():
-        data_path = (root / data_path).resolve()
+    data_path = resolve_input(args.data, root)
     report = audit_data(load_json(data_path), root)
     print_audit(report, args.json)
     if report["errors"]:
@@ -326,9 +341,7 @@ def cmd_audit(args) -> None:
 
 def cmd_levels(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = Path(args.data)
-    if not data_path.is_absolute():
-        data_path = (root / data_path).resolve()
+    data_path = resolve_input(args.data, root)
     data = load_json(data_path)
     sys.path.insert(0, str(root / "scripts"))
     from novel_atlas.reader.cutoff import filter_data
@@ -341,12 +354,10 @@ def cmd_levels(args) -> None:
 
 def cmd_build(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = Path(args.data)
-    if not data_path.is_absolute():
-        data_path = (root / data_path).resolve()
+    data_path = resolve_input(args.data, root)
     out_dir = Path(args.out)
     if not out_dir.is_absolute():
-        out_dir = (root / out_dir).resolve()
+        out_dir = (Path.cwd() / out_dir).resolve()
 
     report = audit_data(load_json(data_path), root)
     print_audit(report, False)

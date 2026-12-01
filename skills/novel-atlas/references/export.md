@@ -19,7 +19,7 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 
 | format       | 产出                                                                                 | 给谁用                               |
 | ------------ | ---------------------------------------------------------------------------------- | --------------------------------- |
-| **`reader`** | `export/reader/index.html` + `data.js` + `anomalies.json` + `reader-manifest.json` | **读者站主产物**：总览、阅读进度、剧透截断、疑点索引、全书搜索 |
+| **`reader`** | `export/reader/index.html` + `data.js` + `anomalies.json` + `reader-manifest.json`（link 模式另带 `assets/`） | **读者站主产物**：总览、阅读进度、剧透截断、疑点索引、全书搜索 |
 | `single`     | `export/设定集.html`                                                                  | 单文件，发给不用电脑的人；内嵌地图与八视图             |
 | `md`         | `export/设定集.md`                                                                    | 贴进笔记、提交到 Wiki                     |
 | `csv`        | `export/角色表.csv`                                                                   | 导入 Excel 做统计                      |
@@ -130,7 +130,7 @@ export/site/
 
 ## 位图内联（single / reader 单文件）
 
-- 单文件 HTML 必须把当前消费的位图资产内联：atlas-kit 下的底件 webp（仓库里在 atlas-kit/resource 目录，安装包里平铺为 `resource_*.webp`）；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
+- 单文件 HTML 必须把当前消费的位图资产内联：底件 webp 平铺在 `atlas-kit/` 下（`resource_*.webp`，没有 `resource/` 子目录）；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
 - 构建日志会打印实际内联张数与体积；数量以 manifest 的 `web` 标记为准。站点发布仍用 external + link，避免首屏加载全部底件。
 - `fs` / `md` / `csv` / `site` 不内联图片，也不导出位图资源。
 
@@ -141,10 +141,13 @@ export/site/
 3. **CSV 要处理逗号和引号。** 中文简介里有逗号，必须加引号；内容里已有「」的不要再套引号。
 4. **伏笔状态要现算。** 用 `plant_ch` / `payoff_ch` / 阈值派生，不要照抄存储的 `status`。
 
-<br />
-
 `export` 是终点，不产出新的 `data.json`；`reader` 的截断副本只写输出目录，不改源数据。
 
 ## 扩展点
 
-想加新格式（PDF、Notion、Obsidian vault），在包内的 export 实现里新建一个导出模块，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。**不要改核心数据结构。**
+想加新格式（PDF、Notion、Obsidian vault），按当前分发形态加模块：
+
+- 安装包（扁平平铺）：新建 `scripts/na_export_<format>.py`，实现 `export_<format>(data, out_dir)`，再到 `scripts/export.py` 补 import、`exporters` 字典和 `--format` choices；`_bootstrap.py` 会把 `novel_atlas.export.<format>` 映射到这个文件。
+- 仓库形态：在 `novel_atlas/export/` 下新建模块，再在 `scripts/export.py` 的 `exporters` 字典和 `--format` choices 里注册。
+
+**不要改核心数据结构。**

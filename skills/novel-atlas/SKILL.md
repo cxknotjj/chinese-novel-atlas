@@ -1,5 +1,5 @@
 ---
-name: webnovel-world-atlas
+name: novel-atlas
 version: 1.1.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
@@ -9,13 +9,12 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ---
 
 > **脚本已内置**：本 skill 自带全部 CLI 与渲染资源，装完即可运行，**不需要 clone 仓库**。  
-> 下文命令里的 `<SKILL_DIR>` 指本 skill 的安装目录（含 `SKILL.md` 的那一层），  
-> 常见位置：`~/.claude/skills/novel-atlas`、`~/.workbuddy/skills/novel-atlas`；  
-> 执行时替换成真实绝对路径。产出路径（如 `output/{书名}/`）相对**当前工作目录**。
+> 下文命令里的 `<SKILL_DIR>` 指当前 `SKILL.md` 所在目录；不同宿主安装位置不同，
+> 以你实际加载到的路径为准，不要猜固定目录。产出路径（如 `output/{书名}/`）相对**当前工作目录**。
 
 # Novel Atlas · 网文世界档案
 
-一部小说 → 一份 `data.json`（人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN:pM` 原文坐标）→ 六个流程共用它。
+一部小说 → 一份 `data.json`（人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN[:pM]` 原文坐标（有段落才写 pM））→ 六个流程共用它。
 
 ## 先认意图，再只读那一份流程
 
@@ -24,7 +23,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 拆一本新书、补批次、重跑合并与校验、生成图谱页       | `references/analyze.md` | `scripts/chunk.py` → 分批抽取 → `scripts/merge.py` |
 | 问书里的人和事：谁、第几章出场、什么境界、和谁什么关系   | `references/ask.md`     | `scripts/seek.py` + `data.json`                |
 | 复核疑点、标已核实 / 误报、可选联网核对         | `references/audit.md`   | `scripts/audit.py`                             |
-| 两本或多本书横向比节奏、伏笔、战力             | `references/compare.md` | `scripts/compare.py`                           |
+| 两本书横向比节奏、伏笔、战力            | `references/compare.md` | `scripts/compare.py`                           |
 | 导出读者站 / 单文件 / 设定集 / 角色表 / CSV | `references/export.md`  | `scripts/export.py`、`scripts/build_reader.py`  |
 | 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py` + `atlas-kit`           |
 
@@ -47,8 +46,9 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 python "<SKILL_DIR>/scripts/lint_batch.py" --batch output/{书名}/out/batch-01.json \
     --chapters output/{书名}/chapters/ --meta output/{书名}/chunk-meta.json
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
-python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write
-python "<SKILL_DIR>/scripts/merge.py" output/{书名}/
+python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write    # 产出 realms.candidate.json
+# 核对候选后按 references/schema.md 的 realms/power_history 结构手写 realms.json，不要直接改名 candidate
+python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 
@@ -59,6 +59,10 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 # 4) 只看前 N 章：一条命令产出独立副本（文本安全 + 祖先闭包 + 自动校验）
 python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/
 ```
+
+**merge 的 `--genre` / `--platform` 不粘住。** 第二次 merge（补 `realms.json` 后重跑）如果省略它们，`meta.genre` 会被重置成「未标注」、`platform` 变空；每次重跑都带同一组参数。
+
+**`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`，`chunk-meta.json` 里 `chapters_found` 与 `chapters_written` 会对不上。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
 
 ## 数据契约
 
