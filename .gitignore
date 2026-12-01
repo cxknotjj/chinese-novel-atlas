@@ -45,3 +45,6 @@ build-reader/
 # atlas-kit 原始源图与生成脚本（仅本地保留；运行时素材在 atlas-kit/resource/ 入库）
 atlas-kit/_source/
 atlas-kit/preview/geo-*.png
+
+# 打包产物（pack_skill.py 输出，随时可重打）
+dist/

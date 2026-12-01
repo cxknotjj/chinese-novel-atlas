@@ -133,6 +133,10 @@ python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform
 
 主记录默认按「出现频次 > 首现章早」选，`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
+**别名撞上他人正名时不并簇。** 某个实体的 `aliases` 里出现另一个独立实体的正名（A 的别名写着 B 的正名）时，merge 不再顺着别名把 A 并进 B。这类归并在长书上会把无关人物整片吸进主角，且被吸掉的角色再也不会单独成条。默认改为记冲突、两条保持独立：终端打印前几条，`merge-log.json` 的 `summary.alias_name_conflicts` 给总数、`alias_conflicts` 给全部明细。确实是同一个人的，在 `merge_overrides.json` 的 `merge` 里显式写一对即可并簇；目标条目本身没有 `desc`、或 `desc` 里点名了 owner（如「外人眼中的韩立」）这类明显的别名桶，仍按原逻辑自动并簇。
+
+**外貌类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」这种「修饰 + 人称」的复合写法不该成为把两个人连起来的边：两个无关角色各自都有「巨汉」作别名时，会在别名层串成一条链被一起合并。这类写法默认视为泛称，不参与别名并簇。
+
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
 境界必须先有权威表，否则各批次各自编号，`筑基` 会被排成第一境：

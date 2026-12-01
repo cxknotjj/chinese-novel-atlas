@@ -7,6 +7,7 @@ from ..names import (
     GENERIC_ALIASES,
     GENERIC_ALIAS_RE,
     GENERIC_NAME_RE,
+    is_generic_alias,
     norm,
 )
 
@@ -55,6 +56,22 @@ def _absorb(cur, e, source=""):
     cur.setdefault("_ids", set()).update({e.get("id")} - {None})
     cur.setdefault("_sources", set()).update(e.get("_sources") or set())
     cur.setdefault("_sources", set()).update({source} - {""})
+
+
+def _looks_like_alias_bucket(rec, owner_name):
+    """目标记录只是"别名桶"、还是另有独立记载的人物？
+
+    别名恰好等于别人正名时，两种可能：同一人（韩老魔 = 外人眼中的韩立），
+    或两个人（杜东、紫灵仙子）。宁可少并，不可错并，因此：
+    - 目标没有独立简介 → 视为别名桶，沿用旧的自动并簇；
+    - 目标简介里点名了 owner → "别人眼中的 X"这类，仍按别名桶处理；
+    - 其余一律当独立人物，交给 merge_overrides.json 的 merge 白名单裁决。
+    """
+    desc = norm(rec.get("desc") or "")
+    if not desc:
+        return True
+    own = norm(owner_name or "")
+    return bool(own) and own in desc
 
 
 def merge_entities(batches, overrides=None):
@@ -148,16 +165,16 @@ def merge_entities(batches, overrides=None):
     for i, e in enumerate(pool):
         for a in e.get("aliases") or []:
             an = norm(a)
-            if not an or len(an) < 2 or an in GENERIC_ALIASES or GENERIC_ALIAS_RE.match(an) or GENERIC_NAME_RE.match(an):
+            if is_generic_alias(an):
                 continue
             alias_owner.setdefault(an, set()).add(i)
 
     merged_alias = 0
     alias_merges = []
+    alias_conflicts = []
     for an, owners in alias_owner.items():
         target = name_to_idx.get(an)
-        # 别名↔别名：共用一个（非通用）别名的实体直接并簇；
-        # 若该别名同时是某人的正名，也把它挂到那个人身上。
+        # 别名↔别名：共用一个（非通用）别名的实体直接并簇。
         members = sorted(owners)
         if len(members) > 1:
             for other in members[1:]:
@@ -172,6 +189,27 @@ def merge_entities(batches, overrides=None):
                     merged_alias += 1
         if target is None or target in members:
             continue
+        # 别名恰好是另一个实体的正名：可能是绰号桶（韩老魔=外人眼中的韩立），
+        # 也可能是另一个人（杜东、紫灵仙子）。只有"对方没有独立记载"时才按
+        # 别名桶并簇；否则只记冲突，等 merge_overrides.json 的 merge 白名单确认。
+        owner_id = pool[members[0]].get("id")
+        target_id = pool[target].get("id")
+        if not _looks_like_alias_bucket(pool[target], pool[members[0]].get("name")):
+            allowed = any(
+                (pair[0] in (owner_id, target_id) and pair[1] in (owner_id, target_id))
+                for pair in (overrides.get("merge") or []) if len(pair) == 2
+            )
+            if not allowed:
+                alias_conflicts.append({
+                    "alias": an,
+                    "owner_id": owner_id,
+                    "owner_name": pool[members[0]].get("name"),
+                    "owner_first_ch": pool[members[0]].get("first_ch"),
+                    "target_id": target_id,
+                    "target_name": pool[target].get("name"),
+                    "target_first_ch": pool[target].get("first_ch"),
+                })
+                continue
         if union(members[0], target):
             alias_merges.append({
                 "alias": an,
@@ -260,6 +298,12 @@ def merge_entities(batches, overrides=None):
 
     if merged_alias:
         print(f"  别名归并 {merged_alias} 组（同一实体在不同批次用了不同名字）")
+    if alias_conflicts:
+        print(f"  别名跨实体冲突 {len(alias_conflicts)} 处（别名是别人的正名，未并簇；"
+              f"确属同一人请写进 merge_overrides.json 的 merge 白名单）")
+        for c in alias_conflicts[:5]:
+            print(f"    {c['owner_name']}({c['owner_id']}) 的别名「{c['alias']}」"
+                  f"= {c['target_name']}({c['target_id']}) 的正名")
     merge_log = {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -270,10 +314,12 @@ def merge_entities(batches, overrides=None):
             "merged_clusters": len(clusters_log),
             "name_merges": len(name_merges),
             "alias_merges": len(alias_merges),
+            "alias_name_conflicts": len(alias_conflicts),
         },
         "clusters": clusters_log,
         "name_merges": name_merges,
         "alias_merges": alias_merges,
+        "alias_conflicts": alias_conflicts,
     }
     return out, id_map, merge_log
 

@@ -47,6 +47,50 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(ents[1]["group"], "七玄门")
 
 
+class AliasNameConflictTest(unittest.TestCase):
+    """别名恰好是别人的正名时，默认不并簇，只记冲突。"""
+
+    def _batches(self):
+        return [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "韩立", "type": "character",
+                 "aliases": ["杜东"], "first_ch": 1, "desc": "主角"},
+                {"id": "e_dudong", "name": "杜东", "type": "character",
+                 "first_ch": 120, "desc": "黄枫谷同门"},
+            ]}),
+        ]
+
+    def test_proper_name_alias_does_not_merge_by_default(self):
+        ents, id_map, log = merge_entities(self._batches())
+        self.assertEqual(len(ents), 2)
+        names = {e["name"] for e in ents}
+        self.assertIn("杜东", names)
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 1)
+        conflict = log["alias_conflicts"][0]
+        self.assertEqual(conflict["alias"], "杜东")
+        self.assertEqual(conflict["owner_id"], "e_han")
+        self.assertEqual(conflict["target_id"], "e_dudong")
+
+    def test_whitelisted_pair_still_merges(self):
+        ents, id_map, log = merge_entities(
+            self._batches(), overrides={"merge": [["e_han", "e_dudong"]]})
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
+
+    def test_generic_alias_is_not_a_conflict(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_feng", "name": "封岳", "type": "character",
+                 "aliases": ["蓝衣人"], "first_ch": 79, "desc": "掩月宗弟子"},
+                {"id": "e_lanyi", "name": "蓝衣人", "type": "character",
+                 "first_ch": 190, "desc": "另一处出现的蓝衣人"},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
+
+
 class ForeshadowTest(unittest.TestCase):
     def test_near_identical_content_merges_even_with_different_thread(self):
         batches = [

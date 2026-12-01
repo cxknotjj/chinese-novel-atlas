@@ -19,6 +19,83 @@ GENERIC_ALIAS_RE = re.compile(
 # 姓氏+氏（李氏、王氏）重名极多，不能只凭名字跨阵营合并
 GENERIC_NAME_RE = re.compile(r"^[\u4e00-\u9fa5]{1,2}氏$")
 
+# 体格/年龄/外貌称谓本身不含身份信息，两个不同的人在同一段里都可能是"巨汉"。
+# 这批词一旦参与并簇，会把互不相干的人串成一条（杜东因"巨汉"并进铁奴，再被
+# 带进韩立，就是这么发生的），所以单列一份。
+GENERIC_ALIAS_EXTRA = {
+    "大汉", "巨汉", "恶汉", "壮汉", "汉子", "胖子", "瘦子", "矮子",
+    "老者", "老翁", "老道", "老头", "青年人", "青年", "男子", "女子",
+    "少女", "少妇", "妇人", "老人", "中年人", "中年男子", "中年妇人",
+    "修士", "道人", "道士", "儒生", "书生", "和尚", "女子",
+    "大汉", "巨汉", "黑汉", "壮汉", "精壮汉子", "魁梧汉子", "虬须大汉",
+    "光头大汉", "络腮胡子大汉", "白面书生", "白须老者", "白发老者",
+}
+
+# 「外貌/衣着修饰 + 人称」的复合写法：光头大汉、络腮胡师叔、锦袍中年人……
+_APPEARANCE = (r"(大|小|胖|瘦|高|矮|壮|精壮|魁梧|虬须|虬髯|络腮|络腮胡|秃|秃眉|光头"
+               r"|披发|白发|白须|锦袍|黑袍|白袍|青衫|蓝衫|灰衣|黄衫|皂袍|黑衫|儒衫)")
+_ROLE = (r"(汉|汉子|大汉|巨汉|老者|老翁|老道|青年|男子|女子|少女|少妇|妇人|人|子"
+         r"|修士|道人|道士|儒生|师叔|师伯|师兄|师弟|师姐|师妹)")
+GENERIC_ALIAS_EXTRA_RE = re.compile(rf"^{_APPEARANCE}+{_ROLE}$|^(老|小|胖|瘦){_ROLE}$")
+
+
+def is_generic_alias(a):
+    """该名字是否有资格参与"别名→实体"的归并。
+
+    泛称、序数称谓、颜色+衣着、姓氏+氏、体格/外貌称谓都不算：它们指向身份
+    或当场外观，跨批次极易撞车。合并与检测共用这一处判定，避免两边口径漂移。
+    """
+    an = norm(a)
+    if not an or len(an) < 2:
+        return True
+    return (an in GENERIC_ALIASES or an in GENERIC_ALIAS_EXTRA
+            or bool(GENERIC_ALIAS_RE.match(an))
+            or bool(GENERIC_ALIAS_EXTRA_RE.match(an))
+            or bool(GENERIC_NAME_RE.match(an)))
+
+
+def alias_name_conflicts(records, name_index=None):
+    """找出"某实体的别名恰好是另一个实体的正名"的情况。
+
+    这类别名不是昵称，而是另一个人（杜东、紫灵仙子……）。直接据此并簇会把
+    两个人并成一条，所以只做检测，由 merge_overrides.json 的 merge 白名单决定
+    是否真的算同一人。
+
+    records: 可迭代的 dict，需有 id / name / aliases。
+    name_index: 正名 → 实体 id 的映射；不给就按 records 现场构建（同名取先出现者）。
+    返回 [{"alias","owner_id","owner_name","target_id","target_name"}, ...]。
+    """
+    recs = list(records)
+    if name_index is None:
+        name_index = {}
+        for r in recs:
+            n = norm(r.get("name"))
+            if n:
+                name_index.setdefault(n, r.get("id"))
+    out, seen = [], set()
+    for r in recs:
+        own = norm(r.get("name"))
+        for a in r.get("aliases") or []:
+            an = norm(a)
+            if not an or an == own or is_generic_alias(an):
+                continue
+            target = name_index.get(an)
+            if not target or target == r.get("id"):
+                continue
+            key = (r.get("id"), an, target)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({
+                "alias": an,
+                "owner_id": r.get("id"),
+                "owner_name": r.get("name"),
+                "target_id": target,
+                "target_name": next((x.get("name") for x in recs
+                                     if x.get("id") == target), an),
+            })
+    return out
+
 
 def norm(s):
     """归一化名字用于匹配：去空格、去标点、全角转半角。"""
