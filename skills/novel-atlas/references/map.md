@@ -69,7 +69,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 }
 ```
 
-上面只是**骨架**：`regions` / `nodes` 全空时审计仍算通过（只提醒 `nodes 为空`），但页面只有底纸。至少写 1 个区域、给每个主要地点写一条 `nodes`，再跑审计。
+上面只是**骨架**：`regions` / `nodes` 全空时审计仍算通过（会提醒 `places` 与 `nodes` 都为空），但页面只有底纸。至少写 1 个区域、给每个主要地点写一条 `nodes`，再跑审计。
 
 顺序建议：
 

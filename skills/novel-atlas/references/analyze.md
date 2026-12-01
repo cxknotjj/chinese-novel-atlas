@@ -110,7 +110,7 @@ New-Item -ItemType Directory -Force "output\{书名}" | Out-Null; Copy-Item _wor
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 ```
 
-`merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。
+`merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
 
 误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
 
@@ -188,13 +188,13 @@ python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out out
 
 ```bash
 python "<SKILL_DIR>/scripts/anomalies.py" --data output/{书名}/data.json
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single
 ```
 
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
-- `build_reader.py` 默认要求 100% 覆盖；试读/当前只分析前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
-- 要真正冻结到第 N 章，加 `--cutoff N`；否则页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader --single --allow-partial`（cutoff 后必然不是全书覆盖，漏了 `--allow-partial` 会退出码 1、只写 `data.json` 不出页面）。不要再手写 build-50.py。
+- `build_reader.py` 默认要求 data 自身的 `coverage.chapters_done == meta.chapters`；只分析了前 N 章、不冻结时加 `--allow-partial`，manifest 会写 `publishable: false`。
+- 要真正冻结到第 N 章，加 `--cutoff N`；这是显式副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
+- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader --single` 即可（cutoff 是副本模式，不需要 `--allow-partial`）。不要再手写 build-50.py。
 - 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
 - 读者站必须有总览、阅读进度、全书搜索、疑点视图；未来内容默认锁定。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
@@ -209,7 +209,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 - `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
 - `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
 - `anomalies.py --data <data.json>`：`--out`、`--live`、`--cutoff`、`--list`。
-- `project.py --data <data.json> --cutoff N --out <目录>`：`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--single`、`--allow-partial`、`--skip-validate`。
+- `project.py --data <data.json> --cutoff N --out <目录>`：`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--single`、`--allow-partial`（已废弃，cutoff 副本不需要）、`--skip-validate`。
 - `build.py --data <data.json> --out <目录>`：`--external`、`--assets auto|inline|link`、`--template`、`--strict`、`--skip-validate`、`--anomalies`、`--name`。
 - `build_reader.py --data <data.json> --out <目录>`：`--name`、`--cutoff`、`--single`、`--snapshot`、`--label`、`--allow-partial`、`--assets inline|link`。
 

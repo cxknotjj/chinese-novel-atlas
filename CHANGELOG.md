@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.2.6 — 2026-12-01
+
+### Fixed
+
+- **cutoff 门禁统一**：`build_reader.py --cutoff` 不再要求 `--allow-partial`（cutoff 是显式副本模式），manifest 仍写 `publishable: false`，CLI 增加提示；`project.py --cutoff --reader` 同步不再要求该开关（参数保留兼容，已标废弃）。只有 data 自身 `coverage.chapters_done` 不足、又不 cutoff 时才需要 `--allow-partial`。实测：`build_reader --cutoff 5` 与 `project.py --cutoff 5 --reader` 均退出码 0、只写副本，manifest `publishable: false`。
+- **`atlas_map.py audit` 空地图提示**：`places` 为空且 `map_layout.nodes` 为空时也告警（此前只有 `places` 非空才提醒，空地点档案会静默通过）；`references/map.md` 同步为「places 与 nodes 都为空会提醒」。
+- **文档口径对齐**：`SKILL.md` 去掉不存在的「0 章通过」失败判据（短章写出 0 章且退出码 0 是正常边界）；`merge` lint 门禁的时间线改为 1.2.5 起；快速开始不再无条件 `--allow-partial`；`references/schema.md` 更正实体 `note` 建议（实体没有该字段，应写 `lore_by_ch` / 安全层）；`references/export.md`、`references/analyze.md` 重写 cutoff 与 `--allow-partial` 的关系。
+
+### Changed
+
+- 版本 1.2.6；`skills/novel-atlas/scripts/*` 与根 `scripts/*` 保持一致（`sync_skills.py --check` 归零）。
+
 ## 1.2.5 — 2026-12-01
 
 ### Fixed（1.2.0–1.2.2 记录的四项修复其实没进根脚本，本轮补回）
@@ -37,7 +49,7 @@
 ### Changed
 
 - `README.md` 写明源码在仓库根 `scripts/` / `template/`，改完跑 `sync_skills.py`；直接改 Skill 安装目录里的副本会被下次同步覆盖（本轮就踩了：改好的 `validate.py` 被根目录旧版覆盖）。
-- `references/schema.md`、`scripts/batch_template.md` 写明：`content` / `desc` 只写埋设章（`first_ch`）当时读者可见的信息，回收期真相放 `note`（不渲染）或 `desc_by_ch`。
+- `references/schema.md`、`scripts/batch_template.md` 写明：`content` / `desc` 只写埋设章（`first_ch`）当时读者可见的信息，回收期真相放 `note`（不渲染）或 `desc_by_ch`。（1.2.6 更正：实体没有 `note` 字段，应放 `lore_by_ch` 或安全层。）
 - `examples/minimal/` 的 6 条实体简介与那条伏笔正文按「首现章视角」重写（原文写了「后入内门」「后被用作阵眼」「后来做了阵眼」，读者在第 1 章就能看到第 5–9 章的事）；`batch-01.json` 同步，复现出的 `data.json` 与参考件一致。
 
 ## 1.2.3 — 2026-12-01
@@ -82,7 +94,7 @@
 
 ### Changed
 
-- `merge.py` 合并前复查 `out/batch-*.json`，有 lint error 直接拒绝（退出码 1）。
+- `merge.py` 合并前复查 `out/batch-*.json`，有 lint error 直接拒绝（退出码 1）。（该实现 1.2.0 时未真正进根脚本，1.2.5 补回。）
 - `atlas_map.py audit` 对缺失 `map_layout` 从 error 改为 warning + 退出码 0（地图是可选字段）。
 - 文档命令统一为单行，bash / PowerShell 可直接粘贴；补 Windows 的 `py` / `Copy-Item` 写法。
 

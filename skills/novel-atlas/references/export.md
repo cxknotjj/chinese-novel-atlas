@@ -34,12 +34,15 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 # 全书已分析完：直接出读者站
 python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader
 
-# 只分析了前 N 章：加 --allow-partial，并可用 --cutoff 冻结到某一章
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/reader --cutoff 500 --allow-partial
+# 只分析了前 N 章（data 自身覆盖不足）：加 --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/reader --allow-partial
+
+# 冻结到某一章：--cutoff 本身就是副本模式，不需要 --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/reader --cutoff 500
 ```
 
-- 默认要求 `coverage.chapters_done == meta.chapters`；不满足时加 `--allow-partial`（试读/样书），manifest 会写 `publishable: false`。
-- `--cutoff N` 生成真正冻结到第 N 章的副本；不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
+- `--cutoff N` 生成真正冻结到第 N 章的副本；它是显式的副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端也会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
+- 只有 data 自身的 `coverage.chapters_done` 不足 `meta.chapters`、又不想冻结到某一章时，才需要 `--allow-partial`（试读/样书），manifest 同样写 `publishable: false`。
 - `--single` 单文件；不加则 external 静态站，入口 `index.html` + `data.js`。
 - 页面必须同时有：总览、阅读进度条、全书搜索、疑点视图；未来内容默认锁定，不展开。
 - 每本读者站至少产出 `anomalies.json` 和 `reader-manifest.json`；后者记录 coverage、cutoff、地图等级、疑点可见数。

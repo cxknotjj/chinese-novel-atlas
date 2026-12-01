@@ -59,7 +59,7 @@
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
 「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字。
 所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_safe`，读者从 `first_ch` 起就会读到
-后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补安全层或把真相挪进 `note`。
+后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补 `desc_safe` / `desc_by_ch`，或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 

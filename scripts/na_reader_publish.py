@@ -64,7 +64,7 @@ def build_reader(data: dict, out_dir: str | Path, *, name: str = "index.html",
     out.mkdir(parents=True, exist_ok=True)
     meta = data.get("meta") or {}
     coverage = meta.get("coverage") or {}
-    if require_complete and coverage.get("chapters_done") != meta.get("chapters"):
+    if require_complete and cutoff is None and coverage.get("chapters_done") != meta.get("chapters"):
         raise SystemExit(
             f"发布要求 100% 覆盖：当前 {coverage.get('chapters_done')} / {meta.get('chapters')} 章；"
             "补齐批次后重跑，或加 --allow-partial"

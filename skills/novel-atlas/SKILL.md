@@ -1,6 +1,6 @@
 ---
 name: novel-atlas
-version: 1.2.5
+version: 1.2.6
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -19,7 +19,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **先 cd 到工作目录再跑**：否则 `output/{书名}/` 会落在当前目录（很可能就是 skill 目录本身）。
 >
-> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.0 起 merge 会拒绝有 lint error 的批次）。
+> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
 
 # Novel Atlas · 网文世界档案
 
@@ -63,7 +63,7 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 
 # 3) 出页面：单文件档案 / 按进度截断的读者站
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single
 
 # 4) 只看前 N 章：一条命令产出独立副本（文本安全 + 祖先闭包 + 自动校验）
 python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/
@@ -85,7 +85,7 @@ python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutof
 输出    data.json
 ```
 
-`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`；`build.py` 必须打印 `输出 …（… KB，单文件内嵌）`。看到「拒绝合并」「校验失败」「0 章通过」就是没跑完，按提示修。
+`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，单文件内嵌）`。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。
 
 ## 数据契约
 

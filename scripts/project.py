@@ -36,7 +36,8 @@ def main() -> int:
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
     ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
     ap.add_argument("--single", action="store_true", help="读者站为单文件 HTML")
-    ap.add_argument("--allow-partial", action="store_true", help="读者站允许未 100%% 覆盖")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="已废弃：cutoff 是副本模式，不再需要该开关（保留兼容）")
     args = ap.parse_args()
 
     if args.cutoff < 1:
@@ -75,6 +76,8 @@ def main() -> int:
                               external=not args.single,
                               require_complete=not args.allow_partial)
         print(f"读者站 {result['entry']}")
+        if not result["manifest"].get("publishable"):
+            print("提示    cutoff 副本 publishable=false；要发布全书请直接对全书 data.json 跑 build_reader")
     return 0
 
 

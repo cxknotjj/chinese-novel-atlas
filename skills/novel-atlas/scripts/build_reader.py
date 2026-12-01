@@ -45,6 +45,11 @@ def main():
     print(f"规模    {m['counts']}")
     if result["stdout"]:
         print(result["stdout"].rstrip())
+    if not m.get("publishable"):
+        if args.cutoff is not None:
+            print("提示    cutoff 副本 publishable=false；要发布全书请去掉 --cutoff 后重建")
+        else:
+            print("提示    数据未全覆盖 publishable=false；补齐批次后去掉 --allow-partial 重建")
     return 0
 
 
