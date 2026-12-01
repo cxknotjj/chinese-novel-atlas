@@ -16,9 +16,15 @@ from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.map_levels import compute_map_levels  # noqa: E402
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="输出地图 M0–M4 成熟度分级")
     add_book(ap)
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
     data = load_data(book_of(args.book))
     print(json.dumps(compute_map_levels(data), ensure_ascii=False, indent=2))

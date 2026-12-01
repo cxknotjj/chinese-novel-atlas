@@ -27,7 +27,8 @@ def _origin_hint(key: str, origins: dict) -> str:
     return ""
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="把抽取批次合并为 data.json",
         epilog="书名/作者/题材/平台/状态写在 <book>/meta.json，只需第一次传；"
@@ -44,6 +45,11 @@ def main():
     ap.add_argument("--allow-lint-errors", action="store_true",
                     help="批次自检有 error 也强行合并（不推荐）")
     add_json(ap)
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
     book = book_of(args.book)
 

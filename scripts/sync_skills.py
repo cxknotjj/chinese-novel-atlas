@@ -262,13 +262,19 @@ def manifest_digest() -> str:
     return h.hexdigest()[:12]
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="把 CLI 同步进 skill 目录")
     ap.add_argument("--check", action="store_true", help="只检查漂移，不写入")
     ap.add_argument("--prune", action="store_true", help="删掉副本里已不存在的文件")
     ap.add_argument("--list", action="store_true", help="列出每个 skill 内置哪些文件")
     ap.add_argument("--verbose", action="store_true", help="打印每个文件")
     ap.add_argument("skill", nargs="*", help="只处理指定 skill（默认全部）")
+    return ap
+
+
+def main() -> int:
+    ap = build_parser()
     args = ap.parse_args()
 
     targets = args.skill or sorted(VENDOR)

@@ -24,7 +24,8 @@ from novel_atlas.reader.cutoff import filter_data  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="按章投影独立数据副本（自动校验）")
     add_book(ap)
     ap.add_argument("--cutoff", type=int, required=True, help="冻结到第 N 章")
@@ -36,6 +37,11 @@ def main() -> int:
     ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
     ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                     help="读者站交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
+    return ap
+
+
+def main() -> int:
+    ap = build_parser()
     args = ap.parse_args()
 
     if args.cutoff < 1:

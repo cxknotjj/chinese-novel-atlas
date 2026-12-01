@@ -102,6 +102,8 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 **skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。资源由 `scripts/sync_skills.py` 同步；素材路径与数量以 `atlas-kit/manifest.json` 为准。**改代码改仓库根的 `scripts/` 与 `template/`**，再跑 `python scripts/sync_skills.py`；直接改 Skill 安装目录里的脚本副本，下次同步会被根目录版本覆盖。
 
+**参数只有一处真源**：每个脚本都有 `build_parser()`，`main()` 只是 `build_parser().parse_args()`。`scripts/na_schema.py`（导入名 `novel_atlas.schema`）把它反射成 JSON Schema——`all_tools()` 给出按动作拆开的 tool 定义（有子命令的 `audit` / `realms` / `mentions` / `place_levels` / `atlas_map` 会拆成多个）。所以加参数只改 argparse，CLI 与 schema 自动同步；`tests/test_parser_reflection.py` 用「子进程 `--help` 必须等于 `build_parser().format_help()`」守住这条。schema 本身可以直接拿去做 MCP tool 定义，但 MCP server 没有实现——`--json` 加上这套反射，前置条件已经齐了。
+
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
 > 拆《我的书》

@@ -17,12 +17,18 @@ from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="世界模型版本快照 / 快照对比")
     add_book(ap, "书目录（快照写到 <book>/versions/）", required=False)
     ap.add_argument("--label", default="",
                     help="快照标签，之后靠它认版本（如 before-merge）；不给用时间戳")
     ap.add_argument("--diff", nargs=2, metavar=("A", "B"), help="比较两份快照，不读书目录")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     if args.diff:

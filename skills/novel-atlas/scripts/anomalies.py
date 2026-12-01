@@ -17,7 +17,8 @@ from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="生成疑点索引 anomalies.json")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认书目录）")
@@ -26,6 +27,11 @@ def main():
     ap.add_argument("--cutoff", type=int, default=None,
                     help="只保留证据不晚于第 N 章的疑点，并按 N 作为 live 章")
     ap.add_argument("--list", action="store_true", help="打印疑点清单")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)

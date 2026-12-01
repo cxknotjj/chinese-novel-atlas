@@ -38,7 +38,8 @@ def export_reader(data: dict, out_dir: Path) -> Path:
     return target
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="把 data.json 导出成 CSV / Markdown / 静态站")
     add_book(ap)
     ap.add_argument("--format", required=True,
@@ -46,6 +47,11 @@ def main():
                     help="导出格式：fs 原始分文件 / md / csv / single 单页 / site 站点 / "
                          "reader 读者站 / all 全导")
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/export）")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)

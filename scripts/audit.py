@@ -490,7 +490,8 @@ def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> tuple[in
     return 0, payload
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="疑点复核：标记已核实 / 误报，可选联网核对",
         epilog="不带子命令时等同 stats（只读）。每个子命令只接受自己那几个参数，"
@@ -529,7 +530,11 @@ def main() -> int:
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+    return ap
 
+
+def main() -> int:
+    ap = build_parser()
     args = ap.parse_args()
     if not args.command:
         args.command = "stats"

@@ -136,7 +136,8 @@ def check_place_first(data, corpus, spans):
     return rows
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="伏笔提及追踪（沉默时长 / 状态重算）",
         epilog="不带子命令时等同 scan（只生成 mentions.json，不改 data.json）。")
@@ -152,7 +153,11 @@ def main():
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+    return ap
 
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
     if not args.mode:
         args.mode = "scan"

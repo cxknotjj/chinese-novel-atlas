@@ -360,7 +360,8 @@ def fallback_split(lines, target_chars=3000):
     return out
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="把整本小说切成章节文件（写入书目录）")
     add_book(ap, "书目录（不存在会自动创建）")
     ap.add_argument("--src", required=True, help="原文文件（.txt / .md / .epub）")
@@ -373,6 +374,11 @@ def main():
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true", help="不打印逐章明细，只留最终统计")
     add_json(ap)
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     text, enc = read_text(args.src)

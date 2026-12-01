@@ -141,11 +141,17 @@ def conclusion(a, b):
     return lines
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="两本书横向比节奏、伏笔与设定规模")
     ap.add_argument("--book-a", required=True, metavar="DIR", help="第一本书的书目录")
     ap.add_argument("--book-b", required=True, metavar="DIR", help="第二本书的书目录")
     ap.add_argument("--out", default="output/_compare/", help="输出目录（默认 output/_compare/）")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     da, db = load_data(book_of(args.book_a)), load_data(book_of(args.book_b))

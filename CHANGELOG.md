@@ -2,6 +2,32 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.0 — 2026-12-01
+
+**参数定义收成一处：20 个入口抽出 `build_parser()`，新增 `na_schema.py` 把它反射成 JSON Schema。** 行为零变化——20 个 CLI 的 `--help` 逐字节一致、抽查的 `--json` 输出逐字一致。
+
+### Added
+
+- **`scripts/na_schema.py`**（导入名 `novel_atlas.schema`）：`parser_schema()` / `tools_for()` / `all_tools()` / `total_fields()`。18 个用户脚本反射成 **32 个 tool / 128 个字段 / 16,406 字符**；`pack_skill` / `sync_skills` 属仓库维护工具，不在其中。
+- 有子命令的 5 个脚本按动作拆成独立 tool（`audit_list` / `realms_check` / `place_levels_write` …），每个 tool 只带自己那几个字段，并把主 parser 的 `--book` / `--json` 继承下去；`atlas_map` 的 `--project-root` 同理。
+- **参数只有一处真源**：schema 完全由 argparse 反射生成，不手写第二份。以后加参数只改 argparse，CLI 与 schema 自动同步，不会再出现「文档写了一套、代码是另一套」。
+
+### Changed
+
+- **20 个入口**（18 个用户脚本 + `pack_skill` / `sync_skills`）的 `main()` 拆成 `build_parser()` + `main()`：`main` 只剩 `ap = build_parser()` / `args = ap.parse_args()`。构建 parser 变成纯函数，不解析、不读环境、不写文件，可重复调用。
+- `audit` 子 parser 上的 `--json` 仍是 `SUPPRESS` 隐藏；反射时跳过它，因为主 parser 已经提供，重复出现在 schema 里会让模型以为要传两次。
+
+### 说明
+
+- 源码里 84 处 `add_argument` 展开成 128 个 tool 字段，差额来自 `add_json()` 与主 parser 参数在每个子命令 tool 上的复制——tool 之间不能共享参数，这是 MCP 模型的固有开销，不是重复定义。
+- 描述取自 `add_parser(help=...)` 的文案：它在父 parser 的 `_choices_actions` 上，不在子 parser 的 `description` 里；不显式取出来，每个 tool 的描述就只剩 `audit list` 这种名字。
+- **绝对路径的默认值不进 schema**：`build --template` 的默认值是 `<skill>/template/viewer.html`，原样发出去会让客户端以为必须传一个固定路径。这条是一次打包自检抓出来的——仓库内 16,485 字符、包内 16,502 字符，差的 17 个字符正是两边安装位置不同。
+- **MCP server 仍未实现**。这一版只做到「schema 可以随时生成」，接不接 MCP 是独立决定。
+
+### Tests
+
+- 新增 `tests/test_parser_reflection.py` 11 例：20 个入口都有 `build_parser()` 且能在不解析的情况下建出来（`atlas_map` 的子命令是 `required=True`，会顺手 `parse` 的实现会在这里退出）；重复调用 `format_help()` 一致；**子进程 `--help` 必须等于 `build_parser().format_help()`**；schema 字段集合等于可见 Action 集合（独立遍历交叉核对，不依赖反射模块自己的判断）；类型映射（`store_true`→boolean、`int`→integer、`choices`→enum、`nargs=2`→array）；`required` 只含 argparse 认定的必填；子命令拆分数（audit 6 / realms 3 / mentions 4 / place_levels 2 / atlas_map 4）；每个 flow tool 都继承 `book` 与 `json`；tool 名唯一且只含小写与下划线；描述不为空；整体可 `json.dumps`。
+
 ## 1.7.1 — 2026-12-01
 
 **补齐 1.7.0 的遗留项：`audit.py` 也支持 `--json`。** 至此六个流程里需要程序读的脚本全部统一了输出外壳。

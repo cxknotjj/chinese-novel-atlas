@@ -374,7 +374,8 @@ def cmd_build(args) -> None:
     print(f"  bytes        {output.stat().st_size:,}")
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="Novel Atlas 地图渲染 skill")
     ap.add_argument("--project-root", default=None, help="Novel Atlas 项目根（含 atlas-kit / scripts）")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -400,7 +401,11 @@ def main() -> None:
     p_build.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                          help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     p_build.set_defaults(func=cmd_build)
+    return ap
 
+
+def main() -> None:
+    ap = build_parser()
     args = ap.parse_args()
     args.func(args)
 

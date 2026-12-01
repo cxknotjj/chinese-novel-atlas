@@ -825,11 +825,17 @@ def validate(data, report, chunk_meta=None):
             break
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="校验 data.json 契约与剧情一致性")
     add_book(ap)
     add_json(ap)
     ap.add_argument("--strict", action="store_true", help="警告也按失败处理")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)

@@ -23,7 +23,8 @@ from novel_atlas.book import add_book, book_of, load_data, out_path  # noqa: E40
 from novel_atlas.reader.publish import build_reader  # noqa: E402
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="生成读者向世界档案页面 / 静态站")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/reader）")
@@ -36,6 +37,11 @@ def main():
     ap.add_argument("--label", default="", help="快照标签，配合 --snapshot 用")
     ap.add_argument("--allow-partial", action="store_true",
                     help="允许未 100%% 覆盖的档案（样书/试读）；默认发布要求全书覆盖")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)

@@ -118,11 +118,17 @@ def check(batch, meta, chapters_dir):
     return errors, warnings
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="单批抽取结果校验")
     add_book(ap)
     ap.add_argument("--batch", required=True, help="批次名（batch-08）或批次文件路径")
     add_json(ap)
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)

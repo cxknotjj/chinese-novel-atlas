@@ -37,7 +37,8 @@ def paragraphs(path):
     return [(i + 1, ln.strip()) for i, ln in enumerate(lines) if ln.strip()]
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="在分章原文里定位关键词并回坐标")
     add_book(ap)
     ap.add_argument("--keyword", required=True, help="要找的词或句子")
@@ -46,6 +47,11 @@ def main():
     ap.add_argument("--chapter-range", default="", help="如 50-100")
     ap.add_argument("--ignore-case", action="store_true", help="英文忽略大小写")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出，便于程序读取")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
     book = book_of(args.book)
 

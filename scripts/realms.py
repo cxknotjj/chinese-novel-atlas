@@ -259,7 +259,8 @@ def check(root, spec_path, as_json: bool = False):
     return code
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="扫描境界体系：产出候选 / 校验体系文件",
         epilog="不带子命令时等同 scan（只打印，不写文件）。")
@@ -274,7 +275,11 @@ def main():
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+    return ap
 
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
     if not args.mode:
         args.mode = "scan"

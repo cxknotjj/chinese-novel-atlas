@@ -122,7 +122,8 @@ def derive(place: dict, by_id: dict[str, dict]) -> tuple[dict, str]:
     return out, "；".join(why) or "无法推导"
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="检查/推导地点 L1–L4 与 branch",
         epilog="不带子命令时等同 check（只读，不改 data.json）。")
@@ -138,7 +139,11 @@ def main() -> int:
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+    return ap
 
+
+def main() -> int:
+    ap = build_parser()
     args = ap.parse_args()
     if not args.mode:
         args.mode = "check"

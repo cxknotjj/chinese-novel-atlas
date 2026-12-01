@@ -18,10 +18,16 @@ SKILL = ROOT / "skills" / "novel-atlas"
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="把 skills/novel-atlas 打成平台可上传的 zip")
     ap.add_argument("--out", default=str(ROOT / "novel-atlas.zip"),
                     help="zip 文件路径（不带 .zip 会自动补上）")
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     files = [p for p in SKILL.rglob("*") if p.is_file()

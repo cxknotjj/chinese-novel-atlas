@@ -162,7 +162,8 @@ def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
     return inline_images(tpl, tpl_path, mode, out_dir)
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="把 data.json 注入视图模板，产出 index.html")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认书目录本身）")
@@ -180,6 +181,11 @@ def main():
     ap.add_argument("--skip-validate", action="store_true",
                     help="跳过构建前的 data.json 契约校验（仅用于临时预览）")
     add_json(ap)
+    return ap
+
+
+def main():
+    ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)
