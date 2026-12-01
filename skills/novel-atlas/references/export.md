@@ -26,7 +26,7 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 | `fs`         | `export/伏笔清单.csv`                                                                  | 书评/考据者查回收率，不再称“作者改稿清单”            |
 | `site`       | `export/site/`（多页静态站）                                                              | 挂 GitHub Pages，同人和读者能搜到           |
 
-`export.py --format reader` 只是 `build_reader.py --external` 的包装（全书、外链 `data.js`）；要 `--cutoff` / `--single` / `--assets` 时直接调 `build_reader.py`。
+`export.py --format reader` 是 `build_reader.py --external` 的包装（外链 `data.js`）。它不做 100% 覆盖门禁（同一批还要出 md / csv / site，不适合整体拒绝）：覆盖不足时终端会打印警告，manifest 写 `publishable: false`；要严格发布口径，或要 `--cutoff` / `--single` / `--assets`，直接调 `build_reader.py`。
 
 ## `reader` — 读者站（主产物）
 

@@ -98,8 +98,11 @@ def audit_data(data: dict, root: Path) -> dict:
     stats: dict = {}
 
     ml = data.get("map_layout")
+    if ml is None:
+        warnings.append("没有 map_layout：跳过地图规则（地图是可选字段），页面会回退拓扑视图")
+        return {"errors": errors, "warnings": warnings, "stats": stats}
     if not isinstance(ml, dict):
-        errors.append("缺少 map_layout（对象）")
+        errors.append("map_layout 必须是对象")
         return {"errors": errors, "warnings": warnings, "stats": stats}
 
     if ml.get("mode") != "schematic":
@@ -365,10 +368,13 @@ def cmd_build(args) -> None:
     if not out_dir.is_absolute():
         out_dir = (Path.cwd() / out_dir).resolve()
 
-    report = audit_data(load_json(data_path), root)
+    data = load_json(data_path)
+    report = audit_data(data, root)
     print_audit(report, False)
     if report["errors"]:
         raise SystemExit("审计失败，未构建。")
+    if data.get("map_layout") is None:
+        print(f"  {'提示':<13} 没有 map_layout，构建的是拓扑回退页；要地图先补 map_layout")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     name = args.name

@@ -2,6 +2,46 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.2.9 — 2026-12-01
+
+### Fixed
+
+- **`SKILL.md` 的 `name` 改回 `webnovel-world-atlas`**：平台的资产名在首次上传时就固定为 `webnovel-world-atlas`，且不允许修改（`name` 是资产唯一标识）。1.2.x 期间把 `name` 改成 `novel-atlas` 后，压缩包会被平台拒绝：`包内 name "novel-atlas" 与当前资产的 name "webnovel-world-atlas" 不一致`。仓库目录名、命令路径仍是 `skills/novel-atlas`，只有 frontmatter 的 `name` 必须是平台侧的名字。
+- 版本 1.2.9（`.claude-plugin/plugin.json`、`marketplace.json` 与 `SKILL.md` 同步），`skills/novel-atlas.zip` 重新打包。
+
+## 1.2.8 — 2026-12-01
+
+### Fixed
+
+- **`atlas_map.py audit` 不再把"没有 map_layout"当错误**：缺失时只给 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`）并退出 0，与 `map.md`/`schema.md`/`export.md` 一直宣称的「地图是可选字段、回退拓扑、不算错误」对齐；`build` 在缺 `map_layout` 时仍可出页，但会额外提示"构建的是拓扑回退页"。
+- **`chunk.py --workdir` 不再要求陪跑一个假的 `--out`**：`--out` 改为非必填，`--out` / `--workdir` 二选一（同给以 `--workdir` 为准）；help 文案改为如实描述"给了 `--workdir` 就不再使用 `--out`"。修掉此前「按文档同时传两个参数 → `output/` 空无一物、help 却说交付物留在 `--out`」的误导。
+- **`build.py` 的交付形态不再一律报"单文件内嵌"**：按实际素材模式打印 `单文件内嵌` / `素材外链 assets/` / `外链 data.js`；link 模式追加提示"分发时连 `assets/` 一起拷贝，要单文件加 `--assets inline`"。`SKILL.md` 的验收判据同步为两种合法形态。
+- **`merge.py --status` 不再静默写「完结」**：默认值保留，但输出多一行 `状态 …（默认值：连载中的书请加 --status 连载中）`；`SKILL.md` / `analyze.md` 明确连载书每次 merge 都要带 `--status 连载中`。
+- **`chunk.py` 写出 0 章时给补救提示**：全部短于 `--min-chars` 时打印「切出 N 块全部过短 + 加 `--min-chars 0` 重跑 / 检查标题识别」，`--quiet` 下也往 stderr 提一句；退出码仍为 0（短篇是正常边界）。
+- **`realms.py` 候选为空时给出下一步**：境界词与层级表述都没命中时，明确提示「这本书可能没有境界体系，跳过 `realms.json` 直接重跑 merge，不要硬造」；`SKILL.md` / `analyze.md` 的步骤同步。
+- **`export.py --format reader` 不再静默发布不完整数据**：覆盖不足时（`chapters_done != chapters`）向 stderr 打印「manifest 会写 publishable=false，发布前补齐或用 `build_reader.py --cutoff N`」；`export.md` 说明它与 `build_reader` 的门禁差异。
+- **版本面统一**：`.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 从 1.1.1 升到 1.2.8，与 `SKILL.md` 一致。
+
+### Changed
+
+- 版本 1.2.8；`skills/novel-atlas/scripts/*` 与根 `scripts/*` 同步（`sync_skills.py --check` 归零），`skills/novel-atlas.zip` 重新打包。
+
+### Tests
+
+- `test_map_islets_sparse_warn` 改成两段断言：纯陆地有稀疏岛链**不该**提醒，图上有 `sea` 区域且岛链 < 4 才提醒；修掉 1.2.5 收紧规则后遗留的过期夹具（此前全量测试恒挂 1 条）。全套 `Ran 121 tests · OK (skipped=1)`。
+
+## 1.2.7 — 2026-12-01
+
+### Removed
+
+- **删除 `skills/novel-atlas/examples/`**：示例小说《青云志》与参考产物（`batch-01.json` / `realms.json` / `spatial.json` / `data.json`）不再随安装包分发。安装包只保留脚本、`references/`、`template/` 与 `atlas-kit/` 素材，体积与文件层级都更干净（`examples/minimal/*` 是三级路径，会让 `pack_skill.py` 的两级校验直接报错）。
+
+### Changed
+
+- 文档同步：`SKILL.md` 去掉「想先空跑一遍」的示例指引，只保留 `CHANGELOG.md` 链接；`README.md` 改为说明安装包不带示例小说，直接用自己的书跑流程。
+- `scripts/sync_skills.py` 去掉 `examples/` 特判（`is_own` 只认 `SKILL.md` / `_VENDORED.md` / `references/*`），`--check` 仍归零。
+- 版本 1.2.7；`skills/novel-atlas.zip` 重新打包。
+
 ## 1.2.6 — 2026-12-01
 
 ### Fixed

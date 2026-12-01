@@ -20,11 +20,13 @@ def main():
     ap.add_argument("--author", default="", help="覆盖作者")
     ap.add_argument("--genre", default="未标注")
     ap.add_argument("--platform", default="")
-    ap.add_argument("--status", default="完结")
+    ap.add_argument("--status", default="",
+                    help="完结 / 连载中 / 太监；默认 完结，连载中的书请显式传 --status 连载中")
     ap.add_argument("--elapsed", type=int, default=0, help="处理耗时（秒），写入 meta.elapsed_sec")
     ap.add_argument("--allow-lint-errors", action="store_true",
                     help="批次自检有 error 也强行合并（不推荐）")
     args = ap.parse_args()
+    status = args.status or "完结"
 
     data, merge_log, out, stats = merge_book(
         args.dir,
@@ -34,7 +36,7 @@ def main():
         author=args.author,
         genre=args.genre,
         platform=args.platform,
-        status=args.status,
+        status=status,
         elapsed=args.elapsed,
         allow_lint_errors=args.allow_lint_errors,
     )
@@ -51,6 +53,7 @@ def main():
     if stats.get("spatial_nodes"):
         print(f"示意坐标 {stats['spatial_nodes']} 个节点 / {stats['spatial_regions']} 个区域")
     print(f"字数    {stats['chars']:,}")
+    print(f"状态    {status}" + ("（默认值：连载中的书请加 --status 连载中）" if not args.status else ""))
     print(f"输出    {out}")
     return 0
 

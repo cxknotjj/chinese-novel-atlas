@@ -1,6 +1,6 @@
 ---
-name: novel-atlas
-version: 1.2.6
+name: webnovel-world-atlas
+version: 1.2.9
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -19,7 +19,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **先 cd 到工作目录再跑**：否则 `output/{书名}/` 会落在当前目录（很可能就是 skill 目录本身）。
 >
-> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
+> **行为变更**见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
 
 # Novel Atlas · 网文世界档案
 
@@ -57,6 +57,7 @@ python "<SKILL_DIR>/scripts/lint_batch.py" --batch output/{书名}/out/batch-01.
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write    # 产出 realms.candidate.json
 # 核对候选后按 references/schema.md 的 realms/power_history 结构手写 realms.json，不要直接改名 candidate
+# 候选里 realm_words / layer_max 全空（书里没有境界词）就跳过这步，直接跑下面的第二次 merge
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
@@ -70,6 +71,8 @@ python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutof
 ```
 
 **merge 的 `--genre` / `--platform` 不粘住。** 第二次 merge（补 `realms.json` 后重跑）如果省略它们，`meta.genre` 会被重置成「未标注」、`platform` 变空；每次重跑都带同一组参数。
+
+**`--status` 默认「完结」。** 连载中的书在每次 merge 都显式带 `--status 连载中`；不传时终端会提示当前写的是默认值，读者站页头也会显示「完结」。
 
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 
@@ -85,7 +88,7 @@ python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutof
 输出    data.json
 ```
 
-`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，单文件内嵌）`。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。
+`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，…）`，末尾是 `单文件内嵌`（素材已内联，可单文件分发）或 `素材外链 assets/`（无 `map_layout` 时的省体积模式，分发要连 `assets/` 一起拷，要单文件加 `--assets inline`）。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。
 
 ## 数据契约
 

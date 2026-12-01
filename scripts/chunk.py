@@ -358,13 +358,15 @@ def fallback_split(lines, target_chars=3000):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", default="",
+                    help="成品目录：写 chapters/ 与 chunk-meta.json；与 --workdir 二选一，"
+                         "两者都给时以 --workdir 为准（--out 不再写文件）")
     ap.add_argument("--limit", type=int, default=0, help="只保留前 N 章（等价于 --range ch1-chN）")
     ap.add_argument("--range", dest="chapter_range", default="",
                     help="只保留指定章段，如 ch1-ch50 / ch50- / -ch50")
     ap.add_argument("--workdir", default="",
-                    help="中间件目录：章节 txt 与 chunk-meta.json 写到这里（如 _work/），"
-                         "交付物仍留在 --out")
+                    help="中间件目录：章节 txt 与 chunk-meta.json 写到这里（如 _work/）；"
+                         "给了它就不再使用 --out")
     ap.add_argument("--min-chars", type=int, default=300)
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true")
@@ -424,8 +426,10 @@ def main():
     elif args.limit:
         chunks = [c for c in chunks if c["num"] <= args.limit]
 
-    out_dir = Path(args.out)
-    work_dir = Path(args.workdir) if args.workdir else out_dir
+    if not args.out and not args.workdir:
+        ap.error("--out 与 --workdir 至少给一个：章节写到 <目录>/chapters，中间件可单独放 --workdir")
+
+    work_dir = Path(args.workdir or args.out)
     ch_dir = work_dir / "chapters"
     ch_dir.mkdir(parents=True, exist_ok=True)
     for old in ch_dir.glob("ch-*.txt"):
@@ -469,6 +473,9 @@ def main():
 
     if args.quiet:
         print(f"{name}\t{len(records)}\t{total}")
+        if not records:
+            print(f"⚠ 没有写出任何章节：{len(chunks)} 块全部短于 --min-chars {args.min_chars}，"
+                  "短篇/样书加 --min-chars 0 重跑", file=sys.stderr)
         return
 
     print(f"编码        {enc}")
@@ -489,6 +496,10 @@ def main():
     if front:
         print(f"前言        front-matter.txt（{len(re.sub(chr(92) + 's', '', front))} 字）")
     print(f"输出        {ch_dir}")
+    if not records and chunks:
+        print()
+        print(f"⚠ 没有写出任何章节：切出 {len(chunks)} 块，全部短于 --min-chars {args.min_chars}")
+        print("  短篇/样书加 --min-chars 0 重跑；否则先确认章节标题被识别（可用 --mode 强制模式）")
 
 
 if __name__ == "__main__":

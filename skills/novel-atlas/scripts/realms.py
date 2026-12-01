@@ -179,7 +179,10 @@ def report(words, layers, techs, chapters):
         print("=== 功法层级 ===\n  未命中")
 
     print("\n--- 提示 ---")
-    if layers and not words:
+    if not words and not layers:
+        print("境界词与层级表述都没命中：这本书可能没有境界体系（都市/悬疑/短篇常见）。")
+        print("此时跳过 realms.json，直接重跑 merge.py 即可；不要为凑结构硬造境界。")
+    elif layers and not words:
         print("本书用「第X层」表述修为，未出现标准境界词。")
         print("推论：层级序列本身就是境界骨架，realm.order 应按层数排。")
     elif words and layers:

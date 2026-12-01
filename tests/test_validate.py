@@ -391,10 +391,30 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(any("坐标越界或格式错误" in msg for _, msg in report.errors),
                         f"没有拒绝格式错误的 curve：{report.errors[:5]}")
 
+    def _map_sea_region(self, **overrides):
+        reg = {
+            "id": "r_sea", "name": "外海", "shape": "sea",
+            "layer": "p_houshan", "label_at": [80, 20],
+            "polygon": [[62, 5], [95, 8], [93, 60], [64, 55]],
+        }
+        reg.update(overrides)
+        return reg
+
     def test_map_islets_sparse_warn(self):
-        terrain = self._map_terrain(islets=[{"x": 70, "y": 34, "r": 1.6}] * 2)
-        report = self.check(self._load_layout(self._map_layout(terrain=terrain)))
+        # 1.2.5 起「岛链偏少」只在有 sea/void 的图上判：纯陆地有岛链也不该提醒
+        sparse = [{"x": 70, "y": 34, "r": 1.6}] * 2
+        land_only = self._load_layout(self._map_layout(
+            terrain=self._map_terrain(islets=sparse)))
+        report = self.check(land_only)
         self.assertFalse(report.errors, f"稀疏岛链 fixture 不应报错：{report.errors[:5]}")
+        self.assertFalse(any("岛链偏少" in msg for _, msg in report.warnings),
+                         f"纯陆地不该提示岛链偏少：{report.warnings[:5]}")
+
+        with_sea = self._load_layout(self._map_layout(
+            regions=[self._map_region(), self._map_sea_region()],
+            terrain=self._map_terrain(islets=sparse)))
+        report = self.check(with_sea)
+        self.assertFalse(report.errors, f"海域 fixture 不应报错：{report.errors[:5]}")
         self.assertTrue(any("岛链偏少" in msg for _, msg in report.warnings),
                         f"没有提示岛链偏少：{report.warnings[:5]}")
 

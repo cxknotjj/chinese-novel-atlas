@@ -138,7 +138,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --d
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
 
-数据里没有 `map_layout` 时，审计只给一条提示并跳过地图规则（地图是可选字段），不算失败；要画地图先按第 2 步写 `map_layout`。`places` 有地点但 `nodes` 为空时会给一条 warning（页面只有底纸），不算失败。
+数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步写 `map_layout`。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build` 在没有 `map_layout` 时仍会出页，但那是拓扑回退页，终端会再提示一次。
 
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 

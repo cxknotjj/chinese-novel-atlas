@@ -65,16 +65,15 @@ VIEWER_ASSETS = _viewer_assets()
 
 # skill 自有文件：不参与同步，也绝不能被 prune 删掉。
 # audit.py / atlas_map.py 是 skill 自己维护的包装脚本，源码不在 scripts/ 下；
-# references/*.md 是六个流程的说明，.md 一律视为自有（见 is_own）；
-# examples/ 是样书与参考产物，仓库根没有对应源，不参与镜像。
+# references/*.md 是六个流程的说明，.md 一律视为自有（见 is_own）。
 OWN_REL = {"SKILL.md", "_VENDORED.md"}
 
 
 def is_own(dst_root: Path, f: Path) -> bool:
     """判断副本里的文件是否属于 skill 自己（而非同步进来的）。"""
     rel = f.relative_to(dst_root).as_posix()
-    # 手写的流程文档与入口：根目录的 SKILL.md / _VENDORED.md、references/*.md、examples/*
-    if rel in OWN_REL or rel.startswith("references/") or rel.startswith("examples/"):
+    # 手写的流程文档与入口：根目录的 SKILL.md / _VENDORED.md、references/*.md
+    if rel in OWN_REL or rel.startswith("references/"):
         return True
     return rel in OWN_REL
 

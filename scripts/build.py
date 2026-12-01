@@ -279,8 +279,11 @@ def main():
     # 汇报关键指标，方便一眼判断这份视图值不值得发
     print(f"模板    {tpl_path}")
     print(f"数据    {args.data}")
-    print(f"输出    {out_file}（{out_file.stat().st_size / 1024:.1f} KB，"
-          f"{'外链 data.js' if args.external else '单文件内嵌'}）")
+    delivery = "外链 data.js" if args.external else (
+        "单文件内嵌" if asset_mode == "inline" else "素材外链 assets/")
+    print(f"输出    {out_file}（{out_file.stat().st_size / 1024:.1f} KB，{delivery}）")
+    if asset_mode == "link" and not args.external:
+        print("提示    素材未内联：分发时请连 assets/ 一起拷贝；要单文件加 --assets inline")
     if _inline_stats["count"]:
         files = "、".join(f"{n}({b / 1024:.0f}KB)" for n, b in _inline_stats["files"])
         print(f"图片    内联 {_inline_stats['count']} 张 / 原始 {_inline_stats['bytes'] / 1024:.1f} KB"

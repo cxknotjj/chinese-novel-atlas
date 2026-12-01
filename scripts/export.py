@@ -19,6 +19,7 @@
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
@@ -58,6 +59,15 @@ def main():
         "reader": export_reader,
     }
     formats = list(exporters) if args.format == "all" else [args.format]
+
+    meta = d.get("meta") or {}
+    done = (meta.get("coverage") or {}).get("chapters_done")
+    total = meta.get("chapters")
+    if isinstance(done, int) and isinstance(total, int) and done != total and \
+            ({"reader", "single"} & set(formats)):
+        print(f"  ! 覆盖 {done}/{total} 章：读者站 manifest 会写 publishable=false；"
+              "发布前补齐批次，或改用 build_reader.py --cutoff N 冻结副本", file=sys.stderr)
+
     made = [exporters[f](d, out_dir) for f in formats]
 
     for p in made:

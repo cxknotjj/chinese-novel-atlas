@@ -56,7 +56,7 @@ Get-ChildItem output\*\data.json           # Windows PowerShell
 python "<SKILL_DIR>/scripts/seek.py" --dir output/{书名}/ --keyword "云纹玉佩" --context 2
 ```
 
-若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`（章节在那里），`data.json` 仍在 `output/{书名}/`。
+若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`（章节在那里）；`data.json` 以 `_work/data.json` 为准（`output/{书名}/data.json` 只是最后复制出去的分发副本，`seek.py` 不读它）。
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 

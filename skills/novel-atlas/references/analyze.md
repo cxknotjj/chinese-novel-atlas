@@ -49,19 +49,31 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 ### 第 1 步 · 分章
 
 ```bash
+# 默认：章节直接进成品目录
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
+
+# 备选：中间件单独放 _work/（给了 --workdir 就不用再传 --out）
+python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --workdir _work/
 ```
 
 纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
 
-要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json` 写进 `_work/`，批次写成 `_work/out/batch-XX.json`（`merge.py` 默认读 `<书目录>/out`，不认 `_work/` 根下的批次）。此后 `data.json` 也以 `_work/` 为准（`mentions.py` 要求它与 `chapters/` 同目录），最后再复制到成品目录：
+要把章节 txt 与批次等中间件和成品分开，用上面的 `--workdir _work/`：章节与 `chunk-meta.json` 写进 `_work/`，批次写成 `_work/out/batch-XX.json`（`merge.py` 默认读 `<书目录>/out`，不认 `_work/` 根下的批次）。`_work/` 相对**当前目录**，此时 `output/{书名}/` 不会自动创建，成品最后由你复制过去。此后 `data.json` 也以 `_work/` 为准（`mentions.py` 要求它与 `chapters/` 同目录）：
 
 ```bash
 python "<SKILL_DIR>/scripts/merge.py" _work/ --out _work/data.json
 python "<SKILL_DIR>/scripts/mentions.py" _work/ --apply
 python "<SKILL_DIR>/scripts/validate.py" _work/data.json
-mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json         # macOS / Linux
-New-Item -ItemType Directory -Force "output\{书名}" | Out-Null; Copy-Item _work/data.json "output\{书名}\data.json"   # Windows PowerShell
+```
+
+复制成品（按系统二选一，不要两条都跑）：
+
+```bash
+mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json
+```
+
+```powershell
+New-Item -ItemType Directory -Force "output\{书名}" | Out-Null; Copy-Item _work/data.json "output\{书名}\data.json"
 ```
 
 `seek.py` / `ask.md` 的 `--dir` 也指向 `_work/`。
@@ -132,7 +144,9 @@ python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform
 
 `realms.candidate.json` 只是扫描结果（`realm_words` / `layer_max` / `techniques`），**不是 data 结构**；直接改名成 `realms.json` 会让 merge 报 `KeyError: 'realms'`。`realms.json` 要含 `realms`（order 从 1 连续递增）与可选的 `power_history`。
 
-重跑 merge 时 `--genre` / `--platform` 不会沿用上一轮的值，省略就会被重置为「未标注」/空，每次都带同一组参数。
+候选里 `realm_words` 与 `layer_max` 全空，说明这本书没有境界体系（都市 / 悬疑 / 短篇常见）：**跳过 `realms.json`，直接跑第二次 merge**，不要为凑结构硬造境界。
+
+重跑 merge 时 `--genre` / `--platform` 不会沿用上一轮的值，省略就会被重置为「未标注」/空，每次都带同一组参数；`--status` 同理，默认写「完结」，连载中的书每次都要带 `--status 连载中`。
 
 ### 第 4 步 · 提及追踪（决定超期判得准不准）
 
@@ -203,9 +217,9 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 
 ## 参数（以脚本实际支持为准）
 
-- `chunk.py <原文> --out <目录>`：`--limit N`、`--range ch1-ch50`（与 `--limit` 互斥）、`--workdir _work/`、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
+- `chunk.py <原文> --out <目录>`（或 `--workdir <目录>`，二选一，同给时以 `--workdir` 为准）：`--limit N`、`--range ch1-ch50`（与 `--limit` 互斥）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --batch <批次> --chapters <章节目录> --meta chunk-meta.json`：单批校验，输出 error/warning，退出码 1 表示必须修。
-- `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。
+- `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`（默认 `完结`）、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。
 - `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
 - `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
 - `anomalies.py --data <data.json>`：`--out`、`--live`、`--cutoff`、`--list`。
