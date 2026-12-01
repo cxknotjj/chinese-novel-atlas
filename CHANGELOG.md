@@ -2,6 +2,23 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.3 — 2026-12-01
+
+**补上第二轮新用户审查发现的边界：没有境界体系的书执行 `realms check` 不再甩 traceback。**
+
+1.8.2 冷装实跑六条流程时，`realms.py write` 对都市 / 悬疑 / 短篇会明确提示「不生成 realms.json，直接往下走」，但 `references/schema.md` 又教了 `check realms.json`；原来直接 `Path.read_text()`，文件不存在就抛原始 `FileNotFoundError`，`--json` 模式还给不出 JSON 外壳。与 1.8.2 修掉的 `mentions.py` 是同一类问题。
+
+### Fixed
+
+- `realms.py check` 先判体系文件是否存在：不存在时给友好提示（说明可能没有境界体系、先跑 `write`、没命中境界词则不需要 check），退出码 1；`--json` 走 `emit_json` 的 `needs_attention` 外壳，带 `errors[]`。
+- 相对路径在书目录和当前目录都不存在时，也指向书目录，提示里的路径可直接拿去用。
+
+### Tests
+
+- `tests/test_realms_auto.py` 新增 2 例：缺体系文件时终端提示友好且无 `Traceback`、`--json` 外壳完整。
+
+**210 tests OK（1 skip）**，较 1.8.2 增 2 例。
+
 ## 1.8.2 — 2026-12-01
 
 **新用户视角重装审查的修复：安装后看到的技能名说清楚了，缺档案不再甩堆栈，地点结构错误在批次阶段就拦住。**

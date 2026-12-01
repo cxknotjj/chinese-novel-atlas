@@ -241,7 +241,20 @@ def report(words, layers, techs, chapters):
 
 def check(root, spec_path, as_json: bool = False):
     """校验体系文件；有 data.json 时再校验 power_history。"""
-    spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    spec_path = Path(spec_path)
+    if not spec_path.is_file():
+        # 没命中境界词的书本来就不写 realms.json（都市/悬疑/短篇常见）。
+        # 照文档执行 check 不能甩一个 FileNotFoundError 给新用户。
+        msg = (f"找不到体系文件：{spec_path}\n"
+               "  这本书可能没有境界体系（都市 / 悬疑 / 短篇常见）；"
+               "先跑 realms.py --book <书目录> write。\n"
+               "  没命中境界词时 write 不生成 realms.json，也就不需要 check。")
+        if as_json:
+            emit_json("realms check", root, 1, spec=str(spec_path),
+                      realms=0, checked_data=False, errors=[msg], warnings=[])
+            return 1
+        raise SystemExit(msg)
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
     errs, warns = [], []
     realm_list = spec.get("realms") or []
     orders = [r.get("order") for r in realm_list]
@@ -336,8 +349,9 @@ def main():
         if not args.spec:
             raise SystemExit("check 需要体系文件：realms.py --book <书目录> check realms.json")
         spec = Path(args.spec)
-        # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下
-        if not spec.is_absolute() and not spec.is_file() and (book / spec).is_file():
+        # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下。
+        # 两边都没有时也指向书目录，让「找不到」的提示给出可操作的路径。
+        if not spec.is_absolute() and not spec.is_file():
             spec = book / spec
         raise SystemExit(check(book, spec, as_json=args.json))
 

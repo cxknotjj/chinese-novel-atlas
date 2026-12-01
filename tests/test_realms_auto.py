@@ -226,5 +226,36 @@ class SingleMergeTest(unittest.TestCase):
         self.assertEqual([p["realm"] for p in li["power_history"]], ["r_01", "r_02"])
 
 
+class CheckMissingSpecTest(unittest.TestCase):
+    """没有境界体系的书不该在 check 阶段收到 FileNotFoundError。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.book = Path(self.tmp.name) / "书"
+        self.book.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_missing_spec_gets_friendly_error(self):
+        proc = run("realms.py", "--book", str(self.book), "check", "realms.json")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("找不到体系文件", proc.stderr)
+        self.assertIn("先跑 realms.py", proc.stderr)
+        self.assertIn(str(self.book / "realms.json"), proc.stderr,
+                      "相对路径应指向书目录，用户才知道去哪找")
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_missing_spec_json_has_envelope(self):
+        proc = run("realms.py", "--book", str(self.book),
+                   "check", "realms.json", "--json")
+        self.assertEqual(proc.returncode, 1)
+        doc = json.loads(proc.stdout)
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["status"], "needs_attention")
+        self.assertEqual(doc["command"], "realms check")
+        self.assertTrue(any("找不到体系文件" in e for e in doc["errors"]), doc)
+
+
 if __name__ == "__main__":
     unittest.main()
