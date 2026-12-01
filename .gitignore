@@ -48,3 +48,5 @@ atlas-kit/preview/geo-*.png
 
 # 打包产物（pack_skill.py 输出，随时可重打）
 dist/
+
+.workbuddy/
