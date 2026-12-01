@@ -9,7 +9,8 @@
 至少两本已拆解的书：
 
 ```bash
-ls output/*/data.json
+ls output/*/data.json                      # macOS / Linux
+Get-ChildItem output\*\data.json           # Windows PowerShell
 ```
 
 **schema 版本必须一致（当前为 `2.0`）。** 版本不同不能硬比，包内也没有转换器：用同一版流程重跑 `merge.py`，或重新拆一遍；不要手工补字段凑版本。
@@ -38,10 +39,7 @@ ls output/*/data.json
 ## 执行
 
 ```bash
-python "<SKILL_DIR>/scripts/compare.py" \
-  --a output/{书名A}/data.json \
-  --b output/{书名B}/data.json \
-  --out output/_compare/
+python "<SKILL_DIR>/scripts/compare.py" --a output/{书名A}/data.json --b output/{书名B}/data.json --out output/_compare/
 ```
 
 > 脚本会校验两本数据由同一版契约接受；任一本未覆盖全书时，`metrics.md` 会追加"抽样数据，只能看趋势"的警告。

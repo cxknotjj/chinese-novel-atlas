@@ -9,7 +9,8 @@
 必须已经有 `output/{书名}/data.json`。没有就先读 `references/analyze.md` 把书拆了。
 
 ```bash
-ls output/*/data.json
+ls output/*/data.json                      # macOS / Linux
+Get-ChildItem output\*\data.json           # Windows PowerShell
 ```
 
 ## 回答顺序（重要）

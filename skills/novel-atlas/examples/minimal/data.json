@@ -1,0 +1,464 @@
+{
+  "meta": {
+    "schema_version": "2.0",
+    "title": "青云志",
+    "author": "未知",
+    "genre": "仙侠",
+    "platform": "起点",
+    "status": "完结",
+    "source_file": "青云志.txt",
+    "chars": 1710,
+    "chars_full": 1710,
+    "chapters": 10,
+    "analyzed_at": "2026-12-01T03:40:35Z",
+    "model": "manual",
+    "cost_cny": 0,
+    "elapsed_sec": 0,
+    "coverage": {
+      "chapters_done": 10,
+      "chapters_skipped": 0
+    },
+    "note": "分批抽取后合并；6 个实体经名称/别名归并；原生抽取；未找到源文件，chars/chars_full 均为已切分章节字数"
+  },
+  "volumes": [],
+  "realms": [
+    {
+      "id": "r_yinqi",
+      "name": "引气",
+      "order": 1,
+      "stages": [
+        "一层",
+        "二层",
+        "三层",
+        "四层",
+        "五层",
+        "六层",
+        "七层",
+        "八层",
+        "九层"
+      ],
+      "first_ch": 2,
+      "desc": "引气诀所修境界，共九层"
+    },
+    {
+      "id": "r_zhuji",
+      "name": "筑基",
+      "order": 2,
+      "stages": [
+        "初期",
+        "中期",
+        "后期"
+      ],
+      "first_ch": 10,
+      "desc": "气沉丹田后筑基"
+    }
+  ],
+  "entities": [
+    {
+      "id": "e_linchuan",
+      "name": "林川",
+      "type": "character",
+      "group": "青云宗",
+      "parent": null,
+      "aliases": [
+        "林师弟"
+      ],
+      "desc": "青云宗外门杂役，后入内门，修炼引气诀。",
+      "first_ch": 1,
+      "last_ch": 10,
+      "desc_safe": "青云宗外门杂役，负责照料药圃。",
+      "attrs": {
+        "身份": "外门杂役"
+      },
+      "attrs_safe": {
+        "身份": "外门杂役"
+      },
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [
+        {
+          "ch": 2,
+          "realm": "r_yinqi",
+          "stage": "一层",
+          "note": "当夜练出第一线暖气"
+        },
+        {
+          "ch": 6,
+          "realm": "r_yinqi",
+          "stage": "三层",
+          "note": "雪夜贯通第三层"
+        },
+        {
+          "ch": 10,
+          "realm": "r_zhuji",
+          "stage": "初期",
+          "note": "守阵七日后筑基"
+        }
+      ],
+      "ranks": []
+    },
+    {
+      "id": "e_chen",
+      "name": "陈长老",
+      "type": "character",
+      "group": "青云宗",
+      "parent": null,
+      "aliases": [
+        "青袍老者"
+      ],
+      "desc": "青云宗长老，引林川入门，把玄铁令交给他压阵。",
+      "first_ch": 1,
+      "last_ch": 10,
+      "desc_safe": "穿青袍的老者，腰间挂着一枚刻着丙字的玄铁令牌。",
+      "attrs": {
+        "身份": "长老"
+      },
+      "attrs_safe": {
+        "身份": "自称长老"
+      },
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [],
+      "ranks": []
+    },
+    {
+      "id": "e_qingyun",
+      "name": "青云宗",
+      "type": "org",
+      "group": "正道",
+      "parent": null,
+      "aliases": [],
+      "desc": "林川所在的宗门，分外门与内门。",
+      "first_ch": 1,
+      "last_ch": 10,
+      "desc_safe": "林川所在的宗门。",
+      "attrs": {},
+      "attrs_safe": {},
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [],
+      "ranks": []
+    },
+    {
+      "id": "e_zhou",
+      "name": "周管事",
+      "type": "character",
+      "group": "青云宗",
+      "parent": null,
+      "aliases": [],
+      "desc": "内门弟子出身的新管事，与林川结怨。",
+      "first_ch": 3,
+      "last_ch": 7,
+      "desc_safe": "药圃新来的管事，内门弟子。",
+      "attrs": {
+        "身份": "药圃管事"
+      },
+      "attrs_safe": {
+        "身份": "药圃管事"
+      },
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [],
+      "ranks": []
+    },
+    {
+      "id": "e_su",
+      "name": "苏姓少年",
+      "type": "character",
+      "group": "散修",
+      "parent": null,
+      "aliases": [],
+      "desc": "被陈长老用玄铁令救下的少年，欠林川一枚铜钱。",
+      "first_ch": 5,
+      "last_ch": 5,
+      "desc_safe": "中了寒毒被救活的瘦弱少年。",
+      "attrs": {},
+      "attrs_safe": {},
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [],
+      "ranks": []
+    },
+    {
+      "id": "e_xuantie",
+      "name": "玄铁令",
+      "type": "item",
+      "group": "青云宗",
+      "parent": null,
+      "aliases": [
+        "玄铁令牌"
+      ],
+      "desc": "陈长老的旧物，可压住寒毒，后被用作阵眼。",
+      "first_ch": 1,
+      "last_ch": 10,
+      "desc_safe": "陈长老腰间挂着的玄铁令牌。",
+      "attrs": {
+        "形制": "令牌"
+      },
+      "attrs_safe": {
+        "形制": "令牌"
+      },
+      "lore": {},
+      "lore_by_ch": {},
+      "power_history": [],
+      "ranks": []
+    }
+  ],
+  "relations": [
+    {
+      "s": "e_linchuan",
+      "t": "e_chen",
+      "type": "mentorship",
+      "label": "师徒",
+      "weight": 0.9,
+      "first_ch": 2,
+      "evidence": [
+        "ch02"
+      ]
+    },
+    {
+      "s": "e_linchuan",
+      "t": "e_qingyun",
+      "type": "service",
+      "label": "门人",
+      "weight": 0.8,
+      "first_ch": 1,
+      "evidence": [
+        "ch01"
+      ]
+    },
+    {
+      "s": "e_linchuan",
+      "t": "e_zhou",
+      "type": "conflict",
+      "label": "结怨",
+      "weight": 0.6,
+      "first_ch": 3,
+      "evidence": [
+        "ch03"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "ch": 1,
+      "title": "落霞谷的雨",
+      "words": 217,
+      "summary": "林川在破庙避雨，青袍老者留下半瓶丹药与三日后后山之约。",
+      "hook": "老者为何说灵草活不过今晚",
+      "hook_type": "悬念",
+      "emotion": "平",
+      "tension": 0.3,
+      "new_entities": [
+        "e_linchuan",
+        "e_chen",
+        "e_qingyun",
+        "e_xuantie"
+      ],
+      "new_foreshadows": [
+        "f_xuantie"
+      ],
+      "battles": []
+    },
+    {
+      "ch": 2,
+      "title": "引气诀",
+      "words": 190,
+      "summary": "林川入洞得引气诀，当夜练出第一线暖气，陈长老收他入门。",
+      "hook": "三年能筑基吗",
+      "hook_type": "悬念",
+      "emotion": "平",
+      "tension": 0.35,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 3,
+      "title": "药圃里的剑",
+      "words": 170,
+      "summary": "周管事强占灵田并打伤林川，林川在石洞背诀时气到指尖。",
+      "hook": "陈长老为何不教剑",
+      "hook_type": "冲突",
+      "emotion": "压抑",
+      "tension": 0.5,
+      "new_entities": [
+        "e_zhou"
+      ],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 4,
+      "title": "玄铁令",
+      "words": 172,
+      "summary": "执事堂追查玄铁令，林川作证令牌用于救人，被罚挑水三月。",
+      "hook": "令牌会不会被收回",
+      "hook_type": "危机",
+      "emotion": "压抑",
+      "tension": 0.55,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 5,
+      "title": "挑水的三个月",
+      "words": 165,
+      "summary": "林川在挑水中结识被救的少年，得知玄铁令压制寒毒的用法。",
+      "hook": "铜钱何时还",
+      "hook_type": "无",
+      "emotion": "温情",
+      "tension": 0.4,
+      "new_entities": [
+        "e_su"
+      ],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 6,
+      "title": "三层",
+      "words": 179,
+      "summary": "引气诀第三层在雪夜贯通，林川获外门弟子月例，周管事让路。",
+      "hook": "筑基还有多远",
+      "hook_type": "爽点",
+      "emotion": "爽",
+      "tension": 0.45,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 7,
+      "title": "试炼",
+      "words": 152,
+      "summary": "林川在试炼中救下赤狼，得三叶青，名列第九入内门。",
+      "hook": "周管事为何沉默",
+      "hook_type": "反转",
+      "emotion": "爽",
+      "tension": 0.5,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 8,
+      "title": "内门",
+      "words": 164,
+      "summary": "林川入内门守藏经阁，翻到落霞谷三百年前兽潮的旧志。",
+      "hook": "兽潮会不会再来",
+      "hook_type": "悬念",
+      "emotion": "平",
+      "tension": 0.4,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 9,
+      "title": "兽潮前夜",
+      "words": 150,
+      "summary": "兽潮将至，陈长老以玄铁令为阵眼，林川带人守谷口，赤狼出现。",
+      "hook": "赤狼会不会闯阵",
+      "hook_type": "危机",
+      "emotion": "紧张",
+      "tension": 0.7,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    },
+    {
+      "ch": 10,
+      "title": "筑基",
+      "words": 151,
+      "summary": "兽潮退去，林川在阵中筑基，陈长老不告而别，山门钟响九声。",
+      "hook": "陈长老去了哪里",
+      "hook_type": "悬念",
+      "emotion": "平",
+      "tension": 0.6,
+      "new_entities": [],
+      "new_foreshadows": [],
+      "battles": []
+    }
+  ],
+  "foreshadows": [
+    {
+      "id": "f_xuantie",
+      "content": "陈长老腰间的玄铁令，能压寒毒，后来做了阵眼",
+      "plant_ch": 1,
+      "plant_quote": "ch01",
+      "payoff_ch": null,
+      "payoff_quote": null,
+      "status": "planted",
+      "thread": "陈长老的旧物",
+      "importance": 0.85,
+      "keywords": [
+        "玄铁令"
+      ],
+      "evergreen": false,
+      "note": "令牌上的丙字被磨浅",
+      "last_mention_ch": 10
+    }
+  ],
+  "knowledge": [],
+  "places": [
+    {
+      "id": "p_dongyu",
+      "name": "东域",
+      "parent": null,
+      "desc": "青云宗所在的东域。",
+      "first_ch": 1,
+      "desc_safe": "青云宗所在的东域。",
+      "attrs": {},
+      "attrs_safe": {}
+    },
+    {
+      "id": "p_qingyunshan",
+      "name": "青云山",
+      "parent": "p_dongyu",
+      "desc": "青云宗所在的山脉。",
+      "first_ch": 1,
+      "desc_safe": "青云宗所在的山。",
+      "attrs": {},
+      "attrs_safe": {}
+    },
+    {
+      "id": "p_qingyunzong",
+      "name": "青云宗",
+      "parent": "p_qingyunshan",
+      "desc": "分外门与内门的宗门。",
+      "first_ch": 1,
+      "desc_safe": "林川所在的宗门。",
+      "attrs": {},
+      "attrs_safe": {}
+    },
+    {
+      "id": "p_luoxiagu",
+      "name": "落霞谷",
+      "parent": "p_qingyunshan",
+      "desc": "谷口有破庙，深处有兽潮。",
+      "first_ch": 1,
+      "desc_safe": "谷口有一座破庙，林川在此避雨。",
+      "attrs": {},
+      "attrs_safe": {}
+    }
+  ],
+  "concepts": [
+    {
+      "id": "c_yinqijue",
+      "kind": "technique",
+      "name": "引气诀",
+      "desc": "青云宗入门功法，共九层。",
+      "first_ch": 2,
+      "desc_safe": "一本薄册，封面写着引气诀。",
+      "rules": [
+        "三层可引气入体"
+      ],
+      "limits": [
+        "九层为上限"
+      ]
+    }
+  ],
+  "spatial_relations": []
+}

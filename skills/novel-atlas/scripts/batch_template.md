@@ -12,6 +12,7 @@
 6. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 7. **`first_ch` 一律取文本首次出现章**：名字或别名第一次在原文里出现的章，不是「条目建立章」「详细描写章」「首次建立势力关系的章」。后期才出现的信息只写进 `desc` / `attrs` / `lore`，**不得**用来抬高 `first_ch`。例：某地第 2 章只被顺口提到、第 660 章才详写，`first_ch` 必须写 2；父级地点 `first_ch` 不得晚于子级。
 8. **简介必须分安全层**：`desc` / `attrs` 可以写全书视角，但凡能按进度展示的条目，必须同时给 `desc_safe` / `attrs_safe`（只含到 `first_ch` 为止、读者此刻已知的信息）或 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。没有安全版的老数据会在读者站被标「简介含全书信息」；`lore` 只放后期补充，配合 `lore_by_ch` 按章裁掉。
+9. **`chapters[].words` 必须抄 `chunk-meta.json` 对应章的字数**（误差 ≤5%）。这是唯一必须来自分章产物的字段：估算值会被 `lint_batch.py` 逐章判 error，merge 也会因此拒绝合并；`chunk-meta.json` 的 `chapters[].words` 是权威值。
 
 ## 本书已确认的境界体系（权威，不要改动 order）
 

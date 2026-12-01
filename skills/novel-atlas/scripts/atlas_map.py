@@ -99,7 +99,8 @@ def audit_data(data: dict, root: Path) -> dict:
 
     ml = data.get("map_layout")
     if not isinstance(ml, dict):
-        errors.append("缺少 map_layout（对象）")
+        warnings.append("未提供 map_layout（地图是可选字段）；已跳过地图规则，页面会回退拓扑视图")
+        stats = {"map_layout": "未提供（可选）"}
         return {"errors": errors, "warnings": warnings, "stats": stats}
 
     if ml.get("mode") != "schematic":
@@ -180,6 +181,9 @@ def audit_data(data: dict, root: Path) -> dict:
                 errors.append(f"{where}.layer 指向不存在的 place：{n['layer']}")
             else:
                 node_layers.add(n["layer"])
+
+    if places and not nodes:
+        warnings.append("map_layout.nodes 为空：页面只会画底纸，不会出现任何地点；至少给主要地点写 nodes")
 
     terrain = ml.get("terrain")
     if terrain is not None and not isinstance(terrain, dict):

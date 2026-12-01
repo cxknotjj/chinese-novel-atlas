@@ -588,7 +588,7 @@ def validate(data, report, chunk_meta=None):
             if len(nodes) < 5:
                 report.warn("地图", "示意地图过于稀疏")
             if not regions:
-                report.warn("地图", "没有任何区域块，2D 视图只剩点")
+                report.warn("地图", "没有任何区域块，2D 视图只剩点" if nodes else "没有任何区域块也没有节点，地图页只有底纸")
 
             # ---------- terrain（装饰地形，可选；缺失只告警） ----------
             def check_ref_region(ref, where):

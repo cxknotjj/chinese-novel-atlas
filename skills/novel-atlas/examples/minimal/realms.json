@@ -1,0 +1,13 @@
+{
+  "realms": [
+    {"id": "r_yinqi", "name": "引气", "order": 1, "stages": ["一层", "二层", "三层", "四层", "五层", "六层", "七层", "八层", "九层"], "first_ch": 2, "desc": "引气诀所修境界，共九层"},
+    {"id": "r_zhuji", "name": "筑基", "order": 2, "stages": ["初期", "中期", "后期"], "first_ch": 10, "desc": "气沉丹田后筑基"}
+  ],
+  "power_history": {
+    "e_linchuan": [
+      {"ch": 2, "realm": "r_yinqi", "stage": "一层", "note": "当夜练出第一线暖气", "quote": "ch02"},
+      {"ch": 6, "realm": "r_yinqi", "stage": "三层", "note": "雪夜贯通第三层", "quote": "ch06"},
+      {"ch": 10, "realm": "r_zhuji", "stage": "初期", "note": "守阵七日后筑基", "quote": "ch10"}
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: novel-atlas
-version: 1.1.1
+version: 1.2.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -11,6 +11,15 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 > **脚本已内置**：本 skill 自带全部 CLI 与渲染资源，装完即可运行，**不需要 clone 仓库**。  
 > 下文命令里的 `<SKILL_DIR>` 指当前 `SKILL.md` 所在目录；不同宿主安装位置不同，
 > 以你实际加载到的路径为准，不要猜固定目录。产出路径（如 `output/{书名}/`）相对**当前工作目录**。
+>
+> **运行前提**：Python 3.9+，只用标准库，不需要任何 API key；Windows 上若没有 `python` 命令，把下文所有 `python` 换成 `py`。装完先自检一次：
+> `python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info` —— 能列出 atlas-kit 的 web 资产即安装正常（数量以 manifest 为准）。
+>
+> **命令都是单行**，bash / PowerShell 可直接粘贴（不再用行尾 `\` 续行）。
+>
+> **先 cd 到工作目录再跑**：否则 `output/{书名}/` 会落在当前目录（很可能就是 skill 目录本身）。
+>
+> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见 `<SKILL_DIR>/CHANGELOG.md`（1.2.0 起 merge 会拒绝有 lint error 的批次）。
 
 # Novel Atlas · 网文世界档案
 
@@ -25,7 +34,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 复核疑点、标已核实 / 误报、可选联网核对         | `references/audit.md`   | `scripts/audit.py`                             |
 | 两本书横向比节奏、伏笔、战力            | `references/compare.md` | `scripts/compare.py`                           |
 | 导出读者站 / 单文件 / 设定集 / 角色表 / CSV | `references/export.md`  | `scripts/export.py`、`scripts/build_reader.py`  |
-| 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py` + `atlas-kit`           |
+| 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py`（需 `--project-root <SKILL_DIR>`）+ `atlas-kit` |
 
 **按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`，视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。
 
@@ -40,11 +49,11 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ```bash
 # 1) 分章（抽取由 agent 读 chapters/ 完成，模板见 scripts/batch_template.md）
+#    不足 300 字的章默认被丢弃（可能写出 0 章且退出码 0）；样书/短篇加 --min-chars 0
 python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 
 # 2) 每批写完立刻自检（错误非零退出）→ 合并批次 → 全局境界 → 重跑合并 → 提及追踪 → 校验
-python "<SKILL_DIR>/scripts/lint_batch.py" --batch output/{书名}/out/batch-01.json \
-    --chapters output/{书名}/chapters/ --meta output/{书名}/chunk-meta.json
+python "<SKILL_DIR>/scripts/lint_batch.py" --batch output/{书名}/out/batch-01.json --chapters output/{书名}/chapters/ --meta output/{书名}/chunk-meta.json
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write    # 产出 realms.candidate.json
 # 核对候选后按 references/schema.md 的 realms/power_history 结构手写 realms.json，不要直接改名 candidate
@@ -62,7 +71,21 @@ python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutof
 
 **merge 的 `--genre` / `--platform` 不粘住。** 第二次 merge（补 `realms.json` 后重跑）如果省略它们，`meta.genre` 会被重置成「未标注」、`platform` 变空；每次重跑都带同一组参数。
 
+**merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
+
 **`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`，`chunk-meta.json` 里 `chapters_found` 与 `chapters_written` 会对不上。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
+
+## 跑通了长什么样
+
+`merge.py` 正常结束会打印统计，数字随书变，但形状是：
+
+```
+实体    6 → 6（去重）
+章节    10 / 10（覆盖 100.0%）
+输出    data.json
+```
+
+`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`；`build.py` 必须打印 `输出 …（… KB，单文件内嵌）`。看到「拒绝合并」「校验失败」「0 章通过」就是没跑完，按提示修。
 
 ## 数据契约
 

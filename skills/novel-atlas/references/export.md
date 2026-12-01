@@ -20,11 +20,13 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 | format       | 产出                                                                                 | 给谁用                               |
 | ------------ | ---------------------------------------------------------------------------------- | --------------------------------- |
 | **`reader`** | `export/reader/index.html` + `data.js` + `anomalies.json` + `reader-manifest.json`（link 模式另带 `assets/`） | **读者站主产物**：总览、阅读进度、剧透截断、疑点索引、全书搜索 |
-| `single`     | `export/设定集.html`                                                                  | 单文件，发给不用电脑的人；内嵌地图与八视图             |
+| `single`     | `export/设定集.html`                                                                  | 轻量静态设定集（单文件、无地图/交互）；要地图或八视图用 `build.py` 的 `atlas.html` 或 `reader` |
 | `md`         | `export/设定集.md`                                                                    | 贴进笔记、提交到 Wiki                     |
 | `csv`        | `export/角色表.csv`                                                                   | 导入 Excel 做统计                      |
 | `fs`         | `export/伏笔清单.csv`                                                                  | 书评/考据者查回收率，不再称“作者改稿清单”            |
 | `site`       | `export/site/`（多页静态站）                                                              | 挂 GitHub Pages，同人和读者能搜到           |
+
+`export.py --format reader` 只是 `build_reader.py --external` 的包装（全书、外链 `data.js`）；要 `--cutoff` / `--single` / `--assets` 时直接调 `build_reader.py`。
 
 ## `reader` — 读者站（主产物）
 
@@ -119,7 +121,7 @@ export/site/
 
 ## 地图视图的导出口径
 
-`single` / `reader` 内嵌的 `data.json` 包含完整地图视图（示意 2D / 证据方位 / 拓扑 + 层筛选 + 编排 + PNG/SVG 导出）。导出口径与 `references/web-contract.md` 一致：
+`reader` 内嵌的 `data.json` 包含完整地图视图（示意 2D / 证据方位 / 拓扑 + 层筛选 + 编排 + PNG/SVG 导出）；`single` 是静态 HTML，不含地图视图，下面这些口径只适用于 `reader`（以及 `build.py` 出的 `atlas.html`）。导出口径与 `references/web-contract.md` 一致：
 
 - **示意 2D（默认）**：`map_layout` 的近似坐标叠加在 manifest 的纸底与景物 stamp 上；坐标是 0–100 归一化的**示意坐标，非经纬度、非原文证据**。原文没写方位时可按 `places.parent` 包含关系随机/自动摆放并避开建筑，题签/印章/免责文案保留。
 - **证据方位**：只画带 `direction / distance / contain / adjacent` 证据的关系；层内 direction+distance 约束 <3 条时自动回退拓扑，导出物显示回退原因，不画假坐标。
@@ -130,7 +132,7 @@ export/site/
 
 ## 位图内联（single / reader 单文件）
 
-- 单文件 HTML 必须把当前消费的位图资产内联：底件 webp 平铺在 `atlas-kit/` 下（`resource_*.webp`，没有 `resource/` 子目录）；占位符 `__ASSET__:resource/...` 由 `build.py` 转 base64，缺失或残留时构建**直接失败**。
+- 单文件 HTML 必须把当前消费的位图资产内联：底件 webp 平铺在 `atlas-kit/` 下（`resource_*.webp`，没有 `resource/` 子目录）。构建时 `build.py` 读 `atlas-kit/manifest.json`，把 `web: true` 的条目解析成 `data:` URI 注入页面数据 `_assets`（link 模式写相对路径并拷到 `<out>/assets/`）；模板里不再写图片路径，清单条目缺文件时构建**直接失败**。
 - 构建日志会打印实际内联张数与体积；数量以 manifest 的 `web` 标记为准。站点发布仍用 external + link，避免首屏加载全部底件。
 - `fs` / `md` / `csv` / `site` 不内联图片，也不导出位图资源。
 

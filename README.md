@@ -140,14 +140,17 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 按 [`skills/novel-atlas/SKILL.md`](skills/novel-atlas/SKILL.md) 与 `references/analyze.md` 执行。CLI 负责切分、合并、校验和构建，逐批抽取由执行 Agent 完成：
 
 ```bash
+# 样书/短篇每章不足 300 字时加 --min-chars 0（默认丢弃短章）
 python scripts/chunk.py "path/我的书.txt" --out output/我的书
-python scripts/merge.py output/我的书 --genre 仙侠 --platform 起点
+python scripts/merge.py output/我的书 --genre 仙侠 --platform 起点   # 合并前会复查批次，有 lint error 拒绝（--allow-lint-errors 强行继续）
 python scripts/mentions.py output/我的书 --apply
 python scripts/validate.py output/我的书/data.json
 python scripts/build.py --data output/我的书/data.json --out output/我的书
 ```
 
 每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。长书（100 章以上）建议把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；约束见 SKILL.md 第 2 步。
+
+**想先空跑一遍**：`skills/novel-atlas/examples/minimal/` 带 10 章样书与参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见 `skills/novel-atlas/CHANGELOG.md`。
 
 ### 2. 问答与对比
 

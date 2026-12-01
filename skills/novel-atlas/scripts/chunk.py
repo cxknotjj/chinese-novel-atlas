@@ -459,6 +459,10 @@ def main():
             print(f"  {d['mode']:<14} 命中 {d['hits']:>5}  "
                   f"递增率 {d.get('inc_rate', '-'):<6}  得分 {d.get('score', '-')}{mark}")
     print(f"写出章节    {len(records)}（跳过 {skipped} 个过短章）")
+    if not records and skipped:
+        print(f"\n⚠ 0 章通过 --min-chars={args.min_chars} 过滤，{skipped} 章全部被丢弃（退出码仍为 0）。")
+        print("  短章、样书、短篇请加 --min-chars 0 重跑，例如：")
+        print('  python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/ --min-chars 0')
     print(f"总字数      {total:,}")
     if records:
         ws = [r["words"] for r in records]

@@ -54,13 +54,14 @@ python "<SKILL_DIR>/scripts/chunk.py" "<文件路径>" --out output/{书名}/
 
 纯字符处理，零 LLM 调用。产出 `chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
 
-要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json` 写进 `_work/`。此后 `data.json` 也以 `_work/` 为准（`mentions.py` 要求它与 `chapters/` 同目录），最后再复制到成品目录：
+要把章节 txt 与批次等中间件和成品分开，加 `--workdir _work/`：章节与 `chunk-meta.json` 写进 `_work/`，批次写成 `_work/out/batch-XX.json`（`merge.py` 默认读 `<书目录>/out`，不认 `_work/` 根下的批次）。此后 `data.json` 也以 `_work/` 为准（`mentions.py` 要求它与 `chapters/` 同目录），最后再复制到成品目录：
 
 ```bash
 python "<SKILL_DIR>/scripts/merge.py" _work/ --out _work/data.json
 python "<SKILL_DIR>/scripts/mentions.py" _work/ --apply
 python "<SKILL_DIR>/scripts/validate.py" _work/data.json
-mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json
+mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json         # macOS / Linux
+New-Item -ItemType Directory -Force "output\{书名}" | Out-Null; Copy-Item _work/data.json "output\{书名}\data.json"   # Windows PowerShell
 ```
 
 `seek.py` / `ask.md` 的 `--dir` 也指向 `_work/`。
@@ -82,7 +83,7 @@ mkdir -p output/{书名}/ && cp _work/data.json output/{书名}/data.json
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
-- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --batch out/batch-XX.json --chapters chapters/ --meta chunk-meta.json`，错误必须当场修，非零退出码表示不可用
+- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --batch out/batch-XX.json --chapters chapters/ --meta chunk-meta.json`，错误必须当场修，非零退出码表示不可用；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
@@ -193,7 +194,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
 - `build_reader.py` 默认要求 100% 覆盖；试读/当前只分析前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
 - 要真正冻结到第 N 章，加 `--cutoff N`；否则页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介，`--reader --single` 直接产出试读版页面。不要再手写 build-50.py。
+- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutoff 50 --out output/{书名}/reader-50/`。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader --single --allow-partial`（cutoff 后必然不是全书覆盖，漏了 `--allow-partial` 会退出码 1、只写 `data.json` 不出页面）。不要再手写 build-50.py。
 - 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
 - 读者站必须有总览、阅读进度、全书搜索、疑点视图；未来内容默认锁定。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
@@ -204,7 +205,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 
 - `chunk.py <原文> --out <目录>`：`--limit N`、`--range ch1-ch50`（与 `--limit` 互斥）、`--workdir _work/`、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --batch <批次> --chapters <章节目录> --meta chunk-meta.json`：单批校验，输出 error/warning，退出码 1 表示必须修。
-- `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`。
+- `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。
 - `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
 - `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
 - `anomalies.py --data <data.json>`：`--out`、`--live`、`--cutoff`、`--list`。

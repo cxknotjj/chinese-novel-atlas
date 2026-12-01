@@ -7,6 +7,8 @@
 - 本文档只描述字段语义，不记录会漂移的资产数量
 - 表格「必填」列的 `✓` 为必填，`—` 为可选
 
+**章节索引**：顶层结构 → 读者向派生字段 → meta → volumes → realms（境界体系）→ entities（含 power_history）→ relations → chapters → foreshadows → knowledge → places → spatial_relations → map_layout（示意坐标）→ concepts → 校验规则。
+
 **题材差异**：玄幻/仙侠的 `realms` 必填；都市/悬疑可为空数组。但 `chapters` 和 `foreshadows` 对所有网文类型都必填——**没有伏笔的长篇网文不存在**，只是埋得深浅不同。
 
 **字段演进要点**：`events` 已由 `chapters` 替代；`volumes` / `realms` / `chapters` / `foreshadows` / `knowledge` 为当前顶层字段。
@@ -41,7 +43,7 @@
 
 | 字段             | 生成者                                    | 说明                                                                                             |
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `anomalies`    | `na_reader_anomalies.build_anomalies`     | 疑点索引；见 5.3 对象结构                                                                                |
+| `anomalies`    | `na_reader_anomalies.build_anomalies`     | 疑点索引；对象结构见下方「疑点对象」                                                                           |
 | `_anomalyMeta` | `na_reader_publish.annotate`              | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason`                                                   |
 | `_mapLevels`   | `na_reader_map_levels.compute_map_levels` | 地图 M0–M4 分级；按层给 `direction_constraints`                                                        |
 | `_reader`      | `na_reader_cutoff.reader_meta`            | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
@@ -64,7 +66,7 @@
 
 这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应按 cutoff 生成静态副本。
 
-**疑点对象**（每条必须有 `id` 和至少一条 `evidence`）：
+**疑点对象**（每条必须有 `id`；除 `rule_error` 这类规则自身报错外，至少一条 `evidence`）：
 
 ```jsonc
 {
@@ -88,7 +90,7 @@
 ```
 
 坐标口径：源数据有段落坐标时用 `chN[:pM]`；当前 `chapters` 只有摘要、没有段落表，
-规则引擎会退化为 `chN` 章节级证据。**不允许伪造** **`pM`。** 无证据的条目不会进入索引。
+规则引擎会退化为 `chN` 章节级证据。**不允许伪造** **`pM`。** 无证据的条目不会进入索引，`rule_error`（规则自身报错）除外——它本来就没有原文证据。
 
 ***
 
@@ -368,7 +370,7 @@
 | `last_mention_ch` | int \| null | — | 最后一次被提及的章，由 `scripts/mentions.py` 生成                   |
 | `keywords`        | string\[]   | — | 指纹词，由 `scripts/mentions.py` 按正文重算并覆盖；手填只作参考 |
 | `evergreen`       | bool        | — | 常驻设定：不进 overdue 统计，页面单列「常驻设定」                          |
-| `status`          | enum        | — | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，见下 |
+| `status`          | enum        | ✓ | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，但必须写成快照：缺失或与派生规则不符时校验直接报错，规则见下 |
 | `thread`          | string      | — | 所属线索，便于分组查看                                            |
 | `importance`      | number      | ✓      | 0–1，影响告警优先级                                            |
 | `note`            | string      | — | 补充说明                                                   |
@@ -585,10 +587,10 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | 字段                      | 规则                                                                             |
 | ----------------------- | ------------------------------------------------------------------------------ |
 | `mode`                  | 必填，固定 `schematic`                                                              |
-| `note`                  | 必填，≤120 字，必须含「非经纬度/示意」字样                                                       |
+| `note`                  | 必填，≤120 字，必须含「示意」或「非经纬度」（只写「叙事导航」会告警，不阻断构建）                                                  |
 | `canvas`                | 必填，`[w,h]`，固定 `[100,100]`（归一化）                                                 |
 | `regions[].id`          | `r_` 前缀，唯一                                                                     |
-| `regions[].name`        | 非空；必须与 `layer` 指向地点的原名一致，不派生「大陆」「海域」等后缀                                        |
+| `regions[].name`        | 非空；应与 `layer` 指向地点的原名一致，不派生「大陆」「海域」等后缀；校验只查 `layer` 存在，一致性由作者保证                                        |
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id（用来做层筛选归属）                                               |
 | `regions[].polygon`     | ≥3 个 `[x,y]`，每点 0–100                                                          |

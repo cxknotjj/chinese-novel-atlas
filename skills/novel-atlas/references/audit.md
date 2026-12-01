@@ -13,7 +13,7 @@ data.json          # 由 analyze 流程产出
 anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.py 生成
 ```
 
-`--data` 传绝对路径最稳；传相对路径时先按当前目录解析，若当前目录在仓库内则按仓库根解析。`stats` / `list` / `mark` 不需要项目根；只有要核对地图资产 id 时才需要，可用 `--project-root "<SKILL_DIR>"` 显式指定。
+`--data` 传绝对路径最稳；传相对路径时先按当前目录解析，若当前目录在项目内则按项目根（skill 目录）解析。`stats` / `list` / `mark` 不需要项目根；只有要核对地图资产 id 时才需要，可用 `--project-root "<SKILL_DIR>"` 显式指定。
 
 默认只读；`--web` 模式只写 `review/`，不修改 `data.json` 或 `anomalies.json`。
 

@@ -69,9 +69,11 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 }
 ```
 
+上面只是**骨架**：`regions` / `nodes` 全空时审计仍算通过（只提醒 `nodes 为空`），但页面只有底纸。至少写 1 个区域、给每个主要地点写一条 `nodes`，再跑审计。
+
 顺序建议：
 
-1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域给 `polygon`、`layer`，`label_at` 可选。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画小点；区域名自动落在区域底边中点内侧，碰撞时退到底边外侧，不压建筑。
+1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域**必填** `id`（`r_` 开头）、`name`、`shape`、`polygon`，`layer` 指向入口地点 id，`label_at` 可选。漏写 `name` 时审计会直接报 `regions[0].name 不能为空`。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画小点；区域名自动落在区域底边中点内侧，碰撞时退到底边外侧，不压建筑。
 2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
 3. **地形**：`terrain.ridges / rivers / lakes / islets` 只做水洗与氛围，不承担精确地理。`islets` 必须是 `{x,y,r}` 对象，不能写成数组。
 4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离；可选 `routes[].id` 供 `time_slices[].routes` 引用。
@@ -136,6 +138,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --d
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
 
+数据里没有 `map_layout` 时，审计只给一条提示并跳过地图规则（地图是可选字段），不算失败；要画地图先按第 2 步写 `map_layout`。`places` 有地点但 `nodes` 为空时会给一条 warning（页面只有底纸），不算失败。
+
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
 ```bash
@@ -158,19 +162,13 @@ python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
 
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build \
-  --data "<书目录>/data.json" \
-  --out "demo" \
-  --name "index.html"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "demo" --name "index.html"
 ```
 
 `build` 会自动：审计 → 调 `scripts/build.py` 内联页面。正式书页把 `--out` 换成书目录、`--name` 换成 `atlas.html`：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build \
-  --data "<书目录>/data.json" \
-  --out "<书目录>" \
-  --name "atlas.html"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "<书目录>" --name "atlas.html"
 ```
 
 `build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
@@ -209,7 +207,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build \
 最常见的三个：
 
 - **层切换后建筑全跑到画布中心**：`attach` 的节点被当前层过滤了，或 `attach` 根本不是节点。给 stamp 加正确的 `layer`，并确认 attach 的 place 有 `map_layout.nodes`。
-- **1920 题签末字被印章压住**：不要给 `seal` 写固定 `x/y`，省略后让它自动落在题签下方；同时把 `title.size` 控制在 `≤0.053`。
+- **1920 题签末字被印章压住**：不要给 `seal` 写固定 `x/y`，省略后让它自动落在题签下方；同时注意题签字号公式是 `min(size/100 × 画布宽, 画布高 × 0.053)`——`size` 写画布宽百分比（示例 3.1），`0.053` 只是高度方向的封顶系数，不是 `size` 的取值。
 - **海面出现贴图接缝**：先关 `seaTexture`，用代码海面；只有确实需要纹理时才开，且确保 `water_sea_01` 走 cover 绘制而不是普通 draw。
 
 ## 资源
