@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.2.4 — 2026-12-01
+
+### Fixed
+
+- 没有 `map_layout` 时地图页写「未提供示意坐标，已回退拓扑视图」，但实际并不会自动切，用户看到的是空底纸；改成「这份数据没有 map_layout，节点无法定位；点下方按钮切到拓扑视图，或补齐示意坐标后重建」。
+- 「示意地图过于稀疏」不再对小书误报：只有 `places` ≥ 5 且标注节点 < 5 才提示；地名本来只有三四个的样书画出全部节点不算稀疏。
+
+### Added
+
+- `examples/minimal/` 增加 `spatial.json`（东域 → 青云山 → 青云宗 / 落霞谷，含山脊、落霞溪、一条山路、两处建筑贴图），README 补拷贝步骤与期望值；样例的「地图」页不再是空底纸，能直接看到渲染效果。
+- `validate.py` 新增「剧透」警告：`foreshadows[].content` 含「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」时报错，因为读者站只按 `plant_ch` 截断整条记录、不会改写文本；实体 `desc` 含同类措辞且没有 `desc_safe` / `desc_by_ch` 时同样告警（有安全层则不报，`map2` 那类老数据实测只报空壳那条）。
+
+### Changed
+
+- `README.md` 写明源码在仓库根 `scripts/` / `template/`，改完跑 `sync_skills.py`；直接改 Skill 安装目录里的副本会被下次同步覆盖（本轮就踩了：改好的 `validate.py` 被根目录旧版覆盖）。
+- `references/schema.md`、`scripts/batch_template.md` 写明：`content` / `desc` 只写埋设章（`first_ch`）当时读者可见的信息，回收期真相放 `note`（不渲染）或 `desc_by_ch`。
+- `examples/minimal/` 的 6 条实体简介与那条伏笔正文按「首现章视角」重写（原文写了「后入内门」「后被用作阵眼」「后来做了阵眼」，读者在第 1 章就能看到第 5–9 章的事）；`batch-01.json` 同步，复现出的 `data.json` 与参考件一致。
+
 ## 1.2.3 — 2026-12-01
 
 ### Fixed

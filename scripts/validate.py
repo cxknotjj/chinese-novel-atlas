@@ -28,6 +28,9 @@ ENTITY_TYPES = {"character", "org", "item", "creature"}
 HOOK_TYPES = {"悬念", "反转", "冲突", "危机", "爽点", "无"}
 EMOTIONS = {"爽", "压抑", "紧张", "温情", "悲", "平"}
 FORESHADOW_STATUS = {"planted", "paid", "overdue", "dropped"}
+
+# 回收期视角的措辞：出现在 desc / content 里，读者站无法按章截断，等于剧透。
+SPOILER_MARKS = ("后来", "后被", "最终", "结局", "其实是", "真相是")
 CONCEPT_KINDS = {"worldview", "golden_finger", "technique",
                  "item_grade", "organization_rule", "prophecy"}
 
@@ -360,6 +363,16 @@ def validate(data, report, chunk_meta=None):
             report.err("枚举", f"伏笔 {f.get('id')} status 越界：{f.get('status')}")
         if len(f.get("content") or "") > 50:
             report.warn("长度", f"伏笔 {f.get('id')} content 超过 50 字")
+        hit = next((w for w in SPOILER_MARKS if w in (f.get("content") or "")), None)
+        if hit:
+            report.warn("剧透", f"伏笔 {f.get('id')} content 含「{hit}」，像回收期视角；"
+                                f"reader 在 plant_ch 之后原样显示，改成埋设时可见的信息")
+    for e in data.get("entities") or []:
+        desc = e.get("desc") or ""
+        hit = next((w for w in SPOILER_MARKS if w in desc), None)
+        if hit and not (e.get("desc_safe") or e.get("desc_by_ch")):
+            report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_safe；"
+                                f"读者站会原样展示全书视角说明")
     for c in data.get("concepts") or []:
         if c.get("kind") not in CONCEPT_KINDS:
             report.err("枚举", f"设定 {c.get('id')} kind 越界：{c.get('kind')}")
@@ -585,7 +598,7 @@ def validate(data, report, chunk_meta=None):
                 if label is not None and not isinstance(label, bool):
                     report.err("地图", f"{where} label 必须是布尔：{label}")
 
-            if len(nodes) < 5:
+            if len(nodes) < 5 and len(data.get("places") or []) >= 5:
                 report.warn("地图", "示意地图过于稀疏")
             if not regions:
                 report.warn("地图", "没有任何区域块，2D 视图只剩点")

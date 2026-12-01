@@ -10,7 +10,7 @@
     "chars": 1710,
     "chars_full": 1710,
     "chapters": 10,
-    "analyzed_at": "2026-12-01T03:40:35Z",
+    "analyzed_at": "2026-12-01T04:12:07Z",
     "model": "manual",
     "cost_cny": 0,
     "elapsed_sec": 0,
@@ -63,7 +63,7 @@
       "aliases": [
         "林师弟"
       ],
-      "desc": "青云宗外门杂役，后入内门，修炼引气诀。",
+      "desc": "青云宗最末等的外门杂役，负责照料药圃。",
       "first_ch": 1,
       "last_ch": 10,
       "desc_safe": "青云宗外门杂役，负责照料药圃。",
@@ -106,7 +106,7 @@
       "aliases": [
         "青袍老者"
       ],
-      "desc": "青云宗长老，引林川入门，把玄铁令交给他压阵。",
+      "desc": "穿青袍、袖口绣云纹的老者，腰间挂着玄铁令牌。",
       "first_ch": 1,
       "last_ch": 10,
       "desc_safe": "穿青袍的老者，腰间挂着一枚刻着丙字的玄铁令牌。",
@@ -146,7 +146,7 @@
       "group": "青云宗",
       "parent": null,
       "aliases": [],
-      "desc": "内门弟子出身的新管事，与林川结怨。",
+      "desc": "药圃管事，与林川起过冲突。",
       "first_ch": 3,
       "last_ch": 7,
       "desc_safe": "药圃新来的管事，内门弟子。",
@@ -168,7 +168,7 @@
       "group": "散修",
       "parent": null,
       "aliases": [],
-      "desc": "被陈长老用玄铁令救下的少年，欠林川一枚铜钱。",
+      "desc": "林川在挑水时结识的少年，欠他一枚铜钱。",
       "first_ch": 5,
       "last_ch": 5,
       "desc_safe": "中了寒毒被救活的瘦弱少年。",
@@ -188,7 +188,7 @@
       "aliases": [
         "玄铁令牌"
       ],
-      "desc": "陈长老的旧物，可压住寒毒，后被用作阵眼。",
+      "desc": "陈长老腰间的玄铁令牌，刻着一个丙字。",
       "first_ch": 1,
       "last_ch": 10,
       "desc_safe": "陈长老腰间挂着的玄铁令牌。",
@@ -385,7 +385,7 @@
   "foreshadows": [
     {
       "id": "f_xuantie",
-      "content": "陈长老腰间的玄铁令，能压寒毒，后来做了阵眼",
+      "content": "陈长老腰间的玄铁令牌，刻着一个丙字",
       "plant_ch": 1,
       "plant_quote": "ch01",
       "payoff_ch": null,
@@ -394,11 +394,11 @@
       "thread": "陈长老的旧物",
       "importance": 0.85,
       "keywords": [
-        "玄铁令"
+        "玄铁令牌"
       ],
       "evergreen": false,
       "note": "令牌上的丙字被磨浅",
-      "last_mention_ch": 10
+      "last_mention_ch": 4
     }
   ],
   "knowledge": [],
@@ -460,5 +460,159 @@
       ]
     }
   ],
-  "spatial_relations": []
+  "spatial_relations": [],
+  "map_layout": {
+    "mode": "schematic",
+    "note": "人工示意坐标（0–100 归一化画布，原点左上），非经纬度；坐标为叙事导航用近似摆放",
+    "canvas": [
+      100,
+      100
+    ],
+    "regions": [
+      {
+        "id": "r_dongyu",
+        "name": "东域",
+        "shape": "land",
+        "layer": "p_dongyu",
+        "label_at": [
+          78,
+          26
+        ],
+        "polygon": [
+          [
+            6,
+            12
+          ],
+          [
+            94,
+            9
+          ],
+          [
+            95,
+            90
+          ],
+          [
+            7,
+            88
+          ]
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "place": "p_qingyunshan",
+        "x": 46,
+        "y": 40,
+        "rank": 1
+      },
+      {
+        "place": "p_qingyunzong",
+        "x": 34,
+        "y": 58,
+        "rank": 1
+      },
+      {
+        "place": "p_luoxiagu",
+        "x": 63,
+        "y": 64,
+        "rank": 1
+      }
+    ],
+    "terrain": {
+      "ridges": [
+        {
+          "points": [
+            [
+              22,
+              44
+            ],
+            [
+              40,
+              36
+            ],
+            [
+              58,
+              42
+            ],
+            [
+              74,
+              50
+            ]
+          ],
+          "width": 2.2,
+          "region": "r_dongyu",
+          "name": "青云山脊"
+        }
+      ],
+      "rivers": [
+        {
+          "points": [
+            [
+              70,
+              20
+            ],
+            [
+              66,
+              44
+            ],
+            [
+              60,
+              70
+            ],
+            [
+              52,
+              86
+            ]
+          ],
+          "width": 0.9,
+          "region": "r_dongyu",
+          "name": "落霞溪"
+        }
+      ]
+    },
+    "routes": [
+      {
+        "id": "rt_zong_gu",
+        "s": "p_qingyunzong",
+        "t": "p_luoxiagu",
+        "kind": "travel_path",
+        "label": "半个时辰山路"
+      }
+    ],
+    "atlas": {
+      "title": {
+        "text": "东域舆图",
+        "x": 5.4,
+        "y": 9.2,
+        "size": 3.0,
+        "direction": "vertical",
+        "sealCh": "域"
+      },
+      "seal": {
+        "ch": "域"
+      },
+      "disclaimer": {
+        "text": "示意舆图 · 方位与比例非精确",
+        "x": 2.0,
+        "y": 95.5
+      },
+      "markers": {
+        "p_qingyunshan": "place",
+        "p_qingyunzong": "sect",
+        "p_luoxiagu": "place"
+      },
+      "stamps": [
+        {
+          "asset": "arch_sect_gate_01",
+          "attach": "p_qingyunzong",
+          "w": 9
+        },
+        {
+          "asset": "arch_cave_01",
+          "attach": "p_luoxiagu",
+          "w": 6
+        }
+      ]
+    }
+  }
 }

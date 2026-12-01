@@ -36,7 +36,7 @@ def main() -> int:
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
     ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
     ap.add_argument("--single", action="store_true", help="读者站为单文件 HTML")
-    ap.add_argument("--allow-partial", action="store_true", help="读者站允许未 100% 覆盖")
+    ap.add_argument("--allow-partial", action="store_true", help="读者站允许未 100%% 覆盖")
     args = ap.parse_args()
 
     if args.cutoff < 1:

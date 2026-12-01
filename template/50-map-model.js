@@ -459,7 +459,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (!MAP_LAYOUT) {
       return {
         nodes: [], edges: [], regions: [], unknown: [], sat: null, map2d: true,
-        fallback: { reason: '未提供示意坐标，已回退拓扑视图' }
+        fallback: { reason: '这份数据没有 map_layout，节点无法定位；点下方按钮切到拓扑视图，或补齐示意坐标后重建。' }
       };
     }
     const slice = activeMapSlice();

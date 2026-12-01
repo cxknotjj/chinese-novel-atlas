@@ -58,6 +58,8 @@
 （章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`；`lore_by_ch` 只保留已读章。
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
 「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字。
+所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_safe`，读者从 `first_ch` 起就会读到
+后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补安全层或把真相挪进 `note`。
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 
@@ -362,7 +364,7 @@
 | 字段                | 类型          | 必填     | 说明                                                     |
 | ----------------- | ----------- | ------ | ------------------------------------------------------ |
 | `id`              | string      | ✓      | `f_` 前缀                                                |
-| `content`         | string      | ✓      | 埋了什么，**≤ 50 字**                                        |
+| `content`         | string      | ✓      | 埋了什么，**≤ 50 字**；只写 `plant_ch` 当时读者看得到的东西，回收期的真相放进 `note` |
 | `plant_ch`        | int         | ✓      | 埋设章                                                    |
 | `plant_quote`     | string      | — | 坐标 `ch12:p8`                                           |
 | `payoff_ch`       | int \| null | — | 回收章；未回收为 `null`                                        |
@@ -374,6 +376,13 @@
 | `thread`          | string      | — | 所属线索，便于分组查看                                            |
 | `importance`      | number      | ✓      | 0–1，影响告警优先级                                            |
 | `note`            | string      | — | 补充说明                                                   |
+
+**别把回收期写进 `content` / `desc`**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
+**不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
+读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有 `desc_safe` 时，
+读者从 `first_ch` 起就会读到后面才发生的事。回收期的真相放 `note`（只参与关键词匹配、不渲染），
+或给实体补 `desc_safe` / `desc_by_ch`。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
+这类措辞报「剧透」警告（有 `desc_safe` 的实体不报）。
 
 ### status 判定规则
 

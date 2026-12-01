@@ -1,0 +1,48 @@
+{
+  "meta": {
+    "note": "10 章样书的示意图：东域下设青云山，青云山中有青云宗与落霞谷。坐标为叙事导航用近似摆放，不是经纬度。"
+  },
+  "places": [],
+  "spatial_relations": [],
+  "map_layout": {
+    "mode": "schematic",
+    "note": "人工示意坐标（0–100 归一化画布，原点左上），非经纬度；坐标为叙事导航用近似摆放",
+    "canvas": [100, 100],
+    "regions": [
+      {
+        "id": "r_dongyu",
+        "name": "东域",
+        "shape": "land",
+        "layer": "p_dongyu",
+        "label_at": [78, 26],
+        "polygon": [[6, 12], [94, 9], [95, 90], [7, 88]]
+      }
+    ],
+    "nodes": [
+      { "place": "p_qingyunshan", "x": 46, "y": 40, "rank": 1 },
+      { "place": "p_qingyunzong", "x": 34, "y": 58, "rank": 1 },
+      { "place": "p_luoxiagu", "x": 63, "y": 64, "rank": 1 }
+    ],
+    "terrain": {
+      "ridges": [
+        { "points": [[22, 44], [40, 36], [58, 42], [74, 50]], "width": 2.2, "region": "r_dongyu", "name": "青云山脊" }
+      ],
+      "rivers": [
+        { "points": [[70, 20], [66, 44], [60, 70], [52, 86]], "width": 0.9, "region": "r_dongyu", "name": "落霞溪" }
+      ]
+    },
+    "routes": [
+      { "id": "rt_zong_gu", "s": "p_qingyunzong", "t": "p_luoxiagu", "kind": "travel_path", "label": "半个时辰山路" }
+    ],
+    "atlas": {
+      "title": { "text": "东域舆图", "x": 5.4, "y": 9.2, "size": 3.0, "direction": "vertical", "sealCh": "域" },
+      "seal": { "ch": "域" },
+      "disclaimer": { "text": "示意舆图 · 方位与比例非精确", "x": 2.0, "y": 95.5 },
+      "markers": { "p_qingyunshan": "place", "p_qingyunzong": "sect", "p_luoxiagu": "place" },
+      "stamps": [
+        { "asset": "arch_sect_gate_01", "attach": "p_qingyunzong", "w": 9 },
+        { "asset": "arch_cave_01", "attach": "p_luoxiagu", "w": 6 }
+      ]
+    }
+  }
+}

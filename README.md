@@ -24,7 +24,7 @@
 - **核心是 1 个 Agent Skill，内含 6 条流程。** 分析、问答、对比、导出、地图、疑点复核都能被 Agent 直接调用；`reader/` 和 `atlas.html` 只是同一份数据的发布面。
 - **每条结论都能回到原文。** 人物、地点、关系、伏笔、地图节点都带 `chN:pM` 坐标；没有证据的推断不写入档案。
 - **一份 `data.json` 投影成多种产物。** 读者站、单文件八视图、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
-- **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。
+- **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。`foreshadows.content` / 实体 `desc` 若写成回收期口吻（「后来 / 后被 / 最终…」），`validate.py` 会报「剧透」——页面按埋设章截断整条记录、不会改写文本。
 - **视觉不是贴图。** 地图由 manifest 中的底件 webp + 代码/SVG 变量层组成，并按 L1–L4 叠加区域底形与聚落 stamp；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
 
 ## 用 STAR 看懂
@@ -100,7 +100,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 `-g` 全局安装，所有目录可用；去掉 `-g` 只装到当前目录。更新时重跑同一条命令即可。
 
-**skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。资源由 `scripts/sync_skills.py` 同步；素材路径与数量以 `atlas-kit/manifest.json` 为准。
+**skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。资源由 `scripts/sync_skills.py` 同步；素材路径与数量以 `atlas-kit/manifest.json` 为准。**改代码改仓库根的 `scripts/` 与 `template/`**，再跑 `python scripts/sync_skills.py`；直接改 Skill 安装目录里的脚本副本，下次同步会被根目录版本覆盖。
 
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
