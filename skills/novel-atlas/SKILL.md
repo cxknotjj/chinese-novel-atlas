@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.8.0
+version: 1.8.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -96,28 +96,31 @@ output/{书名}/             ← --book 就是这一层
 
 ```bash
 # 1) 分章（抽取由 agent 读 chapters/ 完成，模板见 scripts/batch_template.md）
-#    不足 300 字的章默认被丢弃（可能写出 0 章且退出码 0）；样书/短篇加 --min-chars 0
+#    不足 300 字的章默认被丢弃（会列出章号；样书/短篇加 --min-chars 0）
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 
-# 2) 每批写完立刻自检（错误非零退出）→ 合并批次 → 全局境界 → 重跑合并 → 提及追踪 → 校验
+# 2) 定境界体系：必须在分批抽取之前，整本只做一次
+#    写出 realms.json（order 已按常见体系排好），抽取时每批都用这些 id 填 power_history
+#    没命中境界词的书写“未生成”，不必管它，直接往下走
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
+
+# 3) 每批写完立刻自检（错误非零退出）
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-01
+
+# 4) 合并一次即可 → 提及追踪 → 校验
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 # ↑ 标注只需这一次：会写进 meta.json，之后重跑不用再传
-python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write    # 产出 realms.candidate.json
-# 核对候选后按 references/schema.md 的 realms/power_history 结构手写 realms.json，不要直接改名 candidate
-# 候选里 realm_words / layer_max 全空（书里没有境界词）就跳过这步，直接跑下面的第二次 merge
-python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 # 地点 level/branch 不由 merge 生成：缺了地点志会平铺、地图分层只剩骨架
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
-# 3) 出页面：单页档案 / 读者站（默认都是单文件，不用再加参数）
+# 5) 出页面：单页档案 / 读者站（默认都是单文件，不用再加参数）
 #    单页产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 
-# 4) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/reader-N）
+# 6) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/reader-N）
 python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
@@ -127,7 +130,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 
-**`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`，`chunk-meta.json` 里 `chapters_found` 与 `chapters_written` 会对不上。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
+**`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`；有章被丢时终端会列出章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单，`--json` 也给同一个数组。这时 `chapters_found` 与 `chapters_written` 会对不上，是**预期行为**而不是故障——章号保留原编号（可能出现 `ch-0001`、`ch-0003`）。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
 
 **地点层级要显式补齐，不能指望 merge。** `places[].level` / `branch` 不是原文抽取字段，`merge.py` 只做归并、不推导；整片缺失时 `validate.py` 只给一条聚合警告，但地点志会退化成平铺、地图分层只剩骨架（1.2.9 的 800 章重跑就这么丢过一次）。`place_levels.py … check` 退出码 1 就换成 `write` 补结构上无争议的部分，再按 `--report` 的清单人工复核；不要为了过校验给地点硬凑深度。
 

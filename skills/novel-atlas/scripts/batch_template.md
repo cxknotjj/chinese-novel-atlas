@@ -18,7 +18,8 @@
 {{REALMS}}
 
 - 体系为空时：只有本批原文明确出现等级词才填 `realms`，否则给 `[]`，不要自创修炼等级。
-- 体系非空时：`power_history.realm` 必须用这里的 `id`，`stage` 必须在该境界的 `stages` 里。
+- 体系非空时：`power_history.realm` 必须用这里的 `id`（id 由 `realms.py write` 统一生成，不要另起）。
+- `stages` 非空时 `stage` 必须在其中；`stages` 为空表示这本书不分小阶段，`stage` 留空即可，**不要**自己编「初期/中期」。
 
 ## 已登场实体目录（id｜正名｜类型｜别名）
 
@@ -77,7 +78,7 @@
 
 补充要求：
 
-- `realms` 的权威体系由 `realms.py` 全局生成；每条境界同样可带 `desc_safe` / `desc_by_ch`，避免「练气之后还有三个境界」提前剧透。
+- `realms` 的权威体系由 `realms.py write` 在抽取前全局生成（`<书目录>/realms.json`）；每条境界同样可带 `desc_safe` / `desc_by_ch`，避免「练气之后还有三个境界」提前剧透。
 - `foreshadows.keywords`：可选。取 1–3 个只在少数章节出现的**稀有专名**（物名、地名、独门术语），排除主角名和「韩立」这类满篇都有的名字。注意 `mentions.py` 会按「描述里出现的实体名」重算并**覆盖**这个字段，手填值只作参考；想让某条伏笔被追踪到，`content` 里至少要写进一个实体名（人名/地名/物名）。
 - `foreshadows.content`：只写 `plant_ch` 当时读者看得见的东西（如「令牌上刻着一个丙字」）。「后来 / 后被 / 最终 / 结局」这类回收期口吻会被 `validate.py` 报「剧透」——读者站按 `plant_ch` 截断整条记录、不会改写文本，写了等于提前泄底。回收期的真相写 `note`（不渲染）。
 - `foreshadows.evergreen`：长期作为世界设定反复出现、不宜按「沉默多久」判超期的伏笔填 `true`（如主线随身物），页面单列「常驻设定」。

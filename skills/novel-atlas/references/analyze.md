@@ -13,7 +13,7 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 
 核心产物是 `data.json` + 证据链，不是 HTML；HTML/读者站只是投影。
 
-> **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 2 步」。
+> **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 3 步」。
 
 ***
 
@@ -77,9 +77,33 @@ output/{书名}/
 
 - **不足 3 章的文件**会走固定字数兜底（3000 字一块），因为章号递增率无从判断。短篇/单篇属正常情况。
 - **全本没有章节标题**（通篇混排）也走兜底，此时 `chapters` 是等长切片，伏笔的章号定位只能精确到切片。
-- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**退出码仍是 0**。短章、样书或短篇加 `--min-chars 0`。
+- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**退出码仍是 0**。终端会逐条列出被丢的章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单。短章、样书或短篇加 `--min-chars 0`。
 
-### 第 2 步 · 原生分批抽取
+### 第 2 步 · 定境界体系（抽取之前，整本只做一次）
+
+```bash
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
+```
+
+**必须在分批抽取之前跑。** 10 章一批的视角看不到全书体系，各批各自编号，合并后必然错乱：实测《凡人修仙传》前 100 章，10 个批次里 9 个 `realms` 为空，剩下 1 个把「筑基」排成 `order:1`——把筑基排成了最低境界。先有权威表，每批的 `power_history` 才有同一个 `realm` id 可用。
+
+`write` 直接写出可用的 `realms.json`（不是需要人再转一手的候选）：
+
+- `order` 按**常见境界序列**排（炼气 → 筑基 → 结丹 → 元婴…），**不按首现章**：多数书的境界词第 1 章就全出现了（「传说中化神期的老怪」），按首现排会把化神排到第一位。
+- `id` 自动生成 `r_01` … `r_NN`，抽取时 `power_history.realm` 直接用这些 id。
+- 同义写法合并：`炼气`/`练气`、`结丹`/`金丹` 同时出现时只留权重高的一条，不会凭空多出一级。
+- `stages` 留空——不同书的分层方式不同，强行填等于给出看似权威的错误。要分层就看 `realms.candidate.json` 的 `layer_max` 手补。
+- `desc` 与 `power_history` 也留空：前者得读原文写，后者要回原文核。
+
+两个文件的分工：`realms.json` 是 merge 读的权威体系；`realms.candidate.json` 是扫描统计（每个境界词的出现次数、首现章、命中句、功法层数上限），用来核对自动排序对不对。
+
+**已存在 `realms.json` 时不覆盖**（人工改过的不能被扫描结果盖掉），要按本次扫描重建加 `--force`。
+
+**没命中境界词的书写「未生成」，不产出文件**——都市 / 悬疑 / 短篇常见，直接往下抽，不要为凑结构硬造境界，`realms` 保持空数组即可。
+
+只想看扫描结果不写文件用 `scan`（不带子命令等同 `scan`）；写好之后要校验结构与 order 用 `check realms.json`（相对路径先在书目录里找）。
+
+### 第 3 步 · 原生分批抽取
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
@@ -99,18 +123,20 @@ output/{书名}/
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
 - **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。
 - **并行度 4–8。** 按机器和额度调，不要一章开一个 agent；子 agent 之间不共享上下文，命名不一致属正常，交给 merge 归并。
-- **父 agent 只做四件事。** 拆批次表并分派 → 逐批验收（JSON 可解析、章号齐全）→ 汇总进度并重跑失败批次 → 单点执行第 3 步 merge，不要并行 merge。
+- **父 agent 只做四件事。** 拆批次表并分派 → 逐批验收（JSON 可解析、章号齐全）→ 汇总进度并重跑失败批次 → 单点执行第 4 步 merge，不要并行 merge。
 - **子 agent 同样受硬性约束。** 只读当前批次的 `chapters/`，写完落盘就丢弃原文；整本塞进子 agent 的上下文等于没拆。
 
 没有子 agent 能力时按原样串行即可，流程和产物不变，只是慢一些。
 
 `merge.py` 会自动固定 `meta.model=manual`、`meta.cost_cny=0`，不需要额外参数。
 
-### 第 3 步 · 合并与境界
+### 第 4 步 · 合并
 
 ```bash
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 ```
+
+**一次就够。** `merge.py` 会自己读第 2 步写的 `<book>/realms.json`，把体系注入并把 `power_history` 应用到实体上。（1.8.1 之前要先合并看有哪些境界词、手写 `realms.json`、再重跑一次 merge，那套流程已取消。）
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
 
@@ -128,21 +154,11 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
-境界必须先有权威表，否则各批次各自编号，`筑基` 会被排成第一境：
-
-```bash
-python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write   # 产出 realms.candidate.json（扫描报告）
-# 读候选，按 references/schema.md 的 realms / power_history 结构手写 realms.json
-python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"   # 重跑，以此为准（标注已在 meta.json）
-```
-
-`realms.candidate.json` 只是扫描结果（`realm_words` / `layer_max` / `techniques`），**不是 data 结构**；直接改名成 `realms.json` 会让 merge 报 `KeyError: 'realms'`。`realms.json` 要含 `realms`（order 从 1 连续递增）与可选的 `power_history`。
-
-候选里 `realm_words` 与 `layer_max` 全空，说明这本书没有境界体系（都市 / 悬疑 / 短篇常见）：**跳过 `realms.json`，直接跑第二次 merge**，不要为凑结构硬造境界。
+境界体系在这里不需要再处理——第 2 步的 `realms.json` 已经生效。合并输出里会有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去，先看那一步的提示再重跑。
 
 书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置（1.5.0 起）。要改就在命令行传一次，值会写回 `meta.json`；`data.json.meta` 每次都按「命令行 > `meta.json` > 默认」重算。
 
-### 第 4 步 · 提及追踪（决定超期判得准不准）
+### 第 5 步 · 提及追踪（决定超期判得准不准）
 
 ```bash
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
@@ -169,7 +185,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 
 `map_layout` 的字段规则以 `references/schema.md` 的「地图规则」为准；渲染规则以 `references/web-contract.md` 为准。
 
-### 第 5 步 · 校验
+### 第 6 步 · 校验
 
 ```bash
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
@@ -181,7 +197,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 
 `map_layout` 走「地图」规则：`mode` 固定 `schematic`、`canvas` 固定 `[100,100]`；`shape` 枚举 `land` / `sea` / `void`；`layer` / `place` 必须是已有 `places` id，同一 `place` 不重复；坐标 0–100；`note` 含「非经纬度/示意」字样；`terrain` 折点/多边形/岛链坐标合法，`routes[].s` / `t` 存在且 `kind` 在 `portal/travel_path/road/river` 内。规则类别以 `references/schema.md` 的「validate 地图规则」为准。
 
-### 第 6 步 · 构建视图
+### 第 7 步 · 构建视图
 
 ```bash
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
@@ -196,7 +212,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 同目录若残留 1.2.x 的 `atlas.html`，构建只提示不删除——确认新版页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
-### 第 7 步 · 疑点索引与读者站
+### 第 8 步 · 疑点索引与读者站
 
 ```bash
 python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
@@ -220,7 +236,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 - `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修。
 - `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
-- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 生成候选；`check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
+- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 `data.json` 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）；通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
@@ -247,8 +263,10 @@ python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 | 情况          | 处理                            |
 | ----------- | ----------------------------- |
 | 分章数明显错误     | 停下问用户章节格式                     |
+| 有短章被丢弃      | 看终端列出的章号，确认是否为原文真有短章；是就 `--min-chars 0` 重跑 |
 | 单批 JSON 不合法 | 重写该批；连续失败则标记未完成，最后报告"共 N 批失败" |
 | 别名消解召回率低    | 报告给用户，人工补 aliases 后重跑 merge   |
+| 境界顺序不对      | 对照 `realms.candidate.json` 的权重与命中句改 `realms.json` 的 order（必须从 1 连续递增），改完重跑 merge |
 | 中途中断        | 已完成批次保留，重跑只补缺失/未完成批次          |
 | 校验失败        | 报告具体字段，不自行修改                  |
 

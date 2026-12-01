@@ -41,11 +41,13 @@ def load_realms(root, batches):
     if len(collected) < 2:
         if collected:
             print("  ⚠ 只抽到 1 个境界，无法构成有序体系，realms 留空。"
-                  "请先跑 scripts/realms.py <书目录> --write 拿候选，核对后手写 realms.json")
+                  "请在分批抽取前跑 scripts/realms.py --book <书目录> write "
+                  "生成 realms.json，再重跑 merge")
         return [], {}
     orders = sorted({r.get("order") for r in collected})
     if len(orders) != len(collected):
-        print("  ⚠ 批次间 order 冲突，realms 留空。请先跑 scripts/realms.py --write 取候选，核对后手写 realms.json")
+        print("  ⚠ 批次间 order 冲突，realms 留空。请跑 scripts/realms.py --book <书目录> write "
+              "生成权威 realms.json，再重跑 merge")
         return [], {}
     collected.sort(key=lambda x: x.get("order", 99))
     return collected, {}

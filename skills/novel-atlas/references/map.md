@@ -143,7 +143,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
 ```bash
-python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
+python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 ```
 
 ### 4.5 网页编排器 / 发布

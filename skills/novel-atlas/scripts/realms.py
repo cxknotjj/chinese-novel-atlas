@@ -8,12 +8,14 @@
     10 章一批的抽取视角看不到全貌，各批次独立编号 order 必然冲突，
     结果是「筑基」被排成 order=1，练气丢失，power_history 全空。
 
-    正确流程：先全文扫描 → 确定体系骨架 → 写入 realms.json
+    正确流程：chunk 之后、分批抽取之前就全文扫描 → ``write`` 直接写出可用的
+             realms.json → 抽取时每批都按同一套 id 填 power_history
              → merge.py 以此为权威，批次内联的 realms 只作补充。
+             这样只需要 merge 一次；先抽后建会让各批各自编号，再改就得重跑。
 
 用法：
     python scripts/realms.py --book output/凡人修仙传                # 扫描并打印报告（scan）
-    python scripts/realms.py --book output/凡人修仙传 write          # 生成 realms.candidate.json
+    python scripts/realms.py --book output/凡人修仙传 write          # 写出 realms.json + 候选统计
     python scripts/realms.py --book output/凡人修仙传 check realms.json  # 校验数据是否符合体系
 """
 
@@ -55,6 +57,11 @@ CN_NUM = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, 
 NOISE_WORDS = {"后天", "心动", "融合", "通灵", "练气打坐", "先天"}
 NOISE_WEIGHT = 0.2
 QUOTE_RE = re.compile(r"ch\d+(?::p\d+)?")
+
+# 同一境界的两种写法。全书同时出现时**必须**只留一条：否则「炼气 / 练气」
+# 会被排成相邻两级，战力表凭空多出一档。只收几乎必然同义的几组，其余
+# （引气 / 聚气 / 凝气、开光 / 融合 ……）可能是不同书的独立叫法，不合并。
+SYNONYM_GROUPS = (("炼气", "练气"), ("结丹", "金丹"))
 
 
 def cn2int(s):
@@ -154,6 +161,43 @@ def scan(chapters):
     return words, layers, techs
 
 
+def compose_realms(words):
+    """扫描结果 → 结构合法的 ``realms[]``（order 从 1 连续递增，id 带 ``r_``）。
+
+    排序依据是 :data:`REALM_WORDS` 的**表内次序**，不是首现章：多数书的境界词
+    第 1 章就全出现了（「传说中化神期的老怪」），按首现排会把化神排到第一位，
+    正是 schema 里记的那个坑（把筑基排成 order=1）。
+
+    刻意留空的三处，避免给出看似权威的错误：
+    ``stages``（不同书的分层方式不同，见 candidate 的 ``layer_max``）、
+    ``desc``（全书视角说明得读原文写）、``power_history``（要回原文核）。
+
+    同义写法只留权重最高的一条，其余并进来（``first_ch`` 取更早的那个）。
+    """
+    if not words:
+        return []
+    idx = {w: i for i, w in enumerate(REALM_WORDS)}
+    alias_of = {}
+    for group in SYNONYM_GROUPS:
+        hit = [w for w in group if w in words]
+        if len(hit) > 1:
+            keep = max(hit, key=lambda w: (words[w]["weight"], -idx[w]))
+            for w in hit:
+                if w != keep:
+                    alias_of[w] = keep
+
+    kept = sorted((w for w in words if w not in alias_of), key=lambda w: idx[w])
+    realms = []
+    for n, w in enumerate(kept, 1):
+        first = words[w]["first_ch"]
+        for a, k in alias_of.items():
+            if k == w:
+                first = min(first, words[a]["first_ch"])
+        realms.append({"id": f"r_{n:02d}", "name": w, "order": n,
+                       "stages": [], "first_ch": first})
+    return realms
+
+
 def report(words, layers, techs, chapters):
     print(f"扫描 {len(chapters)} 章，共 {sum(len(t) for _, t in chapters):,} 字\n")
 
@@ -186,7 +230,7 @@ def report(words, layers, techs, chapters):
     print("\n--- 提示 ---")
     if not words and not layers:
         print("境界词与层级表述都没命中：这本书可能没有境界体系（都市/悬疑/短篇常见）。")
-        print("此时跳过 realms.json，直接重跑 merge.py 即可；不要为凑结构硬造境界。")
+        print("此时不必生成 realms.json，直接分批抽取 + merge 一次即可；不要为凑结构硬造境界。")
     elif layers and not words:
         print("本书用「第X层」表述修为，未出现标准境界词。")
         print("推论：层级序列本身就是境界骨架，realm.order 应按层数排。")
@@ -268,8 +312,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="mode", metavar="{scan,write,check}")
 
     sub.add_parser("scan", help="只扫描并打印境界词与图层上限（默认，不写文件）")
-    sub.add_parser("write", help="扫描并写出 realms.candidate.json")
-    p_check = sub.add_parser("check", help="校验手写的 realms.json 结构与顺序")
+    p_write = sub.add_parser(
+        "write", help="扫描并写出 realms.json（顺序已排好，可直接用）+ 候选统计")
+    p_write.add_argument("--force", action="store_true",
+                         help="realms.json 已存在时按扫描结果重建（会覆盖手写的）")
+    p_check = sub.add_parser("check", help="校验 realms.json 的结构、order 与 power_history")
     p_check.add_argument("spec", nargs="?", default="",
                          help="体系文件路径（相对书目录或绝对路径）")
     add_json(ap)
@@ -299,9 +346,12 @@ def main():
 
     out = None
     cand = None
+    realms, spec_out, spec_state = [], None, ""
     if args.mode == "write":
+        # 候选统计：给「体系长什么样」留证，order 排错时是回查依据
         cand = {
-            "note": "自动扫描的候选体系，需人工确认 order 与 stages 后再用于 merge",
+            "note": ("扫描统计，供核对；realms.json 已按 REALM_WORDS 的序列自动排好，"
+                     "两者不一致时以 realms.json 为准"),
             "realm_words": [
                 {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
                  "first_ch": r["first_ch"], "sample": r["sample"]}
@@ -316,9 +366,25 @@ def main():
         out = Path(book) / "realms.candidate.json"
         out.write_text(json.dumps(cand, ensure_ascii=False, indent=2), encoding="utf-8")
 
+        # 体系本体：结构已合法（order 从 1 连续、id 带 r_ 前缀），merge 可直接读
+        realms = compose_realms(words)
+        spec_path = Path(book) / "realms.json"
+        if not realms:
+            spec_state = "empty"
+        elif spec_path.exists() and not args.force:
+            spec_state = "exists"      # 人工改过的不能被扫描结果盖掉
+        else:
+            spec_path.write_text(
+                json.dumps({"realms": realms, "power_history": {}},
+                           ensure_ascii=False, indent=2), encoding="utf-8")
+            spec_out, spec_state = spec_path, "written"
+
     if args.json:
         emit_json(f"realms {args.mode}", book, 0,
                   chapters=len(chapters),
+                  realms=realms,
+                  realms_file=str(spec_out) if spec_out else None,
+                  realms_state=spec_state or None,
                   realm_words=(cand or {}).get("realm_words") or [
                       {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
                        "first_ch": r["first_ch"]}
@@ -332,7 +398,21 @@ def main():
 
     report(words, layers, techs, chapters)
     if out:
-        print(f"\n已写入 {out}")
+        print(f"\n扫描统计  {out}")
+    if spec_state == "written":
+        print(f"境界体系  {spec_out}（{len(realms)} 级，order 1–{len(realms)}）")
+        for r in realms:
+            print(f"  {r['order']}. {r['name']:<4} 首现 ch{r['first_ch']}  id {r['id']}")
+        print("  下一步：分批抽取直接用上面的 id 作 power_history.realm，"
+              "之后跑一次 merge.py（不需要再扫一遍）")
+        if layers and not any(r["stages"] for r in realms):
+            print(f"  stages 留空。要分层就按 candidate 的 layer_max "
+                  f"（{', '.join(f'{k}最多{v}' for k, v in layers.items())}）补 realms[].stages")
+    elif spec_state == "exists":
+        print(f"\n境界体系  {book / 'realms.json'} 已存在，未覆盖"
+              "（要按本次扫描重建加 --force）")
+    elif spec_state == "empty":
+        print("\n境界体系  未生成 realms.json（本次扫描没命中境界词或层级表述）")
 
 
 if __name__ == "__main__":

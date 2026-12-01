@@ -24,8 +24,9 @@
     meta.json      是**输入**：人写一次，之后所有命令都读它，不再重复传参
     data.json.meta 是**产物**：merge 每次按「命令行 > meta.json > 默认」重算并写回
 
-这样 `--genre` / `--platform` / `--status` 只需要在第一次出现，第二次 merge
-（补完 realms.json 后重跑）不会再把它们静默重置成「未标注」。
+这样 `--genre` / `--platform` / `--status` 只需要在第一次出现；之后为补数据
+重跑 merge（改批次、补 `realms.json`、调 `merge_overrides.json`）不会再把它们
+静默重置成「未标注」。
 """
 
 from __future__ import annotations

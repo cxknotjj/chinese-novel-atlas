@@ -2,6 +2,43 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.1 — 2026-12-01
+
+**境界体系改成抽取前一次建好，省掉"手写 realms.json + 第二次 merge"；短章被丢弃时明确指出是哪几章。**
+
+这一版动的是流程本身，不是参数：`analyze` 的步骤数从 11 条命令降到 10 条，且唯一必须手写的数据文件（`realms.json`）不再必须手写。
+
+### Changed
+
+- **`realms.py write` 直接写出可用的 `realms.json`**，不再是"扫描报告，需人再转一手"。`order` 按 `REALM_WORDS` 的**表内次序**（炼气 → 筑基 → 结丹 → 元婴…）排，不按首现章——多数书的境界词第 1 章就全出现了（"传说中化神期的老怪"），按首现排会把化神排成 `order:1`，正是 schema 里记过的那个坑。
+- **流程改为 `chunk → realms write → 分批抽取 → merge（一次）`**。原来要"先合并看有哪些境界词 → 手写 `realms.json` → 再合并一次"，根因是扫描排在抽取之后；`realms.py` 的扫描本来就只读 `chapters/`，chunk 之后就能跑。提前定体系还有个额外好处：每批的 `power_history.realm` 从一开始就用同一套 id，不会各批各自编号。
+- `realms.json` 已存在时 **不覆盖**（人工改过的不能被扫描结果盖掉），要按本次扫描重建加 `--force`。
+- 同义写法合并：`炼气`/`练气`、`结丹`/`金丹` 同时出现时只留权重高的一条，否则会凭空多出一级。
+- `stages` / `desc` / `power_history` 一律留空：分层方式因书而异，自动填等于给出看似权威的错误；后两个要读原文。
+- `realms.candidate.json` 保留，但定位从"待转化的候选"变成"扫描统计"（境界词次数 / 首现章 / 命中句 / `layer_max`），用来核对自动排序对不对。
+- **`chunk.py` 丢短章时列出章号**。原来只有一行"跳过 N 个过短章"，N 不为 0 也容易忽略，`chapters_found` 与 `chapters_written` 对不上时没人知道丢的是哪一章。现在章号同时出现在终端（含字数）、`chunk-meta.json` 的 `skipped_chapters`、`--json` 的同名字段与 `warnings`。退出码仍是 0——短章是合法的书，不是故障。
+
+### Added
+
+- `realms.py write --force`：按本次扫描重建已存在的 `realms.json`。
+- `realms write --json` 增加 `realms`（体系数组）与 `realms_state`（`written` / `exists` / `empty`）；`realms_file` 仅在真写入时出现（`None` 字段按 `emit_json` 的既有约定省略）。
+- `chunk --json` 增加 `skipped_chapters`（`ch` / `title` / `words`），部分丢章时 `warnings` 也给一条。
+- `chunk-meta.json` 增加 `skipped_chapters`，`chapters_skipped` 计数保留。
+
+### Fixed
+
+- **`references/map.md` 里 `validate.py <书目录>/data.json` 从 1.4.0 起就跑不通**：位置参数早已移除，照抄会得到 `error: the following arguments are required: --book`。改成 `--book "<书目录>"`。
+- `na_merge_realms.py` 的两条提示写着 `scripts/realms.py --write`——`write` 是子命令，`--write` 不存在；同时把"核对后手写 realms.json"改成"跑 write 生成权威体系"。
+- `batch_template.md` 补充：`stages` 为空表示这本书不分小阶段，`stage` 留空即可，不要自己编"初期/中期"。
+
+### Tests
+
+- 新增 `tests/test_chunk_dropped.py` 6 例：终端列出章号、`chunk-meta.json` 记录、`--json` 字段、部分丢章不是故障（`status` 仍 `ok`）、无丢弃时不打警告、`--min-chars 0` 全保留。
+- 新增 `tests/test_realms_auto.py` 15 例：`order` 按常见序列而非首现章、连续递增、同义合并（取权重高、`first_ch` 取早）、id 前缀与唯一性、`stages`/`desc` 留空、无词为空；CLI 侧覆盖写入结构、`check` 自校验通过、已存在不覆盖、`--force` 重建、`--json` 状态；**端到端验证 `write` 之后一次 `merge` 就能用上体系**（`境界体系 3 级（来自 realms.json）` + `power_history` 生效）。
+- 新增 `tests/test_docs_commands.py` 4 例：文档代码块里的脚本必须存在、`--flag` 必须真注册过、不得用位置参数传书路径、SKILL.md 最短路径必须串全九个脚本且只有一个 `merge`。第三条正是上面那个 `map.md` bug 的回归测试（已用破坏实验确认能抓到）。
+
+**203 tests OK（1 skip）**，较 1.8.0 增 25 例。
+
 ## 1.8.0 — 2026-12-01
 
 **参数定义收成一处：20 个入口抽出 `build_parser()`，新增 `na_schema.py` 把它反射成 JSON Schema。** 行为零变化——20 个 CLI 的 `--help` 逐字节一致、抽查的 `--json` 输出逐字一致。

@@ -448,11 +448,13 @@ def main():
         old.unlink()
 
     records, total, skipped = [], 0, 0
+    dropped = []          # 被 --min-chars 丢掉的章：只计数不够，要能指出是哪几章
     for c in chunks:
         body = re.sub(r"\n{3,}", "\n\n", c.get("_body", "")).strip()
         chars = len(re.sub(r"\s", "", body))
         if chars < args.min_chars:
             skipped += 1
+            dropped.append({"ch": c["num"], "title": c["title"], "words": chars})
             continue
         name_f = f"ch-{c['num']:04d}.txt"
         (ch_dir / name_f).write_text(body, encoding="utf-8")
@@ -475,6 +477,7 @@ def main():
         "chapters_found": total_found,
         "chapters_written": len(records),
         "chapters_skipped": skipped,
+        "skipped_chapters": dropped,
         "total_chars": total,
         "volume_count": len({r["vol"] for r in records if r["vol"]}),
         "has_front_matter": bool(front),
@@ -486,17 +489,22 @@ def main():
     write_meta(work_dir, {"source_file": meta["source"]})
 
     if args.json:
+        warns = []
+        if not records:
+            warns = [f"没有写出任何章节：切出 {len(chunks)} 块，全部短于 --min-chars {args.min_chars}",
+                     "短篇/样书加 --min-chars 0 重跑；否则先确认章节标题被识别（可用 --mode 强制模式）"]
+        elif dropped:
+            warns = [f"{skipped} 章短于 --min-chars {args.min_chars}，未写入 chapters/、"
+                     f"也不会进入抽取（章号见 skipped_chapters）；原文确有短章就加 --min-chars 0 重跑"]
         emit_json("chunk", work_dir, 0,
                   status="needs_attention" if not records else None,
                   source=meta["source"], encoding=enc,
                   mode=name, mode_desc=desc, used_fallback=used_fallback,
                   chapters_found=total_found, chapters_written=len(records),
-                  chapters_skipped=skipped, total_chars=total,
+                  chapters_skipped=skipped, skipped_chapters=dropped, total_chars=total,
                   volume_count=meta["volume_count"], has_front_matter=bool(front),
                   chapters=records,
-                  warnings=None if records else [
-                      f"没有写出任何章节：切出 {len(chunks)} 块，全部短于 --min-chars {args.min_chars}",
-                      "短篇/样书加 --min-chars 0 重跑；否则先确认章节标题被识别（可用 --mode 强制模式）"])
+                  warnings=warns or None)
         return 0
 
     if args.quiet:
@@ -504,6 +512,9 @@ def main():
         if not records:
             print(f"⚠ 没有写出任何章节：{len(chunks)} 块全部短于 --min-chars {args.min_chars}，"
                   "短篇/样书加 --min-chars 0 重跑", file=sys.stderr)
+        elif dropped:
+            print(f"⚠ {skipped} 章短于 --min-chars {args.min_chars} 未写入，"
+                  f"章号见 chunk-meta.json 的 skipped_chapters", file=sys.stderr)
         return
 
     print(f"编码        {enc}")
@@ -524,6 +535,15 @@ def main():
     if front:
         print(f"前言        front-matter.txt（{len(re.sub(chr(92) + 's', '', front))} 字）")
     print(f"输出        {ch_dir}")
+    if dropped and records:
+        print()
+        print(f"⚠ {skipped} 章不足 --min-chars {args.min_chars} 字，未写入 chapters/：")
+        for d in dropped[:8]:
+            print(f"    ch{d['ch']:<4} {d['words']:>4} 字  {d['title'][:32]}")
+        if len(dropped) > 8:
+            print(f"    …另有 {len(dropped) - 8} 章，完整清单见 chunk-meta.json")
+        print(f"  这些章不会进入抽取，后续章节覆盖率按 {len(records)}/{total_found} 算。")
+        print("  原文确有短章（一段话成章、卷末短章）就加 --min-chars 0 重跑。")
     if not records and chunks:
         print()
         print(f"⚠ 没有写出任何章节：切出 {len(chunks)} 块，全部短于 --min-chars {args.min_chars}")
