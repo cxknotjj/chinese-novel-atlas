@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""map_levels.py — 输出地图 M0–M4 成熟度分级。"""
+"""map_levels.py — 输出地图 M0–M4 成熟度分级。
+
+用法：
+    python scripts/map_levels.py --book output/凡人修仙传
+"""
 
 import argparse
 import json
@@ -8,14 +12,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.map_levels import compute_map_levels  # noqa: E402
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True)
+    ap = argparse.ArgumentParser(description="输出地图 M0–M4 成熟度分级")
+    add_book(ap)
     args = ap.parse_args()
-    data = json.loads(Path(args.data).read_text(encoding="utf-8"))
+    data = load_data(book_of(args.book))
     print(json.dumps(compute_map_levels(data), ensure_ascii=False, indent=2))
     return 0
 

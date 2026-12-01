@@ -1,9 +1,4 @@
-"""CLI 契约：可选地图、chunk 的 --out/--workdir 二选一。
-
-这两条以前靠文档口头约定，代码和文档各说一套：
-- `map_layout` 是可选字段，没有它时 `atlas_map.py audit` 不能判失败（页面回退拓扑）；
-- `chunk.py --workdir` 已经把中间件搬走，就不该再强迫用户给一个空的 `--out`。
-"""
+"""CLI 契约：可选地图、chunk 的 --book/--src 必填。"""
 
 import json
 import subprocess
@@ -28,7 +23,7 @@ class OptionalMapTest(unittest.TestCase):
 
             r = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-                 "--project-root", str(ROOT), "audit", "--data", str(p)],
+                 "--project-root", str(ROOT), "audit", "--book", td],
                 capture_output=True, text=True, encoding="utf-8",
             )
             out = r.stdout + r.stderr
@@ -37,19 +32,19 @@ class OptionalMapTest(unittest.TestCase):
             self.assertIn("通过", out)
 
 
-class ChunkWorkdirTest(unittest.TestCase):
+class ChunkBookTest(unittest.TestCase):
     def _book(self, td: Path) -> Path:
         p = td / "书.txt"
         body = "第一章 测试\n" + "青云山的雾很重。" * 40 + "\n"
         p.write_text(body, encoding="utf-8")
         return p
 
-    def test_workdir_alone_is_enough(self):
+    def test_book_and_src_are_enough(self):
         with tempfile.TemporaryDirectory() as td:
             src = self._book(Path(td))
             r = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "chunk.py"), str(src),
-                 "--workdir", "wd/", "--quiet"],
+                [sys.executable, str(ROOT / "scripts" / "chunk.py"),
+                 "--book", "wd", "--src", str(src), "--quiet"],
                 cwd=td, capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(r.returncode, 0, r.stderr[-400:])
@@ -57,15 +52,26 @@ class ChunkWorkdirTest(unittest.TestCase):
             self.assertTrue((Path(td) / "wd" / "chunk-meta.json").is_file())
             self.assertFalse((Path(td) / "output").exists())
 
-    def test_neither_out_nor_workdir_is_rejected(self):
+    def test_missing_src_is_rejected(self):
         with tempfile.TemporaryDirectory() as td:
-            src = self._book(Path(td))
             r = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "chunk.py"), str(src)],
+                [sys.executable, str(ROOT / "scripts" / "chunk.py"), "--book", "wd"],
                 cwd=td, capture_output=True, text=True, encoding="utf-8",
             )
             self.assertNotEqual(r.returncode, 0)
-            self.assertIn("--out 与 --workdir 至少给一个", r.stderr)
+            self.assertIn("--src", r.stderr)
+
+    def test_book_pointing_at_a_file_is_rejected(self):
+        """--book 传成 data.json 是最常见的误用，要直接说清正确写法。"""
+        with tempfile.TemporaryDirectory() as td:
+            src = self._book(Path(td))
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "chunk.py"),
+                 "--book", str(src), "--src", str(src)],
+                cwd=td, capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("要传书目录", r.stderr)
 
 
 if __name__ == "__main__":

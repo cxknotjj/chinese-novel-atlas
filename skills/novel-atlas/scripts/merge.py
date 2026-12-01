@@ -5,38 +5,59 @@
 """
 
 import argparse
+import sys
+from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
-from novel_atlas.merge.foreshadows import apply_status  # noqa: F401  (mentions.py 兼容)
-from novel_atlas.merge.pipeline import merge_book
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, resolve_profile, write_meta  # noqa: E402
+from novel_atlas.merge.foreshadows import apply_status  # noqa: F401,E402  (mentions.py 兼容)
+from novel_atlas.merge.pipeline import merge_book  # noqa: E402
+
+
+def _origin_hint(key: str, origins: dict) -> str:
+    """标注这一项是命令行给的、meta.json 里的，还是兜底默认。"""
+    src = origins.get(key)
+    if src == "meta":
+        return "（来自 meta.json）"
+    if src == "default":
+        if key == "status":
+            return "（默认值：连载中的书加 --status 连载中，或写进 meta.json）"
+        return "（默认值：写进 meta.json 就不必每次传）"
+    return ""
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("dir")
-    ap.add_argument("--out", default="")
-    ap.add_argument("--batches", default="", help="批次目录，默认 <dir>/out")
-    ap.add_argument("--title", default="", help="覆盖书名（默认从源文件名解析）")
-    ap.add_argument("--author", default="", help="覆盖作者")
-    ap.add_argument("--genre", default="未标注")
-    ap.add_argument("--platform", default="")
+    ap = argparse.ArgumentParser(
+        description="把抽取批次合并为 data.json",
+        epilog="书名/作者/题材/平台/状态写在 <book>/meta.json，只需第一次传；"
+               "命令行传了就是本次覆盖，并写回 meta.json。")
+    add_book(ap)
+    # 这五项都有 meta.json 兜底，所以默认留空：空 = 没传，交给 meta.json 决定。
+    ap.add_argument("--title", default="", help="覆盖书名（默认 meta.json → 源文件名）")
+    ap.add_argument("--author", default="", help="覆盖作者（默认 meta.json → 源文件名）")
+    ap.add_argument("--genre", default="", help="覆盖题材（默认 meta.json，再默认 未标注）")
+    ap.add_argument("--platform", default="", help="覆盖平台（默认 meta.json）")
     ap.add_argument("--status", default="",
-                    help="完结 / 连载中 / 太监；默认 完结，连载中的书请显式传 --status 连载中")
+                    help="完结 / 连载中 / 太监（默认 meta.json，再默认 完结）")
     ap.add_argument("--elapsed", type=int, default=0, help="处理耗时（秒），写入 meta.elapsed_sec")
     ap.add_argument("--allow-lint-errors", action="store_true",
                     help="批次自检有 error 也强行合并（不推荐）")
     args = ap.parse_args()
-    status = args.status or "完结"
+    book = book_of(args.book)
 
+    profile, origins = resolve_profile(book, {k: getattr(args, k)
+                                              for k in ("title", "author", "genre",
+                                                        "platform", "status")})
     data, merge_log, out, stats = merge_book(
-        args.dir,
-        out=args.out,
-        batches=args.batches,
-        title=args.title,
-        author=args.author,
-        genre=args.genre,
-        platform=args.platform,
-        status=status,
+        book,
+        out="",
+        batches="",
+        title=profile["title"],
+        author=profile["author"],
+        genre=profile["genre"],
+        platform=profile["platform"],
+        status=profile["status"],
         elapsed=args.elapsed,
         allow_lint_errors=args.allow_lint_errors,
     )
@@ -53,7 +74,13 @@ def main():
     if stats.get("spatial_nodes"):
         print(f"示意坐标 {stats['spatial_nodes']} 个节点 / {stats['spatial_regions']} 个区域")
     print(f"字数    {stats['chars']:,}")
-    print(f"状态    {status}" + ("（默认值：连载中的书请加 --status 连载中）" if not args.status else ""))
+    print(f"状态    {profile['status']}" + _origin_hint("status", origins))
+
+    # 第一次合并把身份落盘：之后重跑 merge 不再需要任何标注参数。
+    mpath = write_meta(book, {k: data["meta"].get(k) for k in
+                              ("title", "author", "genre", "platform", "status")})
+    print(f"身份    {data['meta']['title']} · {data['meta']['genre']}"
+          f" · {data['meta']['platform'] or '未标注平台'} → {mpath.name}")
     print(f"输出    {out}")
 
     # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志
@@ -62,7 +89,7 @@ def main():
               if not (isinstance(p.get("level"), int) and p.get("branch"))]
     if no_tax:
         print(f"提示    {len(no_tax)} 个地点缺 level / branch：先跑 "
-              f"place_levels.py --data {out} --check 看清单，再 --write 补能确定的")
+              f"place_levels.py --book {book} check 看清单，再 write 补能确定的")
     return 0
 
 

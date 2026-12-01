@@ -39,7 +39,7 @@ Get-ChildItem output\*\data.json           # Windows PowerShell
 ## 执行
 
 ```bash
-python "<SKILL_DIR>/scripts/compare.py" --a output/{书名A}/data.json --b output/{书名B}/data.json --out output/_compare/
+python "<SKILL_DIR>/scripts/compare.py" --book-a output/{书名A} --book-b output/{书名B} --out output/_compare/
 ```
 
 > 脚本会校验两本数据由同一版契约接受；任一本未覆盖全书时，`metrics.md` 会追加"抽样数据，只能看趋势"的警告。

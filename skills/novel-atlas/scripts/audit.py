@@ -17,7 +17,7 @@
 
 外部线索只是参考，不是原文证据，脚本绝不修改 data.json。
 
-疑点文件默认取 data.json 同目录的 anomalies.json，由 <SKILL_DIR>/scripts/anomalies.py 生成。
+疑点文件默认取 <book>/anomalies.json，由 <SKILL_DIR>/scripts/anomalies.py 生成。
 """
 
 from __future__ import annotations
@@ -25,40 +25,22 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, anomalies_file, book_of, data_file  # noqa: E402
+
 VERDICT_FILE = "anomalies-verdicts.json"
-
-
-def find_project_root(start: Path | None = None) -> Path | None:
-    """定位仓库根，仅用于解析相对路径。
-
-    这个 skill 是独立安装的：用户手上可能只有 data.json，没有完整仓库。
-    所以找不到时返回 None，由调用方退回「相对当前目录」解析，而不是直接失败。
-    """
-    cur = (start or Path.cwd()).resolve()
-    for p in [cur, *cur.parents]:
-        if (p / "scripts" / "novel_atlas" / "reader" / "anomalies.py").exists():
-            return p
-        if (p / "scripts" / "novel_atlas" / "reader").is_dir():
-            return p
-    return None
-
-
-def resolve(path_str: str, base: Path) -> Path:
-    """相对路径先按项目根解析；项目根不存在就按当前目录解析。"""
-    p = Path(path_str)
-    if p.is_absolute():
-        return p
-    return (base / p).resolve()
 
 
 def load_report(data_path: Path, anomalies_path: Path | None) -> tuple[dict, Path]:
     ap = anomalies_path or (data_path.parent / "anomalies.json")
     if not ap.exists():
-        raise SystemExit(f"找不到疑点文件：{ap}\n先运行 scripts/anomalies.py --data {data_path}\n"
+        raise SystemExit(f"找不到疑点文件：{ap}\n先运行 scripts/anomalies.py --book {data_path.parent}\n"
                          f"（anomalies.py 与本脚本同目录）")
     return json.loads(ap.read_text(encoding="utf-8")), ap
 
@@ -432,16 +414,14 @@ def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="疑点复核：标记已核实 / 误报，可选联网核对")
+    add_book(ap)
     ap.add_argument("command", nargs="?",
                     choices=["stats", "list", "show", "mark", "web-plan", "web-report"],
                     default=None)
-    ap.add_argument("--data", required=True, help="data.json 路径")
-    ap.add_argument("--anomalies", default="", help="默认 data 同目录 anomalies.json")
-    ap.add_argument("--project-root", default="")
     ap.add_argument("--web", action="store_true",
                     help="联网核对模式：没有 review/web-leads.json 时生成问题清单，有则汇总")
-    ap.add_argument("--leads", default="", help="外部线索 JSON（默认 review/web-leads.json）")
+    ap.add_argument("--leads", default="", help="外部线索 JSON（默认 <book>/review/web-leads.json）")
     ap.add_argument("--id", default="")
     ap.add_argument("--status", choices=["verified", "rejected", "pending"], default="verified")
     ap.add_argument("--note", default="")
@@ -451,13 +431,10 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
-    root = find_project_root(Path(args.project_root) if args.project_root else None)
-    base = root or Path.cwd()
-    if root is None and args.project_root:
-        raise SystemExit(f"找不到项目根：{args.project_root} 下没有 scripts/novel_atlas/reader/")
-
-    data_path = resolve(args.data, base)
-    anomalies_path = resolve(args.anomalies, base) if args.anomalies else data_path.parent / "anomalies.json"
+    book = book_of(args.book)
+    data_path = data_file(book)
+    anomalies_path = anomalies_file(book)
+    review_dir = anomalies_path.parent / "review"
 
     # ---- 联网核对模式：只读写 review/，不碰 data.json ----
     if args.web or args.command in ("web-plan", "web-report"):
@@ -465,8 +442,7 @@ def main() -> int:
         anomalies = []
         if anomalies_path.exists():
             anomalies = json.loads(anomalies_path.read_text(encoding="utf-8")).get("anomalies") or []
-        review_dir = anomalies_path.parent / "review"
-        leads_path = resolve(args.leads, base) if args.leads else review_dir / "web-leads.json"
+        leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
         if args.command == "web-report":
             return cmd_web_report(data, leads_path, review_dir)
         if args.command == "web-plan":

@@ -52,7 +52,7 @@
 
 - 素材数量与体积以 manifest 和构建日志为准，不在文档里写死。
 - 构建日志的张数应与 manifest 中 `web: true` 的条目一致；不一致说明清单与包内文件不同步。
-- 页面过大时用 `--external` 或 `--assets link`，不要为了省体积删素材。
+- 页面过大时用 `--delivery assets`（素材外链）或 `--delivery link`（数据也外链），不要为了省体积删素材。
 
 ## 验收记录建议
 

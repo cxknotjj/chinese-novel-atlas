@@ -13,7 +13,7 @@ data.json          # 由 analyze 流程产出
 anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.py 生成
 ```
 
-`--data` 传绝对路径最稳；传相对路径时先按当前目录解析，若当前目录在项目内则按项目根（skill 目录）解析。`stats` / `list` / `mark` 不需要项目根；只有要核对地图资产 id 时才需要，可用 `--project-root "<SKILL_DIR>"` 显式指定。
+`--book` 指向书目录（相对当前目录解析，写绝对路径最稳）；`anomalies.json` 默认取 `<book>/anomalies.json`，`review/` 也建在书目录下。不再需要 `--project-root`。
 
 默认只读；`--web` 模式只写 `review/`，不修改 `data.json` 或 `anomalies.json`。
 
@@ -39,7 +39,7 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 ### 1. 生成/刷新疑点
 
 ```bash
-python "<SKILL_DIR>/scripts/anomalies.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/anomalies.json
+python "<SKILL_DIR>/scripts/anomalies.py" --book output/凡人修仙传
 ```
 
 只有数据变化后才需要重跑。读者站的 `build_reader.py` 也会自动生成。
@@ -47,8 +47,8 @@ python "<SKILL_DIR>/scripts/anomalies.py" --data output/凡人修仙传/data.jso
 ### 2. 看统计与清单
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" stats --data output/凡人修仙传/data.json
-python "<SKILL_DIR>/scripts/audit.py" list --data output/凡人修仙传/data.json --severity warning
+python "<SKILL_DIR>/scripts/audit.py" stats --book output/凡人修仙传
+python "<SKILL_DIR>/scripts/audit.py" list --book output/凡人修仙传 --severity warning
 ```
 
 ### 3. 回原文核对
@@ -62,8 +62,8 @@ python "<SKILL_DIR>/scripts/audit.py" list --data output/凡人修仙传/data.js
 ### 4. 标记复核结果
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" mark --data output/凡人修仙传/data.json --id an_fs_xxx --status verified --note "第 73 章确有回收，误报"
-python "<SKILL_DIR>/scripts/audit.py" mark --data output/凡人修仙传/data.json --id an_x_xxx --status rejected
+python "<SKILL_DIR>/scripts/audit.py" mark --book output/凡人修仙传 --id an_fs_xxx --status verified --note "第 73 章确有回收，误报"
+python "<SKILL_DIR>/scripts/audit.py" mark --book output/凡人修仙传 --id an_x_xxx --status rejected
 ```
 
 复核结果写到 `anomalies-verdicts.json`，不修改 `anomalies.json`，方便重跑后保留人工判断。
@@ -85,7 +85,7 @@ python "<SKILL_DIR>/scripts/audit.py" mark --data output/凡人修仙传/data.js
 ### 1. 生成核对清单
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --web --data output/凡人修仙传/data.json --limit 24
+python "<SKILL_DIR>/scripts/audit.py" --web --book output/凡人修仙传 --limit 24
 ```
 
 产出 `review/web-questions.json` 和 `review/web-questions.md`。问题只来自数据缺口：
@@ -107,7 +107,7 @@ python "<SKILL_DIR>/scripts/audit.py" --web --data output/凡人修仙传/data.j
 ### 3. 汇总与隔离
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --web --data output/凡人修仙传/data.json --leads output/凡人修仙传/review/web-leads.json
+python "<SKILL_DIR>/scripts/audit.py" --web --book output/凡人修仙传
 ```
 
 产出 `review/web-leads.md`。以下情况进「已隔离」，不混进可参考区：

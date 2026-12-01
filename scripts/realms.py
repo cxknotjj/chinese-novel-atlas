@@ -12,16 +12,21 @@
              → merge.py 以此为权威，批次内联的 realms 只作补充。
 
 用法：
-    python scripts/realms.py output/凡人修仙传                  # 扫描并打印报告
-    python scripts/realms.py output/凡人修仙传 --write          # 生成 realms.candidate.json
-    python scripts/realms.py output/凡人修仙传 --check realms.json  # 校验数据是否符合体系
+    python scripts/realms.py --book output/凡人修仙传                # 扫描并打印报告（scan）
+    python scripts/realms.py --book output/凡人修仙传 write          # 生成 realms.candidate.json
+    python scripts/realms.py --book output/凡人修仙传 check realms.json  # 校验数据是否符合体系
 """
 
 import argparse
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of  # noqa: E402
 
 # 通用境界词表（按从低到高的常见序列，仅作候选提示，不预设某本书的顺序）
 REALM_WORDS = [
@@ -242,20 +247,29 @@ def check(root, spec_path):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("dir")
-    ap.add_argument("--write", action="store_true", help="生成 realms.candidate.json")
-    ap.add_argument("--check", default="", help="校验 data.json 是否符合指定体系文件")
+    ap = argparse.ArgumentParser(description="扫描境界体系：产出候选 / 校验体系文件")
+    add_book(ap)
+    ap.add_argument("mode", nargs="?", choices=["scan", "write", "check"], default="scan",
+                    help="scan 只扫描（默认）；write 生成候选；check 校验体系文件")
+    ap.add_argument("spec", nargs="?", default="",
+                    help="check 模式的体系文件路径（相对书目录或绝对路径）")
     args = ap.parse_args()
 
-    if args.check:
-        raise SystemExit(check(args.dir, args.check))
+    book = book_of(args.book)
+    if args.mode == "check":
+        if not args.spec:
+            ap.error("check 需要体系文件：realms.py --book <书目录> check realms.json")
+        spec = Path(args.spec)
+        # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下
+        if not spec.is_absolute() and not spec.is_file() and (book / spec).is_file():
+            spec = book / spec
+        raise SystemExit(check(book, spec))
 
-    chapters = load_chapters(args.dir)
+    chapters = load_chapters(book)
     words, layers, techs = scan(chapters)
     report(words, layers, techs, chapters)
 
-    if args.write:
+    if args.mode == "write":
         cand = {
             "note": "自动扫描的候选体系，需人工确认 order 与 stages 后再用于 merge",
             "realm_words": [
@@ -269,7 +283,7 @@ def main():
                 for k, v in sorted(techs.items(), key=lambda x: -x[1]["count"])[:30]
             ],
         }
-        out = Path(args.dir) / "realms.candidate.json"
+        out = Path(book) / "realms.candidate.json"
         out.write_text(json.dumps(cand, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"\n已写入 {out}")
 

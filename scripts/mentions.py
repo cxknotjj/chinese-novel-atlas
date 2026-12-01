@@ -18,18 +18,25 @@
     （"韩立"每章都有，不能当指纹；"抽髓丸"只在 7 章出现，才是好指纹）。
 
 用法：
-    python scripts/mentions.py output/凡人修仙传            # 生成 mentions.json
-    python scripts/mentions.py output/凡人修仙传 --report   # 顺带打印统计
-    python scripts/mentions.py output/凡人修仙传 --check-places
+    python scripts/mentions.py --book output/凡人修仙传            # 生成 mentions.json（scan）
+    python scripts/mentions.py --book output/凡人修仙传 report     # 顺带打印统计
+    python scripts/mentions.py --book output/凡人修仙传 apply      # 写回 last_mention_ch
+    python scripts/mentions.py --book output/凡人修仙传 places
         # 反查地点名/别名的首现章，交叉校验 data.json 里的 first_ch
 """
 
 import argparse
 import json
 import re
-from bisect import bisect_right
-from collections import Counter
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of  # noqa: E402
+
+from bisect import bisect_right  # noqa: E402
+from collections import Counter  # noqa: E402
 
 # 出现在太多章里的名字不能当指纹
 MAX_DF_RATIO = 0.10
@@ -130,18 +137,20 @@ def check_place_first(data, corpus, spans):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("dir", help="书目录（含 data.json 与 chapters/）")
-    ap.add_argument("--report", action="store_true", help="打印统计")
-    ap.add_argument("--check-places", action="store_true",
-                    help="反查地点名首现章，交叉校验 first_ch（报告不改数据）")
-    ap.add_argument("--apply", action="store_true",
-                    help="把 last_mention_ch 写回 data.json 并重算 status")
+    ap = argparse.ArgumentParser(description="伏笔提及追踪（沉默时长 / 状态重算）")
+    add_book(ap, "书目录（含 data.json 与 chapters/）")
+    ap.add_argument("mode", nargs="?", default="scan",
+                    choices=["scan", "report", "apply", "places"],
+                    help="scan 生成 mentions.json（默认）；report 加打印统计；"
+                         "apply 写回 data.json；places 反查地点首现章")
     ap.add_argument("--min-silent", type=int, default=50,
-                    help="报告里只列沉默超过这么多章的（默认 50）")
+                    help="report 里只列沉默超过这么多章的（默认 50）")
     args = ap.parse_args()
+    args.report = args.mode == "report"
+    args.apply = args.mode == "apply"
+    args.check_places = args.mode == "places"
 
-    root = Path(args.dir)
+    root = book_of(args.book)
     data = json.loads((root / "data.json").read_text(encoding="utf-8"))
 
     # 沉默时长只能在「已分析到的章」里算。原文有 2443 章、只拆了前 500 章时，

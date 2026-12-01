@@ -5,9 +5,8 @@ schema 是契约，这个脚本是契约的执行者。校验不通过时**不�
 先判断是抽取错了还是契约该改。
 
 用法：
-    python scripts/validate.py output/青云签到三十年/data.json
-    python scripts/validate.py output/青云签到三十年/          # 自动找 data.json
-    python scripts/validate.py data.json --strict             # 警告也算失败
+    python scripts/validate.py --book output/青云签到三十年
+    python scripts/validate.py --book output/青云签到三十年 --strict   # 警告也算失败
 
 退出码：0 通过（可能有警告） / 1 有错误
 """
@@ -19,8 +18,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
-from novel_atlas.foreshadow_rules import expected_status, threshold
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
+from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 
 RELATION_TYPES = {"kinship", "marriage", "romance", "service",
                   "mentorship", "alliance", "conflict", "social"}
@@ -825,16 +826,13 @@ def validate(data, report, chunk_meta=None):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("path", help="data.json 或书目录")
+    ap = argparse.ArgumentParser(description="校验 data.json 契约与剧情一致性")
+    add_book(ap)
     ap.add_argument("--strict", action="store_true", help="警告也按失败处理")
     args = ap.parse_args()
 
-    p = Path(args.path)
-    if p.is_dir():
-        p = p / "data.json"
-    if not p.exists():
-        raise SystemExit(f"找不到 {p}")
+    book = book_of(args.book)
+    p = data_file(book)
 
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
@@ -842,7 +840,7 @@ def main():
         raise SystemExit(f"{p} 不是合法 JSON：{e}")
 
     rep = Report()
-    cm_path = p.parent / "chunk-meta.json"
+    cm_path = book / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
     validate(data, rep, chunk_meta=cm)
 

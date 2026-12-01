@@ -63,7 +63,7 @@
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 
-一次性产出独立副本：`python "<SKILL_DIR>/scripts/project.py" --data ... --cutoff 50 --out ...`
+一次性产出独立副本：`python "<SKILL_DIR>/scripts/project.py" --book output/{书名} --cutoff 50`
 （投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate，可选 `--reader`）。
 
 这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应按 cutoff 生成静态副本。
@@ -170,7 +170,7 @@
 
 | 步骤                | 工具                        | 产出                                    |
 | ----------------- | ------------------------- | ------------------------------------- |
-| 1. 全文扫描           | `scripts/realms.py <dir> --write` | `realms.candidate.json`：境界词、层级表述、功法层级的候选统计（扫描报告，不是 data 结构） |
+| 1. 全文扫描           | `scripts/realms.py --book <书目录> write` | `realms.candidate.json`：境界词、层级表述、功法层级的候选统计（扫描报告，不是 data 结构） |
 | 2. 人工/执行 agent 确认 | 核对原文关键章                   | `output/<书名>/realms.json`（体系 + 修为时间线） |
 | 3. merge 注入       | `scripts/merge.py`        | 权威定义覆盖批次数据，`power_history` 由实在原文的节点注入 |
 
@@ -192,7 +192,7 @@
 
 **扫描器的判定逻辑**：境界词命中经常是假阳性（"后天""心动""融合"在中文里都是普通词），层级表述（第 X 层 / 重 / 品）才是强信号。若全书只出现层级、不出现标准境界词，说明作者用「功法层数」代替境界名，此时 `realms.name` 用功法对应的通用境界，`stages` 直接装层数，并在 `mapping` 字段写明换算依据。
 
-校验：`python "<SKILL_DIR>/scripts/realms.py" <dir> --check output/<书名>/realms.json`（`--check` 只认手写的 `realms.json`，不要传 `realms.candidate.json`）
+校验：`python "<SKILL_DIR>/scripts/realms.py" --book output/<书名> check realms.json`（相对路径先在书目录里找；`check` 只认手写的 `realms.json`，不要传 `realms.candidate.json`）
 
 ***
 
@@ -481,7 +481,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 **硬规则**：
 
 - 除 L1 外必须有 `parent`；沿 `parent` 上溯必须终止在 `level=1` 的地点。**L1 不能空**。
-- `first_ch` 取地名/别名在原文**首次出现**的章，不是条目建立章或详写章；父级 `first_ch` 不得晚于子级。校验器会对此出警告，`mentions.py --check-places` 可反查原文首现章交叉核对。
+- `first_ch` 取地名/别名在原文**首次出现**的章，不是条目建立章或详写章；父级 `first_ch` 不得晚于子级。校验器会对此出警告，`mentions.py --book <书目录> places` 可反查原文首现章交叉核对。
 - 子级 `level` 最多比父级大 1；允许同级嵌套：国下挂州仍是 L2，岛上城池与岛同为 L3，宗门下堂口同为 L4。
 - L1 用真实地名，**不追加「大陆」「海域」「秘境」等后缀**；分支由 `branch` 表达。
 - 找不到地理上级时挂最近已知 L1/L2，不为了凑树虚构地名；势力归属写 `attrs`，不拿势力当 `parent`。

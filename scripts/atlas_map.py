@@ -6,9 +6,9 @@ r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
 
 用法：
     python atlas_map.py --project-root "<项目根>" info
-    python atlas_map.py --project-root "<项目根>" audit  --data output/fictional/data.json
-    python atlas_map.py --project-root "<项目根>" levels --data output/fictional/data.json
-    python atlas_map.py --project-root "<项目根>" build  --data ... --out demo
+    python atlas_map.py --project-root "<项目根>" audit --book output/fictional
+    python atlas_map.py --project-root "<项目根>" levels --book output/fictional
+    python atlas_map.py --project-root "<项目根>" build --book output/fictional
 """
 
 from __future__ import annotations
@@ -22,25 +22,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
+from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
 
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
 ROUTE_KINDS = {"portal", "travel_path", "road", "river"}
 REGION_SHAPES = {"land", "sea", "void"}
-
-
-def resolve_input(raw: str, root: Path) -> Path:
-    """--data 的相对路径按「当前目录 → 项目根」解析。
-
-    从书目录执行、项目根指向 skill 包时，若按项目根解析会错落到包内；
-    先认当前目录，再退回项目根（仓库内两者相同，行为不变）。
-    """
-    p = Path(raw)
-    if p.is_absolute():
-        return p.resolve()
-    cand = Path.cwd() / p
-    if cand.exists():
-        return cand.resolve()
-    return (root / p).resolve()
 
 
 def find_project_root(explicit: str | None) -> Path:
@@ -341,7 +327,7 @@ def cmd_info(args) -> None:
 
 def cmd_audit(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = resolve_input(args.data, root)
+    data_path = data_file(book_of(args.book))
     report = audit_data(load_json(data_path), root)
     print_audit(report, args.json)
     if report["errors"]:
@@ -350,8 +336,7 @@ def cmd_audit(args) -> None:
 
 def cmd_levels(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = resolve_input(args.data, root)
-    data = load_json(data_path)
+    data = load_json(data_file(book_of(args.book)))
     sys.path.insert(0, str(root / "scripts"))
     from novel_atlas.reader.cutoff import filter_data
     from novel_atlas.reader.map_levels import compute_map_levels
@@ -363,8 +348,9 @@ def cmd_levels(args) -> None:
 
 def cmd_build(args) -> None:
     root = find_project_root(args.project_root)
-    data_path = resolve_input(args.data, root)
-    out_dir = Path(args.out)
+    book = book_of(args.book)
+    data_path = data_file(book)
+    out_dir = Path(args.out) if args.out else book
     if not out_dir.is_absolute():
         out_dir = (Path.cwd() / out_dir).resolve()
 
@@ -378,9 +364,8 @@ def cmd_build(args) -> None:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     name = args.name
-    extra = ["--data", str(data_path), "--out", str(out_dir), "--name", name]
-    if args.external:
-        extra.append("--external")
+    extra = ["--book", str(book), "--out", str(out_dir), "--name", name,
+             "--delivery", args.delivery]
     run_python(root, "scripts/build.py", extra)
     output = out_dir / name
     if not output.is_file():
@@ -398,21 +383,22 @@ def main() -> None:
     p_info.set_defaults(func=cmd_info)
 
     p_audit = sub.add_parser("audit", help="审计 map_layout / atlas")
-    p_audit.add_argument("--data", required=True, help="data.json 路径")
+    add_book(p_audit)
     p_audit.add_argument("--json", action="store_true", help="输出 JSON")
     p_audit.set_defaults(func=cmd_audit)
 
     p_levels = sub.add_parser("levels", help="输出 M0–M4 地图证据等级")
-    p_levels.add_argument("--data", required=True, help="data.json 路径")
+    add_book(p_levels)
     p_levels.add_argument("--cutoff", type=int, default=None, help="按第 N 章截断后再分级")
     p_levels.set_defaults(func=cmd_levels)
 
-    p_build = sub.add_parser("build", help="审计后构建单文件页面")
-    p_build.add_argument("--data", required=True, help="data.json 路径")
-    p_build.add_argument("--out", required=True, help="输出目录")
+    p_build = sub.add_parser("build", help="审计后构建单页页面")
+    add_book(p_build)
+    p_build.add_argument("--out", default="", help="输出目录（默认书目录）")
     p_build.add_argument("--name", default="index.html",
                          help="输出文件名，默认 index.html（单页档案固定这一个名字）")
-    p_build.add_argument("--external", action="store_true", help="数据外置为 data.js，不内联")
+    p_build.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
+                         help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     p_build.set_defaults(func=cmd_build)
 
     args = ap.parse_args()

@@ -93,14 +93,14 @@ class CliTest(unittest.TestCase):
     def test_check_passes_when_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_a", "天南", level=1, branch="continent")])
-            r = self._run("--data", str(p), "--check")
+            r = self._run("--book", str(Path(p).parent), "check")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("待补 0", r.stdout)
 
     def test_check_fails_on_broken_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_x", "某地", parent="p_ghost")])
-            r = self._run("--data", str(p), "--check")
+            r = self._run("--book", str(Path(p).parent), "check")
             self.assertEqual(r.returncode, 1)
             self.assertIn("需人工判定 1", r.stdout)
 
@@ -111,7 +111,7 @@ class CliTest(unittest.TestCase):
                 P("p_b", "青云山", parent="p_a"),
                 P("p_c", "杂役院", parent="p_b", level=3, branch="continent"),
             ])
-            r = self._run("--data", str(p), "--write")
+            r = self._run("--book", str(Path(p).parent), "write")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
             self.assertEqual(places["p_a"]["level"], 1)
@@ -119,7 +119,7 @@ class CliTest(unittest.TestCase):
             self.assertEqual(places["p_c"]["level"], 3, "已有 level 不该被改写")
 
             before = p.read_text(encoding="utf-8")
-            r2 = self._run("--data", str(p), "--write")
+            r2 = self._run("--book", str(Path(p).parent), "write")
             self.assertEqual(r2.returncode, 0)
             self.assertEqual(before, p.read_text(encoding="utf-8"), "再跑一次不应产生变化")
 
@@ -127,7 +127,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_a", "东域"), P("p_b", "青云山", parent="p_a")])
             rep = Path(tmp) / "levels.md"
-            r = self._run("--data", str(p), "--check", "--report", str(rep))
+            r = self._run("--book", str(Path(p).parent), "check", "--report", str(rep))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             text = rep.read_text(encoding="utf-8")
             self.assertIn("p_b", text)

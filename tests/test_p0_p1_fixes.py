@@ -129,7 +129,7 @@ def test_project_entry():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "p50"
         cmd = [sys.executable, str(SCRIPTS / "project.py"),
-               "--data", str(FIXTURE), "--cutoff", "20", "--out", str(out)]
+               "--book", str(FIXTURE.parent), "--cutoff", "20", "--out", str(out)]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         assert proc.returncode == 0, proc.stdout + proc.stderr
         payload = json.loads((out / "data.json").read_text(encoding="utf-8"))

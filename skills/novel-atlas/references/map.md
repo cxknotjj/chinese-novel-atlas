@@ -28,7 +28,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 也可以先 `cd "<SKILL_DIR>"`，或设环境变量 `NOVEL_ATLAS_ROOT="<SKILL_DIR>"`，之后省略 `--project-root`。下文所有 `atlas_map.py` 命令都假设项目根已经按这三种方式之一指定。
 
-**路径口径**：`--data` 的相对路径先按当前目录找，找不到再按项目根找；`--out` 的相对路径按当前目录。拿不准就写绝对路径，跨目录执行时最稳。
+**路径口径**：`--book` 是书目录（相对当前目录解析），`--out` 也是目录（相对当前目录）。`--project-root` 指 skill 自身（找 `atlas-kit` 资产），与书目录是两回事。拿不准就写绝对路径。
 
 ## 地图的三层结构
 
@@ -86,10 +86,10 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 地图等级表示**证据能力**，不是视觉好坏。先跑：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --data <书目录>/data.json
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book <书目录>
 ```
 
-只关心分级、不想指定项目根时，也可以用 `python "<SKILL_DIR>/scripts/map_levels.py" --data <书目录>/data.json`。
+只关心分级、不想指定项目根时，也可以用 `python "<SKILL_DIR>/scripts/map_levels.py" --book <书目录>`。
 
 | 等级 | 条件 | 渲染行为 |
 |---|---|---|
@@ -126,7 +126,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 ### 4. 审计
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --data "<书目录>/data.json"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --book "<书目录>"
 ```
 
 审计会检查：
@@ -162,20 +162,20 @@ python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
 
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "demo"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "<书目录>" --out "demo"
 ```
 
 `build` 会自动：审计 → 调 `scripts/build.py` 内联页面。产物名固定为 `index.html`，正式书页只把 `--out` 换成书目录即可：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "<书目录>"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "<书目录>"
 ```
 
 不要再用 `--name atlas.html`：一本书只留一份单页档案，`index.html` 与读者站入口 `reader/index.html` 各管一层，不会互相覆盖。
 
 `build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
 
-数据很大或要反复改时加 `--external`，页面只引用同目录 `data.js`，不把数据塞进 HTML。
+数据很大或要反复改时用 `--delivery link`，页面只引用同目录 `data.js`，不把数据塞进 HTML。
 
 ### 6. 浏览器验收
 

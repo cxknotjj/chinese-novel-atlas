@@ -18,16 +18,22 @@
 parent 深度）。
 
 用法：
-    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --check
-    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --write
-    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --write --report output/{书名}/place-levels.md
+    python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名}            # 等同 check
+    python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名} write --report output/{书名}/place-levels.md
+
+`check` 只读，有地点定不了级就退出码 1；`write` 把能确定的写回 data.json。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
 
 # 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
 # 「洞府」被「府」抢先匹配。
@@ -118,14 +124,17 @@ def derive(place: dict, by_id: dict[str, dict]) -> tuple[dict, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="检查/推导地点 L1–L4 与 branch")
-    ap.add_argument("--data", required=True, help="data.json 路径")
-    ap.add_argument("--write", action="store_true", help="把能确定的推导结果写回 data.json")
-    ap.add_argument("--check", action="store_true", help="只体检；有地点定不了级就退出码 1")
+    add_book(ap)
+    ap.add_argument("mode", nargs="?", choices=["check", "write"], default="check",
+                    help="check 只体检（默认，有地点定不了级退出码 1）；write 写回可推导的部分")
     ap.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+    args.write = args.mode == "write"
+    args.check = not args.write
 
-    path = Path(args.data)
+    book = book_of(args.book)
+    path = data_file(book)
     data = json.loads(path.read_text(encoding="utf-8"))
     places = data.get("places") or []
     by_id = {p.get("id"): p for p in places}

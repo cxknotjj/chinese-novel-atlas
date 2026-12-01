@@ -7,15 +7,15 @@
 ## 六种导出
 
 ```bash
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format reader
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format single
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format md
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format csv
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format fs
-python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format reader
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format single
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format md
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format csv
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format fs
+python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format site
 ```
 
-`--format all` 一次产出全部；`--out` 可改输出目录（默认 `export/`）。
+`--format all` 一次产出全部；`--out` 可改输出目录（默认 `<book>/export/`）。
 
 | format       | 产出                                                                                 | 给谁用                               |
 | ------------ | ---------------------------------------------------------------------------------- | --------------------------------- |
@@ -26,24 +26,24 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 | `fs`         | `export/伏笔清单.csv`                                                                  | 书评/考据者查回收率，不再称“作者改稿清单”            |
 | `site`       | `export/site/`（多页静态站）                                                              | 挂 GitHub Pages，同人和读者能搜到           |
 
-`export.py --format reader` 是 `build_reader.py --external` 的包装（外链 `data.js`）。它不做 100% 覆盖门禁（同一批还要出 md / csv / site，不适合整体拒绝）：覆盖不足时终端会打印警告，manifest 写 `publishable: false`；要严格发布口径，或要 `--cutoff` / `--single` / `--assets`，直接调 `build_reader.py`。
+`export.py --format reader` 是 `build_reader.py --delivery link` 的包装（外链 `data.js`）。它不做 100% 覆盖门禁（同一批还要出 md / csv / site，不适合整体拒绝）：覆盖不足时终端会打印警告，manifest 写 `publishable: false`；要严格发布口径，或要 `--cutoff` / `--delivery`，直接调 `build_reader.py`。
 
 ## `reader` — 读者站（主产物）
 
 ```bash
 # 全书已分析完：直接出读者站
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader
+python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
 
 # 只分析了前 N 章（data 自身覆盖不足）：加 --allow-partial
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/reader --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --book output/凡人修仙传 --allow-partial
 
 # 冻结到某一章：--cutoff 本身就是副本模式，不需要 --allow-partial
-python "<SKILL_DIR>/scripts/build_reader.py" --data output/凡人修仙传/data.json --out output/凡人修仙传/reader --cutoff 500
+python "<SKILL_DIR>/scripts/build_reader.py" --book output/凡人修仙传 --cutoff 500
 ```
 
 - `--cutoff N` 生成真正冻结到第 N 章的副本；它是显式的副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端也会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
 - 只有 data 自身的 `coverage.chapters_done` 不足 `meta.chapters`、又不想冻结到某一章时，才需要 `--allow-partial`（试读/样书），manifest 同样写 `publishable: false`。
-- `--single` 单文件；不加则 external 静态站，入口 `index.html` + `data.js`。
+- 默认 `--delivery single` 单文件；要静态站用 `--delivery link`，入口 `index.html` + `data.js`（另带 `assets/`）。
 - 页面必须同时有：总览、阅读进度条、全书搜索、疑点视图；未来内容默认锁定，不展开。
 - 每本读者站至少产出 `anomalies.json` 和 `reader-manifest.json`；后者记录 coverage、cutoff、地图等级、疑点可见数。
 
@@ -136,7 +136,7 @@ export/site/
 ## 位图内联（single / reader 单文件）
 
 - 单文件 HTML 必须把当前消费的位图资产内联：底件 webp 平铺在 `atlas-kit/` 下（`resource_*.webp`，没有 `resource/` 子目录）。构建时 `build.py` 读 `atlas-kit/manifest.json`，把 `web: true` 的条目解析成 `data:` URI 注入页面数据 `_assets`（link 模式写相对路径并拷到 `<out>/assets/`）；模板里不再写图片路径，清单条目缺文件时构建**直接失败**。
-- 构建日志会打印实际内联张数与体积；数量以 manifest 的 `web` 标记为准。站点发布仍用 external + link，避免首屏加载全部底件。
+- 构建日志会打印实际内联张数与体积；数量以 manifest 的 `web` 标记为准。站点发布仍用 `--delivery link`，避免首屏加载全部底件。
 - `fs` / `md` / `csv` / `site` 不内联图片，也不导出位图资源。
 
 ## 硬性约束

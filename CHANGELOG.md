@@ -2,6 +2,66 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.5.0 — 2026-12-01
+
+**破坏性变更：书身份移入 `meta.json`，模式开关改成子命令。** 照抄 1.4.0 的 `--check` / `--write` / `--apply` / `--report` / `--check-places` 会报 `unrecognized arguments`。
+
+起因是参数审计：19 个脚本约 100 个参数里，真正「每次调用都得想一下」的不到 10 个，其余是三件别的事混进了 CLI —— 书身份（属数据）、模式（该是子命令）、调试口（不该出现在主 help 里）。这次处理前两类。
+
+### Added
+
+- **`<book>/meta.json`：书身份只需写一次。** 新增 `novel_atlas.book` 的 `read_meta()` / `write_meta()` / `resolve_profile()`；`chunk.py` 建初值（`source_file`），`merge.py` 补齐并写回书名 / 作者 / 题材 / 平台 / 状态。取值顺序固定为「命令行 > `meta.json` > 默认」。
+- **`merge.py` 输出「身份 …」一行**，与「状态 …（来自 meta.json）」一起标明这次用的是哪里来的值、写回了哪个文件。
+- **子命令**：`place_levels.py … check|write`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`。不带子命令时都落在**只读**那一档（`place_levels` = `check`，`realms` = `scan`，`mentions` = `scan`），误跑不会改 `data.json`。
+- **`realms.py … check <体系文件>` 的相对路径先在书目录里找**，再退回当前目录 —— 体系文件本来就在书目录下。
+
+### Changed
+
+- **`--genre` / `--platform` / `--status` 不再被静默重置。** 1.4.0 及以前，第二次 merge（补完 `realms.json` 后重跑）省略它们，`meta.genre` 会变成「未标注」、`platform` 变空，且不报错；这是静默数据损坏，比报错危险。现在第一次传的值落进 `meta.json`，重跑省略即复用。
+- **`merge.py` 的 `--genre` 默认值从 `未标注` 改为空**：空表示「没传」，交给 `meta.json`；都没有才落回 `未标注`。
+
+### Removed
+
+- `place_levels.py` 的 `--check` / `--write`、`realms.py` 的 `--write` / `--check`、`mentions.py` 的 `--report` / `--apply` / `--check-places`，全部由同义子命令取代。保留 `--report <md>`（`place_levels`）、`--min-silent`（`mentions`）这类真参数。
+
+### Docs
+
+- `SKILL.md`：目录树补 `meta.json`；新增「书身份在 `meta.json`，不在命令行」「模式是子命令，不是开关」两条；最短路径的二次 merge 不再带标注参数。
+- `references/analyze.md` 的合并段与参数表、`references/schema.md` 的境界扫描行与地点校验行、`README.md` / `README_EN.md`、`WORKFLOW.md`（阶段 5 命令、验收判据、失败模式第 10 条、checklist）全部同步；WORKFLOW 里「`--genre` 不粘住」那条坑改写为「1.5.0 起已修，这条正是改动原因」。
+
+## 1.4.0 — 2026-12-01
+
+**破坏性变更：命令行寻址重写。** 旧参数不保留兼容层，照抄 1.3.x 的命令会直接报 `unrecognized arguments`。
+
+### Changed
+
+- **一本书只用一个位置参数：`--book <书目录>`。** 此前同一本书有五种写法（位置参数 `dir`、位置参数 `path`、`--data`、`--dir`、`--batch` + `--chapters` + `--meta`），11 步流程里要切换五次，拼错不报错、产物静默落错目录。现在脚本自己从书目录找 `data.json` / `chapters/` / `out/` / `chunk-meta.json` / `anomalies.json`；`--book` 传成 `data.json` 会直接拒绝并指出父目录。
+- **`--out` 只表示产物目录，且都有合理默认。** `build.py` / `atlas_map.py build` 默认写书目录，`build_reader.py` 默认 `<book>/reader`，`anomalies.py` 默认 `<book>/anomalies.json`，`export.py` 默认 `<book>/export`，`project.py` 默认 `<book>/reader-N`。不再接受「传文件就当日志/当页面」的双重语义。
+- **交付形态收成一个开关 `--delivery single|assets|link`。** 取代 `--single` / `--external` / `--assets` 三套写法：`single` 数据 + 素材全内嵌、`assets` 数据内嵌素材外链、`link` 数据与素材都外链。`build.py`、`build_reader.py`、`project.py --reader`、`atlas_map.py build` 共用同一套取值。
+- **`build.py` 默认产出单文件。** 旧版 `--assets` 默认 `auto`，无 `map_layout` 时退化成素材外链版，与文档说的「单文件档案」不符（WORKFLOW 失败模式第 2 条记录过）；现在默认 `--delivery single`，要站点形态才显式指定。
+
+### Removed
+
+- `chunk.py` 的 `--out` / `--workdir` 二选一（以及「两者都给时以 workdir 为准」的隐式规则），改为 `--book <目录> --src <原文>`；书目录不存在会自动创建。
+- `merge.py` 的书目录位置参数、`--out`、`--batches`：批次固定读 `<book>/out`，产出固定 `<book>/data.json`。
+- `validate.py` 的位置参数（曾是「data.json 或书目录」两义），`export.py` / `seek.py` 的 `--dir`，`compare.py` 的 `--a` / `--b`（改 `--book-a` / `--book-b`）。
+- `lint_batch.py` 的 `--chapters` / `--meta`：由书目录自动定位。
+- `audit.py` 的 `--data` / `--anomalies` / `--project-root`：疑点固定读 `<book>/anomalies.json`，`review/` 建在书目录下。
+- `project.py` 的 `--allow-partial`（cutoff 副本模式本就不需要）与 `--single`（并入 `--delivery`）。
+- `build.py` 的 `--anomalies <路径>`，改为 `--with-anomalies`（读 `<book>/anomalies.json`）。
+
+### Added
+
+- **`scripts/na_book.py`**：单一寻址层。`add_book()` / `book_of()` / `data_file()` / `load_data()` / `chapters_dir()` / `batch_file()` / `chunk_meta()` / `anomalies_file()`，所有 CLI 共用，避免各脚本各写一套路径推断。
+- **`pack_skill.py --out` 自动补 `.zip`**：传目录名（如 `--out dist`）不再静默写出无扩展名的同名文件（旧失败模式第 5 条）。
+- **`chunk.py --book` 指向文件时明确报错**：`--book 要传书目录，不是文件：… 正确写法：--book <父目录>`。
+
+### Docs
+
+- `SKILL.md` 新增「寻址：所有脚本只认 `--book`」一节（书目录结构 + 三个通用开关 + 交付形态三档），最短路径全部改写。
+- `references/analyze.md` 删掉 `--workdir _work/` 那套「中间件与成品分离 + 手工复制」的配方——一本书只有一个目录，不再需要；参数表按新 CLI 重写。
+- `references/{ask,audit,compare,export,map}.md`、`README.md`、`README_EN.md`、`atlas-kit/README.md`、`WORKFLOW.md` 的命令同步；WORKFLOW 失败模式表把「旧参数坑」换成新契约的坑（`--book` 传成文件、`--out` 只有一个开关、默认即单文件）。
+
 ## 1.3.2 — 2026-12-01
 
 ### Changed

@@ -10,14 +10,17 @@ viewer.js 只是很薄的入口；实际交互按职责平铺在 template/*.js�
 build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和每本书的
 单页都由同一份源码生成，不再手工复制，避免模板分叉。
 
-默认产出**单文件** HTML（数据内嵌，发给别人只用传一个文件）；
-加 --external 则把数据写成同目录 data.js，HTML 只引用它——适合数据大、
-要反复重建视图的场景。
+默认产出**单文件** HTML（数据内嵌、素材 base64 内联，发给别人只用传一个文件）。
+交付形态由 `--delivery` 一处决定：
+
+    single  单文件：数据内嵌 + 素材 base64（默认）
+    assets  数据内嵌 + 素材拷到 <out>/assets/（页面还是单文件，素材另带）
+    link    data.js 外链 + 素材 assets/（数据大、要反复重建视图时用）
 
 用法：
-    python scripts/build.py --data output/青云签到三十年/data.json --out output/青云签到三十年/
-    python scripts/build.py --data output/fictional/data.json --out demo/
-    python scripts/build.py --data output/凡人修仙传/data.json --out output/凡人修仙传/ --external
+    python scripts/build.py --book output/青云签到三十年
+    python scripts/build.py --book output/fictional --out demo/
+    python scripts/build.py --book output/凡人修仙传 --delivery link
 """
 
 import argparse
@@ -28,7 +31,9 @@ import shutil
 import sys
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, anomalies_file, book_of, load_data  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
@@ -158,27 +163,28 @@ def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True, help="data.json 路径")
-    ap.add_argument("--out", required=True, help="输出目录")
+    ap = argparse.ArgumentParser(description="把 data.json 注入视图模板，产出 index.html")
+    add_book(ap)
+    ap.add_argument("--out", default="", help="输出目录（默认书目录本身）")
     ap.add_argument("--name", default="index.html",
                     help="输出文件名，默认 index.html（单页档案固定这一个名字）")
     ap.add_argument("--template", default=str(ROOT / "template" / "viewer.html"))
-    ap.add_argument("--external", action="store_true",
-                    help="数据写成 data.js 外链，而不是内嵌")
-    ap.add_argument("--assets", choices=["auto", "inline", "link"], default="auto",
-                    help="素材处理：auto（默认，无 map_layout 时 link，否则 inline）；"
-                         "inline 内嵌 base64；link 写相对路径并拷到 <out>/assets/")
+    ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
+                    help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
+    ap.add_argument("--with-anomalies", action="store_true",
+                    help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据，"
+                         "地图等级也与读者站一致（默认不注入）")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
                     help="跳过构建前的 data.json 契约校验（仅用于临时预览）")
-    ap.add_argument("--anomalies", default="",
-                    help="anomalies.json 路径；传入后首页疑点卡片与疑点视图有数据，"
-                         "地图等级也与读者站一致（默认不注入）")
     args = ap.parse_args()
 
-    data = load_json(args.data)
+    book = book_of(args.book)
+    data = load_data(book)
+    # 交付形态只在一个开关上表达，内部再拆成「数据是否外链」与「素材是否内联」两个维度
+    asset_mode = "inline" if args.delivery == "single" else "link"
+    external = args.delivery == "link"
     if not args.skip_validate:
         # 构建前先过契约校验，避免把引用错误的数据直接发给读者
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -197,10 +203,10 @@ def main():
                 print(f"  ! [{rule}] {msg}", file=sys.stderr)
             raise SystemExit(f"严格模式：data.json 有 {len(rep.warnings)} 条警告")
 
-    # 可选：把 anomalies.json 注入为视图数据。demo 想和读者站一致时传这个；
-    # 不传则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。
-    if args.anomalies:
-        report = load_json(args.anomalies)
+    # 可选：把 <book>/anomalies.json 注入为视图数据，让单页与读者站同源；
+    # 不开则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。
+    if args.with_anomalies:
+        report = load_json(anomalies_file(book, must=True))
         data["anomalies"] = report.get("anomalies") or []
         data["_anomalyMeta"] = {k: v for k, v in report.items() if k != "anomalies"}
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -210,13 +216,8 @@ def main():
     if not tpl_path.exists():
         raise SystemExit(f"找不到模板 {tpl_path}")
 
-    # --out 既接受目录也接受完整文件路径：以 .html 结尾就当文件名。
-    # 之前只认目录，传 path/to/index.html 会试图把它建成目录并崩掉。
-    out_arg = Path(args.out)
-    if out_arg.suffix.lower() in (".html", ".htm"):
-        out_dir, out_name = out_arg.parent, out_arg.name
-    else:
-        out_dir, out_name = out_arg, args.name
+    out_dir = Path(args.out) if args.out else book
+    out_name = args.name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     tpl = tpl_path.read_text(encoding="utf-8")
@@ -231,15 +232,12 @@ def main():
         except SystemExit:
             pass
     used_assets = sorted(set(ASSET_RE.findall("\n".join(asset_sources))))
-    asset_mode = args.assets
-    if asset_mode == "auto":
-        # 没有 map_layout 时地图回退拓扑，底图一张也用不到：别把 2.9MB 塞进 HTML。
-        asset_mode = "inline" if data.get("map_layout") else "link"
-        if asset_mode == "link" and used_assets:
-            size = sum((asset_source(tpl_path, p).stat().st_size
-                        for p in used_assets if asset_source(tpl_path, p).exists()), 0)
-            print(f"未使用素材 {len(used_assets)} 张 / 可省 {size / 1024 / 1024:.2f} MB"
-                  "（无 map_layout，改用 link 模式）")
+    if asset_mode == "link" and used_assets:
+        # single 形态把底图全塞进 HTML；只有显式要 assets/link 才走拷目录
+        size = sum((asset_source(tpl_path, p).stat().st_size
+                    for p in used_assets if asset_source(tpl_path, p).exists()), 0)
+        print(f"素材    {len(used_assets)} 张随 {args.delivery} 形态外链到 assets/，"
+              f"约 {size / 1024 / 1024:.2f} MB")
     tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir)
 
     if DATA_TAG not in tpl:
@@ -255,7 +253,7 @@ def main():
 
     out_file = out_dir / out_name
 
-    if args.external:
+    if external:
         # 产物统一 LF：Windows 文本模式默认写 CRLF，重建后 git status 会出现假变更
         with open(out_dir / "data.js", "w", encoding="utf-8", newline="\n") as f:
             f.write("/* 由 scripts/build.py 生成，勿手改 */\n"
@@ -290,12 +288,12 @@ def main():
 
     # 汇报关键指标，方便一眼判断这份视图值不值得发
     print(f"模板    {tpl_path}")
-    print(f"数据    {args.data}")
-    delivery = "外链 data.js" if args.external else (
-        "单文件内嵌" if asset_mode == "inline" else "素材外链 assets/")
+    delivery = {"single": "单文件内嵌（数据 + 素材）",
+                "assets": "数据内嵌 + 素材外链 assets/",
+                "link": "数据外链 data.js + 素材 assets/"}[args.delivery]
     print(f"输出    {out_file}（{out_file.stat().st_size / 1024:.1f} KB，{delivery}）")
-    if asset_mode == "link" and not args.external:
-        print("提示    素材未内联：分发时请连 assets/ 一起拷贝；要单文件加 --assets inline")
+    if args.delivery == "assets":
+        print("提示    素材未内联：分发时请连 assets/ 一起拷贝；要单文件用 --delivery single")
     if _inline_stats["count"]:
         files = "、".join(f"{n}({b / 1024:.0f}KB)" for n, b in _inline_stats["files"])
         print(f"图片    内联 {_inline_stats['count']} 张 / 原始 {_inline_stats['bytes'] / 1024:.1f} KB"

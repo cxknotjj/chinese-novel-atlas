@@ -19,8 +19,9 @@ FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "novel-atlas.zip"))
+    ap = argparse.ArgumentParser(description="把 skills/novel-atlas 打成平台可上传的 zip")
+    ap.add_argument("--out", default=str(ROOT / "novel-atlas.zip"),
+                    help="zip 文件路径（不带 .zip 会自动补上）")
     args = ap.parse_args()
 
     files = [p for p in SKILL.rglob("*") if p.is_file()
@@ -30,7 +31,12 @@ def main():
     if deep:
         raise SystemExit(f"skill 里仍有超过两级的文件：{deep[:3]}，请先跑 sync_skills.py")
 
+    # --out 要的是文件，不是目录：传 dist 这种目录名时补 .zip，
+    # 否则会静默写出一个无扩展名的同名文件，后续再建同名目录直接冲突。
     out = Path(args.out)
+    if out.suffix.lower() != ".zip":
+        out = out.with_name(out.name + ".zip")
+    out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(files):
             info = zipfile.ZipInfo(f"novel-atlas/{p.relative_to(SKILL).as_posix()}", FIXED_TIME)

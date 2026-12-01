@@ -13,9 +13,10 @@
 编码自动探测（utf-8 / gb18030 / gbk / big5 / utf-16），epub 按 OPF spine 顺序读正文。
 
 用法：
-    python scripts/chunk.py novals/某书.txt --out output/某书/ --limit 100
-    python scripts/chunk.py novals/某书.txt --out output/某书/ --range ch1-ch50
-    python scripts/chunk.py 某书.epub --out output/某书/
+    python scripts/chunk.py --book output/某书 --src novals/某书.txt
+    python scripts/chunk.py --book output/某书 --src novals/某书.txt --limit 100
+    python scripts/chunk.py --book output/某书 --src novals/某书.txt --range ch1-ch50
+    python scripts/chunk.py --book output/某书 --src 某书.epub
 """
 
 import argparse
@@ -25,6 +26,10 @@ import sys
 import zipfile
 from html import unescape
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, write_meta  # noqa: E402
 
 ENCODINGS = ["utf-8-sig", "utf-8", "gb18030", "gbk", "big5", "utf-16"]
 # 高频汉字：用来给「同一串字节按不同编码解出来」的候选打分。
@@ -356,17 +361,12 @@ def fallback_split(lines, target_chars=3000):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("src")
-    ap.add_argument("--out", default="",
-                    help="成品目录：写 chapters/ 与 chunk-meta.json；与 --workdir 二选一，"
-                         "两者都给时以 --workdir 为准（--out 不再写文件）")
+    ap = argparse.ArgumentParser(description="把整本小说切成章节文件（写入书目录）")
+    add_book(ap, "书目录（不存在会自动创建）")
+    ap.add_argument("--src", required=True, help="原文文件（.txt / .md / .epub）")
     ap.add_argument("--limit", type=int, default=0, help="只保留前 N 章（等价于 --range ch1-chN）")
     ap.add_argument("--range", dest="chapter_range", default="",
                     help="只保留指定章段，如 ch1-ch50 / ch50- / -ch50")
-    ap.add_argument("--workdir", default="",
-                    help="中间件目录：章节 txt 与 chunk-meta.json 写到这里（如 _work/）；"
-                         "给了它就不再使用 --out")
     ap.add_argument("--min-chars", type=int, default=300)
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true")
@@ -426,10 +426,13 @@ def main():
     elif args.limit:
         chunks = [c for c in chunks if c["num"] <= args.limit]
 
-    if not args.out and not args.workdir:
-        ap.error("--out 与 --workdir 至少给一个：章节写到 <目录>/chapters，中间件可单独放 --workdir")
-
-    work_dir = Path(args.workdir or args.out)
+    # 书目录不存在就建（chunk 是整条链路的起点）：--book output/某书
+    work_dir = Path(args.book).expanduser()
+    if work_dir.exists() and not work_dir.is_dir():
+        raise SystemExit(f"--book 要传书目录，不是文件：{work_dir}\n"
+                         f"  正确写法：--book {work_dir.parent}")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    work_dir = work_dir.resolve()
     ch_dir = work_dir / "chapters"
     ch_dir.mkdir(parents=True, exist_ok=True)
     for old in ch_dir.glob("ch-*.txt"):
@@ -470,6 +473,8 @@ def main():
     }
     (work_dir / "chunk-meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 顺带把书身份落个初值：merge 会在此基础上补齐并写回，之后重跑不必再传标注参数。
+    write_meta(work_dir, {"source_file": meta["source"]})
 
     if args.quiet:
         print(f"{name}\t{len(records)}\t{total}")

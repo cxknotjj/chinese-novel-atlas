@@ -150,7 +150,7 @@ python render_map.py --world worlds\fanren\world.json --out preview\world-fanren
 
 ```powershell
 cd D:\Desktop\project\chinese-novel-atlas
-python scripts\build.py --data output\fictional\data.json --out demo\ --name index.html
+python scripts\build.py --book output\fictional --out demo\ --name index.html
 ```
 
 - `viewer.js` 的资产表直接引用 `atlas-kit/resource/` 下的 webp；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制。

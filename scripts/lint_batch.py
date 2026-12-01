@@ -2,8 +2,10 @@
 """lint_batch.py — 写完一批立刻校验，不等到 merge 才发现格式/引用错误。
 
 用法：
-    python scripts/lint_batch.py --batch out/batch-08.json \
-        --chapters chapters/ --meta chunk-meta.json
+    python scripts/lint_batch.py --book output/某书 --batch batch-08
+
+`--batch` 给批次名（batch-08）或现成路径都行；章节目录与 chunk-meta.json
+由书目录自动找到，不用再一个个传。
 
 退出码：0 通过（可带 warning） / 1 有 error。
 """
@@ -13,7 +15,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, batch_file, book_of, chunk_meta  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -113,20 +120,22 @@ def check(batch, meta, chapters_dir):
 
 def main():
     ap = argparse.ArgumentParser(description="单批抽取结果校验")
-    ap.add_argument("--batch", required=True)
-    ap.add_argument("--chapters", default="", help="章节目录，用于核对 ch-0001.txt 是否存在")
-    ap.add_argument("--meta", default="", help="chunk-meta.json，用于核对章段与字数")
+    add_book(ap)
+    ap.add_argument("--batch", required=True, help="批次名（batch-08）或批次文件路径")
     args = ap.parse_args()
 
-    batch = load_json(args.batch)
-    meta = load_json(args.meta) if args.meta else {}
-    chapters_dir = Path(args.chapters) if args.chapters else None
+    book = book_of(args.book)
+    path = batch_file(book, args.batch)
+    batch = load_json(path)
+    cm = chunk_meta(book)
+    meta = load_json(cm) if cm else {}
+    chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
     errors, warnings = check(batch, meta, chapters_dir)
     for msg in warnings:
         print(f"  ! [warning] {msg}")
     for msg in errors:
         print(f"  ✗ [error] {msg}")
-    print(f"批次 {Path(args.batch).name}：错误 {len(errors)} · 警告 {len(warnings)}")
+    print(f"批次 {path.name}：错误 {len(errors)} · 警告 {len(warnings)}")
     return 1 if errors else 0
 
 

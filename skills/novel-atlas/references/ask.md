@@ -53,10 +53,10 @@ Get-ChildItem output\*\data.json           # Windows PowerShell
 ### 5. 结构化查不到才回原文
 
 ```bash
-python "<SKILL_DIR>/scripts/seek.py" --dir output/{书名}/ --keyword "云纹玉佩" --context 2
+python "<SKILL_DIR>/scripts/seek.py" --book output/{书名} --keyword "云纹玉佩" --context 2
 ```
 
-若分章时用了 `--workdir _work/`，`--dir` 指向 `_work/`（章节在那里）；`data.json` 以 `_work/data.json` 为准（`output/{书名}/data.json` 只是最后复制出去的分发副本，`seek.py` 不读它）。
+`--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 `data.json`。
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 

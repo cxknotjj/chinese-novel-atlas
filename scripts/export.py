@@ -9,11 +9,9 @@
     reader  读者世界档案（按进度截断 + 疑点索引 + 地图分级）
 
 用法：
-    python scripts/export.py --dir output/青云签到三十年/ --format fs
-    python scripts/export.py --dir output/青云签到三十年/ --format md
-    python scripts/export.py --dir output/青云签到三十年/ --format csv
-    python scripts/export.py --dir output/青云签到三十年/ --format single
-    python scripts/export.py --dir output/青云签到三十年/ --format site
+    python scripts/export.py --book output/青云签到三十年 --format fs
+    python scripts/export.py --book output/青云签到三十年 --format all
+    python scripts/export.py --book output/青云签到三十年 --format md --out /tmp/导出
 
 实现已拆到 `novel_atlas.export` 包；本文件只保留命令行入口。
 """
@@ -22,13 +20,15 @@ import argparse
 import sys
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
-from novel_atlas.export.common import load
-from novel_atlas.export.csv import export_csv, export_fs
-from novel_atlas.export.html import export_single
-from novel_atlas.export.markdown import export_md
-from novel_atlas.export.site import export_site
-from novel_atlas.reader.publish import build_reader
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, out_path  # noqa: E402
+from novel_atlas.export.common import load  # noqa: E402
+from novel_atlas.export.csv import export_csv, export_fs  # noqa: E402
+from novel_atlas.export.html import export_single  # noqa: E402
+from novel_atlas.export.markdown import export_md  # noqa: E402
+from novel_atlas.export.site import export_site  # noqa: E402
+from novel_atlas.reader.publish import build_reader  # noqa: E402
 
 
 def export_reader(data: dict, out_dir: Path) -> Path:
@@ -39,15 +39,16 @@ def export_reader(data: dict, out_dir: Path) -> Path:
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", required=True)
+    ap = argparse.ArgumentParser(description="把 data.json 导出成 CSV / Markdown / 静态站")
+    add_book(ap)
     ap.add_argument("--format", required=True,
                     choices=["fs", "md", "csv", "single", "site", "reader", "all"])
-    ap.add_argument("--out", default="", help="默认 <dir>/export/")
+    ap.add_argument("--out", default="", help="输出目录（默认 <book>/export）")
     args = ap.parse_args()
 
-    d = load(args.dir)
-    out_dir = Path(args.out) if args.out else Path(args.dir) / "export"
+    book = book_of(args.book)
+    d = load(book)
+    out_dir = out_path(book, args.out, "export")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     exporters = {

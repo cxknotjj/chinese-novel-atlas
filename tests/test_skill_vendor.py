@@ -120,7 +120,7 @@ class MentionsScopeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             book = self._make_book(tmp)
             proc = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "mentions.py"), str(book), "--apply"],
+                [sys.executable, str(ROOT / "scripts" / "mentions.py"), "--book", str(book), "apply"],
                 capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)

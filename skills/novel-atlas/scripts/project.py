@@ -5,10 +5,9 @@
 + 自动 validate，一步到位。产物可以再喂给 build.py / build_reader.py。
 
 用法：
-    python scripts/project.py --data output/凡人修仙传/data.json \\
-        --cutoff 50 --out output/凡人修仙传/reader-50/
-    python scripts/project.py --data ... --cutoff 200 --out ... --strict-text
-    python scripts/project.py --data ... --cutoff 50 --out ... --reader --single
+    python scripts/project.py --book output/凡人修仙传 --cutoff 50
+    python scripts/project.py --book output/凡人修仙传 --cutoff 200 --text strict
+    python scripts/project.py --book output/凡人修仙传 --cutoff 50 --reader --delivery single
 """
 
 from __future__ import annotations
@@ -20,30 +19,30 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-
+from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.cutoff import filter_data  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="按章投影独立数据副本（自动校验）")
-    ap.add_argument("--data", required=True, help="全书 data.json")
-    ap.add_argument("--out", required=True, help="输出目录")
+    add_book(ap)
     ap.add_argument("--cutoff", type=int, required=True, help="冻结到第 N 章")
+    ap.add_argument("--out", default="", help="输出目录（默认 <book>/reader-<N>）")
     ap.add_argument("--name", default="data.json", help="输出文件名（默认 data.json）")
     ap.add_argument("--text", choices=["safe", "strict", "raw"], default="safe",
                     help="safe=优先安全简介并标记老数据；strict=隐藏无安全版的简介；raw=不处理")
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
     ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
-    ap.add_argument("--single", action="store_true", help="读者站为单文件 HTML")
-    ap.add_argument("--allow-partial", action="store_true",
-                    help="已废弃：cutoff 是副本模式，不再需要该开关（保留兼容）")
+    ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
+                    help="读者站交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     args = ap.parse_args()
 
     if args.cutoff < 1:
         raise SystemExit("--cutoff 必须是正整数")
 
-    data = json.loads(Path(args.data).read_text(encoding="utf-8"))
+    book = book_of(args.book)
+    data = load_data(book)
     redact = {"safe": True, "strict": "strict", "raw": False}[args.text]
     projected = filter_data(data, args.cutoff, redact_text=redact)
 
@@ -58,7 +57,7 @@ def main() -> int:
         if not args.skip_validate:
             return 1
 
-    out_dir = Path(args.out).resolve()
+    out_dir = Path(args.out) if args.out else book / f"reader-{args.cutoff}"
     out_dir.mkdir(parents=True, exist_ok=True)
     dst = out_dir / args.name
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
@@ -72,9 +71,11 @@ def main() -> int:
     if args.reader:
         from novel_atlas.reader.publish import build_reader
 
+        delivery = args.delivery
         result = build_reader(projected, str(out_dir), cutoff=args.cutoff,
-                              external=not args.single,
-                              require_complete=not args.allow_partial)
+                              external=delivery == "link",
+                              require_complete=False,
+                              assets="inline" if delivery == "single" else "link")
         print(f"读者站 {result['entry']}")
         if not result["manifest"].get("publishable"):
             print("提示    cutoff 副本 publishable=false；要发布全书请直接对全书 data.json 跑 build_reader")

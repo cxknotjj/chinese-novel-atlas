@@ -145,8 +145,8 @@ class InlineAssetTest(unittest.TestCase):
 
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
-                 "--data", str(data_json), "--out", str(out_dir),
-                 "--template", str(tpl), "--skip-validate", "--assets", "inline"],
+                 "--book", str(data_dir), "--out", str(out_dir),
+                 "--template", str(tpl), "--skip-validate", "--delivery", "single"],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0,
                              f"构建失败：{proc.stderr or proc.stdout}")
@@ -177,7 +177,7 @@ class InlineAssetTest(unittest.TestCase):
 
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
-                 "--data", str(data_json), "--out", str(out_dir),
+                 "--book", str(data_dir), "--out", str(out_dir),
                  "--template", str(tpl), "--skip-validate"],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
@@ -209,7 +209,7 @@ class InlineAssetTest(unittest.TestCase):
 
                 proc = subprocess.run(
                     [sys.executable, str(ROOT / "scripts" / "build.py"),
-                     "--data", str(data_json), "--out", str(out_dir),
+                     "--book", str(data_dir), "--out", str(out_dir),
                      "--template", str(tpl), "--skip-validate"],
                     capture_output=True, text=True, encoding="utf-8")
                 self.assertNotEqual(proc.returncode, 0,
@@ -266,8 +266,8 @@ class InlineAssetTest(unittest.TestCase):
 
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
-                 "--data", str(data_json), "--out", str(out_dir),
-                 "--template", str(tpl), "--skip-validate", "--assets", "link"],
+                 "--book", str(data_dir), "--out", str(out_dir),
+                 "--template", str(tpl), "--skip-validate", "--delivery", "assets"],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 

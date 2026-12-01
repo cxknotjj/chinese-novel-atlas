@@ -7,8 +7,8 @@
 坐标格式与 schema 一致：ch12:p8 = 第 12 章第 8 段（段 = 非空行）。
 
 用法：
-    python scripts/seek.py --dir output/凡人修仙传/ --keyword "小瓶" --context 2
-    python scripts/seek.py --dir output/凡人修仙传/ --keyword "筑基" --chapter-range 50-100 --json
+    python scripts/seek.py --book output/凡人修仙传 --keyword "小瓶" --context 2
+    python scripts/seek.py --book output/凡人修仙传 --keyword "筑基" --chapter-range 50-100 --json
 """
 
 import argparse
@@ -17,11 +17,13 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, chapters_dir  # noqa: E402
 
-def load_chapters(root):
-    ch_dir = Path(root) / "chapters"
-    if not ch_dir.exists():
-        raise SystemExit(f"找不到 {ch_dir}，请先跑 scripts/chunk.py")
+
+def load_chapters(book):
+    ch_dir = chapters_dir(book)
     out = []
     for f in ch_dir.glob("ch-*.txt"):
         m = re.search(r"ch-(\d+)", f.name)
@@ -36,8 +38,8 @@ def paragraphs(path):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", required=True)
+    ap = argparse.ArgumentParser(description="在分章原文里定位关键词并回坐标")
+    add_book(ap)
     ap.add_argument("--keyword", required=True)
     ap.add_argument("--context", type=int, default=2, help="命中段前后各取几段")
     ap.add_argument("--limit", type=int, default=20, help="最多返回多少处命中")
@@ -45,6 +47,7 @@ def main():
     ap.add_argument("--ignore-case", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+    book = book_of(args.book)
 
     lo, hi = 1, 10 ** 9
     if args.chapter_range:
@@ -55,7 +58,7 @@ def main():
 
     needle = args.keyword.lower() if args.ignore_case else args.keyword
     hits = []
-    for ch, path in load_chapters(args.dir):
+    for ch, path in load_chapters(book):
         if not (lo <= ch <= hi):
             continue
         paras = paragraphs(path)

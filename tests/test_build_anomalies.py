@@ -28,8 +28,8 @@ def _run(tmp: Path, *extra: str) -> subprocess.CompletedProcess:
     tpl = tmp / "viewer.html"
     tpl.write_text(TPL, encoding="utf-8")
     return subprocess.run(
-        [sys.executable, str(BUILD), "--data", str(data), "--out", str(tmp / "out"),
-         "--template", str(tpl), "--external", "--skip-validate", *extra],
+        [sys.executable, str(BUILD), "--book", str(tmp), "--out", str(tmp / "out"),
+         "--template", str(tpl), "--delivery", "link", "--skip-validate", *extra],
         capture_output=True, text=True, encoding="utf-8")
 
 
@@ -43,7 +43,7 @@ class BuildAnomaliesTest(unittest.TestCase):
                 "anomalies": [{"id": "an_x", "kind": "foreshadow_unresolved"}],
             }, ensure_ascii=False), encoding="utf-8")
 
-            proc = _run(tmp, "--anomalies", str(report))
+            proc = _run(tmp, "--with-anomalies")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
             js = (tmp / "out" / "data.js").read_text(encoding="utf-8")

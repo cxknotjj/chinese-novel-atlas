@@ -141,12 +141,13 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 ```bash
 # 样书/短篇每章不足 300 字时加 --min-chars 0（默认丢弃短章）
-python scripts/chunk.py "path/我的书.txt" --out output/我的书
-python scripts/merge.py output/我的书 --genre 仙侠 --platform 起点   # 合并前会复查批次，有 lint error 拒绝（--allow-lint-errors 强行继续）
-python scripts/mentions.py output/我的书 --apply
-python scripts/validate.py output/我的书/data.json
-python scripts/place_levels.py --data output/我的书/data.json --check   # 地点 level/branch 不由 merge 生成
-python scripts/build.py --data output/我的书/data.json --out output/我的书
+python scripts/chunk.py --book output/我的书 --src "path/我的书.txt"
+# 标注只在第一次传，会写进 output/我的书/meta.json，之后重跑不用再带
+python scripts/merge.py --book output/我的书 --genre 仙侠 --platform 起点
+python scripts/mentions.py --book output/我的书 apply
+python scripts/validate.py --book output/我的书
+python scripts/place_levels.py --book output/我的书 check   # 地点 level/branch 不由 merge 生成
+python scripts/build.py --book output/我的书
 ```
 
 每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。长书（100 章以上）建议把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；约束见 SKILL.md 第 2 步。
@@ -158,16 +159,16 @@ python scripts/build.py --data output/我的书/data.json --out output/我的书
 ### 2. 问答与对比
 
 ```bash
-python scripts/seek.py --dir output/我的书/ --keyword "韩立第几章筑基" --context 2
-python scripts/compare.py --a output/A/data.json --b output/B/data.json --out output/_compare
+python scripts/seek.py --book output/我的书 --keyword "韩立第几章筑基" --context 2
+python scripts/compare.py --book-a output/A --book-b output/B --out output/_compare
 ```
 
 ### 3. 疑点索引与复核
 
 ```bash
-python scripts/anomalies.py --data output/我的书/data.json
-python skills/novel-atlas/scripts/audit.py stats --data output/我的书/data.json
-python skills/novel-atlas/scripts/audit.py list  --data output/我的书/data.json --severity warning
+python scripts/anomalies.py --book output/我的书
+python skills/novel-atlas/scripts/audit.py stats --book output/我的书
+python skills/novel-atlas/scripts/audit.py list  --book output/我的书 --severity warning
 ```
 
 `--cutoff N` 可只保留证据不晚于第 N 章的疑点；复核结果写入 `anomalies-verdicts.json`，不修改原索引。
@@ -175,20 +176,20 @@ python skills/novel-atlas/scripts/audit.py list  --data output/我的书/data.js
 ### 4. 生成读者站
 
 ```bash
-python scripts/build_reader.py --data output/我的书/data.json --out output/我的书/reader --single
-python scripts/build_reader.py --data output/我的书/data.json --out output/我的书/reader --cutoff 120 --allow-partial
+python scripts/build_reader.py --book output/我的书
+python scripts/build_reader.py --book output/我的书 --cutoff 120 --allow-partial
 ```
 
 - 默认要求 `coverage.chapters_done == meta.chapters`；只分析了前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
 - `--cutoff N` 生成真正冻结到第 N 章的副本；不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- `--single` 单文件；不加则 external 静态站（`index.html` + `data.js`）。
+- 默认单文件（`--delivery single`）；要静态站用 `--delivery link`（`index.html` + `data.js` + `assets/`）。
 - 读者站同时产出 `anomalies.json` 与 `reader-manifest.json`。
 
 ### 5. 地图
 
 ```bash
-python skills/novel-atlas/scripts/atlas_map.py --project-root . levels --data output/我的书/data.json
-python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --data output/我的书/data.json
+python skills/novel-atlas/scripts/atlas_map.py --project-root . levels --book output/我的书
+python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book output/我的书
 ```
 
 地图是 `map` 流程的输出，不是产品入口：
@@ -257,7 +258,7 @@ output/我的书/
 ## 版本与重跑
 
 ```bash
-python scripts/snapshot.py --data output/我的书/data.json --label 500章
+python scripts/snapshot.py --book output/我的书 --label 500章
 python scripts/snapshot.py --diff output/我的书/versions/v1.json output/我的书/versions/v2.json
 ```
 

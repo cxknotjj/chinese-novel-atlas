@@ -7,22 +7,21 @@
     compare.html  并排条形图，双击可看
 
 用法：
-    python scripts/compare.py --a output/青云签到三十年/data.json \
-                              --b output/万古剑尊/data.json --out output/_compare/
+    python scripts/compare.py --book-a output/青云签到三十年 \
+                              --book-b output/万古剑尊 --out output/_compare/
 """
 
 import argparse
 import json
 import statistics
+import sys
 from collections import Counter
 from pathlib import Path
 
-import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
-from novel_atlas.foreshadow_rules import expected_status, threshold
-
-
-def load(p):
-    return json.loads(Path(p).read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import book_of, load_data  # noqa: E402
+from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 
 
 def foreshadow_status(f, live, thr):
@@ -143,13 +142,13 @@ def conclusion(a, b):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--a", required=True)
-    ap.add_argument("--b", required=True)
-    ap.add_argument("--out", default="output/_compare/")
+    ap = argparse.ArgumentParser(description="两本书横向比节奏、伏笔与设定规模")
+    ap.add_argument("--book-a", required=True, metavar="DIR", help="第一本书的书目录")
+    ap.add_argument("--book-b", required=True, metavar="DIR", help="第二本书的书目录")
+    ap.add_argument("--out", default="output/_compare/", help="输出目录（默认 output/_compare/）")
     args = ap.parse_args()
 
-    da, db = load(args.a), load(args.b)
+    da, db = load_data(book_of(args.book_a)), load_data(book_of(args.book_b))
     va = (da.get("meta") or {}).get("schema_version")
     vb = (db.get("meta") or {}).get("schema_version")
     if va != vb:

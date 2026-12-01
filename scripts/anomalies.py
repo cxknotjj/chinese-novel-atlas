@@ -2,8 +2,8 @@
 """anomalies.py — 生成读者向疑点索引。
 
 用法：
-    python scripts/anomalies.py --data output/凡人修仙传/data.json
-    python scripts/anomalies.py --data output/fictional/data.json --out output/fictional/anomalies.json
+    python scripts/anomalies.py --book output/凡人修仙传
+    python scripts/anomalies.py --book output/fictional --out output/fictional/review
 """
 
 import argparse
@@ -13,20 +13,22 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
 from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True)
-    ap.add_argument("--out", default="")
+    ap = argparse.ArgumentParser(description="生成疑点索引 anomalies.json")
+    add_book(ap)
+    ap.add_argument("--out", default="", help="输出目录（默认书目录）")
     ap.add_argument("--live", type=int, default=None)
     ap.add_argument("--cutoff", type=int, default=None,
                     help="只保留证据不晚于第 N 章的疑点，并按 N 作为 live 章")
     ap.add_argument("--list", action="store_true", help="打印疑点清单")
     args = ap.parse_args()
 
-    data = json.loads(Path(args.data).read_text(encoding="utf-8"))
+    book = book_of(args.book)
+    data = load_data(book)
     live = args.cutoff or args.live
     report = build_anomalies(data, live=live)
     if args.cutoff:
@@ -37,7 +39,9 @@ def main():
         report["total"] = len(report["anomalies"])
         report["counts"] = dict(Counter(a.get("kind") for a in report["anomalies"]))
         report["cutoff_ch"] = args.cutoff
-    out = Path(args.out) if args.out else Path(args.data).parent / "anomalies.json"
+    out_dir = Path(args.out) if args.out else book
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "anomalies.json"
     # 产物统一 LF，避免 Windows 重建后 git status 出现假变更
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(report, ensure_ascii=False, indent=2))

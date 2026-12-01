@@ -17,7 +17,7 @@ def chapter(title: str, paragraphs: int = 300) -> str:
 
 def run(src: Path, out: Path) -> str:
     proc = subprocess.run(
-        [sys.executable, str(CHUNK), str(src), "--out", str(out)],
+        [sys.executable, str(CHUNK), "--book", str(out), "--src", str(src)],
         capture_output=True, text=True, encoding="utf-8",
     )
     return proc.stdout + proc.stderr

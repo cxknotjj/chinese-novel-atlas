@@ -45,7 +45,7 @@ class PackSkillTest(unittest.TestCase):
             work.mkdir()
             shutil.copy2(FICTIONAL, work / "data.json")
             proc = subprocess.run(
-                [sys.executable, str(skill / "scripts" / "validate.py"), "data.json"],
+                [sys.executable, str(skill / "scripts" / "validate.py"), "--book", "."],
                 cwd=work, capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

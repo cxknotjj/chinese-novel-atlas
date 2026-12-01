@@ -69,7 +69,7 @@ def test_progress_written():
         (root / "out" / "batch-01.json").write_text(json.dumps({
             "entities": [], "chapters": [{"ch": 1, "summary": "x", "words": 500}]}
         ), encoding="utf-8")
-        subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), str(root)],
+        subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), "--book", str(root)],
                        capture_output=True, text=True, encoding="utf-8", check=True)
         rows = json.loads((root / "progress.json").read_text(encoding="utf-8"))
         assert any(r["batch"] == "batch-01" and r["status"] == "done" for r in rows)
@@ -121,7 +121,7 @@ def test_realms_check_without_data():
             {"id": "r2", "name": "二", "order": 2, "stages": []},
         ]}), encoding="utf-8")
         proc = subprocess.run([sys.executable, str(SCRIPTS / "realms.py"),
-                               str(root), "--check", str(spec)],
+                               "--book", str(root), "check", str(spec)],
                               capture_output=True, text=True, encoding="utf-8")
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert "只校验体系文件" in proc.stdout

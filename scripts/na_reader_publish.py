@@ -82,17 +82,18 @@ def build_reader(data: dict, out_dir: str | Path, *, name: str = "index.html",
     else:
         snap = None
 
-    tmp = out / "_reader_data.json"
+    # build.py 只认 --book（书目录里必须有 data.json），所以把注入后的数据
+    # 放进一个临时书目录再调它，构建完就删。
+    tmp_dir = out / "_reader_build"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    tmp = tmp_dir / "data.json"
     tmp.write_text(json.dumps(annotated, ensure_ascii=False), encoding="utf-8")
+    delivery = "link" if external else ("assets" if assets == "link" else "single")
     cmd = [
         sys.executable, str(ROOT / "scripts" / "build.py"),
-        "--data", str(tmp), "--out", str(out), "--name", name,
-        "--skip-validate",
+        "--book", str(tmp_dir), "--out", str(out), "--name", name,
+        "--skip-validate", "--delivery", delivery,
     ]
-    if external:
-        cmd.append("--external")
-    if assets == "link":
-        cmd += ["--assets", "link"]
     try:
         proc = subprocess.run(cmd, cwd=str(ROOT), text=True,
                               capture_output=True, encoding="utf-8", errors="replace")
@@ -101,6 +102,10 @@ def build_reader(data: dict, out_dir: str | Path, *, name: str = "index.html",
     finally:
         if tmp.exists():
             tmp.unlink()
+        try:
+            tmp_dir.rmdir()
+        except OSError:
+            pass
 
     manifest = {
         "product": "Novel Atlas Reader",
