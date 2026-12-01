@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把 data.json 导出成作者/读者能直接用的格式。
 
-    fs      伏笔清单 CSV（读者/书评考据的回收率索引）
+    fs      伏笔清单 CSV（作者改稿对照，最重要）
     md      Markdown 设定集
     csv     角色表 CSV
     single  单文件 HTML 设定集

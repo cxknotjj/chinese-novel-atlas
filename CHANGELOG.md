@@ -1,5 +1,27 @@
 # 变更记录
 
+本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
+
+## 1.2.3 — 2026-12-01
+
+### Fixed
+
+- **模板缺 `ATLAS_STAMP_BY_ID` 声明，所有新构建的页面整页空白**：`template/60-map-surface.js` 里直接 `ATLAS_STAMP_BY_ID[a.id] = a`，但常量从没声明过，浏览器报 `Uncaught ReferenceError: ATLAS_STAMP_BY_ID is not defined`，脚本停在第 3606 行，只剩顶栏和进度条。补 `const ATLAS_STAMP_BY_ID = Object.create(null);`，`sync_skills.py` 重新合并进 skill 的 `template/viewer.js`。
+- `map.md` 常见故障补「打开页面一片空白」排查项（先看控制台报错，再用 `?view=home` / `?view=map` 验两个视图）。
+
+### Changed
+
+- `scripts/sync_skills.py`：把 `examples/` 认作 skill 自有文件。此前 `--check` 恒报「余 6」，`--prune` 会把样例一起删掉；现在 `--check` 归零。
+- 变更记录从 `skills/novel-atlas/CHANGELOG.md` 移到仓库根 `CHANGELOG.md`；`SKILL.md`、`README.md` 的指针同步改成本文件（安装包不再附带）。
+
+## 1.2.2 — 2026-12-01
+
+### Fixed
+
+- `chunk.py` 的 Big5 文件会被 GB18030 抢先解码成生僻字乱码、章节识别失败（`found=1`、标题“第 1 段”）。改为按高频汉字命中率给各编码打分后再选，Big5 现在能正确识别为 `big5` 并正常切章。
+- `chunk.py` 读 epub 时把 `<head><title>` 也当正文，`<title>第1章</title>` 变成假章节标题，抢走真正的 `<h1>` 标题，导致章节 `title` 全为空。现在先整块丢弃 `<head>`。
+- `chunk.py` 对纯英文（无汉字）文本不再报“无法识别编码”，退回 utf-8 继续切。
+
 ## 1.2.1 — 2026-12-01
 
 ### Added

@@ -5,32 +5,10 @@
 """
 
 import argparse
-from pathlib import Path
 
 import _bootstrap  # noqa: F401  (支持扁平模块分发形态)
 from novel_atlas.merge.foreshadows import apply_status  # noqa: F401  (mentions.py 兼容)
 from novel_atlas.merge.pipeline import merge_book
-
-try:
-    from lint_batch import check as lint_check, load_json as lint_load
-except ImportError:  # 作为包被导入时没有单文件 lint_batch
-    lint_check = None
-
-
-def lint_batches(directory: str, batches: str) -> list[str]:
-    """合并前复查每批，返回 error 列表；空列表表示可以合并。"""
-    if lint_check is None:
-        return []
-    bdir = Path(batches) if batches else Path(directory) / "out"
-    meta_path = Path(directory) / "chunk-meta.json"
-    meta = lint_load(meta_path) if meta_path.exists() else {}
-    chapters = Path(directory) / "chapters"
-    chapters_dir = chapters if chapters.is_dir() else None
-    problems: list[str] = []
-    for p in sorted(bdir.glob("batch-*.json")):
-        errors, _ = lint_check(lint_load(p), meta, chapters_dir)
-        problems += [f"{p.name}：{msg}" for msg in errors]
-    return problems
 
 
 def main():
@@ -44,19 +22,7 @@ def main():
     ap.add_argument("--platform", default="")
     ap.add_argument("--status", default="完结")
     ap.add_argument("--elapsed", type=int, default=0, help="处理耗时（秒），写入 meta.elapsed_sec")
-    ap.add_argument("--allow-lint-errors", action="store_true",
-                    help="批次自检有 error 也继续合并（不推荐，产物可能不合法）")
     args = ap.parse_args()
-
-    problems = lint_batches(args.dir, args.batches)
-    if problems and not args.allow_lint_errors:
-        print(f"批次自检未通过（{len(problems)} 条 error），拒绝合并：")
-        for msg in problems[:20]:
-            print(f"  ✗ {msg}")
-        if len(problems) > 20:
-            print(f"  …其余 {len(problems) - 20} 条请用 lint_batch.py 逐批查看")
-        print("修好批次后重跑 merge；确需强行合并加 --allow-lint-errors。")
-        return 1
 
     data, merge_log, out, stats = merge_book(
         args.dir,

@@ -36,7 +36,7 @@ def main() -> int:
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
     ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
     ap.add_argument("--single", action="store_true", help="读者站为单文件 HTML")
-    ap.add_argument("--allow-partial", action="store_true", help="读者站允许只分析部分章节（未覆盖全书）")
+    ap.add_argument("--allow-partial", action="store_true", help="读者站允许未 100% 覆盖")
     args = ap.parse_args()
 
     if args.cutoff < 1:
@@ -71,15 +71,9 @@ def main() -> int:
     if args.reader:
         from novel_atlas.reader.publish import build_reader
 
-        try:
-            result = build_reader(projected, str(out_dir), cutoff=args.cutoff,
-                                  external=not args.single,
-                                  require_complete=not args.allow_partial)
-        except SystemExit:
-            print(f"读者站未生成：投影数据已写到 {dst}，页面没有出。", file=sys.stderr)
-            print("  cutoff 后不是全书覆盖，出页面要加 --allow-partial；或补齐批次后重跑。",
-                  file=sys.stderr)
-            return 1
+        result = build_reader(projected, str(out_dir), cutoff=args.cutoff,
+                              external=not args.single,
+                              require_complete=not args.allow_partial)
         print(f"读者站 {result['entry']}")
     return 0
 

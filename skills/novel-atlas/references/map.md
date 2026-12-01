@@ -204,8 +204,9 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --d
 
 ## 常见故障
 
-最常见的三个：
+最常见的四个：
 
+- **打开页面一片空白，只剩顶栏**：先开浏览器控制台，看有没有 `ReferenceError` / `TypeError`——脚本在启动时抛错会让所有视图都不渲染，构建却照样退出码 0。用 `index.html?view=home` 和 `?view=map` 各开一次，两个视图都出内容才算页面正常；改过 `template/*.js` 就重新构建，别拿旧页面验收。
 - **层切换后建筑全跑到画布中心**：`attach` 的节点被当前层过滤了，或 `attach` 根本不是节点。给 stamp 加正确的 `layer`，并确认 attach 的 place 有 `map_layout.nodes`。
 - **1920 题签末字被印章压住**：不要给 `seal` 写固定 `x/y`，省略后让它自动落在题签下方；同时注意题签字号公式是 `min(size/100 × 画布宽, 画布高 × 0.053)`——`size` 写画布宽百分比（示例 3.1），`0.053` 只是高度方向的封顶系数，不是 `size` 的取值。
 - **海面出现贴图接缝**：先关 `seaTexture`，用代码海面；只有确实需要纹理时才开，且确保 `water_sea_01` 走 cover 绘制而不是普通 draw。

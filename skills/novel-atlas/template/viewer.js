@@ -3603,6 +3603,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     .map(a => ({ id: a.id, type: a.type,
                  pivot: a.pivot || ASSET_MANIFEST.pivot_default || [0.5, 0.875],
                  src: a.src }));
+  const ATLAS_STAMP_BY_ID = Object.create(null);
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {

@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--snapshot", action="store_true", help="同时写 versions/vN.json")
     ap.add_argument("--label", default="")
     ap.add_argument("--allow-partial", action="store_true",
-                    help="允许只分析部分章节的档案（样书/试读）；默认发布要求全书覆盖")
+                    help="允许未 100% 覆盖的档案（样书/试读）；默认发布要求全书覆盖")
     ap.add_argument("--assets", choices=["inline", "link"], default="inline",
                     help="素材内嵌（单文件）或外链到 <out>/assets/（站点部署用）")
     args = ap.parse_args()

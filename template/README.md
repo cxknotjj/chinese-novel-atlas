@@ -36,3 +36,5 @@ python -m unittest discover -s tests
 ```
 
 `node --check template/viewer.js` 只检查空入口；真正产物要用浏览器验收，或从构建出的页面抽出 script 再 `node --check`。
+
+**最小验收**：构建后打开 `index.html?view=home` 与 `?view=map`，控制台必须没有 `ReferenceError` / `TypeError`。模块合并漏声明过一次 `ATLAS_STAMP_BY_ID`，页面只剩顶栏，构建却完全成功。

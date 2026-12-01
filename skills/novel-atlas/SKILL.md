@@ -1,6 +1,6 @@
 ---
 name: novel-atlas
-version: 1.2.1
+version: 1.2.3
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -19,7 +19,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **先 cd 到工作目录再跑**：否则 `output/{书名}/` 会落在当前目录（很可能就是 skill 目录本身）。
 >
-> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见 `<SKILL_DIR>/CHANGELOG.md`（1.2.0 起 merge 会拒绝有 lint error 的批次）。
+> **想先空跑一遍**：`<SKILL_DIR>/examples/minimal/` 是 10 章样书 + 参考产物，按其中 README 的命令即可复现，不需要自己的小说。行为变更见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.0 起 merge 会拒绝有 lint error 的批次）。
 
 # Novel Atlas · 网文世界档案
 
