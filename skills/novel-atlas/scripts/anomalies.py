@@ -21,7 +21,8 @@ def main():
     ap = argparse.ArgumentParser(description="生成疑点索引 anomalies.json")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认书目录）")
-    ap.add_argument("--live", type=int, default=None)
+    ap.add_argument("--live", type=int, default=None,
+                    help="把第 N 章当作当前章，用于算伏笔沉默时长；不给就用档案里最大的章")
     ap.add_argument("--cutoff", type=int, default=None,
                     help="只保留证据不晚于第 N 章的疑点，并按 N 作为 live 章")
     ap.add_argument("--list", action="store_true", help="打印疑点清单")

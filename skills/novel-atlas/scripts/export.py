@@ -42,7 +42,9 @@ def main():
     ap = argparse.ArgumentParser(description="把 data.json 导出成 CSV / Markdown / 静态站")
     add_book(ap)
     ap.add_argument("--format", required=True,
-                    choices=["fs", "md", "csv", "single", "site", "reader", "all"])
+                    choices=["fs", "md", "csv", "single", "site", "reader", "all"],
+                    help="导出格式：fs 原始分文件 / md / csv / single 单页 / site 站点 / "
+                         "reader 读者站 / all 全导")
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/export）")
     args = ap.parse_args()
 

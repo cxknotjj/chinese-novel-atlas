@@ -168,7 +168,8 @@ def main():
     ap.add_argument("--out", default="", help="输出目录（默认书目录本身）")
     ap.add_argument("--name", default="index.html",
                     help="输出文件名，默认 index.html（单页档案固定这一个名字）")
-    ap.add_argument("--template", default=str(ROOT / "template" / "viewer.html"))
+    ap.add_argument("--template", default=str(ROOT / "template" / "viewer.html"),
+                    help="单页档案的 HTML 模板（默认 template/viewer.html）")
     ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                     help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     ap.add_argument("--with-anomalies", action="store_true",

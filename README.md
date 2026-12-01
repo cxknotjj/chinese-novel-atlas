@@ -86,7 +86,7 @@
 | `compare` | “对比两本书的伏笔回收率” | 节奏、伏笔、战力、势力、疑点密度 | `metrics.md`、`diff.json`、`compare.html` |
 | `export` | “导出《我的书》读者站” | 读者站 / 单文件 / 设定集 / 角色表 | `reader/`、`index.html`、MD/CSV |
 | `map` | “给《我的书》做地图” | M0–M4 分级、JSON 编排、地图审计、渲染 | `map_layout`、PNG/SVG、地图页 |
-| `audit` | “复核《我的书》的疑点” | 疑点列表、证据回看、标记已核实/误报；可选 `--web` 联网核对（只碰别名/归属/术语等非剧情字段） | `anomalies-verdicts.json`、`review/web-leads.md` |
+| `audit` | “复核《我的书》的疑点” | 疑点列表、证据回看、标记已核实/误报；可选 `web-plan` / `web-report` 联网核对（只碰别名/归属/术语等非剧情字段） | `anomalies-verdicts.json`、`review/web-leads.md` |
 
 把 `skills/novel-atlas/` 挂到 Agent 的 skill root（或让 Agent 直接读它的 `SKILL.md`）即可；不需要启动服务，也不调用外部模型 API。
 
@@ -167,8 +167,8 @@ python scripts/compare.py --book-a output/A --book-b output/B --out output/_comp
 
 ```bash
 python scripts/anomalies.py --book output/我的书
-python skills/novel-atlas/scripts/audit.py stats --book output/我的书
-python skills/novel-atlas/scripts/audit.py list  --book output/我的书 --severity warning
+python skills/novel-atlas/scripts/audit.py --book output/我的书 stats
+python skills/novel-atlas/scripts/audit.py --book output/我的书 list --severity warning
 ```
 
 `--cutoff N` 可只保留证据不晚于第 N 章的疑点；复核结果写入 `anomalies-verdicts.json`，不修改原索引。

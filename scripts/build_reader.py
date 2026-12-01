@@ -27,13 +27,13 @@ def main():
     ap = argparse.ArgumentParser(description="生成读者向世界档案页面 / 静态站")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/reader）")
-    ap.add_argument("--name", default="index.html")
+    ap.add_argument("--name", default="index.html", help="产物文件名（默认 index.html）")
     ap.add_argument("--cutoff", type=int, default=None,
                     help="冻结到第 N 章；默认输出已分析到的最大章节")
     ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                     help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     ap.add_argument("--snapshot", action="store_true", help="同时写 versions/vN.json")
-    ap.add_argument("--label", default="")
+    ap.add_argument("--label", default="", help="快照标签，配合 --snapshot 用")
     ap.add_argument("--allow-partial", action="store_true",
                     help="允许未 100%% 覆盖的档案（样书/试读）；默认发布要求全书覆盖")
     args = ap.parse_args()

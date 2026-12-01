@@ -247,18 +247,26 @@ def check(root, spec_path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="扫描境界体系：产出候选 / 校验体系文件")
+    ap = argparse.ArgumentParser(
+        description="扫描境界体系：产出候选 / 校验体系文件",
+        epilog="不带子命令时等同 scan（只打印，不写文件）。")
     add_book(ap)
-    ap.add_argument("mode", nargs="?", choices=["scan", "write", "check"], default="scan",
-                    help="scan 只扫描（默认）；write 生成候选；check 校验体系文件")
-    ap.add_argument("spec", nargs="?", default="",
-                    help="check 模式的体系文件路径（相对书目录或绝对路径）")
+    sub = ap.add_subparsers(dest="mode", metavar="{scan,write,check}")
+
+    sub.add_parser("scan", help="只扫描并打印境界词与图层上限（默认，不写文件）")
+    sub.add_parser("write", help="扫描并写出 realms.candidate.json")
+    p_check = sub.add_parser("check", help="校验手写的 realms.json 结构与顺序")
+    p_check.add_argument("spec", nargs="?", default="",
+                         help="体系文件路径（相对书目录或绝对路径）")
+
     args = ap.parse_args()
+    if not args.mode:
+        args.mode = "scan"
 
     book = book_of(args.book)
     if args.mode == "check":
         if not args.spec:
-            ap.error("check 需要体系文件：realms.py --book <书目录> check realms.json")
+            raise SystemExit("check 需要体系文件：realms.py --book <书目录> check realms.json")
         spec = Path(args.spec)
         # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下
         if not spec.is_absolute() and not spec.is_file() and (book / spec).is_file():

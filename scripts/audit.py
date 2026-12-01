@@ -4,16 +4,19 @@
 不重新分析小说；只读 anomalies.json，复核结果写到 anomalies-verdicts.json。
 
 用法：
-    python <SKILL_DIR>/scripts/audit.py stats --data output/凡人修仙传/data.json
-    python <SKILL_DIR>/scripts/audit.py list --data output/凡人修仙传/data.json --severity warning
-    python <SKILL_DIR>/scripts/audit.py show --data output/凡人修仙传/data.json --id an_fs_xxx
-    python <SKILL_DIR>/scripts/audit.py mark --data output/凡人修仙传/data.json --id an_fs_xxx --status verified --note "第73章已回收"
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 stats
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 list --severity warning
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 show --id an_fs_xxx
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 mark --id an_fs_xxx --status verified --note "第73章已回收"
 
 联网核对模式（可选，默认关闭）：
-    python <SKILL_DIR>/scripts/audit.py --web --data output/凡人修仙传/data.json
-        没有 review/web-leads.json 时：生成 review/web-questions.json/.md
-        已有 review/web-leads.json 时：校验并汇总成 review/web-leads.md
-    python <SKILL_DIR>/scripts/audit.py --web --data ... --leads review/web-leads.json
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 web-plan
+        生成 review/web-questions.json/.md（已有线索文件时也可先看清单）
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 web-report
+        校验 review/web-leads.json 并汇总成 review/web-leads.md
+    python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 web-report --leads review/web-leads.json
+
+--book 写在子命令前面；每个子命令只接受自己那几个参数（看 <子命令> --help）。
 
 外部线索只是参考，不是原文证据，脚本绝不修改 data.json。
 
@@ -223,7 +226,7 @@ def cmd_web_plan(data: dict, anomalies: list[dict], review_dir: Path, limit: int
 - 生成时间：{plan['generated_at']}
 - 问题数：{len(questions)}（上限 {limit}）
 - 下一步：逐条搜索后写入 `{review_dir.as_posix()}/web-leads.json`（schema 见 `web-questions.json` 的 `leads_schema`），
-  再运行 `audit.py --web --data ... --leads ...` 汇总。
+  再运行 `audit.py --book <书目录> web-report --leads ...` 汇总。
 
 | # | 目标 | 字段 | 问题 | 建议检索词 | 剧透风险 |
 |---|---|---|---|---|---|
@@ -295,7 +298,7 @@ def validate_web_leads(data: dict, payload: dict) -> tuple[list[dict], list[dict
 
 def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> int:
     if not leads_path.exists():
-        raise SystemExit(f"找不到外部线索文件：{leads_path}\n先跑 --web 生成问题清单，再由 agent 联网补全。")
+        raise SystemExit(f"找不到外部线索文件：{leads_path}\n先跑 web-plan 生成问题清单，再由 agent 联网补全。")
     try:
         payload = json.loads(leads_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
@@ -414,22 +417,44 @@ def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="疑点复核：标记已核实 / 误报，可选联网核对")
+    ap = argparse.ArgumentParser(
+        description="疑点复核：标记已核实 / 误报，可选联网核对",
+        epilog="不带子命令时等同 stats（只读）。每个子命令只接受自己那几个参数，"
+               "看 audit.py <子命令> --help。")
     add_book(ap)
-    ap.add_argument("command", nargs="?",
-                    choices=["stats", "list", "show", "mark", "web-plan", "web-report"],
-                    default=None)
-    ap.add_argument("--web", action="store_true",
-                    help="联网核对模式：没有 review/web-leads.json 时生成问题清单，有则汇总")
-    ap.add_argument("--leads", default="", help="外部线索 JSON（默认 <book>/review/web-leads.json）")
-    ap.add_argument("--id", default="")
-    ap.add_argument("--status", choices=["verified", "rejected", "pending"], default="verified")
-    ap.add_argument("--note", default="")
-    ap.add_argument("--kind", default="")
-    ap.add_argument("--severity", choices=["high", "warning", "info"], default="")
-    ap.add_argument("--confidence", choices=["high", "medium", "low"], default="")
-    ap.add_argument("--limit", type=int, default=0)
+    sub = ap.add_subparsers(dest="command", metavar="{stats,list,show,mark,web-plan,web-report}")
+
+    sub.add_parser("stats", help="按严重度 / 置信度 / 规则汇总（默认，只读）")
+
+    p_list = sub.add_parser("list", help="逐条列出疑点，可筛选")
+    p_list.add_argument("--kind", default="", help="只看某条规则，如 timeline / name_conflict")
+    p_list.add_argument("--severity", choices=["high", "warning", "info"], default="",
+                        help="只看该严重度")
+    p_list.add_argument("--confidence", choices=["high", "medium", "low"], default="",
+                        help="只看该置信度")
+    p_list.add_argument("--limit", type=int, default=0, help="最多列 N 条（默认全部）")
+
+    p_show = sub.add_parser("show", help="打印单条疑点的完整 JSON 与复核记录")
+    p_show.add_argument("--id", required=True, help="疑点 id，如 an_0007")
+
+    p_mark = sub.add_parser("mark", help="标记疑点（写入 <book>/review/，不改 data.json）")
+    p_mark.add_argument("--id", required=True, help="疑点 id")
+    p_mark.add_argument("--status", choices=["verified", "rejected", "pending"], default="verified",
+                        help="核实结果（默认 verified）")
+    p_mark.add_argument("--note", default="", help="复核备注")
+
+    p_plan = sub.add_parser("web-plan", help="生成待联网核对的问题清单")
+    p_plan.add_argument("--leads", default="",
+                        help="已有线索 JSON（默认 <book>/review/web-leads.json）")
+    p_plan.add_argument("--limit", type=int, default=24, help="清单一共提多少个问题（默认 24）")
+
+    p_report = sub.add_parser("web-report", help="把外部线索汇总成 review/web-leads.md")
+    p_report.add_argument("--leads", default="",
+                          help="外部线索 JSON（默认 <book>/review/web-leads.json）")
+
     args = ap.parse_args()
+    if not args.command:
+        args.command = "stats"
 
     book = book_of(args.book)
     data_path = data_file(book)
@@ -437,7 +462,7 @@ def main() -> int:
     review_dir = anomalies_path.parent / "review"
 
     # ---- 联网核对模式：只读写 review/，不碰 data.json ----
-    if args.web or args.command in ("web-plan", "web-report"):
+    if args.command in ("web-plan", "web-report"):
         data = json.loads(data_path.read_text(encoding="utf-8"))
         anomalies = []
         if anomalies_path.exists():
@@ -445,33 +470,19 @@ def main() -> int:
         leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
         if args.command == "web-report":
             return cmd_web_report(data, leads_path, review_dir)
-        if args.command == "web-plan":
-            return cmd_web_plan(data, anomalies, review_dir, args.limit or 24)
-        # --web：先看有没有线索文件，没有就出问题清单
-        if leads_path.exists():
-            return cmd_web_report(data, leads_path, review_dir)
-        return cmd_web_plan(data, anomalies, review_dir, args.limit or 24)
-
-    if not args.command:
-        ap.error("需要 command（stats/list/show/mark）或 --web")
+        return cmd_web_plan(data, anomalies, review_dir, args.limit)
 
     report, apath = load_report(data_path, anomalies_path)
     verdict_path = apath.parent / VERDICT_FILE
     verdicts = load_verdicts(verdict_path)
 
-    if args.command == "stats":
-        return cmd_stats(report, verdicts)
     if args.command == "list":
         return cmd_list(report, verdicts, args)
     if args.command == "show":
-        if not args.id:
-            raise SystemExit("show 需要 --id")
         return cmd_show(report, verdicts, args)
     if args.command == "mark":
-        if not args.id:
-            raise SystemExit("mark 需要 --id")
         return cmd_mark(report, verdicts, args, verdict_path)
-    return 1
+    return cmd_stats(report, verdicts)
 
 
 if __name__ == "__main__":

@@ -364,12 +364,14 @@ def main():
     ap = argparse.ArgumentParser(description="把整本小说切成章节文件（写入书目录）")
     add_book(ap, "书目录（不存在会自动创建）")
     ap.add_argument("--src", required=True, help="原文文件（.txt / .md / .epub）")
-    ap.add_argument("--limit", type=int, default=0, help="只保留前 N 章（等价于 --range ch1-chN）")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="只保留前 N 章（--range ch1-chN 的简写，两者不能同时用）")
     ap.add_argument("--range", dest="chapter_range", default="",
                     help="只保留指定章段，如 ch1-ch50 / ch50- / -ch50")
-    ap.add_argument("--min-chars", type=int, default=300)
+    ap.add_argument("--min-chars", type=int, default=300,
+                    help="少于这么多字的章直接丢弃（默认 300；短篇/样章用 0）")
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
-    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--quiet", action="store_true", help="不打印逐章明细，只留最终统计")
     args = ap.parse_args()
 
     text, enc = read_text(args.src)

@@ -123,13 +123,24 @@ def derive(place: dict, by_id: dict[str, dict]) -> tuple[dict, str]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="检查/推导地点 L1–L4 与 branch")
+    ap = argparse.ArgumentParser(
+        description="检查/推导地点 L1–L4 与 branch",
+        epilog="不带子命令时等同 check（只读，不改 data.json）。")
     add_book(ap)
-    ap.add_argument("mode", nargs="?", choices=["check", "write"], default="check",
-                    help="check 只体检（默认，有地点定不了级退出码 1）；write 写回可推导的部分")
-    ap.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
-    ap.add_argument("--quiet", action="store_true")
+    sub = ap.add_subparsers(dest="mode", metavar="{check,write}")
+
+    p_check = sub.add_parser("check", help="只体检，有地点定不了级退出码 1（默认）")
+    p_check.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
+    p_check.add_argument("--quiet", action="store_true", help="不打印逐条清单，只看退出码")
+
+    p_write = sub.add_parser("write", help="把可推导的 level/branch 写回 data.json")
+    p_write.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
+
     args = ap.parse_args()
+    if not args.mode:
+        args.mode = "check"
+    args.report = getattr(args, "report", "")
+    args.quiet = getattr(args, "quiet", False)
     args.write = args.mode == "write"
     args.check = not args.write
 

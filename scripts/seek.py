@@ -40,12 +40,12 @@ def paragraphs(path):
 def main():
     ap = argparse.ArgumentParser(description="在分章原文里定位关键词并回坐标")
     add_book(ap)
-    ap.add_argument("--keyword", required=True)
+    ap.add_argument("--keyword", required=True, help="要找的词或句子")
     ap.add_argument("--context", type=int, default=2, help="命中段前后各取几段")
     ap.add_argument("--limit", type=int, default=20, help="最多返回多少处命中")
     ap.add_argument("--chapter-range", default="", help="如 50-100")
-    ap.add_argument("--ignore-case", action="store_true")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--ignore-case", action="store_true", help="英文忽略大小写")
+    ap.add_argument("--json", action="store_true", help="以 JSON 输出，便于程序读取")
     args = ap.parse_args()
     book = book_of(args.book)
 

@@ -2,6 +2,39 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.6.0 — 2026-12-01
+
+**参数结构重排：4 个脚本的「子命令」从假变真。** 参数的**数量**几乎没动（83 → 82），动的是**结构**——每个开关只出现在它真正生效的那个子命令下面。
+
+起因是「参数这么多影响使用吗」的追问。实测 20 个 CLI、82 个参数，但最短路径 11 步里只有 14 个参数位，其中 11 个是重复的 `--book`：干活本身不受影响，受影响的是读 `--help` —— 1.5.0 把 `--mode write` 改成了 `write`，语法变短，但 help 仍是一张平面，看不出 `--note` 只配 `mark`。
+
+### Changed
+
+- **`audit.py` 换成真 subparsers**，9 个开关按归属拆开：`--kind` / `--severity` / `--confidence` / `--limit` 只属 `list`，`--id` 属 `show`，`--id` / `--status` / `--note` 属 `mark`，`--leads` / `--limit` 属 `web-plan` / `web-report`。主 help 从 14 行降到 7 行，每个子命令 ≤ 4 行。
+- **`place_levels.py` / `mentions.py` / `realms.py` 同样处理**：`--report` / `--quiet` 只属 `check`，`--min-silent` 只属 `report`，`spec` 从「与子命令同级的位置参数」变成 `check` 的位置参数。
+- **默认档仍是只读**：不带子命令时 `audit` = `stats`、`place_levels` = `check`、`realms` = `scan`、`mentions` = `scan`，误跑不改 `data.json`。
+- **`--book` 一律写在子命令前面**（`audit.py --book <书目录> stats`），与其余 16 个脚本一致。
+
+### Removed
+
+- **`audit.py --web`**：1.4.0 声明删除、实际漏到 1.5.0 的旧开关，由 `web-plan` / `web-report` 取代。`references/audit.md` 第 88、110 行和 `README.md` 把它当正式用法的示例一并改掉。
+
+### Fixed
+
+- **`realms.py --book X spec.json check` 原来能解析通过**并把 `spec` 静默忽略；现在顺序颠倒直接退出码 2。
+- **20 个参数补上 help 文字**（`--min-chars`、`--quiet`、`--keyword`、`--ignore-case`、`--json`、`--template`、`--label`、`--format` 等），此前 `--help` 里只剩光秃秃一个参数名。
+- **`audit.py` 的模块 docstring 还留着 1.3.x 的 `--data` 写法**，连同两处运行期提示文案一起改掉。
+
+### Tests
+
+- 新增 `tests/test_cli_contract.py` 7 例：开关串用退出码 2（`list --id`、`stats --limit`、`scan --min-silent`、`write --quiet`）、`--web` 已消失、`realms` 顺序颠倒是错误、四个脚本的默认档是只读、**全部 `add_argument` / `add_parser` 都有 help**（防回退）。
+
+### Docs
+
+- `SKILL.md` 的「模式是子命令」补 `audit` 的 6 个子命令与「每个子命令只接受自己那几个参数」；`audit.md` 全部命令改为 `--book` 前置；`analyze.md` 把 `--limit` 说明从「等价于」改成「简写」。
+
+
+
 ## 1.5.0 — 2026-12-01
 
 **破坏性变更：书身份移入 `meta.json`，模式开关改成子命令。** 照抄 1.4.0 的 `--check` / `--write` / `--apply` / `--report` / `--check-places` 会报 `unrecognized arguments`。

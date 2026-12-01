@@ -217,7 +217,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
 
 所有脚本用同一个 `--book <书目录>` 指书；`--out` 一律是**目录**，默认由书目录推导。
 
-- `chunk.py --book <书目录> --src <原文>`：`--limit N`、`--range ch1-ch50`（与 `--limit` 互斥）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
+- `chunk.py --book <书目录> --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --book <书目录> --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修。
 - `merge.py --book <书目录>`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
 - `realms.py --book <书目录> [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 生成候选；`check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。

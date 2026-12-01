@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.5.0
+version: 1.6.0
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -73,7 +73,7 @@ output/{书名}/             ← --book 就是这一层
 
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
-**模式是子命令，不是开关。** `place_levels.py … check|write`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`；不带子命令时都是只读的那个。
+**模式是子命令，不是开关。** `place_levels.py … check|write`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
 
 ## 最短路径
 

@@ -137,15 +137,23 @@ def check_place_first(data, corpus, spans):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="伏笔提及追踪（沉默时长 / 状态重算）")
+    ap = argparse.ArgumentParser(
+        description="伏笔提及追踪（沉默时长 / 状态重算）",
+        epilog="不带子命令时等同 scan（只生成 mentions.json，不改 data.json）。")
     add_book(ap, "书目录（含 data.json 与 chapters/）")
-    ap.add_argument("mode", nargs="?", default="scan",
-                    choices=["scan", "report", "apply", "places"],
-                    help="scan 生成 mentions.json（默认）；report 加打印统计；"
-                         "apply 写回 data.json；places 反查地点首现章")
-    ap.add_argument("--min-silent", type=int, default=50,
-                    help="report 里只列沉默超过这么多章的（默认 50）")
+    sub = ap.add_subparsers(dest="mode", metavar="{scan,report,apply,places}")
+
+    sub.add_parser("scan", help="生成 mentions.json（默认，不改 data.json）")
+    p_report = sub.add_parser("report", help="扫描后打印沉默时长统计")
+    p_report.add_argument("--min-silent", type=int, default=50,
+                          help="只列沉默超过这么多章的（默认 50）")
+    sub.add_parser("apply", help="把重算后的提及状态写回 data.json")
+    sub.add_parser("places", help="反查地点首现章，产出 place-first-check.json")
+
     args = ap.parse_args()
+    if not args.mode:
+        args.mode = "scan"
+    args.min_silent = getattr(args, "min_silent", 50)
     args.report = args.mode == "report"
     args.apply = args.mode == "apply"
     args.check_places = args.mode == "places"
