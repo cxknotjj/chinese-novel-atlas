@@ -2,6 +2,26 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.2.5 — 2026-12-01
+
+### Fixed（1.2.0–1.2.2 记录的四项修复其实没进根脚本，本轮补回）
+
+- **merge 的 lint 门禁**：`na_merge_pipeline.merge_book` 合并前逐批跑 `lint_batch.check`，有 error 打印批次和首 5 条错误后 `exit 1`；`scripts/merge.py` 补 `--allow-lint-errors`（逃生阀）。实测：把实体 `type` 改成 `bogus`（lint 1 error），merge 拒绝；加开关才写出 data.json。
+- **`atlas_map.py audit` 的空节点提示**：`places` 非空但 `map_layout.nodes` 为空时给 warning「页面只会画底纸」（此前静默通过，`map.md` 与 1.2.1 记录对不上）。
+- **`chunk.py` 的 Big5 识别**：改为按高频汉字命中率给「同一串字节的不同解码」打分，Big5 不再被 GB18030 抢先解成生僻字。实测 `big5.txt` → `编码 big5`、`chapter_zh 命中 3`、正文「林雲站在山門前」正常。
+- **`chunk.py` 的 epub 标题**：读 xhtml 前整块丢弃 `<head>`，`<title>第1章…</title>` 不再抢 `<h1>` 的标题。实测 `book.epub` → `['试炼之1','试炼之2','试炼之3']`。
+
+### Fixed（本轮新发现）
+
+- `chunk.py` 编码探测加 UTF-8 快路径（合法 UTF-8 且无 NUL、可打印率 ≥95% 直接采用），修掉纯英文/ASCII 被 `utf-16` 解成“像汉字的字节”、再兜底切分的问题。六种输入复测：big5 / gb18030 / utf-16 / utf-8-sig / md / en 全部识别正确。
+- `validate.py` 的「岛链偏少，海面会显得空」原来无条件触发，纯陆地地图也会被提醒（`project.py --cutoff` 因此带 1 条警告）；限定为存在 `sea` / `void` 区域时才判。
+- `build_reader.py`、`project.py` 的 `-h` 在**安装包副本**里直接崩：help 文案是「未 100% 覆盖」，`%` 被 argparse 当格式符，报 `ValueError: unsupported format character`。仓库根脚本已是 `100%%`，本轮以根脚本重装后对齐；全部 CLI `-h` 现在 0 失败。
+
+### Changed
+
+- 版本 1.2.5；`skills/novel-atlas/scripts/*` 与根 `scripts/*` 保持一致（`sync_skills.py --check` 归零）。
+- 说明：1.2.0 / 1.2.1 / 1.2.2 的上述四项修复此前只落在安装目录副本里，被 `sync_skills.py` 覆盖回根目录旧版；本轮直接改根脚本并同步，记录不再与代码脱节。
+
 ## 1.2.4 — 2026-12-01
 
 ### Fixed

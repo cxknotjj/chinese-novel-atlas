@@ -22,6 +22,8 @@ def main():
     ap.add_argument("--platform", default="")
     ap.add_argument("--status", default="完结")
     ap.add_argument("--elapsed", type=int, default=0, help="处理耗时（秒），写入 meta.elapsed_sec")
+    ap.add_argument("--allow-lint-errors", action="store_true",
+                    help="批次自检有 error 也强行合并（不推荐）")
     args = ap.parse_args()
 
     data, merge_log, out, stats = merge_book(
@@ -34,6 +36,7 @@ def main():
         platform=args.platform,
         status=args.status,
         elapsed=args.elapsed,
+        allow_lint_errors=args.allow_lint_errors,
     )
 
     print(f"\n实体    {stats['entities_in']} → {stats['entities_out']}（去重）")

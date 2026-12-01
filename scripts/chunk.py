@@ -27,6 +27,13 @@ from html import unescape
 from pathlib import Path
 
 ENCODINGS = ["utf-8-sig", "utf-8", "gb18030", "gbk", "big5", "utf-16"]
+# 高频汉字：用来给「同一串字节按不同编码解出来」的候选打分。
+# Big5 文本按 GB18030 解也能过，但会解成生僻字，高频字命中率明显低于正确编码。
+COMMON_CHARS = set(
+    "的一是不了人我在有他这为之大来以个中上们到说国和地也子时道出而要于就下得可你年生"
+    "自会那后能对着事其里所去行过家十用发天如然作方成者多日都三小军二无同么经法当起与"
+    "好看学进种将还分此心前面又定见只主没公从而第章回卷他说走想知见叫坐起身手头眼睛"
+)
 NUM = r"[零〇一二两三四五六七八九十百千万\d]+"
 
 # markdown 标题的 # 会挡住「第X章」的锚点匹配，切行时先剥掉前缀。
@@ -167,6 +174,9 @@ def read_epub(path):
     parts = []
     for name in order:
         raw = zf.read(name).decode("utf-8", "replace")
+        # <head><title>第1章 …</title></head> 会被当成正文的一行，抢走 <h1> 的真标题，
+        # 导致 chunk-meta 的 title 全为空；整块丢掉 head 再抽正文。
+        raw = re.sub(r"<head\b[^>]*>.*?</head>", " ", raw, flags=re.I | re.S)
         body = DROP_BLOCK.sub(" ", raw)
         body = BLOCK_TAG.sub("\n", body)      # 块级标签换成换行，保住段落边界
         body = ANY_TAG.sub("", body)          # 其余标签直接删
@@ -183,24 +193,35 @@ def read_text(path):
     if Path(path).suffix.lower() == ".epub":
         return read_epub(path)
     raw = Path(path).read_bytes()
+    # 先走 UTF-8 快路径：合法 UTF-8（含纯英文/纯 ASCII）直接采用，
+    # 避免纯英文被 utf-16 解成一串“看起来像汉字”的字节。
+    for enc in ("utf-8-sig", "utf-8"):
+        try:
+            text = raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+        sample = text[:8000]
+        if not sample or "\x00" in sample:
+            continue
+        printable = sum(1 for c in sample if c.isprintable() or c in "\n\r\t") / len(sample)
+        if printable >= 0.95:
+            return text, enc
     best = None
     for enc in ENCODINGS:
         try:
             text = raw.decode(enc)
         except (UnicodeDecodeError, LookupError):
             continue
-        # 用汉字占比二次确认，避免 GB18030 把 UTF-8 也解出来
         sample = text[:8000]
         if not sample:
             continue
-        han = sum(1 for c in sample if "\u4e00" <= c <= "\u9fff")
-        ratio = han / max(len(sample), 1)
-        if ratio > 0.15:
-            return text, enc
-        if best is None:
-            best = (text, enc)
+        # 用高频汉字命中率给候选打分：GB18030 能把 Big5 字节解成生僻字，
+        # 但「的一是不了」这类常用字的命中率会明显低于正确编码。
+        score = sum(1 for c in sample if c in COMMON_CHARS) / len(sample)
+        if best is None or score > best[0]:
+            best = (score, text, enc)
     if best:
-        return best
+        return best[1], best[2]
     raise SystemExit("无法识别文件编码")
 
 

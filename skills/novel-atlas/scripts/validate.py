@@ -671,7 +671,10 @@ def validate(data, report, chunk_meta=None):
                             r = item.get("r")
                             if not (num(r) and 0 < r <= 5):
                                 report.err("地图", f"{where} r 越界：{r}")
-                        if len(islets) < 4:
+                        seaish = any(
+                            isinstance(r, dict) and r.get("shape") in ("sea", "void")
+                            for r in (regions or []))
+                        if seaish and len(islets) < 4:
                             report.warn("地图", "岛链偏少，海面会显得空")
 
             # ---------- routes（弯曲航路，可选；缺失不告警） ----------

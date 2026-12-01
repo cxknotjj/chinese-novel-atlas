@@ -63,7 +63,7 @@ def _write_progress(root, batch_dir, batches, cm):
 
 
 def merge_book(root, *, out="", batches="", title="", author="", genre="未标注",
-               platform="", status="完结", elapsed=0):
+               platform="", status="完结", elapsed=0, allow_lint_errors=False):
     """读取批次并写出 data.json / merge-log.json，返回 (data, log, out, stats)。"""
     root = Path(root)
     if batches:
@@ -76,6 +76,33 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
 
     cm_path = root / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else {}
+
+    # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
+    # 只报 error，warning 不拦。
+    try:
+        from lint_batch import check as _lint_check
+    except ImportError:                      # 包内路径异常时退回不做门禁
+        _lint_check = None
+    if _lint_check:
+        chapters_dir = root / "chapters"
+        problems = []
+        for name, batch in batches:
+            errs, _ = _lint_check(
+                batch, cm, chapters_dir if chapters_dir.is_dir() else None)
+            if errs:
+                problems.append((name, errs))
+        if problems:
+            if allow_lint_errors:
+                print(f"批次复查：{len(problems)} 个批次有 lint error，"
+                      "按 --allow-lint-errors 继续合并")
+            else:
+                print(f"合并前复查：{len(problems)} 个批次有 lint error，已拒绝合并")
+                for name, errs in problems:
+                    print(f"  {name}")
+                    for e in errs[:5]:
+                        print(f"    - {e}")
+                print("  修好批次后重跑；确需强行合并加 --allow-lint-errors")
+                raise SystemExit(1)
     ov_path = root / "merge_overrides.json"
     overrides = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
     if overrides:

@@ -181,6 +181,9 @@ def audit_data(data: dict, root: Path) -> dict:
             else:
                 node_layers.add(n["layer"])
 
+    if places and not nodes:
+        warnings.append("places 有地点但 map_layout.nodes 为空：页面只会画底纸，先给主要地点写节点")
+
     terrain = ml.get("terrain")
     if terrain is not None and not isinstance(terrain, dict):
         errors.append("map_layout.terrain 必须是对象")
