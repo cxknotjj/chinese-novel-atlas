@@ -17,6 +17,7 @@
     python <SKILL_DIR>/scripts/audit.py --book output/凡人修仙传 web-report --leads review/web-leads.json
 
 --book 写在子命令前面；每个子命令只接受自己那几个参数（看 <子命令> --help）。
+--json 时 stdout 只有一个 JSON（外壳 ok/status/command/book），人读输出改走 stderr。
 
 外部线索只是参考，不是原文证据，脚本绝不修改 data.json。
 
@@ -35,7 +36,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, anomalies_file, book_of, data_file  # noqa: E402
+from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
+                              data_file, emit_json)
 
 VERDICT_FILE = "anomalies-verdicts.json"
 
@@ -199,7 +201,8 @@ def build_web_questions(data: dict, anomalies: list[dict] | None = None, limit: 
     return out
 
 
-def cmd_web_plan(data: dict, anomalies: list[dict], review_dir: Path, limit: int) -> int:
+def cmd_web_plan(data: dict, anomalies: list[dict], review_dir: Path,
+                 limit: int) -> tuple[int, dict]:
     title = (data.get("meta") or {}).get("title") or "这本书"
     questions = build_web_questions(data, anomalies, limit)
     review_dir.mkdir(parents=True, exist_ok=True)
@@ -239,8 +242,24 @@ def cmd_web_plan(data: dict, anomalies: list[dict], review_dir: Path, limit: int
     print(f"问题      {len(questions)} 条（上限 {limit}）")
     print(f"清单      {jpath}")
     print(f"说明      {mpath}")
-    print("下一步    由 agent 联网搜索，写 review/web-leads.json，再跑 --web 汇总")
-    return 0
+    print("下一步    由 agent 联网搜索，写 review/web-leads.json，再跑 web-report 汇总")
+    payload = {
+        "title": title,
+        "questions_total": len(questions),
+        "limit": limit,
+        "questions": [{
+            "id": q.get("id"),
+            "target_id": (q.get("target") or {}).get("id"),
+            "target_name": (q.get("target") or {}).get("name"),
+            "field": q.get("field"),
+            "question": q.get("question"),
+            "search_query": q.get("search_query"),
+            "spoiler_risk": q.get("spoiler_risk"),
+        } for q in questions],
+        "plan_file": str(jpath),
+        "explain_file": str(mpath),
+    }
+    return 0, payload
 
 
 def _valid_time(value) -> bool:
@@ -296,7 +315,7 @@ def validate_web_leads(data: dict, payload: dict) -> tuple[list[dict], list[dict
     return accepted, rejected
 
 
-def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> int:
+def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> tuple[int, dict]:
     if not leads_path.exists():
         raise SystemExit(f"找不到外部线索文件：{leads_path}\n先跑 web-plan 生成问题清单，再由 agent 联网补全。")
     try:
@@ -351,14 +370,32 @@ def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> int:
     print(f"线索      {len(accepted)} 条可参考 · {len(rejected)} 条已隔离")
     print(f"报告      {out}")
     print("提醒      外部线索不是原文证据；确认后手工改 data.json，再跑 validate")
-    return 0
+    payload = {
+        "title": title,
+        "accepted": len(accepted),
+        "rejected": len(rejected),
+        "leads": [{
+            "id": x.get("id"),
+            "field": x.get("field"),
+            "target_id": x.get("target_id"),
+            "confidence": x.get("confidence") or "low",
+            "spoiler_risk": x.get("spoiler_risk") or "none",
+            "claim": x.get("claim"),
+        } for x in accepted],
+        # 被隔离的条目原样带出，程序才知道「为什么没用上」
+        "blocked": rejected,
+        "report_file": str(out),
+    }
+    return 0, payload
 
 
-def cmd_stats(report: dict, verdicts: dict) -> int:
+def cmd_stats(report: dict, verdicts: dict) -> tuple[int, dict]:
     items = report.get("anomalies") or []
     sev = Counter(a.get("severity") for a in items)
     conf = Counter(a.get("confidence") for a in items)
     verdict_counts = Counter(v.get("status") for v in verdicts.get("verdicts", {}).values())
+    by_kind = {k: n for k, n in
+               sorted((report.get("counts") or {}).items(), key=lambda x: (-x[1], x[0]))}
     print(f"标题      {report.get('source_title')}")
     print(f"覆盖      {report.get('coverage')}")
     print(f"当前章    {report.get('live_ch')}  阈值 {report.get('threshold')}")
@@ -367,12 +404,24 @@ def cmd_stats(report: dict, verdicts: dict) -> int:
     print(f"置信度    high={conf.get('high', 0)} medium={conf.get('medium', 0)} low={conf.get('low', 0)}")
     print(f"复核      verified={verdict_counts.get('verified', 0)} rejected={verdict_counts.get('rejected', 0)}")
     print("规则")
-    for kind, n in sorted((report.get("counts") or {}).items(), key=lambda x: (-x[1], x[0])):
+    for kind, n in by_kind.items():
         print(f"  {kind:24s} {n}")
-    return 0
+    payload = {
+        "title": report.get("source_title"),
+        "coverage": report.get("coverage"),
+        "live_ch": report.get("live_ch"),
+        "threshold": report.get("threshold"),
+        "total": len(items),
+        "by_severity": {k: sev.get(k, 0) for k in ("high", "warning", "info")},
+        "by_confidence": {k: conf.get(k, 0) for k in ("high", "medium", "low")},
+        "by_kind": by_kind,
+        "verdicts": {k: verdict_counts.get(k, 0) for k in ("verified", "rejected", "pending")},
+        "unmarked": len(items) - sum(verdict_counts.values()),
+    }
+    return 0, payload
 
 
-def cmd_list(report: dict, verdicts: dict, args) -> int:
+def cmd_list(report: dict, verdicts: dict, args) -> tuple[int, dict]:
     items = report.get("anomalies") or []
     if args.kind:
         items = [a for a in items if a.get("kind") == args.kind]
@@ -382,16 +431,33 @@ def cmd_list(report: dict, verdicts: dict, args) -> int:
         items = [a for a in items if a.get("confidence") == args.confidence]
     if args.limit:
         items = items[: args.limit]
+    rows = []
     for a in items:
         verdict = (verdicts.get("verdicts") or {}).get(a.get("id"), {})
         state = verdict.get("status") or "-"
         print(f"[{a.get('severity'):7s}/{a.get('confidence'):6s}/{state:9s}] {a.get('kind'):24s} {a.get('title')}")
         print(f"  id={a.get('id')} range={a.get('chapter_range')} {evidence_text(a)}")
+        rows.append({
+            "id": a.get("id"),
+            "kind": a.get("kind"),
+            "severity": a.get("severity"),
+            "confidence": a.get("confidence"),
+            "title": a.get("title"),
+            "chapter_range": a.get("chapter_range"),
+            "verdict": state,
+            "evidence": a.get("evidence") or [],
+        })
     print(f"\n{len(items)} 条")
-    return 0
+    payload = {
+        "total": len(rows),
+        "filters": {"kind": args.kind, "severity": args.severity,
+                    "confidence": args.confidence, "limit": args.limit},
+        "items": rows,
+    }
+    return 0, payload
 
 
-def cmd_show(report: dict, verdicts: dict, args) -> int:
+def cmd_show(report: dict, verdicts: dict, args) -> tuple[int, dict]:
     for a in report.get("anomalies") or []:
         if a.get("id") == args.id:
             print(json.dumps(a, ensure_ascii=False, indent=2))
@@ -399,11 +465,11 @@ def cmd_show(report: dict, verdicts: dict, args) -> int:
             if v:
                 print("\n人工复核：")
                 print(json.dumps(v, ensure_ascii=False, indent=2))
-            return 0
+            return 0, {"anomaly": a, "verdict": v or {}}
     raise SystemExit(f"找不到疑点：{args.id}")
 
 
-def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> int:
+def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> tuple[int, dict]:
     if not any(a.get("id") == args.id for a in report.get("anomalies") or []):
         raise SystemExit(f"找不到疑点：{args.id}")
     verdicts.setdefault("verdicts", {})[args.id] = {
@@ -413,7 +479,15 @@ def cmd_mark(report: dict, verdicts: dict, args, verdict_path: Path) -> int:
     }
     save_verdicts(verdict_path, verdicts)
     print(f"已标记 {args.id} → {args.status}（{verdict_path}）")
-    return 0
+    payload = {
+        "id": args.id,
+        # 不能叫 status：会和外壳的 status（ok/needs_attention）撞名
+        "verdict": args.status,
+        "note": args.note or "",
+        "verdicts_file": str(verdict_path),
+        "marked_total": len(verdicts.get("verdicts") or {}),
+    }
+    return 0, payload
 
 
 def main() -> int:
@@ -452,9 +526,18 @@ def main() -> int:
     p_report.add_argument("--leads", default="",
                           help="外部线索 JSON（默认 <book>/review/web-leads.json）")
 
+    add_json(ap)
+    for _p in sub.choices.values():
+        add_json(_p, hidden=True)
+
     args = ap.parse_args()
     if not args.command:
         args.command = "stats"
+
+    # --json 时人读输出改走 stderr，stdout 只留最后那一个 JSON。
+    _saved_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
 
     book = book_of(args.book)
     data_path = data_file(book)
@@ -469,20 +552,26 @@ def main() -> int:
             anomalies = json.loads(anomalies_path.read_text(encoding="utf-8")).get("anomalies") or []
         leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
         if args.command == "web-report":
-            return cmd_web_report(data, leads_path, review_dir)
-        return cmd_web_plan(data, anomalies, review_dir, args.limit)
+            code, payload = cmd_web_report(data, leads_path, review_dir)
+        else:
+            code, payload = cmd_web_plan(data, anomalies, review_dir, args.limit)
+    else:
+        report, apath = load_report(data_path, anomalies_path)
+        verdict_path = apath.parent / VERDICT_FILE
+        verdicts = load_verdicts(verdict_path)
+        if args.command == "list":
+            code, payload = cmd_list(report, verdicts, args)
+        elif args.command == "show":
+            code, payload = cmd_show(report, verdicts, args)
+        elif args.command == "mark":
+            code, payload = cmd_mark(report, verdicts, args, verdict_path)
+        else:
+            code, payload = cmd_stats(report, verdicts)
 
-    report, apath = load_report(data_path, anomalies_path)
-    verdict_path = apath.parent / VERDICT_FILE
-    verdicts = load_verdicts(verdict_path)
-
-    if args.command == "list":
-        return cmd_list(report, verdicts, args)
-    if args.command == "show":
-        return cmd_show(report, verdicts, args)
-    if args.command == "mark":
-        return cmd_mark(report, verdicts, args, verdict_path)
-    return cmd_stats(report, verdicts)
+    if args.json:
+        sys.stdout = _saved_stdout
+        emit_json(f"audit {args.command}", book, code, **payload)
+    return code
 
 
 if __name__ == "__main__":

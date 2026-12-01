@@ -72,8 +72,9 @@ class WebQuestionsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = self.mod.cmd_web_plan(DATA, [], out, 10)
+                rc, payload = self.mod.cmd_web_plan(DATA, [], out, 10)
             self.assertEqual(rc, 0)
+            self.assertEqual(payload["questions_total"], len(payload["questions"]))
             plan = json.loads((out / "web-questions.json").read_text(encoding="utf-8"))
             self.assertEqual(plan["title"], "测试书")
             self.assertTrue(plan["questions"])
@@ -121,8 +122,10 @@ class WebLeadsTest(unittest.TestCase):
             payload = {"version": "1.0", "leads": [GOOD_LEAD, dict(GOOD_LEAD, id="wl_009", spoiler_risk="high")]}
             leads.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = self.mod.cmd_web_report(DATA, leads, out)
+                rc, payload = self.mod.cmd_web_report(DATA, leads, out)
             self.assertEqual(rc, 0)
+            self.assertEqual(payload["accepted"], 1)
+            self.assertEqual(payload["blocked"][0]["id"], "wl_009")
             md = (out / "web-leads.md").read_text(encoding="utf-8")
             self.assertIn("不是原文证据", md)
             self.assertIn("1 条可参考 · 1 条已隔离", md)

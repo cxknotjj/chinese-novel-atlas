@@ -1,4 +1,4 @@
-"""--json 契约：8 个高频脚本在 --json 下 stdout 必须是**一个合法 JSON**。
+"""--json 契约：9 个脚本在 --json 下 stdout 必须是**一个合法 JSON**。
 
 为什么要有这条测试：
 
@@ -45,6 +45,19 @@ def make_book(tmp: Path, chapters: int = 2) -> Path:
         "foreshadows": [], "knowledge": [], "places": [], "concepts": [],
     }
     (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return book
+
+
+def make_audit_book(tmp: Path) -> Path:
+    """复制样例书的 data.json / anomalies.json。
+
+    audit 的 mark / web-plan / web-report 会往书目录里写东西，直接在 SAMPLE 上跑
+    会把复核记录和 review/ 留在仓库里，所以先复制一份到临时目录。
+    """
+    book = tmp / "audit-book"
+    book.mkdir(parents=True)
+    for name in ("data.json", "anomalies.json"):
+        (book / name).write_bytes((SAMPLE / name).read_bytes())
     return book
 
 
@@ -101,10 +114,76 @@ class JsonContract(unittest.TestCase):
             self.assertIn("chapters", doc)
             self.assertEqual(doc["chapters_written"], len(doc["chapters"]))
 
+    def test_audit_stats_default(self):
+        """不带子命令时默认 stats，--json 也认。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(make_audit_book(Path(tmp))), "--json"),
+                "audit stats")
+            self.assertEqual(doc["total"], doc["unmarked"] + sum(doc["verdicts"].values()))
+
+    def test_audit_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(make_audit_book(Path(tmp))),
+                    "list", "--limit", "2", "--json"), "audit list")
+            self.assertEqual(doc["total"], len(doc["items"]))
+            self.assertLessEqual(doc["total"], 2)
+
+    def test_audit_show(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = make_audit_book(Path(tmp))
+            rid = json.loads(run("audit.py", "--book", str(book),
+                                 "list", "--limit", "1", "--json").stdout)["items"][0]["id"]
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(book), "show", "--id", rid, "--json"), "audit show")
+            self.assertEqual(doc["anomaly"]["id"], rid)
+
+    def test_audit_mark(self):
+        """复核结果里的字段不能也叫 status —— 会盖掉外壳的 status。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book = make_audit_book(Path(tmp))
+            rid = json.loads(run("audit.py", "--book", str(book),
+                                 "list", "--limit", "1", "--json").stdout)["items"][0]["id"]
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(book), "mark", "--id", rid,
+                    "--note", "测试", "--json"), "audit mark")
+            self.assertEqual(doc["verdict"], "verified")
+            self.assertEqual(doc["note"], "测试")
+
+    def test_audit_web_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(make_audit_book(Path(tmp))),
+                    "web-plan", "--limit", "3", "--json"), "audit web-plan")
+            self.assertLessEqual(doc["questions_total"], 3)
+            self.assertEqual(doc["questions_total"], len(doc["questions"]))
+
+    def test_audit_web_report(self):
+        """可参考与被隔离的线索都要带出来，别只给一个计数。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book = make_audit_book(Path(tmp))
+            (book / "review").mkdir()
+            target = json.loads((book / "data.json").read_text(encoding="utf-8"))["entities"][0]["id"]
+            leads = {"version": "1.0", "leads": [
+                {"id": "wl_001", "field": "aliases", "target_id": target,
+                 "claim": "外部说法", "confidence": "low", "spoiler_risk": "none",
+                 "sources": [{"url": "https://example.com/a", "retrieved_at": "2026-12-01"}]},
+                {"id": "wl_002", "field": "aliases", "target_id": target,
+                 "claim": "剧透", "spoiler_risk": "high",
+                 "sources": [{"url": "https://example.com/b", "retrieved_at": "2026-12-01"}]}]}
+            (book / "review" / "web-leads.json").write_text(
+                json.dumps(leads, ensure_ascii=False), encoding="utf-8")
+            doc = self.assert_envelope(
+                run("audit.py", "--book", str(book), "web-report", "--json"), "audit web-report")
+            self.assertEqual((doc["accepted"], doc["rejected"]), (1, 1))
+            self.assertEqual(doc["blocked"][0]["id"], "wl_002")
+
     def test_every_highfreq_script_registers_json(self):
-        """8 个高频脚本都必须认 --json，且写在 help 里。"""
+        """9 个脚本都必须认 --json，且写在 help 里。"""
         for script in ("chunk.py", "lint_batch.py", "merge.py", "realms.py",
-                       "mentions.py", "place_levels.py", "validate.py", "build.py"):
+                       "mentions.py", "place_levels.py", "validate.py", "build.py",
+                       "audit.py"):
             proc = run(script, "--help")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("--json", proc.stdout, f"{script} 的 help 里没有 --json")

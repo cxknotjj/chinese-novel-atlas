@@ -19,6 +19,8 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 
 **`--book` 写在子命令前面**：`audit.py --book "<书目录>" stats`。每个子命令只接受自己那几个参数，看 `audit.py <子命令> --help`。
 
+**给程序读时加 `--json`**：stdout 只有一个 JSON，外壳与其余脚本一致（`ok` / `status` / `command` / `book`）。按子命令带出的字段：`stats` → `total` / `by_severity` / `by_confidence` / `by_kind` / `verdicts` / `unmarked`；`list` → `items[]`（含 `id` / `kind` / `severity` / `confidence` / `title` / `chapter_range` / `verdict` / `evidence`）与 `filters`；`show` → `anomaly` + `verdict`；`mark` → `verdict` / `note` / `verdicts_file` / `marked_total`；`web-plan` → `questions[]` 与两个文件路径；`web-report` → `leads[]`（可参考）与 `blocked[]`（被隔离的条目连同原因）。**`mark` 的复核结果叫 `verdict`，不叫 `status`** —— `status` 已被外壳占用。
+
 ## 疑点的语义
 
 每条疑点都是候选，不是判决。字段：

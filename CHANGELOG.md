@@ -2,6 +2,28 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.7.1 — 2026-12-01
+
+**补齐 1.7.0 的遗留项：`audit.py` 也支持 `--json`。** 至此六个流程里需要程序读的脚本全部统一了输出外壳。
+
+### Added
+
+- **`audit.py --json`**，六个子命令都支持，`command` 写作 `audit stats` / `audit list` 这种。主 parser 与每个子 parser 都注册（子 parser 用 `SUPPRESS`），所以 `--book X --json stats` 与 `--book X stats --json` 都成立；不带子命令时默认 `stats`，`--json` 同样生效。
+- 各子命令的字段：`stats` → `total` / `by_severity` / `by_confidence` / `by_kind` / `verdicts` / `unmarked`；`list` → `items[]`（`id` / `kind` / `severity` / `confidence` / `title` / `chapter_range` / `verdict` / `evidence`）+ `filters`；`show` → `anomaly` + `verdict`；`mark` → `verdict` / `note` / `verdicts_file` / `marked_total`；`web-plan` → `questions[]` + 两个文件路径；`web-report` → `leads[]`（可参考）+ `blocked[]`（被隔离的条目连同具体原因）。
+- **`blocked[]` 保留隔离原因**：外部线索被拒时，程序需要知道是「剧透风险 high」还是「字段不在允许列表」，只给一个计数等于让人再去读 markdown。
+
+### Fixed
+
+- **`mark` 的复核结果不能叫 `status`。** 首个实现把 `args.status`（`verified` / `rejected`）直接塞进载荷，`emit_json` 的 `payload.update()` 会覆盖外壳的 `status`，输出变成 `"status": "verified"`——`ok` / `status` / `command` / `book` 四键契约当场失效，上层按 `status` 分支就会走错。改为 `verdict`，并加测试盯住。
+
+### Changed
+
+- `cmd_stats` / `cmd_list` / `cmd_show` / `cmd_mark` / `cmd_web_plan` / `cmd_web_report` 的返回值从 `int` 改为 `(code, payload)`，文本打印保留在函数内（`--json` 时被重定向到 stderr），`main` 负责最后 `emit_json`。`tests/test_audit_web.py` 的两处直接调用随之解包。
+
+### Tests
+
+- `tests/test_json_contract.py` 从 7 例增到 13 例：新增 `audit` 的 `stats`（默认子命令）/ `list` / `show` / `mark` / `web-plan` / `web-report` 六例，`mark` 那例专门断言外壳 `status` 仍是 `ok`。契约覆盖的脚本从 8 个增至 9 个。
+
 ## 1.7.0 — 2026-12-01
 
 **给 8 个高频脚本加 `--json`，并把两个静默坑改成明示错误。** 起因是评估「要不要把脚本包成 MCP Server」：结论是 MCP 会把这 82 个参数从「按需可见」变成「每轮常驻」（18 tool 约 3,100–4,700 token），而最值钱的收益其实是输入侧的类型校验与输出侧的结构化——后者可以不做 MCP 就拿到。

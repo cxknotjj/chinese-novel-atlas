@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.7.0
+version: 1.7.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -79,7 +79,7 @@ output/{书名}/             ← --book 就是这一层
 
 ## `--json`：给程序读的输出
 
-8 个高频脚本（`chunk` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+9 个脚本（`chunk` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -88,7 +88,7 @@ output/{书名}/             ← --book 就是这一层
 | `command` | 脚本名；有子命令时写成 `realms check` 这种 |
 | `book` | 书目录的绝对路径 |
 
-`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`。
+`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
 
 退出码语义不变：`0` 通过 / `1` 需要处理 / `2` 参数错。不用 `--json` 时输出与以前完全一致，人读文本没有被替换。
 
