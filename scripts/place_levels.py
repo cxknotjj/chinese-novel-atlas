@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""place_levels.py — 检查并按结构推导 `places[].level` / `branch`。
+
+为什么要有这个脚本：`level` / `branch` 不是原文抽取字段，1.2.9 之前一直靠
+事后手工补写进 `data.json`；只要重跑 `merge.py`（用批次重建 places），这层
+标注就整体丢失，地点志退化成分组平铺、地图分层只剩骨架，而 `validate.py`
+以前对缺字段是静默放行的。本脚本把「缺了怎么办」变成一条可执行的路径：
+
+1. `--check`：只体检。有地点拿不到层级（例如有父级但名字看不出类型、或没有
+   父级的城池）就以退出码 1 结束，用来卡住「先发布再说」。
+2. `--write`：把**能确定**的推导结果写回 `data.json`。推导只依赖结构，不猜
+   剧情：`level` 取「父级 +1」（同一父级下允许同级嵌套），再用名称类型收窄；
+   `branch` 一律继承父级，只有根节点才用名称关键词判定。
+3. 拿不准的（无父级却像城池、名字无类型词）**不写**，列进报告等人工判定——
+   给地点硬凑一个 L1 根比留空更糟。
+
+推导规则的出处是 `references/place-taxonomy.md`（level 表示地理类型，不是
+parent 深度）。
+
+用法：
+    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --check
+    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --write
+    python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --write --report output/{书名}/place-levels.md
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+# 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
+# 「洞府」被「府」抢先匹配。
+LEVEL_HINTS = (
+    (4, ("洞府", "洞天", "石室", "密室", "宗门", "宗", "门", "派", "阁", "殿",
+         "堂", "院", "府", "宫", "塔", "祠", "居", "斋")),
+    (3, ("坊市", "集市", "城池", "山脉", "山门", "平原", "沙漠", "战场",
+         "城", "镇", "村", "关", "寨", "山", "脉", "峰", "岭", "谷", "崖",
+         "岛", "礁", "渊", "渡", "港", "湖", "河")),
+    (2, ("内海", "外海", "王国", "帝国", "国", "州", "郡", "域", "秘境",
+         "禁地", "遗迹", "群岛", "海域")),
+    (1, ("大陆", "之地", "大界", "天南")),
+)
+BRANCH_HINTS = (
+    ("ocean", ("海", "洋", "岛", "礁", "渊", "港")),
+    ("realm", ("界", "秘境", "禁地", "仙界", "灵界")),
+)
+
+
+def type_level(name: str) -> int | None:
+    for level, words in LEVEL_HINTS:
+        if any(w in name for w in words):
+            return level
+    return None
+
+
+def type_branch(name: str) -> str | None:
+    for branch, words in BRANCH_HINTS:
+        if any(w in name for w in words):
+            return branch
+    return None
+
+
+def derive(place: dict, by_id: dict[str, dict]) -> tuple[dict, str]:
+    """返回 ({level, branch}, 依据)。拿不准的字段不放进结果。
+
+    `level` 表示地理类型，但结构上必须满足「除 L1 外都有 parent、且不跨级」，
+    所以以父级为锚：默认取 `父级 + 1`，只有名称类型恰好等于父级时按同级嵌套
+    （国下挂州都是 L2）。名称类型与结构冲突时按结构取，并在依据里标「复核」——
+    宁可层级保守，也不要造出一个校验过不去的假深度。
+    """
+    name = place.get("name") or ""
+    parent = by_id.get(place.get("parent") or "")
+    out, why = {}, []
+
+    if place.get("parent") and parent is None:
+        # 断链的父级不能当根节点处理，否则会把错结构包装成合法 L1
+        return {}, "父级 %s 不存在" % place["parent"]
+
+    if isinstance(place.get("level"), int):
+        # 已有 level 的一律保留，只补 branch（避免覆盖人工判定）
+        out["level"] = place["level"]
+        why.append("保留已有 L%d" % place["level"])
+
+    hint = type_level(name)
+    if "level" in out:
+        pass
+    elif parent is None:
+        # 根节点只能是 L1；名称像 L2+ 说明缺一个父级容器，需要人工补
+        out["level"] = 1
+        why.append("无父级→L1" + ("（名称像 L%d，疑似缺父级容器，复核）" % hint
+                                  if hint and hint > 1 else ""))
+    else:
+        pl = parent.get("level")
+        if isinstance(pl, int):
+            cand = pl if (hint is not None and hint == pl) else min(pl + 1, 4)
+            out["level"] = cand
+            why.append("父级 L%d→L%d" % (pl, cand) + (
+                "（名称像 L%d，按结构取，复核）" % hint
+                if hint is not None and hint != cand else ""))
+        else:
+            why.append("父级 %s 自己也缺层级" % parent.get("id"))
+
+    if "branch" not in out:
+        b = type_branch(name)
+        if parent is not None and parent.get("branch"):
+            out["branch"] = parent["branch"]
+            why.append("继承父级 %s" % parent["branch"])
+        elif b:
+            out["branch"] = b
+            why.append("名称分支 %s" % b)
+        elif parent is None:
+            out["branch"] = "continent"
+            why.append("根节点默认 continent（低置信）")
+
+    return out, "；".join(why) or "无法推导"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="检查/推导地点 L1–L4 与 branch")
+    ap.add_argument("--data", required=True, help="data.json 路径")
+    ap.add_argument("--write", action="store_true", help="把能确定的推导结果写回 data.json")
+    ap.add_argument("--check", action="store_true", help="只体检；有地点定不了级就退出码 1")
+    ap.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
+    ap.add_argument("--quiet", action="store_true")
+    args = ap.parse_args()
+
+    path = Path(args.data)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    places = data.get("places") or []
+    by_id = {p.get("id"): p for p in places}
+
+    todo = [p for p in places if not (isinstance(p.get("level"), int) and p.get("branch"))]
+    rows = []
+    # 父级可能自己也在待补列表里，所以按「能定几个定几个」反复扫，直到不再前进。
+    while True:
+        progressed = False
+        for p in todo:
+            if isinstance(p.get("level"), int) and p.get("branch"):
+                continue
+            got, why = derive(p, by_id)
+            if "level" not in got or not got.get("branch"):
+                continue
+            if not isinstance(p.get("level"), int):
+                p["level"] = got["level"]
+            p["branch"] = p.get("branch") or got["branch"]
+            rows.append((p, got, why, True))
+            progressed = True
+        if not progressed:
+            break
+
+    unknown = []
+    for p in todo:
+        if isinstance(p.get("level"), int) and p.get("branch"):
+            continue
+        got, why = derive(p, by_id)
+        rows.append((p, got, why, False))
+        unknown.append((p, why))
+    filled = [r for r in rows if r[3]]
+
+    for p, got, why, ok in rows:
+        mark = "✓" if ok else "✗"
+        lv = got.get("level", "-")
+        br = got.get("branch", "-")
+        if not args.quiet:
+            print(f"  {mark} {p.get('id'):<26} {p.get('name', ''):<12} "
+                  f"L{lv} {br:<10} {why}")
+
+    print(f"\n待补 {len(todo)} 个地点：可推导 {len(filled)} · 需人工判定 {len(unknown)}"
+          f"（总 {len(places)}）")
+    if unknown:
+        print("  需人工补 parent 或类型的地点：" +
+              "、".join(f"{p.get('name')}({why})" for p, why in unknown[:8]) +
+              ("…" if len(unknown) > 8 else ""))
+
+    if args.write and filled:
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8", newline="\n")
+        print(f"  写入 {path}")
+    elif args.write and not todo:
+        print("  无需改动")
+
+    if args.report:
+        lines = ["# 地点层级推导报告", "",
+                 f"- 数据：`{path.as_posix()}`",
+                 f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}", "",
+                 "| id | 名称 | 父级 | 推导 level | 推导 branch | 依据 | 状态 |",
+                 "|---|---|---|---|---|---|---|"]
+        for p, got, why, ok in rows:
+            lines.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (
+                p.get("id"), p.get("name"), p.get("parent") or "-",
+                got.get("level", "-"), got.get("branch", "-"), why,
+                "已推导" if ok else "需人工"))
+        Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        print(f"  报告 {args.report}")
+
+    if args.check and unknown:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

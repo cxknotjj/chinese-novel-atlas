@@ -95,6 +95,16 @@ def check(batch, meta, chapters_dir):
                 if b.get(side) and str(b[side]) not in ids:
                     err(f"ch{num} battles 引用了本批不存在的实体：{b[side]}")
 
+    # level / branch 不是剧情，但也不是随便能补的：缺了会让地点志退化成平铺、
+    # 地图分层掉到骨架（1.2.9 的 800 章重跑就这么丢过一次）。批次里就提醒。
+    no_tax = [p for p in batch.get("places") or []
+              if isinstance(p, dict) and (p.get("level") is None or not p.get("branch"))]
+    if no_tax:
+        names = "、".join(str(p.get("name") or p.get("id") or "?") for p in no_tax[:6])
+        warn(f"{len(no_tax)} 个地点缺 level / branch（{names}"
+             + ("…" if len(no_tax) > 6 else "")
+             + "）：地点志 L1–L4 与地图分层会退化，按 references/place-taxonomy.md 补")
+
     for f in batch.get("foreshadows") or []:
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
             err(f"伏笔 {f.get('id')} importance 越界：{f['importance']}")

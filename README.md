@@ -145,6 +145,7 @@ python scripts/chunk.py "path/我的书.txt" --out output/我的书
 python scripts/merge.py output/我的书 --genre 仙侠 --platform 起点   # 合并前会复查批次，有 lint error 拒绝（--allow-lint-errors 强行继续）
 python scripts/mentions.py output/我的书 --apply
 python scripts/validate.py output/我的书/data.json
+python scripts/place_levels.py --data output/我的书/data.json --check   # 地点 level/branch 不由 merge 生成
 python scripts/build.py --data output/我的书/data.json --out output/我的书
 ```
 

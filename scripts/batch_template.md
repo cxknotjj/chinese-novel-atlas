@@ -62,7 +62,8 @@
   ],
   "realms": [],
   "places": [
-    {"id":"p_xxx","name":"青云宗","parent":null,"desc":"全书视角","first_ch":1,
+    {"id":"p_xxx","name":"青云宗","parent":null,"level":1,"branch":"continent",
+     "desc":"全书视角","first_ch":1,
      "desc_safe":"到第1章为止可知的描述","attrs":{"所属":"东域"},
      "attrs_safe":{"所属":"此刻已知"}}
   ],
@@ -82,5 +83,6 @@
 - `foreshadows.evergreen`：长期作为世界设定反复出现、不宜按「沉默多久」判超期的伏笔填 `true`（如主线随身物），页面单列「常驻设定」。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
+- **`places[].level` / `branch` 必须写**（`level` 取 1–4，`branch` 取 `continent` / `ocean` / `realm`），判定口径见 `references/place-taxonomy.md`。这两个字段不是原文抽取字段、`merge` 也不会替你生成：漏了地点志会退化成平铺、地图分层只剩骨架，`lint_batch.py` 会为每个缺失的地点打 warning。
 - `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted` 或 `paid`，最终由合并脚本重算。

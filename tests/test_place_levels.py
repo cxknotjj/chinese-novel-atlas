@@ -1,0 +1,151 @@
+"""地点层级：place_levels.py 的推导口径与 CLI 契约。
+
+背景：`level`/`branch` 不是抽取字段，merge 也不会生成，1.2.9 重跑 800 章时
+整片丢失过一次（205 个地点全裸）。这里锁住三件事：
+1. 推导只看结构（父级 +1，同级嵌套不跨级），不猜剧情；
+2. 已有 level 不被覆盖，拿不准的留空并让 `--check` 失败；
+3. `lint_batch.py` 对缺字段只 warning，不阻断旧批次。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import lint_batch  # noqa: E402
+import place_levels  # noqa: E402
+
+
+def P(pid, name, parent=None, level=None, branch=None):
+    p = {"id": pid, "name": name}
+    if parent:
+        p["parent"] = parent
+    if level is not None:
+        p["level"] = level
+    if branch:
+        p["branch"] = branch
+    return p
+
+
+class DeriveTest(unittest.TestCase):
+    def _by_id(self, places):
+        return {p["id"]: p for p in places}
+
+    def test_root_becomes_l1(self):
+        places = [P("p_a", "东域")]
+        got, why = place_levels.derive(places[0], self._by_id(places))
+        self.assertEqual(got["level"], 1)
+        self.assertEqual(got["branch"], "continent")
+        self.assertIn("无父级", why)
+
+    def test_child_is_parent_plus_one(self):
+        places = [P("p_a", "东域", level=1, branch="continent"),
+                  P("p_b", "青云山", parent="p_a")]
+        got, _ = place_levels.derive(places[1], self._by_id(places))
+        self.assertEqual(got["level"], 2)
+        self.assertEqual(got["branch"], "continent")
+
+    def test_same_level_nesting_kept(self):
+        # 国下挂州：两者都是 L2，靠名称类型判定同级嵌套
+        places = [P("p_a", "天南", level=1, branch="continent"),
+                  P("p_n", "越国", parent="p_a", level=2, branch="continent"),
+                  P("p_s", "岚州", parent="p_n")]
+        got, _ = place_levels.derive(places[2], self._by_id(places))
+        self.assertEqual(got["level"], 2, "州挂在国下应保持 L2，不跨到 L3")
+
+    def test_never_jumps_more_than_one(self):
+        places = [P("p_a", "天南", level=1, branch="continent"),
+                  P("p_c", "青牛镇", parent="p_a")]
+        got, why = place_levels.derive(places[1], self._by_id(places))
+        self.assertEqual(got["level"], 2, "名称像 L3 也不能从 L1 一跳两级")
+        self.assertIn("复核", why)
+
+    def test_existing_level_not_overwritten(self):
+        places = [P("p_a", "天南", level=1, branch="continent"),
+                  P("p_x", "某地", parent="p_a", level=4)]
+        got, why = place_levels.derive(places[1], self._by_id(places))
+        self.assertEqual(got["level"], 4)
+        self.assertIn("保留已有", why)
+
+    def test_broken_parent_unresolved(self):
+        places = [P("p_x", "某地", parent="p_ghost")]
+        got, why = place_levels.derive(places[0], self._by_id(places))
+        self.assertEqual(got, {}, "父级断链不能当成根节点包装成 L1")
+        self.assertIn("不存在", why)
+
+
+class CliTest(unittest.TestCase):
+    def _write(self, tmp, places):
+        p = Path(tmp) / "data.json"
+        p.write_text(json.dumps({"meta": {"title": "t"}, "places": places},
+                                ensure_ascii=False), encoding="utf-8")
+        return p
+
+    def _run(self, *args):
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "place_levels.py"), *args],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def test_check_passes_when_complete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_a", "天南", level=1, branch="continent")])
+            r = self._run("--data", str(p), "--check")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("待补 0", r.stdout)
+
+    def test_check_fails_on_broken_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_x", "某地", parent="p_ghost")])
+            r = self._run("--data", str(p), "--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("需人工判定 1", r.stdout)
+
+    def test_write_fills_missing_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_a", "东域"),
+                P("p_b", "青云山", parent="p_a"),
+                P("p_c", "杂役院", parent="p_b", level=3, branch="continent"),
+            ])
+            r = self._run("--data", str(p), "--write")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
+            self.assertEqual(places["p_a"]["level"], 1)
+            self.assertEqual(places["p_b"]["level"], 2)
+            self.assertEqual(places["p_c"]["level"], 3, "已有 level 不该被改写")
+
+            before = p.read_text(encoding="utf-8")
+            r2 = self._run("--data", str(p), "--write")
+            self.assertEqual(r2.returncode, 0)
+            self.assertEqual(before, p.read_text(encoding="utf-8"), "再跑一次不应产生变化")
+
+    def test_report_lists_each_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_a", "东域"), P("p_b", "青云山", parent="p_a")])
+            rep = Path(tmp) / "levels.md"
+            r = self._run("--data", str(p), "--check", "--report", str(rep))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            text = rep.read_text(encoding="utf-8")
+            self.assertIn("p_b", text)
+            self.assertIn("已推导", text)
+
+
+class LintPlaceTaxonomyTest(unittest.TestCase):
+    def test_missing_level_is_warning_not_error(self):
+        batch = {
+            "entities": [], "relations": [], "chapters": [],
+            "places": [{"id": "p_a", "name": "青云山"}, {"id": "p_b", "name": "东域", "level": 1,
+                                                          "branch": "continent"}],
+        }
+        errors, warnings = lint_batch.check(batch, {}, None)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("level / branch" in w for w in warnings), warnings)
+        self.assertTrue(any("青云山" in w for w in warnings))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.3.1 — 2026-12-01
+
+### Added
+
+- **`scripts/place_levels.py`：地点 L1–L4 的体检与结构推导。** `level` / `branch` 一直不是抽取字段，`merge.py` 也不推导，1.2.9 重跑 800 章时整片丢失（205 个地点全裸、地点志退化成平铺、地图分层只剩骨架）。新入口补上「缺了怎么办」：`--check` 有地点定不了级就退出码 1；`--write` 只写结构上无争议的推导（根节点 L1、其余父级 +1、国下州等同级嵌套不跨级），已有 `level` 一律保留；拿不准的（父级断链、父级自己也缺）留空并列进 `--report` 清单，不硬凑深度。
+- **`lint_batch.py` 增加地点层级 warning**：批次里每个缺 `level` / `branch` 的地点都会被点名，但只 warning 不阻断（旧批次仍可合并）。
+- **`merge.py` 出口提示**：合并后若仍有地点缺层级，打印「先跑 place_levels.py --check 看清单，再 --write」。
+- **`tests/test_place_levels.py`**：11 条用例锁推导口径（L1 根、父级 +1、同级嵌套、不跨级、不覆盖已有值、断链不冒充根）与 CLI 契约（`--check` 退出码、`--write` 幂等、报告、lint 只 warning）。
+
+### Docs
+
+- `batch_template.md` 的 places 示例补 `level` / `branch`，并写明「不是抽取字段、merge 不会生成、漏了地点志会退化」。
+- `references/analyze.md` 第 2 步加「places 必须带 level/branch」，第 6 步改为先 `place_levels.py --check` 再 `build.py`；参数表补 `place_levels.py`。
+- `SKILL.md` 最短路径在 validate 后加 `place_levels.py --check`，并单独说明「地点层级不能指望 merge」；`README.md` 分析流程同步。
+
+### Data（不进版本库）
+
+- 《凡人修仙传》前 800 章档案按 id 还原地点层级：205 个地点一一对应回填 `level` / `branch`，补回 5 个 `virtual` 结构容器（天南 / 人界 / 大晋 / 内海 / 外星海），`parent` 还原 64 处。`validate.py` 结果回到「通过 · 警告 30」，地点 205 → 210（L1 7 / L2 25 / L3 80 / L4 98），页面与读者站按 210 个地点重建。
+
 ## 1.3.0 — 2026-12-01
 
 ### Changed

@@ -55,6 +55,14 @@ def main():
     print(f"字数    {stats['chars']:,}")
     print(f"状态    {status}" + ("（默认值：连载中的书请加 --status 连载中）" if not args.status else ""))
     print(f"输出    {out}")
+
+    # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志
+    # 与地图分层会静默退化，所以在合并出口就点出来。
+    no_tax = [p for p in (data.get("places") or [])
+              if not (isinstance(p.get("level"), int) and p.get("branch"))]
+    if no_tax:
+        print(f"提示    {len(no_tax)} 个地点缺 level / branch：先跑 "
+              f"place_levels.py --data {out} --check 看清单，再 --write 补能确定的")
     return 0
 
 

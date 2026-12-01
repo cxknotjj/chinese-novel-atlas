@@ -97,6 +97,7 @@ New-Item -ItemType Directory -Force "output\{书名}" | Out-Null; Copy-Item _wor
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --batch out/batch-XX.json --chapters chapters/ --meta chunk-meta.json`，错误必须当场修，非零退出码表示不可用；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
+- **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告（1.2.9 的 800 章重跑就这样丢过一次）。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
@@ -190,8 +191,11 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 ### 第 6 步 · 构建视图
 
 ```bash
+python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --check
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
+
+`place_levels.py --check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、或父级自己也缺），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就加 `--write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。
 
 把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`；以前默认是 `atlas.html`，同一份数据被复制成两个名字，容易打开旧的那份）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
@@ -223,6 +227,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 - `merge.py <书目录>`：`--out <data.json 路径>`、`--batches <批次目录>`、`--title`、`--author`、`--genre`、`--platform`、`--status`（默认 `完结`）、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。
 - `realms.py <书目录>`：`--write` 生成候选；`--check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
 - `mentions.py <书目录>`：`--apply` 写回 `last_mention_ch`。
+- `place_levels.py --data <data.json>`：`--check`（有地点定不了级退出码 1）、`--write`（写回可确定的推导）、`--report <md>`（逐条推导清单，供复核）、`--quiet`。
 - `anomalies.py --data <data.json>`：`--out`、`--live`、`--cutoff`、`--list`。
 - `project.py --data <data.json> --cutoff N --out <目录>`：`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--single`、`--allow-partial`（已废弃，cutoff 副本不需要）、`--skip-validate`。
 - `build.py --data <data.json> --out <目录>`：`--external`、`--assets auto|inline|link`、`--template`、`--strict`、`--skip-validate`、`--anomalies`、`--name`。

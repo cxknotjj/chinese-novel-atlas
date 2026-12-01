@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.3.0
+version: 1.3.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -61,6 +61,8 @@ python "<SKILL_DIR>/scripts/realms.py" output/{书名}/ --write    # 产出 real
 python "<SKILL_DIR>/scripts/merge.py" output/{书名}/ --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
+# 地点 level/branch 不由 merge 生成：缺了地点志会平铺、地图分层只剩骨架
+python "<SKILL_DIR>/scripts/place_levels.py" --data output/{书名}/data.json --check
 
 # 3) 出页面：单文件档案 / 按进度截断的读者站
 #    单页产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
@@ -78,6 +80,8 @@ python "<SKILL_DIR>/scripts/project.py" --data output/{书名}/data.json --cutof
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 
 **`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`，`chunk-meta.json` 里 `chapters_found` 与 `chapters_written` 会对不上。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
+
+**地点层级要显式补齐，不能指望 merge。** `places[].level` / `branch` 不是原文抽取字段，`merge.py` 只做归并、不推导；整片缺失时 `validate.py` 只给一条聚合警告，但地点志会退化成平铺、地图分层只剩骨架（1.2.9 的 800 章重跑就这么丢过一次）。`place_levels.py --check` 退出码 1 就先 `--write` 补结构上无争议的部分，再按 `--report` 的清单人工复核；不要为了过校验给地点硬凑深度。
 
 ## 跑通了长什么样
 
