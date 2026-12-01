@@ -162,14 +162,16 @@ python "<SKILL_DIR>/scripts/validate.py" <书目录>/data.json
 
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "demo" --name "index.html"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "demo"
 ```
 
-`build` 会自动：审计 → 调 `scripts/build.py` 内联页面。正式书页把 `--out` 换成书目录、`--name` 换成 `atlas.html`：
+`build` 会自动：审计 → 调 `scripts/build.py` 内联页面。产物名固定为 `index.html`，正式书页只把 `--out` 换成书目录即可：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "<书目录>" --name "atlas.html"
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --data "<书目录>/data.json" --out "<书目录>"
 ```
+
+不要再用 `--name atlas.html`：一本书只留一份单页档案，`index.html` 与读者站入口 `reader/index.html` 各管一层，不会互相覆盖。
 
 `build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
 

@@ -20,7 +20,7 @@ python "<SKILL_DIR>/scripts/export.py" --dir output/{书名}/ --format site
 | format       | 产出                                                                                 | 给谁用                               |
 | ------------ | ---------------------------------------------------------------------------------- | --------------------------------- |
 | **`reader`** | `export/reader/index.html` + `data.js` + `anomalies.json` + `reader-manifest.json`（link 模式另带 `assets/`） | **读者站主产物**：总览、阅读进度、剧透截断、疑点索引、全书搜索 |
-| `single`     | `export/设定集.html`                                                                  | 轻量静态设定集（单文件、无地图/交互）；要地图或八视图用 `build.py` 的 `atlas.html` 或 `reader` |
+| `single`     | `export/设定集.html`                                                                  | 轻量静态设定集（单文件、无地图/交互）；要地图或八视图用 `build.py` 的 `index.html` 或 `reader` |
 | `md`         | `export/设定集.md`                                                                    | 贴进笔记、提交到 Wiki                     |
 | `csv`        | `export/角色表.csv`                                                                   | 导入 Excel 做统计                      |
 | `fs`         | `export/伏笔清单.csv`                                                                  | 书评/考据者查回收率，不再称“作者改稿清单”            |
@@ -124,7 +124,7 @@ export/site/
 
 ## 地图视图的导出口径
 
-`reader` 内嵌的 `data.json` 包含完整地图视图（示意 2D / 证据方位 / 拓扑 + 层筛选 + 编排 + PNG/SVG 导出）；`single` 是静态 HTML，不含地图视图，下面这些口径只适用于 `reader`（以及 `build.py` 出的 `atlas.html`）。导出口径与 `references/web-contract.md` 一致：
+`reader` 内嵌的 `data.json` 包含完整地图视图（示意 2D / 证据方位 / 拓扑 + 层筛选 + 编排 + PNG/SVG 导出）；`single` 是静态 HTML，不含地图视图，下面这些口径只适用于 `reader`（以及 `build.py` 出的 `index.html`）。导出口径与 `references/web-contract.md` 一致：
 
 - **示意 2D（默认）**：`map_layout` 的近似坐标叠加在 manifest 的纸底与景物 stamp 上；坐标是 0–100 归一化的**示意坐标，非经纬度、非原文证据**。原文没写方位时可按 `places.parent` 包含关系随机/自动摆放并避开建筑，题签/印章/免责文案保留。
 - **证据方位**：只画带 `direction / distance / contain / adjacent` 证据的关系；层内 direction+distance 约束 <3 条时自动回退拓扑，导出物显示回退原因，不画假坐标。

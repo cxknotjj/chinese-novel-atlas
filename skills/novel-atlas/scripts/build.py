@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""build.py — 把 data.json 注入视图模板，产出可双击打开的 atlas.html。
+"""build.py — 把 data.json 注入视图模板，产出可双击打开的 index.html。
+
+**产物名固定为 `index.html`**：一本书只有一份单页档案，文件名不再随命令变化
+（以前默认 `atlas.html`，和读者站入口 `reader/index.html` 混着用，同一份数据
+被复制成两个名字，用户分不清哪个才是最新的）。要另存再显式传 `--name`。
 
 模板源码放在 template/：viewer.html 是页面骨架，viewer.css 负责样式，
 viewer.js 只是很薄的入口；实际交互按职责平铺在 template/*.js，
 build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和每本书的
-atlas.html 都由同一份源码生成，不再手工复制，避免模板分叉。
+单页都由同一份源码生成，不再手工复制，避免模板分叉。
 
 默认产出**单文件** HTML（数据内嵌，发给别人只用传一个文件）；
 加 --external 则把数据写成同目录 data.js，HTML 只引用它——适合数据大、
@@ -12,7 +16,7 @@ atlas.html 都由同一份源码生成，不再手工复制，避免模板分叉
 
 用法：
     python scripts/build.py --data output/青云签到三十年/data.json --out output/青云签到三十年/
-    python scripts/build.py --data output/fictional/data.json --out demo/ --name index.html
+    python scripts/build.py --data output/fictional/data.json --out demo/
     python scripts/build.py --data output/凡人修仙传/data.json --out output/凡人修仙传/ --external
 """
 
@@ -157,7 +161,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="data.json 路径")
     ap.add_argument("--out", required=True, help="输出目录")
-    ap.add_argument("--name", default="atlas.html", help="输出文件名")
+    ap.add_argument("--name", default="index.html",
+                    help="输出文件名，默认 index.html（单页档案固定这一个名字）")
     ap.add_argument("--template", default=str(ROOT / "template" / "viewer.html"))
     ap.add_argument("--external", action="store_true",
                     help="数据写成 data.js 外链，而不是内嵌")
@@ -206,7 +211,7 @@ def main():
         raise SystemExit(f"找不到模板 {tpl_path}")
 
     # --out 既接受目录也接受完整文件路径：以 .html 结尾就当文件名。
-    # 之前只认目录，传 path/to/atlas.html 会试图把它建成目录并崩掉。
+    # 之前只认目录，传 path/to/index.html 会试图把它建成目录并崩掉。
     out_arg = Path(args.out)
     if out_arg.suffix.lower() in (".html", ".htm"):
         out_dir, out_name = out_arg.parent, out_arg.name
@@ -275,6 +280,13 @@ def main():
 
     with open(out_file, "w", encoding="utf-8", newline="\n") as f:
         f.write(html)
+
+    # 旧版本默认写 atlas.html；同一目录里留着它，用户会分不清哪份是最新的。
+    # 只提示，不删——目录里可能有用户自己改过的文件。
+    legacy = out_dir / "atlas.html"
+    if legacy.exists() and legacy.resolve() != out_file.resolve():
+        print(f"提示    同目录还有旧产物 {legacy.name}（{legacy.stat().st_size / 1024:.0f} KB，"
+              "1.2.x 的默认名）；现在只出 index.html，可自行删除避免打开错文件")
 
     # 汇报关键指标，方便一眼判断这份视图值不值得发
     print(f"模板    {tpl_path}")

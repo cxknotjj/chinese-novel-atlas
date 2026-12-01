@@ -7,7 +7,7 @@
 ```text
 output/{书名}/data.json         结构化数据
 output/{书名}/anomalies.json    疑点索引（规则引擎生成）
-output/{书名}/atlas.html        单文件视图，双击打开
+output/{书名}/index.html       单文件视图，双击打开（固定名，不再产出 atlas.html）
 output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点）
 ```
 
@@ -193,9 +193,10 @@ python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `atlas.html`（仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件）。
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`；以前默认是 `atlas.html`，同一份数据被复制成两个名字，容易打开旧的那份）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 加 `--external` 则改为同目录 `data.js` 外链（数据大、要反复重建时用）。
+同目录若残留 1.2.x 的 `atlas.html`，构建只提示不删除——确认新版页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
 ### 第 7 步 · 疑点索引与读者站
@@ -234,7 +235,7 @@ python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --
 ## 硬性约束
 
 1. **不要把整本原文塞进上下文。** 抽取由执行 agent 按批（约 10 章）读取 `chapters/` 下的单章文件，写完批次 JSON 就丢弃原文。哪怕用户要求“你先读一遍整本”，也拒绝并解释：百万字读不进上下文，分批才可靠。
-2. **不要内嵌原文到产物。** `atlas.html` 只含结构化数据，原文用坐标引用（`ch03:p12`）。
+2. **不要内嵌原文到产物。** `index.html` 只含结构化数据，原文用坐标引用（`ch03:p12`）。
 3. **不要跳过校验。** 数据不合法时 viewer 会崩，用户只会看到白屏。
 4. **不要自己编造人物关系。** 抽取不到就留空，宁可图谱稀疏，也不要幻觉。
 5. **证据方位不编造；示意 2D 可随机摆放。** `spatial_relations` 只吃带原文证据的 `direction` / `distance` / `contain` / `adjacent`；没有原文句子就留空，证据不足的层留在拓扑。`map_layout` 只表达 `places.parent` 包含关系，原文没写方位时可以随机/自动摆放，但必须避开建筑 stamp、题签和其他节点标签；示意坐标不写回 `places`，也不当成证据坐标展示。

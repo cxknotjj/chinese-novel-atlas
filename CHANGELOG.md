@@ -2,6 +2,26 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.3.0 — 2026-12-01
+
+### Changed
+
+- **单页产物名固定为 `index.html`**：`build.py` 与 `atlas_map.py build` 的 `--name` 默认值从 `atlas.html` 改为 `index.html`。此前一本书会被产出成 `atlas.html` 与 `index.html` 两个名字的同一份内容（后者靠手工复制），用户分不清哪份是最新的，也出现过「两份地图完整度不一样」的误判。现在只出一份单页，读者站入口仍是 `reader/index.html`，两层不会互相覆盖；要另存再显式传 `--name`。
+- **同目录残留的旧 `atlas.html` 只提示不删除**：构建后若发现 1.2.x 的 `atlas.html`，打印「可自行删除，避免打开错文件」。目录里可能有用户改过的文件，脚本不代删。
+
+### Added
+
+- **`validate.py` 规则9 新增聚合警告**：地点整片缺 `level` / `branch` 时报一条「N 个地点缺 level/branch：地点志 L1–L4 分支与地图分层会退化成分组平铺」。此前这种数据能通过校验，但 `tests/test_place_taxonomy.py` 会直接失败，且地点志/地图静默退化——现在在数据层就能看见。
+
+### Docs
+
+- `README.md` / `README_EN.md` / `docs/功能文档.md` / `SKILL.md` / `references/analyze.md` / `references/map.md` / `references/export.md` 全部改为 `index.html`；`map.md` 的正式书页命令去掉 `--name atlas.html`。
+- `.github/workflows/contract.yml` 的构建冒烟改为断言 `out/index.html` 存在且 `out/atlas.html` 不存在。
+
+### Tests
+
+- 新增 `test_default_name_is_index_and_legacy_only_warned`：不传 `--name` 只出 `index.html`；旧 `atlas.html` 内容原样保留且终端给出提示。全套 `Ran 122 tests`；唯一失败项是 `output/凡人修仙传` 的地点缺 `level`（1.2.9 重建时那批数据没抽这两个字段），属数据缺口而非本次改动。
+
 ## 1.2.9 — 2026-12-01
 
 ### Fixed

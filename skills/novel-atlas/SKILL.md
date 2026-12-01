@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.2.9
+version: 1.3.0
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -63,6 +63,7 @@ python "<SKILL_DIR>/scripts/mentions.py" output/{书名}/ --apply
 python "<SKILL_DIR>/scripts/validate.py" output/{书名}/data.json
 
 # 3) 出页面：单文件档案 / 按进度截断的读者站
+#    单页产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
 python "<SKILL_DIR>/scripts/build.py" --data output/{书名}/data.json --out output/{书名}/
 python "<SKILL_DIR>/scripts/build_reader.py" --data output/{书名}/data.json --out output/{书名}/reader --single
 

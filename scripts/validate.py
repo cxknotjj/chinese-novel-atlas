@@ -197,6 +197,12 @@ def validate(data, report, chunk_meta=None):
                 cur = place[cur["parent"]]
             if isinstance(cur.get("level"), int) and cur["level"] != 1:
                 report.err("规则9", f"地点 {p.get('id')} 的路径没有落到 L1：终止于 {cur.get('id')}")
+    # 地点志 L1–L4 分支与地图分层都依赖 level/branch。旧档案没有这两个字段时
+    # 不判错（兼容 1.0 的数据），但整片缺失会让地点志退化成平铺，聚合成一条警告。
+    no_level = [p for p in data.get("places") or [] if p.get("level") is None]
+    if no_level:
+        report.warn("规则9", f"{len(no_level)} 个地点缺 level/branch：地点志 L1–L4 分支与地图"
+                            "分层会退化成分组平铺，补抽时带上这两个字段")
     # ---------- first_ch 语义：首现章不是「详写章」 ----------
     for p in data.get("places") or []:
         parent = place.get(p.get("parent")) if p.get("parent") else None

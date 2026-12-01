@@ -25,7 +25,7 @@ Novel Atlas parses the whole book into a structured archive, then publishes it t
 
 ## Why one skill, not a website
 
-The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `SKILL.md`) with six flows: analyze, ask, audit, compare, export and map. Its entry `SKILL.md` routes by intent and loads only the relevant `references/*.md`, so a simple question never drags in the whole 900-line manual. `reader/` and `atlas.html` are just publication surfaces over the same data.
+The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `SKILL.md`) with six flows: analyze, ask, audit, compare, export and map. Its entry `SKILL.md` routes by intent and loads only the relevant `references/*.md`, so a simple question never drags in the whole 900-line manual. `index.html` and `reader/` are just publication surfaces over the same data.
 
 - **Every claim carries a source coordinate.** People, places, relations, plot threads and map nodes all reference `chN:pM`. Inferences without textual evidence are not written into the archive.
 - **One dataset, many outputs.** Reader site, single-file eight-view HTML, map, setting compendium, character table, cross-book metrics.

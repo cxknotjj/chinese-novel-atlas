@@ -151,10 +151,41 @@ class InlineAssetTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0,
                              f"构建失败：{proc.stderr or proc.stdout}")
 
-            html = (out_dir / "atlas.html").read_text(encoding="utf-8")
+            html = (out_dir / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("__ASSET__:", html)
             self.assertNotIn('src="./data.js"', html)
             self.assertIn("data:image/webp;base64,", html)
+            self.assertFalse((out_dir / "atlas.html").exists(),
+                             "默认只出 index.html，不该再顺手写一份 atlas.html")
+
+    # 9b. 默认产物名契约：不传 --name 时只有 index.html；
+    #     同目录留着 1.2.x 的 atlas.html 时只提示、不覆盖也不删除。
+    def test_default_name_is_index_and_legacy_only_warned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tpl, assets = self._make_template(tmp)
+            self._write_asset(assets, "foo.webp", WEBP_BYTES)
+            data_dir = Path(tmp) / "data"
+            data_dir.mkdir()
+            data_json = data_dir / "data.json"
+            data_json.write_text(json.dumps(
+                {"meta": {"title": "测试书"}, "entities": [], "chapters": [],
+                 "foreshadows": []}, ensure_ascii=False), encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            out_dir.mkdir()
+            legacy = out_dir / "atlas.html"
+            legacy.write_text("OLD", encoding="utf-8")
+
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "build.py"),
+                 "--data", str(data_json), "--out", str(out_dir),
+                 "--template", str(tpl), "--skip-validate"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            self.assertTrue((out_dir / "index.html").is_file())
+            self.assertEqual(legacy.read_text(encoding="utf-8"), "OLD",
+                             "旧产物是用户的文件，构建不该改它")
+            self.assertIn("atlas.html", proc.stdout)
+            self.assertIn("可自行删除", proc.stdout)
 
     # 10. 反向保护：缺图占位 / 正则未命中的残留占位，构建都必须非零退出。
     def test_build_rejects_missing_or_leftover(self):
@@ -240,7 +271,7 @@ class InlineAssetTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
-            html = (out_dir / "atlas.html").read_text(encoding="utf-8")
+            html = (out_dir / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("data:image/webp;base64,", html)
             self.assertIn("assets/map/web/foo.webp", html)
             self.assertTrue((out_dir / "assets" / "map" / "web" / "foo.webp").exists())

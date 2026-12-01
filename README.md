@@ -21,7 +21,7 @@
 
 ## 为什么是 Skill 而不是网页
 
-- **核心是 1 个 Agent Skill，内含 6 条流程。** 分析、问答、对比、导出、地图、疑点复核都能被 Agent 直接调用；`reader/` 和 `atlas.html` 只是同一份数据的发布面。
+- **核心是 1 个 Agent Skill，内含 6 条流程。** 分析、问答、对比、导出、地图、疑点复核都能被 Agent 直接调用；`index.html` 和 `reader/` 只是同一份数据的发布面。
 - **每条结论都能回到原文。** 人物、地点、关系、伏笔、地图节点都带 `chN:pM` 坐标；没有证据的推断不写入档案。
 - **一份 `data.json` 投影成多种产物。** 读者站、单文件八视图、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
 - **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。`foreshadows.content` / 实体 `desc` 若写成回收期口吻（「后来 / 后被 / 最终…」），`validate.py` 会报「剧透」——页面按埋设章截断整条记录、不会改写文本。
@@ -81,10 +81,10 @@
 
 | 流程 | 自然语言入口 | 职责 | 主要产物 |
 |---|---|---|---|
-| `analyze` | “分析《我的书》完本” | 分章、批次抽取、合并、校验、快照 | `data.json`、`atlas.html` |
+| `analyze` | “分析《我的书》完本” | 分章、批次抽取、合并、校验、快照 | `data.json`、`index.html` |
 | `ask` | “韩立第几章筑基？” | 先查结构，再回原文；答案带坐标 | 带 `chN:pM` 的回答 |
 | `compare` | “对比两本书的伏笔回收率” | 节奏、伏笔、战力、势力、疑点密度 | `metrics.md`、`diff.json`、`compare.html` |
-| `export` | “导出《我的书》读者站” | 读者站 / 单文件 / 设定集 / 角色表 | `reader/`、`atlas.html`、MD/CSV |
+| `export` | “导出《我的书》读者站” | 读者站 / 单文件 / 设定集 / 角色表 | `reader/`、`index.html`、MD/CSV |
 | `map` | “给《我的书》做地图” | M0–M4 分级、JSON 编排、地图审计、渲染 | `map_layout`、PNG/SVG、地图页 |
 | `audit` | “复核《我的书》的疑点” | 疑点列表、证据回看、标记已核实/误报；可选 `--web` 联网核对（只碰别名/归属/术语等非剧情字段） | `anomalies-verdicts.json`、`review/web-leads.md` |
 
@@ -149,6 +149,8 @@ python scripts/build.py --data output/我的书/data.json --out output/我的书
 ```
 
 每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。长书（100 章以上）建议把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；约束见 SKILL.md 第 2 步。
+
+**单页名字固定为 `index.html`。** 一本书只产一份单页档案，`build.py` / `atlas_map.py build` 默认都写 `index.html`；以前默认 `atlas.html` 时容易出现 `atlas.html` 与 `index.html` 并存、用户分不清哪份最新。要另存再显式传 `--name`。
 
 **没有样书**：安装包只带脚本与素材，不带示例小说；直接用自己的书跑上面的流程即可。行为变更见仓库根 [`CHANGELOG.md`](CHANGELOG.md)。
 
@@ -227,7 +229,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --data ou
 
 ```text
 reader/index.html    静态读者站
-atlas.html           单文件八视图
+index.html           单文件八视图（固定名，不再产出 atlas.html）
 anomalies.json       疑点索引
 reader-manifest.json coverage / cutoff / 地图等级 / 疑点可见数
 ```
@@ -241,7 +243,7 @@ output/我的书/
   data.json               唯一事实源（字段以 schema 文档与校验器为准）
   anomalies.json          疑点索引
   anomalies-verdicts.json 人工复核（可选，不修改 anomalies.json）
-  atlas.html              单文件八视图
+  index.html              单文件八视图（固定名）
   reader/
     index.html            读者站入口
     data.js               external 模式的数据

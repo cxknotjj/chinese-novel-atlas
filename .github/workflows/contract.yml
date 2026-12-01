@@ -17,7 +17,7 @@ jobs:
       - name: Validate samples
         run: python scripts/validate.py output/fictional/data.json
       - name: Build sample viewer
-        run: python scripts/build.py --data output/fictional/data.json --out build-check --name index.html
+        run: python scripts/build.py --data output/fictional/data.json --out build-check
       - name: Generate anomalies
         run: python scripts/anomalies.py --data output/fictional/data.json --out build-check/anomalies.json
       - name: Map levels
@@ -59,7 +59,8 @@ jobs:
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
           python "$S/validate.py" data.json
           python "$S/build.py" --data data.json --out out/
-          test -s out/atlas.html
+          test -s out/index.html
+          test ! -e out/atlas.html
           python "$S/anomalies.py" --data data.json --out anomalies.json
           test -s anomalies.json
 

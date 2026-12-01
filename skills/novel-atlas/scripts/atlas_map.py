@@ -8,7 +8,7 @@ r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
     python atlas_map.py --project-root "<项目根>" info
     python atlas_map.py --project-root "<项目根>" audit  --data output/fictional/data.json
     python atlas_map.py --project-root "<项目根>" levels --data output/fictional/data.json
-    python atlas_map.py --project-root "<项目根>" build  --data ... --out demo --name index.html
+    python atlas_map.py --project-root "<项目根>" build  --data ... --out demo
 """
 
 from __future__ import annotations
@@ -410,7 +410,8 @@ def main() -> None:
     p_build = sub.add_parser("build", help="审计后构建单文件页面")
     p_build.add_argument("--data", required=True, help="data.json 路径")
     p_build.add_argument("--out", required=True, help="输出目录")
-    p_build.add_argument("--name", default="atlas.html", help="输出文件名，默认 atlas.html")
+    p_build.add_argument("--name", default="index.html",
+                         help="输出文件名，默认 index.html（单页档案固定这一个名字）")
     p_build.add_argument("--external", action="store_true", help="数据外置为 data.js，不内联")
     p_build.set_defaults(func=cmd_build)
 
