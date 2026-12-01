@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 
 RELATION_TYPES = {"kinship", "marriage", "romance", "service",
@@ -828,6 +828,7 @@ def validate(data, report, chunk_meta=None):
 def main():
     ap = argparse.ArgumentParser(description="校验 data.json 契约与剧情一致性")
     add_book(ap)
+    add_json(ap)
     ap.add_argument("--strict", action="store_true", help="警告也按失败处理")
     args = ap.parse_args()
 
@@ -846,6 +847,24 @@ def main():
 
     e_cnt = Counter(r for r, _ in rep.errors)
     w_cnt = Counter(r for r, _ in rep.warnings)
+    code = 1 if rep.errors or (args.strict and rep.warnings) else 0
+
+    if args.json:
+        emit_json(
+            "validate", book, code,
+            counts={"entities": len(data.get("entities") or []),
+                    "relations": len(data.get("relations") or []),
+                    "chapters": len(data.get("chapters") or []),
+                    "foreshadows": len(data.get("foreshadows") or []),
+                    "realms": len(data.get("realms") or []),
+                    "places": len(data.get("places") or [])},
+            summary={"errors": len(rep.errors), "warnings": len(rep.warnings),
+                     "errors_by_rule": dict(e_cnt), "warnings_by_rule": dict(w_cnt),
+                     "strict": bool(args.strict)},
+            errors=[{"rule": r, "message": m} for r, m in rep.errors],
+            warnings=[{"rule": r, "message": m} for r, m in rep.warnings],
+        )
+        return code
 
     print(f"校验 {p}")
     print(f"  实体 {len(data.get('entities') or [])} · 关系 {len(data.get('relations') or [])}"
@@ -865,12 +884,12 @@ def main():
     if rep.errors:
         print(f"结果：不通过 · 错误 {len(rep.errors)}（{dict(e_cnt)}）"
               f" · 警告 {len(rep.warnings)}（{dict(w_cnt)}）")
-        return 1
+        return code
     if args.strict and rep.warnings:
         print(f"结果：严格模式不通过 · 警告 {len(rep.warnings)}（{dict(w_cnt)}）")
-        return 1
+        return code
     print(f"结果：通过 · 警告 {len(rep.warnings)}（{dict(w_cnt)}）" if rep.warnings else "结果：通过")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

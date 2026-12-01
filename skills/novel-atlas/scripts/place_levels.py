@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
 
 # 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
 # 「洞府」被「府」抢先匹配。
@@ -135,6 +135,9 @@ def main() -> int:
 
     p_write = sub.add_parser("write", help="把可推导的 level/branch 写回 data.json")
     p_write.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
+    add_json(ap)
+    for _p in sub.choices.values():
+        add_json(_p, hidden=True)
 
     args = ap.parse_args()
     if not args.mode:
@@ -178,6 +181,10 @@ def main() -> int:
         unknown.append((p, why))
     filled = [r for r in rows if r[3]]
 
+    _saved_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
+
     for p, got, why, ok in rows:
         mark = "✓" if ok else "✗"
         lv = got.get("level", "-")
@@ -213,6 +220,21 @@ def main() -> int:
                 "已推导" if ok else "需人工"))
         Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"  报告 {args.report}")
+
+    code = 1 if (args.check and unknown) else 0
+
+    if args.json:
+        sys.stdout = _saved_stdout
+        emit_json(f"place_levels {args.mode}", book, code,
+                  total=len(places), pending=len(todo),
+                  derivable=len(filled), manual=len(unknown),
+                  written=str(path) if (args.write and filled) else None,
+                  report_file=args.report or None,
+                  items=[{"id": p.get("id"), "name": p.get("name"),
+                          "parent": p.get("parent"), "level": got.get("level"),
+                          "branch": got.get("branch"), "why": why, "ok": ok}
+                         for p, got, why, ok in rows])
+        return code
 
     if args.check and unknown:
         return 1

@@ -17,7 +17,7 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 
 默认只读；`web-plan` / `web-report` 两个子命令只写 `review/`，不修改 `data.json` 或 `anomalies.json`。
 
-**`--book` 写在子命令前面**：`audit.py --book <书目录> stats`。每个子命令只接受自己那几个参数，看 `audit.py <子命令> --help`。
+**`--book` 写在子命令前面**：`audit.py --book "<书目录>" stats`。每个子命令只接受自己那几个参数，看 `audit.py <子命令> --help`。
 
 ## 疑点的语义
 
@@ -41,7 +41,7 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 ### 1. 生成/刷新疑点
 
 ```bash
-python "<SKILL_DIR>/scripts/anomalies.py" --book output/凡人修仙传
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/凡人修仙传"
 ```
 
 只有数据变化后才需要重跑。读者站的 `build_reader.py` 也会自动生成。
@@ -49,8 +49,8 @@ python "<SKILL_DIR>/scripts/anomalies.py" --book output/凡人修仙传
 ### 2. 看统计与清单
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 stats
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 list --severity warning
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" stats
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" list --severity warning
 ```
 
 ### 3. 回原文核对
@@ -64,8 +64,8 @@ python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 list --sever
 ### 4. 标记复核结果
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 mark --id an_fs_xxx --status verified --note "第 73 章确有回收，误报"
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 mark --id an_x_xxx --status rejected
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" mark --id an_fs_xxx --status verified --note "第 73 章确有回收，误报"
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" mark --id an_x_xxx --status rejected
 ```
 
 复核结果写到 `anomalies-verdicts.json`，不修改 `anomalies.json`，方便重跑后保留人工判断。
@@ -87,7 +87,7 @@ python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 mark --id an
 ### 1. 生成核对清单
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 web-plan --limit 24
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" web-plan --limit 24
 ```
 
 产出 `review/web-questions.json` 和 `review/web-questions.md`。问题只来自数据缺口：
@@ -109,7 +109,7 @@ python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 web-plan --l
 ### 3. 汇总与隔离
 
 ```bash
-python "<SKILL_DIR>/scripts/audit.py" --book output/凡人修仙传 web-report
+python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" web-report
 ```
 
 产出 `review/web-leads.md`。以下情况进「已隔离」，不混进可参考区：

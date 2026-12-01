@@ -49,12 +49,12 @@ output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点�
 ### 第 1 步 · 分章
 
 ```bash
-python "<SKILL_DIR>/scripts/chunk.py" --book output/{书名} --src "<文件路径>"
+python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
 纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
 
-**一本书只有一个目录。** 章节、批次、`data.json`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book output/{书名}`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
+**一本书只有一个目录。** 章节、批次、`data.json`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book "output/{书名}"`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
 
 ```
 output/{书名}/
@@ -84,7 +84,7 @@ output/{书名}/
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
-- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book output/{书名} --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并
+- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告（1.2.9 的 800 章重跑就这样丢过一次）。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
@@ -109,7 +109,7 @@ output/{书名}/
 ### 第 3 步 · 合并与境界
 
 ```bash
-python "<SKILL_DIR>/scripts/merge.py" --book output/{书名} --genre 仙侠 --platform 起点
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 ```
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
@@ -131,9 +131,9 @@ python "<SKILL_DIR>/scripts/merge.py" --book output/{书名} --genre 仙侠 --pl
 境界必须先有权威表，否则各批次各自编号，`筑基` 会被排成第一境：
 
 ```bash
-python "<SKILL_DIR>/scripts/realms.py" --book output/{书名} write   # 产出 realms.candidate.json（扫描报告）
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write   # 产出 realms.candidate.json（扫描报告）
 # 读候选，按 references/schema.md 的 realms / power_history 结构手写 realms.json
-python "<SKILL_DIR>/scripts/merge.py" --book output/{书名}   # 重跑，以此为准（标注已在 meta.json）
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"   # 重跑，以此为准（标注已在 meta.json）
 ```
 
 `realms.candidate.json` 只是扫描结果（`realm_words` / `layer_max` / `techniques`），**不是 data 结构**；直接改名成 `realms.json` 会让 merge 报 `KeyError: 'realms'`。`realms.json` 要含 `realms`（order 从 1 连续递增）与可选的 `power_history`。
@@ -145,7 +145,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book output/{书名}   # 重跑，以此
 ### 第 4 步 · 提及追踪（决定超期判得准不准）
 
 ```bash
-python "<SKILL_DIR>/scripts/mentions.py" --book output/{书名} apply
+python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 ```
 
 这一步补 `last_mention_ch`：回全文找每条伏笔的指纹词最后一次出现在第几章。
@@ -172,7 +172,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book output/{书名} apply
 ### 第 5 步 · 校验
 
 ```bash
-python "<SKILL_DIR>/scripts/validate.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 ```
 
 校验失败则报告具体哪条不合法，**不要自行"修一下"**。
@@ -184,8 +184,8 @@ python "<SKILL_DIR>/scripts/validate.py" --book output/{书名}
 ### 第 6 步 · 构建视图
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名} check
-python "<SKILL_DIR>/scripts/build.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
 `place_levels.py ... check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、或父级自己也缺），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。不带子命令时默认 `check`，只读。
@@ -199,14 +199,14 @@ python "<SKILL_DIR>/scripts/build.py" --book output/{书名}
 ### 第 7 步 · 疑点索引与读者站
 
 ```bash
-python "<SKILL_DIR>/scripts/anomalies.py" --book output/{书名}
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 ```
 
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
 - `build_reader.py` 默认要求 data 自身的 `coverage.chapters_done == meta.chapters`；只分析了前 N 章、不冻结时加 `--allow-partial`，manifest 会写 `publishable: false`。
 - 要真正冻结到第 N 章，加 `--cutoff N`；这是显式副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --book output/{书名} --cutoff 50`（默认产出 `output/{书名}/reader-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader` 即可（cutoff 是副本模式，不需要 `--allow-partial`）。不要再手写 build-50.py。
+- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50`（默认产出 `output/{书名}/reader-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader` 即可（cutoff 是副本模式，不需要 `--allow-partial`）。不要再手写 build-50.py。
 - 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
 - 读者站必须有总览、阅读进度、全书搜索、疑点视图；未来内容默认锁定。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
@@ -215,18 +215,18 @@ python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
 
 ## 参数（以脚本实际支持为准）
 
-所有脚本用同一个 `--book <书目录>` 指书；`--out` 一律是**目录**，默认由书目录推导。
+所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 一律是**目录**，默认由书目录推导。
 
-- `chunk.py --book <书目录> --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
-- `lint_batch.py --book <书目录> --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修。
-- `merge.py --book <书目录>`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
-- `realms.py --book <书目录> [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 生成候选；`check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
-- `mentions.py --book <书目录> [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
-- `place_levels.py --book <书目录> [check|write]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）；通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`。
-- `anomalies.py --book <书目录>`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
-- `project.py --book <书目录> --cutoff N`：`--out <目录>`（默认 `<book>/reader-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--delivery single|assets|link`、`--skip-validate`。
-- `build.py --book <书目录>`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--name`。
-- `build_reader.py --book <书目录>`：`--out <目录>`（默认 `<book>/reader`）、`--delivery single|assets|link`（默认 single）、`--name`、`--cutoff`、`--snapshot`、`--label`、`--allow-partial`。
+- `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
+- `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修。
+- `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
+- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 生成候选；`check <体系文件>` 校验（缺 `data.json` 时只校验体系文件）。
+- `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
+- `place_levels.py --book "<书目录>" [check|write]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）；通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`。
+- `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
+- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/reader-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--delivery single|assets|link`、`--skip-validate`。
+- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--name`。
+- `build_reader.py --book "<书目录>"`：`--out <目录>`（默认 `<book>/reader`）、`--delivery single|assets|link`（默认 single）、`--name`、`--cutoff`、`--snapshot`、`--label`、`--allow-partial`。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 

@@ -53,7 +53,7 @@ Get-ChildItem output\*\data.json           # Windows PowerShell
 ### 5. 结构化查不到才回原文
 
 ```bash
-python "<SKILL_DIR>/scripts/seek.py" --book output/{书名} --keyword "云纹玉佩" --context 2
+python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹玉佩" --context 2
 ```
 
 `--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 `data.json`。

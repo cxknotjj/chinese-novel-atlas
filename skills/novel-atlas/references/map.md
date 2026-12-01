@@ -86,10 +86,10 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 地图等级表示**证据能力**，不是视觉好坏。先跑：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book <书目录>
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book "<书目录>"
 ```
 
-只关心分级、不想指定项目根时，也可以用 `python "<SKILL_DIR>/scripts/map_levels.py" --book <书目录>`。
+只关心分级、不想指定项目根时，也可以用 `python "<SKILL_DIR>/scripts/map_levels.py" --book "<书目录>"`。
 
 | 等级 | 条件 | 渲染行为 |
 |---|---|---|

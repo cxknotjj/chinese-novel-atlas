@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, batch_file, book_of, chunk_meta  # noqa: E402
+from novel_atlas.book import add_book, add_json, batch_file, book_of, chunk_meta, emit_json  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -122,6 +122,7 @@ def main():
     ap = argparse.ArgumentParser(description="单批抽取结果校验")
     add_book(ap)
     ap.add_argument("--batch", required=True, help="批次名（batch-08）或批次文件路径")
+    add_json(ap)
     args = ap.parse_args()
 
     book = book_of(args.book)
@@ -131,12 +132,20 @@ def main():
     meta = load_json(cm) if cm else {}
     chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
     errors, warnings = check(batch, meta, chapters_dir)
+    code = 1 if errors else 0
+
+    if args.json:
+        emit_json("lint_batch", book, code, batch=path.name,
+                  summary={"errors": len(errors), "warnings": len(warnings)},
+                  errors=list(errors), warnings=list(warnings))
+        return code
+
     for msg in warnings:
         print(f"  ! [warning] {msg}")
     for msg in errors:
         print(f"  ✗ [error] {msg}")
     print(f"批次 {path.name}：错误 {len(errors)} · 警告 {len(warnings)}")
-    return 1 if errors else 0
+    return code
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 
 from bisect import bisect_right  # noqa: E402
 from collections import Counter  # noqa: E402
@@ -149,6 +149,9 @@ def main():
                           help="只列沉默超过这么多章的（默认 50）")
     sub.add_parser("apply", help="把重算后的提及状态写回 data.json")
     sub.add_parser("places", help="反查地点首现章，产出 place-first-check.json")
+    add_json(ap)
+    for _p in sub.choices.values():
+        add_json(_p, hidden=True)
 
     args = ap.parse_args()
     if not args.mode:
@@ -157,6 +160,11 @@ def main():
     args.report = args.mode == "report"
     args.apply = args.mode == "apply"
     args.check_places = args.mode == "places"
+
+    # --json 时人读输出改走 stderr，stdout 只留最后那一个 JSON。
+    _saved_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
 
     root = book_of(args.book)
     data = json.loads((root / "data.json").read_text(encoding="utf-8"))
@@ -222,10 +230,10 @@ def main():
         print(f"  未匹配 {row['id']}：{row['content']} → 建议 {', '.join(row['suggest']) or '无稀有专名，改为从原文补关键词'}")
     print(f"输出 {dst}")
 
+    thr = changed = None
     if args.apply:
         # 直接写回 data.json，省掉「merge 要跑两次」的别扭。
         # status 的重算复用 merge.py 的规则，保证只有一处真源。
-        import sys
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from merge import apply_status
 
@@ -249,6 +257,19 @@ def main():
         active = [v for v in rows if v["silent"] <= args.min_silent]
         print(f"\n线索仍活跃（沉默 ≤{args.min_silent} 章）：{len(active)} 条")
         print(f"线索已断（沉默 >{args.min_silent} 章）：{len(rows) - len(active)} 条")
+
+    if args.json:
+        sys.stdout = _saved_stdout
+        silent = sorted([(k, v) for k, v in out.items() if v["silent"] is not None],
+                        key=lambda kv: -kv[1]["silent"])[:12]
+        emit_json(f"mentions {args.mode}", root, 0,
+                  chapters={"total": total_ch, "analyzed_to": live, "on_disk": on_disk},
+                  foreshadows={"total": len(data.get("foreshadows") or []),
+                               "tracked": len(out), "no_keyword": no_kw},
+                  mentions_file=str(dst),
+                  applied=bool(args.apply), threshold=thr, applied_changes=changed,
+                  most_silent=[{"id": k, **v} for k, v in silent])
+        return 0
 
 
 if __name__ == "__main__":

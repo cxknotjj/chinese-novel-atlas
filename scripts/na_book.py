@@ -30,6 +30,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -41,12 +42,27 @@ def add_book(ap, help_text: str = "书目录（含 data.json / chapters/ / out/�
 
 
 def book_of(value) -> Path:
-    """把 --book 解析成存在的书目录；传成文件时直接给出正确写法。"""
+    """把 --book 解析成存在的书目录。
+
+    相对路径按**当前工作目录**解析，这是最容易踩的坑：agent 的 cwd 一旦不在
+    项目根，所有命令都会报「找不到书目录」，而报错里不提 cwd 的话要猜好几轮。
+    所以这里把 cwd、同级的其他书、以及绝对路径写法一起给出来。
+    """
     p = Path(value).expanduser()
     if p.is_file():
         raise SystemExit(f"--book 要传书目录，不是文件：{p}\n  正确写法：--book {p.parent}")
     if not p.is_dir():
-        raise SystemExit(f"找不到书目录 {p}\n  书目录由 chunk.py 创建，形如 output/书名/")
+        cwd = Path.cwd()
+        lines = [f"找不到书目录 {p}", f"  当前目录 {cwd}（--book 的相对路径按它解析）"]
+        parent = p.parent if str(p.parent) not in ("", ".") else cwd
+        if parent.is_dir():
+            peers = sorted(x.name for x in parent.iterdir()
+                           if x.is_dir() and (x / "data.json").is_file())
+            if peers:
+                shown = "、".join(peers[:8]) + ("…" if len(peers) > 8 else "")
+                lines.append(f"  {parent} 下有这些书：{shown}")
+        lines.append(f"  绝对路径写法：--book {p if p.is_absolute() else cwd / p}")
+        raise SystemExit("\n".join(lines))
     return p.resolve()
 
 
@@ -165,3 +181,43 @@ def resolve_profile(book: Path, overrides: dict) -> tuple[dict, dict]:
         else:
             values[k], origins[k] = PROFILE_DEFAULTS.get(k, ""), "default"
     return values, origins
+
+
+# ---------------- --json 输出 ----------------
+#
+# 这些脚本原本只打印给人看的对齐文本。要给上层（MCP / 其它程序）用时，
+# 靠正则解析文本既脆弱又容易随文案改动失效，所以统一加 --json。
+#
+# 外壳固定四个键，其余字段由各脚本自己补：
+#   ok       退出码是否为 0
+#   status   ok / needs_attention / error
+#   command  脚本名（有子命令时写成 "realms check"）
+#   book     书目录的绝对路径
+#
+# status 区分 needs_attention 的原因：退出码 1 在多数脚本里表示「数据有问题、
+# 需要人工处理」，不是脚本本身故障；上层不该把它当工具坏了去重试。
+
+def add_json(ap, hidden: bool = False) -> None:
+    """加 --json。
+
+    有子命令的脚本要两边都加：主 parser 上一次（`--book X --json scan`），每个子
+    parser 上一次（`--book X scan --json`）。子 parser 用 SUPPRESS 的默认值，
+    没传时不会把主 parser 已经设好的 True 覆盖成 False。
+    """
+    if hidden:
+        ap.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help=argparse.SUPPRESS)
+    else:
+        ap.add_argument("--json", action="store_true",
+                        help="以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」）")
+
+
+def emit_json(command: str, book, code: int, status: str | None = None, **fields) -> None:
+    payload = {
+        "ok": code == 0,
+        "status": status or ("ok" if code == 0 else ("needs_attention" if code == 1 else "error")),
+        "command": command,
+        "book": str(book),
+    }
+    payload.update({k: v for k, v in fields.items() if v is not None})
+    print(json.dumps(payload, ensure_ascii=False, indent=2))

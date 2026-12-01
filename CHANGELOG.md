@@ -2,6 +2,28 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.7.0 — 2026-12-01
+
+**给 8 个高频脚本加 `--json`，并把两个静默坑改成明示错误。** 起因是评估「要不要把脚本包成 MCP Server」：结论是 MCP 会把这 82 个参数从「按需可见」变成「每轮常驻」（18 tool 约 3,100–4,700 token），而最值钱的收益其实是输入侧的类型校验与输出侧的结构化——后者可以不做 MCP 就拿到。
+
+### Added
+
+- **`--json`**：`chunk` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build`。stdout 只有一个 JSON，人读进度改走 stderr。外壳固定 `ok` / `status` / `command` / `book` 四键，`status=needs_attention` 专门表示「数据有问题」（退出码 1），与「脚本故障」区分开。不加 `--json` 时输出与以前逐字一致。
+- **`na_book.emit_json()` / `add_json()`**：统一外壳，避免 8 个脚本各写一套。有子命令的脚本主 parser 与每个子 parser 都注册（子 parser 用 `SUPPRESS` 默认值，不会把主 parser 已设的 True 覆盖掉），所以 `--book X --json check` 和 `--book X check --json` 都成立。
+
+### Fixed
+
+- **`--book` 找不到目录时的报错补上 cwd。** 原来只打印「找不到书目录 output/x」，完全没提相对路径是按当前目录解析；agent 的 cwd 一旦不在项目根，14 条命令会连环失败且要猜好几轮。现在打印当前目录、同级已有的书（`output 下有这些书：fictional、凡人修仙传`）、以及绝对路径写法。
+- **文档里 95 处 `--book` 参数补上双引号。** 书名常带空格，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书`——这个报错看不出原因是空格。`SKILL.md` 的「寻址」段补了这条约定。
+
+### Tests
+
+- 新增 `tests/test_json_contract.py` 7 例：五个脚本的实际 JSON 输出是**纯 JSON**（能 parse）、外壳四键齐全、`status` 与退出码一致、8 个脚本的 help 里都有 `--json`。
+
+### 说明
+
+- 实测口径：`add_argument` 共 82 个，其中 73 个有默认值。转成 JSON Schema 后 18 个 tool 约 9,370 字符（3,100–4,700 token）、只包 8 个高频脚本约 4,937 字符（1,600–2,500 token）。MCP 化本身没有实施，`--json` 是它的前置条件，也可独立使用。
+
 ## 1.6.0 — 2026-12-01
 
 **参数结构重排：4 个脚本的「子命令」从假变真。** 参数的**数量**几乎没动（83 → 82），动的是**结构**——每个开关只出现在它真正生效的那个子命令下面。

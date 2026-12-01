@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, write_meta  # noqa: E402
+from novel_atlas.book import add_book, add_json, emit_json, write_meta  # noqa: E402
 
 ENCODINGS = ["utf-8-sig", "utf-8", "gb18030", "gbk", "big5", "utf-16"]
 # 高频汉字：用来给「同一串字节按不同编码解出来」的候选打分。
@@ -372,6 +372,7 @@ def main():
                     help="少于这么多字的章直接丢弃（默认 300；短篇/样章用 0）")
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
     ap.add_argument("--quiet", action="store_true", help="不打印逐章明细，只留最终统计")
+    add_json(ap)
     args = ap.parse_args()
 
     text, enc = read_text(args.src)
@@ -477,6 +478,20 @@ def main():
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     # 顺带把书身份落个初值：merge 会在此基础上补齐并写回，之后重跑不必再传标注参数。
     write_meta(work_dir, {"source_file": meta["source"]})
+
+    if args.json:
+        emit_json("chunk", work_dir, 0,
+                  status="needs_attention" if not records else None,
+                  source=meta["source"], encoding=enc,
+                  mode=name, mode_desc=desc, used_fallback=used_fallback,
+                  chapters_found=total_found, chapters_written=len(records),
+                  chapters_skipped=skipped, total_chars=total,
+                  volume_count=meta["volume_count"], has_front_matter=bool(front),
+                  chapters=records,
+                  warnings=None if records else [
+                      f"没有写出任何章节：切出 {len(chunks)} 块，全部短于 --min-chars {args.min_chars}",
+                      "短篇/样书加 --min-chars 0 重跑；否则先确认章节标题被识别（可用 --mode 强制模式）"])
+        return 0
 
     if args.quiet:
         print(f"{name}\t{len(records)}\t{total}")

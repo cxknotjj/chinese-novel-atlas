@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 
 # 通用境界词表（按从低到高的常见序列，仅作候选提示，不预设某本书的顺序）
 REALM_WORDS = [
@@ -195,7 +195,7 @@ def report(words, layers, techs, chapters):
         print("  realms[].stages 装层数，realm.order 装境界高低。")
 
 
-def check(root, spec_path):
+def check(root, spec_path, as_json: bool = False):
     """校验体系文件；有 data.json 时再校验 power_history。"""
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
     errs, warns = [], []
@@ -217,9 +217,15 @@ def check(root, spec_path):
 
     data_path = Path(root) / "data.json"
     if not data_path.exists():
+        code = 0 if not errs else 1
+        if as_json:
+            emit_json("realms check", root, code, spec=str(spec_path),
+                      realms=len(realm_list), checked_data=False,
+                      errors=errs, warnings=[])
+            return code
         print(f"校验体系 {spec_path}: {len(realm_list)} 个境界")
         print("\n".join(errs) if errs else "无错误（未找到 data.json，只校验体系文件）")
-        return 0 if not errs else 1
+        return code
 
     order = {r["id"]: r.get("order", 99) for r in realm_list}
     stages = {r["id"]: set(r.get("stages") or []) for r in realm_list}
@@ -238,12 +244,19 @@ def check(root, spec_path):
             if i and order.get(p["realm"], 99) < order.get(ph[i - 1]["realm"], 99):
                 warns.append(f"{e['name']}: ch{p['ch']} 由 {ph[i-1]['realm']} 降到 {p['realm']}（跌境？）")
 
+    code = 0 if not errs else 1
+    if as_json:
+        emit_json("realms check", root, code, spec=str(spec_path),
+                  realms=len(realm_list), checked_data=True,
+                  entities=len(data["entities"]),
+                  errors=errs, warnings=warns)
+        return code
     print(f"校验 {len(data['entities'])} 个实体")
     print("\n".join(errs) if errs else "无错误")
     if warns:
         print("\n降境警告：")
         print("\n".join(warns))
-    return 0 if not errs else 1
+    return code
 
 
 def main():
@@ -258,6 +271,9 @@ def main():
     p_check = sub.add_parser("check", help="校验手写的 realms.json 结构与顺序")
     p_check.add_argument("spec", nargs="?", default="",
                          help="体系文件路径（相对书目录或绝对路径）")
+    add_json(ap)
+    for _p in sub.choices.values():
+        add_json(_p, hidden=True)
 
     args = ap.parse_args()
     if not args.mode:
@@ -271,12 +287,13 @@ def main():
         # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下
         if not spec.is_absolute() and not spec.is_file() and (book / spec).is_file():
             spec = book / spec
-        raise SystemExit(check(book, spec))
+        raise SystemExit(check(book, spec, as_json=args.json))
 
     chapters = load_chapters(book)
     words, layers, techs = scan(chapters)
-    report(words, layers, techs, chapters)
 
+    out = None
+    cand = None
     if args.mode == "write":
         cand = {
             "note": "自动扫描的候选体系，需人工确认 order 与 stages 后再用于 merge",
@@ -293,6 +310,23 @@ def main():
         }
         out = Path(book) / "realms.candidate.json"
         out.write_text(json.dumps(cand, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if args.json:
+        emit_json(f"realms {args.mode}", book, 0,
+                  chapters=len(chapters),
+                  realm_words=(cand or {}).get("realm_words") or [
+                      {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
+                       "first_ch": r["first_ch"]}
+                      for w, r in sorted(words.items(), key=lambda x: -(x[1]["weight"]))],
+                  layer_max={k: v["max"] for k, v in layers.items()},
+                  techniques=(cand or {}).get("techniques") or [
+                      {"name": k, "max_layer": v["max_layer"], "first_ch": v["first_ch"]}
+                      for k, v in sorted(techs.items(), key=lambda x: -x[1]["count"])[:30]],
+                  candidate_file=str(out) if out else None)
+        return 0
+
+    report(words, layers, techs, chapters)
+    if out:
         print(f"\n已写入 {out}")
 
 

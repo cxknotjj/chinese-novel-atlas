@@ -52,10 +52,10 @@ python scripts/chunk.py path/to/novel.txt --out output/mybook/
 #    (no API key, no external client)
 
 # 3. merge, track mentions, validate, build
-python scripts/merge.py --book output/mybook --genre xianxia --platform qidian
-python scripts/mentions.py --book output/mybook apply
-python scripts/validate.py --book output/mybook
-python scripts/build.py --book output/mybook
+python scripts/merge.py --book "output/mybook" --genre xianxia --platform qidian
+python scripts/mentions.py --book "output/mybook" apply
+python scripts/validate.py --book "output/mybook"
+python scripts/build.py --book "output/mybook"
 ```
 
 For long books (100+ chapters), split the batches across 4–8 sub-agents in parallel: the parent only dispatches, validates each batch, and runs the final merge. Output is identical to serial extraction, just faster — rules in `skills/novel-atlas/references/analyze.md`, step 2.

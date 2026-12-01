@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, anomalies_file, book_of, load_data  # noqa: E402
+from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json, load_data  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
@@ -179,6 +179,7 @@ def main():
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
                     help="跳过构建前的 data.json 契约校验（仅用于临时预览）")
+    add_json(ap)
     args = ap.parse_args()
 
     book = book_of(args.book)
@@ -233,6 +234,9 @@ def main():
         except SystemExit:
             pass
     used_assets = sorted(set(ASSET_RE.findall("\n".join(asset_sources))))
+    _saved_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
     if asset_mode == "link" and used_assets:
         # single 形态把底图全塞进 HTML；只有显式要 assets/link 才走拷目录
         size = sum((asset_source(tpl_path, p).stat().st_size
@@ -288,6 +292,23 @@ def main():
               "1.2.x 的默认名）；现在只出 index.html，可自行删除避免打开错文件")
 
     # 汇报关键指标，方便一眼判断这份视图值不值得发
+    expired = sum(1 for f in data.get("foreshadows") or [] if f.get("status") == "overdue")
+
+    if args.json:
+        sys.stdout = _saved_stdout
+        emit_json("build", book, 0,
+                  output=str(out_file), size_bytes=out_file.stat().st_size,
+                  delivery=args.delivery, template=str(tpl_path),
+                  asset_mode=asset_mode, external=bool(external),
+                  counts={"entities": len(data.get("entities") or []),
+                          "chapters": len(data.get("chapters") or []),
+                          "foreshadows": len(data.get("foreshadows") or []),
+                          "overdue_foreshadows": expired},
+                  inline_assets={"count": _inline_stats["count"],
+                                 "raw_bytes": _inline_stats["bytes"]},
+                  legacy_atlas_html=str(legacy) if legacy.exists() else None)
+        return 0
+
     print(f"模板    {tpl_path}")
     delivery = {"single": "单文件内嵌（数据 + 素材）",
                 "assets": "数据内嵌 + 素材外链 assets/",
@@ -301,7 +322,6 @@ def main():
               f"（base64 后约 {_inline_stats['bytes'] * 1.34 / 1024:.0f} KB）：{files}")
     print(f"内容    {data['meta']['title']} · {len(data.get('entities') or [])} 实体 · "
           f"{len(data.get('chapters') or [])} 章 · {len(data.get('foreshadows') or [])} 伏笔")
-    expired = sum(1 for f in data.get("foreshadows") or [] if f.get("status") == "overdue")
     if expired:
         print(f"        其中 {expired} 条伏笔已超期")
 

@@ -7,12 +7,12 @@
 ## 六种导出
 
 ```bash
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format reader
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format single
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format md
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format csv
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format fs
-python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format site
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format reader
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format single
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format md
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format csv
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format fs
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format site
 ```
 
 `--format all` 一次产出全部；`--out` 可改输出目录（默认 `<book>/export/`）。
@@ -32,13 +32,13 @@ python "<SKILL_DIR>/scripts/export.py" --book output/{书名} --format site
 
 ```bash
 # 全书已分析完：直接出读者站
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 
 # 只分析了前 N 章（data 自身覆盖不足）：加 --allow-partial
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/凡人修仙传 --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/凡人修仙传" --allow-partial
 
 # 冻结到某一章：--cutoff 本身就是副本模式，不需要 --allow-partial
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/凡人修仙传 --cutoff 500
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/凡人修仙传" --cutoff 500
 ```
 
 - `--cutoff N` 生成真正冻结到第 N 章的副本；它是显式的副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端也会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。

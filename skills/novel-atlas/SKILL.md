@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.6.0
+version: 1.7.0
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -47,7 +47,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 寻址：所有脚本只认 `--book`
 
-**每个脚本都用同一个参数指书**：`--book output/{书名}`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（1.4.0 起旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
+**每个脚本都用同一个参数指书**：`--book "output/{书名}"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（1.4.0 起旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
 
 ```
 output/{书名}/             ← --book 就是这一层
@@ -71,37 +71,54 @@ output/{书名}/             ← --book 就是这一层
 
 `--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据另存 `data.js` + 素材 `assets/`（站点部署）。
 
+**路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同级已有的书。
+
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
 **模式是子命令，不是开关。** `place_levels.py … check|write`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
+
+## `--json`：给程序读的输出
+
+8 个高频脚本（`chunk` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+
+| 键 | 含义 |
+| --- | --- |
+| `ok` | 退出码是否为 0 |
+| `status` | `ok` / `needs_attention` / `error` |
+| `command` | 脚本名；有子命令时写成 `realms check` 这种 |
+| `book` | 书目录的绝对路径 |
+
+`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`。
+
+退出码语义不变：`0` 通过 / `1` 需要处理 / `2` 参数错。不用 `--json` 时输出与以前完全一致，人读文本没有被替换。
 
 ## 最短路径
 
 ```bash
 # 1) 分章（抽取由 agent 读 chapters/ 完成，模板见 scripts/batch_template.md）
 #    不足 300 字的章默认被丢弃（可能写出 0 章且退出码 0）；样书/短篇加 --min-chars 0
-python "<SKILL_DIR>/scripts/chunk.py" --book output/{书名} --src "<文件路径>"
+python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 
 # 2) 每批写完立刻自检（错误非零退出）→ 合并批次 → 全局境界 → 重跑合并 → 提及追踪 → 校验
-python "<SKILL_DIR>/scripts/lint_batch.py" --book output/{书名} --batch batch-01
-python "<SKILL_DIR>/scripts/merge.py" --book output/{书名} --genre 仙侠 --platform 起点
+python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-01
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 # ↑ 标注只需这一次：会写进 meta.json，之后重跑不用再传
-python "<SKILL_DIR>/scripts/realms.py" --book output/{书名} write    # 产出 realms.candidate.json
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write    # 产出 realms.candidate.json
 # 核对候选后按 references/schema.md 的 realms/power_history 结构手写 realms.json，不要直接改名 candidate
 # 候选里 realm_words / layer_max 全空（书里没有境界词）就跳过这步，直接跑下面的第二次 merge
-python "<SKILL_DIR>/scripts/merge.py" --book output/{书名}
-python "<SKILL_DIR>/scripts/mentions.py" --book output/{书名} apply
-python "<SKILL_DIR>/scripts/validate.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
+python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 # 地点 level/branch 不由 merge 生成：缺了地点志会平铺、地图分层只剩骨架
-python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名} check
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
 # 3) 出页面：单页档案 / 读者站（默认都是单文件，不用再加参数）
 #    单页产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
-python "<SKILL_DIR>/scripts/build.py" --book output/{书名}
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/{书名}
+python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 
 # 4) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/reader-N）
-python "<SKILL_DIR>/scripts/project.py" --book output/{书名} --cutoff 50
+python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
 **书身份只传一次。** `--title` / `--author` / `--genre` / `--platform` / `--status` 第一次 merge 时传，脚本写进 `<book>/meta.json`；之后重跑 merge 省略它们也不会被重置（1.4.0 及以前会静默重置成「未标注」/空）。要改就再传一次，值会覆盖并写回。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。

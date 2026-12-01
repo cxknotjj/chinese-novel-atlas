@@ -2,7 +2,7 @@
 
 > **适用范围与前置条件**：本文记录一次「merge 别名过度归并」事故从诊断到上线的完整闭环，对应仓库形态为「仓库根 `scripts/` 源码 + `skills/novel-atlas/` 分发副本」，Python 3.9+、仅用标准库、不需要 API key；本次改动对应版本 1.3.1 → 1.3.2，提交 `59f5787`。下文 `<SKILL_DIR>` 指当前加载到的 skill 目录（仓库内即 `skills/novel-atlas`，安装后以实际路径为准）；跑脚本前先 `cd` 到书目录或仓库根，产出路径相对当前工作目录。
 >
-> **命令已按 1.4.0 的寻址契约重写**：所有脚本只认 `--book <书目录>`，`--out` 一律是产物目录，交付形态用 `--delivery single|assets|link`。旧版的 `--data` / `--dir` / `--workdir` / `--single` / `--external` / `--assets` 已移除，照抄 1.3.x 的历史命令会直接报 `unrecognized arguments`。
+> **命令已按 1.4.0 的寻址契约重写**：所有脚本只认 `--book "<书目录>"`，`--out` 一律是产物目录，交付形态用 `--delivery single|assets|link`。旧版的 `--data` / `--dir` / `--workdir` / `--single` / `--external` / `--assets` 已移除，照抄 1.3.x 的历史命令会直接报 `unrecognized arguments`。
 >
 > 约定：每个阶段按 **目的 / 命令 / 验收判据 / 踩过的坑** 四段写；命令均为单行可直接粘贴。正文中不维护实体数、关系数、警告数、字节数、耗时等易变数字，这些只在文末附录「某次实测快照」出现，并标注为示例值。
 
@@ -15,11 +15,11 @@
 **命令**
 
 ```bash
-python "<SKILL_DIR>/scripts/validate.py" --book output/<书名>
+python "<SKILL_DIR>/scripts/validate.py" --book "output/<书名>"
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/anomalies.py" --book output/<书名> --list
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/<书名>" --list
 ```
 
 基线对照探针（放在书目录 `spec/` 下的临时脚本，只读两份 `data.json`）：遍历新数据每个实体的 `aliases`，若别名恰好命中基线另一实体的正名，即记为「疑似把别人当别名吸收」的条目；同时统计别名条数、实体条数与基线的差值。校验结果、疑点清单与基线对照汇总进质量报告（`output/<书名>/` 下的报告 HTML），作为定性依据。
@@ -178,31 +178,31 @@ python -m unittest discover -s tests -q
 **命令**（书目录为当前工作目录；`<SKILL_DIR>` 按安装位置替换）
 
 ```bash
-python "<SKILL_DIR>/scripts/merge.py" --book output/<书名> --genre <题材> --platform <平台> --status 完结
+python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>" --genre <题材> --platform <平台> --status 完结
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/mentions.py" --book output/<书名> apply
+python "<SKILL_DIR>/scripts/mentions.py" --book "output/<书名>" apply
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/validate.py" --book output/<书名>
+python "<SKILL_DIR>/scripts/validate.py" --book "output/<书名>"
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book output/<书名> check
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" check
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/anomalies.py" --book output/<书名>
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/<书名>"
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/build.py" --book output/<书名>
+python "<SKILL_DIR>/scripts/build.py" --book "output/<书名>"
 ```
 
 ```bash
-python "<SKILL_DIR>/scripts/build_reader.py" --book output/<书名> --allow-partial
+python "<SKILL_DIR>/scripts/build_reader.py" --book "output/<书名>" --allow-partial
 ```
 
 **验收判据**
@@ -307,7 +307,7 @@ python "<解压目录>/novel-atlas/scripts/atlas_map.py" --project-root "<解压
 ```
 
 入口脚本逐个 `--help`（merge、lint_batch、validate、build、build_reader、place_levels、mentions、compare、seek、export、project、realms、anomalies、chunk、audit），确认退出码 0、参数齐全。
-4. 端到端构建冒烟：把真实 `data.json` 放进临时书目录，跑 `build.py --book <临时书目录>`（默认单文件），再跑 `validate.py --book <临时书目录>`。
+4. 端到端构建冒烟：把真实 `data.json` 放进临时书目录，跑 `build.py --book "<临时书目录>"`（默认单文件），再跑 `validate.py --book "<临时书目录>"`。
 5. 用解压包覆盖安装副本（`robocopy /E`），对关键文件（`SKILL.md`、`scripts/na_names.py`、`scripts/na_merge_entities.py`、`references/analyze.md`）逐个比对哈希。
 6. 仓库根再跑全量单测与 `sync_skills.py --check`；删除临时解压目录与打包临时目录。
 
@@ -355,7 +355,7 @@ git commit -F <消息文件>
 
 | # | 现象（原始报错/输出） | 根因 | 正确做法 |
 | --- | --- | --- | --- |
-| 1 | `merge.py --book output/<书名>/data.json` 报错：`--book 要传书目录，不是文件` | `--book` 要的是书目录，不是 `data.json`；传成文件时脚本直接拒绝并给出父目录 | 传目录：`python "<SKILL_DIR>/scripts/merge.py" --book output/<书名> --genre ...` |
+| 1 | `merge.py --book "output/<书名>/data.json"` 报错：`--book 要传书目录，不是文件` | `--book` 要的是书目录，不是 `data.json`；传成文件时脚本直接拒绝并给出父目录 | 传目录：`python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>" --genre ...` |
 | 2 | 1.3.x 上 `build.py` 默认出「素材外链 assets/」版，与文档说的「单文件」不符 | 旧版 `--assets` 默认 `auto`，无 `map_layout` 时走 `link`；1.4.0 起默认 `--delivery single`，单文件才是默认 | 什么都不带即单文件；要外链才显式 `--delivery assets`（或 `link`） |
 | 3 | `build_reader.py --out reader\index.html`：`out.mkdir(parents=True, exist_ok=True)` 抛 `FileExistsError [WinError 183]` | `--out` 接收的是**目录**路径；把它传成已存在的同名文件后，`mkdir` 遇到同名文件即使 `exist_ok=True` 也报错（存在的是文件而非目录） | `--out` 传目录：`--out output/<书名>/reader`；先移走旧目录再重建 |
 | 4 | `build_reader.py` 漏 `--allow-partial`：`发布要求 100% 覆盖：当前 800 / 2443 章；补齐批次后重跑，或加 --allow-partial` 直接退出 | `require_complete=not args.allow_partial`，章节未全覆盖时门禁拒绝发布 | 只抽了部分章时加 `--allow-partial`；全书补齐后去掉该参数重建 |
@@ -364,7 +364,7 @@ git commit -F <消息文件>
 | 7 | 4 个同名拆分 `_2` 实体（李氏 / 刘氏 / 王氏 / 严氏）在批次补丁里找不到对应 id，简介写不进去 | `_2` 后缀是 merge 终局 id 唯一化时才追加的；批次阶段只有主条 id | 不在批次层处理；merge 之后在 `data.json` 上按 `id[:-2]` 从同名主条继承 `desc` / `desc_safe` |
 | 8 | `sync_skills.py` 同步后无法证明副本没漂移 | 同步写入不等于一致性验证；没有 `--check` 结果，副本可能仍有手工改动残留 | 同步后必须再跑 `python scripts/sync_skills.py --check`，退出码 0、报「与源码一致」才算数 |
 | 9 | 三处实体数对不上：脚本直调 `merge_entities` 得一个数、`merge.py` 实跑得一个数、reader 视图又是一个数 | 口径不同：探针只跑实体归并；`merge.py` 全管线还含器物/概念重复清理等步骤；reader 按 cutoff 只保留首现章 ≤ cutoff 的实体，未来首现实体被排除 | 对账前先确认口径：实体归并输出看 `merge_log.summary.output_entities`；落盘数看 `data.json`；读者站数看 reader manifest `counts.entities`，不要把三者当成同一指标 |
-| 10 | `place_levels.py --check .` 报错：`the following arguments are required: --book` | 1.4.0 起所有脚本统一用 `--book` 指书目录，位置参数与 `--data` 都已移除；1.5.0 起 `--check` / `--write` / `--apply` 又改成子命令 | `python "<SKILL_DIR>/scripts/place_levels.py" --book output/<书名> check`；`anomalies.py --book output/<书名>` |
+| 10 | `place_levels.py --check .` 报错：`the following arguments are required: --book` | 1.4.0 起所有脚本统一用 `--book` 指书目录，位置参数与 `--data` 都已移除；1.5.0 起 `--check` / `--write` / `--apply` 又改成子命令 | `python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" check`；`anomalies.py --book "output/<书名>"` |
 | 11 | `build_reader.py --book ... --dir reader`：`unrecognized arguments: --dir` | 产物目录只有一个开关 `--out`，没有 `--dir` | `--out` 可省略（默认 `<book>/reader`）；要改位置才传 `--out` |
 | 12 | 全量单测首次跑报 vendor / 副本一致性断言失败（源码与副本文件数或内容不一致） | 改了仓库 `scripts/` 源码，分发副本尚未同步 | 先 `python scripts/sync_skills.py` 再跑全量测试；测试通过后补 `--check` 复核 |
 | 13 | 校验输出重定向到 `spec/validate-1.txt` 时报「找不到路径」 | 当前 CWD 在仓库根，`spec/` 目录在书目录下，相对路径解析不到 | 输出文件用书名目录下的完整/相对路径（`output/<书名>/spec/validate-1.txt`），或先 `cd` 进书目录 |
