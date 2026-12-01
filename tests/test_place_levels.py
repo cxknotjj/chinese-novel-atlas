@@ -104,6 +104,16 @@ class CliTest(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn("需人工判定 1", r.stdout)
 
+    def test_check_fails_on_l2_without_parent(self):
+        """字段齐全但 L2 没有 parent：check 不能再报「待补 0」退出 0。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_x", "山门", level=2, branch="continent")])
+            r = self._run("--book", str(Path(p).parent), "check")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("待补 0", r.stdout)
+            self.assertIn("层级结构错误", r.stdout)
+            self.assertIn("没有 parent", r.stdout)
+
     def test_write_fills_missing_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [
@@ -145,6 +155,13 @@ class LintPlaceTaxonomyTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("level / branch" in w for w in warnings), warnings)
         self.assertTrue(any("青云山" in w for w in warnings))
+
+    def test_l2_without_parent_is_error(self):
+        batch = {"entities": [], "relations": [], "chapters": [],
+                 "places": [{"id": "p_x", "name": "山门", "level": 2,
+                             "branch": "continent"}]}
+        errors, _ = lint_batch.check(batch, {}, None)
+        self.assertTrue(any("没有 parent" in e for e in errors), errors)
 
 
 if __name__ == "__main__":

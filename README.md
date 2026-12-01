@@ -59,7 +59,7 @@
 
 **二、沉默最久的一条从第 7 章起就没再出现，跨 793 章。** 它是韩立修行的起点（一丝与正阳劲截然不同的凉气），此后再未被文本提及。工具标「超期」是对的——对读者来说，这个来历确实悬了 793 章。
 
-**三、原著用的是功法层数，不是「练气 / 筑基」。** 前 800 章里标准境界词几乎不出现。逐批抽取时 10 个批次有 9 个的 `realms` 是空的，剩下那个自己编了 `order: 1` 的「筑基」。所以境界必须**全局定义**（`realms.py` 全文扫描 → 人工确认 → `merge.py` 注入），不能由批次各自建立。这正是 [境界全局定义](skills/novel-atlas/references/schema.md) 那条硬约束的来历。
+**三、原著用的是功法层数，不是「练气 / 筑基」。** 前 800 章里标准境界词几乎不出现。逐批抽取时 10 个批次有 9 个的 `realms` 是空的，剩下那个自己编了 `order: 1` 的「筑基」。所以境界必须**全局定义**（抽取前 `realms.py write` 全文扫描并自动定序 → 人工核对 → `merge.py` 注入），不能由批次各自建立。这正是 [境界全局定义](skills/novel-atlas/references/schema.md) 那条硬约束的来历。
 
 | 疑点索引：每条带证据，可标已核实/误报 | 境界轨迹：多色相 + 同境界浅到深 |
 |---|---|
@@ -125,7 +125,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 1. 下载 <https://github.com/cxknotjj/chinese-novel-atlas/archive/refs/heads/master.zip>
 2. 解压后把 `skills/novel-atlas/` 这一个目录拷进 skill root：Claude Code 是 `~/.claude/skills/`，WorkBuddy 是 `~/.workbuddy/skills/`
-3. 重开会话，skill 列表里出现 `novel-atlas` 即成功
+3. 重开会话，skill 列表里出现 `webnovel-world-atlas` 即成功。目录名是 `novel-atlas`（也是 `/plugin install` 的插件名），但 `SKILL.md` 的 `name` 用的是平台资产名 `webnovel-world-atlas`：资产名首次上传后固定、不可修改，改成目录名会导致上传被平台拒绝。
 
 地图流程也随 skill 可用：平铺素材与 `atlas-kit/manifest.json` 都在包内，`atlas_map.py` 直接以 skill 目录为项目根。
 

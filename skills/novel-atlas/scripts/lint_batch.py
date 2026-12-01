@@ -112,6 +112,15 @@ def check(batch, meta, chapters_dir):
              + ("…" if len(no_tax) > 6 else "")
              + "）：地点志 L1–L4 与地图分层会退化，按 references/place-taxonomy.md 补")
 
+    # 只查「缺字段」不够：L2+ 没有 parent 是结构错误，merge 不会修，
+    # 到 validate.py 规则9 才报错就太晚了（批次阶段就该拦住）。
+    for p in batch.get("places") or []:
+        if (isinstance(p, dict) and isinstance(p.get("level"), int)
+                and not isinstance(p.get("level"), bool)
+                and p["level"] > 1 and not p.get("parent")):
+            err(f"地点 {p.get('name') or p.get('id')} 是 L{p['level']} 但没有 parent"
+                "（L1 才能为空），按 references/place-taxonomy.md 补")
+
     for f in batch.get("foreshadows") or []:
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
             err(f"伏笔 {f.get('id')} importance 越界：{f['importance']}")

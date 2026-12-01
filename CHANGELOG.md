@@ -2,6 +2,27 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.2 — 2026-12-01
+
+**新用户视角重装审查的修复：安装后看到的技能名说清楚了，缺档案不再甩堆栈，地点结构错误在批次阶段就拦住。**
+
+从发布包冷装到空工作目录、用 3 章样书跑通六条流程后，发现的问题都集中在「用户看不懂 / 校验太晚」，不改数据结构与命令接口。
+
+### Fixed
+
+- **README 安装说明与宿主显示不一致**：`SKILL.md` 的 `name: webnovel-world-atlas` 是平台资产名（首次上传即固定，改成目录名会导致上传被拒），目录名 `novel-atlas` 只是命令路径与 `/plugin install` 的插件名。原来写「列表里出现 `novel-atlas` 即成功」，现在明确两种名字的分工。
+- **README 境界口径停在 1.8.1 之前**：「人工确认 → merge 注入」改成「抽取前 `realms.py write` 扫描并自动定序 → 人工核对 → merge 注入」。
+- **`mentions.py` 缺 `data.json` 时抛原始 `FileNotFoundError`**：这是唯一直读 `data.json` 的入口，其余脚本都走 `novel_atlas.book.data_file` 的友好提示。现在统一走 `load_data()`，输出「先跑 merge.py」。
+- **`place_levels.py check` 漏判字段齐全但结构非法的地点**：`level=2, parent=null` 时原来报「待补 0」并退出 0，紧接着 `validate.py` 规则9 却拒绝整个 `data.json`。现在 check / write 都识别这种地点、退出码 1，终端与 `--json`（`invalid_parent`）和 `--report` 都给出明细。
+- **`lint_batch.py` 同样只查 level/branch 是否缺失**：现在把「L2+ 没有 parent」打成 error，写完批次当场就能发现，不用等到 merge 后的 validate。
+
+### Added
+
+- `tests/test_skill_vendor.py` 新增两条护栏：frontmatter 名必须是平台资产名且 README 说清两种名字；SKILL.md / plugin / marketplace / CHANGELOG 版本号必须一致。
+- `tests/test_skill_vendor.py` 新增 `mentions.py` 缺档案的友好提示测试；`tests/test_place_levels.py` 新增 check 误报与 lint error 各一条。
+
+**208 tests OK（1 skip）**，较 1.8.1 增 5 例。
+
 ## 1.8.1 — 2026-12-01
 
 **境界体系改成抽取前一次建好，省掉"手写 realms.json + 第二次 merge"；短章被丢弃时明确指出是哪几章。**

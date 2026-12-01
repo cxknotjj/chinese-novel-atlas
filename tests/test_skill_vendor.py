@@ -71,6 +71,41 @@ class SkillVendorTest(unittest.TestCase):
         self.assertTrue((d / "scripts" / "audit.py").exists())
         self.assertTrue((d / "scripts" / "atlas_map.py").exists())
 
+    def test_frontmatter_name_is_platform_asset_name(self):
+        """平台资产名首次上传即固定；目录名 novel-atlas 不能反过来覆盖它。
+
+        1.2.9 曾因为把 frontmatter 改成 novel-atlas 导致整包上传被拒，
+        而安装目录名、命令路径、插件名都仍是 novel-atlas——这两个名字
+        刻意不同，README 必须说清，测试负责防止再次「顺手统一」。
+        """
+        skill = (ROOT / "skills" / "novel-atlas" / "SKILL.md").read_text(encoding="utf-8")
+        name = next(line.split(":", 1)[1].strip()
+                    for line in skill.splitlines() if line.startswith("name:"))
+        self.assertEqual(name, "webnovel-world-atlas")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("skill 列表里出现 `webnovel-world-atlas` 即成功", readme)
+
+    def test_version_markers_align(self):
+        """SKILL.md / plugin / marketplace / CHANGELOG 的版本号必须一致。"""
+        def from_frontmatter(path):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("version:"):
+                    return line.split(":", 1)[1].strip().strip('"')
+            self.fail(f"{path} 没有 version 字段")
+
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        heading = next(line for line in changelog.splitlines() if line.startswith("## "))
+        plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        versions = {
+            from_frontmatter(ROOT / "skills" / "novel-atlas" / "SKILL.md"),
+            plugin["version"],
+            market["metadata"]["version"],
+            market["plugins"][0]["version"],
+            heading.replace("## ", "", 1).split()[0],
+        }
+        self.assertEqual(len(versions), 1, f"版本号不一致：{sorted(versions)}")
+
     def test_prune_protects_skill_owned_scripts(self):
         """prune 曾把 skill 自有的 audit.py 当成「多余文件」删掉。"""
         import importlib.util
@@ -91,6 +126,20 @@ class SkillVendorTest(unittest.TestCase):
 
 class MentionsScopeTest(unittest.TestCase):
     """只分析了前 5 章时，第 8 章的提及不能算数。"""
+
+    def test_missing_data_gets_friendly_error(self):
+        """缺 data.json 时给「先跑 merge」提示，不把 traceback 甩给新用户。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "book"
+            book.mkdir()
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "mentions.py"),
+                 "--book", str(book), "apply"],
+                capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("先跑 merge.py", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
 
     def _make_book(self, tmp: str) -> Path:
         book = Path(tmp)

@@ -186,6 +186,12 @@ def main() -> int:
         unknown.append((p, why))
     filled = [r for r in rows if r[3]]
 
+    # 字段齐全也可能结构非法：L2+ 必须有 parent，否则 validate.py 规则9 会拒绝
+    # 整个 data.json。这里提前拦住，避免 check 报「待补 0」却让后续流程卡死。
+    broken = [p for p in places
+              if isinstance(p.get("level"), int) and not isinstance(p.get("level"), bool)
+              and p["level"] > 1 and not p.get("parent")]
+
     _saved_stdout = sys.stdout
     if args.json:
         sys.stdout = sys.stderr
@@ -204,6 +210,11 @@ def main() -> int:
         print("  需人工补 parent 或类型的地点：" +
               "、".join(f"{p.get('name')}({why})" for p, why in unknown[:8]) +
               ("…" if len(unknown) > 8 else ""))
+    if broken:
+        print("  层级结构错误：" +
+              "、".join(f"{p.get('name')}({p.get('id')}) L{p['level']} 没有 parent"
+                       for p in broken[:8]) +
+              ("…" if len(broken) > 8 else ""))
 
     if args.write and filled:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
@@ -215,7 +226,8 @@ def main() -> int:
     if args.report:
         lines = ["# 地点层级推导报告", "",
                  f"- 数据：`{path.as_posix()}`",
-                 f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}", "",
+                 f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}"
+                 f" · 层级结构错误 {len(broken)}", "",
                  "| id | 名称 | 父级 | 推导 level | 推导 branch | 依据 | 状态 |",
                  "|---|---|---|---|---|---|---|"]
         for p, got, why, ok in rows:
@@ -226,13 +238,14 @@ def main() -> int:
         Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"  报告 {args.report}")
 
-    code = 1 if (args.check and unknown) else 0
+    code = 1 if broken or (args.check and unknown) else 0
 
     if args.json:
         sys.stdout = _saved_stdout
         emit_json(f"place_levels {args.mode}", book, code,
                   total=len(places), pending=len(todo),
                   derivable=len(filled), manual=len(unknown),
+                  invalid_parent=len(broken),
                   written=str(path) if (args.write and filled) else None,
                   report_file=args.report or None,
                   items=[{"id": p.get("id"), "name": p.get("name"),
@@ -241,7 +254,7 @@ def main() -> int:
                          for p, got, why, ok in rows])
         return code
 
-    if args.check and unknown:
+    if broken or (args.check and unknown):
         return 1
     return 0
 
