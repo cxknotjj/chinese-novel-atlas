@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.5 — 2026-12-02
+
+**证据坐标从「有就行」改成「能落到原文」。**
+
+之前 `validate.py` 对 `relations[].evidence` 与伏笔 `plant_quote` / `payoff_quote` 零校验：实测一本 800 章的书里有 54 条写成 `ch420:23`（缺 `p`），13 条段落号指向不存在的段落，照样通过；空间关系的 `evidence.quote` 也没和原文比对。校验通过只能说明结构自洽，说明不了证据可用。
+
+### Added
+
+- `validate.py` 新增「证据」校验：坐标只认 `chN` / `chN:pM`，章号必须在 `1..chapters`；书目录有 `chapters/` 时核对段落号是否落在该章非空段数内，并把空间关系的 `evidence.quote` 与该章原文逐字比对（去空白后包含），不一致给 warning。
+- `validate.py` 新增 `--first-ch`：用 `chapters/` 反查地点实际首现章，与 `first_ch` 不一致的进「首现」警告（实测一本 800 章的书翻出 43 条候选，1 秒跑完）。
+
+### Changed
+
+- `schema.md` / `schema-spatial.md` / `analyze.md` 补充坐标写法、`pM` 口径（第 M 个非空段落，与 `seek.py` 一致）与校验行为；拆书第 6 步增加 `--first-ch`。
+
+### Tests
+
+**215 tests OK（1 skip）**，新增 5 条证据校验用例（写法、段落越界、伏笔章号、quote 命中、`--first-ch`）。
+
 ## 1.8.4 — 2026-12-02
 
 **把空间与地图的字段契约从数据契约里拆出来，拆书只读它用得上的部分。**

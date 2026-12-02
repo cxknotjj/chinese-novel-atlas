@@ -299,6 +299,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 1. `evidence.ch` 与 `first_ch` 不一致（`证据章 220 与 first_ch 144 不一致`）。
 2. 层内 direction+distance 约束数为 1–2（`该层仅 N 条方向/距离约束，M2 会回退`）。
+3. 书目录下有 `chapters/` 时，`evidence.quote` 在 `evidence.ch` 那章原文里找不到（去空白后不包含）。
 
 ### spatial.json（书目录下的可选输入文件）
 

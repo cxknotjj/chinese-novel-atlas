@@ -30,6 +30,9 @@ HOOK_TYPES = {"悬念", "反转", "冲突", "危机", "爽点", "无"}
 EMOTIONS = {"爽", "压抑", "紧张", "温情", "悲", "平"}
 FORESHADOW_STATUS = {"planted", "paid", "overdue", "dropped"}
 
+# 证据坐标的规范写法：chN 或 chN:pM。pM 对应章节文件里的第 M 个非空段落（与 seek.py 一致）。
+COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
+
 # 回收期视角的措辞：出现在 desc / content 里，读者站无法按章截断，等于剧透。
 SPOILER_MARKS = ("后来", "后被", "最终", "结局", "其实是", "真相是")
 CONCEPT_KINDS = {"worldview", "golden_finger", "technique",
@@ -73,7 +76,7 @@ def num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def validate(data, report, chunk_meta=None):
+def validate(data, report, chunk_meta=None, book=None):
     # ---------- 结构 ----------
     for key in ("meta", "volumes", "realms", "entities", "relations",
                 "chapters", "foreshadows", "knowledge", "places", "concepts"):
@@ -384,6 +387,71 @@ def validate(data, report, chunk_meta=None):
         if c.get("kind") not in CONCEPT_KINDS:
             report.err("枚举", f"设定 {c.get('id')} kind 越界：{c.get('kind')}")
 
+    # ---------- 证据坐标：格式 / 章号 / 段落存在性 ----------
+    # 契约里证据是坐标指针（chN 或 chN:pM）。这里保证指针写法规范、能落到真实段落；
+    # 有 chapters/ 原文时才做段落号与原文命中核对。
+    chapters_total = meta.get("chapters") if isinstance(meta.get("chapters"), int) else None
+    book_ch_dir = (book / "chapters") if book is not None else None
+    _paras = {}
+    _texts = {}
+
+    def chapter_paragraphs(ch):
+        if book_ch_dir is None:
+            return None
+        if ch not in _paras:
+            f = book_ch_dir / f"ch-{ch:04d}.txt"
+            _paras[ch] = (sum(1 for ln in f.read_text(encoding="utf-8", errors="replace").splitlines()
+                              if ln.strip()) if f.exists() else None)
+        return _paras[ch]
+
+    def chapter_text(ch):
+        if book_ch_dir is None:
+            return None
+        if ch not in _texts:
+            f = book_ch_dir / f"ch-{ch:04d}.txt"
+            _texts[ch] = f.read_text(encoding="utf-8", errors="replace") if f.exists() else None
+        return _texts[ch]
+
+    def check_coord(where, raw):
+        m = COORD_RE.fullmatch(str(raw))
+        if not m:
+            report.err("证据", f"{where} 的坐标 {raw!r} 不是 chN / chN:pM")
+            return None
+        ch = int(m.group(1))
+        if chapters_total is not None and not 1 <= ch <= chapters_total:
+            report.err("证据", f"{where} 的章号 ch{ch} 超出 1..{chapters_total}")
+            return None
+        p = int(m.group(2)) if m.group(2) else None
+        if p is not None:
+            n = chapter_paragraphs(ch)
+            if n is not None and p > n:
+                report.warn("证据", f"{where} 的坐标 ch{ch}:p{p} 越界（该章只有 {n} 段）")
+        return ch, p
+
+    for r in data.get("relations") or []:
+        tag = f"{r.get('s')}→{r.get('t')}"
+        ev = r.get("evidence")
+        if not isinstance(ev, list):
+            report.err("证据", f"关系 {tag} 的 evidence 必须是坐标数组")
+            continue
+        if not ev:
+            report.warn("证据", f"关系 {tag} 没有证据坐标")
+        for raw in ev:
+            check_coord(f"关系 {tag}", raw)
+
+    for f in data.get("foreshadows") or []:
+        for key, ch_key in (("plant_quote", "plant_ch"), ("payoff_quote", "payoff_ch")):
+            raw = f.get(key)
+            if raw in (None, ""):
+                continue
+            got = check_coord(f"伏笔 {f.get('id')} 的 {key}", raw)
+            if got is None:
+                continue
+            declared = f.get(ch_key)
+            if isinstance(declared, int) and declared != got[0]:
+                report.warn("证据", f"伏笔 {f.get('id')} 的 {key} 指向 ch{got[0]}，"
+                                    f"但 {ch_key}={declared}")
+
     # ---------- 空间关系（spatial_relations，可选） ----------
     # 缺失或空 list 不算错误：M2 回退 M1 是视图行为，不是数据问题。
     spatial = data.get("spatial_relations")
@@ -463,6 +531,10 @@ def validate(data, report, chunk_meta=None):
                     report.err("空间", f"空间关系 {rid or tag} evidence.quote 超过 120 字")
                 if "\n" in quote or "\r" in quote:
                     report.err("空间", f"空间关系 {rid or tag} evidence.quote 含换行")
+                text = chapter_text(ech) if in_ch_range(ech) else None
+                if text is not None and re.sub(r"\s+", "", quote) not in re.sub(r"\s+", "", text):
+                    report.warn("证据", f"空间关系 {rid or tag} 的 evidence.quote "
+                                        "在该章原文中找不到")
             if in_ch_range(ech) and isinstance(fc, int) and ech != fc:
                 report.warn("空间", f"证据章 {ech} 与 first_ch {fc} 不一致")
 
@@ -831,6 +903,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(ap)
     add_json(ap)
     ap.add_argument("--strict", action="store_true", help="警告也按失败处理")
+    ap.add_argument("--first-ch", action="store_true",
+                    help="用 chapters/ 原文反查地点首现章，报告与 first_ch 不一致的候选")
     return ap
 
 
@@ -849,7 +923,17 @@ def main():
     rep = Report()
     cm_path = book / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
-    validate(data, rep, chunk_meta=cm)
+    validate(data, rep, chunk_meta=cm, book=book)
+
+    if args.first_ch:
+        ch_dir = book / "chapters"
+        if not ch_dir.is_dir():
+            raise SystemExit(f"{ch_dir} 不存在：--first-ch 需要分章原文")
+        import mentions as _mentions
+        corpus, spans = _mentions.load_chapters(ch_dir)
+        for row in _mentions.check_place_first(data, corpus, spans):
+            rep.warn("首现", f"地点 {row['name']}（{row['id']}）first_ch={row['first_ch']}，"
+                             f"原文首现在 ch{row['text_first_ch']}，确认后回写")
 
     e_cnt = Counter(r for r, _ in rep.errors)
     w_cnt = Counter(r for r, _ in rep.warnings)

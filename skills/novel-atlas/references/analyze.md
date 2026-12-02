@@ -185,9 +185,14 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 
 ```bash
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}" --first-ch   # 有 chapters/ 时
 ```
 
 校验失败只报告具体哪条不合法，**不要自行"修一下"**。空间关系与地图的校验规则见 `references/schema-spatial.md` 的「validate 空间规则」「validate 地图规则」。
+
+`--first-ch` 用 `chapters/` 原文反查每个地点的实际首现章，与 `first_ch` 不一致的进「首现」警告（实测一本 800 章的书能翻出几十条，多数是把「建立条目章」当成了首现章）。逐条核对后回写 `first_ch`，不要整批替换。
+
+「证据」类错误/警告说明坐标不可用：写法不是 `chN` / `chN:pM`、章号越界、段落号超过该章段数，或空间关系的 quote 在该章原文里找不到。这些要回原文修，不能改校验规则绕过。
 
 ### 第 7 步 · 构建视图
 

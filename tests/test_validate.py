@@ -8,6 +8,7 @@
 import copy
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -429,6 +430,80 @@ class ContractTest(unittest.TestCase):
         self.assertFalse(report.errors, f"空 routes 不应报错：{report.errors[:5]}")
         self.assertTrue(any("跨区航路未配置" in msg for _, msg in report.warnings),
                         f"没有提示未配置航路：{report.warnings[:5]}")
+
+
+class EvidenceCheckTest(unittest.TestCase):
+    """证据坐标：写法、段落存在性、原文命中。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sample = json.loads(
+            (ROOT / "output" / "fictional" / "data.json").read_text(encoding="utf-8"))
+
+    def check(self, data, book=None):
+        report = Report()
+        validate(data, report, book=book)
+        return report
+
+    @staticmethod
+    def _book(tmp, chapters):
+        book = Path(tmp)
+        ch_dir = book / "chapters"
+        ch_dir.mkdir(parents=True)
+        for ch, text in chapters.items():
+            (ch_dir / f"ch-{ch:04d}.txt").write_text(text, encoding="utf-8")
+        return book
+
+    def test_non_canonical_coordinate_rejected(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = ["ch05:12"]
+        report = self.check(data)
+        self.assertTrue(any("不是 chN" in msg for _, msg in report.errors),
+                        f"没有拒绝 ch05:12：{report.errors[:5]}")
+
+    def test_paragraph_out_of_range_warns(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = ["ch01:p9"]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(tmp, {1: "第一段。\n\n第二段。\n"}))
+        self.assertTrue(any("越界" in msg for _, msg in report.warnings),
+                        f"没有提示段落号越界：{report.warnings[:5]}")
+
+    def test_foreshadow_quote_ch_mismatch_warns(self):
+        data = copy.deepcopy(self.sample)
+        foreshadow = data["foreshadows"][0]
+        foreshadow["plant_ch"] = 1
+        foreshadow["plant_quote"] = "ch02:p1"
+        report = self.check(data)
+        self.assertTrue(any("plant_ch=1" in msg for _, msg in report.warnings),
+                        f"没有提示伏笔坐标章号不一致：{report.warnings[:5]}")
+
+    def test_spatial_quote_must_exist_in_text(self):
+        data = copy.deepcopy(self.sample)
+        rel = data["spatial_relations"][0]
+        rel["evidence"] = {"ch": 1, "quote": "这句话不在原文里"}
+        rel["first_ch"] = 1
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(tmp, {1: "真正的原文。\n"}))
+        self.assertTrue(any("原文中找不到" in msg for _, msg in report.warnings),
+                        f"没有提示 quote 与原文不符：{report.warnings[:5]}")
+
+    def test_first_ch_flag_reports_mismatch(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            book = self._book(tmp, {1: "青云山在东方。\n", 2: "又见青云山。\n"})
+            data = copy.deepcopy(self.sample)
+            place = data["places"][0]
+            place["name"] = "青云山"
+            place["aliases"] = []
+            place["first_ch"] = 2
+            (book / "data.json").write_text(
+                json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            out = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "validate.py"),
+                 "--book", str(book), "--first-ch"],
+                capture_output=True, text=True, encoding="utf-8")
+        self.assertIn("首现", out.stdout, out.stdout[-500:])
 
 
 if __name__ == "__main__":

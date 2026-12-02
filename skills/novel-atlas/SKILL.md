@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 1.8.4
+version: 1.8.5
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
@@ -41,7 +41,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ## 四条共同契约
 
 1. **先找数据。** 一切从这里开始：`output/{书名}/data.json`。找不到就是还没拆，走 analyze。
-2. **证据要能回原文。** 结论必须给可追溯坐标：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。
+2. **证据要能回原文。** 结论必须给可追溯坐标：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。坐标只认这两种写法，`pM` 要落在该章的非空段落范围内，`validate.py` 会核对。
 3. **默认只读。** 除用户明确要求，不直接改 `data.json`；要改走 `scripts/merge.py`、`scripts/mentions.py` 这类带校验的入口。
 4. **不调外部 API。** 抽取、问答、复核都由执行 agent 自己完成；脚本只做确定性处理，不需要 key。
 
