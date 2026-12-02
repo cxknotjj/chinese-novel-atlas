@@ -1,7 +1,7 @@
 ---
 name: webnovel-world-atlas
 version: 2.0.0
-display_name: 小说设定地图集
+display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
 description_en: "Compile a web novel into a searchable, spoiler-safe settings atlas: extraction, in-book Q&A, anomaly audit, comparison, export, and map rendering."
@@ -21,7 +21,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **行为变更**见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
 
-# Novel Atlas · 小说设定地图集
+# Novel Atlas · 网文世界档案
 
 一部小说 → 一份 `data.json`（人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN[:pM]` 原文坐标（有段落才写 pM））→ 六个流程共用它。
 

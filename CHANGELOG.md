@@ -19,7 +19,7 @@
 
 - `novel_atlas.reader.*` 命名空间拆掉：`cutoff`、`anomaly_rules`、`map_levels`、`versions` 提升为顶层模块（`na_cutoff.py`、`na_anomaly_rules.py`、`na_map_levels.py`、`na_versions.py`）；`anomalies.py --cutoff` 的过滤改用 `anomaly_known()`。
 - `project.py` 默认产物目录 `<book>/reader-N` → `<book>/project-N`。
-- skill `display_name` 改为「小说设定地图集」，页面 `<title>` 与首页 kicker 同步改名。
+- 页面 `<title>`、首页 kicker 与 skill 文档标题改为「小说设定地图集」；skill `display_name` 保持「网文世界档案」，产物名与 skill 名分开。
 - CI：读者站构建冒烟改为 `project.py` 投影冒烟；`na_schema.py` 的工具清单去掉 `build_reader`。
 
 ### Tests
