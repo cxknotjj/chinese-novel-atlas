@@ -15,7 +15,7 @@ venv/
 # 章节切分中间产物
 chapters/
 
-# 本地临时区（gold 生成脚本、打包产物、试验副本）
+# 本地临时区（打包产物、试验副本）
 .tmp/
 
 # 系统文件
@@ -53,7 +53,3 @@ atlas-kit/preview/geo-*.png
 dist/
 
 .workbuddy/
-
-# gold 复核页与 atlas 产物（eval/build_gold_*.py 生成，可随时重跑）
-eval/gold/atlas/
-eval/gold/*.review.html

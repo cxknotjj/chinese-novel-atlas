@@ -116,41 +116,24 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
 - **证据幻觉率**：候选的 `chN[:pM]` + `quote` 能否落到真实段落。只对带 `quote`
   的证据可判；只有坐标的算「无法核验」，不算幻觉。
 
-## 在 atlas 里看这份 gold
+## 只保留标注与打分
 
-gold set 的字段比 `data.json` 少（没有 id、简介、关系证据、章节摘要），直接塞进
-视图是跑不起来的。两个生成器各自解决一个用途：
+gold 的字段比 `data.json` 少（没有 id、简介、关系证据、章节摘要）。要把它塞进 atlas
+视图，就得补一堆结构占位：`tension` 统一 0.5、地点没有坐标、简介只能是「首现第 N
+章」。渲染出来必然比正常产物空（地图页无布局、节奏页一条直线），那是 gold 的数据
+边界，不是产品缺陷，留在仓库里容易被误当成交付物。
 
-```bash
-# 1) 当成一本正常的书：补结构字段 → data.json → index.html（单文件，双击可开）
-python eval/build_gold_atlas.py \
-  --gold eval/gold/凡人修仙传-1-200.json \
-  --chapters output/凡人修仙传/chapters \
-  --work ".tmp/gold-book/凡人修仙传" \
-  --out eval/gold/atlas/index.html
+所以这个目录只留三样东西：**标注数据**、`audit_gold.py`（自审）、
+`scripts/accuracy.py`（打分）。
 
-# 2) 逐条复核：gold 与候选并排、可打标、导出 JSON
-python eval/build_gold_review.py \
-  --book output/凡人修仙传 \
-  --gold eval/gold/凡人修仙传-1-200.json \
-  --out eval/gold/凡人修仙传-1-200.review.html
-```
+原来那两个演示脚本和产物已移到仓库外：`../novel-atlas-gold-preview/`，用法见那里的
+README。它们依赖 `NOVEL_ATLAS_REPO` 指向本仓库根，不再按 `eval/` 的路径推。
 
-第一条只补**结构**，不补内容，口径写在 `meta.note` 里：简介优先用 gold 的 `note`
-（每个条目都写了「他是谁/是什么」的一句事实），没有才退到「首现第 N 章」；关系与
-伏笔证据从章节原文逐字摘（先找两端同段，再从 first_ch 往后扫到同章，最后退到单端；
-仍找不到就丢掉这条边并打印名单），章节摘要取原文首句；`tension` 统一 0.5、
-`hook_type` 统一「无」——gold 没标节奏，**节奏页那条直线不代表原书节奏**。
+顺带记下 gold 自身的两处已知缺口（审计不算错，只是没标）：28 个地点没有
+`level`/`branch`；境界「结丹」「元婴」与「炼气」同为 `first_ch=127`，因为三者都是
+第 127 章体系总述时首次作为境界名出现（「练气」第 16 章那次是动词用法，已写进
+`first_ch_note`）。
 
-`validate.py` 会对结果报 3 条警告，都是 gold 自身的缺口，不是转换引入的：
-
-- 28 个地点没有 `level` / `branch`（gold 只标了名字与首现，没标层级）；
-- 境界「结丹」「元婴」与「炼气」同为 `first_ch=127`——这是对的，三者都是第 127
-  章体系总述时第一次作为境界名出现；「练气」第 16 章那次是「练气打坐」的动词用法，
-  已在 `first_ch_note` 里写明。
-
-地图页会显示「未提供示意布局」，因为 gold 不标坐标与地理层级——这是数据边界，
-不是渲染失败；点「切到拓扑」仍能看地点关系。
 
 ## gold 自己错在哪（本轮联网核对后修掉的）
 
