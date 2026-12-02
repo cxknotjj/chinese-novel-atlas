@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.5.0
+version: 2.5.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -19,7 +19,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **先 cd 到工作目录再跑**：否则 `output/{书名}/` 会落在当前目录（很可能就是 skill 目录本身）。
 >
-> **行为变更**见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
+> **行为变更**见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md）。
 
 # Novel Atlas · 网文世界档案
 
@@ -47,7 +47,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 寻址：所有脚本只认 `--book`
 
-**每个脚本都用同一个参数指书**：`--book "output/{书名}"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（1.4.0 起旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
+**每个脚本都用同一个参数指书**：`--book "output/{书名}"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
 
 ```
 output/{书名}/             ← --book 就是这一层
@@ -122,23 +122,25 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 # 地点 level/branch 不由 merge 生成：缺了地点志会平铺、地图分层只剩骨架
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
-# 5) 出页面：单页地图集（默认单文件，不用再加参数）
-#    产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
+# 5) 疑点索引（可选；不加这一步，页面的疑点视图是空的）
+#    要出现在页面里，第 6 步的 build 得加 --with-anomalies
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
+
+# 6) 出页面：单页地图集（默认单文件，不用再加参数）
+#    产物固定叫 index.html（不传 --name）
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
-# 6) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/project-N）
+# 7) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/project-50）
 python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
-**书身份只传一次。** `--title` / `--author` / `--genre` / `--platform` / `--status` 第一次 merge 时传，脚本写进 `<book>/meta.json`；之后重跑 merge 省略它们也不会被重置（1.4.0 及以前会静默重置成「未标注」/空）。要改就再传一次，值会覆盖并写回。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
+**书身份只传一次。** `--title` / `--author` / `--genre` / `--platform` / `--status` 第一次 merge 时传，脚本写进 `<book>/meta.json`；之后重跑 merge 省略它们也不会被重置。要改就再传一次，值会覆盖并写回。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
 
 **`--status` 默认「完结」。** 连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，页头也会显示「完结」。
 
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 
 **`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`；有章被丢时终端会列出章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单，`--json` 也给同一个数组。这时 `chapters_found` 与 `chapters_written` 会对不上，是**预期行为**而不是故障——章号保留原编号（可能出现 `ch-0001`、`ch-0003`）。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
-
-**准确率评测不在这个包里。** `accuracy.py` 与 `eval/gold/` 属于仓库侧的开发工具：要人工标注 100–200 章当对照答案，而 gold 带原文标题与引文、只对一本书有效，没法随包分发。要给某次拆书打分，从仓库取 `scripts/accuracy.py`（`--gold` 指到标注文件，口径见 `eval/gold/README.md`），或按那个格式自己标一份。包里能保证的是生产链路本身——`validate.py` 的结构校验、证据坐标可回原文、`failures.jsonl` 的失败台账，这些不需要 gold，跑完就该是干净的。
 
 **地点层级要显式补齐，不能指望 merge。** `places[].level` / `branch` 不是原文抽取字段，`merge.py` 只做归并、不推导；整片缺失时 `validate.py` 只给一条聚合警告，但地点志会退化成平铺、地图分层只剩骨架（1.2.9 的 800 章重跑就这么丢过一次）。`place_levels.py … check` 退出码 1 就换成 `write` 补结构上无争议的部分，再按 `--report` 的清单人工复核；不要为了过校验给地点硬凑深度。
 
@@ -159,3 +161,9 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 字段、证据格式、`status` 判定规则统一在 `references/schema.md`，空间关系与地图字段在 `references/schema-spatial.md`；地图前端契约在 `references/web-contract.md`，视觉与验收见 `references/style-and-qa.md`，常见故障见 `references/map.md`。
 
 一次安装覆盖全部六个流程，不需要为「问书」「导出」再装别的 skill。
+
+## 包里没有什么
+
+**准确率评测。** 给拆书打分要先有一份人工标注的 gold set（前 100–200 章的标题、实体、关系、伏笔），这是仓库侧的开发工具：gold 带原文标题与引文、只对一本书有效，没法随包分发。需要时从仓库取——https://github.com/cxknotjj/chinese-novel-atlas（`eval/` 是标注集与口径，`scripts/accuracy.py` 是打分器）。
+
+包里保证的是生产链路自己能验的部分：`validate.py` 的结构与证据校验（`quote` 必须能在该章原文里找到）、`failures.jsonl` 的失败台账、`build.py` 出图前的复查。这些不需要 gold，跑完就该是干净的。

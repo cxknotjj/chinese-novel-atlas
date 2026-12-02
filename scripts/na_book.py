@@ -62,8 +62,11 @@ def book_of(value) -> Path:
         lines = [f"找不到书目录 {p}", f"  当前目录 {cwd}（--book 的相对路径按它解析）"]
         parent = p.parent if str(p.parent) not in ("", ".") else cwd
         if parent.is_dir():
+            # 「书」的判据放宽到 chapters/：刚分完章、还没 merge 的书也该列出来，
+            # 否则新手在第一步打错字时，提示里恰好没有他刚建的那本。
             peers = sorted(x.name for x in parent.iterdir()
-                           if x.is_dir() and (x / "data.json").is_file())
+                           if x.is_dir()
+                           and ((x / "data.json").is_file() or (x / "chapters").is_dir()))
             if peers:
                 shown = "、".join(peers[:8]) + ("…" if len(peers) > 8 else "")
                 lines.append(f"  {parent} 下有这些书：{shown}")

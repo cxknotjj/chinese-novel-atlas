@@ -7,7 +7,7 @@
 ```text
 output/{书名}/data.json         结构化数据
 output/{书名}/anomalies.json    疑点索引（规则引擎生成）
-output/{书名}/index.html       单文件地图集，双击打开（固定名，不再产出 atlas.html）
+output/{书名}/index.html       单文件地图集，双击打开
 output/{书名}/project-N/        只看前 N 章的投影副本（project.py 按需生成）
 ```
 
@@ -115,7 +115,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
-- 续跑先看 `progress.json`（每批 `batch / ch_range / status / at`），不要靠 `ls out/` 猜；merge 会自动重写它
+- 续跑先看 `out/batch-*.json` 实际有哪些批次（文件名即批次号，`lint_batch.py --all` 能一次性报出缺章与坏批）。`progress.json` 由 `merge.py` 写，**首次合并之前没有这个文件**，别拿它当抽取阶段的进度来源
 
 **建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
 
@@ -204,7 +204,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 `place_levels.py ... check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、或父级自己也缺），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。不带子命令时默认 `check`，只读。
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`；以前默认是 `atlas.html`，同一份数据被复制成两个名字，容易打开旧的那份）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
+把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据另存 `data.js`）。
 同目录若残留 1.2.x 的 `atlas.html`，构建只提示不删除——确认新版页面没问题后自行删掉即可。
