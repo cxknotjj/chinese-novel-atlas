@@ -15,15 +15,15 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate samples
-        run: python scripts/validate.py output/fictional/data.json
+        run: python scripts/validate.py --book output/fictional
       - name: Build sample viewer
-        run: python scripts/build.py --data output/fictional/data.json --out build-check
+        run: python scripts/build.py --book output/fictional --out build-check
       - name: Generate anomalies
-        run: python scripts/anomalies.py --data output/fictional/data.json --out build-check/anomalies.json
+        run: python scripts/anomalies.py --book output/fictional --out build-check
       - name: Map levels
-        run: python scripts/map_levels.py --data output/fictional/data.json
+        run: python scripts/map_levels.py --book output/fictional
       - name: Build reader
-        run: python scripts/build_reader.py --data output/fictional/data.json --out build-reader --single --allow-partial
+        run: python scripts/build_reader.py --book output/fictional --out build-reader --allow-partial
 
   skills:
     # skill 是独立安装的：npx skills add 只拷 skills/<name>/，仓库根的 scripts/ 不会跟过去。
@@ -57,11 +57,11 @@ jobs:
         working-directory: ${{ runner.temp }}/work
         run: |
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
-          python "$S/validate.py" data.json
-          python "$S/build.py" --data data.json --out out/
+          python "$S/validate.py" --book .
+          python "$S/build.py" --book . --out out
           test -s out/index.html
           test ! -e out/atlas.html
-          python "$S/anomalies.py" --data data.json --out anomalies.json
+          python "$S/anomalies.py" --book .
           test -s anomalies.json
 
       - name: Reader builds with a relative --out
@@ -69,7 +69,7 @@ jobs:
         working-directory: ${{ runner.temp }}/work
         run: |
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
-          python "$S/build_reader.py" --data data.json --out out/reader --single --allow-partial
+          python "$S/build_reader.py" --book . --out out/reader --allow-partial
           test -s out/reader/index.html
 
       - name: Query, audit, compare and export run without the repo
@@ -77,8 +77,8 @@ jobs:
         run: |
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
           for f in single md csv fs site; do
-            python "$S/export.py" --dir . --format "$f" --out "exp-$f"
+            python "$S/export.py" --book . --format "$f" --out "exp-$f"
           done
-          python "$S/audit.py" stats --data data.json
-          python "$S/compare.py" --a data.json --b data.json --out cmp
+          python "$S/audit.py" --book . stats
+          python "$S/compare.py" --book-a . --book-b . --out cmp
           test -s cmp/metrics.md
