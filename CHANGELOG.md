@@ -2,6 +2,33 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.9.0 — 2026-12-02
+
+**关系与伏笔的证据从「只有坐标」升级为「坐标 + 原文」。**
+
+1.8.5 只能保证坐标落得到原文，读者点开证据看到的仍是一串 `ch12:p8`：能跳转，但看不出这句话到底证明了什么。审校时还要自己回原章找，等于没给证据。这次把 `quote` 提升为契约的一部分，并让 `validate.py` 在有原文时逐字核对。
+
+### Changed（破坏性：不兼容 1.8.x 数据）
+
+- `relations[].evidence` 元素从坐标字符串改为对象 `{coordinate, quote}`；数组不能为空。
+- 伏笔 `plant_quote` / `payoff_quote` 改名 `plant_evidence` / `payoff_evidence`，值为 `{coordinate, quote}` 或 `null`。
+- `quote` 逐字摘录同一段原文：≤120 字、不含换行、不接受空串。
+- 空间关系的 `evidence` 仍是 `{ch, quote}`，见 `references/schema-spatial.md`。
+
+### Added
+
+- `validate.py`：证据形状/未知字段/坐标写法/`quote` 空与长度 → error；段落号越界、`quote` 在原文找不到、伏笔证据章与 `plant_ch` / `payoff_ch` 不一致 → warning。
+- 读者站伏笔卡片显示埋设段与回收段原文；证据覆盖率的坐标识别兼容对象形态。
+- 读者站投影在回收章被裁掉时同步清空 `payoff_evidence`。
+
+### Migration
+
+- `output/fictional` 已迁移为 `{coordinate, quote}`，`quote` 取自对应章节摘要；补了 6 条被证据引用、但摘要缺失的章节，避免空证据。两本真实书仍是旧结构，校验会失败，属预期。
+
+### Tests
+
+**221 tests OK（1 skip）**，新增 6 条证据用例（纯坐标字符串、空数组、空 quote、超长/换行、原文命中、伏笔 `null` 允许），并把原有 5 条改用对象证据。
+
 ## 1.8.5 — 2026-12-02
 
 **证据坐标从「有就行」改成「能落到原文」。**

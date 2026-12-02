@@ -29,7 +29,7 @@
 
 {{OPEN_FORESHADOWS}}
 
-如果本批**回收**了其中某条，输出同一条 `foreshadows`（同 id），填上 `payoff_ch` 和 `payoff_quote`（形如 `ch87:p3`）。这是伏笔台账最重要的数据，漏了整条线索就永远显示"未回收"。
+如果本批**回收**了其中某条，输出同一条 `foreshadows`（同 id），填上 `payoff_ch` 和 `payoff_evidence`（形如 `{"coordinate":"ch87:p3","quote":"原文片段"}`）。这是伏笔台账最重要的数据，漏了整条线索就永远显示"未回收"。
 
 ## 本批章节：第 {{CH_START}}–{{CH_END}} 章
 
@@ -49,7 +49,8 @@
   ],
   "relations": [
     {"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social",
-     "label":"师徒","weight":0.9,"first_ch":5,"evidence":["ch05:p3"]}
+     "label":"师徒","weight":0.9,"first_ch":5,
+     "evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}
   ],
   "chapters": [
     {"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字",
@@ -57,8 +58,9 @@
      "tension":0.6,"new_entities":["e_xxx"],"new_foreshadows":["f_xxx"],"battles":[]}
   ],
   "foreshadows": [
-    {"id":"f_xxx","content":"≤50字","plant_ch":12,"plant_quote":"ch12:p8",
-     "payoff_ch":null,"payoff_quote":null,"status":"planted","thread":"身世之谜",
+    {"id":"f_xxx","content":"≤50字","plant_ch":12,
+     "plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},
+     "payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜",
      "importance":0.85,"keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}
   ],
   "realms": [],
@@ -85,5 +87,6 @@
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
 - **`places[].level` / `branch` 必须写**（`level` 取 1–4，`branch` 取 `continent` / `ocean` / `realm`），判定口径见 `references/place-taxonomy.md`。这两个字段不是原文抽取字段、`merge` 也不会替你生成：漏了地点志会退化成平铺、地图分层只剩骨架，`lint_batch.py` 会为每个缺失的地点打 warning。
+- `relations[].evidence` 必填且不能是空数组，每条为 `{"coordinate":"chN[:pM]","quote":"…"}`；`quote` 逐字摘录该段原文（≤120 字、不含换行），不要只写坐标，也不要概括。
 - `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted` 或 `paid`，最终由合并脚本重算。

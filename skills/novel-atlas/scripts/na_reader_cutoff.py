@@ -278,7 +278,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         payoff = _int(f.get("payoff_ch"))
         if payoff is not None and payoff > c:
             f["payoff_ch"] = None
-            f["payoff_quote"] = None
+            f["payoff_evidence"] = None
         last = _int(f.get("last_mention_ch"))
         if last is not None and last > c:
             f["last_mention_ch"] = None

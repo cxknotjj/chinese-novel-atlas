@@ -10,7 +10,7 @@ window.ATLAS_DATA = {
     "author": "示例作者",
     "genre": "仙侠",
     "platform": "番茄",
-    "status": "连载中",
+    "status": "完结",
     "source_file": "qingyun.txt",
     "chars": 920000,
     "chapters": 300,
@@ -22,7 +22,7 @@ window.ATLAS_DATA = {
       "chapters_done": 120,
       "chapters_skipped": 180
     },
-    "note": "虚构样例，用于演示 schema v2.0；章节数据仅摘录关键节点"
+    "note": "虚构样例：原书已完结，档案目前覆盖前120章；用于演示读者向 schema v2.0"
   },
   "volumes": [
     {
@@ -577,7 +577,10 @@ window.ATLAS_DATA = {
       "weight": 0.7,
       "first_ch": 15,
       "evidence": [
-        "ch15:p20"
+        {
+          "coordinate": "ch15:p20",
+          "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+        }
       ]
     },
     {
@@ -588,7 +591,10 @@ window.ATLAS_DATA = {
       "weight": 0.8,
       "first_ch": 98,
       "evidence": [
-        "ch98:p12"
+        {
+          "coordinate": "ch98:p12",
+          "quote": "血无痕夜袭，林云在生死间结成金丹，与苏清联手击退。"
+        }
       ]
     },
     {
@@ -599,7 +605,10 @@ window.ATLAS_DATA = {
       "weight": 0.9,
       "first_ch": 5,
       "evidence": [
-        "ch05:p18"
+        {
+          "coordinate": "ch05:p18",
+          "quote": "林云下山采买，把仅剩的铜钱给了一个疯乞丐。乞丐盯着他看了很久。"
+        }
       ]
     },
     {
@@ -610,7 +619,10 @@ window.ATLAS_DATA = {
       "weight": 0.85,
       "first_ch": 45,
       "evidence": [
-        "ch45:p06"
+        {
+          "coordinate": "ch45:p06",
+          "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+        }
       ]
     },
     {
@@ -621,7 +633,10 @@ window.ATLAS_DATA = {
       "weight": 0.9,
       "first_ch": 7,
       "evidence": [
-        "ch07:p14"
+        {
+          "coordinate": "ch07:p14",
+          "quote": "杂役出身的外门弟子陈实帮林云解围，两人结识。"
+        }
       ]
     },
     {
@@ -632,7 +647,10 @@ window.ATLAS_DATA = {
       "weight": 0.4,
       "first_ch": 9,
       "evidence": [
-        "ch09:p08"
+        {
+          "coordinate": "ch09:p08",
+          "quote": "杂役院的丫头小翠给林云送饭，提到阿福最近总往账房跑。"
+        }
       ]
     },
     {
@@ -643,7 +661,10 @@ window.ATLAS_DATA = {
       "weight": 0.7,
       "first_ch": 2,
       "evidence": [
-        "ch02:p10"
+        {
+          "coordinate": "ch02:p10",
+          "quote": "同屋的阿福照顾他，告诉他杂役院规矩。林云第一次签到，得到一粒劣质聚气丹。"
+        }
       ]
     },
     {
@@ -654,8 +675,14 @@ window.ATLAS_DATA = {
       "weight": 0.85,
       "first_ch": 4,
       "evidence": [
-        "ch04:p12",
-        "ch60:p18"
+        {
+          "coordinate": "ch04:p12",
+          "quote": "外门弟子赵虎来杂役院索要月例，林云交不出，被打了一顿。"
+        },
+        {
+          "coordinate": "ch60:p18",
+          "quote": "赵虎挑衅，林云在演武场当众击败练气九层的他，全宗哗然。"
+        }
       ]
     },
     {
@@ -666,7 +693,10 @@ window.ATLAS_DATA = {
       "weight": 0.7,
       "first_ch": 6,
       "evidence": [
-        "ch06:p16"
+        {
+          "coordinate": "ch06:p16",
+          "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+        }
       ]
     },
     {
@@ -677,7 +707,10 @@ window.ATLAS_DATA = {
       "weight": 0.95,
       "first_ch": 55,
       "evidence": [
-        "ch100:p08"
+        {
+          "coordinate": "ch100:p08",
+          "quote": "林云与血无痕决战，金丹初成，血无痕负伤退走。"
+        }
       ]
     },
     {
@@ -688,7 +721,10 @@ window.ATLAS_DATA = {
       "weight": 0.8,
       "first_ch": 6,
       "evidence": [
-        "ch06:p14"
+        {
+          "coordinate": "ch06:p14",
+          "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+        }
       ]
     },
     {
@@ -699,7 +735,10 @@ window.ATLAS_DATA = {
       "weight": 0.8,
       "first_ch": 22,
       "evidence": [
-        "ch22:p20"
+        {
+          "coordinate": "ch22:p20",
+          "quote": "周执事暗中与血无痕接头，把宗门消息递出山外。"
+        }
       ]
     },
     {
@@ -710,7 +749,10 @@ window.ATLAS_DATA = {
       "weight": 0.9,
       "first_ch": 20,
       "evidence": [
-        "ch75:p10"
+        {
+          "coordinate": "ch75:p10",
+          "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+        }
       ]
     },
     {
@@ -721,7 +763,10 @@ window.ATLAS_DATA = {
       "weight": 0.4,
       "first_ch": 20,
       "evidence": [
-        "ch20:p06"
+        {
+          "coordinate": "ch20:p06",
+          "quote": "周执事来杂役院查账，林云发现他和王执事交换了一个眼神。"
+        }
       ]
     },
     {
@@ -732,7 +777,10 @@ window.ATLAS_DATA = {
       "weight": 0.7,
       "first_ch": 62,
       "evidence": [
-        "ch62:p14"
+        {
+          "coordinate": "ch62:p14",
+          "quote": "赵虎暗中投靠血刀门，为外人引路。"
+        }
       ]
     },
     {
@@ -743,7 +791,10 @@ window.ATLAS_DATA = {
       "weight": 0.95,
       "first_ch": 25,
       "evidence": [
-        "ch25:p04"
+        {
+          "coordinate": "ch25:p04",
+          "quote": "宗主青云子现身，召集全宗长老议事。"
+        }
       ]
     },
     {
@@ -754,7 +805,10 @@ window.ATLAS_DATA = {
       "weight": 0.85,
       "first_ch": 30,
       "evidence": [
-        "ch30:p02"
+        {
+          "coordinate": "ch30:p02",
+          "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+        }
       ]
     },
     {
@@ -765,7 +819,10 @@ window.ATLAS_DATA = {
       "weight": 0.85,
       "first_ch": 15,
       "evidence": [
-        "ch15:p06"
+        {
+          "coordinate": "ch15:p06",
+          "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+        }
       ]
     },
     {
@@ -776,7 +833,10 @@ window.ATLAS_DATA = {
       "weight": 0.6,
       "first_ch": 87,
       "evidence": [
-        "ch87:p16"
+        {
+          "coordinate": "ch87:p16",
+          "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+        }
       ]
     },
     {
@@ -787,7 +847,10 @@ window.ATLAS_DATA = {
       "weight": 0.9,
       "first_ch": 30,
       "evidence": [
-        "ch30:p20"
+        {
+          "coordinate": "ch30:p20",
+          "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+        }
       ]
     },
     {
@@ -798,7 +861,10 @@ window.ATLAS_DATA = {
       "weight": 0.5,
       "first_ch": 30,
       "evidence": [
-        "ch30:p22"
+        {
+          "coordinate": "ch30:p22",
+          "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+        }
       ]
     },
     {
@@ -809,7 +875,10 @@ window.ATLAS_DATA = {
       "weight": 0.8,
       "first_ch": 20,
       "evidence": [
-        "ch75:p12"
+        {
+          "coordinate": "ch75:p12",
+          "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+        }
       ]
     },
     {
@@ -820,7 +889,10 @@ window.ATLAS_DATA = {
       "weight": 0.4,
       "first_ch": 30,
       "evidence": [
-        "ch30:p18"
+        {
+          "coordinate": "ch30:p18",
+          "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+        }
       ]
     },
     {
@@ -831,8 +903,14 @@ window.ATLAS_DATA = {
       "weight": 0.6,
       "first_ch": 1,
       "evidence": [
-        "ch01:p04",
-        "ch45:p08"
+        {
+          "coordinate": "ch01:p04",
+          "quote": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。"
+        },
+        {
+          "coordinate": "ch45:p08",
+          "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+        }
       ]
     },
     {
@@ -843,7 +921,10 @@ window.ATLAS_DATA = {
       "weight": 0.8,
       "first_ch": 3,
       "evidence": [
-        "ch03:p14"
+        {
+          "coordinate": "ch03:p14",
+          "quote": "林云整理原身遗物，发现一枚刻着云纹的玉佩，系统提示「无法鉴定」。"
+        }
       ]
     }
   ],
@@ -1087,6 +1168,45 @@ window.ATLAS_DATA = {
       ]
     },
     {
+      "ch": 22,
+      "title": "暗线",
+      "words": 2460,
+      "volume": "v1",
+      "summary": "周执事暗中与血无痕接头，把宗门消息递出山外。",
+      "hook": "血无痕问：青云子还在闭关？",
+      "hook_type": "悬念",
+      "emotion": "紧张",
+      "tension": 0.55,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
+      "ch": 25,
+      "title": "宗主",
+      "words": 2510,
+      "volume": "v1",
+      "summary": "宗主青云子现身，召集全宗长老议事。",
+      "hook": "青云子点名要看杂役名册",
+      "hook_type": "悬念",
+      "emotion": "压抑",
+      "tension": 0.6,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
+      "ch": 30,
+      "title": "天机阁",
+      "words": 2580,
+      "volume": "v1",
+      "summary": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。",
+      "hook": "玄阳子：这笔买卖，你出得起吗",
+      "hook_type": "冲突",
+      "emotion": "平",
+      "tension": 0.5,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
       "ch": 45,
       "title": "筑基",
       "words": 3560,
@@ -1126,6 +1246,32 @@ window.ATLAS_DATA = {
       ]
     },
     {
+      "ch": 62,
+      "title": "投靠",
+      "words": 2490,
+      "volume": "v2",
+      "summary": "赵虎暗中投靠血刀门，为外人引路。",
+      "hook": "赵虎把内门巡逻图交了出去",
+      "hook_type": "危机",
+      "emotion": "压抑",
+      "tension": 0.65,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
+      "ch": 75,
+      "title": "败露",
+      "words": 2620,
+      "volume": "v2",
+      "summary": "周执事身份败露，青云宗与血刀门正面冲突。",
+      "hook": "血刀门的人已经进了山门",
+      "hook_type": "冲突",
+      "emotion": "紧张",
+      "tension": 0.8,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
       "ch": 87,
       "title": "云纹",
       "words": 3610,
@@ -1163,6 +1309,19 @@ window.ATLAS_DATA = {
       ]
     },
     {
+      "ch": 100,
+      "title": "决战",
+      "words": 2860,
+      "volume": "v2",
+      "summary": "林云与血无痕决战，金丹初成，血无痕负伤退走。",
+      "hook": "血无痕留下一句：你父亲欠我们的",
+      "hook_type": "悬念",
+      "emotion": "爽",
+      "tension": 0.9,
+      "new_entities": [],
+      "new_foreshadows": []
+    },
+    {
       "ch": 120,
       "title": "第一卷末",
       "words": 3040,
@@ -1181,137 +1340,193 @@ window.ATLAS_DATA = {
       "id": "f_yupei",
       "content": "父亲留下的云纹玉佩，系统无法鉴定",
       "plant_ch": 3,
-      "plant_quote": "ch03:p14",
       "payoff_ch": 87,
-      "payoff_quote": "ch87:p06",
       "status": "paid",
       "thread": "身世之谜",
       "importance": 1,
-      "note": "第 87 章揭示为掌门信物，是全书最大转折"
+      "note": "第 87 章揭示为掌门信物，是全书最大转折",
+      "plant_evidence": {
+        "coordinate": "ch03:p14",
+        "quote": "林云整理原身遗物，发现一枚刻着云纹的玉佩，系统提示「无法鉴定」。"
+      },
+      "payoff_evidence": {
+        "coordinate": "ch87:p06",
+        "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+      }
     },
     {
       "id": "f_qigai",
       "content": "疯乞丐认出云纹，问「你姓林？」",
       "plant_ch": 5,
-      "plant_quote": "ch05:p18",
       "payoff_ch": 87,
-      "payoff_quote": "ch87:p16",
       "status": "paid",
       "thread": "身世之谜",
       "importance": 0.95,
-      "note": "乞丐即上任宗主玄阳"
+      "note": "乞丐即上任宗主玄阳",
+      "plant_evidence": {
+        "coordinate": "ch05:p18",
+        "quote": "林云下山采买，把仅剩的铜钱给了一个疯乞丐。乞丐盯着他看了很久。"
+      },
+      "payoff_evidence": {
+        "coordinate": "ch87:p16",
+        "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+      }
     },
     {
       "id": "f_xitong",
       "content": "签到系统的来源与代价",
       "plant_ch": 1,
-      "plant_quote": "ch01:p06",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "金手指",
       "importance": 0.9,
-      "note": "至今未解释，已超过阈值 50 章，读者开始追问"
+      "note": "至今未解释，已超过阈值 50 章，读者开始追问",
+      "plant_evidence": {
+        "coordinate": "ch01:p06",
+        "quote": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_zhangben",
       "content": "王执事克扣月例的账本",
       "plant_ch": 6,
-      "plant_quote": "ch06:p16",
       "payoff_ch": 75,
-      "payoff_quote": "ch75:p08",
       "status": "paid",
       "thread": "宗门内斗",
       "importance": 0.7,
-      "note": "第 75 章成为扳倒王执事的证据"
+      "note": "第 75 章成为扳倒王执事的证据",
+      "plant_evidence": {
+        "coordinate": "ch06:p16",
+        "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+      },
+      "payoff_evidence": {
+        "coordinate": "ch75:p08",
+        "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+      }
     },
     {
       "id": "f_canye",
       "content": "阿福枕下的半张残页，只剩「血刀门」三字",
       "plant_ch": 11,
-      "plant_quote": "ch11:p22",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "血刀门",
       "importance": 0.85,
-      "note": "指向周执事"
+      "note": "指向周执事",
+      "plant_evidence": {
+        "coordinate": "ch11:p22",
+        "quote": "阿福被发现死在断崖下，宗门定性为「失足」。林云在他枕下摸到半张残页。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_dongxi",
       "content": "阿福托小翠转交的东西不见了",
       "plant_ch": 12,
-      "plant_quote": "ch12:p16",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "血刀门",
       "importance": 0.8,
-      "note": "被周执事截走"
+      "note": "被周执事截走",
+      "plant_evidence": {
+        "coordinate": "ch12:p16",
+        "quote": "小翠告诉林云，阿福死前一晚说过「要是出事，把这东西给林云」。但东西不见了。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_jiansui",
       "content": "苏清剑穗上的一缕黑线",
       "plant_ch": 15,
-      "plant_quote": "ch15:p18",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "苏清身世",
       "importance": 0.6,
-      "note": "与血刀门血炼术有关"
+      "note": "与血刀门血炼术有关",
+      "plant_evidence": {
+        "coordinate": "ch15:p18",
+        "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_jindi",
       "content": "后山禁地石台下「青云子留」四字",
       "plant_ch": 18,
-      "plant_quote": "ch18:p20",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "禁地之谜",
       "importance": 0.75,
-      "note": "宗主与禁地的关系"
+      "note": "宗主与禁地的关系",
+      "plant_evidence": {
+        "coordinate": "ch18:p20",
+        "quote": "林云误入后山禁地，在石台上签到，得到玄铁剑，修为突破至练气七层。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_hongxian",
       "content": "周执事与王执事袖口同沾红线",
       "plant_ch": 20,
-      "plant_quote": "ch20:p18",
       "payoff_ch": 75,
-      "payoff_quote": "ch75:p12",
       "status": "paid",
       "thread": "血刀门",
       "importance": 0.8,
-      "note": "通敌信物"
+      "note": "通敌信物",
+      "plant_evidence": {
+        "coordinate": "ch20:p18",
+        "quote": "周执事来杂役院查账，林云发现他和王执事交换了一个眼神。"
+      },
+      "payoff_evidence": {
+        "coordinate": "ch75:p12",
+        "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+      }
     },
     {
       "id": "f_chushen",
       "content": "李长老评「根基不像杂役出身」",
       "plant_ch": 45,
-      "plant_quote": "ch45:p14",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "身世之谜",
       "importance": 0.7,
-      "note": "指向父亲来历"
+      "note": "指向父亲来历",
+      "plant_evidence": {
+        "coordinate": "ch45:p14",
+        "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_fuzhai",
       "content": "血无痕：你父亲欠我们的",
       "plant_ch": 98,
-      "plant_quote": "ch98:p18",
       "payoff_ch": null,
       "status": "planted",
       "thread": "父辈恩怨",
       "importance": 0.9,
-      "note": "下一卷主线"
+      "note": "下一卷主线",
+      "plant_evidence": {
+        "coordinate": "ch98:p18",
+        "quote": "血无痕夜袭，林云在生死间结成金丹，与苏清联手击退。"
+      },
+      "payoff_evidence": null
     },
     {
       "id": "f_benjian",
       "content": "第 8 章突破当夜，院外停顿的脚步声",
       "plant_ch": 8,
-      "plant_quote": "ch08:p22",
       "payoff_ch": null,
       "status": "overdue",
       "thread": "暗线",
       "importance": 0.5,
-      "note": "周执事在观察，但一直没交代，已成悬案"
+      "note": "周执事在观察，但一直没交代，已成悬案",
+      "plant_evidence": {
+        "coordinate": "ch08:p22",
+        "quote": "林云连续签到七日，得聚气丹三粒，一夜突破至练气五层。"
+      },
+      "payoff_evidence": null
     }
   ],
   "knowledge": [
@@ -1387,7 +1602,10 @@ window.ATLAS_DATA = {
       "parent": null,
       "desc": "青云宗所在的大域，三大宗门并立。",
       "first_ch": 1,
-      "attrs": {}
+      "attrs": {},
+      "level": 1,
+      "branch": "continent",
+      "virtual": false
     },
     {
       "id": "p_qingyunshan",
@@ -1395,7 +1613,9 @@ window.ATLAS_DATA = {
       "parent": "p_dongyu",
       "desc": "青云宗山门所在，主峰九座。",
       "first_ch": 1,
-      "attrs": {}
+      "attrs": {},
+      "level": 2,
+      "branch": "continent"
     },
     {
       "id": "p_zayiyuan",
@@ -1405,7 +1625,9 @@ window.ATLAS_DATA = {
       "first_ch": 1,
       "attrs": {
         "主人": "杂役"
-      }
+      },
+      "level": 3,
+      "branch": "continent"
     },
     {
       "id": "p_yanwuchang",
@@ -1413,7 +1635,9 @@ window.ATLAS_DATA = {
       "parent": "p_qingyunshan",
       "desc": "外门弟子比试之地，第 60 章一战在此。",
       "first_ch": 4,
-      "attrs": {}
+      "attrs": {},
+      "level": 3,
+      "branch": "continent"
     },
     {
       "id": "p_houshan",
@@ -1423,15 +1647,19 @@ window.ATLAS_DATA = {
       "first_ch": 18,
       "attrs": {
         "禁令": "非宗主不得入"
-      }
+      },
+      "level": 3,
+      "branch": "continent"
     },
     {
       "id": "p_jishiji",
       "name": "集市",
-      "parent": "p_dongyu",
+      "parent": "p_qingyunshan",
       "desc": "山门外的凡人集市，第 5 章施舍乞丐处。",
       "first_ch": 5,
-      "attrs": {}
+      "attrs": {},
+      "level": 3,
+      "branch": "continent"
     }
   ],
   "concepts": [
@@ -1892,7 +2120,7 @@ window.ATLAS_DATA = {
         "ch": "东"
       },
       "compass": {
-        "x": 92,
+        "x": 84.5,
         "y": 87.5,
         "size": 6.2,
         "opacity": 0.4
@@ -1949,7 +2177,7 @@ window.ATLAS_DATA = {
           "markerOffset": 1.6
         },
         {
-          "asset": "arch_dock_01",
+          "asset": "arch_pass_01",
           "x": 61.5,
           "y": 56,
           "w": 6,
@@ -1957,7 +2185,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 24,
           "y": 28,
           "w": 5,
@@ -1965,7 +2193,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_bamboo_01",
+          "asset": "veg_dead_tree_01",
           "x": 34,
           "y": 42,
           "w": 4.5,
@@ -1981,7 +2209,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_reeds_01",
+          "asset": "veg_dead_tree_01",
           "x": 60,
           "y": 55,
           "w": 4,
@@ -1997,7 +2225,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "terrain_far_01",
+          "asset": "terrain_far_02",
           "x": 37,
           "y": 32,
           "w": 20,
@@ -2005,7 +2233,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 17,
           "y": 49,
           "w": 4,
@@ -2013,7 +2241,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_pine_01",
+          "asset": "veg_dead_tree_01",
           "x": 23,
           "y": 56,
           "w": 3.6,
@@ -2021,7 +2249,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "veg_bamboo_01",
+          "asset": "veg_dead_tree_01",
           "x": 38,
           "y": 52,
           "w": 4,
@@ -2029,7 +2257,7 @@ window.ATLAS_DATA = {
           "layer": "p_dongyu"
         },
         {
-          "asset": "water_cloud_02",
+          "asset": "water_cloud_01",
           "x": 47,
           "y": 28,
           "w": 8,

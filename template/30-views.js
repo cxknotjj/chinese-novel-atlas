@@ -85,8 +85,11 @@
      口径：实体/地点看首现章；关系看首现章 + 证据坐标；伏笔看埋设章 + 埋设段落。
      全部按当前阅读进度统计，所以拖动进度条会一起变。 */
   const posInt = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
-  const coordText = v => typeof v === 'string' && /^ch\d+(?::p\d+)?$/i.test(v.trim());
-  const paraText = v => typeof v === 'string' && /^ch\d+:p\d+$/i.test(v.trim());
+  // 证据统一是 {coordinate, quote}；coordText/paraText 只认坐标写法。
+  const coordOf = ev => typeof ev === 'string' ? ev.trim()
+    : (ev && typeof ev.coordinate === 'string' ? ev.coordinate.trim() : '');
+  const coordText = ev => /^ch\d+(?::p\d+)?$/i.test(coordOf(ev));
+  const paraText = ev => /^ch\d+:p\d+$/i.test(coordOf(ev));
 
   function evidenceCoverage() {
     const rows = [
@@ -96,8 +99,8 @@
         para: r => (r.evidence || []).some(paraText) },
       { key: '地点', list: D.places, ok: p => posInt(p.first_ch) },
       { key: '伏笔', list: D.foreshadows,
-        ok: f => posInt(f.plant_ch) || coordText(f.plant_quote),
-        para: f => paraText(f.plant_quote) }
+        ok: f => posInt(f.plant_ch) || coordText(f.plant_evidence),
+        para: f => paraText(f.plant_evidence) }
     ].map(r => {
       const total = r.list.length;
       const coord = r.list.filter(r.ok).length;

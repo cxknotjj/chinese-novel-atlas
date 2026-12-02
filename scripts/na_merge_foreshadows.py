@@ -30,7 +30,7 @@ def merge_foreshadows(batches, taken_ids=None):
                     dup["note"] = f["note"]
                 if f.get("payoff_ch") and not dup.get("payoff_ch"):
                     dup["payoff_ch"] = f["payoff_ch"]
-                    dup["payoff_quote"] = f.get("payoff_quote")
+                    dup["payoff_evidence"] = f.get("payoff_evidence")
                 dup["importance"] = max(dup.get("importance") or 0.5,
                                         f.get("importance") or 0.5)
             else:

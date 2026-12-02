@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-11-28T00:56:21.636501+00:00",
+  "generated_at": "2026-11-27T06:00:00Z",
   "source_title": "青云签到三十年",
   "source_file": "qingyun.txt",
   "coverage": {
@@ -9,6 +9,7 @@
   },
   "threshold": 50,
   "live_ch": 120,
+  "disabled_reason": "",
   "counts": {
     "foreshadow_unresolved": 7,
     "battle_gap": 1
@@ -16,7 +17,7 @@
   "total": 8,
   "anomalies": [
     {
-      "id": "an_foreshadow_9abbefb766",
+      "id": "an_foreshadow_66d7b06049",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "warning",
@@ -32,8 +33,8 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch1:p6",
-          "quote": "签到系统的来源与代价"
+          "coordinate": "ch01:p06",
+          "quote": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -59,7 +60,7 @@
       "evidence": [
         {
           "coordinate": "ch11:p22",
-          "quote": "阿福枕下的半张残页，只剩「血刀门」三字"
+          "quote": "阿福被发现死在断崖下，宗门定性为「失足」。林云在他枕下摸到半张残页。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -85,7 +86,7 @@
       "evidence": [
         {
           "coordinate": "ch12:p16",
-          "quote": "阿福托小翠转交的东西不见了"
+          "quote": "小翠告诉林云，阿福死前一晚说过「要是出事，把这东西给林云」。但东西不见了。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -111,7 +112,7 @@
       "evidence": [
         {
           "coordinate": "ch18:p20",
-          "quote": "后山禁地石台下「青云子留」四字"
+          "quote": "林云误入后山禁地，在石台上签到，得到玄铁剑，修为突破至练气七层。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -137,7 +138,7 @@
       "evidence": [
         {
           "coordinate": "ch45:p14",
-          "quote": "李长老评「根基不像杂役出身」"
+          "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -146,7 +147,7 @@
       "silent_chapters": 75
     },
     {
-      "id": "an_foreshadow_19a3eac426",
+      "id": "an_foreshadow_8b5d6cc934",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "info",
@@ -162,8 +163,8 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch8:p22",
-          "quote": "第 8 章突破当夜，院外停顿的脚步声"
+          "coordinate": "ch08:p22",
+          "quote": "林云连续签到七日，得聚气丹三粒，一夜突破至练气五层。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -189,7 +190,7 @@
       "evidence": [
         {
           "coordinate": "ch15:p18",
-          "quote": "苏清剑穗上的一缕黑线"
+          "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",

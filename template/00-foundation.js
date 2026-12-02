@@ -86,7 +86,7 @@
       typeof f.plant_ch === 'number' && f.plant_ch <= c).map(f => {
       const x = JSON.parse(JSON.stringify(f));
       if (typeof x.payoff_ch === 'number' && x.payoff_ch > c) {
-        x.payoff_ch = null; x.payoff_quote = null;
+        x.payoff_ch = null; x.payoff_evidence = null;
       }
       if (typeof x.last_mention_ch === 'number' && x.last_mention_ch > c) x.last_mention_ch = null;
       return x;

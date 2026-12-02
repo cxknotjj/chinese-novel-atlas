@@ -52,9 +52,11 @@ def _coord(ch: int | None, quote: str | None = None) -> str:
     return f"ch{ch}" if ch else "ch?"
 
 
-def _evidence(ch: int | None, quote: str | None, note: str = "") -> dict:
-    """证据对象：coordinate 可取 chN:pM；quote 必须是可读文本，不能只重复坐标。"""
-    coordinate = _coord(ch, quote)
+def _evidence(ch: int | None, quote: str | None, note: str = "",
+              coordinate: str | None = None) -> dict:
+    """证据对象：coordinate 优先用显式坐标（chN:pM），否则退回章号；
+    quote 必须是可读文本，不能只重复坐标。"""
+    coordinate = coordinate or _coord(ch, quote)
     text = (note or "").strip()
     if not text and quote and not re.match(r"^ch\d+(?::p\d+)?$", quote.strip()):
         text = quote.strip()
@@ -98,6 +100,12 @@ def _chapter_text(ch: dict) -> str:
     return " ".join(str(ch.get(k) or "") for k in ("title", "summary", "hook"))
 
 
+def _first_evidence(rel: dict) -> dict:
+    """关系证据是 [{coordinate, quote}]；取第一条，兼容缺证据的关系。"""
+    ev = rel.get("evidence") or []
+    return ev[0] if ev and isinstance(ev[0], dict) else {}
+
+
 def _realm_order(data: dict) -> dict[str, int]:
     out = {}
     for i, r in enumerate(data.get("realms") or []):
@@ -131,7 +139,9 @@ def rule_foreshadow(data: dict, live: int, thr: int) -> list[dict]:
         silent = live - last
         if silent <= thr:
             continue
-        evidence = [_evidence(plant, f.get("plant_quote") or f.get("content"), f.get("content") or "")]
+        plant_ev = f.get("plant_evidence") or {}
+        evidence = [_evidence(plant, None, plant_ev.get("quote") or f.get("content") or "",
+                              coordinate=plant_ev.get("coordinate"))]
         if f.get("last_mention_ch"):
             evidence.append(_evidence(last, f.get("last_mention_quote"),
                                       f"第 {last} 章后未再出现；沉默 {silent} 章"))
@@ -317,8 +327,10 @@ def rule_relation_reversal(data: dict) -> list[dict]:
                  detail="relations 同时记录 alliance 与 conflict；若发生在同一时间段，需检查是否有事件支撑。",
                  chapter_range=[lo, hi],
                  entities=[s, t],
-                 evidence=[_evidence(cha, (a.get("evidence") or [""])[0], "同盟记录"),
-                           _evidence(chb, (b.get("evidence") or [""])[0], "敌对记录")],
+                 evidence=[_evidence(cha, None, _first_evidence(a).get("quote") or "同盟记录",
+                                    coordinate=_first_evidence(a).get("coordinate")),
+                           _evidence(chb, None, _first_evidence(b).get("quote") or "敌对记录",
+                                    coordinate=_first_evidence(b).get("coordinate"))],
                  confidence="medium", severity="info",
                  reader_note="反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。")
     return out

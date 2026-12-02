@@ -27,8 +27,10 @@ DATA = {
         {"id": "e_c", "name": "丙", "type": "org", "aliases": [], "first_ch": 3},
     ],
     "relations": [
-        {"s": "e_a", "t": "e_b", "type": "kinship", "first_ch": 1, "evidence": ["ch01:p2"]},
-        {"s": "e_a", "t": "e_c", "type": "service", "first_ch": 3, "evidence": ["ch03:p1"]},
+        {"s": "e_a", "t": "e_b", "type": "kinship", "first_ch": 1,
+         "evidence": [{"coordinate": "ch01:p2", "quote": "甲乙同族"}]},
+        {"s": "e_a", "t": "e_c", "type": "service", "first_ch": 3,
+         "evidence": [{"coordinate": "ch03:p1", "quote": "甲供职于丙"}]},
     ],
     "places": [{"id": "p_x", "name": "某地", "parent": None, "attrs": {}, "first_ch": 3}],
     "concepts": [{"id": "c_x", "name": "某功", "kind": "technique", "first_ch": 4}],

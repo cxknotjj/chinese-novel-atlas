@@ -394,9 +394,13 @@
   function fsEvidenceHTML(f) {
     const ev = fsEvidence(f);
     const c = ev.ch ? chByCh.get(ev.ch) : null;
+    const quoteOf = e => e && e.quote
+      ? `<span style="color:#A9A397">｜原文（${escHtml(e.coordinate || '')}）：${escHtml(e.quote)}</span>`
+      : '';
     return `<div class="fs-evidence">
       <b>${ev.label}</b>${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}
       ${c && c.summary ? `<span style="color:#A9A397">｜章节摘要：${c.summary.slice(0, 76)}</span>` : ''}
+      ${quoteOf(f.plant_evidence)}${quoteOf(f.payoff_evidence)}
     </div>`;
   }
 

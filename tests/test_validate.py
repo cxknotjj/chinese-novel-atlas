@@ -433,7 +433,7 @@ class ContractTest(unittest.TestCase):
 
 
 class EvidenceCheckTest(unittest.TestCase):
-    """证据坐标：写法、段落存在性、原文命中。"""
+    """证据：{coordinate, quote} 形状、写法、段落存在性、原文命中。"""
 
     @classmethod
     def setUpClass(cls):
@@ -456,27 +456,81 @@ class EvidenceCheckTest(unittest.TestCase):
 
     def test_non_canonical_coordinate_rejected(self):
         data = copy.deepcopy(self.sample)
-        data["relations"][0]["evidence"] = ["ch05:12"]
+        data["relations"][0]["evidence"] = [{"coordinate": "ch05:12", "quote": "某段原文"}]
         report = self.check(data)
         self.assertTrue(any("不是 chN" in msg for _, msg in report.errors),
                         f"没有拒绝 ch05:12：{report.errors[:5]}")
 
+    def test_plain_coordinate_string_rejected(self):
+        # 旧结构（只有坐标的字符串）不再兼容，必须带原文
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = ["ch05:p3"]
+        report = self.check(data)
+        self.assertTrue(any("必须是 {coordinate, quote} 对象" in msg
+                            for _, msg in report.errors),
+                        f"没有拒绝纯坐标字符串：{report.errors[:5]}")
+
+    def test_empty_evidence_rejected(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = []
+        report = self.check(data)
+        self.assertTrue(any("evidence 为空" in msg for _, msg in report.errors),
+                        f"没有拒绝空证据：{report.errors[:5]}")
+
+    def test_empty_quote_rejected(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [{"coordinate": "ch01:p1", "quote": "  "}]
+        report = self.check(data)
+        self.assertTrue(any("quote 为空" in msg for _, msg in report.errors),
+                        f"没有拒绝空 quote：{report.errors[:5]}")
+
+    def test_quote_too_long_or_multiline_rejected(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [{"coordinate": "ch01:p1", "quote": "长" * 121}]
+        report = self.check(data)
+        self.assertTrue(any("超过 120 字" in msg for _, msg in report.errors),
+                        f"没有拒绝超长 quote：{report.errors[:5]}")
+
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [{"coordinate": "ch01:p1", "quote": "第一行\n第二行"}]
+        report = self.check(data)
+        self.assertTrue(any("含换行" in msg for _, msg in report.errors),
+                        f"没有拒绝多行 quote：{report.errors[:5]}")
+
+    def test_relation_quote_must_exist_in_text(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [
+            {"coordinate": "ch01:p1", "quote": "这句话不在原文里"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(tmp, {1: "真正的原文。\n"}))
+        self.assertTrue(any("原文中找不到" in msg for _, msg in report.warnings),
+                        f"没有提示关系 quote 与原文不符：{report.warnings[:5]}")
+
     def test_paragraph_out_of_range_warns(self):
         data = copy.deepcopy(self.sample)
-        data["relations"][0]["evidence"] = ["ch01:p9"]
+        data["relations"][0]["evidence"] = [{"coordinate": "ch01:p9", "quote": "某段原文"}]
         with tempfile.TemporaryDirectory() as tmp:
             report = self.check(data, self._book(tmp, {1: "第一段。\n\n第二段。\n"}))
         self.assertTrue(any("越界" in msg for _, msg in report.warnings),
                         f"没有提示段落号越界：{report.warnings[:5]}")
 
-    def test_foreshadow_quote_ch_mismatch_warns(self):
+    def test_foreshadow_evidence_ch_mismatch_warns(self):
         data = copy.deepcopy(self.sample)
         foreshadow = data["foreshadows"][0]
         foreshadow["plant_ch"] = 1
-        foreshadow["plant_quote"] = "ch02:p1"
+        foreshadow["plant_evidence"] = {"coordinate": "ch02:p1", "quote": "某段原文"}
         report = self.check(data)
         self.assertTrue(any("plant_ch=1" in msg for _, msg in report.warnings),
                         f"没有提示伏笔坐标章号不一致：{report.warnings[:5]}")
+
+    def test_foreshadow_evidence_null_allowed(self):
+        data = copy.deepcopy(self.sample)
+        for f in data["foreshadows"]:
+            f["plant_evidence"] = None
+            f["payoff_evidence"] = None
+        report = self.check(data)
+        self.assertFalse([msg for _, msg in report.errors if "证据" in msg],
+                         f"null 证据不应报错：{report.errors[:5]}")
 
     def test_spatial_quote_must_exist_in_text(self):
         data = copy.deepcopy(self.sample)

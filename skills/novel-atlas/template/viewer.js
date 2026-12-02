@@ -88,7 +88,7 @@
       typeof f.plant_ch === 'number' && f.plant_ch <= c).map(f => {
       const x = JSON.parse(JSON.stringify(f));
       if (typeof x.payoff_ch === 'number' && x.payoff_ch > c) {
-        x.payoff_ch = null; x.payoff_quote = null;
+        x.payoff_ch = null; x.payoff_evidence = null;
       }
       if (typeof x.last_mention_ch === 'number' && x.last_mention_ch > c) x.last_mention_ch = null;
       return x;
@@ -1796,8 +1796,11 @@
      口径：实体/地点看首现章；关系看首现章 + 证据坐标；伏笔看埋设章 + 埋设段落。
      全部按当前阅读进度统计，所以拖动进度条会一起变。 */
   const posInt = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
-  const coordText = v => typeof v === 'string' && /^ch\d+(?::p\d+)?$/i.test(v.trim());
-  const paraText = v => typeof v === 'string' && /^ch\d+:p\d+$/i.test(v.trim());
+  // 证据统一是 {coordinate, quote}；coordText/paraText 只认坐标写法。
+  const coordOf = ev => typeof ev === 'string' ? ev.trim()
+    : (ev && typeof ev.coordinate === 'string' ? ev.coordinate.trim() : '');
+  const coordText = ev => /^ch\d+(?::p\d+)?$/i.test(coordOf(ev));
+  const paraText = ev => /^ch\d+:p\d+$/i.test(coordOf(ev));
 
   function evidenceCoverage() {
     const rows = [
@@ -1807,8 +1810,8 @@
         para: r => (r.evidence || []).some(paraText) },
       { key: '地点', list: D.places, ok: p => posInt(p.first_ch) },
       { key: '伏笔', list: D.foreshadows,
-        ok: f => posInt(f.plant_ch) || coordText(f.plant_quote),
-        para: f => paraText(f.plant_quote) }
+        ok: f => posInt(f.plant_ch) || coordText(f.plant_evidence),
+        para: f => paraText(f.plant_evidence) }
     ].map(r => {
       const total = r.list.length;
       const coord = r.list.filter(r.ok).length;
@@ -6188,9 +6191,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function fsEvidenceHTML(f) {
     const ev = fsEvidence(f);
     const c = ev.ch ? chByCh.get(ev.ch) : null;
+    const quoteOf = e => e && e.quote
+      ? `<span style="color:#A9A397">｜原文（${escHtml(e.coordinate || '')}）：${escHtml(e.quote)}</span>`
+      : '';
     return `<div class="fs-evidence">
       <b>${ev.label}</b>${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}
       ${c && c.summary ? `<span style="color:#A9A397">｜章节摘要：${c.summary.slice(0, 76)}</span>` : ''}
+      ${quoteOf(f.plant_evidence)}${quoteOf(f.payoff_evidence)}
     </div>`;
   }
 

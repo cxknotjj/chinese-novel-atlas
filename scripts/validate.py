@@ -387,9 +387,9 @@ def validate(data, report, chunk_meta=None, book=None):
         if c.get("kind") not in CONCEPT_KINDS:
             report.err("枚举", f"设定 {c.get('id')} kind 越界：{c.get('kind')}")
 
-    # ---------- 证据坐标：格式 / 章号 / 段落存在性 ----------
-    # 契约里证据是坐标指针（chN 或 chN:pM）。这里保证指针写法规范、能落到真实段落；
-    # 有 chapters/ 原文时才做段落号与原文命中核对。
+    # ---------- 证据：坐标 + 原文片段 ----------
+    # relations[].evidence 是 [{coordinate, quote}]；伏笔是 plant_evidence / payoff_evidence
+    # （同结构，或 null）。坐标只用 chN / chN:pM；有 chapters/ 原文时才核对段落号与原文命中。
     chapters_total = meta.get("chapters") if isinstance(meta.get("chapters"), int) else None
     book_ch_dir = (book / "chapters") if book is not None else None
     _paras = {}
@@ -428,23 +428,48 @@ def validate(data, report, chunk_meta=None, book=None):
                 report.warn("证据", f"{where} 的坐标 ch{ch}:p{p} 越界（该章只有 {n} 段）")
         return ch, p
 
+    def check_evidence(where, raw):
+        """校验一条 {coordinate, quote} 证据；返回 (ch, p) 或 None。"""
+        if not isinstance(raw, dict):
+            report.err("证据", f"{where} 必须是 {{coordinate, quote}} 对象")
+            return None
+        extra = sorted(set(raw) - {"coordinate", "quote"})
+        if extra:
+            report.err("证据", f"{where} 含多余字段 {extra}；只允许 coordinate / quote")
+        got = check_coord(where, raw.get("coordinate"))
+        if got is None:
+            return None
+        quote = raw.get("quote")
+        if not isinstance(quote, str) or not quote.strip():
+            report.err("证据", f"{where} 的 quote 为空")
+            return got
+        if len(quote) > 120:
+            report.err("证据", f"{where} 的 quote 超过 120 字")
+        if "\n" in quote or "\r" in quote:
+            report.err("证据", f"{where} 的 quote 含换行")
+        text = chapter_text(got[0])
+        if text is not None and re.sub(r"\s+", "", quote) not in re.sub(r"\s+", "", text):
+            report.warn("证据", f"{where} 的 quote 在第 {got[0]} 章原文中找不到")
+        return got
+
     for r in data.get("relations") or []:
         tag = f"{r.get('s')}→{r.get('t')}"
         ev = r.get("evidence")
         if not isinstance(ev, list):
-            report.err("证据", f"关系 {tag} 的 evidence 必须是坐标数组")
+            report.err("证据", f"关系 {tag} 的 evidence 必须是「坐标+原文」数组")
             continue
         if not ev:
-            report.warn("证据", f"关系 {tag} 没有证据坐标")
-        for raw in ev:
-            check_coord(f"关系 {tag}", raw)
+            report.err("证据", f"关系 {tag} 的 evidence 为空；每条关系都要给原文证据")
+            continue
+        for i, item in enumerate(ev):
+            check_evidence(f"关系 {tag} 的 evidence[{i}]", item)
 
     for f in data.get("foreshadows") or []:
-        for key, ch_key in (("plant_quote", "plant_ch"), ("payoff_quote", "payoff_ch")):
+        for key, ch_key in (("plant_evidence", "plant_ch"), ("payoff_evidence", "payoff_ch")):
             raw = f.get(key)
-            if raw in (None, ""):
+            if raw is None:
                 continue
-            got = check_coord(f"伏笔 {f.get('id')} 的 {key}", raw)
+            got = check_evidence(f"伏笔 {f.get('id')} 的 {key}", raw)
             if got is None:
                 continue
             declared = f.get(ch_key)

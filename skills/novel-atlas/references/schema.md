@@ -94,7 +94,9 @@
 坐标口径：源数据有段落坐标时用 `chN[:pM]`；当前 `chapters` 只有摘要、没有段落表，
 规则引擎会退化为 `chN` 章节级证据。**不允许伪造** **`pM`。** 无证据的条目不会进入索引，`rule_error`（规则自身报错）除外——它本来就没有原文证据。
 
-**写法只有两种**：`chN` 或 `chN:pM`，不写 `chN:M`（缺 `p`）。`pM` 指该章第 M 个非空段落，口径与 `seek.py` 一致；书目录下有 `chapters/` 时，`validate.py` 会核对段落号是否越界，并在空间关系的 `evidence.quote` 与该章原文逐字比对（去空白后包含即可），对不上给「证据」警告。
+**写法只有两种**：`chN` 或 `chN:pM`，不写 `chN:M`（缺 `p`）。`pM` 指该章第 M 个非空段落，口径与 `seek.py` 一致；书目录下有 `chapters/` 时，`validate.py` 会核对段落号是否越界，并把 `quote` 与该章原文逐字比对（去空白后包含即可），对不上给「证据」警告。
+
+原文证据统一是对象 `{"coordinate": "chN[:pM]", "quote": "原文片段"}`：`quote` 逐字摘录同一段原文，≤120 字、不含换行。关系（`relations[].evidence`）必填数组；伏笔的 `plant_evidence` / `payoff_evidence` 是单个对象或 `null`；空间关系仍用 `{ "ch": 12, "quote": "…" }`（见 `references/schema-spatial.md`）。
 
 ***
 
@@ -277,10 +279,10 @@
 ```json
 { "s": "e_linyun", "t": "e_suqing", "type": "mentorship",
   "label": "师徒", "weight": 0.9, "first_ch": 5,
-  "evidence": ["ch05:p12"] }
+  "evidence": [{ "coordinate": "ch05:p12", "quote": "李长老抬手，将他扶了起来" }] }
 ```
 
-`evidence` 是坐标数组（可多条），元素只能写 `chN` 或 `chN:pM`；`validate.py` 会拒绝其他写法，并在有原文时核对段落号。
+`evidence` 必填且不能是空数组（可多条），元素是 `{coordinate, quote}`：坐标只能写 `chN` 或 `chN:pM`，`quote` 逐字摘录该段原文（≤120 字、不含换行）。`validate.py` 会拒绝纯坐标字符串与多余字段，并在有原文时核对段落号与原文命中。
 
 | type         | 中文 | 判定              |
 | ------------ | -- | --------------- |
@@ -364,9 +366,9 @@
   "id": "f_yupei",
   "content": "集市救下的乞丐塞给他一枚刻着云纹的玉佩",
   "plant_ch": 12,
-  "plant_quote": "ch12:p8",
+  "plant_evidence": { "coordinate": "ch12:p8", "quote": "乞丐把一枚云纹玉佩塞进他手里" },
   "payoff_ch": 87,
-  "payoff_quote": "ch87:p3",
+  "payoff_evidence": { "coordinate": "ch87:p3", "quote": "苏清失声道：这是掌门信物" },
   "status": "paid",
   "thread": "身世之谜",
   "importance": 0.85,
@@ -379,9 +381,9 @@
 | `id`              | string      | ✓      | `f_` 前缀                                                |
 | `content`         | string      | ✓      | 埋了什么，**≤ 50 字**；只写 `plant_ch` 当时读者看得到的东西，回收期的真相放进 `note` |
 | `plant_ch`        | int         | ✓      | 埋设章                                                    |
-| `plant_quote`     | string      | — | 坐标 `ch12:p8`                                           |
+| `plant_evidence`  | object \| null | — | `{coordinate, quote}`；埋设段原文，坐标形如 `ch12:p8`   |
 | `payoff_ch`       | int \| null | — | 回收章；未回收为 `null`                                        |
-| `payoff_quote`    | string      | — | 坐标                                                     |
+| `payoff_evidence` | object \| null | — | `{coordinate, quote}`；回收段原文，未回收为 `null`            |
 | `last_mention_ch` | int \| null | — | 最后一次被提及的章，由 `scripts/mentions.py` 生成                   |
 | `keywords`        | string\[]   | — | 指纹词，由 `scripts/mentions.py` 按正文重算并覆盖；手填只作参考 |
 | `evergreen`       | bool        | — | 常驻设定：不进 overdue 统计，页面单列「常驻设定」                          |
