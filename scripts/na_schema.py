@@ -34,11 +34,11 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 #: 六个流程里实际会跑的脚本（对应 SKILL.md 的最短路径）
-FLOW_SCRIPTS = ("chunk", "lint_batch", "merge", "realms", "mentions",
+FLOW_SCRIPTS = ("chunk", "catalog", "lint_batch", "merge", "realms", "mentions",
                 "place_levels", "validate", "build", "audit")
 #: 其余用户可见脚本
-EXTRA_SCRIPTS = ("anomalies", "compare", "export", "project", "seek",
-                 "atlas_map", "map_levels", "snapshot")
+EXTRA_SCRIPTS = ("accuracy", "anomalies", "compare", "export", "failures", "project",
+                 "seek", "atlas_map", "map_levels", "snapshot")
 #: 对外暴露成 tool 的脚本。pack_skill / sync_skills 是仓库维护工具，不在此列。
 TOOL_SCRIPTS = FLOW_SCRIPTS + EXTRA_SCRIPTS
 

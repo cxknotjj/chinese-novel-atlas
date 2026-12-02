@@ -1,0 +1,195 @@
+"""accuracy.py：拿 gold set 给产物打分。
+
+这份测试守的不是「分数高低」，而是**口径**——指标一旦悄悄变了，
+历史对比就失去意义。所以每条断言都对应一个明确规则：
+
+1. 标题以原文为准，候选改写要报出来；
+2. 实体精确率只扣标注错误、过并、欠并三种，漏采由召回管；
+3. 证据要区分「引文对不上」（幻觉）和「只给了坐标没给引文」（核不了）；
+4. 关系召回按有向类型边算，端点对不上的不计入分母。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+
+PARAS = [
+    "韩立蹲在山边小村的土坡上，手里攥着那只绿色小瓶。",
+    "二哥韩铸从屋里出来，喊他回去吃饭。",
+    "远处七玄门的山门在雾里若隐若现。",
+]
+
+
+def make_book(tmp: Path) -> Path:
+    book = tmp / "book"
+    (book / "chapters").mkdir(parents=True)
+    for n in (1, 2, 3):
+        (book / "chapters" / f"ch-{n:04d}.txt").write_text(
+            "\n".join(PARAS) + f"\n第{n}章正文。\n", encoding="utf-8")
+    data = {
+        "meta": {"schema_version": "2.0", "title": "测试书", "chapters": 3},
+        "chapters": [
+            {"ch": 1, "title": "山边小村", "summary": "开篇"},
+            {"ch": 2, "title": "改写过的标题", "summary": "少年"},
+        ],
+        "entities": [
+            {"id": "e_hanli", "name": "韩立", "type": "character", "first_ch": 1},
+            {"id": "e_hanzhu", "name": "韩铸", "type": "character",
+             "aliases": ["二哥"], "first_ch": 1},
+            {"id": "e_zhangsan", "name": "张三", "type": "character", "first_ch": 2},
+        ],
+        "places": [{"id": "p_qixuan", "name": "七玄门", "first_ch": 1}],
+        "relations": [
+            {"s": "e_hanli", "t": "e_hanzhu", "type": "kinship", "first_ch": 1,
+             "evidence": [{"coordinate": "ch1:p1", "quote": PARAS[0]}]},
+            {"s": "e_hanli", "t": "e_hanzhu", "type": "social", "first_ch": 2,
+             "evidence": [{"coordinate": "ch2:p2", "quote": "原文里根本没有这句"}]},
+            {"s": "e_hanli", "t": "p_qixuan", "type": "service", "first_ch": 1,
+             "evidence": ["ch1:p3"]},          # 只有坐标，没有引文
+        ],
+        "foreshadows": [
+            {"id": "f_ping", "content": "韩立捡到绿色小瓶", "plant_ch": 1,
+             "payoff_ch": 2, "keywords": ["小瓶"],
+             "plant_evidence": {"coordinate": "ch1:p1", "quote": PARAS[0]}},
+        ],
+        "realms": [], "concepts": [], "volumes": [], "knowledge": [],
+        "meta_extra": {},
+    }
+    (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    gold = {
+        "book": "测试书", "range": [1, 3],
+        "chapters": [{"ch": 1, "title": "山边小村"},
+                     {"ch": 2, "title": "少年心事"},
+                     {"ch": 3, "title": "回家"}],
+        "entities": [
+            {"name": "韩立", "aliases": ["二愣子"], "first_ch": 1},
+            {"name": "韩铸", "aliases": ["二哥"], "first_ch": 1},
+        ],
+        "places": [{"name": "七玄门", "first_ch": 1}],
+        "relations": [
+            {"s": "韩立", "t": "韩铸", "type": "kinship", "first_ch": 1},
+            {"s": "韩立", "t": "墨大夫", "type": "mentorship", "first_ch": 2},
+        ],
+        "foreshadows": [{"id": "g_f1", "plant_ch": 1, "payoff_ch": 2,
+                         "content": "绿色小瓶", "keys": ["小瓶"]}],
+        "realms": [],
+        "candidate_errors": {},
+    }
+    path = tmp / "gold.json"
+    path.write_text(json.dumps(gold, ensure_ascii=False), encoding="utf-8")
+    return book, path
+
+
+def run(book: Path, gold: Path, *args):
+    proc = subprocess.run([sys.executable, str(SCRIPTS / "accuracy.py"),
+                           "--book", str(book), "--gold", str(gold), *args],
+                          capture_output=True, text=True, encoding="utf-8")
+    return proc
+
+
+class Accuracy(unittest.TestCase):
+    def test_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            proc = run(book, gold, "--json")
+            self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
+            doc = json.loads(proc.stdout)
+            self.assertEqual(doc["command"], "accuracy")
+
+            # 标题：ch1 对、ch2 被改写、ch3 候选根本没写
+            ch = doc["chapters"]
+            self.assertEqual((ch["ok"], ch["total"]), (1, 3))
+            self.assertEqual({b["ch"] for b in ch["bad"]}, {2, 3})
+
+            # 实体：2 个 gold 全召回；候选 3 个。精确率只扣「已裁定」的错误，
+            # 张三虽然可疑但 gold 没裁定，就不算错——精确率不能凭空猜。
+            ent = doc["entities"]
+            self.assertEqual(ent["hits"], 2)
+            self.assertEqual(ent["candidates"], 3)
+            self.assertEqual(ent["correct"], 3)
+            self.assertAlmostEqual(ent["precision"], 100.0, places=4)
+
+            # 证据：2 条引文对得上（关系 1 条 + 伏笔 1 条）、1 条引文找不到、
+            # 1 条只有坐标。有效率的分母只算「有引文」的那些。
+            ev = doc["evidence"]
+            self.assertEqual((ev["valid"], ev["invalid"], ev["no_quote"]), (2, 1, 1))
+            self.assertAlmostEqual(ev["rate"], 200 / 3, places=4)
+
+            # 关系：gold 2 条，只命中 1 条；墨大夫那个端点候选里不存在
+            rel = doc["relations"]
+            self.assertEqual(rel["hits"], 1)
+            self.assertEqual(len(rel["misses"]), 1)
+
+            # 伏笔：plant + payoff 都对上
+            self.assertEqual(doc["foreshadows"]["hits"], 1)
+
+    def test_audited_error_costs_precision(self):
+        """candidate_errors 里裁定为 ungrounded 的实体要从精确率分子里扣掉。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            doc = json.loads(gold.read_text(encoding="utf-8"))
+            doc["candidate_errors"] = {"entities": [
+                {"name": "张三", "verdict": "ungrounded", "why": "原文无此人"}]}
+            gold.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            rep = json.loads(run(book, gold, "--json").stdout)
+            ent = rep["entities"]
+            self.assertEqual(ent["correct"], 2)
+            self.assertAlmostEqual(ent["precision"], 200 / 3, places=4)
+            self.assertEqual(len(ent["errors"]), 1)
+
+    def test_no_quote_rate_is_none(self):
+        """产物只存坐标时，证据有效率必须是 None，不能显示成 0%。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            data = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            for r in data["relations"]:
+                r["evidence"] = [e["coordinate"] if isinstance(e, dict) else e
+                                 for e in r["evidence"]]
+            data["foreshadows"][0]["plant_evidence"] = {"coordinate": "ch1:p1"}
+            (book / "data.json").write_text(json.dumps(data, ensure_ascii=False),
+                                            encoding="utf-8")
+            doc = json.loads(run(book, gold, "--json").stdout)
+            self.assertIsNone(doc["evidence"]["rate"])
+            self.assertEqual(doc["evidence"]["no_quote"], 4)
+
+    def test_surface_matches_literal_form(self):
+        """正名在原文里不字面出现时，候选照抄原文写法也要算命中。
+
+        「陈氏大公子」原文只写「陈氏家族的大公子」，如果只拿正名比，候选抄了
+        原文反而判漏采——这是名字问题，不是抽取问题。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            doc = json.loads(gold.read_text(encoding="utf-8"))
+            doc["entities"].append({"name": "陈氏大公子", "first_ch": 1,
+                                    "surface": ["陈氏家族的大公子"]})
+            gold.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            data = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            data["entities"].append({"id": "e_chen", "name": "陈氏家族的大公子",
+                                     "type": "character", "first_ch": 1})
+            (book / "data.json").write_text(json.dumps(data, ensure_ascii=False),
+                                            encoding="utf-8")
+            rep = json.loads(run(book, gold, "--json").stdout)
+            self.assertEqual(rep["entities"]["hits"], 3)
+            self.assertEqual(rep["entities"]["over_merged"], [])
+
+    def test_missing_gold_is_friendly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book, _ = make_book(Path(tmp))
+            proc = run(book, Path(tmp) / "nope.json")
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("gold", proc.stderr)
+            # 提示要给出「最小字段」而不是只报路径：skill 安装包里没有 eval/
+            self.assertIn("chapters[]", proc.stderr)
+            self.assertIn("--gold", proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

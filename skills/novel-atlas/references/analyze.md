@@ -107,8 +107,9 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、未回收伏笔与境界体系；把输出的三节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
-- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并
+- 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告（1.2.9 的 800 章重跑就这样丢过一次）。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
@@ -229,7 +230,8 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 一律是**目录**，默认由书目录推导。
 
 - `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
-- `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修。
+- `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。
+- `failures.py --book "<书目录>" stats|list|export`：读失败台账，按错误码给出「记录数 / 不同问题数」，并列出低置信断言（`export` 产出按码分组的 markdown 清单）。
 - `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
 - `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 `data.json` 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。

@@ -270,6 +270,8 @@ python -m unittest discover -s tests -v
 
 覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
 
+准确率用 gold set 量，不靠手感：`eval/gold/` 放人工标注（章节标题、实体、地点、关系、伏笔、境界），`scripts/accuracy.py` 拿它给一次拆书打分——召回、精确（扣过并/欠并/标注错误）、首现章偏差、证据有效率。改 prompt 或改规则前后各跑一次，指标掉了就是回归。`tests/test_accuracy.py` 守的是指标口径，不是分数。
+
 ---
 
 ## 不做什么
@@ -296,6 +298,7 @@ template/viewer.js    薄入口，只负责 IIFE 和模块占位
 template/*.js        按职责平铺的渲染模块（地图/图谱/百科/搜索等）
 atlas-kit/resource_*.webp 地图素材（平铺，清单见 atlas-kit/manifest.json）
 demo/                 线上演示站（GitHub Pages 发布面）
+eval/gold/            人工标注集与标注口径（accuracy.py 的对照答案）
 docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）
 output/fictional/     虚构样例（随仓库分发，CI 使用）

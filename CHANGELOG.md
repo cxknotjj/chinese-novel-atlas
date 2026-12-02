@@ -2,6 +2,88 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.4.1 — 2026-12-02
+
+**gold set 补外部核对，并给 gold 自己加了审计；结果发现标注本身把两个门主并成了一个人。**
+
+2.4.0 建的 gold 只对照了原文，没查外部资料。名字是否在正文出现、章节标题是否逐字一致，这些能查；「王陆和王绝楚是不是同一人」「燕歌爱慕墨玉珠还是反过来」只能靠外部资料判，当时没做。这次补上，并新增 `eval/audit_gold.py` 做机械核验。
+
+### Added
+
+- 新增 `eval/audit_gold.py`：逐条算名字/别名/`surface` 在正文的最早出现章并与 `first_ch` 比对；检查别名共用、别名早于首现、关系两端有无同章共现、伏笔 `keys` 是否真在 `plant_ch`。按 `high` / `medium` / `low` 分级，有 `high` 时退出码 1，可直接进 CI。
+- gold 增加可选字段 `surface`（正名不字面出现时的原文写法，如「陈氏家族的大公子」）、`first_ch_note`（物体先于命名出场等首现依据）、`note`（一句话事实简介，供 atlas 使用）。
+- `tests/test_accuracy.py` 增 1 例：候选照抄 `surface` 写法时要算命中，不能判漏采。
+
+### Fixed
+
+- **gold 过并**：`王陆` 与 `王绝楚` 被当成同一人（王绝楚还被写成王陆的别名）。原文第 6 章王陆是正门主、数年前重伤；第 82 章贾天龙叫破「七玄门门主王绝楚」。已拆成两个实体，收厉飞雨为徒的是王绝楚。
+- **gold 关系方向/类型**：`墨玉珠 —romance→ 燕歌` 改为 `燕歌 → 墨玉珠`；`韩立 —service→ 孙二狗` 改为 `孙二狗 → 韩立`；删除语义相反且与师徒重复的 `墨大夫 —service→ 张铁`；`陆师兄 —romance→ 陈师妹` 改为 `conflict`；`金光上人 —social→ 秦叶岭叶家` 改为 `conflict`；`王陆 —social→ 韩立`（两人从未见面）改为 `王绝楚 → 韩立`。
+- **gold 首现章**：补 `秦叶岭叶家`（第 92 章金光上人冒名时已出现）、`越国七派`（第 134 章「七大门派」）、`王绝楚`；修正 `越国七派` 首现 177→134。
+- **gold 伏笔**：`g_f03` 埋在第 8 章，keys 却写「夺舍/元神」（第 56 章才出现），改为「狂热/亲传弟子」。
+- **gold 正名**：`松纹` 正名为 `青纹`（第 130 章自称松纹、第 132 章起作青纹），补 `林老者` 的 surface「林师弟」。
+- `accuracy.py` 的实体索引纳入 `surface`，候选照抄原文写法时不再误判漏采。
+
+### Changed
+
+- gold 126 实体 / 57 关系（原 124 / 57），每个实体与地点补了一句事实简介；`eval/build_gold_atlas.py` 关系证据改为「两端同段 → 从 first_ch 往后扫到同章 → 单端」，不再因为首现章附近没有同段而丢边。
+- `eval/gold/atlas/` 重新生成，百科页不再是「gold 标注条目，首现第 N 章」占位。
+- 基线因 gold 变严而下降（实体召回 96.0%、关系 61.4%），这是尺子变准，不是产物变差。
+
+## 2.4.0 — 2026-12-02
+
+**有了 gold set 才谈得上「提高了准确率」；顺手用它查出章节标题被模型改写。**
+
+此前判断改动好坏只能靠读几段产物，「感觉更准了」无法证伪，也挡不住回归。这次给《凡人修仙传》前 200 章做了一份人工标注（章节标题、实体、地点、关系、伏笔、境界），并配上跑分脚本；第一次跑就查出 9 章标题与原文不符、两处过并、两处漏采。
+
+### Added
+
+- 新增 `scripts/accuracy.py`：对 gold set 打分，输出章节标题一致率、实体/地点/关系/伏笔/境界召回、实体精确率（扣 `candidate_errors` 里的标注错误、过并、欠并）、首现章完全一致率与 ±2 章率、证据有效率（`quote` 能否落到 `chN:pM` 的真实段落）与 gold 自检（标注的首现章是否晚于原文最早出现）。`--json` 全套结构化结果，`--verbose` 打印全部条目，`--limit` 限定窗口。
+- 新增 `eval/gold/凡人修仙传-1-200.json` 与 `eval/gold/README.md`：标注口径、字段、扩到别的书的步骤，以及这份 gold 已暴露的问题清单。标注的章节标题从原文「第X卷 … 第Y章 标题」行独立解析，不取自 `data.json`。
+- `tests/test_accuracy.py` 4 例：标题不一致与缺章的判定、精确率只扣已裁定错误、证据「引文对不上」与「只有坐标」分开计、缺 gold 的友好报错；`tests/test_merge.py` 2 例：标题以 chunk-meta 为准、meta 无标题时不清空。
+
+### Fixed
+
+- `merge_chapters` 的 `title` 改用 `chunk-meta.json`：标题是原文事实，chunk-meta 从源文件逐字切出，模型转写会偶尔改写（实测第 91–99 章被改）。此前只覆盖 `words` / `volume`，标题直接采信模型，导致 200 章里 9 章标题与原文不符。
+- `accuracy.py` 的证据统计区分 `no_quote`（只给坐标）与 `no_chapter`（章节缺失）。全部证据都缺 `quote` 时 `rate` 给 `null`，终端显示「无可核验证据」，不再显示成 `0.0%` 让人误判为幻觉率 100%。
+
+### Changed
+
+- `na_schema.EXTRA_SCRIPTS` 加入 `accuracy`；`SKILL.md` 的 `--json` 脚本清单从 11 个增到 12 个，并补一节「改 prompt / 改规则之后先跑 gold set」。
+
+## 2.3.0 — 2026-12-02
+
+**校验失败落盘成样本，而不是改完就丢；断言可以标置信度，低置信自动进复核队列。**
+
+以前 lint 报错 → 人改 → 样本消失，同一类错误换个批次又发现一次，规则只能靠回忆写。这次让每次失败留一条带错误码的记录，并把「错在哪」变成可统计的数字；同时给关系与伏笔加可选 `confidence`，让「机器不拒但不太确定」的断言能被筛出来。
+
+### Added
+
+- 新增 `out/failures.jsonl`（`lint_batch.py` 失败时自动追加）：每次失败一行，含批次、内容 `sha`、`runs`（该批次累计失败次数）、`attempt`（**同一份内容**被拒了几次）与逐条 `{code, level, message, chapter}`。`--no-log` 关闭。`merge` 的门禁不写台账，只有显式跑 lint 才写，避免同一次失败记两遍。台账一次运行只读一遍、之后在内存累加，避免 `--all` 时逐条重读变成 O(n²)。
+- 新增 `failures.py`：`stats`（按错误码给「记录数 / 不同问题数」，标出同一内容重复被拒的批次，并列出 `data.json` 里的低置信与未标注断言）、`list`（按码/批次过滤）、`export`（按码分组的 markdown 清单）。只读，不参与门禁。
+- `relations` / `foreshadows` 新增可选 `confidence`（`high` / `medium` / `low`，缺省按 `medium`）。**不参与任何校验判定**，只用于分流人工复核；写错枚举才是 error。合并同一断言时取**最差**一档，避免低置信记录被高置信那条吃掉。
+- `tests/test_failures.py` 16 例：台账写入条件、同内容重试与改后重试的区分、`--no-log`、`--all` 只记失败批次、warning 不记、统计/导出/JSON、confidence 枚举与最差聚合。
+
+### Changed
+
+- `lint_batch.py` / `na_evidence.py` 的每条规则带稳定 ascii 错误码（如 `evidence_coord_format`、`place_parent_missing`）。`validate.py` 的 `Report` 接受可选 `code` 但忽略，**终端与 `--json` 输出逐字不变**（已用基准输出 `cmp` 核对）。
+- `batch_template.md`、`references/schema.md`、`SKILL.md`、`references/analyze.md` 补 `confidence` 与失败台账说明；`na_schema` / parser 反射 / JSON 契约测试的入口清单加入 `failures`。
+
+## 2.2.0 — 2026-12-02
+
+**写批次前先拿权威目录：实体 id 与未回收伏笔不再靠每个子 agent 自己记。**
+
+`batch_template.md` 一直留着 `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`，但只有 `{{REALMS}}` 被自动化。长书每批 10 章、并行抽批时各批独立，同名实体各起 id、伏笔漏填回收是主要误差源（1.3.2 曾因此出现 20 处别名冲突）。这次让目录从已写批次自动生成。
+
+### Added
+
+- 新增 `catalog.py`：从 `out/batch-*.json` 做 dry-run merge，复用 `merge_entities` / `merge_foreshadows` 的规范结果，结合 `realms.json` 与 `merge_overrides.json`，输出可填进模板三处占位符的紧凑块；带 `catalog-hash` 供确认快照。
+- `--before batch-NN` 只读指定批次之前的批次；`--out` 写文件；`--json` 给 `counts` / `catalog` / `notes`。长书并行时先串行写第 1 批，再冻结目录分派其余批次。
+- `tests/test_catalog.py`、`tests/test_parser_reflection.py`、`tests/test_json_contract.py` 同步覆盖新入口。
+
+### Changed
+
+- `batch_template.md`、`SKILL.md` 最短路径、`references/analyze.md` 第 3 步：写每批前先取目录，后续批次必须复用其中的 id。
+
 ## 2.1.0 — 2026-12-02
 
 **证据校验前移到批次阶段：写完一批就知道坐标和 quote 能不能落到原文，不用等合并后的 validate。**

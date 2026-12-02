@@ -35,6 +35,11 @@ import argparse
 import json
 from pathlib import Path
 
+#: 抽取置信度的三档。只用于分流人工复核，不参与任何门禁——写错枚举才是错误，
+#: 标低了不是。合并同一断言时取**最差**一档（一条低置信证据就足以拉低结论）。
+CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1}
+CONFIDENCE_OF = {v: k for k, v in CONFIDENCE_RANK.items()}
+
 
 def add_book(ap, help_text: str = "书目录（含 data.json / chapters/ / out/）",
              required: bool = True) -> None:

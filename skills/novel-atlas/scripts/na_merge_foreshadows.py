@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from ..book import CONFIDENCE_OF, CONFIDENCE_RANK
 from ..foreshadow_rules import expected_status, threshold
 from ..names import norm, sim
 
@@ -33,6 +34,11 @@ def merge_foreshadows(batches, taken_ids=None):
                     dup["payoff_evidence"] = f.get("payoff_evidence")
                 dup["importance"] = max(dup.get("importance") or 0.5,
                                         f.get("importance") or 0.5)
+                # confidence 与 importance 相反：取最差一档，别让高置信盖掉低置信
+                conf = CONFIDENCE_RANK.get(f.get("confidence"))
+                if conf is not None:
+                    prev = CONFIDENCE_RANK.get(dup.get("confidence"), CONFIDENCE_RANK["high"])
+                    dup["confidence"] = CONFIDENCE_OF[min(conf, prev)]
             else:
                 pool.append(dict(f))
 

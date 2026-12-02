@@ -65,10 +65,11 @@ class Report:
         self.errors = []
         self.warnings = []
 
-    def err(self, rule, msg):
+    # code 是可选的稳定错误码（Ascii），只给下游的失败台账用，不影响输出文案。
+    def err(self, rule, msg, code=""):
         self.errors.append((rule, msg))
 
-    def warn(self, rule, msg):
+    def warn(self, rule, msg, code=""):
         self.warnings.append((rule, msg))
 
 

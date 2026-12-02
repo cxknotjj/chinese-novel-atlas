@@ -9,102 +9,138 @@
 章节目录与 chunk-meta.json 由书目录自动找到，不用再一个个传。
 证据坐标与 quote 的规则和 validate.py 共用 novel_atlas.evidence。
 
+失败会追加一条运行记录到 `<书>/out/failures.jsonl`（`--no-log` 关闭）：
+每次失败一行，带批次名、内容 sha、同一份内容被拒的次数，以及每条错误的
+稳定错误码。这份台账不是日志，是**样本**——错误分布决定下一步该加哪条规则，
+而不是靠拍脑袋；`failures.py stats/export` 消费它。merge 的门禁不写台账，
+只有显式跑 lint 才写，避免同一次失败被记两遍。
+
 退出码：0 通过（可带 warning） / 1 有 error。
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, batch_file, book_of, chunk_meta, emit_json  # noqa: E402
+from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  # noqa: E402
+                              book_of, chunk_meta, emit_json)
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
+CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
+CH_RE = re.compile(r"ch(\d+)")
+FAILURE_LOG = "failures.jsonl"
 
 
 def load_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def check(batch, meta, chapters_dir):
+def _chapter_of(msg: str):
+    """从错误文案里取章号，取不到就 None（只用于台账归类，不参与判定）。"""
+    m = CH_RE.search(str(msg))
+    return int(m.group(1)) if m else None
+
+
+def check(batch, meta, chapters_dir, records=None):
+    """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。"""
     errors, warnings = [], []
 
-    def err(msg):
-        errors.append(msg)
+    def add(level, code, msg):
+        (errors if level == "error" else warnings).append(msg)
+        if records is not None:
+            # 坐标写错时消息里的 ch420 是 agent 声称的章号，不是真章号，不记。
+            chapter = None if code == "evidence_coord_format" else _chapter_of(msg)
+            records.append({"code": code, "level": level,
+                            "message": msg, "chapter": chapter})
 
-    def warn(msg):
-        warnings.append(msg)
+    def err(code, msg):
+        add("error", code, msg)
+
+    def warn(code, msg):
+        add("warning", code, msg)
 
     if not isinstance(batch, dict):
-        return ["批次不是 JSON 对象"], []
+        err("batch_not_object", "批次不是 JSON 对象")
+        return errors, warnings
 
     ids = set()
     for key in ("entities", "foreshadows", "places", "concepts", "volumes"):
         for item in batch.get(key) or []:
             if not isinstance(item, dict):
-                err(f"{key} 有非对象条目")
+                err("item_not_object", f"{key} 有非对象条目")
                 continue
             ident = item.get("id")
             if not ident or not ID_RE.fullmatch(str(ident)):
-                err(f"{key} 的 id 不符合 ^[a-z0-9_]+$：{ident}")
+                err("id_format", f"{key} 的 id 不符合 ^[a-z0-9_]+$：{ident}")
             elif ident in ids:
-                err(f"id 重复：{ident}")
+                err("id_duplicate", f"id 重复：{ident}")
             else:
                 ids.add(ident)
             if key == "entities":
                 if item.get("type") not in ENTITY_TYPES:
-                    err(f"实体 {ident} 的 type 越界：{item.get('type')}")
+                    err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
-                    warn(f"实体 {ident} 简介超过 100 字")
+                    warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
 
     for r in batch.get("relations") or []:
         for side in ("s", "t"):
             if not r.get(side):
-                err(f"关系缺少 {side}")
+                err("relation_endpoint_missing", f"关系缺少 {side}")
             elif str(r[side]) not in ids:
-                err(f"关系 {side}={r[side]} 不在本批实体中")
+                err("relation_endpoint_unknown", f"关系 {side}={r[side]} 不在本批实体中")
         if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
-            err(f"关系 {r.get('s')}→{r.get('t')} 的 weight 越界：{r['weight']}")
+            err("relation_weight_range",
+                f"关系 {r.get('s')}→{r.get('t')} 的 weight 越界：{r['weight']}")
+        # confidence 只用于分流人工复核，不进任何校验条件；但写错枚举等于没写。
+        if r.get("confidence") is not None and r["confidence"] not in CONFIDENCE_LEVELS:
+            err("relation_confidence_invalid",
+                f"关系 {r.get('s')}→{r.get('t')} 的 confidence 越界：{r['confidence']}"
+                "（只允许 high / medium / low）")
 
     expected = {int(c["ch"]): c for c in (meta.get("chapters") or [])
                 if str(c.get("ch", "")).isdigit()}
     for ch in batch.get("chapters") or []:
         num = ch.get("ch")
         if not isinstance(num, int):
-            err(f"chapters[].ch 不是整数：{num}")
+            err("chapter_ch_not_int", f"chapters[].ch 不是整数：{num}")
             continue
         if expected and num not in expected:
-            err(f"chapters[].ch={num} 不在 chunk-meta 的章段内")
+            err("chapter_out_of_meta", f"chapters[].ch={num} 不在 chunk-meta 的章段内")
         if chapters_dir and not (chapters_dir / f"ch-{num:04d}.txt").exists():
-            err(f"找不到章节文件 chapters/ch-{num:04d}.txt")
+            err("chapter_file_missing", f"找不到章节文件 chapters/ch-{num:04d}.txt")
         ref = expected.get(num)
         if ref and isinstance(ch.get("words"), int):
             want = ref.get("words") or 0
             if want and abs(ch["words"] - want) / want > 0.05:
-                err(f"ch{num} words={ch['words']} 与 chunk-meta {want} 差异 >5%")
+                err("chapter_words_mismatch",
+                    f"ch{num} words={ch['words']} 与 chunk-meta {want} 差异 >5%")
         elif not isinstance(ch.get("words"), int):
-            warn(f"ch{num} 缺少 words，无法与 chunk-meta 核对")
+            warn("chapter_words_missing", f"ch{num} 缺少 words，无法与 chunk-meta 核对")
         if len(ch.get("summary") or "") > 80:
-            err(f"ch{num} summary 超过 80 字")
+            err("chapter_summary_too_long", f"ch{num} summary 超过 80 字")
         if len(ch.get("hook") or "") > 30:
-            err(f"ch{num} hook 超过 30 字")
+            err("chapter_hook_too_long", f"ch{num} hook 超过 30 字")
         if ch.get("tension") is not None and not 0 <= ch["tension"] <= 1:
-            err(f"ch{num} tension 越界：{ch['tension']}")
+            err("chapter_tension_range", f"ch{num} tension 越界：{ch['tension']}")
         for ref_id in (ch.get("new_entities") or []) + (ch.get("new_foreshadows") or []):
             if str(ref_id) not in ids:
-                err(f"ch{num} 引用了本批不存在的 id：{ref_id}")
+                err("chapter_ref_unknown", f"ch{num} 引用了本批不存在的 id：{ref_id}")
         for b in ch.get("battles") or []:
             for side in ("a", "b"):
                 if b.get(side) and str(b[side]) not in ids:
-                    err(f"ch{num} battles 引用了本批不存在的实体：{b[side]}")
+                    err("chapter_battle_unknown",
+                        f"ch{num} battles 引用了本批不存在的实体：{b[side]}")
 
     # level / branch 不是剧情，但也不是随便能补的：缺了会让地点志退化成平铺、
     # 地图分层掉到骨架（1.2.9 的 800 章重跑就这么丢过一次）。批次里就提醒。
@@ -112,7 +148,8 @@ def check(batch, meta, chapters_dir):
               if isinstance(p, dict) and (p.get("level") is None or not p.get("branch"))]
     if no_tax:
         names = "、".join(str(p.get("name") or p.get("id") or "?") for p in no_tax[:6])
-        warn(f"{len(no_tax)} 个地点缺 level / branch（{names}"
+        warn("place_taxonomy_missing",
+             f"{len(no_tax)} 个地点缺 level / branch（{names}"
              + ("…" if len(no_tax) > 6 else "")
              + "）：地点志 L1–L4 与地图分层会退化，按 references/place-taxonomy.md 补")
 
@@ -122,21 +159,27 @@ def check(batch, meta, chapters_dir):
         if (isinstance(p, dict) and isinstance(p.get("level"), int)
                 and not isinstance(p.get("level"), bool)
                 and p["level"] > 1 and not p.get("parent")):
-            err(f"地点 {p.get('name') or p.get('id')} 是 L{p['level']} 但没有 parent"
+            err("place_parent_missing",
+                f"地点 {p.get('name') or p.get('id')} 是 L{p['level']} 但没有 parent"
                 "（L1 才能为空），按 references/place-taxonomy.md 补")
 
     for f in batch.get("foreshadows") or []:
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
-            err(f"伏笔 {f.get('id')} importance 越界：{f['importance']}")
+            err("foreshadow_importance_range",
+                f"伏笔 {f.get('id')} importance 越界：{f['importance']}")
+        if f.get("confidence") is not None and f["confidence"] not in CONFIDENCE_LEVELS:
+            err("foreshadow_confidence_invalid",
+                f"伏笔 {f.get('id')} 的 confidence 越界：{f['confidence']}"
+                "（只允许 high / medium / low）")
 
     # 证据规则与 validate.py 共用一份实现：坐标写法、段落越界、quote 形状/命中，
     # 写完批次当场发现，不用等 merge 后的 validate。
     class _LintReport:
-        def err(self, _rule, msg):
-            err(msg)
+        def err(self, _rule, msg, code=""):
+            err(code or "evidence", msg)
 
-        def warn(self, _rule, msg):
-            warn(msg)
+        def warn(self, _rule, msg, code=""):
+            warn(code or "evidence", msg)
 
     chapters_total = meta.get("chapters_found")
     if not isinstance(chapters_total, int):
@@ -144,6 +187,64 @@ def check(batch, meta, chapters_dir):
     EvidenceChecker(_LintReport(), chapters_total=chapters_total,
                     chapters_dir=chapters_dir).check(batch)
     return errors, warnings
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+
+
+def _tail_entries(log_path: Path):
+    if not log_path.exists():
+        return []
+    out = []
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+class FailureLog:
+    """out/failures.jsonl 的追加写入器。
+
+    台账只在一次运行开始时读一次，之后在内存里累加——`--all` 时几十个批次都
+    失败，逐条重读整个文件会变成 O(n²)（80 批次 × 多轮重试就上千行）。
+    """
+
+    def __init__(self, book: Path, enabled: bool = True):
+        self.enabled = enabled
+        self.path = Path(book) / "out" / FAILURE_LOG
+        self.entries = _tail_entries(self.path) if enabled else []
+
+    def append(self, name: str, path, records):
+        """记一次失败；返回写入的记录，未启用时返回 None。"""
+        if not self.enabled:
+            return None
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        sha = _sha(path) if path and Path(path).exists() else ""
+        runs = sum(1 for e in self.entries if e.get("batch") == name) + 1
+        # 同一份内容被拒了几次：内容一改 sha 就变，attempt 归 1。
+        # 这个数比 runs 有用——它区分「改了还没修对」和「没改就重跑」。
+        attempt = sum(1 for e in self.entries
+                      if e.get("batch") == name and e.get("sha") == sha) + 1
+        entry = {
+            "schema": 1,
+            "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "batch": name,
+            "sha": sha,
+            "runs": runs,
+            "attempt": attempt,
+            "errors": [r for r in records if r["level"] == "error"],
+            "warnings": [r for r in records if r["level"] == "warning"],
+        }
+        with self.path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        self.entries.append(entry)
+        return entry
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -154,6 +255,8 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--batch", help="批次名（batch-08）或批次文件路径")
     group.add_argument("--all", action="store_true",
                        help="校验书目录 out/ 下所有 batch-*.json（逐批汇总）")
+    ap.add_argument("--no-log", action="store_true",
+                    help="不往 out/failures.jsonl 追加失败记录（调试用）")
     add_json(ap)
     return ap
 
@@ -169,9 +272,15 @@ def main():
 
     if args.all:
         pairs = load_batches(book / "out")
+        log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
-            errs, warns = check(batch, meta, chapters_dir)
+            records = []
+            errs, warns = check(batch, meta, chapters_dir, records)
+            if errs:
+                # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
+                batch_id = name[:-5] if name.endswith(".json") else name
+                log.append(batch_id, book / "out" / name, records)
             all_errors.extend(f"{name}: {e}" for e in errs)
             all_warnings.extend(f"{name}: {w}" for w in warns)
             rows.append({"batch": name, "errors": len(errs), "warnings": len(warns)})
@@ -195,20 +304,25 @@ def main():
 
     path = batch_file(book, args.batch)
     batch = load_json(path)
-    errors, warnings = check(batch, meta, chapters_dir)
+    records = []
+    errors, warnings = check(batch, meta, chapters_dir, records)
     code = 1 if errors else 0
 
     if args.json:
         emit_json("lint_batch", book, code, mode="batch", batch=path.name,
                   summary={"errors": len(errors), "warnings": len(warnings)},
                   errors=list(errors), warnings=list(warnings))
-        return code
+    else:
+        for msg in warnings:
+            print(f"  ! [warning] {msg}")
+        for msg in errors:
+            print(f"  ✗ [error] {msg}")
+        print(f"批次 {path.name}：错误 {len(errors)} · 警告 {len(warnings)}")
 
-    for msg in warnings:
-        print(f"  ! [warning] {msg}")
-    for msg in errors:
-        print(f"  ✗ [error] {msg}")
-    print(f"批次 {path.name}：错误 {len(errors)} · 警告 {len(warnings)}")
+    if errors:
+        entry = FailureLog(book, enabled=not args.no_log).append(path.stem, path, records)
+        if entry and not args.json:
+            print(f"  已记入 out/{FAILURE_LOG}（第 {entry['attempt']} 次拒绝同一份内容）")
     return code
 
 

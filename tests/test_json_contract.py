@@ -180,10 +180,10 @@ class JsonContract(unittest.TestCase):
             self.assertEqual(doc["blocked"][0]["id"], "wl_002")
 
     def test_every_highfreq_script_registers_json(self):
-        """9 个脚本都必须认 --json，且写在 help 里。"""
-        for script in ("chunk.py", "lint_batch.py", "merge.py", "realms.py",
+        """11 个脚本都必须认 --json，且写在 help 里。"""
+        for script in ("chunk.py", "catalog.py", "lint_batch.py", "merge.py", "realms.py",
                        "mentions.py", "place_levels.py", "validate.py", "build.py",
-                       "audit.py"):
+                       "audit.py", "failures.py"):
             proc = run(script, "--help")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("--json", proc.stdout, f"{script} 的 help 里没有 --json")

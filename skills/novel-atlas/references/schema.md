@@ -278,9 +278,14 @@
 
 ```json
 { "s": "e_linyun", "t": "e_suqing", "type": "mentorship",
-  "label": "师徒", "weight": 0.9, "first_ch": 5,
+  "label": "师徒", "weight": 0.9, "first_ch": 5, "confidence": "high",
   "evidence": [{ "coordinate": "ch05:p12", "quote": "李长老抬手，将他扶了起来" }] }
 ```
+
+`confidence`（可选，`high` / `medium` / `low`，缺省按 `medium`）**不参与任何校验判定**，
+只决定这条断言是否进人工复核队列：证据是间接推断（从称呼、站位猜关系）、或原文只有一句
+就下结论的，标 `low`。合并时同一 `(s,t,type)` 取**最差**一档，避免低置信记录被高置信那条吃掉；
+不写则不出现在 `data.json` 里，`failures.py stats` 会把它算作「未标注」。
 
 `evidence` 必填且不能是空数组（可多条），元素是 `{coordinate, quote}`：坐标只能写 `chN` 或 `chN:pM`，`quote` 逐字摘录该段原文（≤120 字、不含换行）。`validate.py` 会拒绝纯坐标字符串与多余字段，并在有原文时核对段落号与原文命中。
 
@@ -390,6 +395,7 @@
 | `status`          | enum        | ✓ | `planted` / `paid` / `overdue` / `dropped`。**派生字段**，但必须写成快照：缺失或与派生规则不符时校验直接报错，规则见下 |
 | `thread`          | string      | — | 所属线索，便于分组查看                                            |
 | `importance`      | number      | ✓      | 0–1，影响告警优先级                                            |
+| `confidence`      | enum        | — | `high` / `medium` / `low`，缺省按 `medium`；只用于分流人工复核，不参与门禁 |
 | `note`            | string      | — | 补充说明                                                   |
 
 **别把回收期写进 `content` / `desc`**：page 只按 `plant_ch` / `first_ch` 截断整条记录，

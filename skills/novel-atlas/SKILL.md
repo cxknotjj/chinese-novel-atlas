@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.1.0
+version: 2.4.1
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -79,7 +79,7 @@ output/{书名}/             ← --book 就是这一层
 
 ## `--json`：给程序读的输出
 
-9 个脚本（`chunk` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+12 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit` / `failures` / `accuracy`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -88,7 +88,7 @@ output/{书名}/             ← --book 就是这一层
 | `command` | 脚本名；有子命令时写成 `realms check` 这种 |
 | `book` | 书目录的绝对路径 |
 
-`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
+`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`accuracy` 给 `chapters` / `entities` / `relations` / `foreshadows` / `evidence` 各项指标与问题清单。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
 
 退出码语义不变：`0` 通过 / `1` 需要处理 / `2` 参数错。不用 `--json` 时输出与以前完全一致，人读文本没有被替换。
 
@@ -104,10 +104,15 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 #    没命中境界词的书写“未生成”，不必管它，直接往下走
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 
-# 3) 每批写完立刻自检（错误非零退出）；全部批次写完可用 --all 一次复查
+# 3) 写每批之前先取权威目录，填进 batch_template.md 的三个占位符
+#    --before batch-NN 表示只读前 NN-1 批；长书并行时先串行写第 1 批，再冻结目录分派其余批次
+python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md
+# 写完一批立刻自检（错误非零退出）；全部批次写完可用 --all 一次复查
 #    证据坐标与 quote 也在这里查，不用等 merge 后的 validate
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-01
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
+# 失败会自动记进 out/failures.jsonl（不是日志，是样本）；修完看分布再决定补规则还是补 prompt
+python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 
 # 4) 合并一次即可 → 提及追踪 → 校验
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
@@ -123,6 +128,9 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 # 6) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/project-N）
 python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
+
+# 7) 可选：有 gold set 时给这次拆书打分（改动前后各跑一次，对比同一份指标）
+python "<SKILL_DIR>/scripts/accuracy.py" --book "output/{书名}" --gold "eval/gold/{书名}-1-200.json"
 ```
 
 **书身份只传一次。** `--title` / `--author` / `--genre` / `--platform` / `--status` 第一次 merge 时传，脚本写进 `<book>/meta.json`；之后重跑 merge 省略它们也不会被重置（1.4.0 及以前会静默重置成「未标注」/空）。要改就再传一次，值会覆盖并写回。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
@@ -132,6 +140,8 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 
 **`chunk.py` 默认丢弃 300 字以下的章。** 判据是 `--min-chars`（默认 300），被丢的章不会进 `chapters/`；有章被丢时终端会列出章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单，`--json` 也给同一个数组。这时 `chapters_found` 与 `chapters_written` 会对不上，是**预期行为**而不是故障——章号保留原编号（可能出现 `ch-0001`、`ch-0003`）。短章、样章或拆短篇时加 `--min-chars 0`，否则可能写出 0 章而退出码仍是 0。
+
+**改 prompt / 改规则之后先跑 gold set，别看单本的手感。** 标注一小段（前 100–200 章）作为 `eval/gold/<书名>-<区间>.json`，之后每次改动都用同一条命令对比：`accuracy.py` 会给出章节标题一致率、实体/地点/关系/伏笔召回、实体精确率（扣标注错误、过并、欠并）、首现章偏差、证据有效率（引文是否真在原文里）与 gold 自检。指标掉了一定是改动引入了回归，涨了才算改进——**没有 gold set 的「感觉好多了」不算数**。gold set 最小字段：`chapters[]`（`ch`/`title`）、`entities[]` / `places[]`（`name`/`aliases`/`first_ch`）、`relations[]`（`s`/`t`/`type`）、`foreshadows[]`（`plant_ch`/`payoff_ch`/`keys`）、`realms[]`，外加只影响精确率的 `candidate_errors[]`（`verdict` 取 `duplicate`/`wrong_type`/`ungrounded`/`junk` 计错，`naming`/`descriptive`/`suspect_duplicate` 只算警告）。仓库里的 `eval/gold/README.md` 是一份完整示例与标注口径。只给了坐标没给 `quote` 的产物会显示「无可核验证据」，那是候选的问题，不是脚本坏了。
 
 **地点层级要显式补齐，不能指望 merge。** `places[].level` / `branch` 不是原文抽取字段，`merge.py` 只做归并、不推导；整片缺失时 `validate.py` 只给一条聚合警告，但地点志会退化成平铺、地图分层只剩骨架（1.2.9 的 800 章重跑就这么丢过一次）。`place_levels.py … check` 退出码 1 就换成 `write` 补结构上无争议的部分，再按 `--report` 的清单人工复核；不要为了过校验给地点硬凑深度。
 

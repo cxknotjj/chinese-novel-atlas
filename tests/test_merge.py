@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.merge.entities import merge_entities, normalize_groups  # noqa: E402
+from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 
@@ -144,6 +145,30 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(by_name["山谷"]["parent"], "p_cave")
         self.assertIsNone(by_name["宗门"]["parent"])
         self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "黄枫谷")
+
+
+class ChaptersTest(unittest.TestCase):
+    def test_title_comes_from_chunk_meta_not_model(self):
+        """标题是原文事实：模型转写改了字，也要以 chunk-meta 为准。
+
+        实测《凡人修仙传》前 200 章有 9 章被模型改写（第 91 章原文「抢宝」
+        被写成「剑芒对飞剑」）。chunk-meta 是逐字从源文件切出来的，唯一可信。
+        """
+        batches = [("batch-01.json", {"chapters": [
+            {"ch": 91, "title": "剑芒对飞剑", "summary": "斗法", "words": 1},
+        ]})]
+        cm = {"chapters": [{"ch": 91, "vol": 1, "title": "抢宝", "words": 2076}]}
+        out = merge_chapters(batches, cm)
+        self.assertEqual(out[0]["title"], "抢宝")
+        self.assertEqual(out[0]["words"], 2076)
+        self.assertEqual(out[0]["volume"], "v1")
+        self.assertEqual(out[0]["summary"], "斗法")   # 摘要仍然取模型输出
+
+    def test_missing_meta_title_keeps_model_title(self):
+        """meta 没标题时不能清空——老产物或手写 meta 可能只有字数和卷。"""
+        batches = [("batch-01.json", {"chapters": [{"ch": 1, "title": "自拟标题"}]})]
+        out = merge_chapters(batches, {"chapters": [{"ch": 1, "vol": 1, "words": 100}]})
+        self.assertEqual(out[0]["title"], "自拟标题")
 
 
 if __name__ == "__main__":

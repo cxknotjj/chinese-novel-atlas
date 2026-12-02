@@ -1,5 +1,7 @@
 这是执行 agent 在本地分批抽取时使用的批次模板。输入是同一本书连续的若干章原文，任务是把它们变成可校验的 JSON。
 
+写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的三节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
+
 写 `out/batch-XX.json` 时只写一个 JSON 对象，不要解释、不要 Markdown 代码块、不要前后缀。
 
 ## 硬规则
@@ -49,7 +51,7 @@
   ],
   "relations": [
     {"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social",
-     "label":"师徒","weight":0.9,"first_ch":5,
+     "label":"师徒","weight":0.9,"first_ch":5,"confidence":"high",
      "evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}
   ],
   "chapters": [
@@ -61,7 +63,8 @@
     {"id":"f_xxx","content":"≤50字","plant_ch":12,
      "plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},
      "payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜",
-     "importance":0.85,"keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}
+     "importance":0.85,"confidence":"medium",
+     "keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}
   ],
   "realms": [],
   "places": [
@@ -87,6 +90,7 @@
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
 - **`places[].level` / `branch` 必须写**（`level` 取 1–4，`branch` 取 `continent` / `ocean` / `realm`），判定口径见 `references/place-taxonomy.md`。这两个字段不是原文抽取字段、`merge` 也不会替你生成：漏了地点志会退化成平铺、地图分层只剩骨架，`lint_batch.py` 会为每个缺失的地点打 warning。
+- `relations[].confidence` / `foreshadows[].confidence`：可选，取 `high` / `medium` / `low`，缺省按 `medium`。它**不影响校验通过与否**，只决定这条断言进不进人工复核队列：证据只能间接推出（如两人称呼推断关系）、或原文只提了一句就下的结论，就标 `low`。标低了不会被拒，标错了枚举会被 `lint_batch.py` 打 error。合并时同一断言取**最差**一档。
 - `relations[].evidence` 必填且不能是空数组，每条为 `{"coordinate":"chN[:pM]","quote":"…"}`；`quote` 逐字摘录该段原文（≤120 字、不含换行），不要只写坐标，也不要概括。
 - `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted` 或 `paid`，最终由合并脚本重算。

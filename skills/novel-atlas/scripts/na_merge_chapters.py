@@ -22,6 +22,10 @@ def merge_chapters(batches, cm, id_map=None):
         m = meta_ch.get(ch)
         if m:
             c["words"] = m.get("words") or c.get("words", 0)
+            if m.get("title"):
+                # 标题是原文事实，chunk-meta 从源文件逐字提取；模型的转写会
+                # 偶尔改写（实测 200 章有 9 章被改），一律以 meta 为准。
+                c["title"] = str(m["title"]).strip()
             if m.get("vol"):
                 c["volume"] = f"v{m['vol']}"
         c.setdefault("words", 0)
