@@ -31,7 +31,7 @@
 
 ```powershell
 node --check template/viewer.js
-python scripts/build.py --data output/fictional/data.json --out demo --name index.html --skip-validate
+python scripts/build.py --book output/fictional --out build-check --skip-validate
 python -m unittest discover -s tests
 ```
 
