@@ -36,7 +36,9 @@ EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 
 # 仓库维护工具，不是 skill 的运行时依赖，不随副本分发。
 # 留在副本里会误导 agent 去「重新同步」一个不存在的仓库。
-NEVER_VENDOR = {"sync_skills.py", "pack_skill.py"}
+# accuracy.py 是评测工具：要 gold set 才有意义，gold 不进包，脚本单独进包只会让人
+# 装上就撞「找不到 gold set」。需要评测的人从仓库取。
+NEVER_VENDOR = {"sync_skills.py", "pack_skill.py", "accuracy.py"}
 
 # 仓库与 skill 是同一套扁平结构，打包只是复制；流程文档只在 skill 内维护。
 VENDOR = {

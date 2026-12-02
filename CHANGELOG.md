@@ -2,6 +2,22 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.5.0 — 2026-12-02
+
+**`accuracy.py` 不再随包分发：装 skill 是为了生产，评测归仓库。**
+
+它随包发一直说不通：`--gold` 是必填，而 gold 不进包（带原文标题与引文、只对一本书有效）。用户装完就敲，只会撞上「找不到 gold set」；而它自己的文档还写着证据幻觉率「不依赖 gold，任何书都能跑」——唯一对所有用户成立的检查，被一个必填参数挡在门外。
+
+两条路：把 `--gold` 改成可选、只跑证据核对（那它跟「评测准确率」已经是两件事），或者移出包。选了后者：skill 的重点是生产，需要评分的用户直接下整个仓库。
+
+### Changed
+
+- `skills/novel-atlas/scripts/accuracy.py` 移除。`sync_skills.py` 的 `NEVER_VENDOR` 加入 `accuracy.py`，`na_schema.EXTRA_SCRIPTS` 去掉它——对外工具从 12 个变 11 个。
+- `SKILL.md` 删掉最短路径第 7 步和「改 prompt / 改规则之后先跑 gold set」整段，改为说明评测在仓库侧（`scripts/accuracy.py` + `eval/gold/`），包里保证的是不需要 gold 的环节：`validate.py` 结构校验、证据坐标可回原文、`failures.jsonl` 失败台账。
+- 仓库 `README.md` 标明 `accuracy.py` 是仓库侧开发工具，不随包分发。
+
+生产链路的命令、参数、产物均无变化。
+
 ## 2.4.1 — 2026-12-02
 
 **gold set 补外部核对，并给 gold 自己加了审计；结果发现标注本身把两个门主并成了一个人。**
