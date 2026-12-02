@@ -153,8 +153,8 @@ cd D:\Desktop\project\chinese-novel-atlas
 python scripts\build.py --book output\fictional --out demo\ --name index.html
 ```
 
-- `viewer.js` 的资产表直接引用 `atlas-kit/resource/` 下的 webp；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制。
-- `build.py` 构建单文件时按 `__ASSET__:resource/...` 内联 23 张图（21 件 + 纸底 + 海纹）；网页地图数据来自 `map_layout` 的 `regions / nodes / terrain / routes / atlas`。
+- `viewer.js` 的资产表来自 `manifest.json`（`web: true` 的平铺 `resource_*.webp`）；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制。
+- `build.py` 构建单文件时按 `__ASSET__:resource_*` 内联清单里的 web 底件（数量以 `manifest.json` 为准）；网页地图数据来自 `map_layout` 的 `regions / nodes / terrain / routes / atlas`。
 - 网页裁剪/摆放与 Python 渲染器共用同一套 `asset id`、pivot 和 21+9 分工。
 
 ## 重新生成

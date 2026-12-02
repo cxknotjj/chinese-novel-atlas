@@ -7,13 +7,12 @@
 [![MIT](https://img.shields.io/badge/license-MIT-5A7A5E)](LICENSE)
 ![Skills](https://img.shields.io/badge/Skills-1%20skill%2C%206%20flows-5A7A5E)
 
-**[八视图档案](https://deerfect.me/chinese-novel-atlas/demo/)** ·
-**[读者站（按阅读进度截断，不剧透）](https://deerfect.me/chinese-novel-atlas/demo/reader/)** ·
+**[小说设定地图集](https://deerfect.me/chinese-novel-atlas/demo/)** ·
 [数据契约](skills/novel-atlas/references/schema.md) ·
 [功能文档](docs/功能文档.md) ·
 [English](README_EN.md)
 
-![读者世界档案：682 实体 · 360 角色 · 205 地点 · 336 伏笔，八个视图共用一份数据](docs/screenshots/reader-home-fanren.png)
+![小说设定地图集：682 实体 · 360 角色 · 205 地点 · 336 伏笔，八个视图共用一份数据](docs/screenshots/reader-home-fanren.png)
 
 同一份 `data.json` 投影出八个视图：人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账。地点志按 L1–L4 分成大陆 / 海洋 / 界面三条分支，L1 始终是可阅读的真实地名，不以隐藏根节点占位。拖动顶部进度条，整站内容跟着截断到你读到的那一章。
 
@@ -21,9 +20,9 @@
 
 ## 为什么是 Skill 而不是网页
 
-- **核心是 1 个 Agent Skill，内含 6 条流程。** 分析、问答、对比、导出、地图、疑点复核都能被 Agent 直接调用；`index.html` 和 `reader/` 只是同一份数据的发布面。
+- **核心是 1 个 Agent Skill，内含 6 条流程。** 分析、问答、对比、导出、地图、疑点复核都能被 Agent 直接调用；`index.html` 只是同一份数据的发布面。
 - **每条结论都能回到原文。** 人物、地点、关系、伏笔、地图节点都带 `chN:pM` 坐标；没有证据的推断不写入档案。
-- **一份 `data.json` 投影成多种产物。** 读者站、单文件八视图、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
+- **一份 `data.json` 投影成多种产物。** 单页地图集、地图、设定集、角色表、跨书指标，共享同一套实体与证据。
 - **读者向，不剧透。** 用 `cutoff_ch` 按阅读进度截断人物、关系、伏笔和地图层；未来内容默认锁定。`foreshadows.content` / 实体 `desc` 若写成回收期口吻（「后来 / 后被 / 最终…」），`validate.py` 会报「剧透」——页面按埋设章截断整条记录、不会改写文本。
 - **视觉不是贴图。** 地图由 manifest 中的底件 webp + 代码/SVG 变量层组成，并按 L1–L4 叠加区域底形与聚落 stamp；境界轨迹用多色相时间线，同境界由浅到深，突破后换色重新变浅。
 
@@ -32,8 +31,8 @@
 | | |
 |---|---|
 | **S — Situation** | 一本完本网文动辄几十万到几百万字，人物、地点、伏笔、境界和地图散落在几千章正文里。 |
-| **T — Task** | 把整本书拆成可查询、可复核、可按阅读进度发布的世界档案，而不是再做一个读完就忘的摘要页。 |
-| **A — Action** | 用 1 个 Skill 的 6 条流程跑完「分批抽取 → 合并校验 → 疑点/地图/读者站投影」，所有结论落到 `data.json` 和原文坐标。 |
+| **T — Task** | 把整本书拆成可查询、可复核、可按阅读进度发布的小说设定地图集，而不是再做一个读完就忘的摘要页。 |
+| **A — Action** | 用 1 个 Skill 的 6 条流程跑完「分批抽取 → 合并校验 → 疑点/地图/截断投影」，所有结论落到 `data.json` 和原文坐标。 |
 | **R — Result** | 读者能按进度逛人物、地点、关系、伏笔、境界和地图；研究者能拿同一份数据做问答、对比与二次导出。 |
 
 ---
@@ -69,7 +68,7 @@
 
 > **「未回收」不等于「作者忘了」。** 只分析了前 800 章，全书 2443 章，大量线索在第 800 章后才收。准确表述是「到第 800 章为止仍未回收」——这是读者视角的事实记录，不是对作品的判断。原文与分析档案不随仓库分发（`novals/`、`output/` 均已忽略）。
 
-读者站与地图在 500px 宽度下可用；地图桌面端右键拖拽平移、移动端单指拖拽平移，缩放百分比实时显示。
+地图集与地图在 500px 宽度下可用；地图桌面端右键拖拽平移、移动端单指拖拽平移，缩放百分比实时显示。
 
 每个视图都有独立地址：`?view=graph`、`?view=map`、`?view=foreshadow`……刷新或分享都停在同一页；再带上 `?cutoff=349` 就能连同阅读进度一起分享。
 
@@ -84,7 +83,7 @@
 | `analyze` | “分析《我的书》完本” | 分章、批次抽取、合并、校验、快照 | `data.json`、`index.html` |
 | `ask` | “韩立第几章筑基？” | 先查结构，再回原文；答案带坐标 | 带 `chN:pM` 的回答 |
 | `compare` | “对比两本书的伏笔回收率” | 节奏、伏笔、战力、势力、疑点密度 | `metrics.md`、`diff.json`、`compare.html` |
-| `export` | “导出《我的书》读者站” | 读者站 / 单文件 / 设定集 / 角色表 | `reader/`、`index.html`、MD/CSV |
+| `export` | “导出《我的书》设定集” | 单文件 / 设定集 / 角色表 / 静态站 | `index.html`、MD/CSV |
 | `map` | “给《我的书》做地图” | M0–M4 分级、JSON 编排、地图审计、渲染 | `map_layout`、PNG/SVG、地图页 |
 | `audit` | “复核《我的书》的疑点” | 疑点列表、证据回看、标记已核实/误报；可选 `web-plan` / `web-report` 联网核对（只碰别名/归属/术语等非剧情字段） | `anomalies-verdicts.json`、`review/web-leads.md` |
 
@@ -175,17 +174,17 @@ python skills/novel-atlas/scripts/audit.py --book "output/我的书" list --seve
 
 `--cutoff N` 可只保留证据不晚于第 N 章的疑点；复核结果写入 `anomalies-verdicts.json`，不修改原索引。
 
-### 4. 生成读者站
+### 4. 生成地图集
 
 ```bash
-python scripts/build_reader.py --book "output/我的书"
-python scripts/build_reader.py --book "output/我的书" --cutoff 120 --allow-partial
+python scripts/build.py --book "output/我的书"                 # 单文件 index.html
+python scripts/build.py --book "output/我的书" --delivery link  # 站点：index.html + data.js + assets/
 ```
 
-- 默认要求 `coverage.chapters_done == meta.chapters`；只分析了前 N 章时加 `--allow-partial`，manifest 会写 `publishable: false`。
-- `--cutoff N` 生成真正冻结到第 N 章的副本；不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- 默认单文件（`--delivery single`）；要静态站用 `--delivery link`（`index.html` + `data.js` + `assets/`）。
-- 读者站同时产出 `anomalies.json` 与 `reader-manifest.json`。
+- 默认单文件，数据与素材全内嵌，双击即开；顶部进度条按章截断。
+- 只分析了前 N 章也能出页面；首页会标明「档案覆盖到第 N 章」。
+- 疑点视图要数据时加 `--with-anomalies`（读同目录 `anomalies.json`）。
+- 要真正只发布前 N 章，用 `project.py --cutoff N` 生成冻结副本，再对副本跑 `build.py`——页面进度条只是浏览器内投影，完整数据仍在文件里。
 
 ### 5. 地图
 
@@ -206,7 +205,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "o
 
 ## 数据契约
 
-`data.json` 是唯一事实源，字段以 `scripts/validate.py` 与 `skills/novel-atlas/references/schema.md` 为准。读者向派生字段：
+`data.json` 是唯一事实源，字段以 `scripts/validate.py` 与 `skills/novel-atlas/references/schema.md` 为准。投影时注入的派生字段：
 
 | 字段 | 说明 |
 |---|---|
@@ -221,21 +220,19 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "o
 
 ---
 
-## Reader 只是发布面
+## 地图集只是发布面
 
-`export` 流程把同一份 `data.json` 投影成读者站。它做三件事：
+`build` 流程把同一份 `data.json` 投影成小说设定地图集。它做三件事：
 
-- **按章截断**：实体、地点、势力、关系、伏笔、地图层、疑点都受 `cutoff_ch` 约束；
+- **按章截断**：实体、地点、势力、关系、伏笔、地图层、疑点都受 `cutoff` 约束；
 - **不剧透**：未来节点不显示，未来命中只提示“第 N 章后解锁”；
 - **证据可回看**：疑点、伏笔、地点都带 `chN:pM`，点击可跳到章节。
 
 页面入口：
 
 ```text
-reader/index.html    静态读者站
-index.html           单文件八视图（固定名，不再产出 atlas.html）
+index.html           单文件地图集（固定名，不再产出 atlas.html）
 anomalies.json       疑点索引
-reader-manifest.json coverage / cutoff / 地图等级 / 疑点可见数
 ```
 
 ---
@@ -247,12 +244,9 @@ output/我的书/
   data.json               唯一事实源（字段以 schema 文档与校验器为准）
   anomalies.json          疑点索引
   anomalies-verdicts.json 人工复核（可选，不修改 anomalies.json）
-  index.html              单文件八视图（固定名）
-  reader/
-    index.html            读者站入口
-    data.js               external 模式的数据
-    anomalies.json
-    reader-manifest.json  coverage / cutoff / 地图等级 / 疑点可见数
+  index.html              单文件地图集（固定名）
+  project-50/             只看前 50 章的投影副本（project.py 按需生成）
+    data.json
   versions/
     v1.json / latest.json 版本快照
 ```
@@ -274,7 +268,7 @@ python scripts/snapshot.py --diff output/我的书/versions/v1.json output/我�
 python -m unittest discover -s tests -v
 ```
 
-覆盖 schema 校验、图片内联、模块拼装、导出、合并、读者 cutoff、疑点规则、版本 diff、地图 M0–M4、读者站 annotate、地图拖拽/缩放百分比、伏笔状态筛选、境界配色。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
+覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
 
 ---
 
@@ -285,7 +279,7 @@ python -m unittest discover -s tests -v
 - 不做通用 RAG 聊天；先查结构，再回原文，答案必须带坐标。
 - 不做精确 GIS；示意地图不承担经纬度、比例尺、真实海岸线。
 - 不做 SaaS 书库；默认本地，稿件不上传、不训练。
-- 不继续加 tabs；八视图够多，下一步是收口成读者档案。
+- 不继续加 tabs；八视图够多，下一步是收口成小说设定地图集。
 
 ---
 
@@ -293,11 +287,11 @@ python -m unittest discover -s tests -v
 
 ```text
 skills/               novel-atlas 单 Skill（六条流程，自带 scripts/template/references）
-scripts/              分析、合并、校验、导出、读者站、地图 CLI（源码）
+scripts/              分析、合并、校验、导出、地图集、地图 CLI（源码）
 scripts/sync_skills.py 把 CLI 同步进 novel-atlas；--check 供 CI 校验副本一致性
 references/          仅存开发期调研；流程文档统一在 skills/novel-atlas/references/
 atlas-kit/            通用底件与 L1–L4 素材库（平铺 resource_*.webp）
-template/             读者站渲染模板
+template/             地图集渲染模板
 template/viewer.js    薄入口，只负责 IIFE 和模块占位
 template/*.js        按职责平铺的渲染模块（地图/图谱/百科/搜索等）
 atlas-kit/resource_*.webp 地图素材（平铺，清单见 atlas-kit/manifest.json）

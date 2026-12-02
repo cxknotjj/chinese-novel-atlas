@@ -1,4 +1,4 @@
-"""读者向核心层单元测试：cutoff / anomalies / versions / map levels / annotate。"""
+"""投影核心层单元测试：cutoff / anomalies / versions / map levels。"""
 
 import json
 import sys
@@ -10,11 +10,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
 
-from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
-from novel_atlas.reader.cutoff import filter_data, reader_meta  # noqa: E402
-from novel_atlas.reader.map_levels import compute_map_levels  # noqa: E402
-from novel_atlas.reader.publish import annotate  # noqa: E402
-from novel_atlas.reader.versions import create_snapshot, diff_snapshots  # noqa: E402
+from novel_atlas.anomaly_rules import build_anomalies  # noqa: E402
+from novel_atlas.cutoff import filter_data, reader_meta  # noqa: E402
+from novel_atlas.map_levels import compute_map_levels  # noqa: E402
+from novel_atlas.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 
 def base_data():
@@ -162,7 +161,7 @@ class AnomalyTest(unittest.TestCase):
         """同一份 data.json 必须得到逐字节相同的报告。
 
         generated_at 取 meta.analyzed_at 而不是构建时刻，否则每次重跑
-        build_reader 都会在 data.js 里写进一个新时间戳，产生几百 KB 的假 diff。
+        都会在页面数据里写进一个新时间戳，产生几百 KB 的假 diff。
         """
         d = base_data()
         d["meta"]["analyzed_at"] = "2026-11-27T12:00:00Z"
@@ -220,15 +219,6 @@ class VersionTest(unittest.TestCase):
             path = Path(snap["path"])
             self.assertTrue(path.exists())
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["label"], "x")
-
-
-class AnnotateTest(unittest.TestCase):
-    def test_annotate_adds_reader_fields_and_filters_anomalies(self):
-        out = annotate(base_data(), cutoff=10)
-        self.assertEqual(out["_reader"]["cutoff_ch"], 10)
-        self.assertIn("_mapLevels", out)
-        self.assertIn("_anomalyMeta", out)
-        self.assertTrue(all(a["id"] != "a2" for a in out["anomalies"]))
 
 
 if __name__ == "__main__":

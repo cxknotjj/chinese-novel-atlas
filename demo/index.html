@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>凡人修仙传 · Novel Atlas</title>
+<title>凡人修仙传 · 小说设定地图集</title>
 <style>
   :root {
     --paper: #FAF9F5;
@@ -149,6 +149,18 @@
   .home-note {
     margin: 16px 0 0; border-left: 2px solid var(--gold); padding: 8px 0 8px 12px;
     color: var(--ink-2); font-size: 12px; line-height: 1.8; background: #FCFAF4;
+  }
+  /* 短样本疑点判定禁用 / 简介含全书信息：显式提示，不输出干净的 0 */
+  .analysis-banner {
+    margin: 12px 0; padding: 10px 14px; border: 1px solid #E2C9A6;
+    border-radius: 8px; background: #FDF9F1; color: #7A5A2E;
+    font-size: 12px; line-height: 1.7;
+  }
+  .spoiler-badge {
+    display: inline-block; margin-left: 6px; padding: 1px 6px;
+    border: 1px solid #E2C9A6; border-radius: 4px; background: #FDF9F1;
+    color: #8A642C; font-size: 10px; line-height: 1.5; vertical-align: middle;
+    white-space: nowrap;
   }
   /* 证据覆盖率：读者能直接看到多少条目带坐标，而不是只听「有证据」 */
   .evidence-card {
@@ -920,7 +932,7 @@
 
 <script src="./data.js"></script>
 <script>(function () {
-  // 渲染源码按职责拆在 template/viewer/*.js；build.py 会按文件名顺序拼到下面这个占位处。
+  // 渲染源码按职责平铺在 template/*.js；build.py 会按文件名顺序拼到下面这个占位处。
   /* Novel Atlas viewer · 数据、截断、颜色与公共小工具
    职责：FULL_D / D / 阅读进度 / 调色板 / 实体索引 */
   const FULL_D = window.ATLAS_DATA;
@@ -955,6 +967,34 @@
     if (!Number.isFinite(value) || value <= 0) value = max;
     return Math.max(1, Math.min(Math.round(value), max));
   }
+  /* 按章取安全简介：desc_safe / desc_by_ch 优先，老数据标 unbounded 由 UI 打标 */
+  function textAt(item, field, c) {
+    const by = item[field + '_by_ch'];
+    if (by && typeof by === 'object') {
+      const keys = Object.keys(by).map(Number)
+        .filter(n => Number.isFinite(n) && n > 0 && n <= c).sort((a, b) => a - b);
+      if (keys.length) return { value: by[String(keys[keys.length - 1])], state: 'safe' };
+    }
+    if (item[field + '_safe'] != null) return { value: item[field + '_safe'], state: 'safe' };
+    if (field in item) return { value: item[field], state: 'unbounded' };
+    return { value: undefined, state: 'safe' };
+  }
+  function safeCopy(item, c) {
+    const x = JSON.parse(JSON.stringify(item));
+    if (x._structure_only) return x;
+    const flags = {};
+    ['desc', 'attrs'].forEach(field => {
+      const hit = textAt(item, field, c);
+      if (hit.value !== undefined) x[field] = hit.value;
+      flags[field] = hit.state;
+    });
+    x._text_safety = flags;
+    if (x.lore_by_ch && typeof x.lore_by_ch === 'object') {
+      x.lore_by_ch = Object.fromEntries(
+        Object.entries(x.lore_by_ch).filter(([k]) => Number(k) <= c));
+    }
+    return x;
+  }
   function cutForReader(full, cutoff) {
     const copy = JSON.parse(JSON.stringify(full));
     const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
@@ -964,7 +1004,7 @@
     const entityIds = new Set((full.entities || []).filter(visibleEntity).map(e => e.id));
 
     copy.entities = (full.entities || []).filter(visibleEntity).map(e => {
-      const x = JSON.parse(JSON.stringify(e));
+      const x = safeCopy(e, c);
       x.power_history = (x.power_history || []).filter(p => typeof p.ch === 'number' && p.ch <= c);
       if (typeof x.last_ch === 'number' && x.last_ch > c) x.last_ch = null;
       return x;
@@ -981,7 +1021,7 @@
       typeof f.plant_ch === 'number' && f.plant_ch <= c).map(f => {
       const x = JSON.parse(JSON.stringify(f));
       if (typeof x.payoff_ch === 'number' && x.payoff_ch > c) {
-        x.payoff_ch = null; x.payoff_quote = null;
+        x.payoff_ch = null; x.payoff_evidence = null;
       }
       if (typeof x.last_mention_ch === 'number' && x.last_mention_ch > c) x.last_mention_ch = null;
       return x;
@@ -998,16 +1038,57 @@
       return x;
     });
 
+    const placeById = new Map((full.places || []).map(p => [p.id, p]));
     const placeIds = new Set((full.places || []).filter(p =>
-      typeof p.first_ch === 'number' && p.first_ch <= c).map(p => p.id));
-    copy.places = (full.places || []).filter(p => placeIds.has(p.id));
+      p._structure_only || p.virtual ||
+      (typeof p.first_ch === 'number' && p.first_ch > 0 && p.first_ch <= c)).map(p => p.id));
+    // 祖先闭包：投影后 parent 必须存在、路径必须落到 L1；补进来的节点不带文字。
+    (full.places || []).filter(p => placeIds.has(p.id)).forEach(p => {
+      let cur = p;
+      const seen = new Set([p.id]);
+      while (cur && cur.parent && !placeIds.has(cur.parent) && !seen.has(cur.parent)) {
+        seen.add(cur.parent);
+        const anc = placeById.get(cur.parent);
+        if (!anc) break;
+        const stub = JSON.parse(JSON.stringify(anc));
+        stub._structure_only = true;
+        stub.desc = ''; stub.attrs = {};
+        stub._text_safety = { desc: 'hidden', attrs: 'hidden' };
+        ['lore', 'lore_by_ch', 'desc_safe', 'desc_by_ch', 'attrs_safe', 'attrs_by_ch']
+          .forEach(k => delete stub[k]);
+        copy.places.push(stub);
+        placeIds.add(anc.id);
+        cur = anc;
+      }
+    });
+    copy.places = copy.places.filter(p => placeIds.has(p.id)).map(p => safeCopy(p, c));
     copy.spatial_relations = (full.spatial_relations || []).filter(r =>
       placeIds.has(r.s) && placeIds.has(r.t) &&
       (typeof r.first_ch !== 'number' || r.first_ch <= c) &&
       (!r.evidence || typeof r.evidence.ch !== 'number' || r.evidence.ch <= c));
     copy.concepts = (full.concepts || []).filter(x =>
-      typeof x.first_ch !== 'number' || x.first_ch <= c);
-    copy.volumes = full.volumes || [];
+      typeof x.first_ch !== 'number' || (x.first_ch > 0 && x.first_ch <= c)).map(x => safeCopy(x, c));
+    // 境界表同受进度约束：第 20 章不该看到「后面还有三个大境界」。
+    // 已读章节的 power_history 若引用了 first_ch 偏晚的境界，只留结构定义。
+    const usedRealms = new Set();
+    copy.entities.forEach(e => (e.power_history || []).forEach(p => {
+      if (p.realm) usedRealms.add(p.realm);
+    }));
+    copy.realms = (full.realms || []).filter(r =>
+      (typeof r.first_ch === 'number' ? r.first_ch : 0) <= c || usedRealms.has(r.id))
+      .map(r => {
+        const x = safeCopy(r, c);
+        if ((typeof r.first_ch === 'number' ? r.first_ch : 0) > c) {
+          x._structure_only = true;
+          x.desc = ''; x.attrs = {};
+          x._text_safety = { desc: 'hidden', attrs: 'hidden' };
+        }
+        return x;
+      })
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    copy.realms.forEach((r, i) => { r.order = i + 1; });
+    copy.volumes = (full.volumes || []).filter(v =>
+      (typeof v.first_ch === 'number' ? v.first_ch : 1) <= c);
 
     if (copy.map_layout && typeof copy.map_layout === 'object') {
       const ml = copy.map_layout;
@@ -1138,6 +1219,7 @@
   const STATUS_META = {
     overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
     planted: { cn: '待回收', color: '#B8925A', bg: '#FBF5EA' },
+    evergreen: { cn: '常驻设定', color: '#6B7F9E', bg: '#EEF2F7' },
     paid:    { cn: '有回收章', color: '#5A7A5E', bg: '#EFF5EE' },
     dropped: { cn: '已放弃', color: '#9A9488', bg: '#F2EFE7' }
   };
@@ -1153,6 +1235,7 @@
     return CURRENT_CH - last;
   }
   function fsStatus(f) {
+    if (f.evergreen) return 'evergreen';   // 常驻设定不进超期统计
     if (f.payoff_ch !== null && f.payoff_ch !== undefined && f.payoff_ch !== f.plant_ch) return 'paid';
     if (f.status === 'dropped') return 'dropped';
     return fsSilent(f) > FS_THRESHOLD ? 'overdue' : 'planted';
@@ -1217,6 +1300,15 @@
   const escHtml = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
+  function textSafetyBadge(item) {
+    const f = (item && item._text_safety) || {};
+    if (f.desc === 'hidden' || f.attrs === 'hidden')
+      return '<span class="spoiler-badge">简介按进度隐藏</span>';
+    if (f.desc === 'unbounded' || f.attrs === 'unbounded')
+      return '<span class="spoiler-badge" title="该条目来自全书视角抽取，无法可靠按章裁剪">简介含全书信息</span>';
+    return '';
+  }
 
   /* 地点层级树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
   const byFirstCh = (a, b) => {
@@ -2486,7 +2578,7 @@
         <span class="chip grp" style="background:${GROUP_COLOR[e.group] || '#999'}">${e.group}</span>
         ${(e.aliases || []).map(a => `<span class="chip">${a}</span>`).join('')}
       </div>
-      <p class="ent-desc">${e.desc || ''}</p>
+      <p class="ent-desc">${e.desc || ''}${textSafetyBadge(e)}</p>
       ${e.attrs ? `<div class="sec-title">档案</div><div class="attrs">${
         Object.entries(e.attrs).map(([k, v]) => `<b>${k}</b> · ${v}`).join('<br>')
       }</div>` : ''}
@@ -2606,7 +2698,7 @@
     curView = v;
     syncViewUrl(v);
     if (D.meta && D.meta.title) {
-      document.title = `${D.meta.title} · ${VIEW_LABEL[v]} · Novel Atlas`;
+      document.title = `${D.meta.title} · ${VIEW_LABEL[v]} · 小说设定地图集`;
     }
     Object.keys(views).forEach(k => { views[k].hidden = k !== v; });
     document.querySelectorAll('.tab').forEach(t =>
@@ -2637,8 +2729,11 @@
      口径：实体/地点看首现章；关系看首现章 + 证据坐标；伏笔看埋设章 + 埋设段落。
      全部按当前阅读进度统计，所以拖动进度条会一起变。 */
   const posInt = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
-  const coordText = v => typeof v === 'string' && /^ch\d+(?::p\d+)?$/i.test(v.trim());
-  const paraText = v => typeof v === 'string' && /^ch\d+:p\d+$/i.test(v.trim());
+  // 证据统一是 {coordinate, quote}；coordText/paraText 只认坐标写法。
+  const coordOf = ev => typeof ev === 'string' ? ev.trim()
+    : (ev && typeof ev.coordinate === 'string' ? ev.coordinate.trim() : '');
+  const coordText = ev => /^ch\d+(?::p\d+)?$/i.test(coordOf(ev));
+  const paraText = ev => /^ch\d+:p\d+$/i.test(coordOf(ev));
 
   function evidenceCoverage() {
     const rows = [
@@ -2648,8 +2743,8 @@
         para: r => (r.evidence || []).some(paraText) },
       { key: '地点', list: D.places, ok: p => posInt(p.first_ch) },
       { key: '伏笔', list: D.foreshadows,
-        ok: f => posInt(f.plant_ch) || coordText(f.plant_quote),
-        para: f => paraText(f.plant_quote) }
+        ok: f => posInt(f.plant_ch) || coordText(f.plant_evidence),
+        para: f => paraText(f.plant_evidence) }
     ].map(r => {
       const total = r.list.length;
       const coord = r.list.filter(r.ok).length;
@@ -2690,6 +2785,7 @@
     if (!home) return;
     const chars = D.entities.filter(e => e.type === 'character');
     const anomalyN = (D.anomalies || []).length;
+    const anomalyNote = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     const mapLevel = (D._mapLevels && D._mapLevels.global) || 'M1';
     const meta = FULL_D.meta || {};
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
@@ -2706,7 +2802,7 @@
     ];
     home.innerHTML = `
       <section class="home-hero">
-        <div class="home-kicker">NOVEL ATLAS · 读者世界档案</div>
+        <div class="home-kicker">NOVEL ATLAS · 小说设定地图集</div>
         <h1 class="home-title">${escHtml(meta.title || '未命名')}</h1>
         <div class="home-sub">${escHtml(meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。')}</div>
         <div class="home-meta">
@@ -2717,6 +2813,8 @@
           <span>档案覆盖 <b>${done}</b> / ${total} 章</span>
         </div>
       </section>
+
+      ${anomalyNote ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(anomalyNote)}</div>` : ''}
 
       <div class="home-grid">
         <div class="home-card static">
@@ -2788,8 +2886,10 @@
         : anomalyFilter === 'other'
           ? all.filter(a => a.kind !== 'foreshadow_unresolved' && a.kind !== 'entity_after_last')
           : all;
+    const note = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     wrap.innerHTML = `
       <h2>作品疑点索引 <span class="n">${all.length} 条 · 第 1–${cutoff} 章范围内</span></h2>
+      ${note ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(note)}</div>` : ''}
       <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
         <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v">${sev.high || 0}</div><div class="hc-n">明确冲突或高置信候选</div></div>
         <div class="home-card"><div class="hc-k">待复核</div><div class="hc-v">${sev.warning || 0}</div><div class="hc-n">需要回原文确认</div></div>
@@ -2900,7 +3000,9 @@
         title: '势力 / 器物 / 妖兽', items: others.slice(wikiOtherPage * WIKI_PAGE_SIZE, (wikiOtherPage + 1) * WIKI_PAGE_SIZE),
         total: others.length, page: wikiOtherPage, attr: 'wother', showType: true
       },
-      { title: '境界体系', items: REALMS.map(r => ({ id: r.id, name: r.name, desc: r.desc })), total: REALMS.length, showType: false },
+      { title: '境界体系', items: REALMS.map(r => ({ id: r.id,
+        name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
+        desc: r.desc })), total: REALMS.length, showType: false },
       {
         title: '地点', items: D.places.slice(wikiPlacePage * WIKI_PAGE_SIZE, (wikiPlacePage + 1) * WIKI_PAGE_SIZE),
         total: D.places.length, page: wikiPlacePage, attr: 'wplace', showType: false
@@ -2918,7 +3020,7 @@
           <div class="card" data-id="${it.id}">
             ${s.showType && it.type ? `<div class="card-type">${entityIcon(it.type)}<span>${TYPE_NAME[it.type] || it.type}</span></div>` : ''}
             <div class="n">${!s.showType && it.type ? entityIcon(it.type, 'entity-icon-sm') : ''}${it.name}</div>
-            <div class="d">${(it.desc || '').slice(0, 64)}</div>
+            <div class="d">${(it.desc || '').slice(0, 64)}${textSafetyBadge(it)}</div>
           </div>`).join('')}
       </div>
       ${s.attr ? pagerHTML(s.total, s.page, WIKI_PAGE_SIZE, s.attr) : ''}`).join('');
@@ -3064,7 +3166,7 @@
       <h2 class="geo-detail-title">${escHtml(p.name)}</h2>
       <div class="geo-meta">${escHtml(placeGeoTag(p))} · 第 ${p.first_ch || '—'} 章首现${p.virtual ? ' · 地理分支容器' : ''}</div>
       <div class="geo-badges">${ownerBadgesHTML(info)}<span class="geo-badge">${kids.length} 个下级地点</span></div>
-      <p class="geo-desc">${escHtml(p.desc || '暂无档案描述。')}</p>
+      <p class="geo-desc">${escHtml(p.desc || '暂无档案描述。')}${textSafetyBadge(p)}</p>
 
       <div class="geo-sec-title">位置档案</div>
       <div class="geo-kv">
@@ -3649,7 +3751,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (!MAP_LAYOUT) {
       return {
         nodes: [], edges: [], regions: [], unknown: [], sat: null, map2d: true,
-        fallback: { reason: '未提供示意坐标，已回退拓扑视图' }
+        fallback: { reason: '这份数据没有 map_layout，节点无法定位；点下方按钮切到拓扑视图，或补齐示意坐标后重建。' }
       };
     }
     const slice = activeMapSlice();
@@ -4423,38 +4525,21 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});
 
-  const ATLAS_STAMPS = [
-    { id: 'terrain_far_01', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_far_01.webp' },
-    { id: 'terrain_far_02', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_far_02.webp' },
-    { id: 'terrain_peak_01', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_peak_01.webp' },
-    { id: 'terrain_peak_02', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_peak_02.webp' },
-    { id: 'terrain_ridge_01', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_ridge_01.webp' },
-    { id: 'terrain_ridge_02', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_ridge_02.webp' },
-    { id: 'terrain_slope_01', type: 'terrain', pivot: [0.5, 0.875], src: 'assets/resource/terrain/terrain_slope_01.webp' },
-    { id: 'water_cloud_01', type: 'water', pivot: [0.5, 0.5], src: 'assets/resource/water/water_cloud_01.webp' },
-    { id: 'water_cloud_02', type: 'water', pivot: [0.5, 0.5], src: 'assets/resource/water/water_cloud_02.webp' },
-    { id: 'water_bank_01', type: 'water', pivot: [0.5, 0.875], src: 'assets/resource/water/water_bank_01.webp' },
-    { id: 'water_bank_02', type: 'water', pivot: [0.5, 0.875], src: 'assets/resource/water/water_bank_02.webp' },
-    { id: 'arch_sect_gate_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_sect_gate_01.webp' },
-    { id: 'arch_city_wall_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_city_wall_01.webp' },
-    { id: 'arch_pass_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_pass_01.webp' },
-    { id: 'arch_cave_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_cave_01.webp' },
-    { id: 'arch_village_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_village_01.webp' },
-    { id: 'arch_dock_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/architecture/arch_dock_01.webp' },
-    { id: 'veg_pine_01', type: 'vegetation', pivot: [0.5, 0.875], src: 'assets/resource/vegetation/veg_pine_01.webp' },
-    { id: 'veg_bamboo_01', type: 'vegetation', pivot: [0.5, 0.875], src: 'assets/resource/vegetation/veg_bamboo_01.webp' },
-    { id: 'veg_reeds_01', type: 'vegetation', pivot: [0.5, 0.5], src: 'assets/resource/vegetation/veg_reeds_01.webp' },
-    { id: 'veg_dead_tree_01', type: 'vegetation', pivot: [0.5, 0.875], src: 'assets/resource/vegetation/veg_dead_tree_01.webp' },
-    { id: 'geo_l3_market_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/market.webp' },
-    { id: 'geo_l3_town_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/town_01.webp' },
-    { id: 'geo_l3_town_02', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l3/town_02.webp' },
-    { id: 'geo_l4_plinth_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l4/plinth_01.webp' },
-    { id: 'geo_l3_island_rock_01', type: 'stamp', pivot: [0.5, 0.78], src: 'assets/resource/l3/island_rock.webp' },
-    { id: 'geo_l3_island_reef_01', type: 'stamp', pivot: [0.5, 0.78], src: 'assets/resource/l3/island_reef.webp' },
-    { id: 'geo_l4_grand_hall_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l4/grand_hall.webp' },
-    { id: 'geo_l4_family_compound_01', type: 'architecture', pivot: [0.5, 0.875], src: 'assets/resource/l4/family_compound.webp' }
-  ];
-  const ATLAS_STAMP_BY_ID = {};
+  // 素材路径与 id 都不写死：构建时把 atlas-kit/manifest.json 的 web 条目解析成 src，
+  // 随数据注入 _assets；这里只按 type / role / web 取素材。
+  const ASSET_MANIFEST = FULL_D._assets || {};
+  const ASSET_LIST = (ASSET_MANIFEST.assets || [])
+    .concat(ASSET_MANIFEST.support_assets || [])
+    .filter(a => a.web && a.src);
+  const EMPTY_SRC = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  const assetByRole = role => ASSET_LIST.find(a => a.role === role) || null;
+  const assetObj = a => a ? { id: a.id, src: a.src } : null;
+  const ATLAS_STAMPS = ASSET_LIST
+    .filter(a => !a.role && a.type !== 'support' && a.type !== 'base')
+    .map(a => ({ id: a.id, type: a.type,
+                 pivot: a.pivot || ASSET_MANIFEST.pivot_default || [0.5, 0.875],
+                 src: a.src }));
+  const ATLAS_STAMP_BY_ID = Object.create(null);
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {
@@ -4531,22 +4616,19 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     return canvas;
   }
   const ATLAS_SUPPORT = {
-    paper: 'assets/resource/support/ui_paper_ornate.webp',
-    sea: 'assets/resource/water/water_sea_01.webp',
-    wash: 'assets/resource/l2/wash_stain_tile.webp'
+    paper: (assetByRole('paper') || {}).src || EMPTY_SRC,
+    sea: (assetByRole('seaTexture') || {}).src || EMPTY_SRC,
+    wash: (assetByRole('wash') || {}).src || EMPTY_SRC
   };
-  // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖。
+  // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖（id 同样来自清单）。
   const ATLAS_BASES = {
-    land: { id: 'geo_l1_continent_ink_01', src: 'assets/resource/l1/continent_ink.webp' },
-    sea: { id: 'geo_l1_ocean_field_01', src: 'assets/resource/l1/ocean_field.webp' },
-    void: { id: 'geo_l1_realm_void_01', src: 'assets/resource/l1/realm_void.webp' }
+    land: assetObj(assetByRole('land')),
+    sea: assetObj(assetByRole('sea')),
+    void: assetObj(assetByRole('void'))
   };
-  const ATLAS_BASE_BY_ID = {
-    geo_l1_continent_ink_01: ATLAS_BASES.land,
-    geo_l1_continent_arid_01: { id: 'geo_l1_continent_arid_01', src: 'assets/resource/l1/continent_arid.webp' },
-    geo_l1_ocean_field_01: ATLAS_BASES.sea,
-    geo_l1_realm_void_01: ATLAS_BASES.void
-  };
+  const ATLAS_BASE_BY_ID = Object.fromEntries(
+    ASSET_LIST.filter(a => a.type === 'base').map(a => [a.id, assetObj(a)]));
+
 
   function atlasRgba(hex, alpha) {
     const s = String(hex || '#000').replace('#', '');
@@ -6114,7 +6196,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       </div>
       <div class="sec-title">坐标来源</div>
       <div class="attrs">${escHtml(sourceNote)}</div>
-      <p class="ent-desc">${escHtml(p.desc || '暂无档案描述。')}</p>
+      <p class="ent-desc">${escHtml(p.desc || '暂无档案描述。')}${textSafetyBadge(p)}</p>
       <div class="sec-title">父级路径</div>
       <div class="attrs">${path.map(x => `<button class="geo-jump" data-map-goto="${x.id}">${escHtml(x.name)}</button>`).join(' › ') || '—'}</div>
       <div class="sec-title" style="margin-top:14px">子地点</div>
@@ -6936,7 +7018,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ? (D.entities.flatMap(e => e.power_history || []).filter(p => p.realm === r.id).length) : 0;
       return `
       <div class="realm-step" style="background:linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)});border-color:${shade(base, 66)};border-left:3px solid ${shade(base, 48)}">
-        <div class="rn" style="color:${shade(base, 32)}">${r.name}</div>
+        <div class="rn" style="color:${shade(base, 32)}">${r.name}${r.kind === 'technique_tier' ? ' · 功法层级' : ''}</div>
         <div class="rs">${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}</div>
         ${bars}
       </div>`;
@@ -7020,7 +7102,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   const FS_PAGE_SIZE = 15;
   let fsPage = 0;
   let fsFilter = 'all';
-  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', paid: '有回收章', dropped: '已放弃' };
+  const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
   const chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
 
   function fsEvidence(f) {
@@ -7042,17 +7124,21 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function fsEvidenceHTML(f) {
     const ev = fsEvidence(f);
     const c = ev.ch ? chByCh.get(ev.ch) : null;
+    const quoteOf = e => e && e.quote
+      ? `<span style="color:#A9A397">｜原文（${escHtml(e.coordinate || '')}）：${escHtml(e.quote)}</span>`
+      : '';
     return `<div class="fs-evidence">
       <b>${ev.label}</b>${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}
       ${c && c.summary ? `<span style="color:#A9A397">｜章节摘要：${c.summary.slice(0, 76)}</span>` : ''}
+      ${quoteOf(f.plant_evidence)}${quoteOf(f.payoff_evidence)}
     </div>`;
   }
 
   function renderForeshadow() {
-    const counts = { overdue: 0, planted: 0, paid: 0, dropped: 0 };
+    const counts = { overdue: 0, planted: 0, evergreen: 0, paid: 0, dropped: 0 };
     FORESHADOWS.forEach(f => counts[fsStatus(f)]++);
 
-    const order = { overdue: 0, planted: 1, dropped: 2, paid: 3 };
+    const order = { overdue: 0, planted: 1, evergreen: 2, dropped: 3, paid: 4 };
     const filtered = fsFilter === 'all'
       ? FORESHADOWS.slice()
       : FORESHADOWS.filter(f => fsStatus(f) === fsFilter);
@@ -7086,6 +7172,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         </div>
         <div class="fs-stat${fsFilter === 'planted' ? ' on' : ''}" data-fs-filter="planted" role="button" tabindex="0">
           <div class="v">${counts.planted}</div><div class="k">待回收</div>
+        </div>
+        <div class="fs-stat${fsFilter === 'evergreen' ? ' on' : ''}" data-fs-filter="evergreen" role="button" tabindex="0">
+          <div class="v">${counts.evergreen}</div><div class="k">常驻设定</div>
         </div>
         <div class="fs-stat${fsFilter === 'paid' ? ' on' : ''}" data-fs-filter="paid" role="button" tabindex="0">
           <div class="v">${counts.paid}</div><div class="k">有回收章</div>
@@ -7172,6 +7261,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       out.push({
         kind: e.type === 'character' ? '人物' : e.type === 'org' ? '势力' : e.type === 'item' ? '器物' : '妖兽',
         id: e.id, name: e.name, desc: e.desc || '',
+        badge: textSafetyBadge(e),
         text: searchText(e, ['name', 'aliases', 'desc', 'group']),
         first: e.first_ch
       });
@@ -7179,11 +7269,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     (data.places || []).forEach(p => {
       if (!all && typeof p.first_ch === 'number' && p.first_ch > cutoffCh) return;
       out.push({ kind: '地点', id: p.id, name: p.name, desc: p.desc || '',
+        badge: textSafetyBadge(p),
         text: searchText(p, ['name', 'desc']), first: p.first_ch });
     });
     (data.concepts || []).forEach(c => {
       if (!all && typeof c.first_ch === 'number' && c.first_ch > cutoffCh) return;
       out.push({ kind: '设定', id: c.id, name: c.name, desc: c.desc || '',
+        badge: textSafetyBadge(c),
         text: searchText(c, ['name', 'desc', 'rules', 'limits']), first: c.first_ch });
     });
     (data.foreshadows || []).forEach(f => {
@@ -7250,7 +7342,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         <div class="sp-kind">${escHtml(x.kind)}</div>
         <div class="sp-main">
           <div class="sp-name">${escHtml(x.name)}</div>
-          <div class="sp-desc">${escHtml((x.desc || '').slice(0, 90))}</div>
+          <div class="sp-desc">${escHtml((x.desc || '').slice(0, 90))}${x.badge || ''}</div>
         </div>
       </div>`).join('');
     const locked = future.map(x => `

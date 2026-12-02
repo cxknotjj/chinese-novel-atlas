@@ -54,7 +54,7 @@
     curView = v;
     syncViewUrl(v);
     if (D.meta && D.meta.title) {
-      document.title = `${D.meta.title} · ${VIEW_LABEL[v]} · Novel Atlas`;
+      document.title = `${D.meta.title} · ${VIEW_LABEL[v]} · 小说设定地图集`;
     }
     Object.keys(views).forEach(k => { views[k].hidden = k !== v; });
     document.querySelectorAll('.tab').forEach(t =>
@@ -158,7 +158,7 @@
     ];
     home.innerHTML = `
       <section class="home-hero">
-        <div class="home-kicker">NOVEL ATLAS · 读者世界档案</div>
+        <div class="home-kicker">NOVEL ATLAS · 小说设定地图集</div>
         <h1 class="home-title">${escHtml(meta.title || '未命名')}</h1>
         <div class="home-sub">${escHtml(meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。')}</div>
         <div class="home-meta">

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
-from novel_atlas.reader.map_levels import compute_map_levels  # noqa: E402
+from novel_atlas.map_levels import compute_map_levels  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:

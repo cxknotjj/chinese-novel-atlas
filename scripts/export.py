@@ -6,7 +6,6 @@
     csv     角色表 CSV
     single  单文件 HTML 设定集
     site    多页静态站（可挂 GitHub Pages）
-    reader  读者世界档案（按进度截断 + 疑点索引 + 地图分级）
 
 用法：
     python scripts/export.py --book output/青云签到三十年 --format fs
@@ -28,14 +27,6 @@ from novel_atlas.export.csv import export_csv, export_fs  # noqa: E402
 from novel_atlas.export.html import export_single  # noqa: E402
 from novel_atlas.export.markdown import export_md  # noqa: E402
 from novel_atlas.export.site import export_site  # noqa: E402
-from novel_atlas.reader.publish import build_reader  # noqa: E402
-
-
-def export_reader(data: dict, out_dir: Path) -> Path:
-    """读者站默认生成到 out_dir/reader/，入口 index.html。"""
-    target = out_dir / "reader"
-    build_reader(data, target, name="index.html", external=True)
-    return target
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,9 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="把 data.json 导出成 CSV / Markdown / 静态站")
     add_book(ap)
     ap.add_argument("--format", required=True,
-                    choices=["fs", "md", "csv", "single", "site", "reader", "all"],
+                    choices=["fs", "md", "csv", "single", "site", "all"],
                     help="导出格式：fs 原始分文件 / md / csv / single 单页 / site 站点 / "
-                         "reader 读者站 / all 全导")
+                         "all 全导")
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/export）")
     return ap
 
@@ -65,17 +56,8 @@ def main():
         "csv": export_csv,
         "single": export_single,
         "site": export_site,
-        "reader": export_reader,
     }
     formats = list(exporters) if args.format == "all" else [args.format]
-
-    meta = d.get("meta") or {}
-    done = (meta.get("coverage") or {}).get("chapters_done")
-    total = meta.get("chapters")
-    if isinstance(done, int) and isinstance(total, int) and done != total and \
-            ({"reader", "single"} & set(formats)):
-        print(f"  ! 覆盖 {done}/{total} 章：读者站 manifest 会写 publishable=false；"
-              "发布前补齐批次，或改用 build_reader.py --cutoff N 冻结副本", file=sys.stderr)
 
     made = [exporters[f](d, out_dir) for f in formats]
 

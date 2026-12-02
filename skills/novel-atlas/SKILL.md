@@ -1,11 +1,11 @@
 ---
 name: webnovel-world-atlas
-version: 1.9.0
-display_name: 网文世界档案
+version: 2.0.0
+display_name: 小说设定地图集
 display_name_en: Novel Atlas
-description_zh: "把一部网文编译成可查、可分享、按进度不剧透的世界档案：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、读者站导出与小说地图渲染。"
-description_en: "Compile a web novel into a searchable, spoiler-safe world archive: extraction, in-book Q&A, anomaly audit, comparison, reader-site export, and map rendering."
-description: "把一部网文编译成可查、可分享、按阅读进度不剧透的世界档案。六个流程共用同一份 data.json：拆书成结构化档案（analyze）、带原文坐标的书内问答（ask）、疑点复核（audit）、跨书指标对比（compare）、导出读者站/设定集/角色表（export）、小说地图编排与渲染（map）。适用于拆书、做人物关系图与知识图谱、整理设定、按章节查角色境界与伏笔回收、核对设定矛盾、比较两本书的节奏与伏笔回收率、生成读者站或世界地图。触发词：拆书、拆这本书、拆《XXX》、分析这本小说、生成人物图谱、人物关系图、整理设定、做个读者站、这本书里XX是谁、问书、查设定、XX现在什么境界、XX在第几章出现、XX和XX什么关系、有没有提到XX、伏笔回收、疑点、考据、矛盾、死亡又出现、战力倒退、对比这两本书、跨书比较、哪本书节奏更好、伏笔回收率对比、导出读者站、导出设定集、导出人物表、给我 CSV、导出到第 N 章、小说地图、生成地图、地图渲染、map_layout、世界地图、势力地图、novel atlas。"
+description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
+description_en: "Compile a web novel into a searchable, spoiler-safe settings atlas: extraction, in-book Q&A, anomaly audit, comparison, export, and map rendering."
+description: "把一部网文编译成可查、可分享、按阅读进度不剧透的小说设定地图集。六个流程共用同一份 data.json：拆书成结构化档案（analyze）、带原文坐标的书内问答（ask）、疑点复核（audit）、跨书指标对比（compare）、导出设定集/角色表（export）、小说地图编排与渲染（map）。适用于拆书、做人物关系图与知识图谱、整理设定、按章节查角色境界与伏笔回收、核对设定矛盾、比较两本书的节奏与伏笔回收率、生成设定地图集或世界地图。触发词：拆书、拆这本书、拆《XXX》、分析这本小说、生成人物图谱、人物关系图、整理设定、做个设定地图集、这本书里XX是谁、问书、查设定、XX现在什么境界、XX在第几章出现、XX和XX什么关系、有没有提到XX、伏笔回收、疑点、考据、矛盾、死亡又出现、战力倒退、对比这两本书、跨书比较、哪本书节奏更好、伏笔回收率对比、导出设定集、导出人物表、给我 CSV、导出到第 N 章、小说地图、生成地图、地图渲染、map_layout、世界地图、势力地图、novel atlas。"
 ---
 
 > **脚本已内置**：本 skill 自带全部 CLI 与渲染资源，装完即可运行，**不需要 clone 仓库**。  
@@ -21,7 +21,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 >
 > **行为变更**见仓库根 `CHANGELOG.md`（https://github.com/cxknotjj/chinese-novel-atlas/blob/master/CHANGELOG.md；1.2.5 起 merge 会拒绝有 lint error 的批次）。
 
-# Novel Atlas · 网文世界档案
+# Novel Atlas · 小说设定地图集
 
 一部小说 → 一份 `data.json`（人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN[:pM]` 原文坐标（有段落才写 pM））→ 六个流程共用它。
 
@@ -33,7 +33,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 问书里的人和事：谁、第几章出场、什么境界、和谁什么关系   | `references/ask.md`     | `scripts/seek.py` + `data.json`                |
 | 复核疑点、标已核实 / 误报、可选联网核对         | `references/audit.md`   | `scripts/audit.py`                             |
 | 两本书横向比节奏、伏笔、战力            | `references/compare.md` | `scripts/compare.py`                           |
-| 导出读者站 / 单文件 / 设定集 / 角色表 / CSV | `references/export.md`  | `scripts/export.py`、`scripts/build_reader.py`  |
+| 导出设定集 / 角色表 / CSV / 静态站      | `references/export.md`  | `scripts/export.py`、`scripts/build.py`         |
 | 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py`（需 `--project-root <SKILL_DIR>`）+ `atlas-kit` |
 
 **按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`（空间/地图字段单独在 `references/schema-spatial.md`，拆书产地图或排查地图时再读），视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。
@@ -58,7 +58,7 @@ output/{书名}/             ← --book 就是这一层
 ├── chunk-meta.json        分章元信息
 ├── anomalies.json         疑点索引
 ├── realms.json            境界体系
-└── reader/ index.html     产物
+└── index.html             单页地图集（build 产出）
 ```
 
 三个通用开关，含义固定：
@@ -115,18 +115,17 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 # 地点 level/branch 不由 merge 生成：缺了地点志会平铺、地图分层只剩骨架
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
-# 5) 出页面：单页档案 / 读者站（默认都是单文件，不用再加参数）
-#    单页产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
+# 5) 出页面：单页地图集（默认单文件，不用再加参数）
+#    产物固定叫 index.html（不传 --name；1.3.0 起不再产出 atlas.html）
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
-python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 
-# 6) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/reader-N）
+# 6) 只看前 N 章：一条命令产出独立副本（默认 output/{书名}/project-N）
 python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
 **书身份只传一次。** `--title` / `--author` / `--genre` / `--platform` / `--status` 第一次 merge 时传，脚本写进 `<book>/meta.json`；之后重跑 merge 省略它们也不会被重置（1.4.0 及以前会静默重置成「未标注」/空）。要改就再传一次，值会覆盖并写回。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
 
-**`--status` 默认「完结」。** 连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，读者站页头也会显示「完结」。
+**`--status` 默认「完结」。** 连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，页头也会显示「完结」。
 
 **merge 会先复查每批。** `out/batch-*.json` 有 lint error 时直接拒绝合并（退出码 1），按提示修好再跑；确需强行合并加 `--allow-lint-errors`。
 

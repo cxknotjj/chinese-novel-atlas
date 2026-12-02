@@ -11,7 +11,7 @@
 
 Every view has its own address (`?view=graph`, `?view=map`, …) so refresh and shared links stay put; add `?cutoff=349` to pin the reading progress too. The home view reports evidence coverage — how many entities, relations, places and foreshadowings carry chapter coordinates, and how many are paragraph-precise.
 
-![Reader archive: 682 entities, 360 characters, 205 places, 336 foreshadowings — eight views over one dataset](docs/screenshots/reader-home-fanren.png)
+![Settings atlas: 682 entities, 360 characters, 205 places, 336 foreshadowings — eight views over one dataset](docs/screenshots/reader-home-fanren.png)
 
 One `data.json` projects into eight views: character graph, encyclopedia, gazetteer, world map, faction map, pacing curve, cultivation-realm timeline, and a foreshadowing ledger. Drag the progress bar and the whole archive truncates to the chapter you've read.
 
@@ -25,10 +25,10 @@ Novel Atlas parses the whole book into a structured archive, then publishes it t
 
 ## Why one skill, not a website
 
-The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `SKILL.md`) with six flows: analyze, ask, audit, compare, export and map. Its entry `SKILL.md` routes by intent and loads only the relevant `references/*.md`, so a simple question never drags in the whole 900-line manual. `index.html` and `reader/` are just publication surfaces over the same data.
+The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `SKILL.md`) with six flows: analyze, ask, audit, compare, export and map. Its entry `SKILL.md` routes by intent and loads only the relevant `references/*.md`, so a simple question never drags in the whole 900-line manual. `index.html` is just the publication surface over the same data.
 
 - **Every claim carries a source coordinate.** People, places, relations, plot threads and map nodes all reference `chN:pM`. Inferences without textual evidence are not written into the archive.
-- **One dataset, many outputs.** Reader site, single-file eight-view HTML, map, setting compendium, character table, cross-book metrics.
+- **One dataset, many outputs.** Single-file settings atlas, map, setting compendium, character table, cross-book metrics.
 - **Reader-facing, spoiler-free.** A `cutoff_ch` truncates characters, relations, plot threads and map layers to your reading progress.
 - **Maps aren't stickers.** 21 hand-drawn webp base assets composited with 9 code/SVG variable layers.
 

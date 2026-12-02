@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
-from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
+from novel_atlas.anomaly_rules import anomaly_known, build_anomalies  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -41,8 +41,7 @@ def main():
     if args.cutoff:
         from collections import Counter
 
-        from novel_atlas.reader.publish import _anomaly_known
-        report["anomalies"] = [a for a in report["anomalies"] if _anomaly_known(a, args.cutoff)]
+        report["anomalies"] = [a for a in report["anomalies"] if anomaly_known(a, args.cutoff)]
         report["total"] = len(report["anomalies"])
         report["counts"] = dict(Counter(a.get("kind") for a in report["anomalies"]))
         report["cutoff_ch"] = args.cutoff

@@ -103,7 +103,7 @@ class DocumentedCommandsTest(unittest.TestCase):
             if m and line.strip().startswith("python "):
                 used.append(Path(m.group(1) or m.group(2)).stem)
         for must in ("chunk", "realms", "lint_batch", "merge", "mentions",
-                     "validate", "place_levels", "build", "build_reader"):
+                     "validate", "place_levels", "build"):
             self.assertIn(must, used, f"最短路径漏了 {must}.py")
         # 1.8.1 起 realm 体系在抽取前定好，只需要一次 merge
         self.assertEqual(used.count("merge"), 1, used)

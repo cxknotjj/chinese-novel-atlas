@@ -1,17 +1,17 @@
-# 拆书 · 把小说编译成世界档案
+# 拆书 · 把小说编译成设定地图集
 
-> 本文件是 `novel-atlas` 的「拆书 · 把小说编译成世界档案」流程，按需读取；公共契约见 `SKILL.md`。
+> 本文件是 `novel-atlas` 的「拆书 · 把小说编译成设定地图集」流程，按需读取；公共契约见 `SKILL.md`。
 
-把一本已完结小说编译成一套可查询、可按章截断、可发布的世界档案：
+把一本已完结小说编译成一套可查询、可按章截断、可发布的设定地图集：
 
 ```text
 output/{书名}/data.json         结构化数据
 output/{书名}/anomalies.json    疑点索引（规则引擎生成）
-output/{书名}/index.html       单文件视图，双击打开（固定名，不再产出 atlas.html）
-output/{书名}/reader/           读者站（总览 + 进度 + 搜索 + 疑点）
+output/{书名}/index.html       单文件地图集，双击打开（固定名，不再产出 atlas.html）
+output/{书名}/project-N/        只看前 N 章的投影副本（project.py 按需生成）
 ```
 
-核心产物是 `data.json` + 证据链，不是 HTML；HTML/读者站只是投影。
+核心产物是 `data.json` + 证据链，不是 HTML；HTML 只是投影。
 
 > **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 3 步」。
 
@@ -62,7 +62,7 @@ output/{书名}/
 ├── chunk-meta.json          分章元信息
 ├── out/batch-01.json …      抽取批次
 ├── data.json                档案（merge 产出）
-└── index.html / reader/     页面（build 产出）
+└── index.html               单页地图集（build 产出）
 ```
 
 书目录不存在会自动创建；`--book` 传成文件（如 `data.json`）会直接报错并给出正确写法。
@@ -209,19 +209,17 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 同目录若残留 1.2.x 的 `atlas.html`，构建只提示不删除——确认新版页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
-### 第 8 步 · 疑点索引与读者站
+### 第 8 步 · 疑点索引与截断副本
 
 ```bash
 python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
-python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
-- `build_reader.py` 默认要求 data 自身的 `coverage.chapters_done == meta.chapters`；只分析了前 N 章、不冻结时加 `--allow-partial`，manifest 会写 `publishable: false`。
-- 要真正冻结到第 N 章，加 `--cutoff N`；这是显式副本模式，不要求 `--allow-partial`，但 manifest 一定写 `publishable: false`，终端会提示。不传时页面默认全书，读者拖动进度条只在已分析范围内取 `?cutoff=`。
-- **只看前 N 章的一等入口**：`python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50`（默认产出 `output/{书名}/reader-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。要连页面一起出，加 `--reader` 即可（cutoff 是副本模式，不需要 `--allow-partial`）。不要再手写 build-50.py。
+- **只看前 N 章的一等入口**：`project.py --cutoff 50`（默认产出 `output/{书名}/project-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。产物是 `data.json`，可直接喂给 `build.py` 出单页地图集。不要再手写 build-50.py。
+- 页面自带的进度条只是浏览器内投影，完整数据仍在文件里；要真正只发布前 N 章，必须用 `project.py` 生成冻结副本再分发。
 - 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
-- 读者站必须有总览、阅读进度、全书搜索、疑点视图；未来内容默认锁定。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
 
 ***
@@ -237,9 +235,8 @@ python "<SKILL_DIR>/scripts/build_reader.py" --book "output/{书名}"
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）；通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
-- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/reader-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--reader`、`--delivery single|assets|link`、`--skip-validate`。
+- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--skip-validate`。
 - `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--name`。
-- `build_reader.py --book "<书目录>"`：`--out <目录>`（默认 `<book>/reader`）、`--delivery single|assets|link`（默认 single）、`--name`、`--cutoff`、`--snapshot`、`--label`、`--allow-partial`。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 

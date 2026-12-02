@@ -33,7 +33,7 @@ FORESHADOW_STATUS = {"planted", "paid", "overdue", "dropped"}
 # 证据坐标的规范写法：chN 或 chN:pM。pM 对应章节文件里的第 M 个非空段落（与 seek.py 一致）。
 COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
 
-# 回收期视角的措辞：出现在 desc / content 里，读者站无法按章截断，等于剧透。
+# 回收期视角的措辞：出现在 desc / content 里，页面无法按章改写文本，等于剧透。
 SPOILER_MARKS = ("后来", "后被", "最终", "结局", "其实是", "真相是")
 CONCEPT_KINDS = {"worldview", "golden_finger", "technique",
                  "item_grade", "organization_rule", "prophecy"}
@@ -382,7 +382,7 @@ def validate(data, report, chunk_meta=None, book=None):
         hit = next((w for w in SPOILER_MARKS if w in desc), None)
         if hit and not (e.get("desc_safe") or e.get("desc_by_ch")):
             report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_safe；"
-                                f"读者站会原样展示全书视角说明")
+                                f"页面会原样展示全书视角说明")
     for c in data.get("concepts") or []:
         if c.get("kind") not in CONCEPT_KINDS:
             report.err("枚举", f"设定 {c.get('id')} kind 越界：{c.get('kind')}")

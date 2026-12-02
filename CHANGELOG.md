@@ -2,6 +2,30 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.0.0 — 2026-12-02
+
+**删除读者站，只保留单页地图集；产品名从「网文世界档案」改为「小说设定地图集」。**
+
+`build_reader.py` 与 `build.py` 共用同一套模板，读者站只是在构建期把数据按 `cutoff` 裁一遍。实际使用时《凡人修仙传》只分析了 800 / 2443 章，`cutoff=800` 恰好等于已分析上限，裁切完全空转——两份 `data.js` 内容几乎一致，读者站甚至因为多带 `_reader` / 疑点元信息而更大。页面本身就能拖动进度条，读者站没有提供额外能力；要真正只发布前 N 章，用 `project.py --cutoff N` 出冻结副本即可。
+
+### Removed（破坏性）
+
+- 删除 `build_reader.py`、`na_reader_publish.py`、`na_pkg_reader.py`。
+- `export.py` 去掉 `--format reader`；`project.py` 去掉 `--reader`、`--delivery`。
+- 删除 `demo/reader/`；`<book>/reader/` 不再产出，`reader-manifest.json` 与 `publishable` 门禁一并移除。
+- 删除读者站专用的 `tests/test_reader.py` 中 `annotate` 用例；其余投影用例迁到 `tests/test_projection.py`。
+
+### Changed
+
+- `novel_atlas.reader.*` 命名空间拆掉：`cutoff`、`anomaly_rules`、`map_levels`、`versions` 提升为顶层模块（`na_cutoff.py`、`na_anomaly_rules.py`、`na_map_levels.py`、`na_versions.py`）；`anomalies.py --cutoff` 的过滤改用 `anomaly_known()`。
+- `project.py` 默认产物目录 `<book>/reader-N` → `<book>/project-N`。
+- skill `display_name` 改为「小说设定地图集」，页面 `<title>` 与首页 kicker 同步改名。
+- CI：读者站构建冒烟改为 `project.py` 投影冒烟；`na_schema.py` 的工具清单去掉 `build_reader`。
+
+### Tests
+
+**220 tests OK（1 skip）**；`sync_skills.py --check` 无漂移。
+
 ## 1.9.0 — 2026-12-02
 
 **关系与伏笔的证据从「只有坐标」升级为「坐标 + 原文」。**

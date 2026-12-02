@@ -46,7 +46,7 @@ anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.
 python "<SKILL_DIR>/scripts/anomalies.py" --book "output/凡人修仙传"
 ```
 
-只有数据变化后才需要重跑。读者站的 `build_reader.py` 也会自动生成。
+只有数据变化后才需要重跑。`build.py --with-anomalies` 也会把新索引注入页面。
 
 ### 2. 看统计与清单
 
@@ -144,4 +144,4 @@ python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" web-report
 | 疑点全部是 `rule_error` | 用 `python "<SKILL_DIR>/scripts/anomalies.py" ... --list` 看具体规则异常 |
 | 伏笔未回收数量暴增 | `meta.coverage.chapters_done` 是否只覆盖前 N 章；阈值是否按 live 章计算 |
 | 死亡再出现全是误报 | `entities.attrs` 是否把“假死/残魂/回忆”写成死亡；`last_ch` 是否偏早 |
-| 读者站疑点为空 | 构建时是否用了旧版 `anomalies.json`；`build_reader` 是否注入了 `anomalies` |
+| 页面疑点为空 | 构建时是否用了旧版 `anomalies.json`；`build.py` 是否带了 `--with-anomalies` |

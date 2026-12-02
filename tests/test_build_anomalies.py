@@ -1,4 +1,4 @@
-"""build.py --anomalies：把疑点与地图等级注入视图数据（demo 与读者站同源）。
+"""build.py --anomalies：把疑点与地图等级注入视图数据（demo 与页面同源）。
 
 不传时保持原样，避免影响默认构建与 skill 用户。
 """

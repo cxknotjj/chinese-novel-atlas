@@ -40,7 +40,6 @@ class GitHubStarTest(unittest.TestCase):
     def test_generated_demo_pages(self):
         for rel in (
             "demo/index.html",
-            "demo/reader/index.html",
         ):
             path = ROOT / rel
             if path.exists():

@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from ..foreshadow_rules import threshold
+from .foreshadow_rules import threshold
 
 KIND_CN = {
     "foreshadow_unresolved": "伏笔未回收",
@@ -495,3 +495,24 @@ def write_anomalies(data: dict, out_path: str | Path, *, live: int | None = None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
+
+
+def anomaly_known(a: dict, cutoff: int) -> bool:
+    """该疑点在「只看到第 cutoff 章」时是否已经成立。
+
+    章号区间或任一证据章晚于 cutoff 就不算已知，避免投影后的页面
+    提前暴露后面才发生的事。
+    """
+    rng = a.get("chapter_range") or []
+    if rng and int(rng[-1]) > cutoff:
+        return False
+    for ev in a.get("evidence") or []:
+        if not isinstance(ev, dict):
+            continue
+        ch = ev.get("ch")
+        if not isinstance(ch, int):
+            m = re.match(r"ch(\d+)", str(ev.get("coordinate") or ""))
+            ch = int(m.group(1)) if m else None
+        if ch is not None and ch > cutoff:
+            return False
+    return True

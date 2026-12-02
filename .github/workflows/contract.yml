@@ -22,8 +22,6 @@ jobs:
         run: python scripts/anomalies.py --book output/fictional --out build-check
       - name: Map levels
         run: python scripts/map_levels.py --book output/fictional
-      - name: Build reader
-        run: python scripts/build_reader.py --book output/fictional --out build-reader --allow-partial
 
   skills:
     # skill 是独立安装的：npx skills add 只拷 skills/<name>/，仓库根的 scripts/ 不会跟过去。
@@ -64,13 +62,13 @@ jobs:
           python "$S/anomalies.py" --book .
           test -s anomalies.json
 
-      - name: Reader builds with a relative --out
+      - name: Chapter projection builds with a relative --out
         # 曾经的 bug：build.py 以仓库根为 cwd 起子进程，相对 --out 被解析到别处
         working-directory: ${{ runner.temp }}/work
         run: |
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
-          python "$S/build_reader.py" --book . --out out/reader --allow-partial
-          test -s out/reader/index.html
+          python "$S/project.py" --book . --cutoff 5 --out out/p5
+          test -s out/p5/data.json
 
       - name: Query, audit, compare and export run without the repo
         working-directory: ${{ runner.temp }}/work

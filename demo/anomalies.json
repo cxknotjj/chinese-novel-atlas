@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-11-28T07:07:31Z",
+  "generated_at": "2026-12-01T05:12:24Z",
   "source_title": "凡人修仙传",
   "source_file": "《凡人修仙传》【精校全本】作者：忘语.txt",
   "coverage": {
@@ -9,16 +9,15 @@
   },
   "threshold": 120,
   "live_ch": 800,
+  "disabled_reason": "",
   "counts": {
-    "foreshadow_unresolved": 92,
-    "death_reappearance": 3,
-    "entity_after_last": 30,
-    "battle_gap": 7,
-    "alias_candidate": 12,
-    "relation_reversal": 6,
-    "item_disconnect": 1
+    "foreshadow_unresolved": 93,
+    "death_reappearance": 1,
+    "entity_after_last": 38,
+    "alias_candidate": 1,
+    "relation_reversal": 7
   },
-  "total": 151,
+  "total": 140,
   "anomalies": [
     {
       "id": "an_foreshadow_b5a8210d68",
@@ -38,7 +37,7 @@
       "evidence": [
         {
           "coordinate": "ch7:p8",
-          "quote": "无名口诀只练出一丝凉气，与正阳劲的热流截然不同，来历不明"
+          "quote": "按照墨大夫所说，这套不知道名字的口诀分为数层，韩立两人只得到了第一层的修炼法诀，也就是说只要两人能在半年内，在第一层的口诀上修有所成，墨大夫就算二人过关，就可以成为墨大夫的正式弟子，有和七玄门其他内门弟子相同的好待遇。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -64,7 +63,7 @@
       "evidence": [
         {
           "coordinate": "ch7:p16",
-          "quote": "墨大夫寸步不离捧读《长生经》，似在追求长生不老"
+          "quote": "偶然的一天，韩立从一起修炼的张铁那里知道：张铁从修炼这口诀到现在，体内竟然未有丝毫变化，一点效果也没有，更没有像自己一样产生一点点真气。"
         },
         {
           "coordinate": "ch637",
@@ -94,7 +93,7 @@
       "evidence": [
         {
           "coordinate": "ch20:p13",
-          "quote": "厉师兄靠抽髓丸强撑功力，而韩立竟也曾分十次服下一粒"
+          "quote": "此刻厉师兄哪还有刚才大败对手、勇武无敌的潇洒样子，一张原本冷酷的面容因痛苦拧成了一团，嘴角不停地往外流着白沫，很明显这位厉师兄已经疼痛得神智不清了。"
         },
         {
           "coordinate": "ch662",
@@ -124,7 +123,7 @@
       "evidence": [
         {
           "coordinate": "ch30:p6",
-          "quote": "墨大夫在某神秘之处得到一本奇书，照书施为虽复功力却致早衰"
+          "quote": "“不可能！的确是不可能！见到我的人，别说会认为我有六十岁，就是对外宣称我已七十高龄，恐怕也没有人会怀疑。”墨大夫声音突然变得又高又尖起来，听到韩立耳朵里，是那么的刺耳、那么的难受，好像触动了他内心的最痛处。"
         },
         {
           "coordinate": "ch637",
@@ -154,7 +153,7 @@
       "evidence": [
         {
           "coordinate": "ch35:p14",
-          "quote": "七绝堂书库角落藏着七十四本同名眨眼剑谱，来历与真伪无人说得清"
+          "quote": "他低着头，两只光脚浸在冰凉的潭水中，“扑通”“扑通”的使劲敲打着水面，溅起一片片五颜六色的水滴来，正玩得兴致盎然。"
         },
         {
           "coordinate": "ch92",
@@ -184,7 +183,7 @@
       "evidence": [
         {
           "coordinate": "ch44:p5",
-          "quote": "墨大夫屋角立着一名高大神秘男子，无声无息如死物"
+          "quote": "不远处慢慢走来一个人影，正是他期盼已久的目标——韩立。"
         },
         {
           "coordinate": "ch637",
@@ -214,7 +213,7 @@
       "evidence": [
         {
           "coordinate": "ch56:p6",
-          "quote": "余子童称韩立天生灵根、资质过人，短短时日内练至长春功第六层"
+          "quote": "韩立在心中暗暗祈祷，从不信神的他，第一次向过路的神仙许愿，希望对方就此害怕放弃对他的不良企图。即使明知很荒谬，有些自欺欺人，但这也是他此时唯一能做的事情。"
         },
         {
           "coordinate": "ch373",
@@ -244,7 +243,7 @@
       "evidence": [
         {
           "coordinate": "ch59:p12",
-          "quote": "余子童出身修士家族，家族有隐居之地，他可引见长老收徒"
+          "quote": "而且就算是另找他人的躯体藏身，那也无法避免再次同化的命运，会重新面临尴尬的困境，并且还更加的糟糕。因为他的法力会随着元神的每次出入而变得急剧减少，很快就会损失殆尽，无法再进出自如，会活生生的困在他人身体内最终被同化掉。"
         },
         {
           "coordinate": "ch373",
@@ -274,7 +273,7 @@
       "evidence": [
         {
           "coordinate": "ch62:p6",
-          "quote": "墨大夫遗书托韩立两年内赴其家护妻小，许以女儿、半份家产与暖阳宝玉"
+          "quote": "……"
         },
         {
           "coordinate": "ch637",
@@ -304,7 +303,7 @@
       "evidence": [
         {
           "coordinate": "ch70:p5",
-          "quote": "马门主屡次挑拨韩立与各派高层，逼这位神医站到自己一边"
+          "quote": "“呵呵！赵长老可不知了，韩小大夫就是墨大夫的得意弟子，其医术已青出于蓝而胜于蓝，远在墨大夫之上了。”马门主暗喜，又在火上加了一把柴。"
         },
         {
           "coordinate": "ch73",
@@ -334,7 +333,7 @@
       "evidence": [
         {
           "coordinate": "ch77:p1",
-          "quote": "野狼帮在七玄门外围安插奸细，引路无声拔除各处哨所"
+          "quote": "“可是他们怎么突破山上的外围岗哨的，我们逃回山上时，明明已叫沿途的哨卫加强警戒了。”厉飞雨疑惑的自言自语道。"
         },
         {
           "coordinate": "ch662",
@@ -364,7 +363,7 @@
       "evidence": [
         {
           "coordinate": "ch108:p12",
-          "quote": "敌人若识破拖延之计，将立即强攻墨府"
+          "quote": "借着自身超人的听觉，韩立听到了屋内有女子在说话，看来并不是只有一人在此屋内。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -390,7 +389,7 @@
       "evidence": [
         {
           "coordinate": "ch108:p6",
-          "quote": "暗舵力量由五夫人独掌，月解利银越来越少"
+          "quote": "不过既然被他给识破了，那绕过这些岗哨对他来说，就是轻而易举的事。"
         },
         {
           "coordinate": "ch251",
@@ -420,7 +419,7 @@
       "evidence": [
         {
           "coordinate": "ch118:p5",
-          "quote": "严氏要韩立灭五色门与独霸山庄，才肯交暖阳宝玉"
+          "quote": "“和这人商谈的事，由四姐一力做主就是，我不会有任何意见！”王氏看出了严氏的意思，冷冰冰的道。"
         },
         {
           "coordinate": "ch664",
@@ -450,7 +449,7 @@
       "evidence": [
         {
           "coordinate": "ch129:p6",
-          "quote": "青颜真人一眼看破韩立木属性八层，态度提防"
+          "quote": "只见这老者身材瘦高，肩宽手长，身穿青色儒衫，倒颇有些出尘的神仙中人的神采。只是他一张青色斑斑的脸孔，实在有些惊人！"
         },
         {
           "coordinate": "ch142",
@@ -480,7 +479,7 @@
       "evidence": [
         {
           "coordinate": "ch133:p24",
-          "quote": "近几届太南会后，散修莫名失踪"
+          "quote": "“道士，你把我们都找来，所为何事？和尚怎么不参加呢？”"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -489,16 +488,16 @@
       "silent_chapters": 667
     },
     {
-      "id": "an_foreshadow_9f9ecf127f",
+      "id": "an_foreshadow_319a76d53a",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "warning",
       "confidence": "high",
-      "title": "双首鹜是燕家灵禽，即席铁牛所见怪鹰：第 136 章埋下，247 章后未再提",
-      "detail": "沉默 553 章，超过当前阈值 120 章。",
+      "title": "双首鹜是燕家灵禽，即席铁牛所见怪鹰：第 136 章埋下，136 章后未再提",
+      "detail": "沉默 664 章，超过当前阈值 120 章。",
       "chapter_range": [
         136,
-        247
+        136
       ],
       "entities": [
         "f_shuangshouwu"
@@ -506,17 +505,17 @@
       "evidence": [
         {
           "coordinate": "ch136:p24",
-          "quote": "双首鹜是燕家灵禽，即席铁牛所见怪鹰"
+          "quote": "“施主慢走！”和尚再次的闭上眼睛，继续他的参禅大业。"
         },
         {
-          "coordinate": "ch247",
-          "quote": "第 247 章后未再出现；沉默 553 章"
+          "coordinate": "ch136",
+          "quote": "第 136 章后未再出现；沉默 664 章"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
       "verified": false,
       "importance": 0.7,
-      "silent_chapters": 553
+      "silent_chapters": 664
     },
     {
       "id": "an_foreshadow_10adb09ff3",
@@ -536,7 +535,7 @@
       "evidence": [
         {
           "coordinate": "ch152:p6",
-          "quote": "黄铜瓶只能把绿液保存一天，绿液本质仍不明"
+          "quote": "前两种法器都已是外界难得一见的上好精品，但一开始最令韩立欣喜若狂的却还是最后一件辅助型法器，一个可使装入物品灵力不流失的黄铜瓶。"
         },
         {
           "coordinate": "ch152",
@@ -566,7 +565,7 @@
       "evidence": [
         {
           "coordinate": "ch156:p10",
-          "quote": "地肺之火可代替先天真火炼丹，玄阳火地可租用"
+          "quote": "但此事事关重大，韩立也顾不得再纠缠了。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -592,7 +591,7 @@
       "evidence": [
         {
           "coordinate": "ch166:p10",
-          "quote": "董妮子以红拂门下为饵，要陆师兄杀陈师妹、筑基后与她双修"
+          "quote": "他兴奋的一边继续撕扯着女方的衣衫，一边自言自语的吐露了所有的心声，让躲在一旁的韩立，听的出了一身的恶寒。"
         },
         {
           "coordinate": "ch361",
@@ -622,7 +621,7 @@
       "evidence": [
         {
           "coordinate": "ch170:p2",
-          "quote": "灰剑符宝威能耗尽，自燃成灰"
+          "quote": "韩立刚要伸手去接此符宝，符纸却在下落过程中，“嗞啦”一声，无故自燃起来，片刻之后，就成为了一团灰烬，被山风一吹，消失的无影无踪。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -648,7 +647,7 @@
       "evidence": [
         {
           "coordinate": "ch171:p28",
-          "quote": "服下筑基丹后须闭关三月化尽药力，与血禁试炼冲突"
+          "quote": "不过，收获同样也不少，除了那杆青蛟旗外，韩立还从陆师兄的储物袋内，找到了其他两件不错的法器，一件就是当时曾偷袭过他的那个青色绳索，另一件则是个银色白钩，看起来都是上品的法器，这足以弥补他法器上的损失了。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -674,7 +673,7 @@
       "evidence": [
         {
           "coordinate": "ch176:p18",
-          "quote": "穹前辈强行加入三方赌局，押上三枚无形针符宝"
+          "quote": "“再要两块同样的铁精？”李师祖脸色很难看，几乎立即蹦了起来。"
         },
         {
           "coordinate": "ch178",
@@ -704,7 +703,7 @@
       "evidence": [
         {
           "coordinate": "ch182:p18",
-          "quote": "透明丝线近乎隐形、锋利无比，可杀人于无形"
+          "quote": "少女看了看韩立消失的方向，抿嘴一笑，竟老气横生的自语道：“胆色，心智，还算不错，就是法力差了点，资质看起来似乎问题更大，没有多少潜力可挖。否则等活着出去后，倒是个可造之才！”"
         },
         {
           "coordinate": "ch592",
@@ -734,7 +733,7 @@
       "evidence": [
         {
           "coordinate": "ch190:p14",
-          "quote": "乌皮靴可大幅提升身法，配合罗烟步能短暂隐形"
+          "quote": "这么一细看，还真发现了一点蹊跷之处，这靴子不但在火弹术的攻击下没有毁坏，而且连一点火烧过的痕迹都没有留下，并且还隐隐的发出了淡淡的灵动。"
         },
         {
           "coordinate": "ch623",
@@ -764,7 +763,7 @@
       "evidence": [
         {
           "coordinate": "ch200:p18",
-          "quote": "最后一天各派弟子满载而归，才是真正拼死劫杀的时机"
+          "quote": "当然，若不是精灵少女用圆环法宝抵挡住了妖兽的大半攻击。他们也不可能一人都没损伤的完美结束战斗，所以望向少女的背影就越发地敬畏！"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -790,7 +789,7 @@
       "evidence": [
         {
           "coordinate": "ch202:p18",
-          "quote": "韩立持有掩月双娇护身法器青凝镜，双娇祖母为结丹长老，或追杀灭口"
+          "quote": "“嘿嘿，阁下的这些言语，还是和掩月双娇的祖母说去吧！看看人家一个结丹期修士、掩月宗长老，会听你这么一位区区炼气期弟子的解释吗？”赤脚大汉冷笑了几声，讥笑的说道。"
         },
         {
           "coordinate": "ch209",
@@ -820,7 +819,7 @@
       "evidence": [
         {
           "coordinate": "ch240:p7",
-          "quote": "金页与银页轮廓相同、薄厚不一，纳剑芒后传出功法，书页来历成谜。"
+          "quote": "除了这两种功法外，其他的法诀附带地小神通虽然威力不大，但对保命逃逸却都极为有效。看来创立这些功法的人也很清楚。这些功法无法和别人争强斗狠，还是保住小命才是第一重要之事。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -846,7 +845,7 @@
       "evidence": [
         {
           "coordinate": "ch250:p6",
-          "quote": "墨府七年前被毁、惊蛟会除名，二娘五娘身死，墨彩环母女流落燕翎堡，严氏病重。"
+          "quote": "这并不奇怪，整个燕翎堡面积非常的大，住在其内的人口也多达十几万。但是具有灵根可以修炼法术的只占了很少一部分，大部分都是普通的凡人。"
         },
         {
           "coordinate": "ch251",
@@ -876,7 +875,7 @@
       "evidence": [
         {
           "coordinate": "ch255:p32",
-          "quote": "魔道六宗五日后正式进攻越国，姜国、车骑国半月前已陷落，部分宗派投降归附"
+          "quote": "“另外，鬼灵门的少主还带来了一个消息，天罗国魔道六宗，在五天后就将入侵越国了。而姜国和车骑国，在半月前就已陷落了，两国大部分的宗派被灭，一小部分则投降了过去，成了魔道六宗的附属门派。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -902,7 +901,7 @@
       "evidence": [
         {
           "coordinate": "ch284:p32",
-          "quote": "蒙山五友被蒙面人下禁制胁迫害人，幕后绑架修士者身份未明"
+          "quote": "就在秦平见韩立动手开吃，自己也动筷子之时，那桌修士中的年纪最大的黑脸老者停止了喝酒，并突然释放了一个无形的隔音罩将他们几人都罩在其内，才开口说道：“大家还是吃些东西吧，既然小命已然落入了别人手中，我们蒙山五友只能走一步算一步了！"
         },
         {
           "coordinate": "ch305",
@@ -913,34 +912,6 @@
       "verified": false,
       "importance": 0.75,
       "silent_chapters": 495
-    },
-    {
-      "id": "an_death_reap_43e85342aa",
-      "kind": "death_reappearance",
-      "kind_cn": "死亡后再出现",
-      "severity": "warning",
-      "confidence": "medium",
-      "title": "吴仙师：记录已死亡，第 298 章仍被点名",
-      "detail": "attrs 标记死亡/退场，但第 298 章摘要仍出现该角色名/别名。",
-      "chapter_range": [
-        297,
-        298
-      ],
-      "entities": [
-        "e_wulaoshi"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch297",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch298",
-          "quote": "生擒 韩立去而复返，驱士兵与虎豹玩偶围困，生擒四名蒙面人并打入禁制带走。两名红裳蒙面人现身丘陵善后，推测五友失手；老者提及金蝉脱壳计划，年轻者承认是自己吸干了老道精血 红裳蒙面人现身善后"
-        }
-      ],
-      "reader_note": "可能是回忆/残魂/同名，也可能是死亡记录错误；需回原文确认。",
-      "verified": false
     },
     {
       "id": "an_foreshadow_568620f425",
@@ -960,7 +931,7 @@
       "evidence": [
         {
           "coordinate": "ch298:p53",
-          "quote": "黑煞教行金蝉脱壳之计，核心弟子在修仙界另备明面身份"
+          "quote": "但是老者话锋一转，声音有些阴寒的说道：“不过，到底怎么回事？不是都商量好了吗，让那吴老道当你的傀儡师傅，然后让你慢慢的在修仙界露面，这样本教才能实施金蝉脱壳计划，让教中的核心弟子都在修仙界另有明面上的身份，可你怎么突然闯进了老道的屋内，吸干"
         },
         {
           "coordinate": "ch518",
@@ -990,7 +961,7 @@
       "evidence": [
         {
           "coordinate": "ch309:p25",
-          "quote": "妖化血侍被玉尺符宝击退逃窜，未被斩杀，仍在越京一带"
+          "quote": "刚做完这一切，“轰”的一下爆裂声传来，那件“遮天钟”法器，竟硬生生地四分五裂了开来，从里面“嗖”得飞出来了一个似人非人的怪物出来。"
         },
         {
           "coordinate": "ch350",
@@ -1020,7 +991,7 @@
       "evidence": [
         {
           "coordinate": "ch310:p38",
-          "quote": "教主李破云藏身皇城、操纵越国皇帝，七派弟子却严禁踏入皇城"
+          "quote": "老者只好斟酌了一下，硬着头皮接着说道：“在下从这王总管口中得知了许多和黑煞教有关的信息，但是其他的都无关紧要，只有一件事至关重要和非常的辣手。"
         },
         {
           "coordinate": "ch429",
@@ -1050,41 +1021,13 @@
       "evidence": [
         {
           "coordinate": "ch339:p48",
-          "quote": "魔道数日内将突袭七派大营，三国联军或已先行大败，消息真伪尚无证据"
+          "quote": "“道友若是肯听我一言的话，现在根本不需要再赶去七派大营了。因为此时的七派和其他两国修士联军，多半已经大败了。你去也只不过是送死而已。”他露出一丝古怪神色的说道。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
       "verified": false,
       "importance": 0.75,
       "silent_chapters": 461
-    },
-    {
-      "id": "an_death_reap_6dbf347d05",
-      "kind": "death_reappearance",
-      "kind_cn": "死亡后再出现",
-      "severity": "warning",
-      "confidence": "medium",
-      "title": "齐云霄：记录已死亡，第 413 章仍被点名",
-      "detail": "attrs 标记死亡/退场，但第 413 章摘要仍出现该角色名/别名。",
-      "chapter_range": [
-        351,
-        413
-      ],
-      "entities": [
-        "e_qi_yunxiao"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch351",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch413",
-          "quote": "炼化 二十余年间店铺小有名气，韩立以妖兽皮炼中级符箓、摸索阵旗阵盘，多得齐云霄、辛如音心得之助。第六根金雷竹催熟后他关店回洞府，丹火炼化第一根天雷竹为十二块绿液。 十二块竹液待炼飞剑"
-        }
-      ],
-      "reader_note": "可能是回忆/残魂/同名，也可能是死亡记录错误；需回原文确认。",
-      "verified": false
     },
     {
       "id": "an_foreshadow_055a763cc7",
@@ -1104,7 +1047,7 @@
       "evidence": [
         {
           "coordinate": "ch382:p40",
-          "quote": "古长老亮出雕绘狰狞鬼头的黑气令牌，青算子见之亡命遁走，令牌所属门派与六连殿、极阴的关联未明"
+          "quote": "韩立心中一动的凝神望去，依仗着神识的强大竟将那物看的一清二楚，是一面雕绘着狰狞鬼头的令牌，通体散发着淡淡的黑气，乌丑正前后翻看的仔细辨认着。"
         },
         {
           "coordinate": "ch500",
@@ -1134,7 +1077,7 @@
       "evidence": [
         {
           "coordinate": "ch400:p31",
-          "quote": "范静梅与赵长老定计，半月后行动将韩立拖下水，顺利则拉拢，不顺则拿他当弃子"
+          "quote": "“这样说来，此人应该实力不弱了。这样吧，半个月后的行动，我们将其一齐拖下水如何？若是事情顺利，到时就卖他一个好，拉拢其一二，若是不顺的话，此人正好拿来当弃子！”女子闪动诡异目光的缓缓道。"
         },
         {
           "coordinate": "ch409",
@@ -1164,7 +1107,7 @@
       "evidence": [
         {
           "coordinate": "ch435:p13",
-          "quote": "内殿凶险，历次开启皆有元婴修士陨落其中，各方仍欲跟进夺宝"
+          "quote": "“哼！凭两只火蟒就想打那虚天鼎的主意，我看你们是头脑发晕了吧！当年不知多少元婴期修士进入了内殿，但全都铩羽而归，你们觉得冒此奇险有希望成功吗？要知道内殿的危险程度和外殿截然不同，即使我们修成了元婴的修士进去了，也不可能全身而退的。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1190,7 +1133,7 @@
       "evidence": [
         {
           "coordinate": "ch445:p2",
-          "quote": "元瑶被点破身份时惊慌否认，身负不肯明说的大麻烦，来意与目标成谜"
+          "quote": "“什么元姑娘，你认错人了，我姓阮。”黑袍女子的恼羞之色，在韩立刚一称呼她“元姑娘”时，马上抛置了九霄云外，反而面露惊慌的一口否认道。"
         },
         {
           "coordinate": "ch604",
@@ -1209,7 +1152,7 @@
       "severity": "warning",
       "confidence": "medium",
       "title": "玄骨上人：记录已死亡，第 519 章仍被点名",
-      "detail": "attrs 标记死亡/退场，但第 519 章摘要仍出现该角色名/别名。",
+      "detail": "attrs 标记死亡/退场，但第 519 章摘要仍出现该角色名/别名。 建议 last_ch=782（后续仍被点名的最大章）。",
       "chapter_range": [
         495,
         519
@@ -1228,7 +1171,8 @@
         }
       ],
       "reader_note": "可能是回忆/残魂/同名，也可能是死亡记录错误；需回原文确认。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 782
     },
     {
       "id": "an_foreshadow_9fc3356cb9",
@@ -1248,7 +1192,7 @@
       "evidence": [
         {
           "coordinate": "ch500:p34",
-          "quote": "逆星盟将攻天星城，韩立须赶在大战封城前回城，经传送阵逃往外星海"
+          "quote": "坏的方面，则大战一起会给他现在返天星城带来很大的麻烦。最起码，进城修士的盘查肯定会严了许多，特别是像他们这样的结丹期修士。而且若是赶回天星城之前，大战就已经爆发了，那他进城之事估计也彻底泡汤了。"
         },
         {
           "coordinate": "ch577",
@@ -1278,7 +1222,7 @@
       "evidence": [
         {
           "coordinate": "ch503:p18",
-          "quote": "逆星盟少主为圣祖唯一传人、结丹后期，觊觎紫灵；苍云龙密谋战后压服妙音门献人，并夺韩立聚煞诀窍"
+          "quote": "“此事不用急，最好还是在这次大战后，再去办这事。毕竟只有让妙音门知道了我们逆星盟的势大，才更好下手一些。到时若是还不肯屈服的话，我听说妙音门有一段时间将总坛设在天星城内，到时我们随便找个私通星宫的借口，还怕此女不乖乖的就范。"
         },
         {
           "coordinate": "ch577",
@@ -1308,7 +1252,7 @@
       "evidence": [
         {
           "coordinate": "ch516:p16",
-          "quote": "千叶露须八级妖兽身畔伴妖草汁液，须赴海渊寻得八级妖兽巢穴方可采集"
+          "quote": "“不错。所谓的千叶露，其实就是‘伴妖草的汁液’，只是这伴妖草必须是生长在八级妖兽身畔的才有效。”韩立轻叹一声，有点无奈地讲道。"
         },
         {
           "coordinate": "ch637",
@@ -1338,7 +1282,7 @@
       "evidence": [
         {
           "coordinate": "ch524:p11",
-          "quote": "深渊妖兽两年前暴动成禁区，元婴修士闯入亦惊逃而出，外星海恐将大乱"
+          "quote": "“说来也真邪门！原来的深渊虽然说不上安全，但只要机灵一些，不往中心区游荡，倒也活的滋润。可如今倒好。从两年前那场妖兽暴动开始，整个深渊就彻底成了禁区。凡是穿进去的高阶修士，几乎都是有进无回。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1364,7 +1308,7 @@
       "evidence": [
         {
           "coordinate": "ch525:p19",
-          "quote": "虫魔凶名被嫁祸扩散，传言金银飞虫灭杀近百修士，真凶另有冒充者"
+          "quote": "“应该不假！那位逃得性命的修士是碧云门的高手，一齐被灭的都是他的同门。就这一战，让号称奇渊岛五大势力的碧云门，一下损失了近三分之一的人手，实力顿时大降。碧云门的太上长老‘妙鹤真人’，因此气得七窍生烟！"
         },
         {
           "coordinate": "ch556",
@@ -1394,7 +1338,7 @@
       "evidence": [
         {
           "coordinate": "ch538:p9",
-          "quote": "裂风兽巢穴近深渊边缘，内有八级成年兽与二三级幼崽，伴妖草或生其侧"
+          "quote": "“在下刚到外星海时，曾无意中得到一张航海图，里面绘制了一个地点。当时妾身以为什么藏宝图之类的东西，就偷偷跑过去看了一下，结果那里却发现一只裂风兽的幼崽。幸亏此兽只有二三级的样子，才没有发现小女子。我当时吓得的马上离开那里。"
         },
         {
           "coordinate": "ch637",
@@ -1424,7 +1368,7 @@
       "evidence": [
         {
           "coordinate": "ch540:p16",
-          "quote": "范静梅等魔道夺权后借秘市搜集情报寻找某物，所图之物与来历未明"
+          "quote": "“这个，妾身也不太清楚！不过范左使和那云姓魔道修士，一直在借助秘市来收集各种各样的情报，仿佛在找什么东西。”文思月有些不太肯定的说道，脸上也闪过疑惑之色。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1450,7 +1394,7 @@
       "evidence": [
         {
           "coordinate": "ch545:p25",
-          "quote": "碧焰酒中混沌魔气年许发作可致真元自爆，韩立疑被辟邪神雷荡净，真相未明"
+          "quote": "不过他目光一转，看到韩立坐在那里一言不发。他顿时想起了什么似的。忽然眼中诧异之色一闪，对韩立笑眯眯的说道：“历道友，风某忘了告诉一声了，你饮下的碧焰酒，虽然可以帮助修士突破瓶颈，有助修为增加。"
         },
         {
           "coordinate": "ch598",
@@ -1480,7 +1424,7 @@
       "evidence": [
         {
           "coordinate": "ch546:p3",
-          "quote": "万妖令掀起兽潮踏平人类岛屿，蛟龙族出手相助，两族大战局势未明"
+          "quote": "说到这里毒蛟顿了一顿，神色淡然的继续道：“最重要的，还是人类击杀了万丈海王族的一只刚刚七级的狻猊兽，因此激怒那老狻猊不惜消耗精血发动了万妖令，才让数万妖兽一举踏平了人类岛屿。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1506,7 +1450,7 @@
       "evidence": [
         {
           "coordinate": "ch570:p35",
-          "quote": "温天仁神识感应到韩立，双方互相察觉并以禁制隔断，结丹后期强敌压境"
+          "quote": "就在前不久刚放出噬金虫时，他感动一股几乎难以察觉的神识从身上一扫而过，让韩立惊的差点蹦了起来。在他印象中，这好像只有元婴期老怪才能拥有如此可怕的神识。结果在他小心的跟踪之下，才发现这股神识是从新来的那群修士中传来。"
         },
         {
           "coordinate": "ch613",
@@ -1536,7 +1480,7 @@
       "evidence": [
         {
           "coordinate": "ch580:p1",
-          "quote": "阴冥之地空间裂缝与返回之法未明，众人法力神识被禁，唯有武技可用"
+          "quote": "“这一次，不知该说你们倒霉，还是该说你们走运，竟碰上了百年一次的绝灵之气喷发！这让此次空间裂缝的撕开，可比平常时候大得多，碰上的人，就是有再大本事，也无处可逃。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1562,7 +1506,7 @@
       "evidence": [
         {
           "coordinate": "ch583:p26",
-          "quote": "脱出之法唯有趁裂缝开启自暴风山之巅冲出，山下盘踞最强阴兽，山上阴风幻雾杀人无形"
+          "quote": "……"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1571,7 +1515,7 @@
       "silent_chapters": 217
     },
     {
-      "id": "an_foreshadow_34329b9534",
+      "id": "an_foreshadow_030299f353",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "warning",
@@ -1587,8 +1531,8 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch594",
-          "quote": "元瑶妍丽人鬼合修阴阳轮回诀，大成后受害不小并丧失重入轮回资格，日后后果未明"
+          "coordinate": "ch594:p42",
+          "quote": "“既然这样，我也不再劝阻了。不过我要提醒师妹的是，此功法是人鬼合修之功，虽然在此地借助阴气进展极快，但是一旦功法有所大成后，你也所受其害也不小的，并且同样丧失了重进轮回之道的资格，你最好再思量一二的好。"
         },
         {
           "coordinate": "ch604",
@@ -1618,7 +1562,7 @@
       "evidence": [
         {
           "coordinate": "ch626:p45",
-          "quote": "宋师祖探明韩立无事、杜东有鬼，冯老者疑其为杜家后人混入落云宗，杜家与百巧院付家有旧交"
+          "quote": "老者默不做声的一抬手，一片白霞从手心处射出，一下将那红光卷入了手中，化为了汹汹烈火。火光中传来了蓝衣女子简短的声音：“韩立无事，杜东有鬼！”"
         },
         {
           "coordinate": "ch626",
@@ -1631,7 +1575,7 @@
       "silent_chapters": 174
     },
     {
-      "id": "an_foreshadow_99c08e6d1b",
+      "id": "an_foreshadow_ec47771c5a",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "warning",
@@ -1647,8 +1591,8 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch656",
-          "quote": "玉简载上古大阵与玄牡化婴大法，可催育第二元婴，须回宗钻研弊端后再定是否修炼"
+          "coordinate": "ch656:p23",
+          "quote": "一块淡青色玉简，平稳的摆在盒内，上面还贴着一张黄色符箓，银色的禁制符文若有若无的浮现在盒子表面。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -1674,7 +1618,7 @@
       "evidence": [
         {
           "coordinate": "ch663:p19",
-          "quote": "噬金灵剑留宗祠护族，仅可出鞘三次，出鞘杀尽方圆十里人畜，佩玉者方可拔剑"
+          "quote": "“此剑是我炼化灵虫凝聚而成，可自行杀人灭敌，我将其留在这宗祠之内。若有一天，韩家真有灭门之灾，可让族人躲到这宗祠之内，凭借此剑可以暂避一劫。"
         },
         {
           "coordinate": "ch663",
@@ -1687,19 +1631,19 @@
       "silent_chapters": 137
     },
     {
-      "id": "an_entity_aft_af0ba5c43a",
+      "id": "an_entity_aft_f0108962d4",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "韩铸：记录最后出场第 1 章，后续仍被点名",
-      "detail": "第 661 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "黄衫人：记录最后出场第 1 章，后续仍被点名",
+      "detail": "第 106 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=661（后续仍被点名的最大章）。",
       "chapter_range": [
         1,
-        661
+        106
       ],
       "entities": [
-        "e_hanzhu"
+        "e_huangshanren"
       ],
       "evidence": [
         {
@@ -1707,12 +1651,13 @@
           "quote": "entities.last_ch"
         },
         {
-          "coordinate": "ch661",
-          "quote": "韩家祠 韩立在酒楼听儒生议论韩家回乡祭祖，打探出五里沟本家；隐身回到旧村，潜入韩家祠，望着韩铸、韩铁等灵位出神。韩姓儒生与厉姓大汉上楼，大汉误认其为贼，凌空扑来。 大汉误认贼人扑来"
+          "coordinate": "ch106",
+          "quote": "蓝衣人 韩立在香家酒楼监视墨府，被一名蓝衣修士一眼看穿。蓝衣人与黄衫人交谈，透露升仙大会与筑基丹。 蓝衣人也要去参加升仙大会"
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 661
     },
     {
       "id": "an_entity_aft_16e11fab53",
@@ -1721,7 +1666,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "韩三叔：记录最后出场第 3 章，后续仍被点名",
-      "detail": "第 652 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 652 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=660（后续仍被点名的最大章）。",
       "chapter_range": [
         3,
         652
@@ -1740,35 +1685,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_entity_aft_7cd812421e",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "马副门主：记录最后出场第 5 章，后续仍被点名",
-      "detail": "第 65 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        5,
-        65
-      ],
-      "entities": [
-        "e_mafumenmenzhu"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch5",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch65",
-          "quote": "韩神医 韩立借墨大夫名义行医，用绿液催生珍稀药材，药到病除轰动七玄门，获马门主准其接手墨大夫职务。 马门主大方许诺，韩立将提条件"
-        }
-      ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 660
     },
     {
       "id": "an_entity_aft_34aedc37f6",
@@ -1777,7 +1695,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "舞岩：记录最后出场第 5 章，后续仍被点名",
-      "detail": "第 66 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 66 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=66（后续仍被点名的最大章）。",
       "chapter_range": [
         5,
         66
@@ -1796,7 +1714,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 66
     },
     {
       "id": "an_foreshadow_48bba530c8",
@@ -1816,7 +1735,7 @@
       "evidence": [
         {
           "coordinate": "ch22:p2",
-          "quote": "厉飞雨宁舍将来也要服抽髓丸换取眼前风光，苦衷始终未明"
+          "quote": "刚才约好了第二天中午前来拿药后，他就主动的向韩立辞别了，说是要回去再调养一番。"
         },
         {
           "coordinate": "ch663",
@@ -1829,63 +1748,33 @@
       "silent_chapters": 137
     },
     {
-      "id": "an_entity_aft_f8e55d1841",
+      "id": "an_entity_aft_12f329386b",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "墨大夫：记录最后出场第 50 章，后续仍被点名",
-      "detail": "第 51 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "神秘人物：记录最后出场第 28 章，后续仍被点名",
+      "detail": "第 609 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=609（后续仍被点名的最大章）。",
       "chapter_range": [
-        50,
-        51
+        28,
+        609
       ],
       "entities": [
-        "e_modafu"
+        "e_shenmiren"
       ],
       "evidence": [
         {
-          "coordinate": "ch50",
+          "coordinate": "ch28",
           "quote": "entities.last_ch"
         },
         {
-          "coordinate": "ch51",
-          "quote": "巨汉显威 韩立以缠香丝之毒要挟，墨大夫不为所动，唤铁奴出手将其擒住；墨大夫取出七把鬼头银刃，令韩立心惊。 墨大夫举起怪刃，难道要切割韩立？"
+          "coordinate": "ch609",
+          "quote": "追匿 雪云狐装死扎伤马师兄手掌，借山石脉土遁溜走。韩立神识跟踪，发现其身有一丝清灵之气，疑非灵物化身。他驱玉如意器灵土遁入黑崖，跟进神识难侵的石室，反被拽入。 石室神秘人现身"
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_battle_gap_c9d1a676d4",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 51 章：张铁 vs 韩立，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        51,
-        51
-      ],
-      "entities": [
-        "e_zhangtie",
-        "e_hanli"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch51",
-          "quote": "韩立以缠香丝之毒要挟，墨大夫不为所动，唤铁奴出手将其擒住；墨大夫取出七把鬼头银刃，令韩立心惊。"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
       "verified": false,
-      "battle": {
-        "gap": 2,
-        "result": "铁奴轻松擒住韩立",
-        "a": "e_zhangtie",
-        "b": "e_hanli"
-      }
+      "suggested_last_ch": 609
     },
     {
       "id": "an_entity_aft_7be95069c3",
@@ -1894,7 +1783,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "余子童：记录最后出场第 60 章，后续仍被点名",
-      "detail": "第 61 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 61 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=117（后续仍被点名的最大章）。",
       "chapter_range": [
         60,
         61
@@ -1913,7 +1802,37 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 117
+    },
+    {
+      "id": "an_entity_aft_47b0b4f3a4",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "马副门主：记录最后出场第 70 章，后续仍被点名",
+      "detail": "第 72 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=72（后续仍被点名的最大章）。",
+      "chapter_range": [
+        70,
+        72
+      ],
+      "entities": [
+        "e_mafumenmenzhu"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch70",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch72",
+          "quote": "拔毒 李长老脸上黑气复现，韩立令马门主、钱长老以内力逼毒至穴道，再以金针放血，独留二人在屋内施救。 房门久闭无声，众人心悬。"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 72
     },
     {
       "id": "an_entity_aft_1b0bb2d5d2",
@@ -1922,7 +1841,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "赵长老：记录最后出场第 72 章，后续仍被点名",
-      "detail": "第 400 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 400 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=400（后续仍被点名的最大章）。",
       "chapter_range": [
         72,
         400
@@ -1941,7 +1860,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 400
     },
     {
       "id": "an_entity_aft_e26187879e",
@@ -1950,7 +1870,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "李氏：记录最后出场第 73 章，后续仍被点名",
-      "detail": "第 111 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 111 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=363（后续仍被点名的最大章）。",
       "chapter_range": [
         73,
         111
@@ -1969,135 +1889,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_entity_aft_94ab54e0a2",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "儒生：记录最后出场第 91 章，后续仍被点名",
-      "detail": "第 222 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        91,
-        222
-      ],
-      "entities": [
-        "e_rusheng"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch91",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch222",
-          "quote": "炼器高手 韩立入炼器铺，白发徐店主以二级火鸦妖火炼器；韩立留下墨蛟材料订炼顶阶法器。儒生王子陵追出，自荐引路。 王子陵另指门路"
-        }
-      ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_f8fafb908e",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：王子陵 的别名「儒生」",
-      "detail": "儒生 同时是实体 e_rusheng 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        91,
-        222
-      ],
-      "entities": [
-        "e_wangziling",
-        "e_rusheng"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch222",
-          "quote": "王子陵 aliases=儒生"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_9d9bc038f3",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：玄夜 的别名「儒生」",
-      "detail": "儒生 同时是实体 e_rusheng 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        91,
-        255
-      ],
-      "entities": [
-        "e_xuanye",
-        "e_rusheng"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch255",
-          "quote": "玄夜 aliases=儒生"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_b47adf760d",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：古玉 的别名「儒生」",
-      "detail": "儒生 同时是实体 e_rusheng 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        91,
-        515
-      ],
-      "entities": [
-        "e_guyu",
-        "e_rusheng"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch515",
-          "quote": "古玉 aliases=儒生"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_ed1fd18826",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：韩天啸 的别名「儒生」",
-      "detail": "儒生 同时是实体 e_rusheng 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        91,
-        662
-      ],
-      "entities": [
-        "e_hantianxiao",
-        "e_rusheng"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch662",
-          "quote": "韩天啸 aliases=儒生"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 363
     },
     {
       "id": "an_entity_aft_ae38000e57",
@@ -2106,7 +1899,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "金光上人：记录最后出场第 93 章，后续仍被点名",
-      "detail": "第 141 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 141 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=734（后续仍被点名的最大章）。",
       "chapter_range": [
         93,
         141
@@ -2125,35 +1918,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_entity_aft_dd39860990",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "贾天龙：记录最后出场第 94 章，后续仍被点名",
-      "detail": "第 122 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        94,
-        122
-      ],
-      "entities": [
-        "e_jiatianlong"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch94",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch122",
-          "quote": "毒杀 小厮退出后酒菜毒发，沈重山、三护法及小金芝等尽死。韩立用清灵散预毒。四平帮内斗，孙二狗一夜上位。 孙二狗成了四平帮帮主"
-        }
-      ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 734
     },
     {
       "id": "an_foreshadow_d6c6aaef89",
@@ -2173,7 +1939,7 @@
       "evidence": [
         {
           "coordinate": "ch96:p10",
-          "quote": "灰剑符箓的寒光随使用次数递减，次数耗尽即灵性尽失"
+          "quote": "同理，韩立认为那张可化金色光罩的金符，应该也有同样的限制，只是他暂时不知道使用口诀，只好把它妥善的藏好，以备后用。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -2199,7 +1965,7 @@
       "evidence": [
         {
           "coordinate": "ch98:p8",
-          "quote": "王绝楚死后仅余三颗养精丹，日后为其后人引来血雨腥风"
+          "quote": "在峰顶上，厉飞雨急切地朝着七玄门大门方向望去，只见入目之处一片葱绿，哪里还看得见丝毫人影。在动也不动的待了半天之后，厉飞雨叹了一口气，终于一脸寂寥神情的低声道：“希望你保重！一路走好！”"
         },
         {
           "coordinate": "ch98",
@@ -2212,19 +1978,19 @@
       "silent_chapters": 702
     },
     {
-      "id": "an_entity_aft_3490d30cbd",
+      "id": "an_entity_aft_620699d0e8",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "韩铁铸：记录最后出场第 99 章，后续仍被点名",
-      "detail": "第 199 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "陈氏大公子：记录最后出场第 99 章，后续仍被点名",
+      "detail": "第 199 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=301（后续仍被点名的最大章）。",
       "chapter_range": [
         99,
         199
       ],
       "entities": [
-        "e_hantiezhu"
+        "e_chen_dagongzi"
       ],
       "evidence": [
         {
@@ -2237,7 +2003,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 301
     },
     {
       "id": "an_entity_aft_cac1488728",
@@ -2246,7 +2013,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "韩家小妹：记录最后出场第 99 章，后续仍被点名",
-      "detail": "第 472 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 472 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=473（后续仍被点名的最大章）。",
       "chapter_range": [
         99,
         472
@@ -2265,7 +2032,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 473
     },
     {
       "id": "an_alias_cand_11762a193a",
@@ -2293,13 +2061,129 @@
       "verified": false
     },
     {
+      "id": "an_entity_aft_14fbdc673b",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "王氏：记录最后出场第 111 章，后续仍被点名",
+      "detail": "第 115 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=250（后续仍被点名的最大章）。",
+      "chapter_range": [
+        111,
+        115
+      ],
+      "entities": [
+        "e_mowufuren"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch111",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch115",
+          "quote": "惊变 韩立进屋见众夫人一身孝服，知暗信已泄墨大夫死讯。双方摊牌，李氏质问，韩立答“也可说死在我手上”。 五夫人要他讲出墨大夫遇害经过"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 250
+    },
+    {
+      "id": "an_entity_aft_7dea29d283",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "刘氏：记录最后出场第 112 章，后续仍被点名",
+      "detail": "第 114 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=380（后续仍被点名的最大章）。",
+      "chapter_range": [
+        112,
+        114
+      ],
+      "entities": [
+        "e_mosanfuren"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch112",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch114",
+          "quote": "燕歌痴情 燕歌来接韩立，途中痴望墨玉珠出丑。韩立自称三夫人远房堂侄骗过吴剑鸣；燕歌吐露对墨玉珠多年的痴恋。 师母们要给韩立一个大惊喜"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 380
+    },
+    {
+      "id": "an_entity_aft_96a3a4a9e1",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "墨大夫：记录最后出场第 114 章，后续仍被点名",
+      "detail": "第 115 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=725（后续仍被点名的最大章）。",
+      "chapter_range": [
+        114,
+        115
+      ],
+      "entities": [
+        "e_modafu"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch114",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch115",
+          "quote": "惊变 韩立进屋见众夫人一身孝服，知暗信已泄墨大夫死讯。双方摊牌，李氏质问，韩立答“也可说死在我手上”。 五夫人要他讲出墨大夫遇害经过"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 725
+    },
+    {
+      "id": "an_entity_aft_962b3f3dd7",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "贾天龙：记录最后出场第 121 章，后续仍被点名",
+      "detail": "第 122 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=333（后续仍被点名的最大章）。",
+      "chapter_range": [
+        121,
+        122
+      ],
+      "entities": [
+        "e_jiatianlong"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch121",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch122",
+          "quote": "毒杀 小厮退出后酒菜毒发，沈重山、三护法及小金芝等尽死。韩立用清灵散预毒。四平帮内斗，孙二狗一夜上位。 孙二狗成了四平帮帮主"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 333
+    },
+    {
       "id": "an_entity_aft_7b6e64cbd4",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
       "title": "沈三：记录最后出场第 122 章，后续仍被点名",
-      "detail": "第 356 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 356 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=510（后续仍被点名的最大章）。",
       "chapter_range": [
         122,
         356
@@ -2318,7 +2202,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 510
     },
     {
       "id": "an_relation_r_dc590ddbec",
@@ -2339,11 +2224,11 @@
       "evidence": [
         {
           "coordinate": "ch130:p12",
-          "quote": "同盟记录"
+          "quote": "“既然几位已看出来了，那在下也没什么好隐瞒的，在下的确是散修。不过几位想让我加入你们这个团体，能否先介绍一下自己？和说说真成为你们一员后，需要做些什么？”韩立坦然承认了散修的身份，但等面前几人刚露出喜色，便提出了要求。"
         },
         {
           "coordinate": "ch142:p6",
-          "quote": "敌对记录"
+          "quote": "韩立沉默了一会儿后，还是摇头拒绝了青纹等人的邀请，惹得吴九指和墨氏兄弟对韩立大为不满，就是青纹道士的脸色也有些难看。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
@@ -2367,13 +2252,42 @@
       "evidence": [
         {
           "coordinate": "ch141:p8",
-          "quote": "《青溪笔录》记载升仙令等修仙界密闻，或还有可用之处"
+          "quote": "“不错！兄台所说的确不假。这法宝残片我要了，那飞行符就归阁下了！”韩立把那“布”往袖口一送，收了起来，冲黑汉一抱拳，说道。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
       "verified": false,
       "importance": 0.65,
       "silent_chapters": 659
+    },
+    {
+      "id": "an_entity_aft_2731be9dc0",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "陆师兄：记录最后出场第 165 章，后续仍被点名",
+      "detail": "第 166 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=199（后续仍被点名的最大章）。",
+      "chapter_range": [
+        165,
+        166
+      ],
+      "entities": [
+        "e_lu_shixiong"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch165",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch166",
+          "quote": "狠毒 陆师兄从陈师妹储物袋中搜出筑基丹，坦言为攀附董妮子、拜入红拂门下而要杀人灭口；韩立觊觎两枚筑基丹。 陆师兄连旧情人也下毒手"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 199
     },
     {
       "id": "an_foreshadow_d6fd7e5604",
@@ -2393,7 +2307,7 @@
       "evidence": [
         {
           "coordinate": "ch173:p4",
-          "quote": "韩立编造幼时误食龙鳞果的奇遇，王师叔半信半疑"
+          "quote": "事情到了这一步，韩立当然顺水推舟的承认了下来，让王师叔“啧啧”称奇个不停。"
         },
         {
           "coordinate": "ch213",
@@ -2404,6 +2318,35 @@
       "verified": false,
       "importance": 0.6,
       "silent_chapters": 587
+    },
+    {
+      "id": "an_entity_aft_b7ded71de7",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "络腮胡：记录最后出场第 183 章，后续仍被点名",
+      "detail": "第 184 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=184（后续仍被点名的最大章）。",
+      "chapter_range": [
+        183,
+        184
+      ],
+      "entities": [
+        "e_luosa_hanzi"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch183",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch184",
+          "quote": "金光砖之威 络腮胡放出怪蛇、穿山甲与铁棒猛攻土牢；韩立祭出金光砖，将他和灵兽一同砸成烂泥，留下十几丈大坑。 金光砖一击成坑"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 184
     },
     {
       "id": "an_foreshadow_e5173ee117",
@@ -2423,7 +2366,7 @@
       "evidence": [
         {
           "coordinate": "ch192:p26",
-          "quote": "钟吾认出踏云靴，与韩立交换中心区资料，二人互相忌惮"
+          "quote": "虽然背对着绿影，但仍没瞒过早有防备的韩立神识，韩立脸色一沉，上半身纹丝未动，可身子瞬移开了数尺，让两道绿影一前一后的从一旁掠过。"
         },
         {
           "coordinate": "ch269",
@@ -2453,7 +2396,7 @@
       "evidence": [
         {
           "coordinate": "ch197:p26",
-          "quote": "巨蜈蚣背壳坚硬可挡顶级法器，韩立切下准备做内甲"
+          "quote": "硬依靠几件顶级法器的威力，蛮干硬上也不是不行，光是祭起金光砖符宝，他就有十足的把握能一砖就将那妖兽拍扁。但是此次厮杀后，他的法力恐怕就要消耗了不少，无法再保持自己的最佳状态。"
         },
         {
           "coordinate": "ch266",
@@ -2472,7 +2415,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "墨蛟：记录最后出场第 207 章，后续仍被点名",
-      "detail": "第 208 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 208 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=262（后续仍被点名的最大章）。",
       "chapter_range": [
         207,
         208
@@ -2491,7 +2434,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 262
     },
     {
       "id": "an_foreshadow_8730a8e899",
@@ -2511,7 +2455,7 @@
       "evidence": [
         {
           "coordinate": "ch213:p15",
-          "quote": "银色书页花纹奇特，韩立琢磨许久毫无头绪，来历与用途不明。"
+          "quote": "这银页是韩立从巨剑门赤脚汉那里得到的战利品，上面凸凸凹凹，有些许多奇特的花纹，看起来甚为神秘！韩立琢磨了老半天，还是一点头绪都没有，只好暂时罢休。"
         },
         {
           "coordinate": "ch240",
@@ -2541,7 +2485,7 @@
       "evidence": [
         {
           "coordinate": "ch217:p46",
-          "quote": "全本青元剑诀传闻含分神期功法，现存仅半部残本，后续功法早已失传。"
+          "quote": "但他深望了韩立一眼后，并未追问什么，就想了想开口道：“这青元剑诀的事情，我的确听人说过一些，并且也修炼了三层。这部剑诀并不是我们黄枫谷的本门法诀，而是许多年前被本门灭掉的一家叫玄剑门的镇派绝学。而且原本也不是九层，而是十三层才对。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -2567,7 +2511,7 @@
       "evidence": [
         {
           "coordinate": "ch221:p8",
-          "quote": "灵眼之物理应生于灵气最浓处，此泉附近灵气并不浓密却成形，成因可疑。"
+          "quote": "不是说灵眼之物，应该在灵气最浓的地方才能形成吗！可这座山峰附近的灵气并不怎么浓密！这也能形成？而且形成的还是如此迷你型的灵泉，让韩立惊喜之余不禁有些遗憾。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -2593,7 +2537,7 @@
       "evidence": [
         {
           "coordinate": "ch227:p28",
-          "quote": "与齐云霄约定数年内改进颠倒五行阵器，若成功则奉还封印心得，留有联系方式待后会。"
+          "quote": "“真的？那晚辈多谢了，实在感激不尽！这改进颠倒五行阵法器的事，请前辈尽管放心就是！即使晚辈的朋友没改进成功，在下也会劝说他。让其给前辈实地布置一个真正的大阵！”青年一听韩立此言，大喜起来，急忙保证道。"
         },
         {
           "coordinate": "ch657",
@@ -2606,63 +2550,33 @@
       "silent_chapters": 143
     },
     {
-      "id": "an_entity_aft_67e672ae3f",
+      "id": "an_entity_aft_ef57fa367c",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "林老者：记录最后出场第 232 章，后续仍被点名",
-      "detail": "第 233 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "红拂：记录最后出场第 243 章，后续仍被点名",
+      "detail": "第 244 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=361（后续仍被点名的最大章）。",
       "chapter_range": [
-        232,
-        233
+        243,
+        244
       ],
       "entities": [
-        "e_linlaozhe"
+        "e_hongfu"
       ],
       "evidence": [
         {
-          "coordinate": "ch232",
+          "coordinate": "ch243",
           "quote": "entities.last_ch"
         },
         {
-          "coordinate": "ch233",
-          "quote": "雷万鹤 傀儡攻阵一个多时辰后，结丹修士雷万鹤赶到，银光绞杀黄龙众人；查验林师兄尸体后追问元神下落。 雷万鹤追问元神去向。"
+          "coordinate": "ch244",
+          "quote": "双修 红拂看上韩立，李化元夫妇提议他与董萱儿结双修道侣；韩立推辞，武炫落选怀恨，少妇提起董萱儿的流言。 董萱儿名声究竟如何？"
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_battle_gap_052a77888b",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 233 章：雷万鹤 vs 黄龙，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        233,
-        233
-      ],
-      "entities": [
-        "e_leiwanhe",
-        "e_huanglong"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch233",
-          "quote": "雷万鹤结丹，雷光绞杀千竹教众人"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
       "verified": false,
-      "battle": {
-        "a": "e_leiwanhe",
-        "b": "e_huanglong",
-        "gap": 2,
-        "note": "雷万鹤结丹，雷光绞杀千竹教众人"
-      }
+      "suggested_last_ch": 361
     },
     {
       "id": "an_foreshadow_f1b67ff176",
@@ -2682,7 +2596,7 @@
       "evidence": [
         {
           "coordinate": "ch245:p5",
-          "quote": "乾坤塔符宝为夺宝大会头彩，各国弟子云集，韩立是否出手争夺尚未可知。"
+          "quote": "“夫人，你说的是真的吗？这红拂师姐的徒弟，名声竟然如此不堪？”李化元再也坐不住了，情不自禁的站立了起来，还是有些难以置信的说道，随后就焦躁的在厅内走动个不停。"
         },
         {
           "coordinate": "ch599",
@@ -2712,7 +2626,7 @@
       "evidence": [
         {
           "coordinate": "ch246:p3",
-          "quote": "董萱儿修化春决须双修否则法力停滞，名声已坏，被遣赴大会，众男修士围绕纠缠。"
+          "quote": "在少妇的惊讶中，红拂才告诉其。她这徒弟因为贪图驻颜奇效，选修的是她手上的一本顶阶功法“化春决”，眉眼间的风情乃是修炼此法所带的皮相而已。"
         },
         {
           "coordinate": "ch361",
@@ -2742,7 +2656,7 @@
       "evidence": [
         {
           "coordinate": "ch258:p23",
-          "quote": "田不缺记住韩立三人样貌，迷心术只惑女子，临行放话此事不算完"
+          "quote": "想到这里，此人美艳的脸孔微微扭曲了一下，然后森然的说道：“今日的事不算完，你们三个人的样子，田某算是记住了。你们好自为之吧！”"
         },
         {
           "coordinate": "ch505",
@@ -2755,19 +2669,19 @@
       "silent_chapters": 295
     },
     {
-      "id": "an_entity_aft_ec7f97b0b0",
+      "id": "an_entity_aft_5be1608b9d",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "水晶蜘蛛：记录最后出场第 270 章，后续仍被点名",
-      "detail": "第 345 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "血玉蜘蛛：记录最后出场第 270 章，后续仍被点名",
+      "detail": "第 345 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=518（后续仍被点名的最大章）。",
       "chapter_range": [
         270,
         345
       ],
       "entities": [
-        "e_baizhizhu"
+        "e_xueyu_zhizhu"
       ],
       "evidence": [
         {
@@ -2780,7 +2694,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 518
     },
     {
       "id": "an_foreshadow_53370bfb82",
@@ -2800,7 +2715,7 @@
       "evidence": [
         {
           "coordinate": "ch276:p3",
-          "quote": "辛如音身负久治不愈顽症，需年久灵草医治，韩立许诺割让八百年灵草为酬"
+          "quote": "但随后他又想起了什么，就下了决心似的点点头，说道：“前辈所言不错，这灵茶的确是在下那位挚友所制。说起来，这还多亏了前辈那株千年灵草做药引，才保住了性命。不过，如今虽然性命无忧了，但伤势还是迟迟无法痊愈，所以……"
         },
         {
           "coordinate": "ch672",
@@ -2811,6 +2726,35 @@
       "verified": false,
       "importance": 0.6,
       "silent_chapters": 128
+    },
+    {
+      "id": "an_entity_aft_b8b45714f8",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "墨凤舞：记录最后出场第 282 章，后续仍被点名",
+      "detail": "第 283 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=336（后续仍被点名的最大章）。",
+      "chapter_range": [
+        282,
+        283
+      ],
+      "entities": [
+        "e_mofengwu"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch282",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch283",
+          "quote": "旧情 韩立简述与墨彩环相遇经过，墨凤舞得知亲人尚在喜极而泣。韩立权衡七派与灵兽山背景后，允诺有机会再除去五色门门主；墨凤舞轻吻他脸庞后离去。秦平奉命给韩立当贴身长随。 韩立暗许报仇承诺"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 336
     },
     {
       "id": "an_foreshadow_b1ddec7542",
@@ -2830,7 +2774,7 @@
       "evidence": [
         {
           "coordinate": "ch289:p5",
-          "quote": "韩立约青袍老者祖孙王府后门等候，欲询问其敛息功法"
+          "quote": "“一会儿出了馨王府后，别急着离开，到王府的后门处等我。我有事要问你们！”"
         },
         {
           "coordinate": "ch291",
@@ -2843,54 +2787,33 @@
       "silent_chapters": 509
     },
     {
-      "id": "an_alias_cand_49e94381cd",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
+      "id": "an_entity_aft_a7c6bf9b4c",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "别名指向另一个实体：血侍 的别名「光头大汉」",
-      "detail": "光头大汉 同时是实体 e_guangtou_dahan 的正名；当前未被 merge 合并。",
+      "title": "李化元：记录最后出场第 313 章，后续仍被点名",
+      "detail": "第 709 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=709（后续仍被点名的最大章）。",
       "chapter_range": [
-        306,
-        648
+        313,
+        709
       ],
       "entities": [
-        "e_xueshi",
-        "e_guangtou_dahan"
+        "e_lihuayuan"
       ],
       "evidence": [
         {
-          "coordinate": "ch306",
-          "quote": "血侍 aliases=光头大汉"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_d8ae8b0e74",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：铁罗 的别名「光头大汉」",
-      "detail": "光头大汉 同时是实体 e_guangtou_dahan 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        311,
-        648
-      ],
-      "entities": [
-        "e_tieluo",
-        "e_guangtou_dahan"
-      ],
-      "evidence": [
+          "coordinate": "ch313",
+          "quote": "entities.last_ch"
+        },
         {
-          "coordinate": "ch311",
-          "quote": "铁罗 aliases=光头大汉"
+          "coordinate": "ch709",
+          "quote": "雷万鹤的震惊 韩立以丹方旧事相认，雷万鹤、聂盈认出昔日韩师弟。御风车捎带众人，得知李化元百余年前与法士争斗陨落，门下无人结丹。韩立自称落云宗长老，无意再回黄枫谷。 李化元已陨落多年"
         }
       ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 709
     },
     {
       "id": "an_foreshadow_0f259767e8",
@@ -2910,7 +2833,7 @@
       "evidence": [
         {
           "coordinate": "ch315:p47",
-          "quote": "陈巧倩认定韩立就是血色试炼后救她之人，被否认后仍不死心"
+          "quote": "“七八年前，你有没有到太岳山脉的东侧遭遇到什么事情吗？”陈巧倩问出此话时，脸颊上升起了一丝红晕，整个人略带些羞意，然后其神情紧张的等着韩立的回复。"
         },
         {
           "coordinate": "ch642",
@@ -2940,7 +2863,7 @@
       "evidence": [
         {
           "coordinate": "ch316:p45",
-          "quote": "武炫离队后在客栈失踪，随身衣物未收，疑似被黑煞教抓走"
+          "quote": "“不是！我和客栈的老板打听了一下。武师弟昨日一早出去后，就再也没见回来。而客栈内的随身换洗衣服，也根本没有收拾，不像是返回谷内的样子。”刘靖摇摇头，话里充满了担心之色。"
         },
         {
           "coordinate": "ch518",
@@ -2970,7 +2893,7 @@
       "evidence": [
         {
           "coordinate": "ch319:p43",
-          "quote": "吴九指与血侍一伙，昔日旧识在战场沦为敌人，其立场来历成谜"
+          "quote": "这一脸满不在乎之色的青年，竟是当年在韩立面前施展偷技，却被韩立识破的那位少年修士吴九指。只是此时的他，身上隐隐散发着古怪的黄光，修为也是筑基初期的样子了。"
         },
         {
           "coordinate": "ch350",
@@ -2983,41 +2906,13 @@
       "silent_chapters": 450
     },
     {
-      "id": "an_entity_aft_4b4ed094c7",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "李破云：记录最后出场第 325 章，后续仍被点名",
-      "detail": "第 326 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        325,
-        326
-      ],
-      "entities": [
-        "e_lipoyun"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch325",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch326",
-          "quote": "血灵钻 越皇服修髓丹瞬间复原，取走蓝袍人遗留珠子凑齐血凝五行丹。他一记血灵钻洞穿韩立护身法器与右肩，韩立靠罗烟步闪避保命，率众飞遁，傀儡群上前阻拦。 血灵钻重伤韩立"
-        }
-      ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
       "id": "an_entity_aft_c08a4cf0b3",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
       "title": "越皇：记录最后出场第 329 章，后续仍被点名",
-      "detail": "第 331 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 331 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=373（后续仍被点名的最大章）。",
       "chapter_range": [
         329,
         331
@@ -3036,7 +2931,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 373
     },
     {
       "id": "an_foreshadow_b47ebf04e5",
@@ -3056,7 +2952,7 @@
       "evidence": [
         {
           "coordinate": "ch330:p44",
-          "quote": "血凝五行丹可用于身外化身之术，韩立断自用结丹之念后并未弃用"
+          "quote": "当韩立一目十行的看完此术，心里狂喜之极，因为他终于找到了可以使用“血凝五行丹”的地方了。"
         },
         {
           "coordinate": "ch518",
@@ -3086,7 +2982,7 @@
       "evidence": [
         {
           "coordinate": "ch343:p49",
-          "quote": "结丹修士被血灵钻击爆的绿色丹丸碎粒被收起，用途未明"
+          "quote": "他走上前去，弯下腰，将这些颗粒轻轻捡起。"
         },
         {
           "coordinate": "ch642",
@@ -3105,7 +3001,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "金背妖螂：记录最后出场第 344 章，后续仍被点名",
-      "detail": "第 353 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 353 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=474（后续仍被点名的最大章）。",
       "chapter_range": [
         344,
         353
@@ -3124,32 +3020,37 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 474
     },
     {
-      "id": "an_alias_cand_e00f014853",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
+      "id": "an_entity_aft_9ce28ec609",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "别名指向另一个实体：窦道友 的别名「光头大汉」",
-      "detail": "光头大汉 同时是实体 e_guangtou_dahan 的正名；当前未被 merge 合并。",
+      "title": "马师伯：记录最后出场第 345 章，后续仍被点名",
+      "detail": "第 607 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=609（后续仍被点名的最大章）。",
       "chapter_range": [
-        379,
-        648
+        345,
+        607
       ],
       "entities": [
-        "e_dou_daoyou",
-        "e_guangtou_dahan"
+        "e_mashibo"
       ],
       "evidence": [
         {
-          "coordinate": "ch379",
-          "quote": "窦道友 aliases=光头大汉"
+          "coordinate": "ch345",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch607",
+          "quote": "绿踪沼泽 奎焕、王师兄、马师兄、袭师兄与韩立五人会合。王师兄白衣儒雅、炼气十一层为首领；众人飞赴云梦山中部，绿踪沼泽处落云宗与古剑门交界，瘴气弥漫，王师兄赠祛瘴丹药。 抵瘴气弥漫的沼泽"
         }
       ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 609
     },
     {
       "id": "an_foreshadow_af3c2c1609",
@@ -3169,7 +3070,7 @@
       "evidence": [
         {
           "coordinate": "ch380:p13",
-          "quote": "六连殿严守婴鲤兽消息，另许每人千枚灵石保密补偿，所图妖丹之外的隐秘未明"
+          "quote": "但这时，冯三娘忽然冲曲魂几人展颜一笑道：“当然，本殿这样做，更多的还是为了保守婴鲤兽的秘密。所以妾身在来此之前，已经得到上面的许诺，此事成功后除了按约付给诸位一枚降尘丹外，本殿还每人另赠一千灵石作为事先保密的补偿，不知几位道友还满意吗？”"
         },
         {
           "coordinate": "ch500",
@@ -3199,7 +3100,7 @@
       "evidence": [
         {
           "coordinate": "ch410:p24",
-          "quote": "韩立挂名妙音门名义长老，只借名头不掌实务，日后或被卷入门派纷争"
+          "quote": "“前辈既然不愿受拘束，那就当本门名义上的长老吧！既可以享受长老的待遇，也不用实际接受本门门主的命令。而本门最起码可以借助前辈的结丹修士名头用以自保。不知这样，前辈意下如何？”"
         },
         {
           "coordinate": "ch561",
@@ -3229,7 +3130,7 @@
       "evidence": [
         {
           "coordinate": "ch418:p2",
-          "quote": "光罩中心石柱刻古文花纹与古怪条纹，古修士遗址内所藏之物尚未显露"
+          "quote": "并且除了这层光罩外，其内似乎还另有数层的样子，在光罩中心处则隐隐有一块数丈高的圆形柱子，上面仿佛有些古老的花纹和古文，具体是什么，几人就无法看清楚了。因为神识一碰触光罩，则被完全反弹了回来，根本无法渗透分毫。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -3256,11 +3157,11 @@
       "evidence": [
         {
           "coordinate": "ch433:p15",
-          "quote": "同盟记录"
+          "quote": "“嘿嘿，什么意思？我的话很简单。我知道一种让凝结元婴机会倍增的东西，此物就在这虚天殿内。除此之外，就别无他法了。你若肯和我联手，趁此机会除掉极阴这个逆徒，我就给你指明此物的所在，并将得手的方法一一告诉于你。这个条件怎样？"
         },
         {
-          "coordinate": "ch425",
-          "quote": "敌对记录"
+          "coordinate": "ch425:p49",
+          "quote": "听了这话，韩立目中寒光微露，忽将手中的画轴再次一展，飞在身外的众多火鸟竟如乳燕归巢般的全飞回了画轴之内，接着韩立脸色阴沉的双手一掐法诀。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
@@ -3285,11 +3186,11 @@
       "evidence": [
         {
           "coordinate": "ch482:p21",
-          "quote": "同盟记录"
+          "quote": "明白过来的万天明神色郑重了起来，并抬首向极阴和儒衫老者望去。这二人脸上露出的是意外和惊喜之色，显然已绝了和他们平分虚天鼎的念头。"
         },
         {
           "coordinate": "ch434:p34",
-          "quote": "敌对记录"
+          "quote": "“没想到，万大门主竟会来此处，看来本人这次还真来对了。蛮某可一直想和万门主较量一二，但可惜没有机会，这次总算能如愿了。”怪人望向中年人的目光满是挑衅之意。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
@@ -3313,7 +3214,7 @@
       "evidence": [
         {
           "coordinate": "ch448:p1",
-          "quote": "第二关冰火道分玄晶道奇寒与熔岩路炙热两路，须走到峡谷尽头传送阵方可出关"
+          "quote": "“沿着这条小路快速飞行数百里后，就会看到一条被人设下禁制的峡谷，这条峡谷不宽却漫长的很。峡谷内外，更是两个截然不同的世界。里面有两条通道可以通过此地，分别是玄晶道和熔岩路，一个是奇寒入骨，一不小心就寒冰封体。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -3339,7 +3240,7 @@
       "evidence": [
         {
           "coordinate": "ch460:p43",
-          "quote": "熔岩路中段出现一望无际的黑色沙漠，绕路需多耽误两日，暗藏未知诡异危险"
+          "quote": "可这些地方，都没有眼前的景象，让韩立如此的震惊，因为在他的面前，出现了一望无际的黑色沙漠。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -3365,7 +3266,7 @@
       "evidence": [
         {
           "coordinate": "ch478:p6",
-          "quote": "寒骊台后壁夹层中的陈旧发黄卷轴，来历与内容均未明，韩立尚未及展开"
+          "quote": "此物细长、滚圆，软软的，仿佛是个棍子一样的存在。但等他将手臂从青石内收回之时，才看的明白，这竟是个陈旧发黄的卷轴。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -3391,7 +3292,7 @@
       "evidence": [
         {
           "coordinate": "ch499:p21",
-          "quote": "五色骸骨与圆珠出自极炫，骨骼为何呈五色及与越皇的关系未解"
+          "quote": "在这期间，韩立无意中翻到了一些五色的小圆珠。这让他微微一愣，随即想起了这些东西的来历。竟然是当日在天南传送阵边时，烧化那五色骸骨时所遗留的奇怪东西。现在看来那具骸骨附近既然有那血玉蜘蛛，十之八九应该是那玄骨的另一位逆徒“极炫”了。"
         },
         {
           "coordinate": "ch499",
@@ -3421,7 +3322,7 @@
       "evidence": [
         {
           "coordinate": "ch505:p19",
-          "quote": "凌玉灵容颜绝美、男女难辨，修驻颜功法，星宫中也少有人知其真身"
+          "quote": "这位凌玉灵的白衫有些宽大，但从外面望去，看不出丝毫男女的特征，但在他细心留意下，还是发现此位并没有喉结。但光凭这一点，并不能肯定对方就是女子。因为据他所知，有些诡异的功法颇有颠倒阴阳、改换男女部分特征的奇效，这位不会就是修炼的此类功法吧！"
         },
         {
           "coordinate": "ch591",
@@ -3432,31 +3333,6 @@
       "verified": false,
       "importance": 0.6,
       "silent_chapters": 209
-    },
-    {
-      "id": "an_alias_cand_9fa43047e1",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：易道友 的别名「锦衣大汉」",
-      "detail": "锦衣大汉 同时是实体 e_jinyi_dahan 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        508,
-        765
-      ],
-      "entities": [
-        "e_yi_daoyou",
-        "e_jinyi_dahan"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch508",
-          "quote": "易道友 aliases=锦衣大汉"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
     },
     {
       "id": "an_foreshadow_20cf676323",
@@ -3476,13 +3352,42 @@
       "evidence": [
         {
           "coordinate": "ch510:p41",
-          "quote": "星空殿传送阵被顾乾二人做手脚私放修士，另一名主事者外出未归，事后或遭追查"
+          "quote": "“好了。平常这座殿内诸事的还另有一人，但是凑巧他这二日有些事情要办，被派出了星宫殿。否则，就是你们出太多的灵石，我二人也不会收的。现在你们把灵石交上来吧。”秃顶老者看了看被撤销了禁制的那座传送阵，就转过头来对锦衣大汉等人毫不客气的说道。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
       "verified": false,
       "importance": 0.6,
       "silent_chapters": 290
+    },
+    {
+      "id": "an_entity_aft_6dd0893a23",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "金丝蚕：记录最后出场第 518 章，后续仍被点名",
+      "detail": "第 522 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=522（后续仍被点名的最大章）。",
+      "chapter_range": [
+        518,
+        522
+      ],
+      "entities": [
+        "e_jinsican"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch518",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch522",
+          "quote": "五色珠与新噬金虫 韩立抛回海底遗物，决定留岛，加布幻阵与两处伪洞府。噬金虫新孵出黑条纹壳、威力大增；金丝蚕服霓裳草产百枚死卵后毙命。韩立闭关炼化六枚五色圆珠，转灵提速。 新噬金虫威力超预期"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 522
     },
     {
       "id": "an_foreshadow_a075cc2708",
@@ -3502,7 +3407,7 @@
       "evidence": [
         {
           "coordinate": "ch520:p36",
-          "quote": "巨龟若进阶八级，领土意识或察觉雾中岛洞府，韩立做好弃岛搬迁准备"
+          "quote": "说不定哪天他在洞府内修炼。这妖龟就会找上门来了。高阶妖兽的领土意识可不是一星半点地强烈。"
         },
         {
           "coordinate": "ch550",
@@ -3532,7 +3437,7 @@
       "evidence": [
         {
           "coordinate": "ch530:p39",
-          "quote": "青灵门五名修士误入雾海岛阵法，受韩立所救，门派底细已吐露"
+          "quote": "中年修士这才脸色一松的放下心来，连忙恭敬的回道：“我等是青灵门的弟子，这次因为出海采摘些灵药，结果一不小心，就被这些鹰鸢兽盯上了，最后一路上被它们追杀。若不是有前辈出手相救，晚辈等人真是凶多吉少。”"
         },
         {
           "coordinate": "ch533",
@@ -3562,7 +3467,7 @@
       "evidence": [
         {
           "coordinate": "ch539:p31",
-          "quote": "妙音门邀结丹修士清剿五六级妖兽采集幻梦石，筹建回内星海传送阵"
+          "quote": "“青前辈不用担心此问题。虽然我们妙音门不会炼制传送符，但是在兽潮之前，本门就提前从其他渠道，暗地里收购了一些传送符，数量足可以送在座的道友回内星海绰绰有余。只是此法阵最重要的一种材料幻梦石，实在稀少之极。"
         },
         {
           "coordinate": "ch561",
@@ -3592,7 +3497,7 @@
       "evidence": [
         {
           "coordinate": "ch540:p14",
-          "quote": "卓如婷在妙音门政变后不知所踪，下落未明"
+          "quote": "但随后想了想后，她就杏唇微张的解释道：“在妙音门迁移到外星海以前，门内的一切事情的确都是少门主做主的。但是后来，她去虚天殿取宝的时候，本门却发生了一场惊变。等我回到门内之时。卓右使已经不知所踪，门内的大权已落在了范左使和一干外来人之手。"
         },
         {
           "coordinate": "ch561",
@@ -3622,7 +3527,7 @@
       "evidence": [
         {
           "coordinate": "ch541:p21",
-          "quote": "伴妖草到手，韩立称其直接关系能否在修仙路上更上一层，具体用途待揭"
+          "quote": "期盼落空，韩立心里自然有些失望。不过，他很快调整了心情，准备离开此地，去奇渊海域了。伴妖草之事对他来说，才是重中之重的事情，直接关系到他能否在修仙路上更上一层！而他服用了五色圆珠后，觉得自己的修炼资质在这些年间，一直在往好的方面改变着。"
         },
         {
           "coordinate": "ch637",
@@ -3635,19 +3540,48 @@
       "silent_chapters": 163
     },
     {
-      "id": "an_entity_aft_e3f47151cf",
+      "id": "an_entity_aft_2576c31878",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "云天啸：记录最后出场第 559 章，后续仍被点名",
-      "detail": "第 634 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "范静梅：记录最后出场第 556 章，后续仍被点名",
+      "detail": "第 557 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=558（后续仍被点名的最大章）。",
+      "chapter_range": [
+        556,
+        557
+      ],
+      "entities": [
+        "e_fan_jingmei"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch556",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch557",
+          "quote": "出手与传送阵 二人赴无名小岛传送阵，韩立翦除云天啸亲信守卫。法阵已建十之八九，落点为内海皇明岛上古废弃单向传送阵。韩立命范夫人召集阵法师完工，留守等候云天啸；风灵劲仍未溃散。 等候云天啸自投罗网"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 558
+    },
+    {
+      "id": "an_entity_aft_692b37b22c",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "云姓老者：记录最后出场第 559 章，后续仍被点名",
+      "detail": "第 634 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=704（后续仍被点名的最大章）。",
       "chapter_range": [
         559,
         634
       ],
       "entities": [
-        "e_yuntianxiao"
+        "e_yun_laozhe"
       ],
       "evidence": [
         {
@@ -3660,22 +3594,23 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 704
     },
     {
-      "id": "an_entity_aft_a214e0a768",
+      "id": "an_entity_aft_3a1009b4fc",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "恶汉：记录最后出场第 564 章，后续仍被点名",
-      "detail": "第 650 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "杜东：记录最后出场第 564 章，后续仍被点名",
+      "detail": "第 601 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=774（后续仍被点名的最大章）。",
       "chapter_range": [
         564,
-        650
+        601
       ],
       "entities": [
-        "e_ehan"
+        "e_du_dong"
       ],
       "evidence": [
         {
@@ -3683,118 +3618,45 @@
           "quote": "entities.last_ch"
         },
         {
-          "coordinate": "ch650",
-          "quote": "妖婴 二凶刚要发难，女童声音道破韩立元婴身份。光头大汉金遁符逃遁被飞剑斩杀，罗兄被绿光小人吞吃精魂。小人修炫光化物诀、靠吞噬生魂精进，硬接神雷无碍，贪窥元婴对峙。 绿光小人窥伺元婴"
+          "coordinate": "ch601",
+          "quote": "入门（下） 俞君领七人至迎松居，途中锁烟峰言师兄纠缠索人被拒。筑基后期苗师兄主持问心术，发问心符贴肩，十问三虚即不录；其目光在杜东身上一顿。七人皆判无事，往主峰由掌门登录。 苗师兄目光异样"
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 774
     },
     {
-      "id": "an_alias_cand_fd53728241",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
+      "id": "an_relation_r_702a5b5792",
+      "kind": "relation_reversal",
+      "kind_cn": "关系反转",
       "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：程天坤 的别名「大长老」",
-      "detail": "大长老 同时是实体 e_dazhanglao 的正名；当前未被 merge 合并。",
+      "confidence": "medium",
+      "title": "关系反转候选：韩立 ↔ 元瑶 同时有同盟/敌对",
+      "detail": "relations 同时记录 alliance 与 conflict；若发生在同一时间段，需检查是否有事件支撑。",
       "chapter_range": [
-        581,
-        636
+        566,
+        779
       ],
       "entities": [
-        "e_cheng_tiankun",
-        "e_dazhanglao"
+        "e_hanli",
+        "e_yuanyao"
       ],
       "evidence": [
         {
-          "coordinate": "ch636",
-          "quote": "程天坤 aliases=大长老"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_alias_cand_06c0c47475",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：魏无涯 的别名「大长老」",
-      "detail": "大长老 同时是实体 e_dazhanglao 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        581,
-        715
-      ],
-      "entities": [
-        "e_wei_wuya",
-        "e_dazhanglao"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch715",
-          "quote": "魏无涯 aliases=大长老"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_entity_aft_ce85822b70",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "大长老：记录最后出场第 590 章，后续仍被点名",
-      "detail": "第 707 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        590,
-        707
-      ],
-      "entities": [
-        "e_dazhanglao"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch590",
-          "quote": "entities.last_ch"
+          "coordinate": "ch566:p14",
+          "quote": "想到这里，韩立心里有了主意，揉揉鼻子的苦笑道：“看来韩某也不是铁石心肠，实在说不出拒绝的言语。既然元姑娘不惜碎丹也要帮助妍丽姑娘还魂，那在下就帮道友护法一次吧！韩某也不再向道友提什么其他条件。道友就将那鸣魂珠的蹊跷之处，告诉在下即可。"
         },
         {
-          "coordinate": "ch707",
-          "quote": "路逢旧人 余二盒得绿瓷瓶与紫色丝网紫铖兜古宝；玉简载苍坤上人望月诀等功法。韩立入丰原国，遥见五名结丹修士被一元婴法士围攻，其中胖老者竟是旧识雷万鹤。 围攻中认出旧识雷万鹤"
+          "coordinate": "ch779:p13",
+          "quote": "韩立漂浮在半空一动不动，但早已准备好的另一只手一扬，无数纤细电弧探出，一张金网将冰像网在了其内。韩立脸上阴寒之色一闪，冰像身上金光大起，在阵阵的劈裂声中，黑袍女子身躯就此化为了点点冰光，消失的无影无踪。"
         }
       ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
       "verified": false
     },
     {
-      "id": "an_alias_cand_e0b876939c",
-      "kind": "alias_candidate",
-      "kind_cn": "别名候选",
-      "severity": "info",
-      "confidence": "low",
-      "title": "别名指向另一个实体：俞师弟 的别名「俞姓青年」",
-      "detail": "俞姓青年 同时是实体 e_yu_xiaonian 的正名；当前未被 merge 合并。",
-      "chapter_range": [
-        599,
-        600
-      ],
-      "entities": [
-        "e_yu_shixiong",
-        "e_yu_xiaonian"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch599",
-          "quote": "俞师弟 aliases=俞姓青年"
-        }
-      ],
-      "reader_note": "可能是同名不同人，也可能是漏归并；不要直接当成同一人。",
-      "verified": false
-    },
-    {
-      "id": "an_foreshadow_7c850274a1",
+      "id": "an_foreshadow_c3c51ef31e",
       "kind": "foreshadow_unresolved",
       "kind_cn": "伏笔未回收",
       "severity": "info",
@@ -3810,8 +3672,8 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch600",
-          "quote": "同批入门的络腮胡大汉明面炼气十层，隐修特殊法诀，身上散出隐蔽阴森寒气，来历不明"
+          "coordinate": "ch600:p27",
+          "quote": "这倒不是大汉的衣着相貌有什么特异之处，而对方身上细看之下，竟隐隐散发出一种说不出的阴森寒气。这股寒气隐蔽异常，以韩立如今深不可测的神识不细查看之下，也差点被隐瞒了过去。"
         },
         {
           "coordinate": "ch603",
@@ -3824,68 +3686,34 @@
       "silent_chapters": 197
     },
     {
-      "id": "an_battle_gap_fe3ac5d118",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
+      "id": "an_foreshadow_0424a7ea69",
+      "kind": "foreshadow_unresolved",
+      "kind_cn": "伏笔未回收",
       "severity": "info",
-      "confidence": "high",
-      "title": "第 623 章：韩立 vs 询通，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
+      "confidence": "medium",
+      "title": "杜东明面炼气十层，隐散隐蔽阴森寒气、另修特殊法诀，苗师兄：第 600 章埋下，636 章后未再提",
+      "detail": "沉默 164 章，超过当前阈值 120 章。",
       "chapter_range": [
-        623,
-        623
+        600,
+        636
       ],
       "entities": [
-        "e_hanli",
-        "e_xuntong"
+        "f_du_dong_secret"
       ],
       "evidence": [
         {
-          "coordinate": "ch623",
-          "quote": "询通天阳火脉、持火浪珠，韩立一出手三四十张火弹符破其护罩，裁判救下询通。第二轮韩立以罗烟步绕后，手刀击昏青衫少年，迅捷身法被认出是世俗武技。"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
-      "verified": false,
-      "battle": {
-        "a": "e_hanli",
-        "b": "e_xuntong",
-        "result": "胜",
-        "gap": 2,
-        "ch": 623
-      }
-    },
-    {
-      "id": "an_battle_gap_68543d2d9e",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 627 章：韩立 vs 姚锋，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        627,
-        627
-      ],
-      "entities": [
-        "e_hanli",
-        "e_yaofeng"
-      ],
-      "evidence": [
+          "coordinate": "ch600:p27",
+          "quote": "这倒不是大汉的衣着相貌有什么特异之处，而对方身上细看之下，竟隐隐散发出一种说不出的阴森寒气。这股寒气隐蔽异常，以韩立如今深不可测的神识不细查看之下，也差点被隐瞒了过去。"
+        },
         {
-          "coordinate": "ch627",
-          "quote": "百巧院广场迎接古剑门姜云一行与白璧双剑伉俪，落云宗乘青光雕赶到。比试开赛，韩立首轮对古剑门筑基初期姚锋，五六十枚火弹符过后绕后一脚踩昏对手，大获全胜。"
+          "coordinate": "ch636",
+          "quote": "第 636 章后未再出现；沉默 164 章"
         }
       ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
+      "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
       "verified": false,
-      "battle": {
-        "a": "e_hanli",
-        "b": "e_yaofeng",
-        "result": "胜",
-        "gap": 2,
-        "ch": 627
-      }
+      "importance": 0.6,
+      "silent_chapters": 164
     },
     {
       "id": "an_foreshadow_518fe1bfd3",
@@ -3905,7 +3733,7 @@
       "evidence": [
         {
           "coordinate": "ch636:p28",
-          "quote": "玄天仙藤被醇液浇灌后仍一副枯萎、未能救活，正魔两道觊觎灵眼之物的心思未死"
+          "quote": "但好在天道盟通过正魔内部的卧底知道，那醇液虽然被带回去了，但不知是数量太少，还是根本就是无效，浇灌过后，那玄天仙藤仍是一副枯萎的样子，并没能救活分毫。"
         }
       ],
       "reader_note": "可能是作者有意留白或续作钩子；是否算“坑”由读者判断。",
@@ -3914,51 +3742,19 @@
       "silent_chapters": 164
     },
     {
-      "id": "an_battle_gap_44ecd8900c",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 650 章：韩立 vs 光头大汉，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        650,
-        650
-      ],
-      "entities": [
-        "e_hanli",
-        "e_guangtou_dahan"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch650",
-          "quote": "二凶刚要发难，女童声音道破韩立元婴身份。光头大汉金遁符逃遁被飞剑斩杀，罗兄被绿光小人吞吃精魂。小人修炫光化物诀、靠吞噬生魂精进，硬接神雷无碍，贪窥元婴对峙。"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
-      "verified": false,
-      "battle": {
-        "a": "e_hanli",
-        "b": "e_guangtou_dahan",
-        "result": "胜",
-        "gap": 2,
-        "ch": 650
-      }
-    },
-    {
-      "id": "an_entity_aft_ee2c52a491",
+      "id": "an_entity_aft_cf6e3ffcf4",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "光头大汉：记录最后出场第 650 章，后续仍被点名",
-      "detail": "第 734 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "铁奴：记录最后出场第 650 章，后续仍被点名",
+      "detail": "第 734 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=734（后续仍被点名的最大章）。",
       "chapter_range": [
         650,
         734
       ],
       "entities": [
-        "e_guangtou_dahan"
+        "e_tienu"
       ],
       "evidence": [
         {
@@ -3971,39 +3767,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_battle_gap_481db69a3c",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 653 章：韩立 vs 小三，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        653,
-        653
-      ],
-      "entities": [
-        "e_hanli",
-        "e_xiaosan"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch653",
-          "quote": "阁楼中付天化与小三暗议勾结御灵宗、转结鬼灵宗。韩立现身讨债，一剑洞穿小三结丹初期，收其灵兽袋；银月追出土遁符逃走的付天化，三色噬金虫化虫云分头清剿付家嫡系修士。"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
       "verified": false,
-      "battle": {
-        "a": "e_hanli",
-        "b": "e_xiaosan",
-        "result": "胜",
-        "gap": 2,
-        "ch": 653
-      }
+      "suggested_last_ch": 734
     },
     {
       "id": "an_entity_aft_fb1518a2a4",
@@ -4012,7 +3777,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "付天化：记录最后出场第 654 章，后续仍被点名",
-      "detail": "第 655 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 655 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=655（后续仍被点名的最大章）。",
       "chapter_range": [
         654,
         655
@@ -4031,82 +3796,23 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_entity_aft_809aa3e264",
-      "kind": "entity_after_last",
-      "kind_cn": "档案退场章疑点",
-      "severity": "info",
-      "confidence": "low",
-      "title": "小梅后人：记录最后出场第 657 章，后续仍被点名",
-      "detail": "第 665 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
-      "chapter_range": [
-        657,
-        665
-      ],
-      "entities": [
-        "e_xiaomei_hou"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch657",
-          "quote": "entities.last_ch"
-        },
-        {
-          "coordinate": "ch665",
-          "quote": "闻风而逃 鬼灵门询姓、阙姓、林姓三名碎魂门下修士质问御灵宗是否去过太岳山脉。元婴期冰冷神识从天而降罩住众人，众人吓得分头逃命；韩立风雷翅雷遁追至，锁定遁速最快的林姓妇人。 元婴神识罩住全场"
-        }
-      ],
-      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_battle_gap_7bb08b1cb8",
-      "kind": "battle_gap",
-      "kind_cn": "越级战斗",
-      "severity": "info",
-      "confidence": "high",
-      "title": "第 659 章：韩立 vs 于洪，境界差 +2",
-      "detail": "战斗记录显示境界差 +2；绝对值 ≥2，属于越级战斗候选。",
-      "chapter_range": [
-        659,
-        659
-      ],
-      "entities": [
-        "e_hanli",
-        "e_yuhong"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch659",
-          "quote": "韩立灭杀鬼灵门众人，于洪逃遁被巨剑斩灭；黑衫老者系合欢宗弃徒，曾受董璇儿之命寻过韩立，搜魂后焚尸。碎魂真人感应六师弟身死，命三弟子追查凶手；御灵宗进入越国。"
-        }
-      ],
-      "reader_note": "越级本身是爽点结构，不等于错误；列为疑点是因为缺少前置铺垫时容易崩。",
       "verified": false,
-      "battle": {
-        "a": "e_hanli",
-        "b": "e_yuhong",
-        "result": "胜",
-        "gap": 2,
-        "ch": 659
-      }
+      "suggested_last_ch": 655
     },
     {
-      "id": "an_entity_aft_9121216cd4",
+      "id": "an_entity_aft_40f207113e",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "林姓妇人：记录最后出场第 666 章，后续仍被点名",
-      "detail": "第 679 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "小梅后人：记录最后出场第 666 章，后续仍被点名",
+      "detail": "第 679 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=777（后续仍被点名的最大章）。",
       "chapter_range": [
         666,
         679
       ],
       "entities": [
-        "e_lin_shijie"
+        "e_xiaomei_hou"
       ],
       "evidence": [
         {
@@ -4119,10 +3825,11 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 777
     },
     {
-      "id": "an_relation_r_c57dd05dde",
+      "id": "an_relation_r_d749b0586a",
       "kind": "relation_reversal",
       "kind_cn": "关系反转",
       "severity": "info",
@@ -4130,8 +3837,8 @@
       "title": "关系反转候选：韩立 ↔ 南陇侯 同时有同盟/敌对",
       "detail": "relations 同时记录 alliance 与 conflict；若发生在同一时间段，需检查是否有事件支撑。",
       "chapter_range": [
-        676,
-        686
+        686,
+        694
       ],
       "entities": [
         "e_hanli",
@@ -4140,11 +3847,11 @@
       "evidence": [
         {
           "coordinate": "ch686:p31",
-          "quote": "同盟记录"
+          "quote": "南陇侯作为发起人，已神色一正的站在中间，沉声说道：“几位道友有的分属正道修士，有的来自魔道宗派，还有的是独来独往的散修之士，但有一点所有人都一样的，那就是几位的神识都异常的强大，这也是我会邀请几位道友共聚这里的缘由。"
         },
         {
-          "coordinate": "ch676:p4",
-          "quote": "敌对记录"
+          "coordinate": "ch694:p31",
+          "quote": "老者心中骇然，尚未叫出声来，就听“兹啦”一声，诡异蓝冰从韩立五指所按之处迅速蔓延开来，一呼一吸之间，他大半身体就布满了种怪冰，眼看整个人瞬间就要被冰封其内。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
@@ -4169,18 +3876,76 @@
       "evidence": [
         {
           "coordinate": "ch687:p18",
-          "quote": "同盟记录"
+          "quote": "“而我等这般多元婴修士同行，普通法士哪能挡得住我们。况且，就是真遇到了什么意外，大不了各自分头突围就是了。这点风险若是还不愿冒的话，我那就请不愿去的道友自便了，我二人自会再找他人同去的。”白衫老者也不动神色的补充道。"
         },
         {
           "coordinate": "ch701:p26",
-          "quote": "敌对记录"
+          "quote": "“云兄且慢，我再和……啊，你！”南陇侯眉头一皱，想出言阻止云姓老者有些冒失的举动，毕竟真动起手来，他们并没有多大把握。但没想到的是，老者闻言却猛一回头，一只银轮从口中激射而出，快似闪电的击在了近在咫尺的南陇侯身上。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
       "verified": false
     },
     {
-      "id": "an_relation_r_a0d9c1b5fa",
+      "id": "an_entity_aft_a0cdcdb421",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "燕如嫣：记录最后出场第 700 章，后续仍被点名",
+      "detail": "第 702 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=702（后续仍被点名的最大章）。",
+      "chapter_range": [
+        700,
+        702
+      ],
+      "entities": [
+        "e_yanruyan"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch700",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch702",
+          "quote": "祸水东移 南陇侯以秘术暂压伤势，掷一只玉盒给韩立以分散追兵。王天古派尤道友缠住韩立，王蝉、燕如嫣上前助阵；韩立抛黑峰古宝隔开战团，风雷翅瞬移逼近尤道友。 韩立瞬移逼近尤道友"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 702
+    },
+    {
+      "id": "an_entity_aft_fb2bdecaa5",
+      "kind": "entity_after_last",
+      "kind_cn": "档案退场章疑点",
+      "severity": "info",
+      "confidence": "low",
+      "title": "南宫婉：记录最后出场第 710 章，后续仍被点名",
+      "detail": "第 711 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=785（后续仍被点名的最大章）。",
+      "chapter_range": [
+        710,
+        711
+      ],
+      "entities": [
+        "e_nangongwan"
+      ],
+      "evidence": [
+        {
+          "coordinate": "ch710",
+          "quote": "entities.last_ch"
+        },
+        {
+          "coordinate": "ch711",
+          "quote": "韩立的决心 雷万鹤一行暗议拉拢韩立；韩立定下三策：先见南宫婉问心意，不成则庆典前暗杀魏离辰，再不行当日强带。六派败退北凉国，掩月宗新驻玲珑山，管事袁坤被韩立神识盯上。 决意赴掩月宗抢人"
+        }
+      ],
+      "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
+      "verified": false,
+      "suggested_last_ch": 785
+    },
+    {
+      "id": "an_relation_r_365e98c371",
       "kind": "relation_reversal",
       "kind_cn": "关系反转",
       "severity": "info",
@@ -4197,31 +3962,31 @@
       ],
       "evidence": [
         {
-          "coordinate": "ch728",
-          "quote": "同盟记录"
+          "coordinate": "ch728:p31",
+          "quote": "和韩立同行的同阶修士，一名是正道盟浩然阁的马姓老者，长的清瘦矍铄，一副道骨仙风的好皮囊。另一位则是当日大殿中见过的绿袍鸠面老者，名叫谷双蒲。"
         },
         {
-          "coordinate": "ch737",
-          "quote": "敌对记录"
+          "coordinate": "ch737:p31",
+          "quote": "“果然是首次附灵产生的怪物，虽然灵智不低，但是争斗经验太少了，不足为惧。”韩立盯着冰雕，淡淡的说道。然后他另一只手一抬，一道粗大金弧从手心处喷出，击到了冰雕上，瞬间化为一张纤细金网将冰雕罩在了其中。"
         }
       ],
       "reader_note": "反目/结盟本身是正常剧情；标出来是提醒核对时间顺序。",
       "verified": false
     },
     {
-      "id": "an_entity_aft_05d1c66e3a",
+      "id": "an_entity_aft_8b928cc1a3",
       "kind": "entity_after_last",
       "kind_cn": "档案退场章疑点",
       "severity": "info",
       "confidence": "low",
-      "title": "天哭先生：记录最后出场第 735 章，后续仍被点名",
-      "detail": "第 750 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "title": "王天古：记录最后出场第 735 章，后续仍被点名",
+      "detail": "第 750 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=787（后续仍被点名的最大章）。",
       "chapter_range": [
         735,
         750
       ],
       "entities": [
-        "e_tianku_xiansheng"
+        "e_wangtiangu"
       ],
       "evidence": [
         {
@@ -4234,7 +3999,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 787
     },
     {
       "id": "an_entity_aft_5df450a9f7",
@@ -4243,7 +4009,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "谷双蒲：记录最后出场第 737 章，后续仍被点名",
-      "detail": "第 757 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 757 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=757（后续仍被点名的最大章）。",
       "chapter_range": [
         737,
         757
@@ -4262,31 +4028,8 @@
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
-    },
-    {
-      "id": "an_item_disco_bde11b3f1e",
-      "kind": "item_disconnect",
-      "kind_cn": "器物断线",
-      "severity": "info",
-      "confidence": "low",
-      "title": "器物 无名雷珠 未登记首现章节",
-      "detail": "first_ch=772，但 chapters.new_entities 中没有该器物。",
-      "chapter_range": [
-        772,
-        772
-      ],
-      "entities": [
-        "e_leizhu_2"
-      ],
-      "evidence": [
-        {
-          "coordinate": "ch772",
-          "quote": "韩立新近炼成的雷珠，以与紫罗天火同阶的青色灯焰炼制，练成后从未祭出。一击击穿孔血罗罩；圣禽所化火鸟可吞噬雷珠，反进补自身。"
-        }
-      ],
-      "reader_note": "可能是抽取遗漏，不代表作品矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 757
     },
     {
       "id": "an_entity_aft_bb9bb0f0a4",
@@ -4295,7 +4038,7 @@
       "severity": "info",
       "confidence": "low",
       "title": "阴罗宗宗主：记录最后出场第 783 章，后续仍被点名",
-      "detail": "第 784 章摘要仍出现该角色名/别名；last_ch 可能偏早。",
+      "detail": "第 784 章摘要仍出现该角色名/别名；last_ch 可能偏早。 建议 last_ch=784（后续仍被点名的最大章）。",
       "chapter_range": [
         783,
         784
@@ -4310,11 +4053,12 @@
         },
         {
           "coordinate": "ch784",
-          "quote": "南宫惊变 轮值部署后韩立先回落云宗，却被程长老拦入密室：南宫婉采阴露时遭黑袍男子偷袭，中失传封魂咒，自封冰壁成女童。对方留玉简约韩立带金雷竹法宝赴玄天峰相见；韩立认出是阴 南宫婉中封魂咒被封冰壁"
+          "quote": "南宫惊变 轮值部署后韩立先回落云宗，却被程长老拦入密室：南宫婉采阴露时遭黑袍男子偷袭，中失传封魂咒，自封冰壁成女童。 南宫婉中封魂咒被封冰壁"
         }
       ],
       "reader_note": "这是档案退场章与章节摘要不一致，属于数据疑点，不一定是剧情矛盾。",
-      "verified": false
+      "verified": false,
+      "suggested_last_ch": 784
     }
   ]
 }

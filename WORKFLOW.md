@@ -167,13 +167,13 @@ python -m unittest discover -s tests -q
 
 **踩过的坑**
 
-- 探针得到的实体数、`merge.py` 实跑产物数、reader 视图实体数是三种不同口径，不能互相对账（见失败模式表第 9 条）。
+- 探针得到的实体数、`merge.py` 实跑产物数、截断投影实体数是三种不同口径，不能互相对账（见失败模式表第 9 条）。
 
 ## 阶段 5 · 重跑数据集：merge → 校验 → 地点层级 → 疑点 → 页面
 
 **目的**
 
-用修好的归并逻辑重跑整套批次，依次通过校验、地点体检、疑点生成，再出单文件档案与读者站。
+用修好的归并逻辑重跑整套批次，依次通过校验、地点体检、疑点生成，再出单页地图集。
 
 **命令**（书目录为当前工作目录；`<SKILL_DIR>` 按安装位置替换）
 
@@ -201,19 +201,14 @@ python "<SKILL_DIR>/scripts/anomalies.py" --book "output/<书名>"
 python "<SKILL_DIR>/scripts/build.py" --book "output/<书名>"
 ```
 
-```bash
-python "<SKILL_DIR>/scripts/build_reader.py" --book "output/<书名>" --allow-partial
-```
-
 **验收判据**
 
 - `validate.py` 末行为「结果：通过」（可带警告）；`place_levels.py … check` 退出码 0；`anomalies.json` 生成。
-- `build.py` 输出末尾为「单文件内嵌（数据 + 素材）」；reader 目录产出 `index.html` 与清单。只抽了部分章时 reader `publishable=false` 属预期，不要当成失败。
+- `build.py` 输出末尾为「单文件内嵌（数据 + 素材）」；只抽了部分章时页面会标明覆盖范围，属预期。
 
 **踩过的坑**
 
 - `merge.py` 的 `--genre` / `--platform` / `--status` 在 1.4.0 及以前**不粘住**：第二次重跑省略它们会把 `meta.genre` 重置成「未标注」、platform 置空，且不报错。1.5.0 起改为写进 `meta.json` 后自动复用，重跑不必再带（这条坑正是这次改动的原因）。
-- 部分章节覆盖时，`build_reader.py` 必须显式 `--allow-partial`，否则被 100% 覆盖门禁拒绝。
 - `build.py` 默认 `--delivery single`（数据与素材都内嵌）。用 `--delivery assets` / `link` 出站点形态时，分发要连 `assets/`（和 `data.js`）一起拷。
 
 ## 阶段 6 · 数据侧收尾：补写被分离实体的简介
@@ -306,7 +301,7 @@ python scripts/pack_skill.py --out _pack/novel-atlas.zip
 python "<解压目录>/novel-atlas/scripts/atlas_map.py" --project-root "<解压目录>/novel-atlas" info
 ```
 
-入口脚本逐个 `--help`（merge、lint_batch、validate、build、build_reader、place_levels、mentions、compare、seek、export、project、realms、anomalies、chunk、audit），确认退出码 0、参数齐全。
+入口脚本逐个 `--help`（merge、lint_batch、validate、build、place_levels、mentions、compare、seek、export、project、realms、anomalies、chunk、audit），确认退出码 0、参数齐全。
 4. 端到端构建冒烟：把真实 `data.json` 放进临时书目录，跑 `build.py --book "<临时书目录>"`（默认单文件），再跑 `validate.py --book "<临时书目录>"`。
 5. 用解压包覆盖安装副本（`robocopy /E`），对关键文件（`SKILL.md`、`scripts/na_names.py`、`scripts/na_merge_entities.py`、`references/analyze.md`）逐个比对哈希。
 6. 仓库根再跑全量单测与 `sync_skills.py --check`；删除临时解压目录与打包临时目录。
@@ -357,15 +352,15 @@ git commit -F <消息文件>
 | --- | --- | --- | --- |
 | 1 | `merge.py --book "output/<书名>/data.json"` 报错：`--book 要传书目录，不是文件` | `--book` 要的是书目录，不是 `data.json`；传成文件时脚本直接拒绝并给出父目录 | 传目录：`python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>" --genre ...` |
 | 2 | 1.3.x 上 `build.py` 默认出「素材外链 assets/」版，与文档说的「单文件」不符 | 旧版 `--assets` 默认 `auto`，无 `map_layout` 时走 `link`；1.4.0 起默认 `--delivery single`，单文件才是默认 | 什么都不带即单文件；要外链才显式 `--delivery assets`（或 `link`） |
-| 3 | `build_reader.py --out reader\index.html`：`out.mkdir(parents=True, exist_ok=True)` 抛 `FileExistsError [WinError 183]` | `--out` 接收的是**目录**路径；把它传成已存在的同名文件后，`mkdir` 遇到同名文件即使 `exist_ok=True` 也报错（存在的是文件而非目录） | `--out` 传目录：`--out output/<书名>/reader`；先移走旧目录再重建 |
-| 4 | `build_reader.py` 漏 `--allow-partial`：`发布要求 100% 覆盖：当前 800 / 2443 章；补齐批次后重跑，或加 --allow-partial` 直接退出 | `require_complete=not args.allow_partial`，章节未全覆盖时门禁拒绝发布 | 只抽了部分章时加 `--allow-partial`；全书补齐后去掉该参数重建 |
+| 3 | `build.py --out out\index.html`：`out.mkdir(parents=True, exist_ok=True)` 抛 `FileExistsError [WinError 183]` | `--out` 接收的是**目录**路径；把它传成已存在的同名文件后，`mkdir` 遇到同名文件即使 `exist_ok=True` 也报错（存在的是文件而非目录） | `--out` 传目录：`--out output/<书名>/site`；先移走旧目录再重建 |
+| 4 | `project.py` 漏 `--cutoff`：`the following arguments are required: --cutoff` 直接退出 | `project.py` 的用途就是产出「只看前 N 章」的副本，章号必填 | 补 `--cutoff N`；产物默认写 `<book>/project-N/`，再对该副本跑 `build.py` |
 | 5 | `pack_skill.py --out dist` 生成的是名为 `dist` 的**文件**（zip 内容、无扩展名，文件头 `PK`）；紧接着 `New-Item -ItemType Directory dist` 与之同名冲突 | `--out` 是 zip 文件路径；目录名被当成输出文件名写盘 | 先 `Rename-Item` 把该文件改成带 `.zip` 的名字，再建目录；或 `--out` 直接给带扩展名的路径（如 `_pack/novel-atlas.zip`） |
 | 6 | 用 Edit 改 `references/analyze.md` 后，保存钩子把整篇 Markdown 重排（「·」→「・」、引用块被拆行、`/` 两侧空格变化）；`git diff --numstat` 从预期个位数变成 217 / 95 | 编辑器/保存钩子触发了标点与换行规范化，整文件被改写 | `git checkout -- <文件>` 还原；改用 python 按唯一锚点字符串字节级插入，写回时 `newline="\n"` 保持原行尾；再用 `git diff --numstat` 核对改动只剩新增行 |
 | 7 | 4 个同名拆分 `_2` 实体（李氏 / 刘氏 / 王氏 / 严氏）在批次补丁里找不到对应 id，简介写不进去 | `_2` 后缀是 merge 终局 id 唯一化时才追加的；批次阶段只有主条 id | 不在批次层处理；merge 之后在 `data.json` 上按 `id[:-2]` 从同名主条继承 `desc` / `desc_safe` |
 | 8 | `sync_skills.py` 同步后无法证明副本没漂移 | 同步写入不等于一致性验证；没有 `--check` 结果，副本可能仍有手工改动残留 | 同步后必须再跑 `python scripts/sync_skills.py --check`，退出码 0、报「与源码一致」才算数 |
-| 9 | 三处实体数对不上：脚本直调 `merge_entities` 得一个数、`merge.py` 实跑得一个数、reader 视图又是一个数 | 口径不同：探针只跑实体归并；`merge.py` 全管线还含器物/概念重复清理等步骤；reader 按 cutoff 只保留首现章 ≤ cutoff 的实体，未来首现实体被排除 | 对账前先确认口径：实体归并输出看 `merge_log.summary.output_entities`；落盘数看 `data.json`；读者站数看 reader manifest `counts.entities`，不要把三者当成同一指标 |
+| 9 | 三处实体数对不上：脚本直调 `merge_entities` 得一个数、`merge.py` 实跑得一个数、截断投影又是一个数 | 口径不同：探针只跑实体归并；`merge.py` 全管线还含器物/概念重复清理等步骤；`project.py` 按 cutoff 只保留首现章 ≤ cutoff 的实体，未来首现实体被排除 | 对账前先确认口径：实体归并输出看 `merge_log.summary.output_entities`；落盘数看 `data.json`；投影数看项目副本里的 `_reader` 元信息，不要把三者当成同一指标 |
 | 10 | `place_levels.py --check .` 报错：`the following arguments are required: --book` | 1.4.0 起所有脚本统一用 `--book` 指书目录，位置参数与 `--data` 都已移除；1.5.0 起 `--check` / `--write` / `--apply` 又改成子命令 | `python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" check`；`anomalies.py --book "output/<书名>"` |
-| 11 | `build_reader.py --book ... --dir reader`：`unrecognized arguments: --dir` | 产物目录只有一个开关 `--out`，没有 `--dir` | `--out` 可省略（默认 `<book>/reader`）；要改位置才传 `--out` |
+| 11 | `build.py --book ... --dir site`：`unrecognized arguments: --dir` | 产物目录只有一个开关 `--out`，没有 `--dir` | `--out` 可省略（默认书目录）；要改位置才传 `--out` |
 | 12 | 全量单测首次跑报 vendor / 副本一致性断言失败（源码与副本文件数或内容不一致） | 改了仓库 `scripts/` 源码，分发副本尚未同步 | 先 `python scripts/sync_skills.py` 再跑全量测试；测试通过后补 `--check` 复核 |
 | 13 | 校验输出重定向到 `spec/validate-1.txt` 时报「找不到路径」 | 当前 CWD 在仓库根，`spec/` 目录在书目录下，相对路径解析不到 | 输出文件用书名目录下的完整/相对路径（`output/<书名>/spec/validate-1.txt`），或先 `cd` 进书目录 |
 
@@ -373,9 +368,9 @@ git commit -F <消息文件>
 
 > 以下数字来自《凡人修仙传》前 800 章在 1.3.2 上的一次实跑，仅用于说明各口径长什么样；换书、换批次或换版本后都会变，不能当成验收阈值。
 
-- 实体口径：探针直调 `merge_entities` 847；`merge.py` 落盘 `data.json` 831；reader 视图 829（按 cutoff 排除未来首现实体）。
-- 关系 986；地点 211（reader 可见）；伏笔 393；疑点 257；别名跨实体冲突 20 处。
-- 章节覆盖：800 / 2443；reader `publishable=false`（部分覆盖，`--allow-partial` 产出）。
+- 实体口径：探针直调 `merge_entities` 847；`merge.py` 落盘 `data.json` 831；截断投影 829（按 cutoff 排除未来首现实体）。
+- 关系 986；地点 211（投影可见）；伏笔 393；疑点 257；别名跨实体冲突 20 处。
+- 章节覆盖：800 / 2443（部分覆盖，页面会标明范围）。
 - `validate.py`：通过 · 警告 171（字段 3、跌境 2、剧透 9、长度 157）。
 - 单文件 `index.html`：1.3.x 的外链版 1593.2 KB，显式内联后为单文件；1.4.0 起默认就是单文件。安装包打包产物约 2 MB 量级、文件数 90 余。
 - 数据收尾：19 条实体按原文补写简介并回填批次；4 个 `_2` 实体从同名主条继承简介。
@@ -388,7 +383,7 @@ git commit -F <消息文件>
 - [ ] 代码：`na_names.py` 泛称集合/正则/判定/冲突检测落地；`na_merge_entities.py` 拦截分支、别名桶判别、冲突日志字段落地
 - [ ] 测试：定向用例通过后跑全量 `discover -s tests -q`；既有名用例语义不变；先同步副本再测
 - [ ] 探针：临时脚本内存直调 `merge_entities` 抽查主角别名；确认无独立人物正名残留，可疑项都进冲突清单
-- [ ] 重跑：merge（首次带 genre/platform/status，此后由 meta.json 记住）→ mentions apply → validate → place_levels check → anomalies → build（默认单文件）→ build_reader --allow-partial
+- [ ] 重跑：merge（首次带 genre/platform/status，此后由 meta.json 记住）→ mentions apply → validate → place_levels check → anomalies → build（默认单文件，疑点视图加 `--with-anomalies`）
 - [ ] 收尾：缺简介实体打包上下文 → 子 agent 按原文写 → 回填批次 → 重跑 merge；`_2` 组 merge 后从主条继承
 - [ ] 版本：SKILL.md / plugin.json / marketplace.json 三处版本号 + CHANGELOG（Added/Changed/Docs/Data）+ analyze.md；sync 后 --check 无漂移
 - [ ] 重装：打包到带 `.zip` 路径 → 空目录解压 → atlas_map info + 全部 CLI 逐个 --help 冒烟（数量以 `scripts/` 下入口为准） → 真实数据 e2e → robocopy 覆盖副本 → 哈希逐个核对 → 全量测试 + --check → 清理临时目录

@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
-from novel_atlas.reader.versions import create_snapshot, diff_snapshots  # noqa: E402
+from novel_atlas.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:

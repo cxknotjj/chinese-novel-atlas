@@ -338,8 +338,8 @@ def cmd_levels(args) -> None:
     root = find_project_root(args.project_root)
     data = load_json(data_file(book_of(args.book)))
     sys.path.insert(0, str(root / "scripts"))
-    from novel_atlas.reader.cutoff import filter_data
-    from novel_atlas.reader.map_levels import compute_map_levels
+    from novel_atlas.cutoff import filter_data
+    from novel_atlas.map_levels import compute_map_levels
 
     if args.cutoff:
         data = filter_data(data, args.cutoff)

@@ -36,17 +36,17 @@
 
 ***
 
-## 读者向派生字段（可选）
+## 投影派生字段（可选）
 
-`data.json` 仍是唯一事实源；下面四个字段由读者站构建脚本在生成时注入，
+`data.json` 仍是唯一事实源；下面四个字段由脚本在生成产物时注入，
 **不是作者手写字段，也不进入** **`validate.py`** **的原始数据校验**。
 
 | 字段             | 生成者                                    | 说明                                                                                             |
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `anomalies`    | `na_reader_anomalies.build_anomalies`     | 疑点索引；对象结构见下方「疑点对象」                                                                           |
-| `_anomalyMeta` | `na_reader_publish.annotate`              | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason`                                                   |
-| `_mapLevels`   | `na_reader_map_levels.compute_map_levels` | 地图 M0–M4 分级；按层给 `direction_constraints`                                                        |
-| `_reader`      | `na_reader_cutoff.reader_meta`            | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
+| `anomalies`    | `na_anomaly_rules.build_anomalies`        | 疑点索引；对象结构见下方「疑点对象」                                                                           |
+| `_anomalyMeta` | `anomalies.py` / `build.py --with-anomalies` | 疑点统计、阈值、live 章、规则错误等；短样本另有 `disabled_reason`                                                   |
+| `_mapLevels`   | `na_map_levels.compute_map_levels`        | 地图 M0–M4 分级；按层给 `direction_constraints`                                                        |
+| `_reader`      | `na_cutoff.reader_meta`                   | `cutoff_ch / analyzed_ch / chapter_max / total_chapters / analysis_complete / is_spoiler_safe` |
 
 **按章截断**：`filter_data(data, cutoff, redact_text=True)` 返回 UI 投影，只保留
 `first_ch <= cutoff` 的实体/地点/关系/概念/境界、`truth_ch/reader_known_ch <= cutoff`
@@ -64,9 +64,9 @@
 保证 `parent` 不悬空、路径能落到 L1。
 
 一次性产出独立副本：`python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50`
-（投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate，可选 `--reader`）。
+（投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate）。
 
-这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应按 cutoff 生成静态副本。
+这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应用 `project.py` 生成静态副本。
 
 **疑点对象**（每条必须有 `id`；除 `rule_error` 这类规则自身报错外，至少一条 `evidence`）：
 

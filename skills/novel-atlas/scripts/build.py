@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """build.py — 把 data.json 注入视图模板，产出可双击打开的 index.html。
 
-**产物名固定为 `index.html`**：一本书只有一份单页档案，文件名不再随命令变化
-（以前默认 `atlas.html`，和读者站入口 `reader/index.html` 混着用，同一份数据
-被复制成两个名字，用户分不清哪个才是最新的）。要另存再显式传 `--name`。
+**产物名固定为 `index.html`**：一本书只有一份单页地图集，文件名不再随命令变化
+（以前默认 `atlas.html`，同一份数据被复制成两个名字，用户分不清哪个才是最新的）。
+要另存再显式传 `--name`。
 
 模板源码放在 template/：viewer.html 是页面骨架，viewer.css 负责样式，
 viewer.js 只是很薄的入口；实际交互按职责平铺在 template/*.js，
@@ -175,7 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     ap.add_argument("--with-anomalies", action="store_true",
                     help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据，"
-                         "地图等级也与读者站一致（默认不注入）")
+                         "并计算地图等级（默认不注入）")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
@@ -211,14 +211,14 @@ def main():
                 print(f"  ! [{rule}] {msg}", file=sys.stderr)
             raise SystemExit(f"严格模式：data.json 有 {len(rep.warnings)} 条警告")
 
-    # 可选：把 <book>/anomalies.json 注入为视图数据，让单页与读者站同源；
+    # 可选：把 <book>/anomalies.json 注入为视图数据，让页面与疑点索引同源；
     # 不开则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。
     if args.with_anomalies:
         report = load_json(anomalies_file(book, must=True))
         data["anomalies"] = report.get("anomalies") or []
         data["_anomalyMeta"] = {k: v for k, v in report.items() if k != "anomalies"}
         sys.path.insert(0, str(ROOT / "scripts"))
-        from novel_atlas.reader.map_levels import compute_map_levels
+        from novel_atlas.map_levels import compute_map_levels
         data["_mapLevels"] = compute_map_levels(data)
     tpl_path = Path(args.template)
     if not tpl_path.exists():
@@ -280,7 +280,7 @@ def main():
             stale.unlink()
 
     html = re.sub(r"<title>.*?</title>",
-                  f"<title>{data['meta']['title']} · Novel Atlas</title>",
+                  f"<title>{data['meta']['title']} · 小说设定地图集</title>",
                   html, count=1)
 
     # 占位没被替换干净就直接失败，免得发出去的单文件缺图

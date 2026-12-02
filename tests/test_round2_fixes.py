@@ -20,7 +20,7 @@ import _bootstrap  # noqa: E402,F401
 from validate import Report, validate  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status  # noqa: E402
-from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
+from novel_atlas.anomaly_rules import build_anomalies  # noqa: E402
 from lint_batch import check as lint_check  # noqa: E402
 
 

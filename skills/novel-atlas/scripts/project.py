@@ -2,12 +2,11 @@
 """project.py — 把全书档案投影成「只看前 N 章」的独立数据副本。
 
 官方子集投影入口：filter_data + 祖先闭包 + 文本安全策略 + coverage 重算
-+ 自动 validate，一步到位。产物可以再喂给 build.py / build_reader.py。
++ 自动 validate，一步到位。产物是 `data.json`，可直接喂给 `build.py` 出单页地图集。
 
 用法：
     python scripts/project.py --book output/凡人修仙传 --cutoff 50
     python scripts/project.py --book output/凡人修仙传 --cutoff 200 --text strict
-    python scripts/project.py --book output/凡人修仙传 --cutoff 50 --reader --delivery single
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
-from novel_atlas.reader.cutoff import filter_data  # noqa: E402
+from novel_atlas.cutoff import filter_data  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
 
@@ -29,14 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="按章投影独立数据副本（自动校验）")
     add_book(ap)
     ap.add_argument("--cutoff", type=int, required=True, help="冻结到第 N 章")
-    ap.add_argument("--out", default="", help="输出目录（默认 <book>/reader-<N>）")
+    ap.add_argument("--out", default="", help="输出目录（默认 <book>/project-<N>）")
     ap.add_argument("--name", default="data.json", help="输出文件名（默认 data.json）")
     ap.add_argument("--text", choices=["safe", "strict", "raw"], default="safe",
                     help="safe=优先安全简介并标记老数据；strict=隐藏无安全版的简介；raw=不处理")
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
-    ap.add_argument("--reader", action="store_true", help="顺带生成读者站")
-    ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
-                    help="读者站交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     return ap
 
 
@@ -63,7 +59,7 @@ def main() -> int:
         if not args.skip_validate:
             return 1
 
-    out_dir = Path(args.out) if args.out else book / f"reader-{args.cutoff}"
+    out_dir = Path(args.out) if args.out else book / f"project-{args.cutoff}"
     out_dir.mkdir(parents=True, exist_ok=True)
     dst = out_dir / args.name
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
@@ -73,18 +69,6 @@ def main() -> int:
     print(f"投影  第 {reader.get('cutoff_ch')} / {reader.get('chapter_max')} 章 → {dst}")
     print(f"校验  错误 {len(rep.errors)} · 警告 {len(rep.warnings)}")
     print(f"文本  {args.text}（未标安全的简介由页面提示「简介含全书信息」）")
-
-    if args.reader:
-        from novel_atlas.reader.publish import build_reader
-
-        delivery = args.delivery
-        result = build_reader(projected, str(out_dir), cutoff=args.cutoff,
-                              external=delivery == "link",
-                              require_complete=False,
-                              assets="inline" if delivery == "single" else "link")
-        print(f"读者站 {result['entry']}")
-        if not result["manifest"].get("publishable"):
-            print("提示    cutoff 副本 publishable=false；要发布全书请直接对全书 data.json 跑 build_reader")
     return 0
 
 

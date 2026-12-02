@@ -29,7 +29,7 @@ from novel_atlas import schema as na_schema  # noqa: E402
 
 #: scripts/ 下所有带 argparse 的入口（含两个仓库维护脚本）
 CLI_SCRIPTS = (
-    "anomalies", "atlas_map", "audit", "build", "build_reader", "chunk",
+    "anomalies", "atlas_map", "audit", "build", "chunk",
     "compare", "export", "lint_batch", "map_levels", "mentions", "merge",
     "pack_skill", "place_levels", "project", "realms", "seek", "snapshot",
     "sync_skills", "validate",

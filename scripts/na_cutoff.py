@@ -283,7 +283,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         if last is not None and last > c:
             f["last_mention_ch"] = None
         # 状态按读者进度派生，不能用全书分析时的快照
-        from ..foreshadow_rules import threshold
+        from .foreshadow_rules import threshold
         thr = threshold(c, meta["total_chapters"])
         f["status"] = _foreshadow_status(f, c, thr)
         foreshadows.append(f)
@@ -371,7 +371,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     if "anomalies" in out:
         out["anomalies"] = anomalies
 
-    # 冻结副本的 coverage 就是 cutoff：读者站不应声称自己覆盖了更多章
+    # 冻结副本的 coverage 就是 cutoff：投影后的档案不应声称自己覆盖了更多章
     if isinstance(out.get("meta"), dict):
         source_chapter_max = meta["chapter_max"]
         cov = out["meta"].setdefault("coverage", {})

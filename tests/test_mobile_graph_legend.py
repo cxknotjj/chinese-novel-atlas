@@ -32,7 +32,7 @@ class MobileGraphLegendTest(unittest.TestCase):
                 self.assert_mobile_legend(ROOT / rel, rel)
 
     def test_built_demo_pages(self):
-        for rel in ("demo/index.html", "demo/reader/index.html"):
+        for rel in ("demo/index.html",):
             path = ROOT / rel
             if not path.exists():
                 continue

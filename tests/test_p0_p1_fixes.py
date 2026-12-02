@@ -19,8 +19,8 @@ import _bootstrap  # noqa: E402,F401
 
 from mentions import check_place_first  # noqa: E402
 from chunk import parse_range  # noqa: E402
-from novel_atlas.reader.anomalies import build_anomalies  # noqa: E402
-from novel_atlas.reader.cutoff import filter_data  # noqa: E402
+from novel_atlas.anomaly_rules import build_anomalies  # noqa: E402
+from novel_atlas.cutoff import filter_data  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
 
