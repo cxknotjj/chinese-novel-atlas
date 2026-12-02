@@ -2,6 +2,23 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 1.8.4 — 2026-12-02
+
+**把空间与地图的字段契约从数据契约里拆出来，拆书只读它用得上的部分。**
+
+`schema.md` 一份 57.8 KB，其中 `spatial_relations` / `map_layout` 占 25 KB，而这一节自己标着「可选」；拆书流程整份读进来，多数书用不到的地图字段要花掉约 7.5k tokens。同时 `analyze.md` 的地图段与校验段把 `map_layout` 的 `mode` / `canvas` / `shape` / 坐标规则讲了两遍，和 `schema.md`、`map.md` 三处维护同一件事。
+
+### Changed
+
+- 新增 `references/schema-spatial.md`：承接 `spatial_relations`、`map_layout`、`spatial.json`、validate 地图/空间规则与禁忌；`schema.md` 只留一节指针，章节索引与校验规则同步改指向。
+- `references/analyze.md` 的地图段与校验段改为指向新文件，删掉重复的 `map_layout` 字段规则。
+- `references/map.md`、`SKILL.md` 的入口指针同步；`validate.py` 的 docstring 补上新契约文件。
+- 拆书流程的文档成本从约 30k tokens 降到约 23k：`schema.md` 17.3k → 9.8k，`analyze.md` 7.2k → 6.9k。
+
+### Tests
+
+**210 tests OK（1 skip）**，文档拆分不改脚本行为。
+
 ## 1.8.3 — 2026-12-01
 
 **补上第二轮新用户审查发现的边界：没有境界体系的书执行 `realms check` 不再甩 traceback。**

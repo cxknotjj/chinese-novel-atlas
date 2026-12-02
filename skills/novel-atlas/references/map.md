@@ -104,7 +104,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - 没有数据就不升级：不要为了“看起来高级”硬造 z 轴、时间切片或方向证据。
 - M2 的约束数按根层统计；同一对地点的重复描述去重后计数。
 - 每个层要在选择器里显示 `· M2` 之类等级；全局等级写在页脚/免责条。
-- `time_slices` 字段契约见 `schema.md` 的「time_slices（时态地图）」。
+- `time_slices` 字段契约见 `schema-spatial.md` 的「time_slices（时态地图）」；`map_layout` 其余字段同在该文件。
 - 示意坐标永远不写回 `places`，不显示比例尺/经纬网；罗盘只作装饰，不能解读为真实方位。
 
 ### 3. 摆放景物

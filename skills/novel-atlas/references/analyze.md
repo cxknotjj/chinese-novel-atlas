@@ -152,7 +152,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 **外貌类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」这种「修饰 + 人称」的复合写法不该成为把两个人连起来的边：两个无关角色各自都有「巨汉」作别名时，会在别名层串成一条链被一起合并。这类写法默认视为泛称，不参与别名并簇。
 
-书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
+书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema-spatial.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
 境界体系在这里不需要再处理——第 2 步的 `realms.json` 已经生效。合并输出里会有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去，先看那一步的提示再重跑。
 
@@ -174,16 +174,12 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 
 ### 地图视图（交给 `references/map.md`）
 
-地图渲染单独放在 `references/map.md`。拆书阶段只负责生成合法的 `map_layout`，不要在这里维护视觉参数、素材清单或标签字号。
+地图渲染单独放在 `references/map.md`。拆书阶段只负责生成合法的 `spatial_relations` 与 `map_layout`，不要在这里维护视觉参数、素材清单或标签字号。
 
-- `map_layout.mode` 固定 `schematic`、`canvas` 固定 `[100,100]`、`note` 含“示意/非经纬度”。
-- `regions` 的 `shape` 只用 `land / sea / void`；`nodes[].place`、`regions[].layer`、`routes[].s/t` 必须是已有 `places` id。
 - `spatial_relations` 的方向/距离/包含必须有原文证据，不得编造；没有原文句子就留空。
-- `map_layout` 是示意 2D，不受“无证据不得摆方位”的约束：只要求尊重 `places.parent` 包含关系；原文没写方位时可以随机/自动摆放，但必须避开建筑 stamp、题签和其他节点标签。
-- 随机/自动摆放的坐标仍是叙事示意，不写回 `places`，不当证据展示，也不得声称精确距离、方位或经纬度；“旁边”“不远处”“一天路程”不得折算成里数或像素。
-- 地图的 atlas 配置、清单资产 + 9 类代码/SVG 分工、层筛选、缩放 LOD、构建与浏览器验收，一律读 `references/map.md`。
-
-`map_layout` 的字段规则以 `references/schema.md` 的「地图规则」为准；渲染规则以 `references/web-contract.md` 为准。
+- `map_layout` 的字段规则（`mode` / `canvas` / `regions` / `nodes` / `terrain` / `routes` / `time_slices` / `atlas` / `stamps`）见 `references/schema-spatial.md`。
+- 示意 2D 的坐标可以随机/自动摆放，但只要求尊重 `places.parent` 包含关系；不写回 `places`、不当证据展示、不显示比例尺/经纬度，「旁边」「一天路程」不得折算成里数或像素。
+- 地图的 atlas 配置、清单资产 + 9 类代码/SVG 分工、层筛选、缩放 LOD、构建与浏览器验收，一律读 `references/map.md`；渲染规则以 `references/web-contract.md` 为准。
 
 ### 第 6 步 · 校验
 
@@ -191,11 +187,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 ```
 
-校验失败则报告具体哪条不合法，**不要自行"修一下"**。
-
-空间关系走「空间」规则：`spatial_relations` 两端 id 必须存在且 `s != t`；`kind` / `confidence` 枚举合法；`evidence` 必须是对象，`evidence.ch` 在 1..chapters 内，`evidence.quote` 非空、≤120 字、不含换行；`value` ≤40 字。层内 direction+distance 仅 1–2 条时给 warning，提示证据方位会回退。
-
-`map_layout` 走「地图」规则：`mode` 固定 `schematic`、`canvas` 固定 `[100,100]`；`shape` 枚举 `land` / `sea` / `void`；`layer` / `place` 必须是已有 `places` id，同一 `place` 不重复；坐标 0–100；`note` 含「非经纬度/示意」字样；`terrain` 折点/多边形/岛链坐标合法，`routes[].s` / `t` 存在且 `kind` 在 `portal/travel_path/road/river` 内。规则类别以 `references/schema.md` 的「validate 地图规则」为准。
+校验失败只报告具体哪条不合法，**不要自行"修一下"**。空间关系与地图的校验规则见 `references/schema-spatial.md` 的「validate 空间规则」「validate 地图规则」。
 
 ### 第 7 步 · 构建视图
 

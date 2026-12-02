@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate.py — 按 references/schema.md 的规则校验 data.json。
+"""validate.py — 按 references/schema.md 与 references/schema-spatial.md 的规则校验 data.json。
 
 schema 是契约，这个脚本是契约的执行者。校验不通过时**不要手改数据蒙混过去**，
 先判断是抽取错了还是契约该改。
