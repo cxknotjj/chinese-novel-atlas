@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.0.0
+version: 2.1.0
 display_name: 网文世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -104,8 +104,10 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 #    没命中境界词的书写“未生成”，不必管它，直接往下走
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 
-# 3) 每批写完立刻自检（错误非零退出）
+# 3) 每批写完立刻自检（错误非零退出）；全部批次写完可用 --all 一次复查
+#    证据坐标与 quote 也在这里查，不用等 merge 后的 validate
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-01
+python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
 
 # 4) 合并一次即可 → 提及追踪 → 校验
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点

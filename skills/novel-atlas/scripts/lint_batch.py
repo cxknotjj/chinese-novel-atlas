@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""lint_batch.py — 写完一批立刻校验，不等到 merge 才发现格式/引用错误。
+"""lint_batch.py — 写完一批立刻校验，不等到 merge 才发现格式/引用/证据错误。
 
 用法：
     python scripts/lint_batch.py --book output/某书 --batch batch-08
+    python scripts/lint_batch.py --book output/某书 --all
 
-`--batch` 给批次名（batch-08）或现成路径都行；章节目录与 chunk-meta.json
-由书目录自动找到，不用再一个个传。
+`--batch` 给批次名（batch-08）或现成路径；`--all` 一次查 out/ 下所有批次。
+章节目录与 chunk-meta.json 由书目录自动找到，不用再一个个传。
+证据坐标与 quote 的规则和 validate.py 共用 novel_atlas.evidence。
 
 退出码：0 通过（可带 warning） / 1 有 error。
 """
@@ -21,6 +23,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, batch_file, book_of, chunk_meta, emit_json  # noqa: E402
+from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.evidence import EvidenceChecker  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -124,14 +128,32 @@ def check(batch, meta, chapters_dir):
     for f in batch.get("foreshadows") or []:
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
             err(f"伏笔 {f.get('id')} importance 越界：{f['importance']}")
+
+    # 证据规则与 validate.py 共用一份实现：坐标写法、段落越界、quote 形状/命中，
+    # 写完批次当场发现，不用等 merge 后的 validate。
+    class _LintReport:
+        def err(self, _rule, msg):
+            err(msg)
+
+        def warn(self, _rule, msg):
+            warn(msg)
+
+    chapters_total = meta.get("chapters_found")
+    if not isinstance(chapters_total, int):
+        chapters_total = len(meta.get("chapters") or []) or None
+    EvidenceChecker(_LintReport(), chapters_total=chapters_total,
+                    chapters_dir=chapters_dir).check(batch)
     return errors, warnings
 
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="单批抽取结果校验")
+    ap = argparse.ArgumentParser(description="抽取批次校验（单批或全部批次）")
     add_book(ap)
-    ap.add_argument("--batch", required=True, help="批次名（batch-08）或批次文件路径")
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--batch", help="批次名（batch-08）或批次文件路径")
+    group.add_argument("--all", action="store_true",
+                       help="校验书目录 out/ 下所有 batch-*.json（逐批汇总）")
     add_json(ap)
     return ap
 
@@ -141,16 +163,43 @@ def main():
     args = ap.parse_args()
 
     book = book_of(args.book)
-    path = batch_file(book, args.batch)
-    batch = load_json(path)
     cm = chunk_meta(book)
     meta = load_json(cm) if cm else {}
     chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
+
+    if args.all:
+        pairs = load_batches(book / "out")
+        all_errors, all_warnings, rows = [], [], []
+        for name, batch in pairs:
+            errs, warns = check(batch, meta, chapters_dir)
+            all_errors.extend(f"{name}: {e}" for e in errs)
+            all_warnings.extend(f"{name}: {w}" for w in warns)
+            rows.append({"batch": name, "errors": len(errs), "warnings": len(warns)})
+        code = 1 if all_errors else 0
+
+        if args.json:
+            emit_json("lint_batch", book, code, mode="all", batches=rows,
+                      summary={"batches": len(rows), "errors": len(all_errors),
+                               "warnings": len(all_warnings)},
+                      errors=all_errors, warnings=all_warnings)
+            return code
+
+        for row in rows:
+            print(f"  {row['batch']}: 错误 {row['errors']} · 警告 {row['warnings']}")
+        for msg in all_warnings:
+            print(f"  ! [warning] {msg}")
+        for msg in all_errors:
+            print(f"  ✗ [error] {msg}")
+        print(f"全部批次 {len(rows)}：错误 {len(all_errors)} · 警告 {len(all_warnings)}")
+        return code
+
+    path = batch_file(book, args.batch)
+    batch = load_json(path)
     errors, warnings = check(batch, meta, chapters_dir)
     code = 1 if errors else 0
 
     if args.json:
-        emit_json("lint_batch", book, code, batch=path.name,
+        emit_json("lint_batch", book, code, mode="batch", batch=path.name,
                   summary={"errors": len(errors), "warnings": len(warnings)},
                   errors=list(errors), warnings=list(warnings))
         return code

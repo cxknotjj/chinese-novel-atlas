@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.1.0 — 2026-12-02
+
+**证据校验前移到批次阶段：写完一批就知道坐标和 quote 能不能落到原文，不用等合并后的 validate。**
+
+1.8.5 / 1.9.0 把证据从「有坐标」升级到「坐标 + 原文片段」，但规则只住在 `validate.py`，错误要等全部批次合并后才暴露。这次把规则抽成共享实现，让 `lint_batch.py` 复用，并用实测确认 `validate.py` 的终端与 `--json` 输出逐字不变。
+
+### Changed
+
+- 新增 `novel_atlas.evidence`（`scripts/na_evidence.py`）：`EvidenceChecker` 承载坐标写法、章号范围、段落越界、quote 形状/长度/换行与原文命中校验。`validate.py` 改为调用它，规则名与文案保持原样。
+- `lint_batch.py` 复用同一实现：批次里的关系/伏笔证据有 error 会当场报出，merge 的 lint 门禁自动继承（不改 merge 代码）。
+- `lint_batch.py` 新增 `--all`，一次复查书目录下所有 `batch-*.json`，`--json` 给逐批汇总与全部错误。
+- `SKILL.md` 最短路径与 `references/analyze.md` 第 3 步同步说明。
+
+### Added
+
+- `tests/test_lint_evidence.py`：坏坐标、空 quote、quote 找不到、`--all` 汇总与 JSON 契约。
+- 逐字节对比护栏：改造前后 `validate.py` 的正常输出、错误输出与 `--json` 输出完全一致。
+
 ## 2.0.0 — 2026-12-02
 
 **删除读者站，只保留单页地图集；产品名从「网文世界档案」改为「小说设定地图集」。**
