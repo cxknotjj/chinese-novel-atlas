@@ -111,7 +111,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段统一由 `merge.py` 做正名/别名归并和 id 重映射
-- **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告（1.2.9 的 800 章重跑就这样丢过一次）。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
+- **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
@@ -137,7 +137,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 ```
 
-**一次就够。** `merge.py` 会自己读第 2 步写的 `<book>/realms.json`，把体系注入并把 `power_history` 应用到实体上。（1.8.1 之前要先合并看有哪些境界词、手写 `realms.json`、再重跑一次 merge，那套流程已取消。）
+**一次就够。** `merge.py` 会自己读第 2 步写的 `<book>/realms.json`，把体系注入并把 `power_history` 应用到实体上。
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
 
@@ -157,7 +157,9 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 境界体系在这里不需要再处理——第 2 步的 `realms.json` 已经生效。合并输出里会有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去，先看那一步的提示再重跑。
 
-书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置（1.5.0 起）。要改就在命令行传一次，值会写回 `meta.json`；`data.json.meta` 每次都按「命令行 > `meta.json` > 默认」重算。
+书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置。要改就在命令行传一次，值会写回 `meta.json`；`data.json.meta` 每次都按「命令行 > `meta.json` > 默认」重算。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
+
+`--status` 默认「完结」：连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，页头也会显示「完结」。
 
 ### 第 5 步 · 提及追踪（决定超期判得准不准）
 
@@ -207,7 +209,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据另存 `data.js`）。
-同目录若残留 1.2.x 的 `atlas.html`，构建只提示不删除——确认新版页面没问题后自行删掉即可。
+同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
 ### 第 8 步 · 疑点索引与截断副本

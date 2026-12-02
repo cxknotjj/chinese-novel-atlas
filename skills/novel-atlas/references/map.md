@@ -171,7 +171,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "<书目录>"
 ```
 
-不要再用 `--name atlas.html`：一本书只留一份单页地图集，产物固定叫 `index.html`，不会再出现两个名字的同一份内容。
+一本书只留一份单页地图集，产物固定叫 `index.html`，不要用 `--name` 另起名字，否则同一份内容会有两个入口。
 
 `build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
 
