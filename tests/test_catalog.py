@@ -25,8 +25,8 @@ def make_book(tmp):
     out = root / "out"
     out.mkdir()
     b1 = {
-        "entities": [{"id": "e_han", "name": "韩立", "type": "character",
-                      "aliases": ["韩老魔"], "first_ch": 1}],
+        "entities": [{"id": "e_han", "name": "甲", "type": "character",
+                      "aliases": ["甲老魔"], "first_ch": 1}],
         "relations": [], "chapters": [],
         "foreshadows": [
             {"id": "f_pill", "content": "神秘小瓶尚未解开", "plant_ch": 1},
@@ -34,8 +34,8 @@ def make_book(tmp):
         ],
     }
     b2 = {
-        "entities": [{"id": "e_han2", "name": "韩立", "type": "character",
-                      "aliases": ["韩跑跑"], "first_ch": 1}],
+        "entities": [{"id": "e_han2", "name": "甲", "type": "character",
+                      "aliases": ["甲跑跑"], "first_ch": 1}],
         "relations": [], "chapters": [],
         "foreshadows": [
             {"id": "f_pill", "content": "神秘小瓶尚未解开", "plant_ch": 1,
@@ -52,8 +52,8 @@ class CatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_book(tmp)
             text, counts, _ = catalog.build(root, "batch-03")
-            self.assertIn("e_han｜韩立｜character", text, text)
-            self.assertIn("韩老魔", text)
+            self.assertIn("e_han｜甲｜character", text, text)
+            self.assertIn("甲老魔", text)
             self.assertNotIn("e_han2｜", text, "重复批次里的别名 id 不该进目录")
             self.assertIn("f_other", text)
             self.assertNotIn("f_pill", text, "已回收的伏笔不该列为未回收")
@@ -78,12 +78,12 @@ class CatalogTest(unittest.TestCase):
             doc = json.loads(proc.stdout)
             self.assertEqual(doc["command"], "catalog")
             self.assertEqual(doc["counts"]["entities"], 1)
-            self.assertIn("e_han｜韩立", doc["catalog"])
+            self.assertIn("e_han｜甲", doc["catalog"])
 
             proc = run("--book", str(root), "--out", "catalog.md")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("目录已写入", proc.stdout)
-            self.assertIn("韩立", (root / "catalog.md").read_text(encoding="utf-8"))
+            self.assertIn("甲", (root / "catalog.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

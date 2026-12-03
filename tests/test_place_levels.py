@@ -52,21 +52,21 @@ class DeriveTest(unittest.TestCase):
 
     def test_same_level_nesting_kept(self):
         # 国下挂州：两者都是 L2，靠名称类型判定同级嵌套
-        places = [P("p_a", "天南", level=1, branch="continent"),
-                  P("p_n", "越国", parent="p_a", level=2, branch="continent"),
+        places = [P("p_a", "某洲", level=1, branch="continent"),
+                  P("p_n", "某国", parent="p_a", level=2, branch="continent"),
                   P("p_s", "岚州", parent="p_n")]
         got, _ = place_levels.derive(places[2], self._by_id(places))
         self.assertEqual(got["level"], 2, "州挂在国下应保持 L2，不跨到 L3")
 
     def test_never_jumps_more_than_one(self):
-        places = [P("p_a", "天南", level=1, branch="continent"),
-                  P("p_c", "青牛镇", parent="p_a")]
+        places = [P("p_a", "某洲", level=1, branch="continent"),
+                  P("p_c", "某镇", parent="p_a")]
         got, why = place_levels.derive(places[1], self._by_id(places))
         self.assertEqual(got["level"], 2, "名称像 L3 也不能从 L1 一跳两级")
         self.assertIn("复核", why)
 
     def test_existing_level_not_overwritten(self):
-        places = [P("p_a", "天南", level=1, branch="continent"),
+        places = [P("p_a", "某洲", level=1, branch="continent"),
                   P("p_x", "某地", parent="p_a", level=4)]
         got, why = place_levels.derive(places[1], self._by_id(places))
         self.assertEqual(got["level"], 4)
@@ -92,7 +92,7 @@ class CliTest(unittest.TestCase):
 
     def test_check_passes_when_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p = self._write(tmp, [P("p_a", "天南", level=1, branch="continent")])
+            p = self._write(tmp, [P("p_a", "某洲", level=1, branch="continent")])
             r = self._run("--book", str(Path(p).parent), "check")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("待补 0", r.stdout)

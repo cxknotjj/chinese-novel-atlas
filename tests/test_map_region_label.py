@@ -23,7 +23,7 @@ class MapRegionExpressionContractTest(unittest.TestCase):
     def test_l1_label_is_centered_and_l2_falls_back_to_bottom(self):
         """一级地区名必须落在面的视觉中心，二级才贴底边。
 
-        之前派生出来的 L1（人界 / 天南）没有手写 label_at，回退成底边中点，
+        之前派生出来的 L1（某界 / 某洲）没有手写 label_at，回退成底边中点，
         同一层里乱星海居中、另外两个贴底，看起来就不整齐。
         """
         scene = read_viewer()
@@ -47,7 +47,7 @@ class MapRegionExpressionContractTest(unittest.TestCase):
 
     def test_region_label_uses_exact_place_name(self):
         scene = read_viewer()
-        # 一级地区名取 layer 指向地点的原名，不能派生「越国大陆」或截掉括号
+        # 一级地区名取 layer 指向地点的原名，不能派生「某国大陆」或截掉括号
         self.assertIn("nodesById.get(r.layer)", scene)
         self.assertIn("regionPlace && regionPlace.name", scene)
         self.assertNotIn("replace(/[（(].*$/, '')", scene)

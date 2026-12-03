@@ -114,13 +114,13 @@ def test_chunk_range():
 
 
 def test_place_fingerprint():
-    texts = {1: "青牛镇是故里", 5: "曾一度雄霸镜州数十载"}
+    texts = {1: "某镇是故里", 5: "曾一度雄霸某州数十载"}
     corpus, spans, pos = "", [], 0
     for ch, text in sorted(texts.items()):
         spans.append((ch, pos, pos + len(text)))
         corpus += ("\n" if corpus else "") + text
         pos += len(text) + 1
-    data = {"places": [{"id": "p_jingzhou", "name": "镜州", "first_ch": 660}]}
+    data = {"places": [{"id": "p_jingzhou", "name": "某州", "first_ch": 660}]}
     rows = check_place_first(data, corpus, spans)
     assert len(rows) == 1 and rows[0]["text_first_ch"] == 5, rows
 

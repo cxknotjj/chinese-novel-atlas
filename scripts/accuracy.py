@@ -100,7 +100,7 @@ class Gold:
             # 候选可能照抄原文，所以也进匹配表；不算别名，不进 names 的语义。
             for w in item.get("surface") or []:
                 self.index.setdefault(w, item)
-        # gold 里的关系两端可能写的是别名（如 王绝楚），统一成实体规范名再比，
+        # gold 里的关系两端可能写的是别名，统一成实体规范名再比，
         # 否则候选按规范名归并后就对不上。
         self.relations = [{**r, "s": self.canon(r["s"]), "t": self.canon(r["t"])}
                           for r in doc.get("relations", [])]
@@ -113,8 +113,8 @@ class Gold:
         """把候选实体对到 gold 条目；返回 gold 规范名集合。
 
         只认三种对应：候选名就是 gold 规范名、候选名是 gold 别名、或在候选
-        别名里出现了某个 gold 规范名。**不做别名对别名的匹配**——「二哥」既
-        是韩铸的别名也是黄衫人的别名，互相匹配会把两个人并成一个。
+        别名里出现了某个 gold 规范名。**不做别名对别名的匹配**——同一个称呼既
+        可能是甲的别名也是乙的别名，互相匹配会把两个人并成一个。
         """
         hit = set()
         g = self.index.get(str(name))
@@ -159,7 +159,7 @@ def compare_entities(gold_items, candidates, gold: Gold, limit, errors, kind,
                      concepts=None):
     """实体/地点共用：召回、首现差、命名问题、精确率。
 
-    concepts 只对 items 生效：灵石 / 筑基丹 这类词常被放进 concepts 而不是
+    concepts 只对 items 生效：灵石 / 某丹药 这类词常被放进 concepts 而不是
     entities，严格召回会把它算漏项。这里单独记 `concept_hits`，严格召回不变，
     另给一个「含概念」的召回，避免把分类口径差异说成抽取缺失。
     """

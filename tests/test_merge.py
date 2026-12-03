@@ -18,14 +18,14 @@ class MergeEntitiesTest(unittest.TestCase):
     def test_name_and_alias_cluster_into_one_record(self):
         batches = [
             ("batch-01.json", {"entities": [
-                {"id": "e_han", "name": "韩立", "type": "character", "group": "七玄门",
-                 "aliases": ["韩老魔"], "first_ch": 2, "desc": "少年"},
-                {"id": "e_old", "name": "韩老魔", "type": "character", "group": "七玄门",
-                 "first_ch": 8, "desc": "外人眼中的韩立"},
+                {"id": "e_han", "name": "甲", "type": "character", "group": "某宗",
+                 "aliases": ["甲老魔"], "first_ch": 2, "desc": "少年"},
+                {"id": "e_old", "name": "甲老魔", "type": "character", "group": "某宗",
+                 "first_ch": 8, "desc": "外人眼中的甲"},
             ]}),
             ("batch-02.json", {"entities": [
-                {"id": "e_han2", "name": "韩立", "type": "character", "group": "七玄门",
-                 "aliases": ["韩跑跑"], "first_ch": 1, "desc": "山村少年，后入七玄门"},
+                {"id": "e_han2", "name": "甲", "type": "character", "group": "某宗",
+                 "aliases": ["甲跑跑"], "first_ch": 1, "desc": "山村少年，后入某宗"},
             ]}),
         ]
         ents, id_map, log = merge_entities(batches)
@@ -33,19 +33,19 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(len(ents), 1)
         self.assertEqual(ents[0]["id"], "e_han")
         self.assertEqual(ents[0]["first_ch"], 1)
-        self.assertEqual(ents[0]["desc"], "山村少年，后入七玄门")
-        self.assertIn("韩跑跑", ents[0]["aliases"])
+        self.assertEqual(ents[0]["desc"], "山村少年，后入某宗")
+        self.assertIn("甲跑跑", ents[0]["aliases"])
         self.assertEqual(id_map["e_han2"], "e_han")
         self.assertEqual(id_map["e_old"], "e_han")
         self.assertEqual(log["summary"]["output_entities"], 1)
 
     def test_generic_group_name_is_not_used_as_faction(self):
         ents = [
-            {"id": "e_han", "name": "韩立", "type": "character", "group": "七玄门"},
-            {"id": "e_zhang", "name": "张铁", "type": "character", "group": "韩立"},
+            {"id": "e_han", "name": "甲", "type": "character", "group": "某宗"},
+            {"id": "e_zhang", "name": "乙", "type": "character", "group": "甲"},
         ]
         normalize_groups(ents)
-        self.assertEqual(ents[1]["group"], "七玄门")
+        self.assertEqual(ents[1]["group"], "某宗")
 
 
 class AliasNameConflictTest(unittest.TestCase):
@@ -54,10 +54,10 @@ class AliasNameConflictTest(unittest.TestCase):
     def _batches(self):
         return [
             ("batch-01.json", {"entities": [
-                {"id": "e_han", "name": "韩立", "type": "character",
+                {"id": "e_han", "name": "甲", "type": "character",
                  "aliases": ["杜东"], "first_ch": 1, "desc": "主角"},
                 {"id": "e_dudong", "name": "杜东", "type": "character",
-                 "first_ch": 120, "desc": "黄枫谷同门"},
+                 "first_ch": 120, "desc": "某谷同门"},
             ]}),
         ]
 
@@ -96,11 +96,11 @@ class ForeshadowTest(unittest.TestCase):
     def test_near_identical_content_merges_even_with_different_thread(self):
         batches = [
             ("batch-01.json", {"foreshadows": [
-                {"id": "f_a", "content": "韩立身上的神秘小瓶尚未解开", "thread": "小瓶", "plant_ch": 2},
-                {"id": "f_b", "content": "韩立身上的神秘小瓶尚未解开", "thread": "身世", "plant_ch": 2},
+                {"id": "f_a", "content": "甲身上的神秘小瓶尚未解开", "thread": "小瓶", "plant_ch": 2},
+                {"id": "f_b", "content": "甲身上的神秘小瓶尚未解开", "thread": "身世", "plant_ch": 2},
             ]}),
             ("batch-02.json", {"foreshadows": [
-                {"id": "f_c", "content": "韩立身上的神秘小瓶尚未解开", "thread": "小瓶", "plant_ch": 3},
+                {"id": "f_c", "content": "甲身上的神秘小瓶尚未解开", "thread": "小瓶", "plant_ch": 3},
             ]}),
         ]
         out = merge_foreshadows(batches)
@@ -139,19 +139,19 @@ class PlacesTest(unittest.TestCase):
         out = merge_places(
             batches,
             taken_ids={"e_huang"},
-            entity_names={"e_huang": "黄枫谷"},
+            entity_names={"e_huang": "某谷"},
         )
         by_name = {p["name"]: p for p in out}
         self.assertEqual(by_name["山谷"]["parent"], "p_cave")
         self.assertIsNone(by_name["宗门"]["parent"])
-        self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "黄枫谷")
+        self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "某谷")
 
 
 class ChaptersTest(unittest.TestCase):
     def test_title_comes_from_chunk_meta_not_model(self):
         """标题是原文事实：模型转写改了字，也要以 chunk-meta 为准。
 
-        实测《凡人修仙传》前 200 章有 9 章被模型改写（第 91 章原文「抢宝」
+        实测《某书》前 200 章有 9 章被模型改写（第 91 章原文「抢宝」
         被写成「剑芒对飞剑」）。chunk-meta 是逐字从源文件切出来的，唯一可信。
         """
         batches = [("batch-01.json", {"chapters": [

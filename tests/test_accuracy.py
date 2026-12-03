@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 
 PARAS = [
-    "韩立蹲在山边小村的土坡上，手里攥着那只绿色小瓶。",
-    "二哥韩铸从屋里出来，喊他回去吃饭。",
-    "远处七玄门的山门在雾里若隐若现。",
+    "甲蹲在山边小村的土坡上，手里攥着那只绿色小瓶。",
+    "二哥乙从屋里出来，喊他回去吃饭。",
+    "远处某宗的山门在雾里若隐若现。",
 ]
 
 
@@ -39,12 +39,12 @@ def make_book(tmp: Path) -> Path:
             {"ch": 2, "title": "改写过的标题", "summary": "少年"},
         ],
         "entities": [
-            {"id": "e_hanli", "name": "韩立", "type": "character", "first_ch": 1},
-            {"id": "e_hanzhu", "name": "韩铸", "type": "character",
+            {"id": "e_hanli", "name": "甲", "type": "character", "first_ch": 1},
+            {"id": "e_hanzhu", "name": "乙", "type": "character",
              "aliases": ["二哥"], "first_ch": 1},
             {"id": "e_zhangsan", "name": "张三", "type": "character", "first_ch": 2},
         ],
-        "places": [{"id": "p_qixuan", "name": "七玄门", "first_ch": 1}],
+        "places": [{"id": "p_qixuan", "name": "某宗", "first_ch": 1}],
         "relations": [
             {"s": "e_hanli", "t": "e_hanzhu", "type": "kinship", "first_ch": 1,
              "evidence": [{"coordinate": "ch1:p1", "quote": PARAS[0]}]},
@@ -54,7 +54,7 @@ def make_book(tmp: Path) -> Path:
              "evidence": ["ch1:p3"]},          # 只有坐标，没有引文
         ],
         "foreshadows": [
-            {"id": "f_ping", "content": "韩立捡到绿色小瓶", "plant_ch": 1,
+            {"id": "f_ping", "content": "甲捡到绿色小瓶", "plant_ch": 1,
              "payoff_ch": 2, "keywords": ["小瓶"],
              "plant_evidence": {"coordinate": "ch1:p1", "quote": PARAS[0]}},
         ],
@@ -69,13 +69,13 @@ def make_book(tmp: Path) -> Path:
                      {"ch": 2, "title": "少年心事"},
                      {"ch": 3, "title": "回家"}],
         "entities": [
-            {"name": "韩立", "aliases": ["二愣子"], "first_ch": 1},
-            {"name": "韩铸", "aliases": ["二哥"], "first_ch": 1},
+            {"name": "甲", "aliases": ["二愣子"], "first_ch": 1},
+            {"name": "乙", "aliases": ["二哥"], "first_ch": 1},
         ],
-        "places": [{"name": "七玄门", "first_ch": 1}],
+        "places": [{"name": "某宗", "first_ch": 1}],
         "relations": [
-            {"s": "韩立", "t": "韩铸", "type": "kinship", "first_ch": 1},
-            {"s": "韩立", "t": "墨大夫", "type": "mentorship", "first_ch": 2},
+            {"s": "甲", "t": "乙", "type": "kinship", "first_ch": 1},
+            {"s": "甲", "t": "丙", "type": "mentorship", "first_ch": 2},
         ],
         "foreshadows": [{"id": "g_f1", "plant_ch": 1, "payoff_ch": 2,
                          "content": "绿色小瓶", "keys": ["小瓶"]}],
@@ -122,7 +122,7 @@ class Accuracy(unittest.TestCase):
             self.assertEqual((ev["valid"], ev["invalid"], ev["no_quote"]), (2, 1, 1))
             self.assertAlmostEqual(ev["rate"], 200 / 3, places=4)
 
-            # 关系：gold 2 条，只命中 1 条；墨大夫那个端点候选里不存在
+            # 关系：gold 2 条，只命中 1 条；丙那个端点候选里不存在
             rel = doc["relations"]
             self.assertEqual(rel["hits"], 1)
             self.assertEqual(len(rel["misses"]), 1)
@@ -186,16 +186,16 @@ class Accuracy(unittest.TestCase):
             book, gold = make_book(Path(tmp))
             gd = json.loads(gold.read_text(encoding="utf-8"))
             gd["places"] = [
-                {"name": "七玄门", "first_ch": 1, "level": 3,
-                 "branch": "continent", "parent": "镜州"},
+                {"name": "某宗", "first_ch": 1, "level": 3,
+                 "branch": "continent", "parent": "某州"},
                 {"name": "无名谷", "first_ch": 1, "level": "undetermined",
                  "branch": "undetermined", "level_note": "无线索"},
             ]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
             dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
             dd["places"] = [
-                {"id": "p_jingzhou", "name": "镜州", "first_ch": 1},
-                {"id": "p_qixuan", "name": "七玄门", "first_ch": 1, "level": 3,
+                {"id": "p_jingzhou", "name": "某州", "first_ch": 1},
+                {"id": "p_qixuan", "name": "某宗", "first_ch": 1, "level": 3,
                  "branch": "continent", "parent": "p_jingzhou"},
                 {"id": "p_wu", "name": "无名谷", "first_ch": 1, "level": 2,
                  "branch": "continent"},
@@ -227,12 +227,12 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(ph2["parent"]["ok"], 0)
             self.assertEqual(ph2["all_ok"], 0)
 
-            # 父级的规范名不同（黄枫谷 / 黄枫谷山门）不该算推断错；
+            # 父级的规范名不同（某谷 / 某谷山门）不该算推断错；
             # gold 声明别名后要能匹配上。
-            gd["places"][0]["parent_aliases"] = ["镜州城"]
+            gd["places"][0]["parent_aliases"] = ["某州城"]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
             dd["places"][1]["parent"] = "p_jingzhou"
-            dd["places"][0]["name"] = "镜州城"
+            dd["places"][0]["name"] = "某州城"
             (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
                                             encoding="utf-8")
             ph3 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]

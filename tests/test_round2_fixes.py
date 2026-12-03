@@ -28,7 +28,7 @@ def test_alias_alias_and_names_in_aliases():
     batches = [("b1", {"entities": [
         {"id": "e_lv", "name": "绿袍神秘人", "type": "character", "group": "正派",
          "aliases": ["神秘人"], "first_ch": 8, "desc": "较短"},
-        {"id": "e_tie", "name": "铁奴", "type": "character", "group": "正派",
+        {"id": "e_tie", "name": "某仆", "type": "character", "group": "正派",
          "aliases": ["神秘人"], "first_ch": 5, "desc": "更详细的描述"},
     ], "relations": [], "chapters": []})]
     ents, id_map, log = merge_entities(batches)

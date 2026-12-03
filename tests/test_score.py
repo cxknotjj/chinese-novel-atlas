@@ -25,11 +25,11 @@ class ScoreRecordTest(unittest.TestCase):
         self.book = self.dir / "书"
         (self.book / "chapters").mkdir(parents=True)
         (self.book / "chapters" / "ch-0001.txt").write_text(
-            "韩立走出神手谷。\n", encoding="utf-8")
+            "甲走出某谷。\n", encoding="utf-8")
         gold = {
             "schema": "atlas-gold/1", "book": "测试书", "range": [1, 1],
             "chapters": [{"ch": 1, "title": "山边小村"}],
-            "entities": [{"name": "韩立", "type": "character", "first_ch": 1}],
+            "entities": [{"name": "甲", "type": "character", "first_ch": 1}],
             "places": [], "relations": [], "foreshadows": [], "realms": [],
         }
         self.gold = self.dir / "gold.json"
@@ -37,7 +37,7 @@ class ScoreRecordTest(unittest.TestCase):
         data = {
             "meta": {"title": "测试书"},
             "chapters": [{"ch": 1, "title": "山边小村"}],
-            "entities": [{"id": "e_1", "name": "韩立", "type": "character", "first_ch": 1}],
+            "entities": [{"id": "e_1", "name": "甲", "type": "character", "first_ch": 1}],
             "places": [], "relations": [], "foreshadows": [], "realms": [],
         }
         (self.book / "data.json").write_text(

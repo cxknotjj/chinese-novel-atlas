@@ -58,12 +58,12 @@ def base_data():
              "known_by": [{"entity": "e1", "ch": 8}], "reader_known_ch": 10},
         ],
         "places": [
-            {"id": "p1", "name": "越国", "first_ch": 1},
+            {"id": "p1", "name": "某国", "first_ch": 1},
             {"id": "p2", "name": "乱星海", "first_ch": 12},
         ],
         "spatial_relations": [
             {"id": "s1", "s": "p1", "t": "p2", "kind": "direction",
-             "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "越国在北"}},
+             "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "某国在北"}},
             {"id": "s2", "s": "p2", "t": "p1", "kind": "direction",
              "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "乱星海在北"}},
             {"id": "s3", "s": "p1", "t": "p2", "kind": "distance",
@@ -107,7 +107,7 @@ class CutoffTest(unittest.TestCase):
         """L1 分支容器没有首现章，截断时也必须保留，否则子树会掉回旧根。"""
         data = base_data()
         data["places"].append({
-            "id": "p0", "name": "天南", "level": 1, "branch": "continent",
+            "id": "p0", "name": "某洲", "level": 1, "branch": "continent",
             "virtual": True, "first_ch": 0,
         })
         data["places"][0]["parent"] = "p0"

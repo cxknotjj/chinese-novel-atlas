@@ -33,7 +33,7 @@ def make_book(tmp: Path, chapters: int = 2) -> Path:
     (book / "chapters").mkdir(parents=True)
     for i in range(1, chapters + 1):
         (book / "chapters" / f"ch-{i:04d}.txt").write_text(
-            "韩立站在山边小村口，望着远处的七玄门。\n" * 20, encoding="utf-8")
+            "甲站在山边小村口，望着远处的某宗。\n" * 20, encoding="utf-8")
     data = {
         "meta": {"schema_version": "2.0", "title": "测试书", "author": "某人",
                  "genre": "仙侠", "chars": 1000,
