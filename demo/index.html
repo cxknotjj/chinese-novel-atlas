@@ -6732,32 +6732,14 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const sb = n._stampBox;
       const bottom = sb ? sb.y + sb.h : s.y + size / 2;
       const top = sb ? sb.y : s.y - size / 2;
-      const boxL = sb ? sb.x : s.x - size / 2;
-      const boxR = sb ? sb.x + sb.w : s.x + size / 2;
       const cx = sb ? sb.x + sb.w / 2 : s.x;
-      const cy = sb ? sb.y + sb.h / 2 : s.y;
       const hh = font * 1.35, tw2 = tw + 10;
-      // 只允许贴着建筑的四个位置：名字宁可藏起来，也不要飘到别的地物上
+      // 地名统一水平居中在地点/建筑中线上，只保留「下方 → 上方」两个候选；
+      // 两个位置都被别的文字占住时宁可隐藏，也不向左右偏移压到别的标签。
       const spots = [
         { x: cx, y: bottom - 1 + font * 0.55, anchorY: bottom, up: false, seq: 0 },
-        { x: cx, y: top - font * 0.4, anchorY: top, up: true, seq: 1 },
-        { x: boxR + 3 + tw2 / 2, y: cy + font * 0.15, anchorX: boxR, seq: 2 },
-        { x: boxL - 3 - tw2 / 2, y: cy + font * 0.15, anchorX: boxL, seq: 3 }
+        { x: cx, y: top - font * 0.4, anchorY: top, up: true, seq: 1 }
       ];
-      // L4 嵌在父级建筑里时，名字和父级排同一条底线：父名居中，子名靠父级右端
-      if (lvl >= 4) {
-        const anchorNode = atlas2dAncestorChain(n.id).slice(1)
-          .map(p => nodesById.get(p.id))
-          .find(a => a && a._stampBox && placeLevel(a.ref) < 4);
-        if (anchorNode) {
-          const pb = anchorNode._stampBox;
-          spots.unshift({
-            x: pb.x + pb.w + 8 + tw2 / 2,
-            y: pb.y + pb.h + font * 0.55,
-            anchorX: pb.x + pb.w, up: false, seq: -1
-          });
-        }
-      }
       spots.forEach(sp => {
         if (sp.y - hh / 2 < framePad + 2 || sp.y + hh / 2 > rect.height - framePad - 2) return;
         if (sp.x - tw2 / 2 < framePad + 2 || sp.x + tw2 / 2 > rect.width - framePad - 2) return;
@@ -6782,7 +6764,23 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       return { id: n.id, box: { x: s.x - size / 2 - 2, y: s.y - size / 2 - 2, w: size + 4, h: size + 4 } };
     });
-    const obstacles = reserved.concat(stampBoxes.map(sb => ({ id: sb.id || null, box: sb.box })));
+    // 势力名是直接画在地图上的，不参与候选排序；把它的文字框并进障碍，
+    // 让地点/区域标签避开它，避免两类文字互相压住。
+    const politicalBoxes = (mapModel.political || []).filter(t => t.label_at && t.name).map(t => {
+      const p = atlasWorldScreen(t.label_at);
+      const fs = Math.max(11, Math.min(14, rect.width / 90));
+      ctx.save();
+      ctx.font = `600 ${fs}px "Songti SC","SimSun",serif`;
+      const tw = ctx.measureText(t.name).width;
+      ctx.restore();
+      return { id: 'political_' + t.id, box: {
+        x: p.x - tw / 2 - 4, y: p.y - fs * 0.82, w: tw + 8, h: fs * 1.64
+      } };
+    });
+    const obstacles = reserved.concat(
+      stampBoxes.map(sb => ({ id: sb.id || null, box: sb.box })),
+      politicalBoxes
+    );
     const boxHit = (a, b) => !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
 
     candidates.sort((a, b) => a.priority - b.priority || (a.seq || 0) - (b.seq || 0) || (a.y - b.y));
