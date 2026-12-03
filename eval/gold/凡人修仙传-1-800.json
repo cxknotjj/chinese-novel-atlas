@@ -6261,6 +6261,166 @@
       "first_ch": 798,
       "required": true,
       "note": "千竹教创教始祖、大衍诀创立者，元婴后期大修士，以自创寄神术附身傀儡存活万余年，被困极西之地密室后被韩立带走"
+    },
+    {
+      "name": "李化元",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 212,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "程长老",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 673,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "黑煞教",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 302,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "董璇儿",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 659,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "血玉蜘蛛",
+      "type": "creature",
+      "aliases": [],
+      "first_ch": 345,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "黑袍青年",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 787,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "聂盈",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 708,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "慕容兄弟",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 157,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "宋蒙",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 238,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "田不缺",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 262,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "铭儿",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 290,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "萧翠儿",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 345,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "李破云",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 310,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "妙鹤真人",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 525,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "碎魂真人",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 658,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "李氏",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 70,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "穹前辈",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 176,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "燕雨",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 247,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "燕如嫣",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 257,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
+    },
+    {
+      "name": "御灵宗",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 265,
+      "required": true,
+      "note": "关系端点补录（原文首现章扫描）"
     }
   ],
   "places": [
