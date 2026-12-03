@@ -93,6 +93,11 @@ def main(argv=None) -> int:
         for it in items:
             name = it["name"]
             first = it.get("first_ch")
+            # 描述性命名的条目（原文只有「某掌门」「内殿」这类泛称、且同名可能
+            # 指别人）没法按字符串找首现。标了 name_source=descriptive 就跳过
+            # 首现/缺失检查，由 first_ch_note 说明依据，不制造假错误。
+            if it.get("name_source") == "descriptive":
+                continue
             # surface 是「正名不字面出现」时的原文写法（如「陈氏家族的大公子」），
             # 只用于核验，不参与别名词表，避免把描述性称呼当别名。
             surface = it.get("surface") or []
