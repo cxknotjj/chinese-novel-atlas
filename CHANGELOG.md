@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.5.3 — 2026-12-03
+
+**gold set 补上地点层级与境界分层：把「agent 能不能推断出来」纳入评分。**
+
+此前 gold 只标地点的名字/首现、境界的名字/order，导致最容易出错的跨章推断完全没被评到。按「推断结果也要有金标准」补上；境界名单按用户选定的**总述点名即收**。
+
+### Added / Changed
+
+- `eval/gold/凡人修仙传-1-200.json`：28 个地点补 `level` / `branch` / `parent`，其中 12 条有原文同章线索并复核（`level_status=verified`），16 条只有结构推导的标 `provisional` **不参与评分**——从候选抄一遍再拿它打分，100% 是假的。境界从 4 条扩到 9 条（第 127 章总述：下境界五层 + 中境界三层 + 渡劫），补 `stages` 与 `stages_evidence`；前 200 章没有分层写法的标 `stages_undetermined`，不推断上限。
+- `scripts/accuracy.py` 新增 `place_hierarchy`：level / branch / parent 三项命中率与三项全对率，候选 `parent` 按 id 还原成名字再比；gold 标不可判定但候选硬填的记**臆造**，provisional 不进分母。`realms.stages` 新增全对 / 部分命中 / 臆造。终端与 `--json` 都输出。
+- `tests/test_accuracy.py` 增加 2 例：地点层级匹配与臆造、provisional 不评分；境界名单与 stages。
+- `eval/gold/README.md` 更新字段、口径、已知边界与新基线。
+
+### 新基线（`data.json --limit 200`）
+
+地点层级 12/12（待复核 16）；境界召回 **4/9 (44.4%)**——候选只收了 4 境，而总述点名 9 境；分层全对 1/3、臆造 1。其余指标不变：标题 100%、实体召回 96.0%、地点召回 100%、关系 61.4%、伏笔 70.6%、证据 100%。
+
+skill 包运行时内容未变，版本同步只为发布记录一致。
+
 ## 2.5.2 — 2026-12-02
 
 **流程说明只留一份；`SKILL.md` 只留命令骨架。**

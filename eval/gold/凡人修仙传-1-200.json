@@ -14,7 +14,10 @@
   "first_ch = 名字或别名在正文中首次出现的章；物体先于命名出场的个例在 note 说明",
   "relations 只收两人/两组织之间的稳定关系，不含一次性冲突场面",
   "foreshadows 只收有明确埋设章、后文有呼应或悬置的线索",
-  "candidate_errors 是人工核对候选产出后标注的错误，用于估算精确率"
+  "candidate_errors 是人工核对候选产出后标注的错误，用于估算精确率",
+  "境界面板按第127章体系总述「点名即收」：下境界五层 + 中境界三层 + 渡劫，共九境，不管有没有角色实际处于该境界",
+  "境界 stages 只收前200章有原文写法的层名；没有写法的标 stages_undetermined 并写明原因，不推断上限或补齐初中后",
+  "地点层级按 place-taxonomy.md 标 level / branch / parent；有同章包含线索的写 level_evidence，只有结构推导的写 level_basis=structure 并说明"
  ],
  "chapters": [
   {
@@ -826,29 +829,181 @@
    ],
    "order": 1,
    "first_ch": 127,
-   "note": "第127章明写「炼气、筑基、结丹、元婴、化神」；第16章「练气打坐」是动词，不是境界名",
-   "first_ch_note": "第16章「练气打坐」是动词用法，不是境界名；境界名首见第127章"
+   "first_ch_note": "第16章「练气打坐」是动词用法，境界名首见第127章总述；第7章长春功第一层属功法层数",
+   "note": "下境界第一层，长春功层数即修为层次",
+   "stages": [
+    "一层",
+    "二层",
+    "三层",
+    "四层",
+    "五层",
+    "六层",
+    "七层",
+    "八层",
+    "九层",
+    "十层",
+    "十一层",
+    "十二层",
+    "十三层"
+   ],
+   "stages_evidence": [
+    {
+     "ch": 7,
+     "quote": "这套不知道名字的口诀分为数层，韩立两人只得到了第一层的修炼法诀"
+    },
+    {
+     "ch": 9,
+     "quote": "共分为九层，前三层很好练……到第四层开始，就突然变得艰难起来"
+    },
+    {
+     "ch": 147,
+     "quote": "看来自己这个炼气期九层的修仙者，根本没放进对方眼里"
+    },
+    {
+     "ch": 187,
+     "quote": "看其功法竟已是十三层的顶峰，让韩立的心越发沉重"
+    }
+   ],
+   "stages_note": "第7/9/187章写的是长春功（基础功法）层数，第147章直接写「炼气期九层」；按产物 mapping 长春功第N层=练气N层",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
   },
   {
    "name": "筑基",
    "aliases": [],
    "order": 2,
    "first_ch": 58,
-   "note": "炼气之后的第二境，需筑基丹辅助突破"
+   "note": "下境界第二层，服筑基丹后可踏入",
+   "stages": [
+    "中期",
+    "后期"
+   ],
+   "stages_evidence": [
+    {
+     "ch": 144,
+     "quote": "其人是筑基期后期的修为，并且生性沉稳"
+    },
+    {
+     "ch": 176,
+     "quote": "想必一定会从筑基中期一跃至后期"
+    }
+   ],
+   "stages_note": "「初期」在前200章没有独立写法，不推断",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
   },
   {
    "name": "结丹",
-   "aliases": [],
+   "aliases": [
+    "金丹"
+   ],
    "order": 3,
    "first_ch": 127,
-   "note": "筑基之后的第三境，凝结金丹"
+   "note": "下境界第三层，亦称金丹",
+   "stages": [
+    "初期"
+   ],
+   "stages_evidence": [
+    {
+     "ch": 176,
+     "quote": "相当于我们修士的结丹初期，绝对值这个价钱"
+    }
+   ],
+   "stages_note": "中期/后期在前200章未出现，不推断",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
   },
   {
    "name": "元婴",
    "aliases": [],
    "order": 4,
    "first_ch": 127,
-   "note": "结丹之后的第四境，元婴可离体"
+   "note": "下境界第四层，元婴可离体",
+   "stages": [],
+   "stages_undetermined": "前200章只有境界名，未出现初/中/后或层数写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
+  },
+  {
+   "name": "化神",
+   "aliases": [],
+   "order": 5,
+   "first_ch": 127,
+   "note": "下境界顶层；越国无人炼至",
+   "stages": [
+    "大圆满"
+   ],
+   "stages_evidence": [
+    {
+     "ch": 127,
+     "quote": "若是真的炼到了化神期，并把此境界炼得大圆满"
+    }
+   ],
+   "stages_note": "仅「大圆满」有原文写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
+  },
+  {
+   "name": "炼虚",
+   "aliases": [],
+   "order": 6,
+   "first_ch": 127,
+   "note": "中境界第一层，第127章总述点名",
+   "stages": [],
+   "stages_undetermined": "总述只点名境界，前200章无分层写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
+  },
+  {
+   "name": "合体",
+   "aliases": [],
+   "order": 7,
+   "first_ch": 127,
+   "note": "中境界第二层，第127章总述点名",
+   "stages": [],
+   "stages_undetermined": "总述只点名境界，前200章无分层写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
+  },
+  {
+   "name": "大乘",
+   "aliases": [],
+   "order": 8,
+   "first_ch": 127,
+   "note": "中境界第三层，第127章总述点名",
+   "stages": [],
+   "stages_undetermined": "总述只点名境界，前200章无分层写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
+  },
+  {
+   "name": "渡劫",
+   "aliases": [],
+   "order": 9,
+   "first_ch": 127,
+   "note": "上境界唯一关口，过后可飞升仙界",
+   "stages": [],
+   "stages_undetermined": "总述只点名关口，前200章无分层写法",
+   "roster_evidence": {
+    "ch": 127,
+    "quote": "下境界包括了炼气、筑基、结丹、元婴、化神等五层，中境界有炼虚、合体、大乘三层，到了上境界其实只剩下渡劫这一层关口了"
+   }
   }
  ],
  "entities": [
@@ -2045,140 +2200,304 @@
    "aliases": [],
    "first_ch": 2,
    "required": true,
-   "note": "韩立家乡的市镇，七玄门山门之外"
+   "note": "韩立家乡的市镇，七玄门山门之外",
+   "level": 3,
+   "branch": "continent",
+   "parent": "镜州",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "彩霞山",
    "aliases": [],
    "first_ch": 2,
    "required": true,
-   "note": "七玄门所在的山"
+   "note": "七玄门所在的山",
+   "level": 3,
+   "branch": "continent",
+   "parent": "镜州",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 2,
+    "quote": "“七玄门”又叫“七绝门”，由二百年前赫赫有名的“七绝上人”所创立，曾一度雄霸镜州数十载，甚至还渗透过与镜州相近的数州，在整个越国也声名赫赫过。但自从“七绝上人”病故后，“七玄门”势"
+   },
+   "level_status": "provisional",
+   "level_note": "层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分"
   },
   {
    "name": "神手谷",
    "aliases": [],
    "first_ch": 5,
    "required": true,
-   "note": "墨大夫在七玄门的居处"
+   "note": "墨大夫在七玄门的居处",
+   "level": 4,
+   "branch": "continent",
+   "parent": "彩霞山",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 15,
+    "quote": "在谷内修炼了几天，也不见有什么效果，并且韩立也是少年脾性，就走出神手谷，在彩霞山内闲逛起来。走在这些既熟悉又有几分陌生的山路上，韩立的心里有一点点感慨。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "炼骨崖",
    "aliases": [],
    "first_ch": 4,
    "required": true,
-   "note": "七玄门入门考核的终点"
+   "note": "七玄门入门考核的终点",
+   "level": 4,
+   "branch": "continent",
+   "parent": "彩霞山",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "赤水峰",
    "aliases": [],
    "first_ch": 9,
    "required": true,
-   "note": "七玄门附近的山峰，张铁在瀑布下练功"
+   "note": "七玄门附近的山峰，张铁在瀑布下练功",
+   "level": 3,
+   "branch": "continent",
+   "parent": "彩霞山",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "落日峰",
    "aliases": [],
    "first_ch": 3,
    "required": true,
-   "note": "七玄门主峰，与野狼帮血斗之地"
+   "note": "七玄门主峰，与野狼帮血斗之地",
+   "level": 3,
+   "branch": "continent",
+   "parent": "彩霞山",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 3,
+    "quote": "彩霞山是镜州境内第二大山，除了另一座百莽山，就数此山占地最广，方圆十几里内都是此山的山脉所在。此山拥有大大小小的山峰十几个，各个都十分险要，因此全都被七玄门各个分堂所占据。彩霞山的"
+   },
+   "level_status": "provisional",
+   "level_note": "层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分"
   },
   {
    "name": "七玄殿",
    "aliases": [],
    "first_ch": 82,
    "required": true,
-   "note": "七玄门的大殿"
+   "note": "七玄门的大殿",
+   "level": 4,
+   "branch": "continent",
+   "parent": "落日峰",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 82,
+    "quote": "既然有了金光上人这位大能之人的保证，贾天龙也不再迟疑了，马上命令野狼帮的人，也全都进入到落日峰的峰顶上，准备攻打七玄门的总堂——七玄殿。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "越国",
    "aliases": [],
    "first_ch": 2,
    "required": true,
-   "note": "故事所在国，分十三州"
+   "note": "故事所在国，分十三州",
+   "level": 2,
+   "branch": "continent",
+   "parent": "天南",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "岚州",
    "aliases": [],
    "first_ch": 30,
    "required": true,
-   "note": "墨府与惊蛟会所在的州"
+   "note": "墨府与惊蛟会所在的州",
+   "level": 2,
+   "branch": "continent",
+   "parent": "越国",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 30,
+    "quote": "“我墨居仁，早年在越国岚州武林也声名赫赫过，创下不小的名头，赤手空拳的打出一片自己的天地。嘿嘿！当时岚州有谁不知道我‘鬼手’的声威，无论黑白两道，顺我者生，逆我者。”墨大夫恢复了原"
+   },
+   "level_status": "verified"
   },
   {
    "name": "嘉元城",
    "aliases": [],
    "first_ch": 100,
    "required": true,
-   "note": "岚州城池，墨府所在"
+   "note": "岚州城池，墨府所在",
+   "level": 3,
+   "branch": "continent",
+   "parent": "岚州",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 100,
+    "quote": "而位于岚州中部的嘉元城，虽不是岚州府城，但却是货真价实的岚州第一大城。贯穿越国南北的乡鲁大运河就从此城中心穿过，再加上另外几条水陆干道也汇经此地，因此交通极为发达，可称得上是水运枢"
+   },
+   "level_status": "verified"
   },
   {
    "name": "墨府",
    "aliases": [],
    "first_ch": 105,
    "required": true,
-   "note": "墨大夫在嘉元城的家宅"
+   "note": "墨大夫在嘉元城的家宅",
+   "level": 4,
+   "branch": "continent",
+   "parent": "嘉元城",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 105,
+    "quote": "“全嘉元城的人都知道啊。一年前，鬼手墨居仁的关门弟子，带着墨会主的遗书和信物，到墨府报的丧！”孙二狗看韩立脸色阴沉沉的，心里不禁一哆嗦，有些害怕起来。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "潇湘院",
    "aliases": [],
    "first_ch": 120,
    "required": true,
-   "note": "嘉元城最红的青楼"
+   "note": "嘉元城最红的青楼",
+   "level": 4,
+   "branch": "continent",
+   "parent": "嘉元城",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 121,
+    "quote": "当然如果想强上的话，就更不行了！这潇湘院可是嘉元城三大帮会之一天霸门的产业，在此闹事那还不是自寻死路！"
+   },
+   "level_status": "verified"
   },
   {
    "name": "太南山",
    "aliases": [],
    "first_ch": 125,
    "required": true,
-   "note": "太南小会所在的山"
+   "note": "太南小会所在的山",
+   "level": 3,
+   "branch": "continent",
+   "parent": "岚州",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 125,
+    "quote": "“公子，太南山在岚州的最南部，在广贵城西边四十里处就是了。”孙二狗恭声的说。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "太南谷",
    "aliases": [],
    "first_ch": 125,
    "required": true,
-   "note": "太南小会的谷地"
+   "note": "太南小会的谷地",
+   "level": 4,
+   "branch": "continent",
+   "parent": "太南山",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 125,
+    "quote": "“可是公子，我们从未听过在太南山附近，有什么太南谷啊！会不会弄错了。”孙二狗疑惑的提醒道。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "太南寺",
    "aliases": [],
    "first_ch": 125,
    "required": true,
-   "note": "太南小会附近的寺院"
+   "note": "太南小会附近的寺院",
+   "level": 4,
+   "branch": "continent",
+   "parent": "太南山",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 125,
+    "quote": "“那太南寺，就建在太南山上。”席铁牛也不甘示弱的跟了一句。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "广贵城",
    "aliases": [],
    "first_ch": 125,
    "required": true,
-   "note": "太南小会附近的城池"
+   "note": "太南小会附近的城池",
+   "level": 3,
+   "branch": "continent",
+   "parent": "岚州",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 125,
+    "quote": "“公子，太南山在岚州的最南部，在广贵城西边四十里处就是了。”孙二狗恭声的说。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "天雾台",
    "aliases": [],
    "first_ch": 133,
    "required": true,
-   "note": "升仙大会擂台所在"
+   "note": "升仙大会擂台所在",
+   "level": 3,
+   "branch": "continent",
+   "parent": "岚州",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "姑雨山",
    "aliases": [],
    "first_ch": 136,
    "required": true,
-   "note": "燕家所在的修仙家族驻地"
+   "note": "燕家所在的修仙家族驻地",
+   "level": 3,
+   "branch": "continent",
+   "parent": "岚州",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "建州",
    "aliases": [],
    "first_ch": 144,
    "required": true,
-   "note": "越国北部大州，黄枫谷所在"
+   "note": "越国北部大州，黄枫谷所在",
+   "level": 2,
+   "branch": "continent",
+   "parent": "越国",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 144,
+    "quote": "建州位于越国北部，面积在十三州中排名第二，其境内多是山川丘陵，人口稀少，并同时与邻国元武国交界。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "太岳山脉",
    "aliases": [],
    "first_ch": 144,
    "required": true,
-   "note": "建州西部的原始山林，黄枫谷山门所在"
+   "note": "建州西部的原始山林，黄枫谷山门所在",
+   "level": 3,
+   "branch": "continent",
+   "parent": "建州",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 144,
+    "quote": "而太岳山脉位于建州西部，方圆连绵数千里，不但各种野兽猛禽层出不穷，是人迹罕至的原始山林，甚至还偶尔有樵夫、猎人自称看见神仙妖怪的传闻流出，更给此地披上了一层神秘的面纱。"
+   },
+   "level_status": "verified"
   },
   {
    "name": "百药园",
@@ -2187,56 +2506,104 @@
    ],
    "first_ch": 150,
    "required": true,
-   "note": "韩立在黄枫谷管理的药园"
+   "note": "韩立在黄枫谷管理的药园",
+   "level": 4,
+   "branch": "continent",
+   "parent": "黄枫谷山门",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "巫钧山",
    "aliases": [],
    "first_ch": 153,
    "required": true,
-   "note": "黄枫谷岳麓殿所在"
+   "note": "黄枫谷岳麓殿所在",
+   "level": 4,
+   "branch": "continent",
+   "parent": "黄枫谷山门",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "黄枫谷坊市",
    "aliases": [],
    "first_ch": 161,
    "required": true,
-   "note": "黄枫谷弟子交易的小坊市"
+   "note": "黄枫谷弟子交易的小坊市",
+   "level": 4,
+   "branch": "continent",
+   "parent": "黄枫谷山门",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "血色禁地",
    "aliases": [],
    "first_ch": 177,
    "required": true,
-   "note": "七派弟子试炼采药的禁地"
+   "note": "七派弟子试炼采药的禁地",
+   "level": 2,
+   "branch": "realm",
+   "parent": "人界",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "黄土坡",
    "aliases": [],
    "first_ch": 179,
    "required": true,
-   "note": "血色禁地外围的集合地"
+   "note": "血色禁地外围的集合地",
+   "level": 3,
+   "branch": "continent",
+   "parent": "建州",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "乌龙潭",
    "aliases": [],
    "first_ch": 180,
    "required": true,
-   "note": "禁地中寒烟草与寒冰蟾所在的水潭"
+   "note": "禁地中寒烟草与寒冰蟾所在的水潭",
+   "level": 3,
+   "branch": "realm",
+   "parent": "血色禁地",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "一线天",
    "aliases": [],
    "first_ch": 183,
    "required": true,
-   "note": "禁地中通往中心区的险道"
+   "note": "禁地中通往中心区的险道",
+   "level": 3,
+   "branch": "realm",
+   "parent": "血色禁地",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   },
   {
    "name": "环形山",
    "aliases": [],
    "first_ch": 194,
    "required": true,
-   "note": "禁地第二层的环形山脉，灵药与妖兽聚集"
+   "note": "禁地第二层的环形山脉，灵药与妖兽聚集",
+   "level": 3,
+   "branch": "realm",
+   "parent": "血色禁地",
+   "level_basis": "structure",
+   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
+   "level_status": "provisional"
   }
  ],
  "relations": [

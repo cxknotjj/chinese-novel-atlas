@@ -180,6 +180,79 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(rep["entities"]["hits"], 3)
             self.assertEqual(rep["entities"]["over_merged"], [])
 
+    def test_place_hierarchy_matches_names_and_flags_invention(self):
+        """地点层级按名字比；gold 标不可判定的地方，候选硬填要记臆造。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            gd = json.loads(gold.read_text(encoding="utf-8"))
+            gd["places"] = [
+                {"name": "七玄门", "first_ch": 1, "level": 3,
+                 "branch": "continent", "parent": "镜州"},
+                {"name": "无名谷", "first_ch": 1, "level": "undetermined",
+                 "branch": "undetermined", "level_note": "无线索"},
+            ]
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd["places"] = [
+                {"id": "p_jingzhou", "name": "镜州", "first_ch": 1},
+                {"id": "p_qixuan", "name": "七玄门", "first_ch": 1, "level": 3,
+                 "branch": "continent", "parent": "p_jingzhou"},
+                {"id": "p_wu", "name": "无名谷", "first_ch": 1, "level": 2,
+                 "branch": "continent"},
+            ]
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            ph = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
+            self.assertEqual(ph["compared"], 1)
+            self.assertEqual((ph["level"]["ok"], ph["branch"]["ok"], ph["parent"]["ok"]),
+                             (1, 1, 1))
+            self.assertEqual(ph["all_ok"], 1)
+            self.assertEqual(ph["provisional"], 0)
+            self.assertEqual([r["gold"] for r in ph["invented"]], ["无名谷"])
+
+            # 标 provisional 的是从候选推导、尚未人工复核的值：不进分母，
+            # 否则等于拿候选核候选，分数必然 100%。
+            gd["places"][0]["level_status"] = "provisional"
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            ph0 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
+            self.assertEqual(ph0["compared"], 0)
+            self.assertEqual(ph0["provisional"], 1)
+            gd["places"][0]["level_status"] = "verified"
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+
+            dd["places"][1]["parent"] = "p_jingzhou2"
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            ph2 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
+            self.assertEqual(ph2["parent"]["ok"], 0)
+            self.assertEqual(ph2["all_ok"], 0)
+
+    def test_realm_roster_and_stages(self):
+        """境界按总述点名即收；stages 只对有写法的层评分，其余记臆造。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            gd = json.loads(gold.read_text(encoding="utf-8"))
+            gd["realms"] = [
+                {"name": "炼气", "order": 1, "first_ch": 1, "stages": ["一层", "二层"]},
+                {"name": "筑基", "order": 2, "first_ch": 1,
+                 "stages": [], "stages_undetermined": "前200章无分层写法"},
+                {"name": "化神", "order": 3, "first_ch": 1},
+            ]
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd["realms"] = [
+                {"name": "炼气", "order": 1, "stages": ["一层", "二层"]},
+                {"name": "筑基", "order": 2, "stages": ["初期"]},
+            ]
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            realm = json.loads(run(book, gold, "--json").stdout)["realms"]
+            self.assertEqual((realm["gold"], realm["hits"]), (3, 2))
+            self.assertEqual([m["gold"] for m in realm["misses"]], ["化神"])
+            self.assertEqual((realm["stages"]["compared"], realm["stages"]["exact"]),
+                             (1, 1))
+            self.assertEqual([r["gold"] for r in realm["stages"]["invented"]], ["筑基"])
+
     def test_missing_gold_is_friendly(self):
         with tempfile.TemporaryDirectory() as tmp:
             book, _ = make_book(Path(tmp))

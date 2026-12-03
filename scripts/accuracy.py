@@ -220,6 +220,66 @@ def compare_entities(gold_items, candidates, gold: Gold, limit, errors, kind,
     }
 
 
+def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
+    """地点的 level / branch / parent 三项匹配，以及「无依据处硬填」的臆造。
+
+    gold 标 undetermined 的地点不进分母：那里没有可判的正确答案，但候选如果
+    填了层级，要单独记为臆造——这是评估「agent 会不会在没有线索时编关系」。
+    候选的 parent 是 id，按 data.json 的 places 还原成名字再比。
+    """
+    by_name = {}
+    for c in candidates:
+        if (c.get("first_ch") or 0) <= limit:
+            by_name.setdefault(c.get("name"), c)
+    ok = {"level": 0, "branch": 0, "parent": 0, "all": 0}
+    compared = 0
+    provisional = 0
+    invented, bad = [], []
+    for g in gold_items:
+        if (g.get("first_ch") or 0) > limit:
+            continue
+        if g.get("level_status") == "provisional":
+            # 值来自产物结构推导、还没人工独立复核：不进分母，也不算臆造。
+            # 拿它评分等于拿候选核候选，100% 是假的。
+            provisional += 1
+            continue
+        c = None
+        for key in [g["name"], *(g.get("aliases") or [])]:
+            if key in by_name:
+                c = by_name[key]
+                break
+        if not c:
+            continue
+        gl, gb, gp = g.get("level"), g.get("branch"), g.get("parent")
+        if gl in (None, "undetermined") or gb in (None, "undetermined"):
+            if c.get("level") or c.get("branch"):
+                invented.append({"gold": g["name"], "candidate_level": c.get("level"),
+                                 "candidate_branch": c.get("branch")})
+            continue
+        compared += 1
+        cp = c.get("parent")
+        if isinstance(cp, str) and cp.startswith("p_") and idx_by_id:
+            cp = (idx_by_id.get(cp) or {}).get("name", cp)
+        lo, bo, po = gl == c.get("level"), gb == c.get("branch"), gp == cp
+        ok["level"] += int(lo)
+        ok["branch"] += int(bo)
+        ok["parent"] += int(po)
+        ok["all"] += int(lo and bo and po)
+        if not (lo and bo and po):
+            bad.append({"gold": g["name"],
+                        "gold_triple": [gl, gb, gp],
+                        "candidate_triple": [c.get("level"), c.get("branch"), cp]})
+    return {
+        "compared": compared,
+        "level": {"ok": ok["level"], "rate": pct(ok["level"], compared)},
+        "branch": {"ok": ok["branch"], "rate": pct(ok["branch"], compared)},
+        "parent": {"ok": ok["parent"], "rate": pct(ok["parent"], compared)},
+        "all_ok": ok["all"], "all_rate": pct(ok["all"], compared),
+        "provisional": provisional,
+        "invented": invented, "bad": bad,
+    }
+
+
 def compare_relations(gold: Gold, data, limit):
     """只报召回与「未匹配清单」，不报精确率。
 
@@ -330,6 +390,7 @@ def compare_realms(gold: Gold, data, limit):
             idx.setdefault(a, r)
     hits, misses, order_bad = [], [], []
     orders = []
+    stage_rows, stage_invented = [], []
     for g in gold.realms:
         c = None
         for key in [g["name"], *(g.get("aliases") or [])]:
@@ -341,13 +402,29 @@ def compare_realms(gold: Gold, data, limit):
             continue
         hits.append({"gold": g["name"], "candidate": c.get("name")})
         orders.append((g.get("order"), c.get("order")))
+        gs, cs = set(g.get("stages") or []), set(c.get("stages") or [])
+        if g.get("stages_undetermined") or not gs:
+            if cs:
+                stage_invented.append({"gold": g["name"], "candidate_stages": sorted(cs)})
+            continue
+        stage_rows.append({
+            "gold": g["name"], "gold_stages": sorted(gs), "candidate_stages": sorted(cs),
+            "exact": gs == cs, "overlap": len(gs & cs),
+            "missed": sorted(gs - cs), "extra": sorted(cs - gs),
+        })
     for (go, co), (go2, co2) in zip(orders, orders[1:]):
         if go is not None and co is not None and go2 is not None and co2 is not None:
             if (go2 > go) != (co2 > co):
                 order_bad.append({"gold": (go, go2), "candidate": (co, co2)})
+    exact = sum(1 for r in stage_rows if r["exact"])
+    partial = sum(1 for r in stage_rows if not r["exact"] and r["overlap"])
     return {"gold": len(gold.realms), "hits": len(hits),
             "recall": pct(len(hits), len(gold.realms)),
-            "misses": misses, "order_bad": order_bad}
+            "misses": misses, "order_bad": order_bad,
+            "stages": {"compared": len(stage_rows), "exact": exact,
+                       "exact_rate": pct(exact, len(stage_rows)),
+                       "partial": partial, "invented": stage_invented,
+                       "details": stage_rows}}
 
 
 def evidence_items(data, limit):
@@ -441,6 +518,9 @@ def run(args):
                            gold.errors, "entities", concepts=data.get("concepts", []))
     plc = compare_entities(gold.places, data.get("places", []), gold, limit,
                            gold.errors, "places")
+    plc_hier = compare_place_hierarchy(
+        gold.places, data.get("places", []),
+        {p.get("id"): p for p in data.get("places", [])}, limit)
     rel = compare_relations(gold, data, limit)
     fore = compare_foreshadows(gold, data, limit)
     realm = compare_realms(gold, data, limit)
@@ -450,6 +530,7 @@ def run(args):
     report = {
         "gold": str(gold_path), "data": str(data_path), "limit": limit,
         "chapters": chapter_report, "entities": ent, "places": plc,
+        "place_hierarchy": plc_hier,
         "relations": rel, "foreshadows": fore, "realms": realm,
         "evidence": ev, "gold_warnings": gaudit,
     }
@@ -498,6 +579,14 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
     print(f"地点召回   {fmt(plc['hits'], plc['gold'])}")
     print(f"地点精确   {fmt(plc['correct'], plc['candidates'])}"
           f"   标注错误 {len(plc['errors'])}，警告 {len(plc['warnings'])}")
+    ph = rep["place_hierarchy"]
+    if ph["compared"]:
+        n = ph["compared"]
+        print(f"地点层级   level {fmt(ph['level']['ok'], n)}"
+              f"   branch {fmt(ph['branch']['ok'], n)}"
+              f"   parent {fmt(ph['parent']['ok'], n)}"
+              f"   三项全对 {fmt(ph['all_ok'], n)}"
+              f"   臆造 {len(ph['invented'])}   待复核 {ph['provisional']}")
     rel = rep["relations"]
     print(f"关系召回   {fmt(rel['hits'], rel['gold'])}    成对 {fmt(rel['gold'] - len(rel['misses']), rel['gold'])}")
     print(f"关系类型不符 {len(rel['type_diff'])} 条   未标注边 {len(rel['unlabeled'])} 条"
@@ -506,6 +595,10 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
     print(f"伏笔召回   {fmt(fore['hits'], fore['gold'])}    回收章一致 {fmt(fore['payoff']['ok'], fore['payoff']['total'])}")
     realm = rep["realms"]
     print(f"境界召回   {fmt(realm['hits'], realm['gold'])}")
+    st = realm["stages"]
+    if st["compared"]:
+        print(f"境界分层   全对 {fmt(st['exact'], st['compared'])}"
+              f"   部分命中 {st['partial']}   臆造 {len(st['invented'])}")
     ev = rep["evidence"]
     if ev["rate"] is None:
         print(f"证据有效   无可核验证据（{ev['no_quote']} 条只有坐标、没有 quote）")
@@ -523,12 +616,20 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
          lambda r: f"ch{r['ch']:03d} gold「{r['gold']}」vs 候选「{r['candidate']}」")
     show("实体漏项", ent["misses"], lambda r: f"{r['gold']}（首现 ch{r['first_ch']}）")
     show("地点漏项", plc["misses"], lambda r: f"{r['gold']}（首现 ch{r['first_ch']}）")
+    show("层级不符", ph["bad"],
+         lambda r: f"{r['gold']} gold{r['gold_triple']} vs 候选{r['candidate_triple']}")
+    show("层级臆造", ph["invented"],
+         lambda r: f"{r['gold']}（gold 不可判定，候选填了 {r['candidate_level']}/{r['candidate_branch']}）")
     show("关系漏项", rel["misses"], lambda r: f"{r['s']} —{r['type']}→ {r['t']}")
     show("关系类型不符", rel["type_diff"],
          lambda r: f"{r['pair'][0]} —{r['candidate']}— {r['pair'][1]}（gold: {r['gold']}）")
     show("伏笔漏项", fore["misses"],
          lambda r: f"{r['content']}（plant ch{r['plant_ch']}，keys={r['keys']}）")
     show("境界漏项", realm["misses"], lambda r: r["gold"])
+    show("分层不符", [r for r in st["details"] if not r["exact"]],
+         lambda r: f"{r['gold']} gold{r['gold_stages']} vs 候选{r['candidate_stages']}")
+    show("分层臆造", st["invented"],
+         lambda r: f"{r['gold']}（gold 不可判定，候选填了 {r['candidate_stages']}）")
     show("证据问题", ev["examples"],
          lambda r: f"{r['where']} {r['coordinate']}：{r['reason']}")
     if rep["gold_warnings"]:
