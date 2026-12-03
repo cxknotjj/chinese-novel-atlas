@@ -609,6 +609,44 @@
     ctx.restore();
   }
 
+  // 势力面：半透明色块 + 虚线边界 + 层名标签。画在底图/地形之后、建筑与路线之前。
+  function drawAtlasPolitical(ctx, rect) {
+    const list = (mapModel && mapModel.political) || [];
+    if (!mapPoliticalOn || !list.length) return;
+    list.forEach(t => {
+      const pts = atlasChaikin(t.polygon, 2).map(p => atlasWorldScreen(p));
+      if (pts.length < 3) return;
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, i) => { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.closePath();
+      ctx.globalAlpha = t.opacity;
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = t.color;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.restore();
+      if (t.name && t.label_at) {
+        const p = atlasWorldScreen(t.label_at);
+        const fs = Math.max(11, Math.min(14, rect.width / 90));
+        ctx.save();
+        ctx.font = `600 ${fs}px "Songti SC","SimSun",serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const w = ctx.measureText(t.name).width;
+        ctx.fillStyle = 'rgba(243,236,221,0.76)';
+        ctx.fillRect(p.x - w / 2 - 4, p.y - fs * 0.82, w + 8, fs * 1.64);
+        ctx.fillStyle = atlasShade(t.color, 0.55);
+        ctx.globalAlpha = 0.9;
+        ctx.fillText(t.name, p.x, p.y);
+        ctx.restore();
+      }
+    });
+  }
+
   function drawAtlasRidgeFallback(ctx, ridge) {
     const pts = smoothWorldPoints(ridge.points).map(p => atlasWorldScreen(p));
     if (pts.length < 2) return;

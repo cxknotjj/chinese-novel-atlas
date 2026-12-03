@@ -103,6 +103,11 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
   ],
   "nodes": [
     { "place": "p_yuejing", "x": 44, "y": 50, "layer": "p_yueguo", "rank": 1, "label": true }
+  ],
+  "political_regions": [
+    { "id": "pr_qixuanmen", "org": "e_qixuanmen", "name": "七玄门",
+      "layer": "p_yueguo", "places": ["p_caixiashan", "p_shenshougu"],
+      "color": "#8A6A4A", "opacity": 0.16, "label_at": [23, 55] }
   ]
 }
 ```
@@ -127,6 +132,16 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `nodes[].rank`          | 可选，1=关键（低缩放显示）、2=次级、3=细节；默认 2                                                  |
 | `nodes[].label`         | 可选布尔，默认 `true`（受 LOD 控制）                                                       |
 | `nodes[].stamp`         | 可选布尔，默认 `true`；`false` 表示不使用自动兜底建筑素材（显式 `atlas.stamps` 仍可指定）                   |
+| `political_regions[].id` | `pr_` 前缀，唯一                                                                     |
+| `political_regions[].org` | 必填，必须是 `entities` 里 `type=org` 的实体 id；势力面不是 `places` 节点                                      |
+| `political_regions[].name` | 可选显示名，缺省取 org 的 name                                                          |
+| `political_regions[].layer` / `layers` | 挂靠的地理层（已有 `places` id）。不新增地图层；切层时按这里过滤                          |
+| `political_regions[].places` | 可选，势力控制的地点 id；没有 `polygon` 时用这些地点的节点坐标算凸包                               |
+| `political_regions[].polygon` | 可选 ≥3 个 0–100 的 `[x,y]`；手写边界优先于凸包                                            |
+| `political_regions[].color` / `opacity` | 可选色值与 0–1 透明度；缺省用内置势力色板                                                      |
+| `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点                                                      |
+
+**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的层级计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。
 
 **层级包裹**：`regions` 只写 L1 的手绘疆域即可；L2（国/州/内海）的归属取 `places.parent`，面由该级子孙节点的凸包生成，并逐级收紧进父级多边形——所以子级不会跑出父级。缺失的 L1（如「天南」「人界」）也会按同一规则自动补出底形。L4 建筑节点会被拉向最近的 L3/L4 锚点祖先（≤0.9 画布单位），保证建筑落在城/山内部而不是散在野外。
 

@@ -2,6 +2,26 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.11 — 2026-12-03
+
+**地图支持势力面：势力叠在地理层上，不改 `places` 层级。**
+
+势力需要在地图上被看见，但不适合当 `places` 节点。`map_layout.political_regions` 增加一层政治面：势力挂在地理层上，用色块、边界和标签表达范围；`places.parent` 仍然是纯地理树。
+
+### Added
+
+- `map_layout.political_regions`：`org` + `layer/layers` + `places` + 可选 `polygon`；没有手写边界时用所属地点的节点坐标算凸包。
+- 地图工具栏「势力范围」开关；切到某个地理层时只画挂在该层的势力面；点击色块打开势力面板。
+- `org.attrs.领地`：写一段可读的领地文本，用于势力面板展示；几何范围以 `political_regions` 为准。
+- `atlas_map.py audit` 校验 `political_regions` 的 `org` / `places` / `layer` / `polygon` / `label_at` / `opacity` 引用。
+- 示例：七玄门、黄枫谷、九国盟三个势力面。
+- `references/map.md` 补「2.6 势力面」，`schema-spatial.md` 补字段与「势力面是叠加层」说明。
+
+### Tests
+
+- `tests/test_atlas_map.py`：合法势力面不报警；org/place/layer/polygon 引用错误能报出来。
+- 浏览器验证：三个色块显示、开关隐藏/恢复、切乱星海层隐藏、切回越国层恢复，控制台无 JS 错误。
+
 ## 2.6.10 — 2026-12-03
 
 **地图层级审计：层根补 `map_layer`，邻国并回主大陆层。**

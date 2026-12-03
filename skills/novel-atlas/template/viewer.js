@@ -2602,6 +2602,8 @@
   let mapLayer = null;        // m2 / topo 用：null=默认最大根层；'all'=总览
   let map2dLayer = 'all';
   let mapSlice = 'all';
+  let mapPoliticalOn = true;
+  const POLITICAL_PALETTE = ['#8A6A4A', '#5F7F55', '#5A6A8A', '#8A5A6A', '#6A5A8A'];
   let mapModel = null;
   let mapHoverNode = null, mapHoverEdge = null;
   let mapView = { x: 0, y: 0, k: 1 };
@@ -3027,6 +3029,50 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     return regions;
   }
+  // 势力面没有节点时，用所属地点的节点坐标算一个外扩凸包；只有一个点时给一个小方块。
+  function politicalHull(ids, nodes) {
+    const pts = (nodes || []).filter(n => (ids || []).includes(n.id)).map(n => [n.x, n.y]);
+    if (!pts.length) return [];
+    if (pts.length === 1) {
+      const [x, y] = pts[0], r = 2.4;
+      return [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+    }
+    if (pts.length === 2) {
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const pad = 2.2;
+      return [[Math.min(...xs) - pad, Math.min(...ys) - pad],
+              [Math.max(...xs) + pad, Math.min(...ys) - pad],
+              [Math.max(...xs) + pad, Math.max(...ys) + pad],
+              [Math.min(...xs) - pad, Math.max(...ys) + pad]];
+    }
+    const sorted = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [], upper = [];
+    sorted.forEach(p => {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    });
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const p = sorted[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+    if (hull.length < 3) return [];
+    const cx = hull.reduce((s, p) => s + p[0], 0) / hull.length;
+    const cy = hull.reduce((s, p) => s + p[1], 0) / hull.length;
+    return hull.map(([x, y]) => {
+      const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
+      return [x + dx / d * 2.2, y + dy / d * 2.2];
+    });
+  }
+
+  function politicalCenter(poly) {
+    if (!poly || !poly.length) return null;
+    return [poly.reduce((s, p) => s + p[0], 0) / poly.length,
+            poly.reduce((s, p) => s + p[1], 0) / poly.length];
+  }
+
   function buildMap2dModel() {
     if (!MAP_LAYOUT) {
       return {
@@ -3174,9 +3220,26 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (!sliceRoutes.size) return true;
       return sliceRoutes.has(r.id) || (!r.id && visibleIds.has(r.s) && visibleIds.has(r.t));
     });
+    // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的层级计算。
+    const political = (MAP_LAYOUT.political_regions || []).map((pr, i) => {
+      const layers = Array.isArray(pr.layers) ? pr.layers : (pr.layer ? [pr.layer] : []);
+      if (layerFilter !== 'all' && layers.length && !layers.includes(layerFilter)) return null;
+      const polygon = (Array.isArray(pr.polygon) && pr.polygon.length >= 3)
+        ? pr.polygon : politicalHull(pr.places || [], nodes);
+      if (polygon.length < 3) return null;
+      const org = byId.get(pr.org);
+      return {
+        id: pr.id || ('pr_' + i), org: pr.org,
+        name: pr.name || (org && org.name) || '未命名势力',
+        color: pr.color || POLITICAL_PALETTE[i % POLITICAL_PALETTE.length],
+        opacity: typeof pr.opacity === 'number' ? pr.opacity : 0.16,
+        polygon, label_at: pr.label_at || politicalCenter(polygon),
+        places: pr.places || []
+      };
+    }).filter(Boolean);
     return {
-      nodes: visibleNodes, edges, regions, unknown: [], sat: null, map2d: true, fallback: null,
-      terrain: MAP_LAYOUT.terrain || null, routes
+      nodes: visibleNodes, edges, regions, political, unknown: [], sat: null,
+      map2d: true, fallback: null, terrain: MAP_LAYOUT.terrain || null, routes
     };
   }
 
@@ -4363,6 +4426,44 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.restore();
   }
 
+  // 势力面：半透明色块 + 虚线边界 + 层名标签。画在底图/地形之后、建筑与路线之前。
+  function drawAtlasPolitical(ctx, rect) {
+    const list = (mapModel && mapModel.political) || [];
+    if (!mapPoliticalOn || !list.length) return;
+    list.forEach(t => {
+      const pts = atlasChaikin(t.polygon, 2).map(p => atlasWorldScreen(p));
+      if (pts.length < 3) return;
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, i) => { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.closePath();
+      ctx.globalAlpha = t.opacity;
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = t.color;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.restore();
+      if (t.name && t.label_at) {
+        const p = atlasWorldScreen(t.label_at);
+        const fs = Math.max(11, Math.min(14, rect.width / 90));
+        ctx.save();
+        ctx.font = `600 ${fs}px "Songti SC","SimSun",serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const w = ctx.measureText(t.name).width;
+        ctx.fillStyle = 'rgba(243,236,221,0.76)';
+        ctx.fillRect(p.x - w / 2 - 4, p.y - fs * 0.82, w + 8, fs * 1.64);
+        ctx.fillStyle = atlasShade(t.color, 0.55);
+        ctx.globalAlpha = 0.9;
+        ctx.fillText(t.name, p.x, p.y);
+        ctx.restore();
+      }
+    });
+  }
+
   function drawAtlasRidgeFallback(ctx, ridge) {
     const pts = smoothWorldPoints(ridge.points).map(p => atlasWorldScreen(p));
     if (pts.length < 2) return;
@@ -5044,6 +5145,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
 
+    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下
+    drawAtlasPolitical(ctx, rect);
+
     // 4) 手绘 stamp：地形之外的建筑/植被/云水
     const stampResult = drawAtlasStamps(ctx, rect) || {};
     const stampBoxes = stampResult.boxes || [];
@@ -5417,6 +5521,26 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (d < n.r + 5 && d < bd) { bd = d; best = n; }
     });
     return best;
+  }
+  function pointInPoly(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > pt.y) !== (yj > pt.y)) &&
+          (pt.x < (xj - xi) * (pt.y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function mapPoliticalAt(px, py) {
+    if (!mapPoliticalOn || !mapModel || !mapModel.map2d) return null;
+    const list = mapModel.political || [];
+    if (!list.length) return null;
+    const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
+    const p = { x: (px - mapView.x) / kx, y: (py - mapView.y) / ky };
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (pointInPoly(p, list[i].polygon)) return list[i];
+    }
+    return null;
   }
   function mapPickEdge(px, py) {
     let best = null, bd = 6;
@@ -5885,6 +6009,18 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       tray.hidden = true;
     }
 
+    const polWrap = document.getElementById('mapPoliticalWrap');
+    const polToggle = document.getElementById('mapPoliticalToggle');
+    if (polWrap && polToggle) {
+      const has = !!(MAP_LAYOUT && (MAP_LAYOUT.political_regions || []).length);
+      polWrap.hidden = !has || mapMode !== 'map2d';
+      polToggle.checked = mapPoliticalOn;
+      polToggle.onchange = () => {
+        mapPoliticalOn = polToggle.checked;
+        drawMap();
+      };
+    }
+
     mapBindCanvas();
     mapResize(false);
   }
@@ -6015,8 +6151,15 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         } else if (!mapMoved) {
           openMapPlace(mapDragNode.id);
         }
-      } else if (mapPanning && !mapMoved && mapPressNode) {
-        openMapPlace(mapPressNode.id);
+      } else if (mapPanning && !mapMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const pol = mapPressNode ? null : mapPoliticalAt(e.clientX - rect.left, e.clientY - rect.top);
+        if (pol) {
+          const org = byId.get(pol.org);
+          if (org) renderLite(org);
+        } else if (mapPressNode) {
+          openMapPlace(mapPressNode.id);
+        }
       }
       mapDragNode = null; mapPanning = false; mapLast = null; mapPressNode = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);

@@ -54,6 +54,26 @@
     });
     return best;
   }
+  function pointInPoly(pt, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > pt.y) !== (yj > pt.y)) &&
+          (pt.x < (xj - xi) * (pt.y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function mapPoliticalAt(px, py) {
+    if (!mapPoliticalOn || !mapModel || !mapModel.map2d) return null;
+    const list = mapModel.political || [];
+    if (!list.length) return null;
+    const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
+    const p = { x: (px - mapView.x) / kx, y: (py - mapView.y) / ky };
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (pointInPoly(p, list[i].polygon)) return list[i];
+    }
+    return null;
+  }
   function mapPickEdge(px, py) {
     let best = null, bd = 6;
     mapModel.edges.forEach(e => {
@@ -521,6 +541,18 @@
       tray.hidden = true;
     }
 
+    const polWrap = document.getElementById('mapPoliticalWrap');
+    const polToggle = document.getElementById('mapPoliticalToggle');
+    if (polWrap && polToggle) {
+      const has = !!(MAP_LAYOUT && (MAP_LAYOUT.political_regions || []).length);
+      polWrap.hidden = !has || mapMode !== 'map2d';
+      polToggle.checked = mapPoliticalOn;
+      polToggle.onchange = () => {
+        mapPoliticalOn = polToggle.checked;
+        drawMap();
+      };
+    }
+
     mapBindCanvas();
     mapResize(false);
   }
@@ -651,8 +683,15 @@
         } else if (!mapMoved) {
           openMapPlace(mapDragNode.id);
         }
-      } else if (mapPanning && !mapMoved && mapPressNode) {
-        openMapPlace(mapPressNode.id);
+      } else if (mapPanning && !mapMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const pol = mapPressNode ? null : mapPoliticalAt(e.clientX - rect.left, e.clientY - rect.top);
+        if (pol) {
+          const org = byId.get(pol.org);
+          if (org) renderLite(org);
+        } else if (mapPressNode) {
+          openMapPlace(mapPressNode.id);
+        }
       }
       mapDragNode = null; mapPanning = false; mapLast = null; mapPressNode = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);

@@ -50,9 +50,33 @@ class MapLayerAuditTest(unittest.TestCase):
                 [N("p_yueguo", "p_yueguo"), N("p_yuanwuguo", "p_yueguo"),
                  N("p_luanxinghai", "p_luanxinghai"), N("p_xutian", "p_xutian")]),
         }
+        data["entities"] = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org"}]
+        data["map_layout"]["political_regions"] = [{
+            "id": "pr_qixuanmen", "org": "e_qixuanmen", "name": "七玄门",
+            "layer": "p_yueguo", "places": ["p_yueguo", "p_yuanwuguo"],
+            "color": "#8A6A4A", "opacity": 0.16, "label_at": [20, 40],
+        }]
         result = atlas_map.audit_data(data, ROOT)
         self.assertEqual(result["errors"], [])
         self.assertEqual(result["warnings"], [])
+        self.assertEqual(result["stats"].get("political_regions"), 1)
+
+    def test_political_region_references_are_checked(self):
+        data = {
+            "places": [P("p_tiannan", "天南", 1)],
+            "entities": [{"id": "e_qixuanmen", "name": "七玄门", "type": "org"}],
+            "map_layout": layout([], [N("p_tiannan", "p_tiannan")]),
+        }
+        data["map_layout"]["political_regions"] = [{
+            "id": "pr_bad", "org": "e_ghost", "layer": "p_ghost",
+            "places": ["p_ghost"], "polygon": [[0, 0], [1, 1]],
+        }]
+        result = atlas_map.audit_data(data, ROOT)
+        joined = "\n".join(result["errors"])
+        self.assertIn("org 指向不存在的实体", joined)
+        self.assertIn("places 指向不存在的 place", joined)
+        self.assertIn("layer 指向不存在的 place", joined)
+        self.assertIn("polygon 至少 3 个", joined)
 
     def test_layer_hierarchy_warnings(self):
         data = {

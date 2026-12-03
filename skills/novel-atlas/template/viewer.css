@@ -521,6 +521,11 @@
   .map-mode button { border: none; background: none; padding: 5px 12px; font: 11.5px inherit; color: var(--ink-2); cursor: pointer; }
   .map-mode button + button { border-left: 1px solid var(--line); }
   .map-mode button.on { background: var(--ink); color: #fff; }
+  .map-political {
+    display: inline-flex; align-items: center; gap: 5px;
+    font: 11.5px inherit; color: var(--ink-2); cursor: pointer; user-select: none;
+  }
+  .map-political input { accent-color: var(--crimson); margin: 0; }
   .map-edit { display: inline-flex; gap: 5px; margin-left: auto; }
   .map-edit button {
     border: 1px solid var(--line); background: #fff; border-radius: 6px;

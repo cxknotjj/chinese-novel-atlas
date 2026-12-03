@@ -107,6 +107,32 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - `time_slices` 字段契约见 `schema-spatial.md` 的「time_slices（时态地图）」；`map_layout` 其余字段同在该文件。
 - 示意坐标永远不写回 `places`，不显示比例尺/经纬网；罗盘只作装饰，不能解读为真实方位。
 
+### 2.6 势力面（可选）
+
+势力不进 `places.parent`，但可以在地图上叠一层政治面：
+
+```json
+"political_regions": [
+  {
+    "id": "pr_qixuanmen",
+    "org": "e_qixuanmen",
+    "name": "七玄门",
+    "layer": "p_yueguo",
+    "places": ["p_caixiashan", "p_shenshougu", "p_luorifeng"],
+    "polygon": [[17,48],[27,46],[31,52],[30,60],[23,63],[16,57]],
+    "color": "#8A6A4A",
+    "opacity": 0.16,
+    "label_at": [23,55]
+  }
+]
+```
+
+- `org` 是 `entities` 里的势力；`layer` / `layers` 挂到已有地理层，**不新增层**。
+- 没有手写 `polygon` 时，用 `places` 对应节点的坐标算凸包；一个地点都没有就画不出来。
+- 势力面画在地理区域之上、建筑/路线/文字之下；地图工具栏的「势力范围」开关控制显隐，切到某个地理层时只画挂在该层的势力面。
+- 点击色块打开势力档案；仍然不要把 `e_` 实体 id 写进 `places.parent`。
+- `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
+
 ### 3. 摆放景物
 
 只从 `atlas-kit/manifest.json` 中 `web: true` 的资产里选，景物素材作为 `stamps`，支撑素材由渲染器自动取用。

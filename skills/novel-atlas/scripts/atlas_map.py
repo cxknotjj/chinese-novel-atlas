@@ -184,6 +184,52 @@ def audit_data(data: dict, root: Path) -> dict:
         else:
             warnings.append("places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
 
+    # 势力面：org 必须是实体，places/layer 必须存在；没有 polygon 时要用 places 算凸包。
+    political = ml.get("political_regions")
+    if political is not None and not isinstance(political, list):
+        errors.append("map_layout.political_regions 必须是数组")
+    elif isinstance(political, list):
+        entities = {e.get("id"): e for e in data.get("entities") or [] if e.get("id")}
+        for i, pr in enumerate(political):
+            where = f"political_regions[{i}]"
+            if not isinstance(pr, dict):
+                errors.append(f"{where} 不是对象")
+                continue
+            org = pr.get("org")
+            if org not in entities:
+                errors.append(f"{where}.org 指向不存在的实体：{org}")
+            elif entities[org].get("type") != "org":
+                errors.append(f"{where}.org 不是 org 类型：{org}")
+            ids = pr.get("places")
+            if ids is not None and not isinstance(ids, list):
+                errors.append(f"{where}.places 必须是数组")
+                ids = []
+            for pid in ids or []:
+                if pid not in places:
+                    errors.append(f"{where}.places 指向不存在的 place：{pid}")
+            layers = pr.get("layers")
+            if layers is not None and not isinstance(layers, list):
+                errors.append(f"{where}.layers 必须是数组")
+                layers = []
+            for lid in (layers or []) + ([pr["layer"]] if pr.get("layer") else []):
+                if lid not in places:
+                    errors.append(f"{where}.layer 指向不存在的 place：{lid}")
+            poly = pr.get("polygon")
+            if poly is not None and (not isinstance(poly, list) or len(poly) < 3 or not all(
+                    isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1])
+                    for p in poly)):
+                errors.append(f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
+            la = pr.get("label_at")
+            if la is not None and not (isinstance(la, list) and len(la) == 2
+                                       and in_pct(la[0]) and in_pct(la[1])):
+                errors.append(f"{where}.label_at 必须是 0–100 的 [x,y]")
+            op = pr.get("opacity")
+            if op is not None and (not is_num(op) or not 0 <= op <= 1):
+                errors.append(f"{where}.opacity 必须在 0–1")
+            if not ids and not (isinstance(poly, list) and len(poly) >= 3):
+                warnings.append(f"{where} 既没有 places 也没有 polygon：势力面没有几何，画不出来")
+        stats["political_regions"] = len(political)
+
     # 层根不是 L1 时必须显式标 map_layer，否则 map_levels 会把证据算到上级；
     # 只有一个节点、又没区域的层，多半是把邻国/单点误当成了独立层。
     for lid in sorted(region_layers | node_layers):

@@ -77,6 +77,9 @@
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
 
+    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下
+    drawAtlasPolitical(ctx, rect);
+
     // 4) 手绘 stamp：地形之外的建筑/植被/云水
     const stampResult = drawAtlasStamps(ctx, rect) || {};
     const stampBoxes = stampResult.boxes || [];
