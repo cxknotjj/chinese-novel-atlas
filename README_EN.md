@@ -7,11 +7,11 @@
 [![MIT](https://img.shields.io/badge/license-MIT-5A7A5E)](LICENSE)
 ![Skills](https://img.shields.io/badge/Skills-1%20skill%2C%206%20flows-5A7A5E)
 
-**[Live demo](https://deerfect.me/chinese-novel-atlas/demo/)** — 800 chapters of a real 7.2M-character web novel · [中文版](README.md) · [Data contract](references/schema.md)
+**[Live demo](https://deerfect.me/chinese-novel-atlas/demo/)** — 800 chapters of a real 7.2M-character web novel · [中文版](README.md) · [Data contract](skills/novel-atlas/references/schema.md)
 
 Every view has its own address (`?view=graph`, `?view=map`, …) so refresh and shared links stay put; add `?cutoff=349` to pin the reading progress too. The home view reports evidence coverage — how many entities, relations, places and foreshadowings carry chapter coordinates, and how many are paragraph-precise.
 
-![Settings atlas: 682 entities, 360 characters, 205 places, 336 foreshadowings — eight views over one dataset](docs/screenshots/reader-home-fanren.png)
+![Settings atlas: eight views over one dataset](docs/screenshots/reader-home-fanren.png)
 
 One `data.json` projects into eight views: character graph, encyclopedia, gazetteer, world map, faction map, pacing curve, cultivation-realm timeline, and a foreshadowing ledger. Drag the progress bar and the whole archive truncates to the chapter you've read.
 
@@ -46,7 +46,7 @@ The `map` flow is vendored too: flat assets and `atlas-kit/manifest.json` ship w
 
 ```bash
 # 1. split into chapters (pure text processing, no LLM)
-python scripts/chunk.py path/to/novel.txt --out output/mybook/
+python scripts/chunk.py --book "output/mybook" --src "path/to/novel.txt"
 
 # 2. extraction: the running agent reads 10-chapter batches and writes out/batch-XX.json
 #    (no API key, no external client)

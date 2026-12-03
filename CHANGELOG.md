@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.23 — 2026-12-03
+
+**以新用户视角重装后审文档：修旧命令、失效链接与易变数字。**
+
+- 英文 README 的快速开始还在用已删除的 `chunk.py <文件> --out <目录>` 旧 CLI，改成
+  `--book` / `--src`；数据契约链接从 `references/schema.md` 修到
+  `skills/novel-atlas/references/schema.md`。
+- 中英文 README、`docs/功能文档.md` 里的实体/关系/伏笔/地点条数、测试数、页面体积
+  都是会变的数字，按仓库约定改成「以 demo/CI/build 输出为准」，只留稳定事实。
+- `analyze.md` 的 stages 口径自相矛盾（一处说 write 留空、一处说按原文填），改成
+  「write 输出为空，人工核对时只在原文写出分层时填」；`build.py --name` 参数列表
+  补一句「只用于另存副本，发布入口固定 index.html」。
+- `SKILL.md` 的 `--json` 脚本清单漏了 `seek`，从 11 个补成 12 个。
+- `eval/gold/README.md` 还写着「抽样段 level_status 一律 provisional」，更新为
+  94 条 text 直证 / 15 条 structure 不计分。
+
+装包重跑：`atlas_map.py info` 正常列出 28 个 web 资产；用安装包脚本对现有档案跑
+`validate`（通过）与 `build`（单文件 4.1 MB）均正常。
+
 ## 2.6.22 — 2026-12-03
 
 **gold 的 81 条 provisional 地点层级全部复核：66 条有原文依据，15 条只有结构依据。**

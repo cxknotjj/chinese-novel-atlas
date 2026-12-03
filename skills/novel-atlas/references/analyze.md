@@ -97,7 +97,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 
 两个文件的分工：`realms.json` 是 merge 读的权威体系；`realms.candidate.json` 是扫描统计（每个境界词的出现次数、首现章、命中句、功法层数上限），用来核对自动排序对不对。
 
-**总述点名的境界都要留下。** `realms.py write` 会把扫描到的境界词全部写进 `realms.json`；人工核对时不要因为「前 N 章没有具名修士」删掉其中几级——境界体系是世界设定，`power_history` 里暂时没人引用不代表它不存在。只有同义写法（炼气/练气、结丹/金丹）才合并。`stages` 只在原文写出分层时填，没写就留空：给元婴硬填「初期 / 中期 / 后期」，评测会记成臆造。
+**总述点名的境界都要留下。** `realms.py write` 会把扫描到的境界词全部写进 `realms.json`；人工核对时不要因为「前 N 章没有具名修士」删掉其中几级——境界体系是世界设定，`power_history` 里暂时没人引用不代表它不存在。只有同义写法（炼气/练气、结丹/金丹）才合并。`write` 写出的 `stages` 为空；人工核对时只在原文写出分层时填，没写就留空：给元婴硬填「初期 / 中期 / 后期」，评测会记成臆造。
 
 **已存在 `realms.json` 时不覆盖**（人工改过的不能被扫描结果盖掉），要按本次扫描重建加 `--force`。
 
@@ -267,7 +267,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
 - `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--skip-validate`。
-- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--name`。
+- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
