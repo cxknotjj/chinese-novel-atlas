@@ -11,7 +11,8 @@
 | 层 | 位置 | 作用 |
 | --- | --- | --- |
 | 抽取 | `lint_batch.py` 的 `entity_alias_generic` 警告 | 实体别名是职务/泛称时当场提示改写，不等 merge |
-| 归并 | `na_names.py` 的 `GENERIC_ALIAS_EXTRA` | 职务/称谓/泛称称呼不进别名索引，共用一个称呼也不并簇 |
+| 归并 | `na_names.py` 的 `GENERIC_ALIAS_EXTRA` | 职务/称谓/外貌/姓氏描述不进别名索引，共用一个称呼也不并簇 |
+| 去重 | `na_merge_entities.py` 的 `cooccurrence_blocks` | 同一批次里同时出现的两个 id 是两个人，别名不把他们连起来 |
 | 排障 | `na_merge_entities.py` 的 `split_ineffective` | `merge_overrides.json` 的 `split` 没拆开时明确报错并说明原因 |
 | 校验 | `na_merge_entities.py` 的 `realm_conflicts` | 一个并簇里并存两个修为值时报告，区分「跨批次进阶」与「两人误并」 |
 | 口径 | `references/schema.md` / `references/analyze.md` | `aliases` 只装专称；补「两人被并成一条」的排查步骤 |
@@ -100,6 +101,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>"
 `scripts/na_merge_entities.py`：
 
 - 别名 union-find 结束后，按最终分簇复查每条 `split`；仍在一起就记 `split_failures`，并区分 `same_name`（只能改名/加限定）与 `indirect_merge`（先删共享别名）。
+- `union` 增加共现守卫：两个簇的 `_sources` 有交集（同一批次同时出现）时拒绝并簇，除非 `merge_overrides.json` 的 `merge` 白名单强制；`merge_log` 记 `cooccurrence_blocks`。
 - 同样在并簇阶段收集各成员的 `attrs.修为`：一个簇里出现两个不同值就记 `realm_conflicts`，终端提示可能是跨批次进阶，也可能是两人误并。
 - `merge_log` 增写 `summary.split_ineffective`、`summary.realm_conflicts` 与顶层清单；终端打印前几条原因。
 

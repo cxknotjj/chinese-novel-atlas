@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T20:04:20+08:00",
+  "generated_at": "2026-12-03T20:17:05+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-800.json",
@@ -8,8 +8,8 @@
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "14ea5e1af804d3bf",
-    "bytes": 1850129
+    "sha256": "47f58f29f0865f37",
+    "bytes": 1861011
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-800.json",
@@ -187,7 +187,7 @@
         }
       ],
       "recall_any": 95.39877300613497,
-      "candidates": 681,
+      "candidates": 691,
       "errors": [],
       "warnings": [
         {
@@ -203,14 +203,14 @@
           "why": "同为掩月宗十五六岁白衣女修、身怀异宝，疑为同一人被拆成两个实体（待人工确认）"
         }
       ],
-      "correct": 663,
-      "precision": 97.3568281938326,
+      "correct": 676,
+      "precision": 97.82923299565847,
       "duplicates": [
         {
           "gold": "陈师妹",
           "candidates": [
             "陈师妹",
-            "慕沛灵"
+            "陈巧倩"
           ]
         },
         {
@@ -249,6 +249,13 @@
           ]
         },
         {
+          "gold": "慕沛灵",
+          "candidates": [
+            "慕沛灵",
+            "慕师叔"
+          ]
+        },
+        {
           "gold": "火龙童子",
           "candidates": [
             "蓝前辈",
@@ -278,15 +285,8 @@
           ]
         }
       ],
-      "under_merged": 11,
+      "under_merged": 12,
       "over_merged": [
-        {
-          "candidate": "韩立",
-          "gold": [
-            "韩天啸",
-            "韩立"
-          ]
-        },
         {
           "candidate": "林老者",
           "gold": [
@@ -295,31 +295,10 @@
           ]
         },
         {
-          "candidate": "慕沛灵",
-          "gold": [
-            "慕沛灵",
-            "陈师妹"
-          ]
-        },
-        {
-          "candidate": "南宫婉",
-          "gold": [
-            "南宫婉",
-            "南宫屏"
-          ]
-        },
-        {
           "candidate": "蒙山五友",
           "gold": [
             "蒙山五友",
             "蒙山四友"
-          ]
-        },
-        {
-          "candidate": "银月",
-          "gold": [
-            "四瞳灵狐",
-            "银月"
           ]
         },
         {
@@ -366,9 +345,9 @@
       ],
       "first_ch": {
         "compared": 287,
-        "exact": 215,
-        "within2": 237,
-        "mae": 21.020905923344948
+        "exact": 220,
+        "within2": 242,
+        "mae": 14.310104529616725
       }
     },
     "places": {
@@ -515,15 +494,33 @@
     },
     "relations": {
       "gold": 178,
-      "hits": 162,
-      "recall": 91.01123595505618,
-      "pair_recall": 92.69662921348315,
+      "hits": 163,
+      "recall": 91.57303370786516,
+      "pair_recall": 94.9438202247191,
       "missed_type": [
+        {
+          "s": "韩立",
+          "t": "南宫屏",
+          "type": "social",
+          "first_ch": 362
+        },
         {
           "s": "韩立",
           "t": "慕沛灵",
           "type": "marriage",
           "first_ch": 644
+        },
+        {
+          "s": "银月",
+          "t": "四瞳灵狐",
+          "type": "conflict",
+          "first_ch": 615
+        },
+        {
+          "s": "尸魈",
+          "t": "四瞳灵狐",
+          "type": "service",
+          "first_ch": 615
         },
         {
           "s": "韩立",
@@ -1346,32 +1343,12 @@
         },
         {
           "pair": [
-            "慕沛灵",
-            "陆师兄"
-          ],
-          "candidate": "marriage",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "红拂",
             "董妮子"
           ],
           "candidate": "social",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "慕沛灵",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "marriage"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -1478,15 +1455,6 @@
             "韩立"
           ],
           "candidate": "social",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
-            "慕沛灵",
-            "陈氏大公子"
-          ],
-          "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
         },
@@ -1924,15 +1892,6 @@
         },
         {
           "pair": [
-            "慕沛灵",
-            "黄枫谷"
-          ],
-          "candidate": "service",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "刘靖",
             "李化元"
           ],
@@ -2114,12 +2073,20 @@
         {
           "pair": [
             "南宫婉",
+            "南宫屏"
+          ],
+          "candidate": "kinship",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "南宫屏",
             "韩立"
           ],
           "candidate": "conflict",
           "gold": [
-            "romance",
-            "marriage"
+            "social"
           ],
           "labeled_pair": true
         },
@@ -2129,6 +2096,15 @@
             "韩立"
           ],
           "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "南宫屏",
+            "掩月宗"
+          ],
+          "candidate": "service",
           "gold": [],
           "labeled_pair": false
         },
@@ -2221,17 +2197,6 @@
           "candidate": "service",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "妙音门",
-            "韩立"
-          ],
-          "candidate": "service",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2696,12 +2661,25 @@
         },
         {
           "pair": [
-            "尸魈",
+            "四瞳灵狐",
             "银月"
           ],
+          "candidate": "service",
+          "gold": [
+            "conflict"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
+            "四瞳灵狐",
+            "尸魈"
+          ],
           "candidate": "conflict",
-          "gold": [],
-          "labeled_pair": false
+          "gold": [
+            "service"
+          ],
+          "labeled_pair": true
         },
         {
           "pair": [
@@ -2824,6 +2802,17 @@
         },
         {
           "pair": [
+            "慕沛灵",
+            "韩立"
+          ],
+          "candidate": "social",
+          "gold": [
+            "marriage"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
             "至木灵婴",
             "韩立"
           ],
@@ -2873,6 +2862,15 @@
           "pair": [
             "云姓老者",
             "鬼灵门"
+          ],
+          "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "南宫婉",
+            "南宫屏"
           ],
           "candidate": "social",
           "gold": [],
@@ -3230,33 +3228,10 @@
       "type_diff": [
         {
           "pair": [
-            "慕沛灵",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "南宫婉",
+            "南宫屏",
             "韩立"
           ],
           "candidate": "conflict",
-          "gold": [
-            "romance",
-            "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "妙音门",
-            "韩立"
-          ],
-          "candidate": "service",
           "gold": [
             "social"
           ],
@@ -3275,10 +3250,43 @@
         },
         {
           "pair": [
+            "四瞳灵狐",
+            "银月"
+          ],
+          "candidate": "service",
+          "gold": [
+            "conflict"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
+            "四瞳灵狐",
+            "尸魈"
+          ],
+          "candidate": "conflict",
+          "gold": [
+            "service"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
             "慕沛灵",
             "韩立"
           ],
           "candidate": "romance",
+          "gold": [
+            "marriage"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
+            "慕沛灵",
+            "韩立"
+          ],
+          "candidate": "social",
           "gold": [
             "marriage"
           ],
@@ -4142,15 +4150,6 @@
         },
         {
           "pair": [
-            "慕沛灵",
-            "陆师兄"
-          ],
-          "candidate": "marriage",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "红拂",
             "董妮子"
           ],
@@ -4263,15 +4262,6 @@
             "韩立"
           ],
           "candidate": "social",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
-            "慕沛灵",
-            "陈氏大公子"
-          ],
-          "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
         },
@@ -4709,15 +4699,6 @@
         },
         {
           "pair": [
-            "慕沛灵",
-            "黄枫谷"
-          ],
-          "candidate": "service",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "刘靖",
             "李化元"
           ],
@@ -4898,10 +4879,28 @@
         },
         {
           "pair": [
+            "南宫婉",
+            "南宫屏"
+          ],
+          "candidate": "kinship",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "董璇儿",
             "韩立"
           ],
           "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "南宫屏",
+            "掩月宗"
+          ],
+          "candidate": "service",
           "gold": [],
           "labeled_pair": false
         },
@@ -5448,15 +5447,6 @@
         {
           "pair": [
             "尸魈",
-            "银月"
-          ],
-          "candidate": "conflict",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
-            "尸魈",
             "韩立"
           ],
           "candidate": "conflict",
@@ -5602,6 +5592,15 @@
           "pair": [
             "云姓老者",
             "鬼灵门"
+          ],
+          "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "南宫婉",
+            "南宫屏"
           ],
           "candidate": "social",
           "gold": [],
@@ -5949,12 +5948,6 @@
           "first_ch": 305
         },
         {
-          "s": "韩立",
-          "t": "南宫屏",
-          "type": "social",
-          "first_ch": 362
-        },
-        {
           "s": "云掌门",
           "t": "天符门",
           "type": "service",
@@ -5965,24 +5958,6 @@
           "t": "韩立",
           "type": "social",
           "first_ch": 591
-        },
-        {
-          "s": "银月",
-          "t": "四瞳灵狐",
-          "type": "conflict",
-          "first_ch": 615
-        },
-        {
-          "s": "尸魈",
-          "t": "四瞳灵狐",
-          "type": "service",
-          "first_ch": 615
-        },
-        {
-          "s": "韩立",
-          "t": "韩天啸",
-          "type": "kinship",
-          "first_ch": 662
         },
         {
           "s": "黄沙部",
@@ -6003,8 +5978,16 @@
           "first_ch": 761
         }
       ],
-      "unresolved": 314,
+      "unresolved": 323,
       "unresolved_entities": [
+        {
+          "name": "陈巧倩",
+          "edges": 5
+        },
+        {
+          "name": "毛道友",
+          "edges": 4
+        },
         {
           "name": "白姓儒生",
           "edges": 4
@@ -6075,14 +6058,6 @@
         },
         {
           "name": "魔焰门",
-          "edges": 3
-        },
-        {
-          "name": "古长老",
-          "edges": 3
-        },
-        {
-          "name": "隐煞门",
           "edges": 3
         }
       ]
@@ -6381,8 +6356,8 @@
       }
     },
     "evidence": {
-      "total": 1249,
-      "valid": 1249,
+      "total": 1258,
+      "valid": 1258,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 0,

@@ -148,7 +148,13 @@ def merge_entities(batches, overrides=None):
             if ident:
                 id_to_idx[ident] = i
 
-    def union(a, b):
+    # 同一批次里同时出场的两个 id 一定是两个人：别名并簇若把这两个簇连起来，
+    # 说明这个别名在两人之间共用（父子同姓、同门同称谓……），宁可少并。
+    cluster_sources = [set(e.get("_sources") or set()) for e in pool]
+    cooccur_blocks = 0
+
+    def union(a, b, force=False, allow_cooccur=False):
+        nonlocal cooccur_blocks
         ra, rb = find(a), find(b)
         if ra == rb:
             return False
@@ -157,12 +163,17 @@ def merge_entities(batches, overrides=None):
         if any(x in split.get(y, set()) or y in split.get(x, set())
                for x in ids_a for y in ids_b):
             return False
-        parent[max(ra, rb)] = min(ra, rb)
+        if not (force or allow_cooccur) and cluster_sources[ra] & cluster_sources[rb]:
+            cooccur_blocks += 1
+            return False
+        root = min(ra, rb)
+        parent[max(ra, rb)] = root
+        cluster_sources[root] = cluster_sources[ra] | cluster_sources[rb]
         return True
 
     for pair in overrides.get("merge") or []:
         if len(pair) == 2 and pair[0] in id_to_idx and pair[1] in id_to_idx:
-            union(id_to_idx[pair[0]], id_to_idx[pair[1]])
+            union(id_to_idx[pair[0]], id_to_idx[pair[1]], force=True)
 
     name_to_idx = {}
     for i, e in enumerate(pool):
@@ -217,7 +228,7 @@ def merge_entities(batches, overrides=None):
                     "target_first_ch": pool[target].get("first_ch"),
                 })
                 continue
-        if union(members[0], target):
+        if union(members[0], target, allow_cooccur=True):
             alias_merges.append({
                 "alias": an,
                 "merged_name": pool[members[0]].get("name"),
@@ -386,6 +397,7 @@ def merge_entities(batches, overrides=None):
             "alias_name_conflicts": len(alias_conflicts),
             "split_ineffective": len(split_failed),
             "realm_conflicts": len(realm_conflicts),
+            "cooccurrence_blocks": cooccur_blocks,
         },
         "clusters": clusters_log,
         "name_merges": name_merges,

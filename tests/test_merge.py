@@ -126,8 +126,13 @@ class GenericAliasTest(unittest.TestCase):
                   "老怪物", "老家伙", "小家伙"):
             self.assertTrue(is_generic_alias(a), a)
 
-    def test_surname_qualified_alias_is_personal(self):
-        for a in ("甲师兄", "甲长老", "甲道友"):
+    def test_descriptor_alias_is_generic(self):
+        for a in ("冷艳女子", "蒙面女子", "文姓青年", "云姓老者", "陈氏女修",
+                  "本侯", "侍妾"):
+            self.assertTrue(is_generic_alias(a), a)
+
+    def test_proper_nickname_is_personal(self):
+        for a in ("甲师兄", "甲长老", "甲道友", "甲老魔", "阿丙", "甲号"):
             self.assertFalse(is_generic_alias(a), a)
 
     def test_shared_role_alias_does_not_merge_two_people(self):
@@ -153,16 +158,46 @@ class GenericAliasTest(unittest.TestCase):
         self.assertEqual(log["summary"]["alias_merges"], 0)
 
 
+class CooccurrenceTest(unittest.TestCase):
+    """同一批次里同时出现的两个 id 是两个人，别名不能把他们连起来。"""
+
+    def test_cooccurring_records_do_not_merge(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"]},
+            {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"]},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["cooccurrence_blocks"], 1)
+
+    def test_same_alias_across_batches_still_merges(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"]},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"]},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["cooccurrence_blocks"], 0)
+
+
 class RealmConflictTest(unittest.TestCase):
     """一个实体只该有一套当前修为；并簇后并存两套就要报出来。"""
 
     def test_alias_cluster_with_two_realms_is_reported(self):
-        batches = [("batch-01.json", {"entities": [
-            {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"],
-             "first_ch": 10, "attrs": {"修为": "元婴中期顶峰"}},
-            {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"],
-             "first_ch": 90, "attrs": {"修为": "元婴后期"}},
-        ]})]
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"],
+                 "first_ch": 10, "attrs": {"修为": "元婴中期顶峰"}},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"],
+                 "first_ch": 90, "attrs": {"修为": "元婴后期"}},
+            ]}),
+        ]
         ents, _, log = merge_entities(batches)
         self.assertEqual(len(ents), 1)
         self.assertEqual(log["summary"]["realm_conflicts"], 1)
