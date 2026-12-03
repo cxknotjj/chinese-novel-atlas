@@ -1,13 +1,13 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:33:32+08:00",
+  "generated_at": "2026-12-03T18:37:01+08:00",
   "runs": {
     "凡人修仙传": {
       "book": "凡人修仙传",
       "limit": 200,
       "gold": "eval/gold/凡人修仙传-1-200.json",
       "candidate": "output/凡人修仙传/data.json",
-      "candidate_sha256": "5a72fec0b720a85b",
+      "candidate_sha256": "99ea06441660f4e1",
       "record": "eval/runs/凡人修仙传-200.json",
       "chapters": 100.0,
       "entities": {
@@ -27,12 +27,12 @@
       "relations": {
         "recall": 100.0,
         "pair_recall": 100.0,
-        "unresolved": 73
+        "unresolved": 70
       },
       "foreshadows": {
         "recall": 100.0,
-        "payoff_ok": 8,
-        "payoff_total": 11
+        "payoff_ok": 10,
+        "payoff_total": 10
       },
       "realms": {
         "recall": 100.0

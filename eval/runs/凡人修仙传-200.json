@@ -1,15 +1,15 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:33:32+08:00",
+  "generated_at": "2026-12-03T18:37:01+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-200.json",
-    "sha256": "b463abc56d0307fa"
+    "sha256": "06534ea3af1944ac"
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "5a72fec0b720a85b",
-    "bytes": 1828389
+    "sha256": "99ea06441660f4e1",
+    "bytes": 1829310
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-200.json",
@@ -90,9 +90,9 @@
       ],
       "first_ch": {
         "compared": 124,
-        "exact": 98,
-        "within2": 109,
-        "mae": 4.564516129032258
+        "exact": 113,
+        "within2": 124,
+        "mae": 0.10483870967741936
       }
     },
     "places": {
@@ -166,7 +166,7 @@
       "recall": 100.0,
       "pair_recall": 100.0,
       "missed_type": [],
-      "candidate_edges": 151,
+      "candidate_edges": 154,
       "extra": [
         {
           "pair": [
@@ -791,6 +791,15 @@
         },
         {
           "pair": [
+            "吴风",
+            "黄枫谷"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "红拂",
             "黄枫谷"
           ],
@@ -809,7 +818,25 @@
         },
         {
           "pair": [
+            "叶长老",
+            "吴风"
+          ],
+          "candidate": "alliance",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "王师叔",
+            "韩立"
+          ],
+          "candidate": "mentorship",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "吴风",
             "韩立"
           ],
           "candidate": "mentorship",
@@ -1604,6 +1631,15 @@
         },
         {
           "pair": [
+            "吴风",
+            "黄枫谷"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "红拂",
             "黄枫谷"
           ],
@@ -1622,7 +1658,25 @@
         },
         {
           "pair": [
+            "叶长老",
+            "吴风"
+          ],
+          "candidate": "alliance",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "王师叔",
+            "韩立"
+          ],
+          "candidate": "mentorship",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "吴风",
             "韩立"
           ],
           "candidate": "mentorship",
@@ -1793,7 +1847,7 @@
         }
       ],
       "misses": [],
-      "unresolved": 73,
+      "unresolved": 70,
       "unresolved_entities": [
         {
           "name": "李化元",
@@ -1821,10 +1875,6 @@
         },
         {
           "name": "席铁牛",
-          "edges": 3
-        },
-        {
-          "name": "吴管事",
           "edges": 3
         },
         {
@@ -1874,6 +1924,10 @@
         {
           "name": "蓝衣人",
           "edges": 2
+        },
+        {
+          "name": "慕容衫",
+          "edges": 2
         }
       ]
     },
@@ -1881,12 +1935,12 @@
       "gold": 17,
       "hits": 17,
       "recall": 100.0,
-      "candidates": 119,
+      "candidates": 120,
       "matched_candidates": 17,
       "misses": [],
       "payoff": {
-        "ok": 8,
-        "total": 11
+        "ok": 10,
+        "total": 10
       }
     },
     "realms": {
@@ -1992,8 +2046,8 @@
       }
     },
     "evidence": {
-      "total": 410,
-      "valid": 410,
+      "total": 412,
+      "valid": 412,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 5,

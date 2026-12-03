@@ -1605,8 +1605,11 @@
     {
       "name": "吴风",
       "type": "character",
-      "aliases": [],
-      "first_ch": 149,
+      "aliases": [
+        "吴师兄",
+        "吴管事"
+      ],
+      "first_ch": 144,
       "required": true,
       "note": "黄枫谷传功阁弟子，为韩立讲法术"
     },
@@ -1659,9 +1662,10 @@
       "type": "character",
       "aliases": [
         "陈兄",
-        "陈家大公子"
+        "陈家大公子",
+        "韩铁铸"
       ],
-      "first_ch": 199,
+      "first_ch": 99,
       "required": true,
       "note": "陈师妹长兄，黄枫谷弟子，为筑基丹参加血色试炼",
       "surface": [
@@ -3090,7 +3094,7 @@
       "id": "g_f09",
       "content": "李师祖与浮云子以禁地收获设赌",
       "plant_ch": 176,
-      "payoff_ch": 186,
+      "payoff_ch": null,
       "keys": [
         "赌约"
       ]

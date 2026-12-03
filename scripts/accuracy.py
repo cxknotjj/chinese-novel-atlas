@@ -376,15 +376,23 @@ def compare_foreshadows(gold: Gold, data, limit):
     hits, misses, payoff_ok, payoff_total = [], [], 0, 0
     for g in gold.foreshadows:
         best = None
+        options = []
         for i, c in enumerate(cand):
             # 埋设章允许 ±1：同一线索常在第 6 章标题点出、第 7 章正文落实。
-            if i in used or abs((c.get("plant_ch") or 0) - (g.get("plant_ch") or 0)) > 1:
+            if i in used:
+                continue
+            gap = abs((c.get("plant_ch") or 0) - (g.get("plant_ch") or 0))
+            if gap > 1:
                 continue
             hay = norm(c.get("content", "")) + norm(c.get("note", "")) + \
                 "".join(norm(k) for k in (c.get("keywords") or []))
             if any(norm(k) and norm(k) in hay for k in (g.get("keys") or [])):
-                best = (i, c)
-                break
+                options.append((gap, i, c))
+        if options:
+            # 邻近章节常有另一条无关伏笔：先取埋设章最近的那条，
+            # 否则「差 1 章」的旧条目会抢走本该匹配的新条目。
+            options.sort(key=lambda x: (x[0], x[1]))
+            best = (options[0][1], options[0][2])
         if not best:
             misses.append({"gold": g["id"], "plant_ch": g.get("plant_ch"),
                            "content": g.get("content"), "keys": g.get("keys")})

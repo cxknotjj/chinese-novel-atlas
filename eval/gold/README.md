@@ -142,6 +142,10 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
 层级的判定口径分别以 `references/place-taxonomy.md` 与 `references/analyze.md`
 为准；gold 和抽取 agent 看同一份约定，否则评的是分类偏好而不是推断能力。
 
+## first_ch 口径
+
+`first_ch` 取「名字或别名第一次出现」的章，不是正名首现，也不是登场 / 详写章。例：陈氏大公子的别名「韩铁铸」第 99 章先出现，就记 99；第 199 章才用正名。同理，门派与灵药按总述点名 / 名单章记，不记正式登场或实际采集的章。
+
 ## 未解端点是什么
 
 `accuracy` 的「未解端点」统计候选关系里、端点不在 gold 的边。它**不是抽取错误**：
