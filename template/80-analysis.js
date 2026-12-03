@@ -263,7 +263,13 @@
   }
 
   /* ================= 境界 ================= */
+  const REALM_PAGE_SIZE = 15;
+  const BATTLE_PAGE_SIZE = 15;
+  let realmCharPage = 0;
+  let realmBattlePage = 0;
+
   function renderRealms() {
+    const scrollTop = views.realms.scrollTop;
     // 主角（关系最多者）置顶，其余按最终修为降序
     const mainId = [...deg.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
     // 没有 power_history 的角色用 attrs.修为 补一个「仅当前境界」的推定节点：
@@ -295,6 +301,10 @@
         const pb = b.power_history[b.power_history.length - 1];
         return levelNum(pb) - levelNum(pa);
       });
+
+    const charPages = Math.max(1, Math.ceil(chars.length / REALM_PAGE_SIZE));
+    realmCharPage = Math.min(realmCharPage, charPages - 1);
+    const pageChars = chars.slice(realmCharPage * REALM_PAGE_SIZE, (realmCharPage + 1) * REALM_PAGE_SIZE);
 
     const ladder = REALMS.map(r => {
       const st = r.stages || [];
@@ -329,7 +339,7 @@
       return a;
     }
 
-    const rows = chars.map(e => {
+    const rows = pageChars.map(e => {
       const h = e.power_history;
       const inferred = e._inferred;
       const segs = h.map((p, i) => {
@@ -350,12 +360,15 @@
 
     const battles = [];
     CHAPTERS.forEach(c => (c.battles || []).forEach(b => battles.push(Object.assign({ ch: c.ch }, b))));
+    const battlePages = Math.max(1, Math.ceil(battles.length / BATTLE_PAGE_SIZE));
+    realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
+    const pageBattles = battles.slice(realmBattlePage * BATTLE_PAGE_SIZE, (realmBattlePage + 1) * BATTLE_PAGE_SIZE);
 
     views.realms.innerHTML = `
       <h2>境界阶梯 <span class="n">${REALMS.length} 级</span></h2>
       <div class="realm-ladder">${ladder}</div>
 
-      <h2>各角色境界轨迹 <span class="n">横轴为章号</span></h2>
+      <h2>各角色境界轨迹 <span class="n">横轴为章号 · 第 ${realmCharPage + 1} / ${charPages} 页</span></h2>
       <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
       <div class="gantt">
         ${rows}
@@ -364,10 +377,11 @@
             <span class="gantt-tick" style="left:${(X(c) / W * 100).toFixed(2)}%">${c}</span>`).join('')}
         </div>
       </div>
+      ${pagerHTML(chars.length, realmCharPage, REALM_PAGE_SIZE, 'realmpage')}
 
       ${battles.length ? `
-      <h2>战斗记录 <span class="n">负值为越级挑战</span></h2>
-      ${battles.map(b => {
+      <h2>战斗记录 <span class="n">负值为越级挑战 · 第 ${realmBattlePage + 1} / ${battlePages} 页</span></h2>
+      ${pageBattles.map(b => {
         const pa = powerAtCh(b.a || b.s, b.ch), pb = powerAtCh(b.b || b.t, b.ch);
         const diff = levelNum(pa) - levelNum(pb);
         return `
@@ -382,11 +396,27 @@
             ${diff < 0 ? `境界差 ${fbLayer(diff)} · 越级` : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶'}
           </div>
         </div>`;
-      }).join('')}` : ''}
+      }).join('')}
+      ${pagerHTML(battles.length, realmBattlePage, BATTLE_PAGE_SIZE, 'battlepage')}` : ''}
     `;
     views.realms.querySelectorAll('[data-ent]').forEach(el => {
       el.addEventListener('click', () => select(el.dataset.ent));
     });
+    views.realms.querySelectorAll('[data-realmpage]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled) return;
+      realmCharPage = +b.dataset.realmpage;
+      renderRealms();
+      const h = [...views.realms.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('各角色境界轨迹'));
+      if (h) h.scrollIntoView({ block: 'start' });
+    }));
+    views.realms.querySelectorAll('[data-battlepage]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled) return;
+      realmBattlePage = +b.dataset.battlepage;
+      renderRealms();
+      const h = [...views.realms.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('战斗记录'));
+      if (h) h.scrollIntoView({ block: 'start' });
+    }));
+    views.realms.scrollTop = scrollTop;
   }
 
   /* ================= 伏笔 ================= */
