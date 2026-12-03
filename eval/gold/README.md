@@ -143,8 +143,14 @@ gold 的字段比 `data.json` 少（没有 id、简介、关系证据、章节�
 章」。渲染出来必然比正常产物空（地图页无布局、节奏页一条直线），那是 gold 的数据
 边界，不是产品缺陷，留在仓库里容易被误当成交付物。
 
-所以这个目录只留三样东西：**标注数据**、`audit_gold.py`（自审）、
-`scripts/accuracy.py`（打分）。
+所以这个目录只留四样东西：**标注数据**、`audit_gold.py`（自审）、
+`scripts/accuracy.py`（打分）、`score.py`（把分数落盘成记录）。
+
+`score.py` 是「每次重跑数据后」的入口：把 `eval/gold/*.json` 的 `book` 字段配对到
+`output/{书名}/data.json`，复用 `accuracy.evaluate()` 的同一套口径，写
+`eval/runs/{书名}-{章数}.json`（完整报告 + 候选 sha256）与 `eval/runs/latest.json`
+（全部书的最新摘要）。在仓库根跑 `python eval/score.py`；缺候选数据时打印跳过原因，
+不算失败。
 
 原来那两个演示脚本和产物已移到仓库外：`../novel-atlas-gold-preview/`，用法见那里的
 README。它们依赖 `NOVEL_ATLAS_REPO` 指向本仓库根，不再按 `eval/` 的路径推。

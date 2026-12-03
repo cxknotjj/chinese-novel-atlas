@@ -500,20 +500,18 @@ def check_evidence(data, chapters, limit):
             "examples": bad[:20]}
 
 
-def run(args):
-    book = book_of(args.book)
-    data_path = Path(args.data) if args.data else book / "data.json"
-    if not data_path.is_file():
-        raise SystemExit(f"找不到候选数据 {data_path}\n  先跑 merge.py，或用 --data 指到别的文件")
-    gold_path = Path(args.gold)
-    if not gold_path.is_file():
-        raise SystemExit(
-            f"找不到 gold set {gold_path}\n"
-            "  用 --gold 指到标注文件；最小字段：chapters[] / entities[] / relations[] /\n"
-            "  foreshadows[] / realms[]（口径见 SKILL.md「评测」一节）")
+def evaluate(book, gold_path, data_path, limit=None):
+    """算一次完整评分，返回 (gold, report)。
+
+    只读、不打印；CLI 与仓库侧的 `eval/score.py` 共用这一份口径，
+    避免「终端看到的指标」和「落盘的记录」各算一套。
+    """
+    book = Path(book)
+    gold_path = Path(gold_path)
+    data_path = Path(data_path)
     gold = Gold(json.loads(gold_path.read_text(encoding="utf-8")))
     data = json.loads(data_path.read_text(encoding="utf-8"))
-    limit = args.limit or (gold.doc.get("range") or [1, 200])[-1]
+    limit = limit or (gold.doc.get("range") or [1, 200])[-1]
 
     chapters = load_chapters(book, limit)
     chapter_report = compare_chapters(gold, data, limit)
@@ -537,6 +535,22 @@ def run(args):
         "relations": rel, "foreshadows": fore, "realms": realm,
         "evidence": ev, "gold_warnings": gaudit,
     }
+    return gold, report
+
+
+def run(args):
+    book = book_of(args.book)
+    data_path = Path(args.data) if args.data else book / "data.json"
+    if not data_path.is_file():
+        raise SystemExit(f"找不到候选数据 {data_path}\n  先跑 merge.py，或用 --data 指到别的文件")
+    gold_path = Path(args.gold)
+    if not gold_path.is_file():
+        raise SystemExit(
+            f"找不到 gold set {gold_path}\n"
+            "  用 --gold 指到标注文件；最小字段：chapters[] / entities[] / relations[] /\n"
+            "  foreshadows[] / realms[]（口径见 SKILL.md「评测」一节）")
+
+    gold, report = evaluate(book, gold_path, data_path, args.limit)
     code = 0
     if args.json:
         emit_json("accuracy", book, code, **report)

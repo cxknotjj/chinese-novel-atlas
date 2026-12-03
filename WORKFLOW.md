@@ -201,15 +201,24 @@ python "<SKILL_DIR>/scripts/anomalies.py" --book "output/<书名>"
 python "<SKILL_DIR>/scripts/build.py" --book "output/<书名>"
 ```
 
+```bash
+python eval/score.py
+```
+
+最后一条在仓库根跑，用 gold set 给这次产出打分并把记录写进 `eval/runs/`；它复用
+`scripts/accuracy.py` 的口径，但脚本放在 `eval/` 而不是 `scripts/`，不进 skill 包。
+
 **验收判据**
 
 - `validate.py` 末行为「结果：通过」（可带警告）；`place_levels.py … check` 退出码 0；`anomalies.json` 生成。
 - `build.py` 输出末尾为「单文件内嵌（数据 + 素材）」；只抽了部分章时页面会标明覆盖范围，属预期。
+- `eval/runs/<书名>-<章数>.json` 与 `latest.json` 已更新，`candidate.sha256` 与当前 `data.json` 一致；与上一份记录比，指标掉下来的项要在提交说明里写清原因。
 
 **踩过的坑**
 
 - `merge.py` 的 `--genre` / `--platform` / `--status` 在 1.4.0 及以前**不粘住**：第二次重跑省略它们会把 `meta.genre` 重置成「未标注」、platform 置空，且不报错。1.5.0 起改为写进 `meta.json` 后自动复用，重跑不必再带（这条坑正是这次改动的原因）。
 - `build.py` 默认 `--delivery single`（数据与素材都内嵌）。用 `--delivery assets` / `link` 出站点形态时，分发要连 `assets/`（和 `data.js`）一起拷。
+- 评分脚本在仓库 `eval/`，不要拷进 `skills/novel-atlas/scripts/`：`sync_skills.py --check` 会报「余」，而且 skill 用户没有 gold set，装上只会撞「找不到 gold set」。
 
 ## 阶段 6 · 数据侧收尾：补写被分离实体的简介
 
@@ -383,7 +392,7 @@ git commit -F <消息文件>
 - [ ] 代码：`na_names.py` 泛称集合/正则/判定/冲突检测落地；`na_merge_entities.py` 拦截分支、别名桶判别、冲突日志字段落地
 - [ ] 测试：定向用例通过后跑全量 `discover -s tests -q`；既有名用例语义不变；先同步副本再测
 - [ ] 探针：临时脚本内存直调 `merge_entities` 抽查主角别名；确认无独立人物正名残留，可疑项都进冲突清单
-- [ ] 重跑：merge（首次带 genre/platform/status，此后由 meta.json 记住）→ mentions apply → validate → place_levels check → anomalies → build（默认单文件，疑点视图加 `--with-anomalies`）
+- [ ] 重跑：merge（首次带 genre/platform/status，此后由 meta.json 记住）→ mentions apply → validate → place_levels check → anomalies → build（默认单文件，疑点视图加 `--with-anomalies`）→ `eval/score.py` 落盘评分记录
 - [ ] 收尾：缺简介实体打包上下文 → 子 agent 按原文写 → 回填批次 → 重跑 merge；`_2` 组 merge 后从主条继承
 - [ ] 版本：SKILL.md / plugin.json / marketplace.json 三处版本号 + CHANGELOG（Added/Changed/Docs/Data）+ analyze.md；sync 后 --check 无漂移
 - [ ] 重装：打包到带 `.zip` 路径 → 空目录解压 → atlas_map info + 全部 CLI 逐个 --help 冒烟（数量以 `scripts/` 下入口为准） → 真实数据 e2e → robocopy 覆盖副本 → 哈希逐个核对 → 全量测试 + --check → 清理临时目录

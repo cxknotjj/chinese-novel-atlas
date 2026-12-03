@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.5.4 — 2026-12-03
+
+**评分不再只留在终端：每次重跑数据后落一份可 diff 的记录。**
+
+`accuracy.py` 以前只把分数打到 stdout，重跑一次数据，上一次的分数就没了；改规则前后想对比，只能翻终端历史。这次补上「记录」这一环，且全部放在仓库侧，skill 包不加任何东西。
+
+### Added
+
+- `eval/score.py`：把 `eval/gold/*.json` 的 `book` 字段与 `output/{书名}/data.json` 自动配对，复用 `accuracy.evaluate()` 的同一套口径，写 `eval/runs/{书名}-{章数}.json`（完整报告 + 候选 sha256）与 `eval/runs/latest.json`（全部书摘要）。支持 `--book` / `--gold` / `--data` / `--limit` / `--out` / `--json`。
+- `tests/test_score.py`：配对、落盘、缺候选的退出码，以及 `--limit` 决定记录文件名。
+
+### Changed
+
+- `accuracy.py` 抽出 `evaluate()`，CLI 与评分记录共用一份计算，避免终端与落盘各算一套。
+- `README.md` / `WORKFLOW.md` / `eval/gold/README.md` 写明「重跑数据后跑 `python eval/score.py`」与记录位置。
+
+skill 包运行时内容未变（`accuracy.py` 仍在 `NEVER_VENDOR`，`eval/` 不参与同步），版本同步只为发布记录一致。
+
 ## 2.5.3 — 2026-12-03
 
 **gold set 补上地点层级与境界分层：把「agent 能不能推断出来」纳入评分。**
