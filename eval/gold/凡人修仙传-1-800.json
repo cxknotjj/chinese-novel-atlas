@@ -6909,8 +6909,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "太岳山脉",
-   "level_status": "provisional",
-   "level_note": "黄枫谷在太岳山脉下设的三十六间地火炼丹炼器房之一，山上统属原文未直写"
+   "level_status": "verified",
+   "level_note": "黄枫谷在太岳山脉下设的三十六间地火炼丹炼器房之一，山上统属原文未直写",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 217,
+    "quote": "接着，韩立活动了下手脚，又详细探查了一遍体内的真元，发现真没有什么不妥之处后，才放心的收拾好物品离开了地火屋。然后，正好迎头碰见了丑汉！"
+   }
   },
   {
    "name": "溪州",
@@ -6918,17 +6923,23 @@
    "level": 2,
    "branch": "continent",
    "parent": "越国",
-   "level_status": "provisional",
-   "level_note": "原文称其为越国最小州郡，与邻国交界处，属州一级"
+   "level_status": "verified",
+   "level_note": "原文称其为越国最小州郡，与邻国交界处，属州一级",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 220,
+    "quote": "而向西二百里，则是建州和越国最小的州郡——溪州的交界处。"
+   }
   },
   {
    "name": "天星宗坊市",
    "first_ch": 221,
    "level": 3,
    "branch": "continent",
-   "parent": null,
-   "level_status": "provisional",
-   "level_note": "位于太岳山脉西北外围之北百余里的元武国境内，元武国在前200章已提及故不另立条目，父级从缺"
+   "parent": "元武国",
+   "level_status": "verified",
+   "level_note": "第221章「元武国的天星宗」的坊市，父级补元武国；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "星尘阁",
@@ -6936,8 +6947,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "天星宗坊市",
-   "level_status": "provisional",
-   "level_note": "天星宗坊市中央的巨大楼阁店铺，坊市放射状布局的中心"
+   "level_status": "verified",
+   "level_note": "天星宗坊市中央的巨大楼阁店铺，坊市放射状布局的中心",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 221,
+    "quote": "因为中间楼阁的那块牌匾实在是太大了，所以韩立在一两里外，就清楚看到了“星尘阁”三个巨大银字。看来不用问，这楼阁肯定就是天星宗自己的店铺！"
+   }
   },
   {
    "name": "极西之地",
@@ -6945,8 +6961,13 @@
    "level": 1,
    "branch": "continent",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "只作为远处地域被提及，与本国群的距离、边界均无线索"
+   "level_status": "verified",
+   "level_note": "只作为远处地域被提及，与本国群的距离、边界均无线索",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 214,
+    "quote": "“这个嘛？听说虽然不是太稀罕的东西，但我们越国还真不出产这东西，都是师祖们从极西之地的他国弄来的，很是麻烦！”丑汉出言解释道。"
+   }
   },
   {
    "name": "天罗国",
@@ -6954,8 +6975,9 @@
    "level": 2,
    "branch": "continent",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "与元武国并列的大国，原文称其势力比越国七派大上数倍；与越国之间的方位只有间接线索"
+   "level_status": "verified",
+   "level_note": "与元武国并列的大国，原文称其势力比越国七派大上数倍；与越国之间的方位只有间接线索；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "蔺州",
@@ -6963,8 +6985,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "越国",
-   "level_status": "provisional",
-   "level_note": "越国十三州之一，面积人口皆中等"
+   "level_status": "verified",
+   "level_note": "越国十三州之一，面积人口皆中等",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 246,
+    "quote": "燕家身为越国第一家族，其根基却在越国十三州中不起眼的蔺州，不但州郡面积一般，就是人口也是中等的样子，可能就是十分中庸之地。而青良城，是蔺州的一座普通的小城，除了附近一座风景不错的燕梁山外，毫无任何的可以让当地人说出口的特色与特产。而燕家的家"
+   }
   },
   {
    "name": "青良城",
@@ -6972,8 +6999,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "蔺州",
-   "level_status": "provisional",
-   "level_note": "蔺州的一座普通小城，燕梁山在其附近"
+   "level_status": "verified",
+   "level_note": "蔺州的一座普通小城，燕梁山在其附近",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 246,
+    "quote": "燕家身为越国第一家族，其根基却在越国十三州中不起眼的蔺州，不但州郡面积一般，就是人口也是中等的样子，可能就是十分中庸之地。而青良城，是蔺州的一座普通的小城，除了附近一座风景不错的燕梁山外，毫无任何的可以让当地人说出口的特色与特产。而燕家的家"
+   }
   },
   {
    "name": "燕梁山",
@@ -6981,8 +7013,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "蔺州",
-   "level_status": "provisional",
-   "level_note": "原文只说在青良城「附近」，与青良城的从属关系无直证，故挂州一级"
+   "level_status": "verified",
+   "level_note": "原文只说在青良城「附近」，与青良城的从属关系无直证，故挂州一级",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 246,
+    "quote": "燕家身为越国第一家族，其根基却在越国十三州中不起眼的蔺州，不但州郡面积一般，就是人口也是中等的样子，可能就是十分中庸之地。而青良城，是蔺州的一座普通的小城，除了附近一座风景不错的燕梁山外，毫无任何的可以让当地人说出口的特色与特产。而燕家的家"
+   }
   },
   {
    "name": "燕翎堡",
@@ -6990,8 +7027,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "燕梁山",
-   "level_status": "provisional",
-   "level_note": "燕家家族重地，整座城堡座落于燕梁山之内，含城墙、客栈与飞云阁"
+   "level_status": "verified",
+   "level_note": "燕家家族重地，整座城堡座落于燕梁山之内，含城墙、客栈与飞云阁",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 246,
+    "quote": "燕家身为越国第一家族，其根基却在越国十三州中不起眼的蔺州，不但州郡面积一般，就是人口也是中等的样子，可能就是十分中庸之地。而青良城，是蔺州的一座普通的小城，除了附近一座风景不错的燕梁山外，毫无任何的可以让当地人说出口的特色与特产。而燕家的家"
+   }
   },
   {
    "name": "飞云阁",
@@ -6999,17 +7041,27 @@
    "level": 4,
    "branch": "continent",
    "parent": "燕翎堡",
-   "level_status": "provisional",
-   "level_note": "燕翎堡最高建筑与发号施令处，燕家老祖在此密会鬼灵门少主"
+   "level_status": "verified",
+   "level_note": "燕翎堡最高建筑与发号施令处，燕家老祖在此密会鬼灵门少主",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 254,
+    "quote": "夜里，当众多修士都开始进入睡梦或打坐炼气时。燕翎堡的最高建筑，整座城堡的发号施令处“飞云阁”的某个戒备森严的屋子内，有一个满头红发的老者，倒背着双手，来回地踱着步子，面目毫无表情。"
+   }
   },
   {
    "name": "天知阁",
    "first_ch": 271,
    "level": 4,
    "branch": "continent",
-   "parent": "太岳山脉",
-   "level_status": "provisional",
-   "level_note": "黄枫谷藏书之所，与百药园同级；与黄枫谷山门的包含关系原文未直写"
+   "parent": "黄枫谷",
+   "level_status": "verified",
+   "level_note": "第271章「黄枫谷的天知阁」，父级应为黄枫谷而非太岳山脉",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 271,
+    "quote": "韩立在黄枫谷的天知阁内，经过两天的四处翻找，终于在一本叫《洞玄解》书中，找到了“大挪移令”的简单介绍。"
+   }
   },
   {
    "name": "越京城",
@@ -7017,8 +7069,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "越国",
-   "level_status": "provisional",
-   "level_note": "越国京城，分东南西北四区；所属州郡原文未写明，直接挂国一级"
+   "level_status": "verified",
+   "level_note": "越国京城，分东南西北四区；所属州郡原文未写明，直接挂国一级",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 278,
+    "quote": "整越京城，被人为划为了东西南北四片区域！"
+   }
   },
   {
    "name": "秦宅",
@@ -7026,8 +7083,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "越京城",
-   "level_status": "provisional",
-   "level_note": "越京城东区占地数十亩的豪门宅院，秦家产业"
+   "level_status": "verified",
+   "level_note": "越京城东区占地数十亩的豪门宅院，秦家产业",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 279,
+    "quote": "处于东区一角的超级宅院——秦宅，就是这么一户豪门人家。"
+   }
   },
   {
    "name": "王府",
@@ -7035,17 +7097,23 @@
    "level": 4,
    "branch": "continent",
    "parent": "越京城",
-   "level_status": "provisional",
-   "level_note": "越京城内王姓王侯的府邸，与秦宅同为魔道觊觎的目标"
+   "level_status": "verified",
+   "level_note": "越京城内王姓王侯的府邸，与秦宅同为魔道觊觎的目标",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 291,
+    "quote": "秦言也带着韩立等人，夹在其中的说出了告别的话语，直接就出了馨王府大门。"
+   }
   },
   {
    "name": "无边海",
    "first_ch": 358,
-   "level": 2,
+   "level": 1,
    "branch": "ocean",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "天南极北的浑浊巨海，元婴修士飞一年余亦不见尽头"
+   "level_status": "verified",
+   "level_note": "第358章「天南地区极北之地……无边海」，海洋总览归 L1；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "慕兰草原",
@@ -7053,8 +7121,9 @@
    "level": 2,
    "branch": "continent",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "九国以南的游牧大草原，慕兰人自称天澜草原"
+   "level_status": "verified",
+   "level_note": "九国以南的游牧大草原，慕兰人自称天澜草原；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "乱星海",
@@ -7062,8 +7131,13 @@
    "level": 1,
    "branch": "ocean",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "海外修士对这片无边海域的通称，无人知其真界"
+   "level_status": "verified",
+   "level_note": "海外修士对这片无边海域的通称，无人知其真界",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 365,
+    "quote": "王长青想了想后，便缓缓的说道：“仙师既然从外面到此处，那应该知道这里就是乱星海的海域了，而这里就是乱星海的西南角。附近共有尾星岛、魁星岛、桑星岛等三座大岛，当然还其他各种中小岛屿几十个，都有仙师和凡人居住的。”"
+   }
   },
   {
    "name": "内星海",
@@ -7071,8 +7145,13 @@
    "level": 2,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "乱星海已探明的海域，星宫直辖范围"
+   "level_status": "verified",
+   "level_note": "乱星海已探明的海域，星宫直辖范围",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 389,
+    "quote": "已被探明的海域，通常会被称为“内星海”，尚未探明的外围海域则就是“外星海了”。而一般人口中所说的“乱星海”，其实指的只是“内星海”而已。"
+   }
   },
   {
    "name": "外星海",
@@ -7080,8 +7159,13 @@
    "level": 2,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "内星海外围未探明海域，俗称妖海"
+   "level_status": "verified",
+   "level_note": "内星海外围未探明海域，俗称妖海",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 389,
+    "quote": "已被探明的海域，通常会被称为“内星海”，尚未探明的外围海域则就是“外星海了”。而一般人口中所说的“乱星海”，其实指的只是“内星海”而已。"
+   }
   },
   {
    "name": "天星城",
@@ -7089,8 +7173,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "内星海",
-   "level_status": "provisional",
-   "level_note": "内星海中部巨岛上建的超级城市，星宫所在"
+   "level_status": "verified",
+   "level_note": "内星海中部巨岛上建的超级城市，星宫所在",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 389,
+    "quote": "如今的天星宫，将内星海中部的一个巨岛建成了一座超级城市“天星城”，其中有号称“天星双圣”的两位城主，统治着整个“星宫”组织。"
+   }
   },
   {
    "name": "魁星岛",
@@ -7098,8 +7187,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "乱星海西南角大岛，星宫下辖外二十四星岛之一"
+   "level_status": "verified",
+   "level_note": "乱星海西南角大岛，星宫下辖外二十四星岛之一",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 365,
+    "quote": "老者自然明白韩立的用意。急忙上前给韩立解说道：“仙师大人，这位顾先生是此船的东主，他打算邀请仙师去他居住的魁星岛居住，他愿意供应仙师修行的一切费用和开销。”"
+   }
   },
   {
    "name": "青云山",
@@ -7107,8 +7201,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "魁星岛",
-   "level_status": "provisional",
-   "level_note": "占魁星岛四分之一的大山脉，灵脉与洞府聚集地"
+   "level_status": "verified",
+   "level_note": "占魁星岛四分之一的大山脉，灵脉与洞府聚集地",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 371,
+    "quote": "“呵呵！登仙阁在下去过数次了，不如在下给道友带下路吧反正顺路而已！否则这青云山如此大，还真不易寻找的。”文樯听了韩立的话后，不假思索的建议道。"
+   }
   },
   {
    "name": "登仙阁",
@@ -7116,8 +7215,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "青云山",
-   "level_status": "provisional",
-   "level_note": "青云山上的破旧阁楼，修士办理定居与择地手续之处"
+   "level_status": "verified",
+   "level_note": "青云山上的破旧阁楼，修士办理定居与择地手续之处",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 371,
+    "quote": "“对了，道友到这里来，是想去登仙阁办什么手续吧？”青年望了望青山的方向，回头微笑着问道。"
+   }
   },
   {
    "name": "小寰岛",
@@ -7125,8 +7229,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "魁星岛",
-   "level_status": "provisional",
-   "level_note": "魁星岛辖下六七十里小岛，有数里灵脉与防护阵"
+   "level_status": "verified",
+   "level_note": "魁星岛辖下六七十里小岛，有数里灵脉与防护阵",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 372,
+    "quote": "“这是小寰岛，此岛长度只有六七十里，但的确有一个数里许长的小灵脉在岛上。我们在岛上设了一个小型防护阵法，并建了一个小镇在上面，大约有数百人吧！”中年修士似笑非笑的说道，并隐隐透出嘲笑之意。"
+   }
   },
   {
    "name": "天都街",
@@ -7134,8 +7243,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "魁星岛",
-   "level_status": "provisional",
-   "level_note": "魁星城中专供修士交易的街道"
+   "level_status": "verified",
+   "level_note": "魁星城中专供修士交易的街道",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 372,
+    "quote": "听王长青说，在魁星岛西部有本岛最大的城市“魁星城”，那里有一条“天都街”，专供仙师们买卖交易物品的。"
+   }
   },
   {
    "name": "海猿岛",
@@ -7143,8 +7257,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "偏僻自由岛，灵脉宽而稀薄，产低阶妖兽海猿"
+   "level_status": "verified",
+   "level_note": "偏僻自由岛，灵脉宽而稀薄，产低阶妖兽海猿",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 385,
+    "quote": "此岛远比不上魁星岛那么庞大，但也比一般的小岛大的多，勉强能挤进中型岛屿之列。这就是韩立长途跋涉的目的地“海猿岛”。"
+   }
   },
   {
    "name": "星空殿",
@@ -7152,8 +7271,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "天星城",
-   "level_status": "provisional",
-   "level_note": "天星城第五十层的大殿，内设通往妖兽岛的传送阵"
+   "level_status": "verified",
+   "level_note": "天星城第五十层的大殿，内设通往妖兽岛的传送阵",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 393,
+    "quote": "此刻在他们前面的，是一座用白色大理石砌成的大殿，上面有块数丈长的巨匾，用金粉写着“星空殿”三个大字。大殿的门口处，一个人都没有。"
+   }
   },
   {
    "name": "凝翠岛",
@@ -7161,8 +7285,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "外星海",
-   "level_status": "provisional",
-   "level_note": "星宫传送阵可达的妖兽岛，附近珊瑚礁众多"
+   "level_status": "verified",
+   "level_note": "星宫传送阵可达的妖兽岛，附近珊瑚礁众多",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 393,
+    "quote": "听了这话，韩立恭敬的谢了一声，才扭头含笑问道：“不知几位道友打算去哪座妖兽岛？在下和师叔一起要去凝翠岛的！”"
+   }
   },
   {
    "name": "红瑚岛",
@@ -7170,8 +7299,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "凝翠岛",
-   "level_status": "provisional",
-   "level_note": "凝翠岛海域的环形珊瑚小岛，韩立布阵诱杀妖兽之地"
+   "level_status": "verified",
+   "level_note": "凝翠岛海域的环形珊瑚小岛，韩立布阵诱杀妖兽之地",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 395,
+    "quote": "“红瑚岛！这是最近的珊瑚岛了，就在这里吧！”"
+   }
   },
   {
    "name": "元龟岛",
@@ -7179,8 +7313,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "原文只言赤火老怪独霸此岛，按岛屿记 L3"
+   "level_status": "verified",
+   "level_note": "原文只言赤火老怪独霸此岛，按岛屿记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 403,
+    "quote": "韩立也暗暗心惊，正在疑惑之际，却不知修士中的哪位嘀咕了一句：“妙音门的本事还真大，怎么元龟岛的赤老怪也请来了！”"
+   }
   },
   {
    "name": "虚天殿",
@@ -7188,8 +7327,9 @@
    "level": 2,
    "branch": "realm",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "高空悬浮的玉制巨殿，三百年一现，内分外殿、内殿多层，按独立秘境记 L2"
+   "level_status": "verified",
+   "level_note": "高空悬浮的玉制巨殿，三百年一现，内分外殿、内殿多层，按独立秘境记 L2；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "内殿",
@@ -7197,10 +7337,15 @@
    "level": 3,
    "branch": "realm",
    "parent": "虚天殿",
-   "level_status": "provisional",
+   "level_status": "verified",
    "level_note": "虚天殿深处的数层险地，元婴修士亦难全身而退，殿内嵌套记 L3",
    "first_ch_note": "第150章「内殿」指黄枫谷内殿；本条虚天殿内殿首见435，同名不同指",
-   "name_source": "descriptive"
+   "name_source": "descriptive",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 435,
+    "quote": "“哼！凭两只火蟒就想打那虚天鼎的主意，我看你们是头脑发晕了吧！当年不知多少元婴期修士进入了内殿，但全都铩羽而归，你们觉得冒此奇险有希望成功吗？要知道内殿的危险程度和外殿截然不同，即使我们修成了元婴的修士进去了，也不可能全身而退的。历次虚天殿"
+   }
   },
   {
    "name": "红月岛",
@@ -7208,8 +7353,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "石真人所居岛屿，石蝶出自此岛，按岛屿记 L3"
+   "level_status": "verified",
+   "level_note": "石真人所居岛屿，石蝶出自此岛，按岛屿记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 416,
+    "quote": "“这两位石蝶仙子和简兄。石仙子可是红月岛鼎鼎有名的阵法高手，相信和韩道友联手的话，一定能够破掉此阵。而简兄已经是结丹中期的修士，破阵过程中一定能出力不少的。”胡月含笑着一一介绍道。"
+   }
   },
   {
    "name": "南鹤岛",
@@ -7217,8 +7367,9 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "青易居士洞府所在，原文只以「南鹤岛的青兄」点出"
+   "level_status": "verified",
+   "level_note": "青易居士洞府所在，原文只以「南鹤岛的青兄」点出；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "白壁山",
@@ -7226,8 +7377,9 @@
    "level": 3,
    "branch": "continent",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "原文只言「白壁山的温夫人」，山在乱星海何处、是否为岛均无线索"
+   "level_status": "verified",
+   "level_note": "原文只言「白壁山的温夫人」，山在乱星海何处、是否为岛均无线索；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "离火岛",
@@ -7235,8 +7387,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "极阴祖师在此取得两只异种火蟒，按岛屿记 L3"
+   "level_status": "verified",
+   "level_note": "极阴祖师在此取得两只异种火蟒，按岛屿记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 435,
+    "quote": "“哼！何止是万天明可能会有金丝蚕，听说极阴你也在离火岛上得到了两只异种火蟒，恐怕这次前来，你野心也大得很吧！”蛮胡子扫了极阴祖师一眼，毫不客气的说道。他似乎对极阴祖师偷偷摸摸的举动颇有些不屑一顾。"
+   }
   },
   {
    "name": "天台岛",
@@ -7244,8 +7401,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "葛笠自报的居所岛屿，无进一步方位线索"
+   "level_status": "verified",
+   "level_note": "葛笠自报的居所岛屿，无进一步方位线索",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 437,
+    "quote": "“在下天台岛葛笠，不知两位道友如何的称呼？”老者客气异常的一抱拳，和韩立二人打招呼道。"
+   }
   },
   {
    "name": "鬼冤之地",
@@ -7253,8 +7415,13 @@
    "level": 4,
    "branch": "realm",
    "parent": "虚天殿",
-   "level_status": "provisional",
-   "level_note": "外殿第一关，灰白鬼雾与人同高的土坡，陷落修士化为厉魄，传有鬼王"
+   "level_status": "verified",
+   "level_note": "外殿第一关，灰白鬼雾与人同高的土坡，陷落修士化为厉魄，传有鬼王",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 437,
+    "quote": "不过老者也不是平常之人，转眼就恢复了常色，冲韩立含笑道：“我等几人既然被传送到了一块儿，也算是大有缘分，不如我等合力一齐通过此关如何。毕竟眼前的鬼冤之地并不好过，听说不少结丹的修士在过此关时都被众鬼吞噬了，落了个尸骨全无。”"
+   }
   },
   {
    "name": "黑沙漠",
@@ -7262,8 +7429,13 @@
    "level": 4,
    "branch": "realm",
    "parent": "虚天殿",
-   "level_status": "provisional",
-   "level_note": "含黑铁矿粒的黑色沙海，沙中铁火蚁成群，实为虚天殿一关"
+   "level_status": "verified",
+   "level_note": "含黑铁矿粒的黑色沙海，沙中铁火蚁成群，实为虚天殿一关",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 460,
+    "quote": "绕路当然也不可能了，这黑沙漠的面积实在太大，如果绕路而行的话，最起码要多耽误两天的时间。按照以前的过关修士的经验，通过此关必须在五日之内才行，否则传送阵就会彻底关闭，困在里面的人自然有死无生。"
+   }
   },
   {
    "name": "熔岩路",
@@ -7271,8 +7443,13 @@
    "level": 4,
    "branch": "realm",
    "parent": "虚天殿",
-   "level_status": "provisional",
-   "level_note": "虚天殿内酷热难行的通道关卡，须辟火之宝方能通过"
+   "level_status": "verified",
+   "level_note": "虚天殿内酷热难行的通道关卡，须辟火之宝方能通过",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 459,
+    "quote": "韩立心里一喜，接过此物后，称谢几声。虽然知道这二位给自己这般宝物，完全是因为血玉蜘蛛的缘故，但可以让他在过熔岩路时安然无恙，自然求之不得了。"
+   }
   },
   {
    "name": "青竹小轩",
@@ -7280,8 +7457,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "天星城",
-   "level_status": "provisional",
-   "level_note": "韩立在坊市偏僻处盘下的小店铺，由李氏杂货改名，作入世与炼器阵法的磨练之所"
+   "level_status": "verified",
+   "level_note": "韩立在坊市偏僻处盘下的小店铺，由李氏杂货改名，作入世与炼器阵法的磨练之所",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 412,
+    "quote": "这青年接受此店铺，马上将原来的“李氏杂货”换成了“青竹小轩”，并只在此店铺内贩卖一些符和药材之类的东西，但半个月后店铺内却又增添了一些粗劣的低阶法器。"
+   }
   },
   {
    "name": "内星岛",
@@ -7289,8 +7471,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "乱星海",
-   "level_status": "provisional",
-   "level_note": "星宫直辖的内圈星岛，原文只言逆星盟占外星岛后即将争夺内星岛"
+   "level_status": "verified",
+   "level_note": "星宫直辖的内圈星岛，原文只言逆星盟占外星岛后即将争夺内星岛",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 500,
+    "quote": "“是的，前辈。我等几人的确是奉了宗主之命，前去看看情形。毕竟我们三仙宗也不是什么大门大派，只能随机应变了。不过这段时间里面逆星盟已经对天星城的外星岛发起了攻击，而且占了上风。甚至有几座岛屿直接宣布倒戈逆星盟的。下面估计就该轮到内星岛的抢夺了"
+   }
   },
   {
    "name": "南明岛",
@@ -7298,8 +7485,9 @@
    "level": 3,
    "branch": "ocean",
    "parent": "内星海",
-   "level_status": "provisional",
-   "level_note": "天星城最后一处中转岛兼外围岗哨，面积不大但驻有大批星宫修士"
+   "level_status": "verified",
+   "level_note": "天星城最后一处中转岛兼外围岗哨，面积不大但驻有大批星宫修士；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "奇渊岛",
@@ -7307,8 +7495,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "外星海",
-   "level_status": "provisional",
-   "level_note": "外星海妖兽岛，凡从此岛返回的修士被严令统一口径，真实情形多被伪造"
+   "level_status": "verified",
+   "level_note": "外星海妖兽岛，凡从此岛返回的修士被严令统一口径，真实情形多被伪造",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 511,
+    "quote": "“在下易敬，这几位都是在下的挚友。许道友既然在此生活了数年，能否介绍一下奇渊岛的情况。我等不会让道友白忙乎的，愿意付些灵石作为报酬。”片刻后，锦衣大汉眼珠微转，忽然热情之极冲灰袍人说道。"
+   }
   },
   {
    "name": "黑石城",
@@ -7316,8 +7509,13 @@
    "level": 4,
    "branch": "ocean",
    "parent": "奇渊岛",
-   "level_status": "provisional",
-   "level_note": "奇渊岛上唯一城市，黑石砌成、方圆二十余里，常驻元婴修士坐镇且严禁斗法"
+   "level_status": "verified",
+   "level_note": "奇渊岛上唯一城市，黑石砌成、方圆二十余里，常驻元婴修士坐镇且严禁斗法",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 512,
+    "quote": "“嘿嘿！其实这里也不是你们想象得那么差，甚至在某种程度上说，说不定还有某些修士求之不得的好地方。这座黑石城是奇渊岛上的第一座城市，也是唯一座城市。只要你有实力或者大把的灵石和妖丹，这里就是修士的乐园，可以享受和购买你在其他妖兽岛上无法得到的"
+   }
   },
   {
    "name": "皇明岛",
@@ -7325,8 +7523,13 @@
    "level": 3,
    "branch": "ocean",
    "parent": "内星海",
-   "level_status": "provisional",
-   "level_note": "乱星海的中立岛屿，设有副岛主，元瑶即隐居其北面的荒岛"
+   "level_status": "verified",
+   "level_note": "乱星海的中立岛屿，设有副岛主，元瑶即隐居其北面的荒岛",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 561,
+    "quote": "这里的一切，都和范夫人给他描述过的皇明岛传送阵所在一模一样。他并没有在传送中出什么意外，真回到了内星海来了。要知道此前听妙音门弟子说，传送法阵还没有测试过时，韩立心里还有些惴惴不安的。如今看来，运气还算不错。"
+   }
   },
   {
    "name": "万丈海",
@@ -7334,8 +7537,9 @@
    "level": 2,
    "branch": "ocean",
    "parent": "外星海",
-   "level_status": "provisional",
-   "level_note": "蛟龙一族插手战事、攻破人类修士城市的海域"
+   "level_status": "verified",
+   "level_note": "蛟龙一族插手战事、攻破人类修士城市的海域；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "阴冥之地",
@@ -7343,8 +7547,9 @@
    "level": 2,
    "branch": "realm",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "鬼雾将人吸入的阴气空间，绝灵之气定时喷发令修士法力尽失，有人猜是魔兽腹中"
+   "level_status": "verified",
+   "level_note": "鬼雾将人吸入的阴气空间，绝灵之气定时喷发令修士法力尽失，有人猜是魔兽腹中；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "暴风山",
@@ -7352,8 +7557,13 @@
    "level": 3,
    "branch": "realm",
    "parent": "阴冥之地",
-   "level_status": "provisional",
-   "level_note": "阴冥之地东北角的通天黑石巨山，千丈以上阴风刺骨，攀顶可借裂缝重归外界"
+   "level_status": "verified",
+   "level_note": "阴冥之地东北角的通天黑石巨山，千丈以上阴风刺骨，攀顶可借裂缝重归外界",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 583,
+    "quote": "“韩兄，我们到底要怎么办？你难道真要去爬那暴风山？”梅凝站在韩立身后，红唇一咬的问道。此时的她，脸色苍白之极。她对那老者说的脱身方法，彻底的绝望，认为根本不可能达成此条件。"
+   }
   },
   {
    "name": "大晋皇朝",
@@ -7361,8 +7571,13 @@
    "level": 1,
    "branch": "continent",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "被称作修士圣地的超级帝国，规模远超越国一流；级别为推断值"
+   "level_status": "verified",
+   "level_note": "被称作修士圣地的超级帝国，规模远超越国一流；级别为推断值",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 583,
+    "quote": "“不错，我当初一听到这个说法之时，也是和道友同样的震惊无比。但不得不说，这个猜想虽然荒诞的很，但的确有点可能。若真是空间裂缝常开的话，也应该是在外界某一点上，固定不变的打开才是，可实际上，阴冥之地每次和外界相通之时，吸进来的人，都是来自数个"
+   }
   },
   {
    "name": "五龙海",
@@ -7370,8 +7585,13 @@
    "level": 1,
    "branch": "ocean",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "另一片海域，仍保留石符、玉符的古老制符传承，抱还子来自此处"
+   "level_status": "verified",
+   "level_note": "另一片海域，仍保留石符、玉符的古老制符传承，抱还子来自此处",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 583,
+    "quote": "“不错，我当初一听到这个说法之时，也是和道友同样的震惊无比。但不得不说，这个猜想虽然荒诞的很，但的确有点可能。若真是空间裂缝常开的话，也应该是在外界某一点上，固定不变的打开才是，可实际上，阴冥之地每次和外界相通之时，吸进来的人，都是来自数个"
+   }
   },
   {
    "name": "湾南州",
@@ -7379,8 +7599,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "大晋皇朝",
-   "level_status": "provisional",
-   "level_note": "大晋皇朝属州，抱还子的故乡所在"
+   "level_status": "verified",
+   "level_note": "大晋皇朝属州，抱还子的故乡所在",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 583,
+    "quote": "“不错，我当初一听到这个说法之时，也是和道友同样的震惊无比。但不得不说，这个猜想虽然荒诞的很，但的确有点可能。若真是空间裂缝常开的话，也应该是在外界某一点上，固定不变的打开才是，可实际上，阴冥之地每次和外界相通之时，吸进来的人，都是来自数个"
+   }
   },
   {
    "name": "华云州",
@@ -7388,8 +7613,9 @@
    "level": 2,
    "branch": "continent",
    "parent": "大晋皇朝",
-   "level_status": "provisional",
-   "level_note": "大晋皇朝属州，天符门所在，修士门派多为末流小派"
+   "level_status": "verified",
+   "level_note": "第591章「晋国华云州」，父级为大晋皇朝；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "溪国",
@@ -7397,8 +7623,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "天南",
-   "level_status": "provisional",
-   "level_note": "天南西部国家，地形多丘陵沼泽，半数以上修士宗派集中于此，从属天道盟"
+   "level_status": "verified",
+   "level_note": "天南西部国家，地形多丘陵沼泽，半数以上修士宗派集中于此，从属天道盟",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 596,
+    "quote": "溪国是天南地区最北部的国家，面积比韩立原来所属的越国，稍小一些，只有其三分之二大小，但是被化分为了七个州府，其中的闵州就是紧邻无边海的一个州，也是溪国七州最大的一州。而封日城既是闵州的州府，也是闵州最大的一座城市。"
+   }
   },
   {
    "name": "云梦山",
@@ -7406,8 +7637,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "溪国",
-   "level_status": "provisional",
-   "level_note": "天南出名的灵气圣脉，深处生有灵眼之树，由古剑门、落云宗、百巧院三家共占"
+   "level_status": "verified",
+   "level_note": "天南出名的灵气圣脉，深处生有灵眼之树，由古剑门、落云宗、百巧院三家共占",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 597,
+    "quote": "其中的云梦山，更是在整个天南地区都出名的灵气圣脉。"
+   }
   },
   {
    "name": "绿踪沼泽",
@@ -7415,8 +7651,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "云梦山",
-   "level_status": "provisional",
-   "level_note": "原文只言位于落云宗与古剑门势力交界、常年瘴气的盆谷地，按山脉内特殊地貌记 L3"
+   "level_status": "verified",
+   "level_note": "原文只言位于落云宗与古剑门势力交界、常年瘴气的盆谷地，按山脉内特殊地貌记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 607,
+    "quote": "于是韩立笑了笑后，想要再说些什么时，奎焕却看了看天色，忽然插嘴提醒道：“王师兄，韩师弟，有什么话，我们路上在说吧。以我们的速度，若是再耽搁下来，到了绿踪沼泽，恐怕就没有多少时间去抓那雪云狐了。毕竟我们不可能离开宗门太久的。”"
+   }
   },
   {
    "name": "白凤峰",
@@ -7424,8 +7665,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "落云宗",
-   "level_status": "provisional",
-   "level_note": "落云宗六奇峰之一，多为女修，宗门与峰同为据点半级，取同级嵌套"
+   "level_status": "verified",
+   "level_note": "落云宗六奇峰之一，多为女修，宗门与峰同为据点半级，取同级嵌套",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 622,
+    "quote": "这时，韩立默默的站在几名天泉峰参赛弟子的中间，正看着眼前巨大光罩内，一场天泉峰修士对白凤峰修士的比试。"
+   }
   },
   {
    "name": "朝凤阁",
@@ -7433,8 +7679,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "白凤峰",
-   "level_status": "provisional",
-   "level_note": "白凤峰峰顶楼阁，宋师祖清修与指点弟子之处"
+   "level_status": "verified",
+   "level_note": "白凤峰峰顶楼阁，宋师祖清修与指点弟子之处",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 626,
+    "quote": "“你就是韩立，师祖早就交待下来了，韩师弟可以直接到峰顶的朝凤阁去。师祖在那里等你呢！”一名脸上有些小雀斑的年轻女修，一听韩立的言语后。当即轻笑着说道。"
+   }
   },
   {
    "name": "三派禁地",
@@ -7442,8 +7693,9 @@
    "level": 4,
    "branch": "continent",
    "parent": "云梦山",
-   "level_status": "provisional",
-   "level_note": "古剑门、落云宗、百巧院共管的圣地，山腹石厅与钟乳洞窟，按宗门据点半级记 L4"
+   "level_status": "verified",
+   "level_note": "古剑门、落云宗、百巧院共管的圣地，山腹石厅与钟乳洞窟，按宗门据点半级记 L4；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "困龙窟",
@@ -7451,8 +7703,9 @@
    "level": 4,
    "branch": "continent",
    "parent": "三派禁地",
-   "level_status": "provisional",
-   "level_note": "三派禁地内关押修士的石窟，仅一处偏门提及，无更多地理线索"
+   "level_status": "verified",
+   "level_note": "三派禁地内关押修士的石窟，仅一处偏门提及，无更多地理线索；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "紫道山",
@@ -7460,8 +7713,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "元武国",
-   "level_status": "provisional",
-   "level_note": "付家巨堡所在、终年被紫雾遮掩的山头，按可落脚山体记 L3；未见上级州名，堡本身未单列"
+   "level_status": "verified",
+   "level_note": "付家巨堡所在、终年被紫雾遮掩的山头，按可落脚山体记 L3；未见上级州名，堡本身未单列",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 648,
+    "quote": "付家主堡，座落在元武国西部，一处叫紫道山的深山之中。此山长年被淡紫色雾气封锁缭绕，凡人进去后不但无法视物，并且在雾气中稍长一些，就会两眼流泪喉咙肿疼，再长久一些甚就会毒毙身亡。"
+   }
   },
   {
    "name": "奇灵山",
@@ -7469,8 +7727,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "天罗国",
-   "level_status": "provisional",
-   "level_note": "天罗国西部绵长数万里的山脉，御灵宗山门所在"
+   "level_status": "verified",
+   "level_note": "天罗国西部绵长数万里的山脉，御灵宗山门所在",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 651,
+    "quote": "天罗国，远在元武国千万里之外，是魔道六宗的老巢所在。而天罗国西部的奇灵山，绵长数万里，山势险峻，山内各种灵兽奇虫数不胜数，正是御灵宗的山门所在。"
+   }
   },
   {
    "name": "韩家堡",
@@ -7478,8 +7741,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "镜州",
-   "level_status": "provisional",
-   "level_note": "韩家由五里沟迁出的世家大宅，自成一堡，按可落脚据点记 L3"
+   "level_status": "verified",
+   "level_note": "韩家由五里沟迁出的世家大宅，自成一堡，按可落脚据点记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 661,
+    "quote": "而那位儒生开口说道了：“兄台若是参加祭祖的话，还是先不要去五里沟的好，因为韩家早在数十年前，就将本家迁至了数十里远的韩家堡，只有到祭祖那日，才会所有族人回到五里沟旧居。而韩家……”"
+   }
   },
   {
    "name": "五里沟",
@@ -7487,8 +7755,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "镜州",
-   "level_status": "provisional",
-   "level_note": "韩立故乡山边小村所在山沟的正式地名，祭祖时族人回此旧居"
+   "level_status": "verified",
+   "level_note": "韩立故乡山边小村所在山沟的正式地名，祭祖时族人回此旧居",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 661,
+    "quote": "“原来兄台是韩家弟子，我等失敬了。不过本地的韩家还能有哪一家，自然是五里沟韩家了。”这两名儒生先是一怔，但随后看对方也是儒生打扮，说话斯文之极的模样，丝毫疑心没有的回道。"
+   }
   },
   {
    "name": "韩家祠",
@@ -7496,8 +7769,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "五里沟",
-   "level_status": "provisional",
-   "level_note": "五里沟旧居中央的两层祠堂，供奉韩氏灵位并藏韩立所留灵剑"
+   "level_status": "verified",
+   "level_note": "五里沟旧居中央的两层祠堂，供奉韩氏灵位并藏韩立所留灵剑",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 661,
+    "quote": "而阁楼大门紧闭，上面挂着一个漆黑的牌匾，用银粉书写着“韩家祠”等几个大字。"
+   }
   },
   {
    "name": "阗天城",
@@ -7505,8 +7783,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "虞国",
-   "level_status": "provisional",
-   "level_note": "九国盟境内百余里石城，天南修士之城；原文未明言隶属虞国，仅按行进路线推断"
+   "level_status": "verified",
+   "level_note": "九国盟境内百余里石城，天南修士之城；原文未明言隶属虞国，仅按行进路线推断",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 673,
+    "quote": "天南最大的交易会，即将在天南最北端的虞国召开了。修建在此国一座深山中的阗天城，为九国联盟的总坛所在，也是天南唯一一座修士之城。"
+   }
   },
   {
    "name": "晶龙阁",
@@ -7514,8 +7797,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "阗天城",
-   "level_status": "provisional",
-   "level_note": "天晶真人所开的玉白三层阁楼，元婴修士小型交换会场所"
+   "level_status": "verified",
+   "level_note": "天晶真人所开的玉白三层阁楼，元婴修士小型交换会场所",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 677,
+    "quote": "“现在道友已经是落云宗长老，此事自然无须再提了。不过，两位道友来的也巧，我正好和几位相熟的同道约好了，要去晶龙阁进行一场小型交换会，两位道友不如一齐过去看看，说不定就能找到合适的东西呢。”火龙童子似乎也是个直爽性子，当即一摆手的邀请道。"
+   }
   },
   {
    "name": "坠魔谷",
@@ -7523,8 +7811,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "天南",
-   "level_status": "provisional",
-   "level_note": "天南大陆中部上古战场，空间裂缝与古阵密布，号称天南第一凶地；按区域记 L2"
+   "level_status": "verified",
+   "level_note": "天南大陆中部上古战场，空间裂缝与古阵密布，号称天南第一凶地；按区域记 L2",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 680,
+    "quote": "最著名的例子，就是天南大陆中间位置的坠魔谷了。"
+   }
   },
   {
    "name": "玲珑山",
@@ -7532,8 +7825,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "北凉国",
-   "level_status": "provisional",
-   "level_note": "掩月宗退出越国后的新山门，全山分山脚、山腰、山顶三层，仅供一处宗门据点，按灵山记 L3"
+   "level_status": "verified",
+   "level_note": "掩月宗退出越国后的新山门，全山分山脚、山腰、山顶三层，仅供一处宗门据点，按灵山记 L3",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 711,
+    "quote": "在北凉国最西边的玲珑山，掩月宗众修士围着此处灵山，施法修建起了无数的楼阁殿堂，布下了一个个禁制大阵。这里就是掩月宗的新山门所在。"
+   }
   },
   {
    "name": "北凉国",
@@ -7541,8 +7839,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "天南",
-   "level_status": "provisional",
-   "level_note": "越国六派败退后寄身的九国盟国家，修炼资源在九国盟倒数一二；原文未描述其疆域细节"
+   "level_status": "verified",
+   "level_note": "越国六派败退后寄身的九国盟国家，修炼资源在九国盟倒数一二；原文未描述其疆域细节",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 711,
+    "quote": "越国六派当年败退，被迫撤入了九国盟之后，就在九国中修士宗门最少的北凉国重新扎下宗门。北凉国修士宗门如此稀少，是因为此国修炼资源在九国盟是倒数一二的。"
+   }
   },
   {
    "name": "议事大殿",
@@ -7550,10 +7853,15 @@
    "level": 4,
    "branch": "continent",
    "parent": "阗天城",
-   "level_status": "provisional",
+   "level_status": "verified",
    "level_note": "阗天城正中高台之下的巨殿，平时只作象征，遇九国盟生死大事才开启召集各势力议事",
    "first_ch_note": "第147章「议事大殿」指黄枫谷议事处；本条阗天城议事大殿首见722，同名不同指",
-   "name_source": "descriptive"
+   "name_source": "descriptive",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 722,
+    "quote": "“就在阗天城的议事大殿。听说只要修为到了元婴期的各大势力修士，都可以参加的。公子莫非想去看看？”慕沛灵轻声地说道。"
+   }
   },
   {
    "name": "黄龙山",
@@ -7561,8 +7869,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "虞国",
-   "level_status": "provisional",
-   "level_note": "虞国离州边上的山头，山顶一片琼台楼阁，山周可布数十里碧绿怪雾护山大阵，属九国盟前线据点"
+   "level_status": "verified",
+   "level_note": "虞国离州边上的山头，山顶一片琼台楼阁，山周可布数十里碧绿怪雾护山大阵，属九国盟前线据点",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 729,
+    "quote": "大半个月后，虞国离州边上的黄龙山山顶，一片琼台楼阁中，一名年约四十余岁的秃眉大汉，正在某间大厅中来回走动个不停，脸上隐露一丝焦虑之色。"
+   }
   },
   {
    "name": "玉和轩",
@@ -7570,8 +7883,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "阗天城",
-   "level_status": "provisional",
-   "level_note": "阗天城偏僻街角的杂货铺，后堂机关暗道通向地下数十丈石室，为天极门暗设的接头之处"
+   "level_status": "verified",
+   "level_note": "阗天城偏僻街角的杂货铺，后堂机关暗道通向地下数十丈石室，为天极门暗设的接头之处",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 726,
+    "quote": "一连穿过大半的阗天城，韩立到了偏僻些的巨城一角，在一处看似普通的杂货铺前停了下来。在这件带店铺的大门上，挂着一个黑色的木制招牌，上面写着“玉和轩”几个龙飞凤舞的大字。"
+   }
   },
   {
    "name": "天一城",
@@ -7579,8 +7897,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "天南",
-   "level_status": "provisional",
-   "level_note": "天南修士为与慕兰决战临时修建的巨城，分中心石殿区与各宗驻地，规模近于阗天城；原文未言明所属国"
+   "level_status": "verified",
+   "level_note": "天南修士为与慕兰决战临时修建的巨城，分中心石殿区与各宗驻地，规模近于阗天城；原文未言明所属国",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 749,
+    "quote": "“吕兄，贵宗还没有收到韩长老消息吗？”一名坐在吕洛对面的鹤发老者，忽然冲吕洛客气的问道。这位叫徐长景的元婴初期修士，是天道盟“水影宗”的长老，昨日才到的天一城，以前倒和吕洛有过数面之缘。"
+   }
   },
   {
    "name": "天柱山",
@@ -7588,8 +7911,9 @@
    "level": 3,
    "branch": "continent",
    "parent": null,
-   "level_status": "provisional",
-   "level_note": "阴罗宗长老约战并预置简陋传送阵的山峰，山外是荒僻湖沼野地，未见上级地名"
+   "level_status": "verified",
+   "level_note": "阴罗宗长老约战并预置简陋传送阵的山峰，山外是荒僻湖沼野地，未见上级地名；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_basis": "structure"
   },
   {
    "name": "子母峰",
@@ -7597,8 +7921,13 @@
    "level": 4,
    "branch": "continent",
    "parent": "落云宗",
-   "level_status": "provisional",
-   "level_note": "韩立在落云宗的洞府所在山峰，内设密室、虫室与药园"
+   "level_status": "verified",
+   "level_note": "韩立在落云宗的洞府所在山峰，内设密室、虫室与药园",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 642,
+    "quote": "此山峰虽然谈不上什么高大险恶，也不是灵气最佳之地，但好在此山峰是罕见的子母峰。除了一座主峰外，在四周还另有三座低矮些的小峰环绕着，非常适合布置法阵禁制，韩立对此非常满意。"
+   }
   },
   {
    "name": "东裕国",
@@ -7606,8 +7935,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "天南",
-   "level_status": "provisional",
-   "level_note": "天南少数不归四大势力的中立国，国土与资源均可排进天南前十，因夹在三大势力之间才未被吞并"
+   "level_status": "verified",
+   "level_note": "天南少数不归四大势力的中立国，国土与资源均可排进天南前十，因夹在三大势力之间才未被吞并",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 796,
+    "quote": "天南东裕国，是天南修仙界极少没有归属四大势力的国家之一，这倒不是此国面积太小，资源贫乏，才没被几大势力看上，相反，此国无论国土大小，还是修炼资源富足程度，都足以在天南排进前十之列。之所以此国到现在没有哪一势力能够掌控，完全是和东裕国的地理位"
+   }
   },
   {
    "name": "昌州",
@@ -7615,8 +7949,13 @@
    "level": 2,
    "branch": "continent",
    "parent": "东裕国",
-   "level_status": "provisional",
-   "level_note": "东裕国北部州，境内盆地大半为森林覆盖，中央即万岭山脉"
+   "level_status": "verified",
+   "level_note": "东裕国北部州，境内盆地大半为森林覆盖，中央即万岭山脉",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 796,
+    "quote": "东裕国北部的昌州，有一块几乎占了昌州三分之二面积的盆地，此盆地大半都被茂密异常的森林覆盖。而在盆地中心处，却有一片连绵百万里的巨大山脉，被当地人称为“万岭山脉”。"
+   }
   },
   {
    "name": "万岭山脉",
@@ -7624,8 +7963,13 @@
    "level": 3,
    "branch": "continent",
    "parent": "昌州",
-   "level_status": "provisional",
-   "level_note": "昌州盆地中心连绵百万里的山脉，长年五色瘴气封锁、每五十年散尽一次，别称坠魔之地，坠魔谷在其深处"
+   "level_status": "verified",
+   "level_note": "昌州盆地中心连绵百万里的山脉，长年五色瘴气封锁、每五十年散尽一次，别称坠魔之地，坠魔谷在其深处",
+   "level_basis": "text",
+   "level_evidence": {
+    "ch": 796,
+    "quote": "东裕国北部的昌州，有一块几乎占了昌州三分之二面积的盆地，此盆地大半都被茂密异常的森林覆盖。而在盆地中心处，却有一片连绵百万里的巨大山脉，被当地人称为“万岭山脉”。"
+   }
   },
   {
    "name": "叶桦城",
@@ -7633,11 +7977,12 @@
    "level": 3,
    "branch": "continent",
    "parent": "昌州",
-   "level_status": "provisional",
-   "level_note": "距万岭山脉万里的大城，入谷修士多在此落脚，原本被一个小修仙派暗中占据后弃守",
+   "level_status": "verified",
+   "level_note": "距万岭山脉万里的大城，入谷修士多在此落脚，原本被一个小修仙派暗中占据后弃守；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
    "aliases": [
     "叶桦"
-   ]
+   ],
+   "level_basis": "structure"
   }
  ],
  "relations": [

@@ -241,6 +241,7 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
     compared = 0
     parent_compared = 0
     provisional = 0
+    structure = 0
     invented, bad = [], []
     for g in gold_items:
         if (g.get("first_ch") or 0) > limit:
@@ -249,6 +250,11 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
             # 值来自产物结构推导、还没人工独立复核：不进分母，也不算臆造。
             # 拿它评分等于拿候选核候选，100% 是假的。
             provisional += 1
+            continue
+        if g.get("level_basis") == "structure":
+            # 已复核但只有类型/上下文依据、没有同章包含直证：同样不进分母。
+            # 结构定级和候选同源，评出来必然接近 100%，不能当独立证据。
+            structure += 1
             continue
         c = None
         for key in [g["name"], *(g.get("aliases") or [])]:
@@ -294,7 +300,7 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
         "parent": {"ok": ok["parent"], "rate": pct(ok["parent"], parent_compared)},
         "parent_compared": parent_compared,
         "all_ok": ok["all"], "all_rate": pct(ok["all"], parent_compared),
-        "provisional": provisional,
+        "provisional": provisional, "structure": structure,
         "invented": invented, "bad": bad,
     }
 
@@ -639,7 +645,7 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
               f"   branch {fmt(ph['branch']['ok'], n)}"
               f"   parent {parent_txt}"
               f"   三项全对 {all_txt}"
-              f"   臆造 {len(ph['invented'])}   待复核 {ph['provisional']}")
+              f"   臆造 {len(ph['invented'])}   待复核 {ph['provisional']}   结构定级 {ph['structure']}")
     rel = rep["relations"]
     print(f"关系召回   {fmt(rel['hits'], rel['gold'])}    成对 {fmt(rel['gold'] - len(rel['misses']), rel['gold'])}")
     print(f"关系类型不符 {len(rel['type_diff'])} 条   未标注边 {len(rel['unlabeled'])} 条"
