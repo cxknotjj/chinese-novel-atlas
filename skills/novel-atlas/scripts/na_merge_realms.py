@@ -75,7 +75,16 @@ def apply_power_history(ents, id_map, realms, realm_ph):
                 print(f"  ⚠ {target['name']}: 小阶段 {p['stage']} 不属于 {p['realm']}，跳过")
                 continue
             clean.append({k: v for k, v in p.items() if k in ("ch", "realm", "stage", "note")})
-        target["power_history"] = sorted(clean, key=lambda x: x["ch"])
+        # realms.json 只覆盖它分析过的章段（可能早于数据实际章数），批次里
+        # 更晚的节点要保留：按 (ch, realm) 去重合并，realms.json 的人工节点优先。
+        merged = {}
+        for p in (target.get("power_history") or []):
+            if isinstance(p.get("ch"), int):
+                merged[(p["ch"], p.get("realm"))] = p
+        for p in clean:
+            merged[(p["ch"], p.get("realm"))] = p
+        target["power_history"] = [merged[k] for k in
+                                   sorted(merged, key=lambda x: x[0])]
         applied += 1
     print(f"  战力时间线 {applied} 人（来自 realms.json）")
     return applied

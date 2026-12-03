@@ -240,8 +240,28 @@ def validate(data, report, chunk_meta=None, book=None):
         if e.get("parent") and e["parent"] not in ent:
             report.err("规则1", f"实体 {e.get('id')} 的 parent 不存在：{e['parent']}")
 
-    # ---------- 阵营字段自洽：group 与 attrs 里的组织归属 ----------
-    # group 由 merge 按后期批次更新，attrs 是抽取时写的全书视角；两者指向
+    # ---------- 境界轨迹与 attrs.修为 自洽 ----------
+    # attrs.修为 是全书视角的当前境界，power_history 末节点应与它同境；
+    # 不一致多半是时间线被截断（realms.json 只分析到早期章段就覆盖了批次节点）。
+    realm_names = {r.get("id"): r.get("name") for r in data.get("realms") or []
+                   if r.get("id")}
+    realm_aliases = {r.get("id"): (r.get("aliases") or [])
+                     for r in data.get("realms") or [] if r.get("id")}
+    for e in data.get("entities") or []:
+        ph = [p for p in (e.get("power_history") or [])
+              if isinstance(p.get("ch"), int) and p.get("realm")]
+        v = ((e.get("attrs") or {}).get("修为") or "").strip()
+        if not ph or not v:
+            continue
+        last = max(ph, key=lambda p: p["ch"])
+        names = [realm_names.get(last["realm"])] + realm_aliases.get(last["realm"], [])
+        names = [n for n in names if n]
+        if names and not any(n in v for n in names):
+            report.warn("字段", f"实体 {e.get('id')} 的 attrs.修为={v} 与 "
+                                f"power_history 末节点 {names[0]} 不一致，"
+                                "检查境界轨迹是否被截断")
+
+    # ---------- 阵营字段自洽：group 与 attrs 里的组织归属 ----------    # group 由 merge 按后期批次更新，attrs 是抽取时写的全书视角；两者指向
     # 不同组织时多半是漏改（本轮「韩立 group 仍是七玄门、attrs 已是落云宗」）。
     org_names = {e.get("name") for e in data.get("entities") or []
                  if e.get("type") == "org"}

@@ -12,6 +12,18 @@ from novel_atlas.merge.entities import merge_entities, normalize_groups  # noqa:
 from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
+from novel_atlas.merge.realms import apply_power_history  # noqa: E402
+
+
+class PowerHistoryMergeTest(unittest.TestCase):
+    def test_later_batch_nodes_survive(self):
+        """realms.json 只覆盖早期章段时，批次里的后期节点不能丢。"""
+        ents = [{"id": "e_a", "name": "甲",
+                 "power_history": [{"ch": 100, "realm": "r_2"}]}]
+        realms = [{"id": "r_1", "name": "炼气", "order": 1, "stages": []},
+                  {"id": "r_2", "name": "筑基", "order": 2, "stages": []}]
+        apply_power_history(ents, {}, realms, {"e_a": [{"ch": 10, "realm": "r_1"}]})
+        self.assertEqual([p["ch"] for p in ents[0]["power_history"]], [10, 100])
 
 
 class MergeEntitiesTest(unittest.TestCase):

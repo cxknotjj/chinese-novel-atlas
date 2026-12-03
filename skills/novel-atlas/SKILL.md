@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.5.8
+version: 2.5.9
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -128,9 +128,3 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 字段、证据格式、`status` 判定规则统一在 `references/schema.md`，空间关系与地图字段在 `references/schema-spatial.md`；地图前端契约在 `references/web-contract.md`，视觉与验收见 `references/style-and-qa.md`，常见故障见 `references/map.md`。
 
 一次安装覆盖全部六个流程，不需要为「问书」「导出」再装别的 skill。
-
-## 包里没有什么
-
-**准确率评测。** 给拆书打分要先有一份人工标注的 gold set（前 100–200 章的标题、实体、关系、伏笔），这是仓库侧的开发工具：gold 带原文标题与引文、只对一本书有效，没法随包分发。需要时从仓库取——https://github.com/cxknotjj/chinese-novel-atlas（`eval/` 是标注集与口径，`scripts/accuracy.py` 是打分器）。
-
-包里保证的是生产链路自己能验的部分：`validate.py` 的结构与证据校验（`quote` 必须能在该章原文里找到）、`failures.jsonl` 的失败台账、`build.py` 出图前的复查。这些不需要 gold，跑完就该是干净的。

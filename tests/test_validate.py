@@ -559,6 +559,16 @@ class EvidenceCheckTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
         self.assertIn("首现", out.stdout, out.stdout[-500:])
 
+    def test_power_history_tail_mismatch_warns(self):
+        data = copy.deepcopy(self.sample)
+        realms = data["realms"]
+        e = next(x for x in data["entities"] if x.get("type") == "character")
+        e["power_history"] = [{"ch": 1, "realm": realms[0]["id"]}]
+        e["attrs"] = {**(e.get("attrs") or {}), "修为": realms[-1]["name"]}
+        report = self.check(data)
+        self.assertTrue(any("power_history 末节点" in msg for _, msg in report.warnings),
+                        f"没有提示境界轨迹截断：{report.warnings[:5]}")
+
     def test_group_attrs_mismatch_warns(self):
         data = copy.deepcopy(self.sample)
         e = next(x for x in data["entities"] if x.get("type") == "character")
