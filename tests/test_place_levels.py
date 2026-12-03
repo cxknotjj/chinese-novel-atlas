@@ -78,11 +78,40 @@ class DeriveTest(unittest.TestCase):
         self.assertEqual(got, {}, "父级断链不能当成根节点包装成 L1")
         self.assertIn("不存在", why)
 
+    def test_owner_seat_becomes_parent(self):
+        """只有「所属」没有 parent 时，势力驻地就是地理锚点。"""
+        places = [P("p_caixiashan", "彩霞山", level=3, branch="continent"),
+                  {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}}]
+        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
+                     "attrs": {"驻地": "彩霞山"}}]
+        got, why = place_levels.derive(places[1], self._by_id(places), entities)
+        self.assertEqual(got["parent"], "p_caixiashan")
+        self.assertEqual(got["level"], 4, "石屋应挂在 L3 驻地之下，而不是 L1")
+        self.assertIn("驻地", why)
+
+    def test_owner_without_seat_stays_root(self):
+        places = [{"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}}]
+        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org", "attrs": {}}]
+        got, _ = place_levels.derive(places[0], self._by_id(places), entities)
+        self.assertNotIn("parent", got)
+        self.assertEqual(got["level"], 1)
+
+    def test_existing_parent_wins_over_owner_seat(self):
+        places = [P("p_caixiashan", "彩霞山", level=3, branch="continent"),
+                  P("p_shenshougu", "神手谷", parent="p_caixiashan", level=4),
+                  {"id": "p_shiwu", "name": "石屋", "parent": "p_shenshougu",
+                   "attrs": {"所属": "七玄门"}}]
+        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
+                     "attrs": {"驻地": "彩霞山"}}]
+        got, _ = place_levels.derive(places[2], self._by_id(places), entities)
+        self.assertNotIn("parent", got, "已有 parent 不应被势力驻地覆盖")
+
 
 class CliTest(unittest.TestCase):
-    def _write(self, tmp, places):
+    def _write(self, tmp, places, entities=None):
         p = Path(tmp) / "data.json"
-        p.write_text(json.dumps({"meta": {"title": "t"}, "places": places},
+        p.write_text(json.dumps({"meta": {"title": "t"}, "places": places,
+                                 "entities": entities or []},
                                 ensure_ascii=False), encoding="utf-8")
         return p
 
@@ -132,6 +161,21 @@ class CliTest(unittest.TestCase):
             r2 = self._run("--book", str(Path(p).parent), "write")
             self.assertEqual(r2.returncode, 0)
             self.assertEqual(before, p.read_text(encoding="utf-8"), "再跑一次不应产生变化")
+
+    def test_write_persists_owner_seat_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
+                         "attrs": {"驻地": "彩霞山"}}]
+            p = self._write(tmp, [
+                P("p_tiannan", "天南", level=1, branch="continent"),
+                P("p_caixiashan", "彩霞山", parent="p_tiannan", level=3, branch="continent"),
+                {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}},
+            ], entities)
+            r = self._run("--book", str(Path(p).parent), "write")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
+            self.assertEqual(places["p_shiwu"]["parent"], "p_caixiashan")
+            self.assertEqual(places["p_shiwu"]["level"], 4)
 
     def test_report_lists_each_place(self):
         with tempfile.TemporaryDirectory() as tmp:

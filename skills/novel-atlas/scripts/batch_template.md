@@ -90,6 +90,7 @@
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。
 - `places` 收宗门、城池、山川、秘境这类**可复用的地点**；`concepts` 收功法、金手指、品阶体系、组织制度。这两个表是"设定百科"的数据源，别整批空着。
 - **`places[].level` / `branch` 必须写**（`level` 取 1–4，`branch` 取 `continent` / `ocean` / `realm`），判定口径见 `references/place-taxonomy.md`。这两个字段不是原文抽取字段、`merge` 也不会替你生成：漏了地点志会退化成平铺、地图分层只剩骨架，`lint_batch.py` 会为每个缺失的地点打 warning。
+- 地点先找**地理上级**（原文的山、谷、城、宗门驻地），`parent` 只写地点 id 或地名，不写 `e_` 实体 id。同一个势力可以同时是 `entities` 里的组织与 `places` 里的驻地节点，子地点挂驻地；不要因为只写了 `attrs.所属` 就留 `parent:null`，否则会被兜底成 L1。
 - `relations[].confidence` / `foreshadows[].confidence`：可选，取 `high` / `medium` / `low`，缺省按 `medium`。它**不影响校验通过与否**，只决定这条断言进不进人工复核队列：证据只能间接推出（如两人称呼推断关系）、或原文只提了一句就下的结论，就标 `low`。标低了不会被拒，标错了枚举会被 `lint_batch.py` 打 error。合并时同一断言取**最差**一档。
 - `relations[].evidence` 必填且不能是空数组，每条为 `{"coordinate":"chN[:pM]","quote":"…"}`；`quote` 逐字摘录该段原文（≤120 字、不含换行），不要只写坐标，也不要概括。
 - **关系类型按语义选，不要一律 `service` / `alliance`**：`kinship` 血缘宗族；`marriage` 已成的夫妻/道侣；`romance` 明确爱慕或追求；`service` 主仆、雇佣、效忠；`mentorship` 师徒、传功；`alliance` 结盟、共同目标；`conflict` 敌对、仇杀、争斗；`social` 同门、相识、一般往来。有上下关系时优先 `service` / `mentorship`，不要用 `social` 兜底；单次交易不算 `alliance`，已明确敌意就不算 `social`。拿不准标 `confidence: low`，不要凭印象套一个。

@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.7 — 2026-12-03
+
+**地点缺父级时按势力驻地回挂，不再把宗门内的建筑兜底成 L1。**
+
+`石屋` 的批次只写了 `attrs.所属 = 七玄门`、`parent` 留空，`place_levels.py` 按「无父级→L1」处理，于是一间建在神手谷里的石屋和天南、人界并列在地点志根节点。势力可以同时是组织与地点：组织在 `entities`，驻地/地盘在 `places`，子地点应挂驻地。
+
+### Changed
+
+- `scripts/place_levels.py`：地点缺 `parent` 时，若 `attrs` 的所属势力在 `entities` 里有 `驻地` / `山门` / `所在地`，且对应地点存在，就把该地点写成 `parent`，`level` 取父级 +1；已有 `parent` 不覆盖。
+- 名称类型补 `屋` / `房` / `庐` / `舍`，宗门内建筑按 L4 识别。
+- `scripts/batch_template.md` 与 `references/place-taxonomy.md` / `schema.md` / `analyze.md`：明确 `parent` 只写地点 id，势力可以同时是组织与驻地节点。
+- 数据：`石屋` 挂到 `神手谷`（原文写的是墨大夫在神手谷山壁凿的石室），L4；批次与 `data.json` 同步。
+
+### Tests
+
+- `tests/test_place_levels.py`：驻地回挂、无驻地不硬挂、已有 `parent` 不被覆盖、`write` 落盘。
+- 重建 demo，浏览器验证石屋显示为神手谷下的 L4 子节点，父级路径完整；`validate.py` 通过。
+
 ## 2.6.6 — 2026-12-03
 
 **全站视图改为「静态模板壳 + JS 按数据填充」，不再在 JS 里拼整页 HTML 字符串。**

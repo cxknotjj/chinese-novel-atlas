@@ -11,6 +11,8 @@
 2. `--write`：把**能确定**的推导结果写回 `data.json`。推导只依赖结构，不猜
    剧情：`level` 取「父级 +1」（同一父级下允许同级嵌套），再用名称类型收窄；
    `branch` 一律继承父级，只有根节点才用名称关键词判定。
+   没有 `parent` 的地点，如果 `attrs` 里写着所属势力、而该势力自己有驻地地点，
+   就把驻地当作地理父级回挂——势力可以同时是地点，但 `parent` 里只能写地点 id。
 3. 拿不准的（无父级却像城池、名字无类型词）**不写**，列进报告等人工判定——
    给地点硬凑一个 L1 根比留空更糟。
 
@@ -39,7 +41,7 @@ from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  
 # 「洞府」被「府」抢先匹配。
 LEVEL_HINTS = (
     (4, ("洞府", "洞天", "石室", "密室", "宗门", "宗", "门", "派", "阁", "殿",
-         "堂", "院", "府", "宫", "塔", "祠", "居", "斋")),
+         "堂", "院", "府", "宫", "塔", "祠", "居", "斋", "屋", "房", "庐", "舍")),
     (3, ("坊市", "集市", "城池", "山脉", "山门", "平原", "沙漠", "战场",
          "城", "镇", "村", "关", "寨", "山", "脉", "峰", "岭", "谷", "崖",
          "岛", "礁", "渊", "渡", "港", "湖", "河")),
@@ -67,21 +69,77 @@ def type_branch(name: str) -> str | None:
     return None
 
 
-def derive(place: dict, by_id: dict[str, dict]) -> tuple[dict, str]:
+# 地点的「归属势力」可能写在多个键里，和查看器的口径保持一致。
+OWNER_KEYS = ("所属势力", "门派", "势力", "所属")
+
+
+def owner_name(place: dict) -> str:
+    attrs = place.get("attrs") or {}
+    for key in OWNER_KEYS:
+        value = attrs.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def resolve_owner_seat(place: dict, by_id: dict[str, dict],
+                       entities: list[dict] | None) -> tuple[str, str]:
+    """按所属势力的驻地找地理父级。
+
+    势力可以同时是地点：宗门/家族/帮派占据的山门、山谷、宅院本身就在
+    `places` 里。这里不把实体 id 写进 `parent`，而是找到该势力 `attrs.驻地`
+    对应的地点，再把父级指过去；找不到就返回空，交给人工判定。
+    """
+    owner = owner_name(place)
+    if not owner:
+        return "", ""
+    org = next((e for e in (entities or [])
+                if e.get("type") == "org" and e.get("name") == owner), None)
+    if not org:
+        return "", ""
+    attrs = org.get("attrs") or {}
+    seat = ""
+    for key in ("驻地", "山门", "宗门", "所在地"):
+        value = attrs.get(key)
+        if isinstance(value, str) and value.strip():
+            seat = value.strip()
+            break
+    if not seat:
+        return "", ""
+    matched = [p for p in by_id.values() if p.get("name") == seat]
+    if len(matched) != 1 or matched[0].get("id") == place.get("id"):
+        return "", ""
+    return matched[0]["id"], f"所属势力 {owner} 的驻地「{seat}」"
+
+
+def derive(place: dict, by_id: dict[str, dict],
+           entities: list[dict] | None = None) -> tuple[dict, str]:
     """返回 ({level, branch}, 依据)。拿不准的字段不放进结果。
 
     `level` 表示地理类型，但结构上必须满足「除 L1 外都有 parent、且不跨级」，
     所以以父级为锚：默认取 `父级 + 1`，只有名称类型恰好等于父级时按同级嵌套
     （国下挂州都是 L2）。名称类型与结构冲突时按结构取，并在依据里标「复核」——
     宁可层级保守，也不要造出一个校验过不去的假深度。
+
+    没有 `parent` 时先看 `attrs` 的所属势力：势力在 `places` 里有驻地地点，
+    就用驻地当父级（结果里带 `parent`）；否则仍按根节点处理并标复核。
     """
     name = place.get("name") or ""
-    parent = by_id.get(place.get("parent") or "")
+    parent_id = place.get("parent") or ""
+    parent = by_id.get(parent_id)
     out, why = {}, []
 
-    if place.get("parent") and parent is None:
+    if parent_id and parent is None:
         # 断链的父级不能当根节点处理，否则会把错结构包装成合法 L1
-        return {}, "父级 %s 不存在" % place["parent"]
+        return {}, "父级 %s 不存在" % parent_id
+
+    if not parent_id:
+        seat_id, seat_why = resolve_owner_seat(place, by_id, entities)
+        if seat_id:
+            parent_id = seat_id
+            parent = by_id.get(seat_id)
+            out["parent"] = seat_id
+            why.append(seat_why + "，回挂为父级")
 
     if isinstance(place.get("level"), int):
         # 已有 level 的一律保留，只补 branch（避免覆盖人工判定）
@@ -156,6 +214,7 @@ def main() -> int:
     path = data_file(book)
     data = json.loads(path.read_text(encoding="utf-8"))
     places = data.get("places") or []
+    entities = data.get("entities") or []
     by_id = {p.get("id"): p for p in places}
 
     todo = [p for p in places if not (isinstance(p.get("level"), int) and p.get("branch"))]
@@ -166,12 +225,14 @@ def main() -> int:
         for p in todo:
             if isinstance(p.get("level"), int) and p.get("branch"):
                 continue
-            got, why = derive(p, by_id)
+            got, why = derive(p, by_id, entities)
             if "level" not in got or not got.get("branch"):
                 continue
             if not isinstance(p.get("level"), int):
                 p["level"] = got["level"]
             p["branch"] = p.get("branch") or got["branch"]
+            if got.get("parent") and not p.get("parent"):
+                p["parent"] = got["parent"]
             rows.append((p, got, why, True))
             progressed = True
         if not progressed:
@@ -181,7 +242,7 @@ def main() -> int:
     for p in todo:
         if isinstance(p.get("level"), int) and p.get("branch"):
             continue
-        got, why = derive(p, by_id)
+        got, why = derive(p, by_id, entities)
         rows.append((p, got, why, False))
         unknown.append((p, why))
     filled = [r for r in rows if r[3]]

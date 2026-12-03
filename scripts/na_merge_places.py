@@ -7,7 +7,9 @@ def merge_places(batches, taken_ids=None, entity_names=None):
     """地点按名字归并，parent 允许写名字或 id，统一解析成 id。
 
     模型常把"宗门"写成 entity（e_qixuanmen）再拿它当地点父节点。
-    这种情况不硬造一个同名地点，而是把势力名记进 attrs.所属势力，parent 置空。
+    这种情况不硬造一个同名地点，而是把势力名记进 attrs.所属势力，parent 置空；
+    之后 place_levels.py 会用该势力的驻地地点把父级回挂过去。父级里永远只写
+    地点 id，不写实体 id。
     """
     pool, order = {}, []
     for _, b in batches:

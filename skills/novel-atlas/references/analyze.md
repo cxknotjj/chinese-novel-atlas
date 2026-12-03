@@ -206,7 +206,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
-`place_levels.py ... check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、或父级自己也缺），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。不带子命令时默认 `check`，只读。
+`place_levels.py ... check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、或父级自己也缺），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
 
 把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
