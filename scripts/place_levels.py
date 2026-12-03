@@ -50,7 +50,7 @@ LEVEL_HINTS = (
          "岛", "礁", "渊", "渡", "港", "湖", "河")),
     (2, ("内海", "外海", "王国", "帝国", "国", "州", "郡", "域", "秘境",
          "禁地", "遗迹", "群岛", "海域")),
-    (1, ("大陆", "之地", "大界", "天南")),
+    (1, ("大陆", "之地", "大界")),
 )
 BRANCH_HINTS = (
     ("ocean", ("海", "洋", "岛", "礁", "渊", "港")),
@@ -236,7 +236,7 @@ def _ancestors(place: dict, by_id: dict[str, dict]) -> set[str]:
 
 
 def _desc_mentions(place: dict, names: list[dict]) -> list[dict]:
-    """按最长地名优先扫简介，避免「彩霞山」被「彩霞山脉」抢先匹配。"""
+    """按最长地名优先扫简介，避免「某山」被「某山脉」抢先匹配。"""
     desc = place.get("desc") or ""
     hits, used = [], []
     for other in names:

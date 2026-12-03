@@ -51,10 +51,10 @@ class PlaceTaxonomyTest(unittest.TestCase):
         check_places(self, json.loads(path.read_text(encoding="utf-8")), "sample")
 
     def test_real_book_if_present(self):
-        path = ROOT / "output" / "凡人修仙传" / "data.json"
+        path = ROOT / "output" / "示例书" / "data.json"
         if not path.exists():
             self.skipTest("output 目录未生成")
-        check_places(self, json.loads(path.read_text(encoding="utf-8")), "凡人修仙传")
+        check_places(self, json.loads(path.read_text(encoding="utf-8")), "示例书")
 
     def test_taxonomy_doc_exists(self):
         doc = (ROOT / "skills" / "novel-atlas" / "references" / "place-taxonomy.md").read_text(encoding="utf-8")

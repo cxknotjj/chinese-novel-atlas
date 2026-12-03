@@ -445,7 +445,7 @@ def compare_realms(gold: Gold, data, limit):
         gs, cs = set(g.get("stages") or []), set(c.get("stages") or [])
         if g.get("stages_undetermined") or not gs:
             # gold 在评测窗口内没有分层写法：这一项不评分，也不判候选「臆造」。
-            # 候选按全书补全的层（如元婴初/中/后期）有原文依据，只是超出 gold 窗口。
+            # 候选按全书补全的层（如某境界初/中/后期）有原文依据，只是超出 gold 窗口。
             continue
         stage_rows.append({
             "gold": g["name"], "gold_stages": sorted(gs), "candidate_stages": sorted(cs),

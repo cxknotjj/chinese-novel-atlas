@@ -20,7 +20,7 @@ build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和�
 用法：
     python scripts/build.py --book output/青云签到三十年
     python scripts/build.py --book output/fictional --out demo/
-    python scripts/build.py --book output/凡人修仙传 --delivery link
+    python scripts/build.py --book output/example-book --delivery link
 """
 
 import argparse

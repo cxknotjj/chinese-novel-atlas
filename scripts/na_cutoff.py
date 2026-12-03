@@ -307,7 +307,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     visible_places = []
     for p in source_places:
         # 地理分支容器没有剧情首现章；它们必须留下，否则所有子树会掉回
-        # 越国/乱星海这些旧根，L1 又空了。
+        # 某国/某海域这些旧根，L1 又空了。
         if not p.get("virtual") and not _visible_ch(p, c):
             continue
         visible_places.append(p)

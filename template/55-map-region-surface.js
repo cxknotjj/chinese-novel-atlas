@@ -201,7 +201,7 @@
     });
     const outers = rings.filter(r => r.depth % 2 === 0);
     if (!outers.length) return null;
-    // 一个区域可能被兄弟切出好几片（越国被元武国、车骑国顶开的那种），
+    // 一个区域可能被兄弟切出好几片（某国被邻国 A、邻国 B 顶开的那种），
     // 全部保留，不能只留最大的一块，否则地图上会凭空缺一块辖区
     const parts = outers.map(outer => ({
       polygon: outer.pts,

@@ -2,7 +2,7 @@
 """anomalies.py — 生成读者向疑点索引。
 
 用法：
-    python scripts/anomalies.py --book output/凡人修仙传
+    python scripts/anomalies.py --book output/example-book
     python scripts/anomalies.py --book output/fictional --out output/fictional/review
 """
 

@@ -80,18 +80,18 @@ class DeriveTest(unittest.TestCase):
 
     def test_owner_seat_becomes_parent(self):
         """只有「所属」没有 parent 时，势力驻地就是地理锚点。"""
-        places = [P("p_caixiashan", "彩霞山", level=3, branch="continent"),
-                  {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}}]
-        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
-                     "attrs": {"驻地": "彩霞山"}}]
+        places = [P("p_caixiashan", "甲山", level=3, branch="continent"),
+                  {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "甲宗"}}]
+        entities = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org",
+                     "attrs": {"驻地": "甲山"}}]
         got, why = place_levels.derive(places[1], self._by_id(places), entities)
         self.assertEqual(got["parent"], "p_caixiashan")
         self.assertEqual(got["level"], 4, "石屋应挂在 L3 驻地之下，而不是 L1")
         self.assertIn("驻地", why)
 
     def test_owner_without_seat_leaves_structure_unresolved(self):
-        places = [{"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}}]
-        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org", "attrs": {}}]
+        places = [{"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "甲宗"}}]
+        entities = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org", "attrs": {}}]
         got, why = place_levels.derive(places[0], self._by_id(places), entities)
         self.assertNotIn("parent", got)
         self.assertNotIn("level", got, "找不到驻地时不能把石屋兜底成 L1")
@@ -105,12 +105,12 @@ class DeriveTest(unittest.TestCase):
         self.assertIn("L4", why)
 
     def test_existing_parent_wins_over_owner_seat(self):
-        places = [P("p_caixiashan", "彩霞山", level=3, branch="continent"),
+        places = [P("p_caixiashan", "甲山", level=3, branch="continent"),
                   P("p_shenshougu", "神手谷", parent="p_caixiashan", level=4),
                   {"id": "p_shiwu", "name": "石屋", "parent": "p_shenshougu",
-                   "attrs": {"所属": "七玄门"}}]
-        entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
-                     "attrs": {"驻地": "彩霞山"}}]
+                   "attrs": {"所属": "甲宗"}}]
+        entities = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org",
+                     "attrs": {"驻地": "甲山"}}]
         got, _ = place_levels.derive(places[2], self._by_id(places), entities)
         self.assertNotIn("parent", got, "已有 parent 不应被势力驻地覆盖")
 
@@ -118,7 +118,7 @@ class DeriveTest(unittest.TestCase):
 class AuditTest(unittest.TestCase):
     def test_neighbor_mention_is_not_a_parent_hint(self):
         data = {"places": [
-            {"id": "p_a", "name": "天南", "level": 1, "branch": "continent"},
+            {"id": "p_a", "name": "大陆A", "level": 1, "branch": "continent"},
             {"id": "p_b", "name": "某山", "parent": "p_a", "level": 3,
              "branch": "continent"},
             {"id": "p_d", "name": "另一山", "parent": "p_a", "level": 3,
@@ -188,12 +188,12 @@ class CliTest(unittest.TestCase):
 
     def test_write_persists_owner_seat_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
-            entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org",
-                         "attrs": {"驻地": "彩霞山"}}]
+            entities = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org",
+                         "attrs": {"驻地": "甲山"}}]
             p = self._write(tmp, [
-                P("p_tiannan", "天南", level=1, branch="continent"),
-                P("p_caixiashan", "彩霞山", parent="p_tiannan", level=3, branch="continent"),
-                {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}},
+                P("p_tiannan", "大陆A", level=1, branch="continent"),
+                P("p_caixiashan", "甲山", parent="p_tiannan", level=3, branch="continent"),
+                {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "甲宗"}},
             ], entities)
             r = self._run("--book", str(Path(p).parent), "write")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -212,8 +212,8 @@ class CliTest(unittest.TestCase):
     def test_audit_uses_desc_as_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [
-                P("p_tiannan", "天南", level=1, branch="continent"),
-                P("p_yueguo", "越国", parent="p_tiannan", level=2, branch="continent"),
+                P("p_tiannan", "大陆A", level=1, branch="continent"),
+                P("p_yueguo", "甲国", parent="p_tiannan", level=2, branch="continent"),
                 P("p_yuejing", "越京城", parent="p_yueguo", level=3, branch="continent"),
                 P("p_huangcheng", "皇城", parent="p_yuejing", level=3, branch="continent"),
                 {"id": "p_huanggong", "name": "皇宫大内", "parent": "p_yuejing",

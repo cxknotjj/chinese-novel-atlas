@@ -53,7 +53,7 @@ ANY_TAG = re.compile(r"<[^>]+>")
 
 # 每种模式都必须有 num（章号）和 title（标题）两个命名组；vol/volname 可选。
 MODES = [
-    # 第X卷 卷名 第Y章 章名 —— 卷章同行（凡人修仙传）
+    # 第X卷 卷名 第Y章 章名 —— 卷章同行（部分书）
     ("vol_chapter",
      re.compile(rf"^\s*第(?P<vol>{NUM})[卷部]\s*(?P<volname>.+?)[\s\u3000]+"
                 rf"第(?P<num>{NUM})[章回]\s*[：:]?\s*(?P<title>.*)$"),

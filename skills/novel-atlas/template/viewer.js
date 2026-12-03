@@ -553,7 +553,7 @@
     const branch = placeBranchCN(p);
     return `L${placeLevel(p)}${branch ? ' · ' + branch : ''}`;
   }
-  /** 真实剧情地点数：不含天南/人界这类地理分支容器。 */
+  /** 真实剧情地点数：不含大陆/界面这类地理分支容器。 */
   function placeRealCount() {
     return PLACES.filter(p => !p.virtual).length;
   }
@@ -2622,8 +2622,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     return out;
   }
   function mapLayerList() {
-    // 只收显式标出的地图层：越国 / 乱星海 / 虚天殿。后端 layers 里
-    // 还会带出车骑国、风都国这些节点根，不能全塞进层下拉。
+    // 只收显式标出的地图层：某国 / 某海域 / 某秘境。后端 layers 里
+    // 还会带出邻国 A、邻国 B这些节点根，不能全塞进层下拉。
     const declared = ((D._mapLevels || {}).layers || [])
       .map(l => placeById.get(l.id)).filter(p => p && p.map_layer);
     let roots = declared;
@@ -2906,7 +2906,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     containers.forEach((c, pid) => {
       if (byPlace.has(pid) || !c.points.length) return;
       // 只放了一个节点的 L2（邻国、单点州）不生成子区域水洗：它们只是地图上的
-      // 上下文节点，不是需要独立色块的下级行政区。否则天南层会挤出一堆孤立色块。
+      // 上下文节点，不是需要独立色块的下级行政区。否则大陆层会挤出一堆孤立色块。
       if (c.level === 2 && c.kernels.length < 2) return;
       const branch = c.place.branch || '';
       const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
@@ -3838,7 +3838,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     const outers = rings.filter(r => r.depth % 2 === 0);
     if (!outers.length) return null;
-    // 一个区域可能被兄弟切出好几片（越国被元武国、车骑国顶开的那种），
+    // 一个区域可能被兄弟切出好几片（某国被邻国 A、邻国 B 顶开的那种），
     // 全部保留，不能只留最大的一块，否则地图上会凭空缺一块辖区
     const parts = outers.map(outer => ({
       polygon: outer.pts,

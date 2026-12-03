@@ -14,9 +14,9 @@
              这样只需要 merge 一次；先抽后建会让各批各自编号，再改就得重跑。
 
 用法：
-    python scripts/realms.py --book output/凡人修仙传                # 扫描并打印报告（scan）
-    python scripts/realms.py --book output/凡人修仙传 write          # 写出 realms.json + 候选统计
-    python scripts/realms.py --book output/凡人修仙传 check realms.json  # 校验数据是否符合体系
+    python scripts/realms.py --book output/example-book                # 扫描并打印报告（scan）
+    python scripts/realms.py --book output/example-book write          # 写出 realms.json + 候选统计
+    python scripts/realms.py --book output/example-book check realms.json  # 校验数据是否符合体系
 """
 
 import argparse

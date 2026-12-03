@@ -37,16 +37,16 @@ class SeedNodesTest(unittest.TestCase):
     def _data(self):
         return {
             "places": [
-                P("p_tiannan", "天南", 1),
-                P("p_yueguo", "越国", 2, "p_tiannan", map_layer=True),
+                P("p_dalu", "大陆A", 1),
+                P("p_yueguo", "甲国", 2, "p_dalu", map_layer=True),
                 P("p_lanzhou", "岚州", 2, "p_yueguo"),
                 P("p_jianzhou", "建州", 2, "p_yueguo"),
-                P("p_xiguo", "溪国", 2, "p_tiannan"),
+                P("p_xiguo", "溪国", 2, "p_dalu"),
             ],
             "map_layout": {
                 "mode": "schematic", "canvas": [100, 100],
                 "note": "示意坐标，非经纬度",
-                "regions": [{"id": "r_yueguo", "name": "越国", "shape": "land",
+                "regions": [{"id": "r_yueguo", "name": "甲国", "shape": "land",
                              "layer": "p_yueguo",
                              "polygon": [[0, 0], [100, 0], [100, 100], [0, 100]]}],
                 "nodes": [N("p_yueguo", "p_yueguo")],
@@ -64,8 +64,8 @@ class SeedNodesTest(unittest.TestCase):
 
     def test_seed_does_not_touch_other_layers(self):
         data = self._data()
-        data["map_layout"]["regions"].append(R("r_tiannan", "天南", "p_tiannan"))
-        data["map_layout"]["nodes"].append(N("p_tiannan", "p_tiannan"))
+        data["map_layout"]["regions"].append(R("r_dalu", "大陆A", "p_dalu"))
+        data["map_layout"]["nodes"].append(N("p_dalu", "p_dalu"))
         added, _ = atlas_map.seed_nodes(data, levels=(2,), layer="p_yueguo")
         self.assertNotIn("p_xiguo", {n["place"] for n in added})
 
@@ -74,23 +74,23 @@ class MapLayerAuditTest(unittest.TestCase):
     def test_clean_layers_have_no_warnings(self):
         data = {
             "places": [
-                P("p_tiannan", "天南", 1),
-                P("p_yueguo", "越国", 2, "p_tiannan", map_layer=True),
-                P("p_yuanwuguo", "元武国", 2, "p_tiannan"),
-                P("p_luanxinghai", "乱星海", 1),
-                P("p_xutian", "虚天殿", 2, "p_luanxinghai", map_layer=True),
+                P("p_dalu", "大陆A", 1),
+                P("p_yueguo", "甲国", 2, "p_dalu", map_layer=True),
+                P("p_lingguo", "邻国A", 2, "p_dalu"),
+                P("p_sea", "某海域", 1),
+                P("p_mijing", "某秘境", 2, "p_sea", map_layer=True),
             ],
             "map_layout": layout(
-                [R("r_yueguo", "越国", "p_yueguo"),
-                 R("r_luanxing", "乱星海", "p_luanxinghai", "sea"),
-                 R("r_xutian", "虚天殿", "p_xutian", "void")],
-                [N("p_yueguo", "p_yueguo"), N("p_yuanwuguo", "p_yueguo"),
-                 N("p_luanxinghai", "p_luanxinghai"), N("p_xutian", "p_xutian")]),
+                [R("r_yueguo", "甲国", "p_yueguo"),
+                 R("r_sea", "某海域", "p_sea", "sea"),
+                 R("r_mijing", "某秘境", "p_mijing", "void")],
+                [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_yueguo"),
+                 N("p_sea", "p_sea"), N("p_mijing", "p_mijing")]),
         }
-        data["entities"] = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org"}]
+        data["entities"] = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org"}]
         data["map_layout"]["political_regions"] = [{
-            "id": "pr_qixuanmen", "org": "e_qixuanmen", "name": "七玄门",
-            "layer": "p_yueguo", "places": ["p_yueguo", "p_yuanwuguo"],
+            "id": "pr_qixuanmen", "org": "e_qixuanmen", "name": "甲宗",
+            "layer": "p_yueguo", "places": ["p_yueguo", "p_lingguo"],
             "color": "#8A6A4A", "opacity": 0.16, "label_at": [20, 40],
         }]
         result = atlas_map.audit_data(data, ROOT)
@@ -100,9 +100,9 @@ class MapLayerAuditTest(unittest.TestCase):
 
     def test_political_region_references_are_checked(self):
         data = {
-            "places": [P("p_tiannan", "天南", 1)],
-            "entities": [{"id": "e_qixuanmen", "name": "七玄门", "type": "org"}],
-            "map_layout": layout([], [N("p_tiannan", "p_tiannan")]),
+            "places": [P("p_dalu", "大陆A", 1)],
+            "entities": [{"id": "e_qixuanmen", "name": "甲宗", "type": "org"}],
+            "map_layout": layout([], [N("p_dalu", "p_dalu")]),
         }
         data["map_layout"]["political_regions"] = [{
             "id": "pr_bad", "org": "e_ghost", "layer": "p_ghost",
@@ -119,27 +119,27 @@ class MapLayerAuditTest(unittest.TestCase):
         """L1/L2 地点点名了 org，却没有势力面覆盖时，审计要提示漏图。"""
         data = {
             "places": [
-                P("p_tiannan", "天南", 1),
-                P("p_yueguo", "越国", 2, "p_tiannan"),
+                P("p_dalu", "大陆A", 1),
+                P("p_yueguo", "甲国", 2, "p_dalu"),
             ],
             "entities": [{"id": "e_guilingmen", "name": "鬼灵门", "type": "org"}],
             "map_layout": layout(
-                [R("r_tiannan", "天南", "p_tiannan")],
-                [N("p_tiannan", "p_tiannan"), N("p_yueguo", "p_tiannan")]),
+                [R("r_dalu", "大陆A", "p_dalu")],
+                [N("p_dalu", "p_dalu"), N("p_yueguo", "p_dalu")]),
         }
         data["places"][1]["attrs"] = {"阵营": "鬼灵门"}
         # 没有 political_regions 字段：可选能力未启用，不提示
         self.assertFalse(any("归属线索" in w
                              for w in atlas_map.audit_data(data, ROOT)["warnings"]))
 
-        # 已启用势力面，但没有覆盖越国：应提示漏图
+        # 已启用势力面，但没有覆盖甲国：应提示漏图
         data["map_layout"]["political_regions"] = [{
             "id": "pr_x", "org": "e_guilingmen", "name": "鬼灵门",
-            "layer": "p_tiannan", "places": ["p_tiannan"],
+            "layer": "p_dalu", "places": ["p_dalu"],
         }]
         joined = "\n".join(atlas_map.audit_data(data, ROOT)["warnings"])
         self.assertIn("归属线索", joined)
-        self.assertIn("越国", joined)
+        self.assertIn("甲国", joined)
 
         # 覆盖后不再提示
         data["map_layout"]["political_regions"][0]["places"] = ["p_yueguo"]
@@ -149,13 +149,13 @@ class MapLayerAuditTest(unittest.TestCase):
     def test_layer_hierarchy_warnings(self):
         data = {
             "places": [
-                P("p_tiannan", "天南", 1),
-                P("p_yueguo", "越国", 2, "p_tiannan"),
-                P("p_yuanwuguo", "元武国", 2, "p_tiannan"),
+                P("p_dalu", "大陆A", 1),
+                P("p_yueguo", "甲国", 2, "p_dalu"),
+                P("p_lingguo", "邻国A", 2, "p_dalu"),
             ],
             "map_layout": layout(
-                [R("r_yueguo", "越国大陆", "p_yueguo")],
-                [N("p_yueguo", "p_yueguo"), N("p_yuanwuguo", "p_yuanwuguo")]),
+                [R("r_yueguo", "甲国大陆", "p_yueguo")],
+                [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_lingguo")]),
         }
         result = atlas_map.audit_data(data, ROOT)
         joined = "\n".join(result["warnings"])

@@ -68,7 +68,7 @@ def _absorb(cur, e, source=""):
 def _looks_like_alias_bucket(rec, owner_name):
     """目标记录只是"别名桶"、还是另有独立记载的人物？
 
-    别名恰好等于别人正名时，两种可能：同一人（韩老魔 = 外人眼中的韩立），
+    别名恰好等于别人正名时，两种可能：同一人（主角绰号 = 外人眼中的主角），
     或两个人（杜东、紫灵仙子）。宁可少并，不可错并，因此：
     - 目标没有独立简介 → 视为别名桶，沿用旧的自动并簇；
     - 目标简介里点名了 owner → "别人眼中的 X"这类，仍按别名桶处理；
@@ -207,7 +207,7 @@ def merge_entities(batches, overrides=None):
                     merged_alias += 1
         if target is None or target in members:
             continue
-        # 别名恰好是另一个实体的正名：可能是绰号桶（韩老魔=外人眼中的韩立），
+        # 别名恰好是另一个实体的正名：可能是绰号桶（主角绰号=外人眼中的主角），
         # 也可能是另一个人（杜东、紫灵仙子）。只有"对方没有独立记载"时才按
         # 别名桶并簇；否则只记冲突，等 merge_overrides.json 的 merge 白名单确认。
         owner_id = pool[members[0]].get("id")

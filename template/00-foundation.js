@@ -551,7 +551,7 @@
     const branch = placeBranchCN(p);
     return `L${placeLevel(p)}${branch ? ' · ' + branch : ''}`;
   }
-  /** 真实剧情地点数：不含天南/人界这类地理分支容器。 */
+  /** 真实剧情地点数：不含大陆/界面这类地理分支容器。 */
   function placeRealCount() {
     return PLACES.filter(p => !p.virtual).length;
   }

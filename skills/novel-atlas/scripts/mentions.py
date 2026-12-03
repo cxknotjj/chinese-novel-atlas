@@ -15,13 +15,13 @@
 关键词怎么选：
     优先用伏笔 content 里出现的**实体名/别名**（85% 的伏笔能命中），
     再按稀有度过滤——出现在超过 10% 章节的名字没有区分度
-    （"韩立"每章都有，不能当指纹；"抽髓丸"只在 7 章出现，才是好指纹）。
+    （"主角名"每章都有，不能当指纹；"某专有词"只在 7 章出现，才是好指纹）。
 
 用法：
-    python scripts/mentions.py --book output/凡人修仙传            # 生成 mentions.json（scan）
-    python scripts/mentions.py --book output/凡人修仙传 report     # 顺带打印统计
-    python scripts/mentions.py --book output/凡人修仙传 apply      # 写回 last_mention_ch
-    python scripts/mentions.py --book output/凡人修仙传 places
+    python scripts/mentions.py --book output/example-book            # 生成 mentions.json（scan）
+    python scripts/mentions.py --book output/example-book report     # 顺带打印统计
+    python scripts/mentions.py --book output/example-book apply      # 写回 last_mention_ch
+    python scripts/mentions.py --book output/example-book places
         # 反查地点名/别名的首现章，交叉校验 data.json 里的 first_ch
 """
 

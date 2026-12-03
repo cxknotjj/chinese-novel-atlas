@@ -2,7 +2,7 @@
 """map_levels.py — 输出地图 M0–M4 成熟度分级。
 
 用法：
-    python scripts/map_levels.py --book output/凡人修仙传
+    python scripts/map_levels.py --book output/example-book
 """
 
 import argparse

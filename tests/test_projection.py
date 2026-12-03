@@ -59,13 +59,13 @@ def base_data():
         ],
         "places": [
             {"id": "p1", "name": "某国", "first_ch": 1},
-            {"id": "p2", "name": "乱星海", "first_ch": 12},
+            {"id": "p2", "name": "某海域", "first_ch": 12},
         ],
         "spatial_relations": [
             {"id": "s1", "s": "p1", "t": "p2", "kind": "direction",
              "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "某国在北"}},
             {"id": "s2", "s": "p2", "t": "p1", "kind": "direction",
-             "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "乱星海在北"}},
+             "value": "north_of", "first_ch": 12, "evidence": {"ch": 12, "quote": "某海域在北"}},
             {"id": "s3", "s": "p1", "t": "p2", "kind": "distance",
              "value": "1000li", "first_ch": 12},
         ],

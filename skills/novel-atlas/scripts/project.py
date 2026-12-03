@@ -5,8 +5,8 @@
 + 自动 validate，一步到位。产物是 `data.json`，可直接喂给 `build.py` 出单页地图集。
 
 用法：
-    python scripts/project.py --book output/凡人修仙传 --cutoff 50
-    python scripts/project.py --book output/凡人修仙传 --cutoff 200 --text strict
+    python scripts/project.py --book output/example-book --cutoff 50
+    python scripts/project.py --book output/example-book --cutoff 200 --text strict
 """
 
 from __future__ import annotations

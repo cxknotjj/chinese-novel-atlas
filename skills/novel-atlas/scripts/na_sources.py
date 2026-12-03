@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def parse_source_name(source):
-    """《凡人修仙传》【精校全本】作者：忘语.txt → (书名, 作者)"""
+    """《书名》作者：作者.txt → (书名, 作者)"""
     stem = Path(source).stem
     stem = re.sub(r"【[^】]*】", "", stem).strip()
     author = ""

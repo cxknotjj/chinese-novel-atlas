@@ -16,7 +16,7 @@ def _root(place_id: str, places: dict[str, dict]) -> str:
     while cur in places:
         p = places[cur]
         # L1 是地理分支；map_layer 是显式地图层根。两者都终止上溯，
-        # 否则「越国 → 天南」会把三层地图压成一个天南层。
+        # 否则「某国 → 某大陆」会把三层地图压成一个大陆层。
         if p.get("level") == 1 or p.get("map_layer"):
             break
         if p.get("parent") not in places or cur in seen:

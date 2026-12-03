@@ -145,14 +145,14 @@ class MentionsScopeTest(unittest.TestCase):
         book = Path(tmp)
         (book / "chapters").mkdir()
         for ch in range(1, 11):
-            body = "第%d章\n" % ch + ("抽髓丸出现了。" if ch in (1, 8) else "无关内容。")
+            body = "第%d章\n" % ch + ("某专有词出现了。" if ch in (1, 8) else "无关内容。")
             (book / "chapters" / f"ch-{ch:04d}.txt").write_text(body, encoding="utf-8")
         data = {
             "meta": {"title": "测试书", "chapters": 10,
                      "coverage": {"chapters_done": 5}},
             "chapters": [{"ch": c, "summary": ""} for c in range(1, 6)],
-            "entities": [{"id": "e1", "name": "抽髓丸", "type": "concept"}],
-            "foreshadows": [{"id": "f1", "content": "抽髓丸的下落", "plant_ch": 1}],
+            "entities": [{"id": "e1", "name": "某专有词", "type": "concept"}],
+            "foreshadows": [{"id": "f1", "content": "某专有词的下落", "plant_ch": 1}],
         }
         (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return book
@@ -162,7 +162,7 @@ class MentionsScopeTest(unittest.TestCase):
             book = self._make_book(tmp)
             corpus, spans = mentions.load_chapters(book / "chapters", up_to=5)
             self.assertEqual([s[0] for s in spans], [1, 2, 3, 4, 5])
-            self.assertEqual(mentions.chapters_of(corpus, spans, "抽髓丸"), [1],
+            self.assertEqual(mentions.chapters_of(corpus, spans, "某专有词"), [1],
                              "第 8 章还没分析，不应计入最后提及")
 
     def test_apply_keeps_last_mention_inside_range(self):

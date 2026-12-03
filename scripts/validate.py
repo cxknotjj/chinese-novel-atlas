@@ -262,7 +262,7 @@ def validate(data, report, chunk_meta=None, book=None):
                                 "检查境界轨迹是否被截断")
 
     # ---------- 阵营字段自洽：group 与 attrs 里的组织归属 ----------    # group 由 merge 按后期批次更新，attrs 是抽取时写的全书视角；两者指向
-    # 不同组织时多半是漏改（本轮「韩立 group 仍是七玄门、attrs 已是落云宗」）。
+    # 不同组织时多半是漏改（本轮「某角色 group 仍是旧宗门、attrs 已是新宗门」）。
     org_names = {e.get("name") for e in data.get("entities") or []
                  if e.get("type") == "org"}
     for e in data.get("entities") or []:

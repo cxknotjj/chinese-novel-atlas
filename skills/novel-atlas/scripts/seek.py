@@ -7,8 +7,8 @@
 坐标格式与 schema 一致：ch12:p8 = 第 12 章第 8 段（段 = 非空行）。
 
 用法：
-    python scripts/seek.py --book output/凡人修仙传 --keyword "小瓶" --context 2
-    python scripts/seek.py --book output/凡人修仙传 --keyword "筑基" --chapter-range 50-100 --json
+    python scripts/seek.py --book output/example-book --keyword "小瓶" --context 2
+    python scripts/seek.py --book output/example-book --keyword "筑基" --chapter-range 50-100 --json
 """
 
 import argparse
