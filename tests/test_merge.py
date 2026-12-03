@@ -39,6 +39,19 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(id_map["e_old"], "e_han")
         self.assertEqual(log["summary"]["output_entities"], 1)
 
+    def test_group_follows_latest_batch(self):
+        """group 表示当前所属：取最后批次的值，不按早期高频值。"""
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "group": "旧宗",
+                 "first_ch": 1}]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_a2", "name": "甲", "type": "character", "group": "新宗",
+                 "first_ch": 1}]}),
+        ]
+        ents, _, _ = merge_entities(batches)
+        self.assertEqual(ents[0]["group"], "新宗")
+
     def test_generic_group_name_is_not_used_as_faction(self):
         ents = [
             {"id": "e_han", "name": "甲", "type": "character", "group": "某宗"},

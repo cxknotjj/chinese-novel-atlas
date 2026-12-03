@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:40:12+08:00",
+  "generated_at": "2026-12-03T18:50:02+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-200.json",
@@ -8,8 +8,8 @@
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "99ea06441660f4e1",
-    "bytes": 1829310
+    "sha256": "582717b85ca38331",
+    "bytes": 1829311
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-200.json",

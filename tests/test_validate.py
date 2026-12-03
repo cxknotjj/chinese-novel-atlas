@@ -559,6 +559,24 @@ class EvidenceCheckTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
         self.assertIn("首现", out.stdout, out.stdout[-500:])
 
+    def test_group_attrs_mismatch_warns(self):
+        data = copy.deepcopy(self.sample)
+        e = next(x for x in data["entities"] if x.get("type") == "character")
+        e["group"] = "青云宗"
+        e["attrs"] = {**(e.get("attrs") or {}), "所属": "血刀门"}
+        report = self.check(data)
+        self.assertTrue(any("与 attrs.所属" in msg for _, msg in report.warnings),
+                        f"没有提示阵营不一致：{report.warnings[:5]}")
+
+    def test_old_sect_attr_is_not_mismatch(self):
+        data = copy.deepcopy(self.sample)
+        e = next(x for x in data["entities"] if x.get("type") == "character")
+        e["group"] = "青云宗"
+        e["attrs"] = {**(e.get("attrs") or {}), "门派": "血刀门"}
+        report = self.check(data)
+        self.assertFalse(any("与 attrs.所属" in msg for _, msg in report.warnings),
+                         f"门派是历史师承，不该报：{report.warnings[:5]}")
+
     def test_parent_without_first_ch_is_warned(self):
         data = copy.deepcopy(self.sample)
         places = {p["id"]: p for p in data["places"]}

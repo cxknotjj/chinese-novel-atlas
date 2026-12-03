@@ -20,6 +20,9 @@ def _new_record(e, source=""):
     rec.setdefault("aliases", [])
     rec.setdefault("_freq", 0)
     rec["_groups"] = Counter([e.get("group") or "其他"])
+    rec["_last_group"] = (e.get("group") or "").strip() or None
+    if rec["_last_group"] == "其他":
+        rec["_last_group"] = None
     rec["_ids"] = {e.get("id")} - {None}
     rec["_sources"] = {source} - {""}
     return rec
@@ -52,6 +55,10 @@ def _absorb(cur, e, source=""):
     if e.get("parent") and not cur.get("parent"):
         cur["parent"] = e["parent"]
     cur.setdefault("_groups", Counter())[e.get("group") or "其他"] += 1
+    _g = (e.get("group") or "").strip()
+    if _g and _g != "其他":
+        # 后出现的批次更接近「当前所属」；_absorb 按批次顺序调用。
+        cur["_last_group"] = _g
     cur["_freq"] = cur.get("_freq", 0) + e.get("_freq", 0)
     cur.setdefault("_ids", set()).update({e.get("id")} - {None})
     cur.setdefault("_sources", set()).update(e.get("_sources") or set())
@@ -255,7 +262,15 @@ def merge_entities(batches, overrides=None):
             if i != head_i:
                 # _absorb 只补字段，不覆盖主记录身份；频率在最后统一回写。
                 _absorb(head, rec, "")
-        head["group"] = head["_groups"].most_common(1)[0][0]
+        # group 表示「当前所属」：后出现的批次更接近最新状态。只看正名相同的
+        # 主条，避免被并进来的别名实体（如「韩家老祖」的 group=韩家）带偏；
+        # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。
+        # group 表示「当前所属」：取主记录在构建阶段累计到的最后一次 group，
+        # 避免被并进来的别名实体（如「韩家老祖」的 group=韩家）覆盖；
+        # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。
+        head["group"] = pool[head_i].get("_last_group") \
+            or head["_groups"].most_common(1)[0][0]
+        head.pop("_last_group", None)
         # 被合并掉的正名也要能搜到：全部成员正名 + 别名一起进 aliases。
         all_names = [pool[m].get("name") for m in members]
         all_names += [a for m in members for a in (pool[m].get("aliases") or [])]

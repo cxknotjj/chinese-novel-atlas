@@ -240,6 +240,20 @@ def validate(data, report, chunk_meta=None, book=None):
         if e.get("parent") and e["parent"] not in ent:
             report.err("规则1", f"实体 {e.get('id')} 的 parent 不存在：{e['parent']}")
 
+    # ---------- 阵营字段自洽：group 与 attrs 里的组织归属 ----------
+    # group 由 merge 按后期批次更新，attrs 是抽取时写的全书视角；两者指向
+    # 不同组织时多半是漏改（本轮「韩立 group 仍是七玄门、attrs 已是落云宗」）。
+    org_names = {e.get("name") for e in data.get("entities") or []
+                 if e.get("type") == "org"}
+    for e in data.get("entities") or []:
+        g = (e.get("group") or "").strip()
+        v = ((e.get("attrs") or {}).get("所属") or "").strip()
+        # 只查「当前所属」：「门派 / 宗门」常写师承或旧势力，与 group 不同是正常
+        # 历史；散修 / 其他也不是组织归属，跳过。
+        if g and v and v != g and v in org_names and g not in ("散修", "其他"):
+            report.warn("字段", f"实体 {e.get('id')} 的 group={g} 与 "
+                                f"attrs.所属={v} 不一致，确认阵营字段")
+
     # ---------- 规则3 关系枚举 ----------
     for r in data.get("relations") or []:
         if r.get("type") not in RELATION_TYPES:
