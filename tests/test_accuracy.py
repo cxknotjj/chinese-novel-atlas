@@ -239,6 +239,30 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(ph3["parent"]["ok"], 1)
             self.assertEqual(ph3["all_ok"], 1)
 
+    def test_place_parent_unknown_is_not_scored(self):
+        """gold 没标 parent（原文无线索）时 parent 不判定；virtual 容器不算推断。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            gd = json.loads(gold.read_text(encoding="utf-8"))
+            gd["places"] = [{"name": "某宗", "first_ch": 1, "level": 3,
+                             "branch": "continent"}]
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd["places"] = [
+                {"id": "p_root", "name": "某界", "level": 1, "branch": "continent",
+                 "first_ch": 0, "virtual": True},
+                {"id": "p_sect", "name": "某宗", "first_ch": 1, "level": 3,
+                 "branch": "continent", "parent": "p_root"},
+            ]
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            ph = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
+            self.assertEqual(ph["compared"], 1)
+            self.assertEqual(ph["parent_compared"], 0)
+            self.assertEqual((ph["level"]["ok"], ph["branch"]["ok"]), (1, 1))
+            self.assertEqual(ph["all_ok"], 1)
+            self.assertEqual(ph["bad"], [])
+
     def test_realm_roster_and_stages(self):
         """境界按总述点名即收；stages 只对有写法的层评分，其余记臆造。"""
         with tempfile.TemporaryDirectory() as tmp:

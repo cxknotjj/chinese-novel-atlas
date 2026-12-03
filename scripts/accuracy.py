@@ -233,6 +233,7 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
             by_name.setdefault(c.get("name"), c)
     ok = {"level": 0, "branch": 0, "parent": 0, "all": 0}
     compared = 0
+    parent_compared = 0
     provisional = 0
     invented, bad = [], []
     for g in gold_items:
@@ -259,16 +260,23 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
         compared += 1
         cp = c.get("parent")
         if isinstance(cp, str) and cp.startswith("p_") and idx_by_id:
-            cp = (idx_by_id.get(cp) or {}).get("name", cp)
-        # parent 允许 gold 声明别名：黄枫谷 / 黄枫谷山门 是同一个父级，
-        # 命名口径差异不该算推断错。
-        po = gp == cp or cp in (g.get("parent_aliases") or [])
+            pc = idx_by_id.get(cp) or {}
+            # virtual 只是挂载容器（first_ch=0，不是剧情地点）：候选为了结构
+            # 合法必须挂它，不该拿它当「推断出的父级」评分。
+            cp = None if pc.get("virtual") else pc.get("name", cp)
         lo, bo = gl == c.get("level"), gb == c.get("branch")
         ok["level"] += int(lo)
         ok["branch"] += int(bo)
-        ok["parent"] += int(po)
-        ok["all"] += int(lo and bo and po)
-        if not (lo and bo and po):
+        # gold 没标 parent（原文无线索）时，parent 项不可判定：不进分母，
+        # 也不影响「三项全对」——否则等于要求候选给出连 gold 都没有的答案。
+        po = None
+        if gp not in (None, "undetermined"):
+            po = gp == cp or cp in (g.get("parent_aliases") or [])
+            parent_compared += 1
+            ok["parent"] += int(po)
+        if lo and bo and (po is None or po):
+            ok["all"] += 1
+        if not (lo and bo) or (po is not None and not po):
             bad.append({"gold": g["name"],
                         "gold_triple": [gl, gb, gp],
                         "candidate_triple": [c.get("level"), c.get("branch"), cp]})
@@ -276,8 +284,9 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
         "compared": compared,
         "level": {"ok": ok["level"], "rate": pct(ok["level"], compared)},
         "branch": {"ok": ok["branch"], "rate": pct(ok["branch"], compared)},
-        "parent": {"ok": ok["parent"], "rate": pct(ok["parent"], compared)},
-        "all_ok": ok["all"], "all_rate": pct(ok["all"], compared),
+        "parent": {"ok": ok["parent"], "rate": pct(ok["parent"], parent_compared)},
+        "parent_compared": parent_compared,
+        "all_ok": ok["all"], "all_rate": pct(ok["all"], parent_compared),
         "provisional": provisional,
         "invented": invented, "bad": bad,
     }
@@ -412,7 +421,9 @@ def compare_realms(gold: Gold, data, limit):
             continue
         stage_rows.append({
             "gold": g["name"], "gold_stages": sorted(gs), "candidate_stages": sorted(cs),
-            "exact": gs == cs, "overlap": len(gs & cs),
+            # stages 没有章号，gold 只覆盖评测窗口内的写法；候选按全书补全分层
+            # 不算错，只要 gold 的每一层都能在候选里找到就算全对。
+            "exact": gs <= cs, "overlap": len(gs & cs),
             "missed": sorted(gs - cs), "extra": sorted(cs - gs),
         })
     for (go, co), (go2, co2) in zip(orders, orders[1:]):

@@ -126,9 +126,12 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
   的证据可判；只有坐标的算「无法核验」，不算幻觉。
 - **地点层级**：`level` / `branch` / `parent` 三项分别给命中率和三项全对率。候选
   `parent` 是 id，按 `data.json` 还原成名字再比。gold 标 `undetermined` 的地点不进
-  分母，但候选硬填了值要记 **臆造**。
+  分母，但候选硬填了值要记 **臆造**。gold 的 `parent` 留空（原文无线索）时，parent
+  项不判定、不进分母，三项全对也不要求它；候选为了结构挂 `virtual` 容器同样不算
+  推断——容器 `first_ch=0`，不是剧情地点。
 - **境界分层**：只对 gold 有原文写法的 `stages` 评分（全对 / 部分命中）；gold 标
-  `stages_undetermined` 的境界不进分母，候选填了值记臆造。境界名单另按「总述点名
+  `stages_undetermined` 的境界不进分母，候选填了值记臆造。gold 的写法是候选的子集
+  即算全对——`stages` 没有章号，gold 只覆盖前 N 章出现的层，候选按全书补全分层不算错。境界名单另按「总述点名
   即收」算召回。
 - **待复核不算分**：地点 `level_status=provisional` 的值来自产物结构推导、尚未人工
   独立复核，不进分母也不算臆造——拿它评分等于拿候选核候选，100% 是假的。

@@ -52,8 +52,13 @@ def _chapter_of(msg: str):
     return int(m.group(1)) if m else None
 
 
-def check(batch, meta, chapters_dir, records=None):
-    """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。"""
+def check(batch, meta, chapters_dir, records=None, known_ids=None):
+    """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
+
+    known_ids 是「目录里已有的实体 id」：关系端点允许引用前面批次建立的实体，
+    与 batch_template 的「本批 entities 或目录里的 id」一致。单批校验时可以不传，
+    此时只认本批 id。
+    """
     errors, warnings = [], []
 
     def add(level, code, msg):
@@ -93,12 +98,16 @@ def check(batch, meta, chapters_dir, records=None):
                 if len(item.get("desc") or "") > 100:
                     warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
 
+    known = ids | {str(i) for i in (known_ids or ())}
     for r in batch.get("relations") or []:
         for side in ("s", "t"):
             if not r.get(side):
                 err("relation_endpoint_missing", f"关系缺少 {side}")
-            elif str(r[side]) not in ids:
-                err("relation_endpoint_unknown", f"关系 {side}={r[side]} 不在本批实体中")
+            elif str(r[side]) not in known:
+                msg = f"关系 {side}={r[side]} 不在本批实体中"
+                if known_ids is not None:
+                    msg += "（目录里也没有这个 id）"
+                err("relation_endpoint_unknown", msg)
         if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
             err("relation_weight_range",
                 f"关系 {r.get('s')}→{r.get('t')} 的 weight 越界：{r['weight']}")
@@ -162,6 +171,19 @@ def check(batch, meta, chapters_dir, records=None):
             err("place_parent_missing",
                 f"地点 {p.get('name') or p.get('id')} 是 L{p['level']} 但没有 parent"
                 "（L1 才能为空），按 references/place-taxonomy.md 补")
+
+    # 名称类型能收窄层级：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
+    # 地点志和地图层往深里推一级。只查「判高」这一侧，避免把谷中宗门误判。
+    L3_HINTS = ("坊市", "集市", "山脉", "山", "峰", "岭", "谷", "岛", "湖", "河")
+    for p in batch.get("places") or []:
+        if not isinstance(p, dict):
+            continue
+        lv, name = p.get("level"), str(p.get("name") or "")
+        if isinstance(lv, int) and not isinstance(lv, bool) and lv > 3 \
+                and any(w in name for w in L3_HINTS):
+            warn("place_level_conflict",
+                 f"地点 {name} 判为 L{lv}，但名称类型（山/谷/坊市等）按 "
+                 "references/place-taxonomy.md 应为 L3；确认后改成 L3 或补原文依据")
 
     for f in batch.get("foreshadows") or []:
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
@@ -272,11 +294,18 @@ def main():
 
     if args.all:
         pairs = load_batches(book / "out")
+        # 关系端点可以引用前面批次建立的实体：先收集全部 id，再逐批校验。
+        known = set()
+        for _, b in pairs:
+            for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
+                for item in b.get(key) or []:
+                    if isinstance(item, dict) and item.get("id"):
+                        known.add(str(item["id"]))
         log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
             records = []
-            errs, warns = check(batch, meta, chapters_dir, records)
+            errs, warns = check(batch, meta, chapters_dir, records, known_ids=known)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name

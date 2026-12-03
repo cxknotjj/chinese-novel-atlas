@@ -81,5 +81,35 @@ class LintEvidenceTest(unittest.TestCase):
             self.assertTrue(any("batch-02.json" in e for e in doc["errors"]))
 
 
+class LintEndpointTest(unittest.TestCase):
+    def test_endpoint_from_earlier_batch_is_known(self):
+        b = {"entities": [{"id": "e_a", "name": "甲", "type": "character"}],
+             "relations": [{"s": "e_a", "t": "e_old", "type": "social",
+                            "evidence": [{"coordinate": "ch1:p1", "quote": "甲和乙"}]}],
+             "chapters": [], "foreshadows": []}
+        errors, _ = check(b, {}, None, None, known_ids={"e_old"})
+        self.assertEqual(errors, [], errors)
+
+
+class LintPlaceLevelTest(unittest.TestCase):
+    def batch(self, level):
+        return {"entities": [], "relations": [], "chapters": [], "foreshadows": [],
+                "places": [
+                    {"id": "p_region", "name": "某国", "level": 1, "branch": "continent"},
+                    {"id": "p_mount", "name": "某山", "level": level,
+                     "branch": "continent", "parent": "p_region"},
+                ]}
+
+    def test_mountain_at_l4_is_warned(self):
+        errors, warnings = check(self.batch(4), {}, None)
+        self.assertEqual(errors, [], errors)
+        self.assertTrue(any("应为 L3" in w for w in warnings), warnings)
+
+    def test_mountain_at_l3_is_quiet(self):
+        errors, warnings = check(self.batch(3), {}, None)
+        self.assertEqual(errors, [], errors)
+        self.assertFalse(any("应为 L3" in w for w in warnings), warnings)
+
+
 if __name__ == "__main__":
     unittest.main()

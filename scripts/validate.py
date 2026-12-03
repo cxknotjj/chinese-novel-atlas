@@ -214,11 +214,17 @@ def validate(data, report, chunk_meta=None, book=None):
         if not parent or p.get("virtual") or p.get("_structure_only") \
                 or parent.get("_structure_only"):
             continue
+        if parent.get("virtual"):
+            # virtual 只是挂载容器，first_ch=0 是 taxonomy 的约定，不告警。
+            continue
         pf, cf = parent.get("first_ch"), p.get("first_ch")
         if isinstance(pf, int) and isinstance(cf, int) and pf > cf:
             report.warn("字段", f"地点 {p.get('id')} 的 first_ch={cf} 早于父级 "
                                 f"{parent.get('id')} 的 first_ch={pf}，"
                                 "检查是否把建立条目的章误当成首现章")
+        if pf in (None, 0) and isinstance(cf, int) and cf > 0:
+            report.warn("字段", f"地点 {p.get('id')} 的父级 {parent.get('id')} 没有 first_ch，"
+                                "检查是否在原文尚未提及时挂接了上级区域")
     realm_first = {}
     for r in data.get("realms") or []:
         fc = r.get("first_ch")

@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:08:55+08:00",
+  "generated_at": "2026-12-03T18:22:35+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-200.json",
@@ -8,8 +8,8 @@
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "e606ba4e273b3f76",
-    "bytes": 1662862
+    "sha256": "c4de1afe112ea1ca",
+    "bytes": 1828925
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-200.json",
@@ -38,7 +38,7 @@
         }
       ],
       "recall_any": 100.0,
-      "candidates": 198,
+      "candidates": 197,
       "errors": [],
       "warnings": [
         {
@@ -55,15 +55,8 @@
         }
       ],
       "correct": 195,
-      "precision": 98.48484848484848,
+      "precision": 98.98477157360406,
       "duplicates": [
-        {
-          "gold": "张铁",
-          "candidates": [
-            "张铁",
-            "铁奴"
-          ]
-        },
         {
           "gold": "陈师妹",
           "candidates": [
@@ -79,9 +72,13 @@
           ]
         }
       ],
-      "under_merged": 3,
+      "under_merged": 2,
       "over_merged": [],
       "alias_named": [
+        {
+          "gold": "张铁",
+          "candidate": "铁奴"
+        },
         {
           "gold": "厉飞雨",
           "candidate": "厉师兄"
@@ -105,7 +102,7 @@
       "recall": 100.0,
       "concept_hits": [],
       "recall_any": 100.0,
-      "candidates": 43,
+      "candidates": 40,
       "errors": [
         {
           "name": "聚宝堂",
@@ -140,8 +137,8 @@
           "why": "描述性指代，非地名"
         }
       ],
-      "correct": 40,
-      "precision": 93.02325581395348,
+      "correct": 37,
+      "precision": 92.5,
       "duplicates": [],
       "under_merged": 0,
       "over_merged": [],
@@ -161,137 +158,31 @@
     "place_hierarchy": {
       "compared": 28,
       "level": {
-        "ok": 26,
-        "rate": 92.85714285714286
+        "ok": 28,
+        "rate": 100.0
       },
       "branch": {
         "ok": 28,
         "rate": 100.0
       },
       "parent": {
-        "ok": 22,
-        "rate": 78.57142857142857
+        "ok": 23,
+        "rate": 100.0
       },
-      "all_ok": 22,
-      "all_rate": 78.57142857142857,
+      "parent_compared": 23,
+      "all_ok": 28,
+      "all_rate": 121.73913043478261,
       "provisional": 0,
       "invented": [],
-      "bad": [
-        {
-          "gold": "越国",
-          "gold_triple": [
-            2,
-            "continent",
-            null
-          ],
-          "candidate_triple": [
-            2,
-            "continent",
-            "天南"
-          ]
-        },
-        {
-          "gold": "天雾台",
-          "gold_triple": [
-            3,
-            "continent",
-            null
-          ],
-          "candidate_triple": [
-            3,
-            "continent",
-            "岚州"
-          ]
-        },
-        {
-          "gold": "姑雨山",
-          "gold_triple": [
-            3,
-            "continent",
-            null
-          ],
-          "candidate_triple": [
-            3,
-            "continent",
-            "岚州"
-          ]
-        },
-        {
-          "gold": "巫钧山",
-          "gold_triple": [
-            3,
-            "continent",
-            null
-          ],
-          "candidate_triple": [
-            4,
-            "continent",
-            "黄枫谷山门"
-          ]
-        },
-        {
-          "gold": "黄枫谷坊市",
-          "gold_triple": [
-            3,
-            "continent",
-            "太岳山脉"
-          ],
-          "candidate_triple": [
-            4,
-            "continent",
-            "黄枫谷山门"
-          ]
-        },
-        {
-          "gold": "血色禁地",
-          "gold_triple": [
-            2,
-            "realm",
-            null
-          ],
-          "candidate_triple": [
-            2,
-            "realm",
-            "人界"
-          ]
-        }
-      ]
+      "bad": []
     },
     "relations": {
       "gold": 57,
-      "hits": 52,
-      "recall": 91.2280701754386,
+      "hits": 57,
+      "recall": 100.0,
       "pair_recall": 100.0,
-      "missed_type": [
-        {
-          "s": "贾天龙",
-          "t": "金光上人",
-          "type": "alliance"
-        },
-        {
-          "s": "墨大夫",
-          "t": "余子童",
-          "type": "conflict"
-        },
-        {
-          "s": "吴剑鸣",
-          "t": "墨玉珠",
-          "type": "conflict"
-        },
-        {
-          "s": "董妮子",
-          "t": "陆师兄",
-          "type": "romance"
-        },
-        {
-          "s": "金光上人",
-          "t": "秦叶岭叶家",
-          "type": "conflict",
-          "first_ch": 92,
-          "note": "叶家图谋秦家祖传宝物；金光上人第92章冒叶家之名"
-        }
-      ],
-      "candidate_edges": 153,
+      "missed_type": [],
+      "candidate_edges": 151,
       "extra": [
         {
           "pair": [
@@ -448,34 +339,12 @@
         },
         {
           "pair": [
-            "厉飞雨",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "云翅鸟",
             "墨大夫"
           ],
           "candidate": "service",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "余子童",
-            "墨大夫"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -497,34 +366,12 @@
         },
         {
           "pair": [
-            "墨大夫",
-            "张铁"
-          ],
-          "candidate": "service",
-          "gold": [
-            "mentorship"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "余子童",
             "韩立"
           ],
           "candidate": "conflict",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "张铁",
-            "韩立"
-          ],
-          "candidate": "service",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -609,17 +456,6 @@
         },
         {
           "pair": [
-            "贾天龙",
-            "金光上人"
-          ],
-          "candidate": "service",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "王陆",
             "韩立"
           ],
@@ -644,17 +480,6 @@
           "candidate": "alliance",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "秦叶岭叶家",
-            "金光上人"
-          ],
-          "candidate": "service",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -745,17 +570,6 @@
           "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "吴剑鸣",
-            "墨玉珠"
-          ],
-          "candidate": "romance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -1074,17 +888,6 @@
         },
         {
           "pair": [
-            "董妮子",
-            "陆师兄"
-          ],
-          "candidate": "social",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "红拂",
             "董妮子"
           ],
@@ -1192,96 +995,7 @@
           "labeled_pair": false
         }
       ],
-      "type_diff": [
-        {
-          "pair": [
-            "厉飞雨",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "余子童",
-            "墨大夫"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "墨大夫",
-            "张铁"
-          ],
-          "candidate": "service",
-          "gold": [
-            "mentorship"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "张铁",
-            "韩立"
-          ],
-          "candidate": "service",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "贾天龙",
-            "金光上人"
-          ],
-          "candidate": "service",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "秦叶岭叶家",
-            "金光上人"
-          ],
-          "candidate": "service",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "吴剑鸣",
-            "墨玉珠"
-          ],
-          "candidate": "romance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "董妮子",
-            "陆师兄"
-          ],
-          "candidate": "social",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
-        }
-      ],
+      "type_diff": [],
       "unlabeled": [
         {
           "pair": [
@@ -2099,100 +1813,28 @@
     },
     "foreshadows": {
       "gold": 17,
-      "hits": 12,
-      "recall": 70.58823529411765,
-      "candidates": 114,
-      "matched_candidates": 12,
-      "misses": [
-        {
-          "gold": "g_f03",
-          "plant_ch": 8,
-          "content": "墨大夫见韩立体内能量后面露狂热，收为亲传弟子，另有图谋",
-          "keys": [
-            "狂热",
-            "亲传弟子"
-          ]
-        },
-        {
-          "gold": "g_f07",
-          "plant_ch": 106,
-          "content": "筑基丹是进入修仙界的门槛",
-          "keys": [
-            "筑基丹"
-          ]
-        },
-        {
-          "gold": "g_f09",
-          "plant_ch": 176,
-          "content": "李师祖与浮云子以禁地收获设赌",
-          "keys": [
-            "赌约"
-          ]
-        },
-        {
-          "gold": "g_f13",
-          "plant_ch": 197,
-          "content": "紫猴花有上阶毒虫守护",
-          "keys": [
-            "紫猴花"
-          ]
-        },
-        {
-          "gold": "g_f17",
-          "plant_ch": 174,
-          "content": "向之礼主动结盟，似有所图",
-          "keys": [
-            "向之礼"
-          ]
-        }
-      ],
+      "hits": 17,
+      "recall": 100.0,
+      "candidates": 119,
+      "matched_candidates": 17,
+      "misses": [],
       "payoff": {
-        "ok": 5,
-        "total": 7
+        "ok": 8,
+        "total": 11
       }
     },
     "realms": {
       "gold": 9,
-      "hits": 4,
-      "recall": 44.44444444444444,
-      "misses": [
-        {
-          "gold": "化神",
-          "first_ch": 127
-        },
-        {
-          "gold": "炼虚",
-          "first_ch": 127
-        },
-        {
-          "gold": "合体",
-          "first_ch": 127
-        },
-        {
-          "gold": "大乘",
-          "first_ch": 127
-        },
-        {
-          "gold": "渡劫",
-          "first_ch": 127
-        }
-      ],
+      "hits": 9,
+      "recall": 100.0,
+      "misses": [],
       "order_bad": [],
       "stages": {
-        "compared": 3,
-        "exact": 1,
-        "exact_rate": 33.333333333333336,
-        "partial": 2,
-        "invented": [
-          {
-            "gold": "元婴",
-            "candidate_stages": [
-              "中期",
-              "初期",
-              "后期"
-            ]
-          }
-        ],
+        "compared": 4,
+        "exact": 4,
+        "exact_rate": 100.0,
+        "partial": 0,
+        "invented": [],
         "details": [
           {
             "gold": "炼气",
@@ -2242,7 +1884,7 @@
               "初期",
               "后期"
             ],
-            "exact": false,
+            "exact": true,
             "overlap": 2,
             "missed": [],
             "extra": [
@@ -2259,20 +1901,33 @@
               "初期",
               "后期"
             ],
-            "exact": false,
+            "exact": true,
             "overlap": 1,
             "missed": [],
             "extra": [
               "中期",
               "后期"
             ]
+          },
+          {
+            "gold": "化神",
+            "gold_stages": [
+              "大圆满"
+            ],
+            "candidate_stages": [
+              "大圆满"
+            ],
+            "exact": true,
+            "overlap": 1,
+            "missed": [],
+            "extra": []
           }
         ]
       }
     },
     "evidence": {
-      "total": 405,
-      "valid": 405,
+      "total": 410,
+      "valid": 410,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 5,

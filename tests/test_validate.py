@@ -559,6 +559,26 @@ class EvidenceCheckTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
         self.assertIn("首现", out.stdout, out.stdout[-500:])
 
+    def test_parent_without_first_ch_is_warned(self):
+        data = copy.deepcopy(self.sample)
+        places = {p["id"]: p for p in data["places"]}
+        child = next(p for p in data["places"] if p.get("parent"))
+        places[child["parent"]]["first_ch"] = 0
+        report = self.check(data)
+        self.assertTrue(any("没有 first_ch" in msg for _, msg in report.warnings),
+                        f"没有提示父级缺首现：{report.warnings[:5]}")
+
+    def test_virtual_parent_without_first_ch_is_quiet(self):
+        data = copy.deepcopy(self.sample)
+        places = {p["id"]: p for p in data["places"]}
+        child = next(p for p in data["places"] if p.get("parent"))
+        parent = places[child["parent"]]
+        parent["first_ch"] = 0
+        parent["virtual"] = True
+        report = self.check(data)
+        self.assertFalse(any("没有 first_ch" in msg for _, msg in report.warnings),
+                         f"virtual 容器不该告警：{report.warnings[:5]}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -85,10 +85,18 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         _lint_check = None
     if _lint_check:
         chapters_dir = root / "chapters"
+        # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先收全集。
+        known_ids = set()
+        for _, batch in batches:
+            for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
+                for item in batch.get(key) or []:
+                    if isinstance(item, dict) and item.get("id"):
+                        known_ids.add(str(item["id"]))
         problems = []
         for name, batch in batches:
             errs, _ = _lint_check(
-                batch, cm, chapters_dir if chapters_dir.is_dir() else None)
+                batch, cm, chapters_dir if chapters_dir.is_dir() else None,
+                None, known_ids=known_ids)
             if errs:
                 problems.append((name, errs))
         if problems:
