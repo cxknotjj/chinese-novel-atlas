@@ -4848,15 +4848,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.strokeStyle = 'rgba(43,42,38,0.26)';
       ctx.lineWidth = 1;
       ctx.stroke();
-    } else if (cand.anchorX != null) {
-      // 侧向兜底位：横向短引线，说明名字属于旁边那栋建筑
-      const toRight = cand.x > cand.anchorX;
-      ctx.beginPath();
-      ctx.moveTo(cand.anchorX + (toRight ? 1 : -1), cand.y);
-      ctx.lineTo(cand.x + (toRight ? -cand.w / 2 - 1 : cand.w / 2 + 1), cand.y);
-      ctx.strokeStyle = 'rgba(43,42,38,0.26)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
     }
     ctx.font = `${cand.rank === 1 ? '600 ' : ''}${cand.font}px -apple-system,"PingFang SC",sans-serif`;
     // 用实测文字宽度反推左边界，避免某些浏览器在 textAlign=center 下的字宽/字形偏差。
@@ -5071,44 +5062,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
 /* Novel Atlas viewer · 地图场景合成
    职责：drawMap2d 的绘制顺序 / 标签避让 / 悬停提示 */
-  // 一级地区名是背景大字、不参与避让，但正好压在建筑上仍显脏。
-  // 在面心附近试几个位置，挑离所有建筑最远、且整块仍落在区域面内的那一个。
-  function atlasPlaceL1Label(reg, box, stampBoxes, fitsStage) {
-    const poly = reg.polygon || [];
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    poly.forEach(p => {
-      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
-      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
-    });
-    const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || mapView.k || 1;
-    const cw = atlasWorldScreen([(minX + maxX) / 2, (minY + maxY) / 2]);
-    const dx = (maxX - minX) * 0.17 * kx, dy = (maxY - minY) * 0.2 * ky;
-    const score = (x, y) => {
-      const b = { x: x - box.w / 2, y: y - box.h / 2, w: box.w, h: box.h };
-      let gap = Infinity;
-      (stampBoxes || []).forEach(sb => {
-        const o = sb.box;
-        const ox = Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x);
-        const oy = Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y);
-        // 压住时按压住的面积记负分，否则按最近距离记分
-        gap = Math.min(gap, (ox > 0 && oy > 0) ? -(ox + oy) : Math.hypot(Math.max(-ox, 0), Math.max(-oy, 0)));
-      });
-      return gap;
-    };
-    let best = box, bestScore = -Infinity;
-    [[cw.x, cw.y], [cw.x - dx, cw.y], [cw.x + dx, cw.y], [cw.x, cw.y - dy], [cw.x, cw.y + dy]].forEach(([x, y]) => {
-      if (!fitsStage(x, y)) return;
-      // 四个角都要落在面内，否则字会压到海岸线外面
-      const inside = [[x - box.w / 2, y - box.h / 2], [x + box.w / 2, y - box.h / 2],
-        [x - box.w / 2, y + box.h / 2], [x + box.w / 2, y + box.h / 2]].every(s =>
-        atlas2dPolyContains([(s[0] - mapView.x) / kx, (s[1] - mapView.y) / ky], poly));
-      if (!inside) return;
-      const s = score(x, y);
-      if (s > bestScore) { bestScore = s; best = { x, y }; }
-    });
-    return best;
-  }
-
   function drawMap2d(ctx, rect) {
     const regions = mapModel.regions || [];
     const nodes = mapModel.nodes || [];
@@ -5186,8 +5139,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       if (zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lv)] || 0)) return;
       const poly = (r.polygon || []).map(atlasWorldScreen);
       if (poly.length < 3) return;
-      const minX = Math.min(...poly.map(p => p.x)), maxX = Math.max(...poly.map(p => p.x));
-      const minY = Math.min(...poly.map(p => p.y)), maxY = Math.max(...poly.map(p => p.y));
       // 一级地区名必须使用地区实体的原名：不从 layer 名称派生、不补「大陆」、不截括号。
       const regionPlace = r.layer ? nodesById.get(r.layer) : null;
       const text = String((regionPlace && regionPlace.name) || r.name || '').trim();
@@ -5198,7 +5149,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         : Math.max(12, Math.min(17, rect.width * 0.0135)) * mapLabelScale();
       const tracking = lv === 1 ? 0.5 : 0;
       const h = font * 1.3;
-      const gap = Math.max(6, font * 0.28);
       ctx.save();
       ctx.font = `500 ${font}px "Songti SC","SimSun",serif`;
       // 避让框按疏排后的实际宽度算
@@ -5206,58 +5156,17 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
-      // label_at 是 L1 的固定地图锚点：L1 一旦提供就只画这一处；
-      // L2 是子区域，锚点容易压在城郭上，改为自动选面心并参与避让。
-      const at = lv === 1 && r.label_at ? atlasWorldScreen(r.label_at) : null;
-      if (at) {
-        if (fitsStage(at.x, at.y)) {
-          candidates.push({
-            kind: 'region', text, tint, x: at.x, y: at.y, level: lv,
-            w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
-          });
-        }
-        return;
-      }
-      // 派生出来的 L1（人界 / 天南这类没有手写 label_at 的容器）统一取面的视觉中心。
-      // 之前回退到「底边中点」，同一层里有的居中、有的贴底，看起来就不整齐。
-      if (lv === 1) {
-        const c = atlas2dRegionLabelPoint(r.polygon);
-        const pt = c ? atlasWorldScreen(c) : null;
-        if (pt && fitsStage(pt.x, pt.y)) {
-          const placed = atlasPlaceL1Label(r, { x: pt.x, y: pt.y, w: tw, h }, stampBoxes, fitsStage);
-          candidates.push({
-            kind: 'region', text, tint, x: placed.x, y: placed.y, level: lv,
-            w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
-          });
-          return;
-        }
-      }
-      // 面心不可用（凹形落在面外 / 超出画布）才回退到区域底边中点。
-      const padX = (minX + maxX) / 2;
-      const insideY = Math.min(Math.max(maxY - h / 2 - gap, minY + h / 2), rect.height - safePad - h / 2);
-      const outsideY = maxY + h / 2 + gap;
-      const variants = [];
-      if (lv === 2) {
-        // 子区域名：面心 → 上沿 → 下沿 → 左右，逐级让位（参考分层标注的候选位策略）
-        const midY = Math.min(Math.max((minY + maxY) / 2, minY + h / 2), maxY - h / 2);
-        variants.push({ x: padX, y: midY, seq: 0 });
-        variants.push({ x: padX, y: Math.max(safePad + h / 2, minY - h / 2 - gap), seq: 1 });
-        variants.push({ x: padX, y: insideY, seq: 2 });
-        variants.push({ x: Math.max(safePad + tw / 2, minX + tw / 2 - gap), y: midY, seq: 3 });
-        variants.push({ x: Math.min(rect.width - safePad - tw / 2, maxX - tw / 2 + gap), y: midY, seq: 4 });
-      } else {
-        variants.push({ x: padX, y: insideY, seq: 0 });
-        variants.push({ x: padX, y: outsideY, seq: 1 });
-        if (Math.abs(outsideY - insideY) > h * 0.35) {
-          variants.push({ x: padX, y: Math.max(minY + h / 2, insideY - h * 0.55), seq: 2 });
-        }
-      }
-      variants.forEach(v => {
-        if (!fitsStage(v.x, v.y)) return;
-        candidates.push({
-          kind: 'region', text, tint, x: v.x, y: v.y, level: lv,
-          w: tw, h, priority: lv === 1 ? 0 : 1, font, seq: v.seq, group: r.id
-        });
+      // 区域名只定一个固定锚点：一级地区有 label_at 就用它，其余一律取面的视觉中心。
+      // 不设备用位、不做逐帧避让——缩放或周围标签变化都不会让名字跳位置；
+      // 固定位与别的文字/标记冲突时宁可隐藏，也不换地方。
+      const center = (lv === 1 && r.label_at) ? null : atlas2dRegionLabelPoint(r.polygon);
+      const anchor = (lv === 1 && r.label_at)
+        ? atlasWorldScreen(r.label_at)
+        : (center ? atlasWorldScreen(center) : null);
+      if (!anchor || !fitsStage(anchor.x, anchor.y)) return;
+      candidates.push({
+        kind: 'region', text, tint, x: anchor.x, y: anchor.y, level: lv,
+        w: tw, h, priority: 0, font, seq: 0, group: r.id, fixed: true
       });
     });
 
@@ -5277,29 +5186,23 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.font = `${n.rank === 1 ? '600 ' : ''}${font}px -apple-system,"PingFang SC",sans-serif`;
       const tw = ctx.measureText(n.name).width;
       ctx.restore();
-      // 名字贴着建筑底边；底边被占时依次退到上方、右侧、左侧（带短引线）
+      // 名字固定贴在建筑/标记底边下方，水平对齐中轴线。
+      // 不提供上方等备用位：位置只由地物自身决定，缩放或避让都不会让名字换位；
+      // 固定位被别的文字/标记占住时宁可隐藏。
       const sb = n._stampBox;
       const bottom = sb ? sb.y + sb.h : s.y + size / 2;
-      const top = sb ? sb.y : s.y - size / 2;
       const cx = sb ? sb.x + sb.w / 2 : s.x;
       const hh = font * 1.35, tw2 = tw + 10;
-      // 地名统一水平居中在地点/建筑中线上，只保留「下方 → 上方」两个候选；
-      // 两个位置都被别的文字占住时宁可隐藏，也不向左右偏移压到别的标签。
-      const spots = [
-        { x: cx, y: bottom - 1 + font * 0.55, anchorY: bottom, up: false, seq: 0 },
-        { x: cx, y: top - font * 0.4, anchorY: top, up: true, seq: 1 }
-      ];
-      spots.forEach(sp => {
-        if (sp.y - hh / 2 < framePad + 2 || sp.y + hh / 2 > rect.height - framePad - 2) return;
-        if (sp.x - tw2 / 2 < framePad + 2 || sp.x + tw2 / 2 > rect.width - framePad - 2) return;
+      const ly = bottom - 1 + font * 0.55;
+      if (ly - hh / 2 >= framePad + 2 && ly + hh / 2 <= rect.height - framePad - 2 &&
+          cx - tw2 / 2 >= framePad + 2 && cx + tw2 / 2 <= rect.width - framePad - 2) {
         candidates.push({
-          kind: 'node', id: n.id, text: n.name, x: sp.x, y: sp.y,
-          anchorY: sp.anchorY != null ? sp.anchorY : null,
-          anchorUp: sp.up === true, anchorX: sp.anchorX != null ? sp.anchorX : null,
-          w: tw2, h: hh, font, rank: n.rank, level: lvl, seq: sp.seq, group: 'n_' + n.id,
+          kind: 'node', id: n.id, text: n.name, x: cx, y: ly,
+          anchorY: bottom, w: tw2, h: hh, font, rank: n.rank, level: lvl, seq: 0,
+          group: 'n_' + n.id,
           priority: n.rank === 1 ? 1 : (lvl >= 4 || n.rank === 3 ? 4 : 2)
         });
-      });
+      }
     });
     routeLabels.forEach(l => { if (onStage(l.x, l.y, 12)) candidates.push(l); });
 
@@ -5336,8 +5239,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const kept = [], dropped = [], keptGroups = new Set();
     candidates.forEach(c => {
       const box = { x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h };
-      // 固定锚点的 L1 区域名不参与避让，始终画在 label_at 指定的位置。
+      // 固定锚点的区域名只和同层文字、势力名比一次：不因建筑/标记/缩放换位置。
+      // L1 是背景水印，不参与跨层避让；L2 之间确实叠住时按先后隐藏。
       if (c.fixed) {
+        const hitPolitical = politicalBoxes.some(o => boxHit(box, o.box));
+        if (hitPolitical || kept.some(k => k.level === c.level && boxHit(box, k.box))) {
+          dropped.push(c); return;
+        }
         kept.push(Object.assign({}, c, { box }));
         if (c.group) keptGroups.add(c.group);
         return;

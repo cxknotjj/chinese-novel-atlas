@@ -20,20 +20,24 @@ class MapRegionExpressionContractTest(unittest.TestCase):
         self.assertIn("!regionLayerIds.has(n.id)", scene)
         self.assertIn("区域层节点已由区域面承载", scene)
 
-    def test_l1_label_is_centered_and_l2_falls_back_to_bottom(self):
-        """一级地区名必须落在面的视觉中心，二级才贴底边。
+    def test_region_label_uses_single_fixed_anchor(self):
+        """区域名只保留一个固定锚点，不因避让或缩放换位置。
 
-        之前派生出来的 L1（某界 / 某洲）没有手写 label_at，回退成底边中点，
-        同一层里乱星海居中、另外两个贴底，看起来就不整齐。
+        L1 有 label_at 就用 label_at，其余取面的视觉中心；不再有「上沿/下沿/左右」
+        备用位。固定位和其他文字冲突时隐藏，而不是让名字在地图上跳来跳去。
         """
         scene = read_viewer()
         self.assertIn("const poly = (r.polygon || []).map(atlasWorldScreen)", scene)
-        # L1：有 label_at 用 fixed 锚点；没有则取面心，同样 fixed
         self.assertIn("atlas2dRegionLabelPoint(r.polygon)", scene)
-        self.assertIn("const pt = c ? atlasWorldScreen(c) : null", scene)
-        # L2：保留贴底 + 避让
-        self.assertIn("maxY - h / 2 - gap", scene)
-        self.assertIn("const outsideY = maxY + h / 2 + gap", scene)
+        self.assertIn("const center = (lv === 1 && r.label_at) ? null : atlas2dRegionLabelPoint(r.polygon)", scene)
+        self.assertIn("atlasWorldScreen(center)", scene)
+        self.assertIn("group: r.id, fixed: true", scene)
+        # 旧的多候选位必须彻底移除，避免回归成「跑来跑去」
+        self.assertNotIn("const outsideY = maxY + h / 2 + gap", scene)
+        self.assertNotIn("variants.push", scene)
+        # 地点名同样只有一个固定位：建筑/标记底边下方，冲突则隐藏
+        self.assertIn("const ly = bottom - 1 + font * 0.55", scene)
+        self.assertNotIn("up: true", scene)
         self.assertIn("keptGroups", scene)
         # 面心算法：包围盒中心优先，凹形退回质心
         model = read_viewer()
