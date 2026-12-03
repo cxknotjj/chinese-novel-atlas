@@ -287,7 +287,8 @@ class Accuracy(unittest.TestCase):
             self.assertEqual([m["gold"] for m in realm["misses"]], ["化神"])
             self.assertEqual((realm["stages"]["compared"], realm["stages"]["exact"]),
                              (1, 1))
-            self.assertEqual([r["gold"] for r in realm["stages"]["invented"]], ["筑基"])
+            # gold 标 undetermined 的境界不评分，也不因候选按全书补全而记臆造
+            self.assertEqual([r["gold"] for r in realm["stages"]["invented"]], [])
 
     def test_candidate_error_only_counts_while_still_present(self):
         """gold 标注的错误只对仍存在的候选条目扣分：修掉/删掉后不再重复惩罚。"""

@@ -133,7 +133,8 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
   项不判定、不进分母，三项全对也不要求它；候选为了结构挂 `virtual` 容器同样不算
   推断——容器 `first_ch=0`，不是剧情地点。
 - **境界分层**：只对 gold 有原文写法的 `stages` 评分（全对 / 部分命中）；gold 标
-  `stages_undetermined` 的境界不进分母，候选填了值记臆造。gold 的写法是候选的子集
+  `stages_undetermined` 的境界不进分母，候选填了也不算臆造——那是全书里有原文依据、
+  只是超出 gold 的评测窗口（如元婴的初 / 中 / 后期）。gold 的写法是候选的子集
   即算全对——`stages` 没有章号，gold 只覆盖前 N 章出现的层，候选按全书补全分层不算错。境界名单另按「总述点名
   即收」算召回。
 - **待复核不算分**：地点 `level_status=provisional` 的值来自产物结构推导、尚未人工
