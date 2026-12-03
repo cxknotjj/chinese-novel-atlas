@@ -1,0 +1,209 @@
+{
+  "range": [601, 800],
+  "relations": [
+    {
+      "s": "银月",
+      "t": "四瞳灵狐",
+      "type": "conflict",
+      "first_ch": 615,
+      "evidence": {
+        "coordinate": "ch615:p29",
+        "quote": "因为在记忆中，这四瞳灵狐好像天生就被我们银月狼族克制的"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "尸魈",
+      "t": "四瞳灵狐",
+      "type": "service",
+      "first_ch": 615,
+      "evidence": {
+        "coordinate": "ch615:p29",
+        "quote": "这只妖狐身体，其实早就被那尸魈的分神夺舍过一次了，并不是躯体本来的主人。"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "魏一鸣",
+      "t": "慕沛灵",
+      "type": "service",
+      "first_ch": 602,
+      "evidence": {
+        "coordinate": "ch602:p21",
+        "quote": "坐在主位上的那名筑基后期的蓝袍修士，冲青年一摆手地含笑道。他就是落云宗的掌门魏一鸣。"
+      },
+      "verdict": "drop",
+      "note": "602 全章写的是魏一鸣以掌门身份接见并分配新入门弟子（韩立、杜东等），慕沛灵根本未出场（其首现为 603 章），首现章 602 不成立；二人仅是同属落云宗，原文从未写掌门与慕沛灵之间的从属，故删。"
+    },
+    {
+      "s": "韩立",
+      "t": "魏一鸣",
+      "type": "service",
+      "first_ch": 642,
+      "evidence": {
+        "coordinate": "ch642:p21",
+        "quote": "落云宗两位长老联襟而来时，韩立没有再迟疑的答应了对方加入了落云宗之事"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "韩天啸",
+      "type": "kinship",
+      "first_ch": 662,
+      "evidence": {
+        "coordinate": "ch662:p51",
+        "quote": "不孝子孙韩天啸拜见四叔祖"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "天晶真人",
+      "type": "social",
+      "first_ch": 681,
+      "evidence": {
+        "coordinate": "ch681:p23",
+        "quote": "天晶真人一听此言，脸色微变，深深打量了韩立几眼"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "苍坤上人",
+      "t": "南陇侯",
+      "type": "social",
+      "first_ch": 687,
+      "evidence": {
+        "coordinate": "ch687:p11",
+        "quote": "我们这次要去的地方，就是这位苍坤上人当年坐化前，精心布置的一处秘密洞府。"
+      },
+      "verdict": "drop",
+      "note": "687 章只是南陇侯向众人讲述苍坤上人遗府，二人相隔五千余年、从未谋面，构不成 social 交游；真实关系是血亲（ch704:p38“这南陇道友身为穹坤上人的后人”），已由 704 章的 南陇侯→苍坤上人 kinship 一条覆盖，本条 type 错、方向也倒置，故删。"
+    },
+    {
+      "s": "南陇侯",
+      "t": "王天古",
+      "type": "conflict",
+      "first_ch": 700,
+      "evidence": {
+        "coordinate": "ch700:p24",
+        "quote": "南陇侯一听此言面色大变，但随即脸上一沉的冷冷道。"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "黄沙部",
+      "t": "韩立",
+      "type": "conflict",
+      "first_ch": 690,
+      "evidence": {
+        "coordinate": "ch690:p24",
+        "quote": "单凭我们一个黄沙部，留住对方痴心妄想"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "南陇侯",
+      "t": "苍坤上人",
+      "type": "kinship",
+      "first_ch": 704,
+      "evidence": {
+        "coordinate": "ch704:p38",
+        "quote": "说起来，这南陇道友身为穹坤上人的后人，并和老夫结交多年，原本并不想灭杀他的"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "魏无涯",
+      "t": "魏离辰",
+      "type": "kinship",
+      "first_ch": 715,
+      "evidence": {
+        "coordinate": "ch715:p8",
+        "quote": "不错，这位魏离辰的亲叔祖就是三大修士中魏无涯。"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "云露老魔",
+      "t": "董萱儿",
+      "type": "service",
+      "first_ch": 756,
+      "evidence": {
+        "coordinate": "ch756:p29",
+        "quote": "韩立心中飞快的思量着，目光略一转动，落在其身后半步远的女子身上。"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "云露老魔",
+      "type": "social",
+      "first_ch": 756,
+      "evidence": {
+        "coordinate": "ch756:p37",
+        "quote": "巧的是，那俊美年轻人同样注意到了站在殿门前的韩立，双目一眯的远远打量了韩立几眼，忽然冲其展颜一笑"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "魏无涯",
+      "type": "social",
+      "first_ch": 761,
+      "evidence": {
+        "coordinate": "ch761:p3",
+        "quote": "道友竟然能拿出如此珍贵东西，还真是大出魏某意外"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "陆夫人",
+      "t": "祝神师",
+      "type": "alliance",
+      "first_ch": 770,
+      "evidence": {
+        "coordinate": "ch770:p20",
+        "quote": "陆夫人！看来要动用你们的巨兽了，否则无法占据先手了。"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "阴罗宗",
+      "type": "conflict",
+      "first_ch": 784,
+      "evidence": {
+        "coordinate": "ch784:p30",
+        "quote": "这人应该是晋国阴罗宗的魔修没错，我原以为他们是想报复我在边界大战中的同门之仇"
+      },
+      "verdict": "keep",
+      "note": ""
+    },
+    {
+      "s": "韩立",
+      "t": "大衍神君",
+      "type": "alliance",
+      "first_ch": 798,
+      "evidence": {
+        "coordinate": "ch798:p33",
+        "quote": "要不是看在对方答应将最后三层大衍诀相告，并愿意将从未面世的几种大威力傀儡炼制法，同样传授给他"
+      },
+      "verdict": "keep",
+      "note": ""
+    }
+  ]
+}

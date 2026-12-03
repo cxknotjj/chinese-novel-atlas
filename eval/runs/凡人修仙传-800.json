@@ -1,15 +1,15 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T19:20:19+08:00",
+  "generated_at": "2026-12-03T19:28:23+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-800.json",
-    "sha256": "f9307e79a4c11a45"
+    "sha256": "4741ba8fe663132e"
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "0dd46b033b4f6a73",
-    "bytes": 1833926
+    "sha256": "10fbeeb00b365771",
+    "bytes": 1852784
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-800.json",
@@ -24,16 +24,8 @@
     },
     "entities": {
       "gold": 326,
-      "hits": 279,
+      "hits": 287,
       "misses": [
-        {
-          "gold": "金南天",
-          "first_ch": 232
-        },
-        {
-          "gold": "无游子",
-          "first_ch": 253
-        },
         {
           "gold": "青凝镜",
           "first_ch": 202
@@ -55,26 +47,6 @@
           "first_ch": 253
         },
         {
-          "gold": "四大血侍",
-          "first_ch": 311
-        },
-        {
-          "gold": "五色门主",
-          "first_ch": 333
-        },
-        {
-          "gold": "缨宁",
-          "first_ch": 335
-        },
-        {
-          "gold": "慕兰族",
-          "first_ch": 358
-        },
-        {
-          "gold": "九国盟",
-          "first_ch": 358
-        },
-        {
           "gold": "虚天残图",
           "first_ch": 405
         },
@@ -85,10 +57,6 @@
         {
           "gold": "三阳上人",
           "first_ch": 562
-        },
-        {
-          "gold": "青面龟妖",
-          "first_ch": 545
         },
         {
           "gold": "云掌门",
@@ -119,7 +87,7 @@
           "first_ch": 796
         }
       ],
-      "recall": 85.58282208588957,
+      "recall": 88.03680981595092,
       "concept_hits": [
         {
           "gold": "筑基丹",
@@ -218,8 +186,8 @@
           "concept": "封魂咒"
         }
       ],
-      "recall_any": 92.94478527607362,
-      "candidates": 671,
+      "recall_any": 95.39877300613497,
+      "candidates": 679,
       "errors": [],
       "warnings": [
         {
@@ -235,8 +203,8 @@
           "why": "同为掩月宗十五六岁白衣女修、身怀异宝，疑为同一人被拆成两个实体（待人工确认）"
         }
       ],
-      "correct": 651,
-      "precision": 97.0193740685544,
+      "correct": 659,
+      "precision": 97.05449189985272,
       "duplicates": [
         {
           "gold": "陈师妹",
@@ -411,10 +379,10 @@
         }
       ],
       "first_ch": {
-        "compared": 279,
-        "exact": 206,
-        "within2": 228,
-        "mae": 22.308243727598565
+        "compared": 287,
+        "exact": 213,
+        "within2": 235,
+        "mae": 21.72822299651568
       }
     },
     "places": {
@@ -560,10 +528,10 @@
       "bad": []
     },
     "relations": {
-      "gold": 172,
-      "hits": 116,
-      "recall": 67.44186046511628,
-      "pair_recall": 68.6046511627907,
+      "gold": 170,
+      "hits": 153,
+      "recall": 90.0,
+      "pair_recall": 91.17647058823529,
       "missed_type": [
         {
           "s": "韩立",
@@ -572,7 +540,7 @@
           "first_ch": 644
         }
       ],
-      "candidate_edges": 455,
+      "candidate_edges": 499,
       "extra": [
         {
           "pair": [
@@ -1726,6 +1694,15 @@
         },
         {
           "pair": [
+            "林老者",
+            "金南天"
+          ],
+          "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "董璇儿",
             "韩立"
           ],
@@ -1946,6 +1923,15 @@
             "黑煞教"
           ],
           "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "蒙山五友",
+            "韩立"
+          ],
+          "candidate": "service",
           "gold": [],
           "labeled_pair": false
         },
@@ -2856,6 +2842,15 @@
         },
         {
           "pair": [
+            "尸魈",
+            "银月"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "银月",
             "韩立"
           ],
@@ -3241,6 +3236,24 @@
         },
         {
           "pair": [
+            "云露老魔",
+            "董璇儿"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "程长老",
+            "韩立"
+          ],
+          "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "陆夫人",
             "韩立"
           ],
@@ -3272,15 +3285,6 @@
             "祝神师"
           ],
           "candidate": "conflict",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
-            "程长老",
-            "韩立"
-          ],
-          "candidate": "social",
           "gold": [],
           "labeled_pair": false
         },
@@ -4762,6 +4766,15 @@
         },
         {
           "pair": [
+            "林老者",
+            "金南天"
+          ],
+          "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "董璇儿",
             "韩立"
           ],
@@ -4982,6 +4995,15 @@
             "黑煞教"
           ],
           "candidate": "conflict",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "蒙山五友",
+            "韩立"
+          ],
+          "candidate": "service",
           "gold": [],
           "labeled_pair": false
         },
@@ -5770,6 +5792,15 @@
         },
         {
           "pair": [
+            "尸魈",
+            "银月"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "古剑门",
             "百巧院"
           ],
@@ -6067,6 +6098,24 @@
         },
         {
           "pair": [
+            "云露老魔",
+            "董璇儿"
+          ],
+          "candidate": "service",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "程长老",
+            "韩立"
+          ],
+          "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
             "陆夫人",
             "韩立"
           ],
@@ -6098,15 +6147,6 @@
             "祝神师"
           ],
           "candidate": "conflict",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
-            "程长老",
-            "韩立"
-          ],
-          "candidate": "social",
           "gold": [],
           "labeled_pair": false
         },
@@ -6215,58 +6255,10 @@
           "first_ch": 246
         },
         {
-          "s": "雷万鹤",
-          "t": "黄枫谷",
-          "type": "service",
-          "first_ch": 233
-        },
-        {
-          "s": "金南天",
-          "t": "千竹教",
-          "type": "service",
-          "first_ch": 232
-        },
-        {
           "s": "林师兄",
           "t": "金南天",
           "type": "conflict",
           "first_ch": 232
-        },
-        {
-          "s": "韩立",
-          "t": "千竹教",
-          "type": "conflict",
-          "first_ch": 232
-        },
-        {
-          "s": "无游子",
-          "t": "清虚门",
-          "type": "service",
-          "first_ch": 253
-        },
-        {
-          "s": "刘靖",
-          "t": "韩立",
-          "type": "alliance",
-          "first_ch": 313
-        },
-        {
-          "s": "越皇",
-          "t": "四大血侍",
-          "type": "service",
-          "first_ch": 324
-        },
-        {
-          "s": "铁罗",
-          "t": "越皇",
-          "type": "service",
-          "first_ch": 311
-        },
-        {
-          "s": "青纹",
-          "t": "越皇",
-          "type": "service",
-          "first_ch": 311
         },
         {
           "s": "蒙山四友",
@@ -6275,136 +6267,10 @@
           "first_ch": 305
         },
         {
-          "s": "墨玉珠",
-          "t": "缨宁",
-          "type": "kinship",
-          "first_ch": 335
-        },
-        {
-          "s": "五色门主",
-          "t": "缨宁",
-          "type": "kinship",
-          "first_ch": 335
-        },
-        {
-          "s": "韩立",
-          "t": "缨宁",
-          "type": "social",
-          "first_ch": 335
-        },
-        {
-          "s": "韩立",
-          "t": "五色门主",
-          "type": "conflict",
-          "first_ch": 333
-        },
-        {
           "s": "韩立",
           "t": "南宫屏",
           "type": "social",
           "first_ch": 362
-        },
-        {
-          "s": "韩立",
-          "t": "王长青",
-          "type": "social",
-          "first_ch": 365
-        },
-        {
-          "s": "六连殿",
-          "t": "极阴岛",
-          "type": "conflict",
-          "first_ch": 382
-        },
-        {
-          "s": "慕兰族",
-          "t": "九国盟",
-          "type": "conflict",
-          "first_ch": 358
-        },
-        {
-          "s": "紫灵仙子",
-          "t": "赤火老怪",
-          "type": "alliance",
-          "first_ch": 403
-        },
-        {
-          "s": "金青",
-          "t": "石蝶",
-          "type": "social",
-          "first_ch": 416
-        },
-        {
-          "s": "玄骨上人",
-          "t": "金青",
-          "type": "conflict",
-          "first_ch": 429
-        },
-        {
-          "s": "玄骨上人",
-          "t": "石蝶",
-          "type": "conflict",
-          "first_ch": 429
-        },
-        {
-          "s": "文思月",
-          "t": "卓如婷",
-          "type": "mentorship",
-          "first_ch": 431
-        },
-        {
-          "s": "文思月",
-          "t": "紫灵仙子",
-          "type": "service",
-          "first_ch": 431
-        },
-        {
-          "s": "万天明",
-          "t": "万法门",
-          "type": "service",
-          "first_ch": 434
-        },
-        {
-          "s": "青易居士",
-          "t": "蛮胡子",
-          "type": "alliance",
-          "first_ch": 435
-        },
-        {
-          "s": "万天明",
-          "t": "青易居士",
-          "type": "conflict",
-          "first_ch": 483
-        },
-        {
-          "s": "韩立",
-          "t": "青灵门",
-          "type": "service",
-          "first_ch": 530
-        },
-        {
-          "s": "鹰鸢兽",
-          "t": "青灵门",
-          "type": "conflict",
-          "first_ch": 530
-        },
-        {
-          "s": "风希",
-          "t": "青面龟妖",
-          "type": "alliance",
-          "first_ch": 545
-        },
-        {
-          "s": "毒蛟",
-          "t": "韩立",
-          "type": "conflict",
-          "first_ch": 545
-        },
-        {
-          "s": "温天仁",
-          "t": "神鸠堂",
-          "type": "service",
-          "first_ch": 570
         },
         {
           "s": "云掌门",
@@ -6419,12 +6285,6 @@
           "first_ch": 591
         },
         {
-          "s": "落云宗",
-          "t": "天道盟",
-          "type": "service",
-          "first_ch": 598
-        },
-        {
           "s": "银月",
           "t": "四瞳灵狐",
           "type": "conflict",
@@ -6437,52 +6297,16 @@
           "first_ch": 615
         },
         {
-          "s": "魏一鸣",
-          "t": "慕沛灵",
-          "type": "service",
-          "first_ch": 602
-        },
-        {
-          "s": "韩立",
-          "t": "魏一鸣",
-          "type": "service",
-          "first_ch": 642
-        },
-        {
           "s": "韩立",
           "t": "韩天啸",
           "type": "kinship",
           "first_ch": 662
         },
         {
-          "s": "韩立",
-          "t": "天晶真人",
-          "type": "social",
-          "first_ch": 681
-        },
-        {
-          "s": "苍坤上人",
-          "t": "南陇侯",
-          "type": "social",
-          "first_ch": 687
-        },
-        {
-          "s": "南陇侯",
-          "t": "王天古",
-          "type": "conflict",
-          "first_ch": 700
-        },
-        {
           "s": "黄沙部",
           "t": "韩立",
           "type": "conflict",
           "first_ch": 690
-        },
-        {
-          "s": "南陇侯",
-          "t": "苍坤上人",
-          "type": "kinship",
-          "first_ch": 704
         },
         {
           "s": "魏无涯",
@@ -6498,27 +6322,9 @@
         },
         {
           "s": "韩立",
-          "t": "云露老魔",
-          "type": "social",
-          "first_ch": 756
-        },
-        {
-          "s": "韩立",
           "t": "魏无涯",
           "type": "social",
           "first_ch": 761
-        },
-        {
-          "s": "陆夫人",
-          "t": "祝神师",
-          "type": "alliance",
-          "first_ch": 770
-        },
-        {
-          "s": "韩立",
-          "t": "阴罗宗",
-          "type": "conflict",
-          "first_ch": 784
         },
         {
           "s": "韩立",
@@ -6905,8 +6711,8 @@
       }
     },
     "evidence": {
-      "total": 1213,
-      "valid": 1213,
+      "total": 1257,
+      "valid": 1257,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 0,

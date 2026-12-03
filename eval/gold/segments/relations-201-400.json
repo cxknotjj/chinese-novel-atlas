@@ -1,0 +1,185 @@
+{
+  "range": [201, 400],
+  "relations": [
+    {
+      "s": "红拂",
+      "t": "董萱儿",
+      "type": "mentorship",
+      "first_ch": 245,
+      "evidence": {"coordinate": "ch245:p17", "quote": "这一男一女，正是韩立与那位红佛仙姑的徒弟董萱儿。"},
+      "verdict": "adjust",
+      "note": "type 正确（师父→徒弟）。首现章应为 245：原文直写「红佛仙姑的徒弟董萱儿」，246 章才展开师徒渊源，gold 标 246 偏晚。"
+    },
+    {
+      "s": "董萱儿",
+      "t": "韩立",
+      "type": "social",
+      "first_ch": 245,
+      "evidence": {"coordinate": "ch245:p20", "quote": "这一路上，你要多听你韩师兄的话，要循规蹈矩，若是再犯了什么事，就别怪我不讲师徒之情了。"},
+      "verdict": "adjust",
+      "note": "type 正确（同门师兄妹相识，二人互相看不顺眼，非 romance）。首现章应为 245：红拂当面嘱董萱儿听「韩师兄」的话、二人同赴燕家，gold 标 246 偏晚。"
+    },
+    {
+      "s": "雷万鹤",
+      "t": "黄枫谷",
+      "type": "service",
+      "first_ch": 233,
+      "evidence": {"coordinate": "ch233:p30", "quote": "不过不管怎么说，此位可算是解了韩立的围，而且还是其黄枫谷长辈。"},
+      "verdict": "keep",
+      "note": "type 正确：雷万鹤自称「我是你师伯雷万鹤」，为黄枫谷结丹期长老，护本门弟子洞府。"
+    },
+    {
+      "s": "金南天",
+      "t": "千竹教",
+      "type": "service",
+      "first_ch": 232,
+      "evidence": {"coordinate": "ch232:p18", "quote": "我父被现在的教主金南天给暗算了，连全本的大衍诀都被他抢了去。"},
+      "verdict": "keep",
+      "note": "type 正确：金南天为千竹教现任教主（叛乱夺位），首领→本教。"
+    },
+    {
+      "s": "林师兄",
+      "t": "金南天",
+      "type": "conflict",
+      "first_ch": 232,
+      "evidence": {"coordinate": "ch232:p19", "quote": "原本我就想在此地终老此生的，但谁知大衍诀近期突然蠢蠢欲动地就要突破了第三层，这让我复仇之心大起。"},
+      "verdict": "keep",
+      "note": "type 正确：金南天暗算其父、夺教主之位与大衍诀，林师兄图谋复仇并联络旧部偷盗法诀。"
+    },
+    {
+      "s": "韩立",
+      "t": "千竹教",
+      "type": "conflict",
+      "first_ch": 231,
+      "evidence": {"coordinate": "ch231:p30", "quote": "阁下，何必要得罪我们千竹教的人，替别人挡灾呢！"},
+      "verdict": "adjust",
+      "note": "type 正确。首现章应为 231：该章千竹教众强攻韩立洞府大阵并喝令他交人，敌对照面已成立，gold 标 232 偏晚。"
+    },
+    {
+      "s": "无游子",
+      "t": "清虚门",
+      "type": "service",
+      "first_ch": 253,
+      "evidence": {"coordinate": "ch253:p13", "quote": "在下清虚门无子，这是无游子师弟。"},
+      "verdict": "keep",
+      "note": "type 正确：无游子为清虚门道士（无子之师弟），弟子→门派。"
+    },
+    {
+      "s": "刘靖",
+      "t": "韩立",
+      "type": "alliance",
+      "first_ch": 313,
+      "evidence": {"coordinate": "ch313:p49", "quote": "好，我去！此事本来就是我引起的，不去怎么也说不过去的。而且我也很想见识一下这神秘的黑煞教之主！"},
+      "verdict": "keep",
+      "note": "type 正确：刘靖领头私闯皇宫剿黑煞教，韩立应其邀同去，属临时联手而非隶属。"
+    },
+    {
+      "s": "越皇",
+      "t": "四大血侍",
+      "type": "service",
+      "first_ch": 324,
+      "evidence": {"coordinate": "ch324:p10", "quote": "在他们看来，只要将这血侍除去，剩下还在闭关的黑煞教主还不好对付吗？"},
+      "verdict": "adjust",
+      "note": "type 保留 service，但方向写反：效力方向应为 四大血侍 → 越皇（护卫效力教主），与本表「蒙山四友→韩立」一致。首现章 324 可留（311 章已述教主身边有四大血侍作贴身护卫，但越皇身份到 324 才点明）。"
+    },
+    {
+      "s": "铁罗",
+      "t": "越皇",
+      "type": "service",
+      "first_ch": 311,
+      "evidence": {"coordinate": "ch311:p34", "quote": "这事等我先向教主请罪之后，回头再跟你细说！这次连教主的记名弟子都失陷敌手了，还不知道要受什么处罚呢！"},
+      "verdict": "keep",
+      "note": "type 正确：铁罗为教主贴身血侍，任务失利要向教主请罪；「教主即越皇」由 324 章点明。"
+    },
+    {
+      "s": "青纹",
+      "t": "越皇",
+      "type": "service",
+      "first_ch": 311,
+      "evidence": {"coordinate": "ch311:p40", "quote": "青纹那家伙已经是筑基中期了，还修炼的这么勤，难道就不怕真元反噬了吗？"},
+      "verdict": "keep",
+      "note": "type 正确：青纹与铁罗同为值守教主冷殿的四大血侍之一，312 章教主还直接点评其木魔化身。"
+    },
+    {
+      "s": "蒙山四友",
+      "t": "韩立",
+      "type": "service",
+      "first_ch": 305,
+      "evidence": {"coordinate": "ch305:p45", "quote": "韩立没有让他们几人上楼，而是吩咐他们分别埋伏在周围。"},
+      "verdict": "keep",
+      "note": "type 正确：四人受韩立驱使、听其调遣，属被收服的散修效力，非平等联盟。"
+    },
+    {
+      "s": "墨玉珠",
+      "t": "缨宁",
+      "type": "kinship",
+      "first_ch": 335,
+      "evidence": {"coordinate": "ch335:p33", "quote": "这女人就是那位少门主夫人了，可是那孙二狗怎么没有告诉他，他们还有个小孩啊！"},
+      "verdict": "keep",
+      "note": "type 正确（母女）：335 章怀抱女童并称「我家缨宁」，336 章「这是小女缨宁」为直证。"
+    },
+    {
+      "s": "五色门主",
+      "t": "缨宁",
+      "type": "kinship",
+      "first_ch": 335,
+      "evidence": {"coordinate": "ch335:p35", "quote": "不是说了吗？让你们待在外边不要随便进来的，这会惊醒我家‘缨宁’的。"},
+      "verdict": "keep",
+      "note": "type 正确（祖孙）：原文未直写，由 333 章门主—少门主为父子、335/336 章少门主—缨宁为父女推得。"
+    },
+    {
+      "s": "韩立",
+      "t": "缨宁",
+      "type": "social",
+      "first_ch": 335,
+      "evidence": {"coordinate": "ch335:p35", "quote": "这会惊醒我家‘缨宁’的。"},
+      "verdict": "keep",
+      "note": "type 正确：335 章韩立与缨宁同处一院并知其名，336 章「你抱抱吧，也算是结个善缘」并赠通灵玉，交往坐实。"
+    },
+    {
+      "s": "韩立",
+      "t": "五色门主",
+      "type": "conflict",
+      "first_ch": 333,
+      "evidence": {"coordinate": "ch333:p26", "quote": "等晚上的时候，他就去李府走一趟，若是没有其他筑基期修士在附近的话，他就顺手取了那五色门主的小命，也算是履行了诺言。"},
+      "verdict": "keep",
+      "note": "type 正确。更早的敌对意向在 283 章（承诺「尝试除去五色门门主」），属 201-300 段，故本段取 333 可保留。"
+    },
+    {
+      "s": "韩立",
+      "t": "南宫屏",
+      "type": "social",
+      "first_ch": 362,
+      "evidence": {"coordinate": "ch362:p5", "quote": "我叫南宫屏，不要什么前辈前辈的叫了，好像我有多老似的！"},
+      "verdict": "keep",
+      "note": "type 正确：南宫屏自报姓名、交涉报恩与灵石，属相识交往，无 romance 实证。"
+    },
+    {
+      "s": "韩立",
+      "t": "王长青",
+      "type": "social",
+      "first_ch": 365,
+      "evidence": {"coordinate": "ch365:p12", "quote": "老朽王长青，年轻时的确学过这种仙家言语！不知仙师有什么吩咐？"},
+      "verdict": "keep",
+      "note": "type 正确：王长青为韩立充当通译并讲解乱星海海域与岛上规矩。"
+    },
+    {
+      "s": "六连殿",
+      "t": "极阴岛",
+      "type": "conflict",
+      "first_ch": 382,
+      "evidence": {"coordinate": "ch382:p5", "quote": "乌丑！你这是何意，难道要和我们六连殿开战吗？"},
+      "verdict": "keep",
+      "note": "type 正确：乌丑恃极阴岛之势夺婴鲤兽妖丹，六连殿长老质问是否开战，随后乌丑对六连殿一方灭口。"
+    },
+    {
+      "s": "慕兰族",
+      "t": "九国盟",
+      "type": "conflict",
+      "first_ch": 358,
+      "evidence": {"coordinate": "ch358:p32", "quote": "而九国的修仙界，怎肯将这些资源让与这些他们眼中的野修士，一场血腥的斗法争斗彻底爆发了。"},
+      "verdict": "keep",
+      "note": "type 正确：慕兰族法士为争夺灵脉灵石入侵九国，九国结盟血战，双方世仇。"
+    }
+  ]
+}
