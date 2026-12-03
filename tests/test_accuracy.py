@@ -260,7 +260,7 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(ph["compared"], 1)
             self.assertEqual(ph["parent_compared"], 0)
             self.assertEqual((ph["level"]["ok"], ph["branch"]["ok"]), (1, 1))
-            self.assertEqual(ph["all_ok"], 1)
+            self.assertEqual(ph["all_ok"], 0)
             self.assertEqual(ph["bad"], [])
 
     def test_realm_roster_and_stages(self):

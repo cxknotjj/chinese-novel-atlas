@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:37:01+08:00",
+  "generated_at": "2026-12-03T18:40:12+08:00",
   "runs": {
     "凡人修仙传": {
       "book": "凡人修仙传",
@@ -21,8 +21,9 @@
         "candidates": 38
       },
       "place_hierarchy": {
-        "all": 121.7,
-        "compared": 28
+        "all": 100.0,
+        "compared": 28,
+        "parent_compared": 23
       },
       "relations": {
         "recall": 100.0,

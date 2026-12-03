@@ -280,8 +280,9 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
             po = gp == cp or cp in (g.get("parent_aliases") or [])
             parent_compared += 1
             ok["parent"] += int(po)
-        if lo and bo and (po is None or po):
-            ok["all"] += 1
+            # 「三项全对」只统计 gold 能判定 parent 的条目：parent 没标注时
+            # 只比了 level/branch，算成三项全对会虚高（甚至会超过分母）。
+            ok["all"] += int(lo and bo and po)
         if not (lo and bo) or (po is not None and not po):
             bad.append({"gold": g["name"],
                         "gold_triple": [gl, gb, gp],
@@ -631,10 +632,13 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
     ph = rep["place_hierarchy"]
     if ph["compared"]:
         n = ph["compared"]
+        pn = ph["parent_compared"]
+        parent_txt = fmt(ph["parent"]["ok"], pn) if pn else "无可判定"
+        all_txt = fmt(ph["all_ok"], pn) if pn else "无可判定"
         print(f"地点层级   level {fmt(ph['level']['ok'], n)}"
               f"   branch {fmt(ph['branch']['ok'], n)}"
-              f"   parent {fmt(ph['parent']['ok'], n)}"
-              f"   三项全对 {fmt(ph['all_ok'], n)}"
+              f"   parent {parent_txt}"
+              f"   三项全对 {all_txt}"
               f"   臆造 {len(ph['invented'])}   待复核 {ph['provisional']}")
     rel = rep["relations"]
     print(f"关系召回   {fmt(rel['hits'], rel['gold'])}    成对 {fmt(rel['gold'] - len(rel['misses']), rel['gold'])}")
