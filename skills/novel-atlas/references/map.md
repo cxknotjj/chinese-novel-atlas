@@ -146,6 +146,19 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 ```
 
+### 4.1 地图层级审计（agent 主导）
+
+结构审计通过不等于层级合理。先跑 `levels` 看层数与每层 M 级，再由 agent 判断：
+
+- **层数不是越多越好**。一本书通常只有「主大陆 / 海外 / 秘境」几类地图层；邻国、单个城池、单座岛屿各自成层，多半是把上下文节点误当成了独立地图。
+- **层根看 `places.level` 与 `map_layer`**：L2 的国/州如果要独立成图（例如 `越国` 挂到 `天南`、`虚天殿` 挂到 `乱星海`），必须在该地点标 `"map_layer": true`；否则 `map_levels` 会继续上溯，方向/距离证据记到上级层，当前层永远停在 M1。
+- **区域名与层根同名**：`regions[].name` 应等于 `layer` 指向地点的原名，不加大陆/海域/秘境等后缀。
+- **单点层要复核**：只有一个 `nodes[]` 且没有 `regions[]` 的层，默认并回上一层；确属独立地图（例如一个只有入口的秘境）才保留。
+- **邻国可以放在主大陆层里当上下文**，但不要各自建层；归属仍按 `places.parent` 与 `spatial_relations` 判断。
+- 结论回 `spatial_relations` 与原文核对；`atlas_map.py audit` 的 warning 只是线索，不替 agent 决定层结构。
+
+`atlas_map.py audit` 现在会提示三类层级问题：区域名与层根不一致、L2+ 层根未标 `map_layer`、单节点且无区域的层。
+
 ### 4.5 网页编排器 / 发布
 
 `template/viewer.html` 的地图页内置轻量编排器：

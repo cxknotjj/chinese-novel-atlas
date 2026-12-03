@@ -99,7 +99,8 @@ def audit_data(data: dict, root: Path) -> dict:
     if not isinstance(note, str) or len(note) > 120 or ("示意" not in note and "非经纬度" not in note):
         errors.append("map_layout.note 必须 ≤120 字并含「示意/非经纬度」")
 
-    places = {p.get("id") for p in data.get("places", []) if p.get("id")}
+    place_by_id = {p.get("id"): p for p in data.get("places", []) if p.get("id")}
+    places = set(place_by_id)
     regions = ml.get("regions") if isinstance(ml.get("regions"), list) else []
     nodes = ml.get("nodes") if isinstance(ml.get("nodes"), list) else []
     routes = ml.get("routes") if isinstance(ml.get("routes"), list) else []
@@ -144,9 +145,15 @@ def audit_data(data: dict, root: Path) -> dict:
                 errors.append(f"{where}.layer 指向不存在的 place：{layer}")
             else:
                 region_layers.add(layer)
+                pname = place_by_id[layer].get("name")
+                if r.get("name") and pname and r["name"] != pname:
+                    warnings.append(
+                        f"{where}.name「{r['name']}」与 layer 地点「{pname}」不一致；"
+                        "区域名应与层根同名，不额外加大陆/海域/秘境等后缀")
 
     node_places: set[str] = set()
     node_layers: set[str] = set()
+    node_layer_count: dict[str, int] = {}
     for i, n in enumerate(nodes):
         where = f"nodes[{i}]"
         if not isinstance(n, dict):
@@ -169,12 +176,29 @@ def audit_data(data: dict, root: Path) -> dict:
                 errors.append(f"{where}.layer 指向不存在的 place：{n['layer']}")
             else:
                 node_layers.add(n["layer"])
+                node_layer_count[n["layer"]] = node_layer_count.get(n["layer"], 0) + 1
 
     if not nodes:
         if places:
             warnings.append("places 有地点但 map_layout.nodes 为空：页面只会画底纸，先给主要地点写节点")
         else:
             warnings.append("places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
+
+    # 层根不是 L1 时必须显式标 map_layer，否则 map_levels 会把证据算到上级；
+    # 只有一个节点、又没区域的层，多半是把邻国/单点误当成了独立层。
+    for lid in sorted(region_layers | node_layers):
+        p = place_by_id.get(lid)
+        if not p:
+            continue
+        level = p.get("level")
+        if isinstance(level, int) and level != 1 and not p.get("map_layer"):
+            warnings.append(
+                f"层根「{p.get('name')}」({lid}) 是 L{level} 且未标 map_layer："
+                "层计算会上溯到上级，方向/距离证据不会记在这一层")
+        if lid not in region_layers and node_layer_count.get(lid, 0) == 1:
+            warnings.append(
+                f"层「{p.get('name')}」({lid}) 只有 1 个节点且没有区域："
+                "确认它真的是独立地图层，还是应并入上一层")
 
     terrain = ml.get("terrain")
     if terrain is not None and not isinstance(terrain, dict):
