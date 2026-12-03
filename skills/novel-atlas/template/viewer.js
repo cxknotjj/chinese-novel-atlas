@@ -2905,6 +2905,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     containers.forEach((c, pid) => {
       if (byPlace.has(pid) || !c.points.length) return;
+      // 只放了一个节点的 L2（邻国、单点州）不生成子区域水洗：它们只是地图上的
+      // 上下文节点，不是需要独立色块的下级行政区。否则天南层会挤出一堆孤立色块。
+      if (c.level === 2 && c.kernels.length < 2) return;
       const branch = c.place.branch || '';
       const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
       const reg = {
