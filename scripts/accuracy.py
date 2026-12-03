@@ -260,7 +260,10 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
         cp = c.get("parent")
         if isinstance(cp, str) and cp.startswith("p_") and idx_by_id:
             cp = (idx_by_id.get(cp) or {}).get("name", cp)
-        lo, bo, po = gl == c.get("level"), gb == c.get("branch"), gp == cp
+        # parent 允许 gold 声明别名：黄枫谷 / 黄枫谷山门 是同一个父级，
+        # 命名口径差异不该算推断错。
+        po = gp == cp or cp in (g.get("parent_aliases") or [])
+        lo, bo = gl == c.get("level"), gb == c.get("branch")
         ok["level"] += int(lo)
         ok["branch"] += int(bo)
         ok["parent"] += int(po)

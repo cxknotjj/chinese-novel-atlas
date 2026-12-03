@@ -2204,9 +2204,23 @@
    "level": 3,
    "branch": "continent",
    "parent": "镜州",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_note": "两级证据链：七玄门据彩霞山并控制青牛镇，彩霞山在镜州",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 2,
+     "quote": "来到彩霞山这个地方，立刻便控制住包括“青牛镇”在内的十几个小城镇"
+    },
+    {
+     "ch": 3,
+     "quote": "赶到了彩霞山——七玄门总门所在地"
+    },
+    {
+     "ch": 3,
+     "quote": "彩霞山是镜州境内第二大山"
+    }
+   ]
   },
   {
    "name": "彩霞山",
@@ -2219,11 +2233,10 @@
    "parent": "镜州",
    "level_basis": "text",
    "level_evidence": {
-    "ch": 2,
-    "quote": "“七玄门”又叫“七绝门”，由二百年前赫赫有名的“七绝上人”所创立，曾一度雄霸镜州数十载，甚至还渗透过与镜州相近的数州，在整个越国也声名赫赫过。但自从“七绝上人”病故后，“七玄门”势"
+    "ch": 3,
+    "quote": "彩霞山是镜州境内第二大山，除了另一座百莽山，就数此山占地最广"
    },
-   "level_status": "provisional",
-   "level_note": "层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分"
+   "level_status": "verified"
   },
   {
    "name": "神手谷",
@@ -2250,9 +2263,19 @@
    "level": 4,
    "branch": "continent",
    "parent": "彩霞山",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_note": "七玄门总门在彩霞山，炼骨崖是七玄门试炼据点",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 3,
+     "quote": "赶到了彩霞山——七玄门总门所在地"
+    },
+    {
+     "ch": 4,
+     "quote": "从竹林中的小路往前走，可以到达七玄门的炼骨崖"
+    }
+   ]
   },
   {
    "name": "赤水峰",
@@ -2263,9 +2286,19 @@
    "level": 3,
    "branch": "continent",
    "parent": "彩霞山",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_note": "神手谷在彩霞山内，赤水峰与神手谷同属彩霞山山系",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 15,
+     "quote": "走出神手谷，在彩霞山内闲逛起来"
+    },
+    {
+     "ch": 10,
+     "quote": "韩立慢慢地走出了神手谷，沿着山中的小路，习惯性的，向着模模糊糊可眺望见的赤水峰走去"
+    }
+   ]
   },
   {
    "name": "落日峰",
@@ -2279,10 +2312,9 @@
    "level_basis": "text",
    "level_evidence": {
     "ch": 3,
-    "quote": "彩霞山是镜州境内第二大山，除了另一座百莽山，就数此山占地最广，方圆十几里内都是此山的山脉所在。此山拥有大大小小的山峰十几个，各个都十分险要，因此全都被七玄门各个分堂所占据。彩霞山的"
+    "quote": "彩霞山的主峰“落日峰”更是险恶无比"
    },
-   "level_status": "provisional",
-   "level_note": "层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分"
+   "level_status": "verified"
   },
   {
    "name": "七玄殿",
@@ -2308,10 +2340,20 @@
    "note": "故事所在国，分十三州",
    "level": 2,
    "branch": "continent",
-   "parent": "天南",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": null,
+   "level_basis": "text",
+   "level_note": "「天南」在前200章没有出现，不能凭后文补父级；越国是本窗口内最高容器",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 100,
+     "quote": "岚州是越国十三州中面积第八大的州府"
+    },
+    {
+     "ch": 144,
+     "quote": "建州位于越国北部，面积在十三州中排名第二"
+    }
+   ]
   },
   {
    "name": "岚州",
@@ -2449,10 +2491,14 @@
    "note": "升仙大会擂台所在",
    "level": 3,
    "branch": "continent",
-   "parent": "岚州",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": null,
+   "level_basis": "text",
+   "level_note": "升仙大会台地，按可落脚地点归 L3；与岚州的包含关系前200章无线索",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 133,
+    "quote": "想来几位都不会错过天雾台升仙大会"
+   }
   },
   {
    "name": "姑雨山",
@@ -2462,10 +2508,14 @@
    "note": "燕家所在的修仙家族驻地",
    "level": 3,
    "branch": "continent",
-   "parent": "岚州",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": null,
+   "level_basis": "text",
+   "level_note": "山以家族名，山体按 L3；与岚州的包含关系前200章无线索",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 136,
+    "quote": "这是第一修仙大族姑雨山燕家圈养的灵禽‘双首鹜’"
+   }
   },
   {
    "name": "建州",
@@ -2509,10 +2559,23 @@
    "note": "韩立在黄枫谷管理的药园",
    "level": 4,
    "branch": "continent",
-   "parent": "黄枫谷山门",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": "黄枫谷",
+   "level_basis": "text",
+   "level_note": "药园是黄枫谷弟子接管的具体据点，归 L4；父级用原文名「黄枫谷」，产物规范名「黄枫谷山门」按别名匹配",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 150,
+     "quote": "在这位叶师叔的协助下……动身前往了金蚨岭的百药园"
+    },
+    {
+     "ch": 171,
+     "quote": "进入到谷内，并返回了百药园"
+    }
+   ],
+   "parent_aliases": [
+    "黄枫谷山门"
+   ]
   },
   {
    "name": "巫钧山",
@@ -2520,12 +2583,16 @@
    "first_ch": 153,
    "required": true,
    "note": "黄枫谷岳麓殿所在",
-   "level": 4,
+   "level": 3,
    "branch": "continent",
-   "parent": "黄枫谷山门",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": null,
+   "level_basis": "text",
+   "level_note": "山体本身归 L3，岳麓殿才是 L4 洞府；与黄枫谷的包含关系前200章无线索",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 153,
+    "quote": "韩立站在一座叫巫钧山的山腰石台处……有一个被阵法完全遮掩住的巨大洞府——“岳麓殿”"
+   }
   },
   {
    "name": "黄枫谷坊市",
@@ -2533,12 +2600,16 @@
    "first_ch": 161,
    "required": true,
    "note": "黄枫谷弟子交易的小坊市",
-   "level": 4,
+   "level": 3,
    "branch": "continent",
-   "parent": "黄枫谷山门",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": "太岳山脉",
+   "level_basis": "text",
+   "level_note": "坊市按 taxonomy 属 L3，不属 L4；原推导的 L4/黄枫谷山门 没有原文依据",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 161,
+    "quote": "此坊市就建在太岳山脉的东北边缘处"
+   }
   },
   {
    "name": "血色禁地",
@@ -2548,10 +2619,20 @@
    "note": "七派弟子试炼采药的禁地",
    "level": 2,
    "branch": "realm",
-   "parent": "人界",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "parent": null,
+   "level_basis": "text",
+   "level_note": "秘境/禁地属 realm L2；「人界」在前200章没有出现，不补父级",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 177,
+     "quote": "非要来这血色禁地"
+    },
+    {
+     "ch": 180,
+     "quote": "乌龙潭位于禁地东北角"
+    }
+   ]
   },
   {
    "name": "黄土坡",
@@ -2562,9 +2643,19 @@
    "level": 3,
    "branch": "continent",
    "parent": "建州",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_note": "两级证据链：黄土坡在元武国交界方向，建州与元武国相邻",
+   "level_status": "verified",
+   "level_evidence": [
+    {
+     "ch": 179,
+     "quote": "向着元武国交界的方向，短短飞行了数个时辰后，就在一片宽阔无边的黄土坡前落了下来"
+    },
+    {
+     "ch": 161,
+     "quote": "太岳山脉所处的建州与北面的元武国紧紧挨着"
+    }
+   ]
   },
   {
    "name": "乌龙潭",
@@ -2575,9 +2666,12 @@
    "level": 3,
    "branch": "realm",
    "parent": "血色禁地",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 180,
+    "quote": "乌龙潭位于禁地东北角，以一面积数十丈的深潭为中心"
+   }
   },
   {
    "name": "一线天",
@@ -2588,9 +2682,12 @@
    "level": 3,
    "branch": "realm",
    "parent": "血色禁地",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 183,
+    "quote": "他所处的地方，是资料里称为“一线天”的地带……可通往中心区"
+   }
   },
   {
    "name": "环形山",
@@ -2601,9 +2698,12 @@
    "level": 3,
    "branch": "realm",
    "parent": "血色禁地",
-   "level_basis": "structure",
-   "level_note": "前200章未见与父级同章直证，按 place-taxonomy 的地名类型与相邻章叙述定级；层级值由产物结构推导暂存，未经原文独立复核，暂不参与评分",
-   "level_status": "provisional"
+   "level_basis": "text",
+   "level_status": "verified",
+   "level_evidence": {
+    "ch": 194,
+    "quote": "因为这第二层完全是一个巨大的环形山脉"
+   }
   }
  ],
  "relations": [

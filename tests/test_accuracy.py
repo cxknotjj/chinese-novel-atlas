@@ -227,6 +227,18 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(ph2["parent"]["ok"], 0)
             self.assertEqual(ph2["all_ok"], 0)
 
+            # 父级的规范名不同（黄枫谷 / 黄枫谷山门）不该算推断错；
+            # gold 声明别名后要能匹配上。
+            gd["places"][0]["parent_aliases"] = ["镜州城"]
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            dd["places"][1]["parent"] = "p_jingzhou"
+            dd["places"][0]["name"] = "镜州城"
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            ph3 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
+            self.assertEqual(ph3["parent"]["ok"], 1)
+            self.assertEqual(ph3["all_ok"], 1)
+
     def test_realm_roster_and_stages(self):
         """境界按总述点名即收；stages 只对有写法的层评分，其余记臆造。"""
         with tempfile.TemporaryDirectory() as tmp:
