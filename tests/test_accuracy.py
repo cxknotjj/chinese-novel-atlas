@@ -289,6 +289,35 @@ class Accuracy(unittest.TestCase):
                              (1, 1))
             self.assertEqual([r["gold"] for r in realm["stages"]["invented"]], ["筑基"])
 
+    def test_candidate_error_only_counts_while_still_present(self):
+        """gold 标注的错误只对仍存在的候选条目扣分：修掉/删掉后不再重复惩罚。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            gd = json.loads(gold.read_text(encoding="utf-8"))
+            gd["candidate_errors"] = {"entities": [
+                {"name": "已删掉的实体", "verdict": "duplicate", "why": "重复"}]}
+            gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
+            ent = json.loads(run(book, gold, "--json").stdout)["entities"]
+            self.assertEqual(ent["errors"], [])
+            self.assertEqual(ent["precision"], 100.0)
+
+    def test_unresolved_entities_are_listed(self):
+        """未解端点要给出实体明细，才能区分 gold 未覆盖与名字写法对不上。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book, gold = make_book(Path(tmp))
+            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd["entities"].append({"id": "e_extra", "name": "某配角",
+                                   "type": "character", "first_ch": 1})
+            dd["relations"].append({"s": "e_hanli", "t": "e_extra", "type": "social",
+                                    "first_ch": 1,
+                                    "evidence": [{"coordinate": "ch1:p1",
+                                                  "quote": PARAS[0]}]})
+            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
+                                            encoding="utf-8")
+            rel = json.loads(run(book, gold, "--json").stdout)["relations"]
+            self.assertGreaterEqual(rel["unresolved"], 1)
+            self.assertIn("某配角", [r["name"] for r in rel["unresolved_entities"]])
+
     def test_missing_gold_is_friendly(self):
         with tempfile.TemporaryDirectory() as tmp:
             book, _ = make_book(Path(tmp))

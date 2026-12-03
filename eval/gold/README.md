@@ -139,6 +139,13 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
 层级的判定口径分别以 `references/place-taxonomy.md` 与 `references/analyze.md`
 为准；gold 和抽取 agent 看同一份约定，否则评的是分类偏好而不是推断能力。
 
+## 未解端点是什么
+
+`accuracy` 的「未解端点」统计候选关系里、端点不在 gold 的边。它**不是抽取错误**：
+gold 是骨干集，只出场几章的次要人物本来就不收。报告会列出出现最多的未解端点实体
+（`unresolved_entities`），用来区分两种情况——gold 没覆盖（不用处理），或候选写法
+与 gold 正名/别名对不上（给 gold 补 `aliases`）。不要为了压这个数往 gold 里硬塞人。
+
 ## 只保留标注与打分
 
 gold 的字段比 `data.json` 少（没有 id、简介、关系证据、章节摘要）。要把它塞进 atlas

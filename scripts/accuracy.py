@@ -34,6 +34,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -163,6 +164,9 @@ def compare_entities(gold_items, candidates, gold: Gold, limit, errors, kind,
     另给一个「含概念」的召回，避免把分类口径差异说成抽取缺失。
     """
     cand = [c for c in candidates if (c.get("first_ch") or 0) <= limit]
+    cand_names = {str(c.get("name")) for c in cand}
+    for c in cand:
+        cand_names.update(str(a) for a in (c.get("aliases") or []))
     matched_cand = {}
     for c in cand:
         for g in gold.resolve(c.get("name"), c.get("aliases") or ()):
@@ -198,7 +202,9 @@ def compare_entities(gold_items, candidates, gold: Gold, limit, errors, kind,
         if g.get("first_ch") and c.get("first_ch"):
             deltas.append(abs(c["first_ch"] - g["first_ch"]))
 
-    err_list = [e for e in (errors.get(kind) or []) if e.get("verdict") in ERROR_VERDICTS]
+    err_list = [e for e in (errors.get(kind) or [])
+                if e.get("verdict") in ERROR_VERDICTS
+                and str(e.get("name")) in cand_names]
     warn_list = [e for e in (errors.get(kind) or []) if e.get("verdict") not in ERROR_VERDICTS]
     total = len(cand)
     under = sum(max(0, len(cs) - 1) for cs in matched_cand.values())
@@ -307,6 +313,7 @@ def compare_relations(gold: Gold, data, limit):
         gold_pairs.setdefault(frozenset((r["s"], r["t"])), []).append(r["type"])
 
     checked, unresolved = [], 0
+    unresolved_names = Counter()
     for r in data.get("relations", []):
         if (r.get("first_ch") or 0) > limit:
             continue
@@ -316,6 +323,10 @@ def compare_relations(gold: Gold, data, limit):
         gt = gold.resolve(t)
         if not gs or not gt:
             unresolved += 1
+            if not gs:
+                unresolved_names[str(s)] += 1
+            if not gt:
+                unresolved_names[str(t)] += 1
             continue
         # 只取第一个可解释的对应，避免一个候选被展开成多条
         a, b = sorted(gs)[0], sorted(gt)[0]
@@ -353,6 +364,8 @@ def compare_relations(gold: Gold, data, limit):
         "type_diff": [e for e in extra if e["labeled_pair"]],
         "unlabeled": [e for e in extra if not e["labeled_pair"]],
         "misses": missed, "unresolved": unresolved,
+        "unresolved_entities": [{"name": n, "edges": c}
+                                for n, c in unresolved_names.most_common(20)],
     }
 
 
@@ -619,6 +632,10 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
     print(f"关系召回   {fmt(rel['hits'], rel['gold'])}    成对 {fmt(rel['gold'] - len(rel['misses']), rel['gold'])}")
     print(f"关系类型不符 {len(rel['type_diff'])} 条   未标注边 {len(rel['unlabeled'])} 条"
           f"   未解端点 {rel['unresolved']}")
+    if rel.get("unresolved_entities"):
+        top = "、".join(f"{r['name']}({r['edges']})"
+                        for r in rel["unresolved_entities"][:6])
+        print(f"  未解端点实体  {top}")
     fore = rep["foreshadows"]
     print(f"伏笔召回   {fmt(fore['hits'], fore['gold'])}    回收章一致 {fmt(fore['payoff']['ok'], fore['payoff']['total'])}")
     realm = rep["realms"]

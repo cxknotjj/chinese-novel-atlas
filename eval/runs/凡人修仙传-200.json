@@ -1,15 +1,15 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T18:22:35+08:00",
+  "generated_at": "2026-12-03T18:27:36+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-200.json",
-    "sha256": "3241b3c57ee707f9"
+    "sha256": "b463abc56d0307fa"
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "c4de1afe112ea1ca",
-    "bytes": 1828925
+    "sha256": "5a72fec0b720a85b",
+    "bytes": 1828389
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-200.json",
@@ -38,7 +38,7 @@
         }
       ],
       "recall_any": 100.0,
-      "candidates": 197,
+      "candidates": 198,
       "errors": [],
       "warnings": [
         {
@@ -54,8 +54,8 @@
           "why": "同为掩月宗十五六岁白衣女修、身怀异宝，疑为同一人被拆成两个实体（待人工确认）"
         }
       ],
-      "correct": 195,
-      "precision": 98.98477157360406,
+      "correct": 196,
+      "precision": 98.98989898989899,
       "duplicates": [
         {
           "gold": "陈师妹",
@@ -102,24 +102,8 @@
       "recall": 100.0,
       "concept_hits": [],
       "recall_any": 100.0,
-      "candidates": 40,
-      "errors": [
-        {
-          "name": "聚宝堂",
-          "verdict": "wrong_type",
-          "why": "七玄门堂口，属 org 而非 place"
-        },
-        {
-          "name": "黄枫谷山门",
-          "verdict": "duplicate",
-          "why": "与 org 黄枫谷 重复；「黄枫谷山门」不是原文地名"
-        },
-        {
-          "name": "碧水潭",
-          "verdict": "ungrounded",
-          "why": "原文第200章只称「深水潭」，未出现「碧水潭」"
-        }
-      ],
+      "candidates": 38,
+      "errors": [],
       "warnings": [
         {
           "name": "黄枫谷坊市",
@@ -137,8 +121,8 @@
           "why": "描述性指代，非地名"
         }
       ],
-      "correct": 37,
-      "precision": 92.5,
+      "correct": 38,
+      "precision": 100.0,
       "duplicates": [],
       "under_merged": 0,
       "over_merged": [],
@@ -1809,7 +1793,89 @@
         }
       ],
       "misses": [],
-      "unresolved": 73
+      "unresolved": 73,
+      "unresolved_entities": [
+        {
+          "name": "李化元",
+          "edges": 5
+        },
+        {
+          "name": "李氏",
+          "edges": 4
+        },
+        {
+          "name": "儒生",
+          "edges": 3
+        },
+        {
+          "name": "灰衣人",
+          "edges": 3
+        },
+        {
+          "name": "刘氏",
+          "edges": 3
+        },
+        {
+          "name": "王氏",
+          "edges": 3
+        },
+        {
+          "name": "席铁牛",
+          "edges": 3
+        },
+        {
+          "name": "吴管事",
+          "edges": 3
+        },
+        {
+          "name": "慕容兄弟",
+          "edges": 3
+        },
+        {
+          "name": "聂盈",
+          "edges": 3
+        },
+        {
+          "name": "慕沛灵",
+          "edges": 3
+        },
+        {
+          "name": "穹前辈",
+          "edges": 3
+        },
+        {
+          "name": "黄衫人",
+          "edges": 2
+        },
+        {
+          "name": "舞岩",
+          "edges": 2
+        },
+        {
+          "name": "孙执法",
+          "edges": 2
+        },
+        {
+          "name": "胖子亲信",
+          "edges": 2
+        },
+        {
+          "name": "络腮胡大汉",
+          "edges": 2
+        },
+        {
+          "name": "外刃堂",
+          "edges": 2
+        },
+        {
+          "name": "黑熊",
+          "edges": 2
+        },
+        {
+          "name": "蓝衣人",
+          "edges": 2
+        }
+      ]
     },
     "foreshadows": {
       "gold": 17,
