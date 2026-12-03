@@ -115,6 +115,22 @@ class DeriveTest(unittest.TestCase):
         self.assertNotIn("parent", got, "已有 parent 不应被势力驻地覆盖")
 
 
+class AuditTest(unittest.TestCase):
+    def test_neighbor_mention_is_not_a_parent_hint(self):
+        data = {"places": [
+            {"id": "p_a", "name": "天南", "level": 1, "branch": "continent"},
+            {"id": "p_b", "name": "某山", "parent": "p_a", "level": 3,
+             "branch": "continent"},
+            {"id": "p_d", "name": "另一山", "parent": "p_a", "level": 3,
+             "branch": "continent"},
+            {"id": "p_c", "name": "某洞", "parent": "p_b", "level": 4,
+             "branch": "continent", "desc": "位于另一山西边的洞府。"},
+        ]}
+        result = place_levels.audit_places(data)
+        self.assertFalse([x for x in result["hints"] if x["code"] == "简介线索"])
+        self.assertTrue([x for x in result["neighbors"] if "另一山" in x["detail"]])
+
+
 class CliTest(unittest.TestCase):
     def _write(self, tmp, places, entities=None):
         p = Path(tmp) / "data.json"
@@ -192,6 +208,24 @@ class CliTest(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("疑似缺父级的 L1 结构", r.stdout)
             self.assertIn("石屋", r.stdout)
+
+    def test_audit_uses_desc_as_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_tiannan", "天南", level=1, branch="continent"),
+                P("p_yueguo", "越国", parent="p_tiannan", level=2, branch="continent"),
+                P("p_yuejing", "越京城", parent="p_yueguo", level=3, branch="continent"),
+                P("p_huangcheng", "皇城", parent="p_yuejing", level=3, branch="continent"),
+                {"id": "p_huanggong", "name": "皇宫大内", "parent": "p_yuejing",
+                 "level": 4, "branch": "continent",
+                 "desc": "越京城皇城内的大内皇宫，占皇城三分之一。"},
+            ])
+            r = self._run("--book", str(Path(p).parent), "audit")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("简介线索", r.stdout)
+            self.assertIn("皇城", r.stdout)
+            # 脚本只给线索，不替 agent 判父级；线索本身不算失败。
+            self.assertIn("较可能线索 1", r.stdout)
 
     def test_report_lists_each_place(self):
         with tempfile.TemporaryDirectory() as tmp:

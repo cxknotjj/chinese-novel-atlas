@@ -199,14 +199,39 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}" --first-ch   #
 
 「证据」类错误/警告说明证据不可用：坐标写法不是 `chN` / `chN:pM`、章号越界、段落号超过该章段数、`quote` 为空/超 120 字/含换行，或 `quote` 在该章原文里找不到。关系与伏笔的证据都必须是 `{coordinate, quote}`（伏笔可为 `null`）；只写坐标会被直接判错。这些要回原文修，不能改校验规则绕过。
 
-### 第 7 步 · 构建视图
+### 第 7 步 · 地点层级审计（agent 主导）
+
+`validate` 只能判 `parent` 结构是否合法，判不了地理关系对不对。这一步由 agent 读简介和原文来判断，脚本只负责把事实和线索摊开：
 
 ```bash
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
-python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
-`place_levels.py ... check` 先确认地点层级齐了：退出码 1 表示有地点定不了级（缺父级容器、父级自己也缺，或把宗门/洞府/殿阁写成了 L1 根），按终端列出的清单补 `parent` / `level` 再继续。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
+`audit` 给三样东西：
+
+- **根节点**：只有大陆 / 海域 / 界面 / 独立异空间可以当 L1。国家、岛屿、坊市、宗门、洞府、石室出现在根上，基本就是缺父级。
+- **结构问题**：断链、缺层级、跳级、层级倒挂、分支不一致、L4 结构当根。
+- **简介线索**：脚本扫 `desc`，把提到的其他地点、语气（包含 / 邻近）和当前父级一起列出来。「包含」语气是较可能线索，「邻接 / 方向参考」通常不是父级。脚本不判定、不写回。
+
+逐条判断要回原文，不要只信简介：
+
+1. 简介写「X 内 / X 中 / X 上 / 位于 X / 属于 X」→ X 可能是地理父级。
+2. 简介写「X 附近 / 与 X 交界 / 相邻 / 隔 X / 通往 X」→ 邻居、方向或连接关系，不是父级。
+3. 父级 `level` 必须 ≤ 子级，且最多差 1；同级嵌套要有明确包含关系（宗门下堂口、岛上城池、秘境分区）。
+4. `attrs.所属` 是政治 / 势力归属，不是地理父级；势力有驻地地点时挂驻地，不挂实体 id。
+5. 简介里提到但原文没写的，以原文为准；简介可能只是在说邻国、邻接或势力范围。
+6. 首现倒挂（父级 `first_ch` 晚于子级）多数是父级地名出现得晚，回原文确认，不要为了让顺序好看改错章。
+
+确认后改**批次 JSON** 的 `parent` / `level` / `branch`（不是只改 `data.json`，`merge` 会从批次重建），再按 `merge → place_levels write → audit → validate` 重跑。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
+
+`audit` 的退出码只反映结构问题；简介线索是给 agent 判断的，不会因为没改而失败。`place_levels.py ... check` 才是出图前的硬门槛：退出码 1 表示有地点定不了级（缺父级容器、父级自己也缺，或把宗门 / 洞府 / 殿阁写成了 L1 根）。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
+
+### 第 8 步 · 构建视图
+
+```bash
+python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
+```
 
 把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
@@ -214,7 +239,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 
-### 第 8 步 · 疑点索引与截断副本
+### 第 9 步 · 疑点索引与截断副本
 
 ```bash
 python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
@@ -239,7 +264,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
 - `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 `data.json` 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
-- `place_levels.py --book "<书目录>" [check|write]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）；通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`。
+- `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
 - `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--skip-validate`。
 - `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--name`。

@@ -166,6 +166,10 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" write
 ```
 
 ```bash
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" audit --report "output/<书名>/place-audit.md"
+```
+
+```bash
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/<书名>" apply
 ```
 
@@ -185,7 +189,7 @@ python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.js
 
 **踩过的坑**
 
-- **`merge.py` 会从批次重建 `data.json`**，`place_levels.py write` 与 `mentions.py apply` 写进 `data.json` 的内容会被覆盖；顺序必须是 merge → place_levels → mentions。
+- **`merge.py` 会从批次重建 `data.json`**，`place_levels.py write` 与 `mentions.py apply` 写进 `data.json` 的内容会被覆盖；顺序必须是 merge → place_levels write → place_levels audit → mentions。
 - `eval/runs/` 里的 `generated_at` 与 `candidate_sha256` 每次重跑都会变，指标不变属正常，别当成回归。
 - 只去掉别名、不删批次里的那条，下次重跑还会回来；要根治就改批次（或让 lint 在抽取时拦住）。
 
@@ -299,7 +303,7 @@ git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
 - [ ] 定位：判断同名还是共享别名；确认 `split` 属于哪一层，别对同名写 `split`
 - [ ] 代码：`na_names.py` 职务/泛称词 → `lint_batch.py` 警告 → `na_merge_entities.py` split 复查与 `realm_conflicts`
 - [ ] 测试：职务/专称正反例、共用别名不并、split 报告、lint 正反例；先同步副本再跑全量
-- [ ] 重跑：merge → place_levels write → mentions apply → validate → score；逐项对比基线
+- [ ] 重跑：merge → place_levels write → place_levels audit → mentions apply → validate → score；逐项对比基线
 - [ ] 文档版本：schema / analyze / CHANGELOG / 三处版本号；`sync_skills.py --prune` 后 `--check`
 - [ ] 重装：复制副本到临时目录 → 入口 `--help` → 真实书 merge 端到端 → 补跑后处理 → 清理
 - [ ] 提交：`git status` / `git diff --numstat` 核对，单主题提交，不 push，不混入用户自己的改动

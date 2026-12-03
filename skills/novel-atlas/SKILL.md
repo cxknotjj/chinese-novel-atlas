@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.6.8
+version: 2.6.9
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -75,7 +75,7 @@ output/{书名}/             ← --book 就是这一层
 
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
-**模式是子命令，不是开关。** `place_levels.py … check|write`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
+**模式是子命令，不是开关。** `place_levels.py … check|write|audit`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
 
 ## `--json`：给程序读的输出
 
@@ -103,11 +103,12 @@ python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
-**这只是命令骨架，不是流程说明。** 为什么这一步必须先做、什么时候必须停下来问用户、批次 JSON 怎么写、可选的疑点索引与截断副本，全在 `references/analyze.md`——那份是唯一完整的流程，这里不重复。照这九条敲完却没有 `out/batch-*.json`，说明中间「写批次」没做，回 analyze 第 3 步。
+**这只是命令骨架，不是流程说明。** 为什么这一步必须先做、什么时候必须停下来问用户、批次 JSON 怎么写、可选的疑点索引与截断副本，全在 `references/analyze.md`——那份是唯一完整的流程，这里不重复。照这份骨架敲完却没有 `out/batch-*.json`，说明中间「写批次」没做，回 analyze 第 3 步。
 
 **`scripts/na_*.py` 不要直接调。** 它们是内部模块，由上面这些入口 import（`na_book` / `na_merge_*` / `na_schema` 等），单独跑会缺参数或没有输出。对外只有不带 `na_` 前缀的那批脚本。
 
