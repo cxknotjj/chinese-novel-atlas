@@ -3076,6 +3076,36 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
             poly.reduce((s, p) => s + p[1], 0) / poly.length];
   }
 
+  /** 势力名锚点：默认取多边形顶点中心；若会压住区域名/地点名，就在同一条
+      中轴线上上下找最近的空位。位置在模型构建时一次算定，不随缩放改变。 */
+  function politicalLabelAnchor(poly, name, regions, nodes) {
+    const base = politicalCenter(poly);
+    if (!base) return null;
+    const halfW = text => Math.max(1.2, Array.from(String(text || '')).length * 0.6 + 0.5);
+    const boxes = [];
+    (regions || []).forEach(r => {
+      if ((r.level || 1) !== 2 || !r.name || !Array.isArray(r.polygon)) return;
+      const c = atlas2dRegionLabelPoint(r.polygon);
+      if (c) boxes.push({ x: c[0], y: c[1], hw: halfW(r.name), hh: 1.8 });
+    });
+    (nodes || []).forEach(n => {
+      if (!n.label || !n.name) return;
+      // 区域名由区域面承载，对应节点不再单独出字
+      if ((regions || []).some(r => r.layer === n.id)) return;
+      boxes.push({ x: n.x, y: n.y + 1.8, hw: halfW(n.name), hh: 1.5 });
+    });
+    const hw = halfW(name);
+    const clash = (x, y) => boxes.some(b =>
+      Math.abs(x - b.x) < hw + b.hw && Math.abs(y - b.y) < 1.8 + b.hh);
+    for (const dy of [0, -4.5, 4.5, -9, 9, -13.5, 13.5]) {
+      const y = base[1] + dy;
+      if (y < 4 || y > 96) continue;
+      if (!atlas2dPolyContains([base[0], y], poly)) continue;
+      if (!clash(base[0], y)) return [base[0], y];
+    }
+    return base;
+  }
+
   function buildMap2dModel() {
     if (!MAP_LAYOUT) {
       return {
@@ -3231,12 +3261,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ? pr.polygon : politicalHull(pr.places || [], nodes);
       if (polygon.length < 3) return null;
       const org = byId.get(pr.org);
+      const name = pr.name || (org && org.name) || '未命名势力';
       return {
         id: pr.id || ('pr_' + i), org: pr.org,
-        name: pr.name || (org && org.name) || '未命名势力',
+        name,
         color: pr.color || POLITICAL_PALETTE[i % POLITICAL_PALETTE.length],
         opacity: typeof pr.opacity === 'number' ? pr.opacity : 0.16,
-        polygon, label_at: pr.label_at || politicalCenter(polygon),
+        polygon, label_at: pr.label_at || politicalLabelAnchor(polygon, name, regions, visibleNodes),
         places: pr.places || []
       };
     }).filter(Boolean);

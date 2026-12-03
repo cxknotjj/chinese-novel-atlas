@@ -131,6 +131,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - 没有手写 `polygon` 时，用 `places` 对应节点的坐标算凸包；一个地点都没有就画不出来。
 - 势力面画在地理区域之上、建筑/路线/文字之下；地图工具栏的「势力范围」开关控制显隐，切到某个地理层时只画挂在该层的势力面。
 - 点击色块打开势力档案；仍然不要把 `e_` 实体 id 写进 `places.parent`。
+- 势力名默认取多边形中心。中心会压住区域名/地点名时，代码只沿同一条中轴线上下找最近空位（横向仍居中）；位置在模型构建时一次算定，缩放不跳位。手工 `label_at` 优先。
 - `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
 - 写完势力面要回扫 L1/L2 地点的 `attrs`：`所属/归属/阵营/势力/领地/控制/占据/占领/治下` 里点名了某个 org，就应有 `political_regions` 覆盖它。只写几家宗门、漏掉联盟或控制国，`atlas_map.py audit` 会逐条提示「归属线索…没有 political_regions 覆盖」。
 

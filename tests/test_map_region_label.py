@@ -49,6 +49,14 @@ class MapRegionExpressionContractTest(unittest.TestCase):
         self.assertIn("box.x + box.w / 2 - textW / 2", overlays)
         self.assertIn("ctx.textAlign = 'left'", overlays)
 
+    def test_political_label_centered_with_vertical_fallback(self):
+        """势力名默认取多边形中心；中心被地点名占住时只沿中轴线上下让位。"""
+        model = read_viewer()
+        self.assertIn("function politicalLabelAnchor", model)
+        self.assertIn("politicalLabelAnchor(polygon, name, regions, visibleNodes)", model)
+        self.assertIn("for (const dy of [0, -4.5, 4.5, -9, 9, -13.5, 13.5])", model)
+        self.assertIn("if (!clash(base[0], y)) return [base[0], y]", model)
+
     def test_region_label_uses_exact_place_name(self):
         scene = read_viewer()
         # 一级地区名取 layer 指向地点的原名，不能派生「某国大陆」或截掉括号
