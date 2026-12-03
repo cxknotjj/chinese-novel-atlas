@@ -1,0 +1,606 @@
+{
+  "range": [
+    701,
+    800
+  ],
+  "entities": [
+    {
+      "name": "云姓老者",
+      "type": "character",
+      "aliases": [
+        "云道友"
+      ],
+      "first_ch": 701,
+      "required": true,
+      "note": "与南陇侯结交百余年的元婴中期修士，实为鬼灵门不挂在明面上的长老，夺宝时倒戈偷袭南陇侯"
+    },
+    {
+      "name": "天极门",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 704,
+      "required": true,
+      "note": "正道盟四大派之一，南陇侯暗中结交并有意投靠的宗门，长老鲁卫英（璇玑子）为其代表"
+    },
+    {
+      "name": "两仪环",
+      "type": "item",
+      "aliases": [
+        "乌黑指环",
+        "阴阳二环"
+      ],
+      "first_ch": 706,
+      "required": true,
+      "note": "玄黄老人以天外陨铁炼制的法宝，分阴阳二环，平时全无神通，遇北极元光方能操纵元光；第706章先从苍坤玉盒中取出乌黑指环，第726章才由南陇侯点明名目"
+    },
+    {
+      "name": "紫铖兜",
+      "type": "item",
+      "aliases": [
+        "紫网"
+      ],
+      "first_ch": 707,
+      "required": false,
+      "note": "银月所用紫光网兜古宝，可随念收放困敌，网中暗含玉阳真火，韩立事后将其赏给银月"
+    },
+    {
+      "name": "魏离辰",
+      "type": "character",
+      "aliases": [
+        "魏长老"
+      ],
+      "first_ch": 710,
+      "required": true,
+      "note": "化意门长老，三百年结婴，被掩月宗大长老与魏无涯合力促成与南宫婉的双修大典"
+    },
+    {
+      "name": "魏无涯",
+      "type": "character",
+      "aliases": [
+        "魏兄"
+      ],
+      "first_ch": 715,
+      "required": true,
+      "note": "九国盟太上长老、天南三大元婴后期修士之一，修毒道功法，魏离辰的亲叔祖"
+    },
+    {
+      "name": "血魔剑",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 718,
+      "required": false,
+      "note": "掩月宗大长老暗中持有的魔器，威力奇大，一击可斩断王蝉双腿且残留黑气不散"
+    },
+    {
+      "name": "璇玑子",
+      "type": "character",
+      "aliases": [
+        "鲁卫英",
+        "鲁长老"
+      ],
+      "first_ch": 722,
+      "required": true,
+      "note": "天极门长老，南陇侯的生死之交，借弟子白书君纠缠慕沛灵之计引韩立赴地下石室密会"
+    },
+    {
+      "name": "吾鹏",
+      "type": "character",
+      "aliases": [
+        "吾宗主"
+      ],
+      "first_ch": 723,
+      "required": false,
+      "note": "贝叶宗宗主、元婴中期，与化意门戚夫人共同主持九国盟御敌事务"
+    },
+    {
+      "name": "贝叶宗",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 723,
+      "required": false,
+      "note": "九国盟中与化意门并列的两大宗门之一"
+    },
+    {
+      "name": "太玄八卦图",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 733,
+      "required": true,
+      "note": "上古修士炼制的阵图类古宝，可化巨大八卦图笼罩困敌，浩然阁马姓老者所得，只能靠强灌灵力蛮用"
+    },
+    {
+      "name": "乐上师",
+      "type": "character",
+      "aliases": [
+        "乐姓女子",
+        "慕兰第一女上师"
+      ],
+      "first_ch": 736,
+      "required": true,
+      "note": "慕兰族第一女上师，白莲护体、风遁之术，掌管九盏古灯召唤圣禽，后被韩立夺走主灯"
+    },
+    {
+      "name": "龙晗",
+      "type": "character",
+      "aliases": [
+        "龙兄"
+      ],
+      "first_ch": 750,
+      "required": true,
+      "note": "天道盟主事人、鸾鸣宗元婴中期修士，与双修道侣凤冰联手可勉强抵住元婴后期"
+    },
+    {
+      "name": "凤冰",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 750,
+      "required": false,
+      "note": "龙晗的双修道侣，二人精通联手术"
+    },
+    {
+      "name": "灵烛果",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 752,
+      "required": true,
+      "note": "坠魔谷深处的稀世灵果，可炼制造化丹，是紫灵入谷的目标，位置仅在鬼灵门生还长老的玉简中约略记载"
+    },
+    {
+      "name": "合欢宗",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 756,
+      "required": true,
+      "note": "魔道第一宗，大长老世称合欢老魔，另有一名阴阳同体的古姓老怪云露老魔"
+    },
+    {
+      "name": "云露老魔",
+      "type": "character",
+      "aliases": [
+        "云露真人",
+        "古老魔"
+      ],
+      "first_ch": 756,
+      "required": true,
+      "note": "合欢宗元婴中期老怪，阴阳同体、擅采补之道，掳人后放还，携董萱儿同赴边界聚会"
+    },
+    {
+      "name": "东门图",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 757,
+      "required": false,
+      "note": "御灵宗大长老、执掌宗门大权，与谷双蒲情同手足，因谷双蒲之死对韩立怀有不满"
+    },
+    {
+      "name": "至阳上人",
+      "type": "character",
+      "aliases": [
+        "至阳道友"
+      ],
+      "first_ch": 758,
+      "required": true,
+      "note": "正道盟太真门大长老、天南三大元婴后期修士之一，修静心诀与火属性玄功，主持边界战事"
+    },
+    {
+      "name": "合欢老魔",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 758,
+      "required": true,
+      "note": "魔道合欢宗大长老、天南三大元婴后期修士之一，黑袍大汉，气势阴寒逼人"
+    },
+    {
+      "name": "太真门",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 758,
+      "required": false,
+      "note": "正道盟宗门，至阳上人所属，以静心诀与克制魔功的法诀著称，掌太真七宝"
+    },
+    {
+      "name": "玄天仙藤",
+      "type": "item",
+      "aliases": [
+        "古仙藤"
+      ],
+      "first_ch": 761,
+      "required": true,
+      "note": "开天辟地时先于万物出现的上古藤蔓灵根，正魔两道争抢后救不活，分成十余截瓜分作炼器材料"
+    },
+    {
+      "name": "阴罗宗",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 765,
+      "required": true,
+      "note": "晋国十大魔宗之一，镇宗之宝为十二鬼罗幡，宗主与宗内长老擅长封魂咒、炼铜甲尸"
+    },
+    {
+      "name": "祝神师",
+      "type": "character",
+      "aliases": [
+        "祝兄",
+        "枯瘦老者"
+      ],
+      "first_ch": 765,
+      "required": true,
+      "note": "慕兰三大神师之一，与晋国魔修结盟，主持召唤圣禽与驱遣蛮荒巨兽的一路"
+    },
+    {
+      "name": "陆夫人",
+      "type": "character",
+      "aliases": [
+        "黑袍女子"
+      ],
+      "first_ch": 770,
+      "required": false,
+      "note": "阴罗宗黑袍女修，边界之战中与慕兰神师合作，掌管大批铜甲尸"
+    },
+    {
+      "name": "慕兰圣禽",
+      "type": "creature",
+      "aliases": [
+        "圣禽",
+        "青孔雀"
+      ],
+      "first_ch": 765,
+      "required": true,
+      "note": "慕兰族供奉数万年的护族妖禽，青孔雀形、可操纵方圆十里火灵气，需以九盏古灯召出分神"
+    },
+    {
+      "name": "鬼罗幡",
+      "type": "item",
+      "aliases": [
+        "十二鬼罗幡"
+      ],
+      "first_ch": 765,
+      "required": true,
+      "note": "阴罗宗镇宗之宝，共十二杆主幡，每幡以十万计生魂与数百修士精魂炼成，可放鬼火骷髅与阴魂丝"
+    },
+    {
+      "name": "封魂咒",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 784,
+      "required": true,
+      "note": "晋国魔道失传已久的禁制秘术，逐步封印三魂七魄令中咒者成行尸走肉，阴罗宗长老施于南宫婉"
+    },
+    {
+      "name": "坠魔令",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 796,
+      "required": true,
+      "note": "鬼灵门被迫发放的入谷令牌，一面标价三万灵石，持令者可在瘴气散尽时随其弟子入坠魔谷"
+    },
+    {
+      "name": "大衍神君",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 798,
+      "required": true,
+      "note": "千竹教创教始祖、大衍诀创立者，元婴后期大修士，以自创寄神术附身傀儡存活万余年，被困极西之地密室后被韩立带走"
+    }
+  ],
+  "places": [
+    {
+      "name": "玲珑山",
+      "first_ch": 711,
+      "level": 3,
+      "branch": "continent",
+      "parent": "北凉国",
+      "level_status": "provisional",
+      "level_note": "掩月宗退出越国后的新山门，全山分山脚、山腰、山顶三层，仅供一处宗门据点，按灵山记 L3"
+    },
+    {
+      "name": "北凉国",
+      "first_ch": 711,
+      "level": 2,
+      "branch": "continent",
+      "parent": "天南",
+      "level_status": "provisional",
+      "level_note": "越国六派败退后寄身的九国盟国家，修炼资源在九国盟倒数一二；原文未描述其疆域细节"
+    },
+    {
+      "name": "议事大殿",
+      "first_ch": 722,
+      "level": 4,
+      "branch": "continent",
+      "parent": "阗天城",
+      "level_status": "provisional",
+      "level_note": "阗天城正中高台之下的巨殿，平时只作象征，遇九国盟生死大事才开启召集各势力议事"
+    },
+    {
+      "name": "黄龙山",
+      "first_ch": 729,
+      "level": 3,
+      "branch": "continent",
+      "parent": "虞国",
+      "level_status": "provisional",
+      "level_note": "虞国离州边上的山头，山顶一片琼台楼阁，山周可布数十里碧绿怪雾护山大阵，属九国盟前线据点"
+    },
+    {
+      "name": "玉和轩",
+      "first_ch": 726,
+      "level": 4,
+      "branch": "continent",
+      "parent": "阗天城",
+      "level_status": "provisional",
+      "level_note": "阗天城偏僻街角的杂货铺，后堂机关暗道通向地下数十丈石室，为天极门暗设的接头之处"
+    },
+    {
+      "name": "天一城",
+      "first_ch": 749,
+      "level": 3,
+      "branch": "continent",
+      "parent": "天南",
+      "level_status": "provisional",
+      "level_note": "天南修士为与慕兰决战临时修建的巨城，分中心石殿区与各宗驻地，规模近于阗天城；原文未言明所属国"
+    },
+    {
+      "name": "天柱山",
+      "first_ch": 786,
+      "level": 3,
+      "branch": "continent",
+      "parent": null,
+      "level_status": "provisional",
+      "level_note": "阴罗宗长老约战并预置简陋传送阵的山峰，山外是荒僻湖沼野地，未见上级地名"
+    },
+    {
+      "name": "子母峰",
+      "first_ch": 792,
+      "level": 4,
+      "branch": "continent",
+      "parent": "落云宗",
+      "level_status": "provisional",
+      "level_note": "韩立在落云宗的洞府所在山峰，内设密室、虫室与药园"
+    },
+    {
+      "name": "东裕国",
+      "first_ch": 796,
+      "level": 2,
+      "branch": "continent",
+      "parent": "天南",
+      "level_status": "provisional",
+      "level_note": "天南少数不归四大势力的中立国，国土与资源均可排进天南前十，因夹在三大势力之间才未被吞并"
+    },
+    {
+      "name": "昌州",
+      "first_ch": 796,
+      "level": 2,
+      "branch": "continent",
+      "parent": "东裕国",
+      "level_status": "provisional",
+      "level_note": "东裕国北部州，境内盆地大半为森林覆盖，中央即万岭山脉"
+    },
+    {
+      "name": "万岭山脉",
+      "first_ch": 796,
+      "level": 3,
+      "branch": "continent",
+      "parent": "昌州",
+      "level_status": "provisional",
+      "level_note": "昌州盆地中心连绵百万里的山脉，长年五色瘴气封锁、每五十年散尽一次，别称坠魔之地，坠魔谷在其深处"
+    },
+    {
+      "name": "叶桦城",
+      "first_ch": 797,
+      "level": 3,
+      "branch": "continent",
+      "parent": "昌州",
+      "level_status": "provisional",
+      "level_note": "距万岭山脉万里的大城，入谷修士多在此落脚，原本被一个小修仙派暗中占据后弃守"
+    }
+  ],
+  "relations": [
+    {
+      "s": "韩立",
+      "t": "王天古",
+      "type": "conflict",
+      "first_ch": 701
+    },
+    {
+      "s": "云姓老者",
+      "t": "南陇侯",
+      "type": "conflict",
+      "first_ch": 701
+    },
+    {
+      "s": "南陇侯",
+      "t": "苍坤上人",
+      "type": "kinship",
+      "first_ch": 704
+    },
+    {
+      "s": "魏离辰",
+      "t": "南宫婉",
+      "type": "marriage",
+      "first_ch": 710
+    },
+    {
+      "s": "魏无涯",
+      "t": "魏离辰",
+      "type": "kinship",
+      "first_ch": 715
+    },
+    {
+      "s": "韩立",
+      "t": "南宫婉",
+      "type": "marriage",
+      "first_ch": 715
+    },
+    {
+      "s": "天极门",
+      "t": "南陇侯",
+      "type": "alliance",
+      "first_ch": 726
+    },
+    {
+      "s": "韩立",
+      "t": "璇玑子",
+      "type": "social",
+      "first_ch": 726
+    },
+    {
+      "s": "龙晗",
+      "t": "凤冰",
+      "type": "marriage",
+      "first_ch": 750
+    },
+    {
+      "s": "云露老魔",
+      "t": "董萱儿",
+      "type": "service",
+      "first_ch": 756
+    },
+    {
+      "s": "韩立",
+      "t": "云露老魔",
+      "type": "social",
+      "first_ch": 756
+    },
+    {
+      "s": "韩立",
+      "t": "东门图",
+      "type": "conflict",
+      "first_ch": 757
+    },
+    {
+      "s": "韩立",
+      "t": "至阳上人",
+      "type": "social",
+      "first_ch": 761
+    },
+    {
+      "s": "韩立",
+      "t": "魏无涯",
+      "type": "social",
+      "first_ch": 761
+    },
+    {
+      "s": "祝神师",
+      "t": "乐上师",
+      "type": "alliance",
+      "first_ch": 765
+    },
+    {
+      "s": "陆夫人",
+      "t": "祝神师",
+      "type": "alliance",
+      "first_ch": 770
+    },
+    {
+      "s": "乐上师",
+      "t": "慕兰圣禽",
+      "type": "service",
+      "first_ch": 775
+    },
+    {
+      "s": "韩立",
+      "t": "阴罗宗",
+      "type": "conflict",
+      "first_ch": 784
+    },
+    {
+      "s": "韩立",
+      "t": "紫灵仙子",
+      "type": "alliance",
+      "first_ch": 797
+    },
+    {
+      "s": "韩立",
+      "t": "大衍神君",
+      "type": "alliance",
+      "first_ch": 798
+    }
+  ],
+  "foreshadows": [
+    {
+      "id": "g_s701_01",
+      "content": "王蝉双腿被斩断处残留一团淡淡黑气，续肢法术全然无用；王天古将黑气抓出封入小瓶收好，打算日后再研究，燕如嫣见此面色复杂",
+      "plant_ch": 705,
+      "payoff_ch": null,
+      "keys": [
+        "黑气",
+        "血魔剑"
+      ]
+    },
+    {
+      "id": "g_s701_02",
+      "content": "苍坤上人共留六只玉盒，韩立暗中取走四只；其中一只装着毫不起眼的乌黑指环，神识探过也只像普通法器，韩立猜它日后必有大用",
+      "plant_ch": 706,
+      "payoff_ch": 726,
+      "keys": [
+        "玉盒",
+        "乌黑指环",
+        "苍坤上人"
+      ]
+    },
+    {
+      "id": "g_s701_03",
+      "content": "掩月宗传出南宫婉三月后与化意门魏离辰举行双修大典的消息，韩立当场变色，决意赶去掩月宗见其一面并将人带走",
+      "plant_ch": 710,
+      "payoff_ch": 720,
+      "keys": [
+        "双修大典",
+        "魏离辰",
+        "玲珑山"
+      ]
+    },
+    {
+      "id": "g_s701_04",
+      "content": "南陇侯点明乌黑指环即两仪环的阴环：戴阴环可不惧北极元光伤身，当年苍坤上人正是靠它穿过坠魔谷元光之地才生还，而阳环仍下落不明",
+      "plant_ch": 726,
+      "payoff_ch": null,
+      "keys": [
+        "两仪环",
+        "北极元光",
+        "坠魔谷"
+      ]
+    },
+    {
+      "id": "g_s701_05",
+      "content": "至阳上人拿一截救不活的玄天仙藤根茎换宝，正魔两道已把仙藤分成十余截瓜分；韩立收下后打算用小瓶绿液试催，看能否令此上古灵根复活",
+      "plant_ch": 761,
+      "payoff_ch": null,
+      "keys": [
+        "玄天仙藤",
+        "绿液"
+      ]
+    },
+    {
+      "id": "g_s701_06",
+      "content": "黑袍人重伤南宫婉后留下一枚玉简，指名要韩立带金雷竹法宝去玄天峰相见；南宫婉以寒气自封冰壁延后封魂咒发作，只留下一段言语给韩立",
+      "plant_ch": 784,
+      "payoff_ch": 791,
+      "keys": [
+        "封魂咒",
+        "金雷竹",
+        "玄天峰"
+      ]
+    },
+    {
+      "id": "g_s701_07",
+      "content": "阴罗宗长老只懂下咒不会解咒，韩立从其神识中得知须借外物强行破印，其中一种正是上古火蟾兽的内丹，而此兽在坠魔谷中恰有一只",
+      "plant_ch": 792,
+      "payoff_ch": null,
+      "keys": [
+        "上古火蟾兽",
+        "封魂咒",
+        "坠魔谷"
+      ]
+    },
+    {
+      "id": "g_s701_08",
+      "content": "大衍神君警告：坠魔谷的空间裂缝偶尔会打通其他界面，上古魔界的古魔最喜跨界而来，上古修士曾因此元气大伤，其友人入谷即撞上一只古魔",
+      "plant_ch": 798,
+      "payoff_ch": null,
+      "keys": [
+        "上古魔界",
+        "古魔",
+        "空间裂缝"
+      ]
+    }
+  ]
+}

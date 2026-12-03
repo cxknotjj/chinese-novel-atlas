@@ -1,0 +1,612 @@
+{
+  "range": [
+    601,
+    700
+  ],
+  "entities": [
+    {
+      "name": "慕沛灵",
+      "type": "character",
+      "aliases": [
+        "沛灵",
+        "慕师叔",
+        "慕姓女子"
+      ],
+      "first_ch": 603,
+      "required": true,
+      "note": "落云宗天泉峰筑基中期女修，带韩立看管药园，后成为韩立侍妾"
+    },
+    {
+      "name": "魏一鸣",
+      "type": "character",
+      "aliases": [
+        "掌门师兄"
+      ],
+      "first_ch": 602,
+      "required": true,
+      "note": "落云宗掌门，筑基后期，掌管内六峰弟子分配"
+    },
+    {
+      "name": "杜东",
+      "type": "character",
+      "aliases": [
+        "杜师侄"
+      ],
+      "first_ch": 603,
+      "required": true,
+      "note": "与韩立同批入门的络腮胡大汉，身怀寒月轮，实为百巧院/魔道安插的奸细"
+    },
+    {
+      "name": "奎焕",
+      "type": "character",
+      "aliases": [
+        "奎师兄"
+      ],
+      "first_ch": 605,
+      "required": false,
+      "note": "落云宗隐剑峰外事弟子，看守灵兽场，与同门捕雪云狐牟利"
+    },
+    {
+      "name": "银月",
+      "type": "character",
+      "aliases": [
+        "银月狼族",
+        "白狐",
+        "器灵"
+      ],
+      "first_ch": 615,
+      "required": true,
+      "note": "玉如意器灵，自称银月狼族，夺舍雪云狐后成为韩立法宝器灵"
+    },
+    {
+      "name": "火龙童子",
+      "type": "character",
+      "aliases": [
+        "蓝师叔",
+        "蓝前辈",
+        "蓝道友"
+      ],
+      "first_ch": 630,
+      "required": true,
+      "note": "古剑门元婴初期长老，幼年误食异草永保童形，剑修"
+    },
+    {
+      "name": "孟笛",
+      "type": "character",
+      "aliases": [],
+      "first_ch": 628,
+      "required": false,
+      "note": "古剑门黑衣青年弟子，身具九灵剑体，三派试剑大会第一"
+    },
+    {
+      "name": "柳玉",
+      "type": "character",
+      "aliases": [
+        "柳师叔"
+      ],
+      "first_ch": 651,
+      "required": true,
+      "note": "御灵宗白衣女修，木灵根，融合至木灵婴的候选者，被韩立擒下"
+    },
+    {
+      "name": "韩天啸",
+      "type": "character",
+      "aliases": [
+        "天啸"
+      ],
+      "first_ch": 662,
+      "required": true,
+      "note": "镜州韩家堡当代家主一辈的中年儒生，称韩立为四叔祖"
+    },
+    {
+      "name": "南陇侯",
+      "type": "character",
+      "aliases": [
+        "本侯"
+      ],
+      "first_ch": 674,
+      "required": true,
+      "note": "天南元婴中期散修，排场如帝王出巡，寻苍坤上人遗府的组织者"
+    },
+    {
+      "name": "天晶真人",
+      "type": "character",
+      "aliases": [
+        "天晶老友"
+      ],
+      "first_ch": 677,
+      "required": true,
+      "note": "九国盟元婴修士，晶龙阁交换会主持者，暗中收集魂石"
+    },
+    {
+      "name": "王天古",
+      "type": "character",
+      "aliases": [
+        "王兄"
+      ],
+      "first_ch": 686,
+      "required": true,
+      "note": "鬼灵门长老，元婴期，阵法大家，同行夺宝却另有图谋"
+    },
+    {
+      "name": "苍坤上人",
+      "type": "character",
+      "aliases": [
+        "苍坤"
+      ],
+      "first_ch": 687,
+      "required": true,
+      "note": "五千年前天南散修第一人，狂修，曾入坠魔谷生还并留下秘密洞府"
+    },
+    {
+      "name": "青金石",
+      "type": "item",
+      "aliases": [
+        "吸灵石"
+      ],
+      "first_ch": 610,
+      "required": false,
+      "note": "极罕见的炼器材料，法术法宝灵力对其无效，只受巨力破坏"
+    },
+    {
+      "name": "灵眼之玉",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 610,
+      "required": true,
+      "note": "灵眼之石中的最高存在，玉中已孕育青色小牛化形之物，可稳固假婴境界"
+    },
+    {
+      "name": "天火神链",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 611,
+      "required": false,
+      "note": "以奇特心法祭炼的银链，与修士元神相通，断链即毙命，用于自囚"
+    },
+    {
+      "name": "明清灵水",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 619,
+      "required": true,
+      "note": "以灵眼之树第一滴醇液加千年灵药配成，洗目后可穿雾透石，只对低阶修士有效"
+    },
+    {
+      "name": "大庚剑阵",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 646,
+      "required": true,
+      "note": "青元剑诀最后一层神通，须以数百道剑光布阵，飞剑需掺庚精"
+    },
+    {
+      "name": "庚精",
+      "type": "item",
+      "aliases": [
+        "锐金之宝"
+      ],
+      "first_ch": 646,
+      "required": true,
+      "note": "修仙界鼎鼎大名的锐金之宝，掺入刀剑法宝可令锋利倍增，天南无处可寻"
+    },
+    {
+      "name": "玄牡化婴大法",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 657,
+      "required": true,
+      "note": "辛如音遗简所载魔道秘功，可修出第二元婴乃至第二化身，须夺他人元婴"
+    },
+    {
+      "name": "噬金灵剑",
+      "type": "item",
+      "aliases": [
+        "噬金剑"
+      ],
+      "first_ch": 663,
+      "required": true,
+      "note": "韩立以噬金虫凝聚的灵剑，留于韩家祠，只能出鞘三次，可杀尽方圆十里人畜"
+    },
+    {
+      "name": "魂石",
+      "type": "item",
+      "aliases": [
+        "阴冥兽晶"
+      ],
+      "first_ch": 681,
+      "required": true,
+      "note": "碧绿晶石，散阴寒魂力，上古傀儡的核心材料，天晶真人重金收集"
+    },
+    {
+      "name": "太妙神禁",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 687,
+      "required": false,
+      "note": "十大古禁之一的上古禁制，苍坤遗府外阵，可用八名神识强大者的神识化形破解"
+    },
+    {
+      "name": "魔尘幡",
+      "type": "item",
+      "aliases": [],
+      "first_ch": 690,
+      "required": false,
+      "note": "慕兰黄沙部镇族圣器，共三十六杆，族训非灭族不得动用"
+    },
+    {
+      "name": "四瞳灵狐",
+      "type": "creature",
+      "aliases": [
+        "雪云狐",
+        "妖狐"
+      ],
+      "first_ch": 606,
+      "required": true,
+      "note": "形似雪云狐的灵狐，沾染灵眼之玉灵气成妖，修为大成后具魔瞳天赋"
+    },
+    {
+      "name": "尸魈",
+      "type": "creature",
+      "aliases": [],
+      "first_ch": 612,
+      "required": true,
+      "note": "蛮荒时期凶灵，须元婴修士含怨而死且具木/土天灵根方能成形，半人半尸"
+    },
+    {
+      "name": "至木灵婴",
+      "type": "creature",
+      "aliases": [
+        "妖婴",
+        "绿色小人"
+      ],
+      "first_ch": 651,
+      "required": true,
+      "note": "御灵宗以坐化长老元婴炼制的木属性灵婴，可与木灵根结丹修士融合代元婴"
+    },
+    {
+      "name": "六翼霜蚣",
+      "type": "creature",
+      "aliases": [
+        "飞天蜈蚣"
+      ],
+      "first_ch": 667,
+      "required": false,
+      "note": "奇虫榜第十八位上古灵虫，有冰属性真龙血统，成熟体六翼可冰封百里"
+    },
+    {
+      "name": "须弥虫",
+      "type": "creature",
+      "aliases": [],
+      "first_ch": 690,
+      "required": false,
+      "note": "上古奇虫，战力不强但能临时撕开空间裂缝藏形，慕兰法士用以隐匿"
+    },
+    {
+      "name": "黄沙部",
+      "type": "org",
+      "aliases": [],
+      "first_ch": 690,
+      "required": true,
+      "note": "慕兰人联军十大部族之一，以风灵术与魔尘幡为镇族依仗"
+    }
+  ],
+  "places": [
+    {
+      "name": "绿踪沼泽",
+      "first_ch": 606,
+      "level": 3,
+      "branch": "continent",
+      "parent": "云梦山",
+      "level_status": "provisional",
+      "level_note": "原文只言位于落云宗与古剑门势力交界、常年瘴气的盆谷地，按山脉内特殊地貌记 L3"
+    },
+    {
+      "name": "白凤峰",
+      "first_ch": 622,
+      "level": 4,
+      "branch": "continent",
+      "parent": "落云宗",
+      "level_status": "provisional",
+      "level_note": "落云宗六奇峰之一，多为女修，宗门与峰同为据点半级，取同级嵌套"
+    },
+    {
+      "name": "朝凤阁",
+      "first_ch": 626,
+      "level": 4,
+      "branch": "continent",
+      "parent": "白凤峰",
+      "level_status": "provisional",
+      "level_note": "白凤峰峰顶楼阁，宋师祖清修与指点弟子之处"
+    },
+    {
+      "name": "三派禁地",
+      "first_ch": 629,
+      "level": 4,
+      "branch": "continent",
+      "parent": "云梦山",
+      "level_status": "provisional",
+      "level_note": "古剑门、落云宗、百巧院共管的圣地，山腹石厅与钟乳洞窟，按宗门据点半级记 L4"
+    },
+    {
+      "name": "困龙窟",
+      "first_ch": 630,
+      "level": 4,
+      "branch": "continent",
+      "parent": "三派禁地",
+      "level_status": "provisional",
+      "level_note": "三派禁地内关押修士的石窟，仅一处偏门提及，无更多地理线索"
+    },
+    {
+      "name": "紫道山",
+      "first_ch": 648,
+      "level": 3,
+      "branch": "continent",
+      "parent": "元武国",
+      "level_status": "provisional",
+      "level_note": "付家巨堡所在、终年被紫雾遮掩的山头，按可落脚山体记 L3；未见上级州名，堡本身未单列"
+    },
+    {
+      "name": "奇灵山",
+      "first_ch": 651,
+      "level": 3,
+      "branch": "continent",
+      "parent": "天罗国",
+      "level_status": "provisional",
+      "level_note": "天罗国西部绵长数万里的山脉，御灵宗山门所在"
+    },
+    {
+      "name": "韩家堡",
+      "first_ch": 661,
+      "level": 3,
+      "branch": "continent",
+      "parent": "镜州",
+      "level_status": "provisional",
+      "level_note": "韩家由五里沟迁出的世家大宅，自成一堡，按可落脚据点记 L3"
+    },
+    {
+      "name": "五里沟",
+      "first_ch": 661,
+      "level": 3,
+      "branch": "continent",
+      "parent": "镜州",
+      "level_status": "provisional",
+      "level_note": "韩立故乡山边小村所在山沟的正式地名，祭祖时族人回此旧居"
+    },
+    {
+      "name": "韩家祠",
+      "first_ch": 661,
+      "level": 4,
+      "branch": "continent",
+      "parent": "五里沟",
+      "level_status": "provisional",
+      "level_note": "五里沟旧居中央的两层祠堂，供奉韩氏灵位并藏韩立所留灵剑"
+    },
+    {
+      "name": "阗天城",
+      "first_ch": 673,
+      "level": 3,
+      "branch": "continent",
+      "parent": "虞国",
+      "level_status": "provisional",
+      "level_note": "九国盟境内百余里石城，天南修士之城；原文未明言隶属虞国，仅按行进路线推断"
+    },
+    {
+      "name": "晶龙阁",
+      "first_ch": 677,
+      "level": 4,
+      "branch": "continent",
+      "parent": "阗天城",
+      "level_status": "provisional",
+      "level_note": "天晶真人所开的玉白三层阁楼，元婴修士小型交换会场所"
+    },
+    {
+      "name": "坠魔谷",
+      "first_ch": 680,
+      "level": 2,
+      "branch": "continent",
+      "parent": "天南",
+      "level_status": "provisional",
+      "level_note": "天南大陆中部上古战场，空间裂缝与古阵密布，号称天南第一凶地；按区域记 L2"
+    }
+  ],
+  "relations": [
+    {
+      "s": "韩立",
+      "t": "慕沛灵",
+      "type": "marriage",
+      "first_ch": 644
+    },
+    {
+      "s": "韩立",
+      "t": "银月",
+      "type": "service",
+      "first_ch": 616
+    },
+    {
+      "s": "银月",
+      "t": "四瞳灵狐",
+      "type": "conflict",
+      "first_ch": 615
+    },
+    {
+      "s": "尸魈",
+      "t": "四瞳灵狐",
+      "type": "service",
+      "first_ch": 615
+    },
+    {
+      "s": "韩立",
+      "t": "杜东",
+      "type": "conflict",
+      "first_ch": 635
+    },
+    {
+      "s": "魏一鸣",
+      "t": "慕沛灵",
+      "type": "service",
+      "first_ch": 602
+    },
+    {
+      "s": "韩立",
+      "t": "奎焕",
+      "type": "social",
+      "first_ch": 605
+    },
+    {
+      "s": "韩立",
+      "t": "魏一鸣",
+      "type": "service",
+      "first_ch": 642
+    },
+    {
+      "s": "韩立",
+      "t": "至木灵婴",
+      "type": "conflict",
+      "first_ch": 651
+    },
+    {
+      "s": "柳玉",
+      "t": "至木灵婴",
+      "type": "service",
+      "first_ch": 651
+    },
+    {
+      "s": "韩立",
+      "t": "柳玉",
+      "type": "conflict",
+      "first_ch": 669
+    },
+    {
+      "s": "韩立",
+      "t": "韩天啸",
+      "type": "kinship",
+      "first_ch": 662
+    },
+    {
+      "s": "韩立",
+      "t": "火龙童子",
+      "type": "social",
+      "first_ch": 677
+    },
+    {
+      "s": "韩立",
+      "t": "天晶真人",
+      "type": "social",
+      "first_ch": 681
+    },
+    {
+      "s": "火龙童子",
+      "t": "天晶真人",
+      "type": "social",
+      "first_ch": 677
+    },
+    {
+      "s": "韩立",
+      "t": "南陇侯",
+      "type": "alliance",
+      "first_ch": 687
+    },
+    {
+      "s": "苍坤上人",
+      "t": "南陇侯",
+      "type": "social",
+      "first_ch": 687
+    },
+    {
+      "s": "南陇侯",
+      "t": "王天古",
+      "type": "conflict",
+      "first_ch": 700
+    },
+    {
+      "s": "黄沙部",
+      "t": "韩立",
+      "type": "conflict",
+      "first_ch": 690
+    }
+  ],
+  "foreshadows": [
+    {
+      "id": "g_s601_01",
+      "content": "黑衣少妇将灵眼之玉借给韩立修炼，代价是替她送一封信给一位多年失联的至交好友，取回一件钥匙；她自称被困石室半步不能离开",
+      "plant_ch": 611,
+      "payoff_ch": null,
+      "keys": [
+        "灵眼之玉",
+        "天火神链"
+      ]
+    },
+    {
+      "id": "g_s601_02",
+      "content": "白狐自称器灵银月，称自己是被韩立带出虚天殿后主动认主，愿把主元神移入他的飞剑当器灵，只求日后能重得自由之身",
+      "plant_ch": 616,
+      "payoff_ch": null,
+      "keys": [
+        "银月",
+        "器灵",
+        "化神期"
+      ]
+    },
+    {
+      "id": "g_s601_03",
+      "content": "韩立用辟邪神雷凝成金网，将绿色妖婴活捉封入玉盒；御灵宗随即派两名木灵根女修凭秘术远距离感应追踪",
+      "plant_ch": 651,
+      "payoff_ch": 669,
+      "keys": [
+        "至木灵婴",
+        "辟邪神雷"
+      ]
+    },
+    {
+      "id": "g_s601_04",
+      "content": "辛如音遗简记有一门叫玄牡化婴大法的魔道秘功与数种上古大阵，功法可修出第二元婴，但要夺取他人元婴来炼",
+      "plant_ch": 657,
+      "payoff_ch": 672,
+      "keys": [
+        "玄牡化婴大法",
+        "第二元婴"
+      ]
+    },
+    {
+      "id": "g_s601_05",
+      "content": "韩立在韩家祠留下一柄噬金灵剑与一块含精气的玉佩，剑只能出鞘三次，出鞘则杀尽方圆十里人畜",
+      "plant_ch": 663,
+      "payoff_ch": null,
+      "keys": [
+        "噬金灵剑",
+        "韩家祠"
+      ]
+    },
+    {
+      "id": "g_s601_06",
+      "content": "交换会上众人谈起天南第一凶地坠魔谷：上古修士在此厮杀至空间不稳，历来入谷寻宝者无一生还",
+      "plant_ch": 680,
+      "payoff_ch": null,
+      "keys": [
+        "坠魔谷",
+        "空间裂缝"
+      ]
+    },
+    {
+      "id": "g_s601_07",
+      "content": "南陇侯称苍坤上人当年自爆傀儡化身逃生、还成了从坠魔谷生还的第一人，其秘密洞府在慕兰草原边缘，外有太妙神禁",
+      "plant_ch": 687,
+      "payoff_ch": null,
+      "keys": [
+        "苍坤上人",
+        "太妙神禁"
+      ]
+    },
+    {
+      "id": "g_s601_08",
+      "content": "苍坤上人洞府二层供着一尊三头六臂独角妖神金像，模样与韩立手中那块疑似梵圣真片的铜片上妖兽一模一样",
+      "plant_ch": 700,
+      "payoff_ch": null,
+      "keys": [
+        "梵圣真片",
+        "妖神"
+      ]
+    }
+  ]
+}

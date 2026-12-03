@@ -10,7 +10,10 @@
 
 | 文件 | 书 | 范围 | 规模 |
 | --- | --- | --- | --- |
-| `凡人修仙传-1-200.json` | 凡人修仙传（忘语） | 第 1–200 章 | 章标题 / 实体 / 地点（层级全部复核）/ 关系 / 伏笔 / 境界 |
+| `凡人修仙传-1-800.json` | 凡人修仙传（忘语） | 第 1–800 章 | 全书章节标题；前 200 章逐条人工标注，201–800 章分段抽样标注 |
+| `segments/201-300.json` … `segments/701-800.json` | 同上 | 每 100 章一段 | 每段骨干实体 / 地点 / 关系 / 伏笔，合并进主文件 |
+
+前 200 章是完整骨干标注；201–800 章按每 100 章一段抽样：章节标题全部取自原文，实体/地点/关系/伏笔只标该段骨干，覆盖后期关键设定，**不等同于逐章穷举**。抽样段的 `level_status` 一律 `provisional`，不进地点层级分母。
 
 标注对象是 `novals/《凡人修仙传》【精校全本】作者：忘语.txt`（GB18030）。
 
@@ -75,7 +78,7 @@
 
 ```bash
 python eval/audit_gold.py \
-  --gold eval/gold/凡人修仙传-1-200.json \
+  --gold eval/gold/凡人修仙传-1-800.json \
   --chapters output/凡人修仙传/chapters --limit 200
 ```
 
@@ -112,7 +115,7 @@ python eval/audit_gold.py \
 ```bash
 python "<SKILL_DIR>/scripts/accuracy.py" \
   --book output/凡人修仙传 \
-  --gold eval/gold/凡人修仙传-1-200.json \
+  --gold eval/gold/凡人修仙传-1-800.json \
   --data output/凡人修仙传/data.json --limit 200
 ```
 

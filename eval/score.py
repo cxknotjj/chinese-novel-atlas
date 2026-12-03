@@ -16,7 +16,7 @@
 用法（在仓库根跑）：
     python eval/score.py                     # 扫 eval/gold，能配对的都评
     python eval/score.py --limit 200         # 只评前 200 章
-    python eval/score.py --book output/某书 --gold eval/gold/某书-1-200.json
+    python eval/score.py --book output/某书 --gold eval/gold/某书-1-800.json
     python eval/score.py --out .tmp/runs     # 记录写到别处
 
 只读候选数据，不改 data.json、不改批次。
