@@ -6538,9 +6538,9 @@
    "note": "故事所在国，分十三州",
    "level": 2,
    "branch": "continent",
-   "parent": null,
+   "parent": "天南",
    "level_basis": "text",
-   "level_note": "「天南」在前200章没有出现，不能凭后文补父级；越国是本窗口内最高容器",
+   "level_note": "第253章起与天南同章，越国属天南",
    "level_status": "verified",
    "level_evidence": [
     {
@@ -6691,7 +6691,7 @@
    "branch": "continent",
    "parent": null,
    "level_basis": "text",
-   "level_note": "升仙大会台地，按可落脚地点归 L3；与岚州的包含关系前200章无线索",
+   "level_note": "升仙大会台地，按可落脚地点归 L3；与岚州的包含关系前200章无线索；1-800章无明确包含关系，父级留空",
    "level_status": "verified",
    "level_evidence": {
     "ch": 133,
@@ -6708,7 +6708,7 @@
    "branch": "continent",
    "parent": null,
    "level_basis": "text",
-   "level_note": "山以家族名，山体按 L3；与岚州的包含关系前200章无线索",
+   "level_note": "山以家族名，山体按 L3；与岚州的包含关系前200章无线索；1-800章无明确包含关系，父级留空",
    "level_status": "verified",
    "level_evidence": {
     "ch": 136,
@@ -6783,9 +6783,9 @@
    "note": "黄枫谷岳麓殿所在",
    "level": 3,
    "branch": "continent",
-   "parent": null,
+   "parent": "黄枫谷",
    "level_basis": "text",
-   "level_note": "山体本身归 L3，岳麓殿才是 L4 洞府；与黄枫谷的包含关系前200章无线索",
+   "level_note": "第153章与黄枫谷同章，巫钧山在黄枫谷内",
    "level_status": "verified",
    "level_evidence": {
     "ch": 153,
@@ -6819,7 +6819,7 @@
    "branch": "realm",
    "parent": null,
    "level_basis": "text",
-   "level_note": "秘境/禁地属 realm L2；「人界」在前200章没有出现，不补父级",
+   "level_note": "秘境/禁地属 realm L2；「人界」在前200章没有出现，不补父级；1-800章无明确包含关系，父级留空",
    "level_status": "verified",
    "level_evidence": [
     {
@@ -6974,9 +6974,9 @@
    "first_ch": 221,
    "level": 2,
    "branch": "continent",
-   "parent": null,
+   "parent": "天南",
    "level_status": "verified",
-   "level_note": "与元武国并列的大国，原文称其势力比越国七派大上数倍；与越国之间的方位只有间接线索；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_note": "第253章「天南」范围内的大国",
    "level_basis": "structure"
   },
   {
@@ -7120,9 +7120,9 @@
    "first_ch": 358,
    "level": 2,
    "branch": "continent",
-   "parent": null,
+   "parent": "天南",
    "level_status": "verified",
-   "level_note": "九国以南的游牧大草原，慕兰人自称天澜草原；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_note": "第358章与天南/九国同章，慕兰草原在天南外围",
    "level_basis": "structure"
   },
   {
@@ -7326,9 +7326,9 @@
    "first_ch": 405,
    "level": 2,
    "branch": "realm",
-   "parent": null,
+   "parent": "乱星海",
    "level_status": "verified",
-   "level_note": "高空悬浮的玉制巨殿，三百年一现，内分外殿、内殿多层，按独立秘境记 L2；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_note": "第408章起与乱星海同章，虚天殿在乱星海",
    "level_basis": "structure"
   },
   {
@@ -7548,7 +7548,7 @@
    "branch": "realm",
    "parent": null,
    "level_status": "verified",
-   "level_note": "鬼雾将人吸入的阴气空间，绝灵之气定时喷发令修士法力尽失，有人猜是魔兽腹中；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_note": "鬼雾将人吸入的阴气空间，绝灵之气定时喷发令修士法力尽失，有人猜是魔兽腹中；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级；1-800章无明确包含关系，父级留空",
    "level_basis": "structure"
   },
   {
@@ -7912,7 +7912,7 @@
    "branch": "continent",
    "parent": null,
    "level_status": "verified",
-   "level_note": "阴罗宗长老约战并预置简陋传送阵的山峰，山外是荒僻湖沼野地，未见上级地名；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级",
+   "level_note": "阴罗宗长老约战并预置简陋传送阵的山峰，山外是荒僻湖沼野地，未见上级地名；201-800 抽样段，前800章无同章包含直证；无同章包含直证，按地名类型与上下文定级；1-800章无明确包含关系，父级留空",
    "level_basis": "structure"
   },
   {
@@ -7989,27 +7989,37 @@
   {
    "s": "韩立",
    "t": "墨大夫",
-   "type": "mentorship"
+   "type": "mentorship",
+   "first_ch": 5,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "张铁",
-   "type": "mentorship"
+   "type": "mentorship",
+   "first_ch": 6,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "张铁",
-   "type": "social"
+   "type": "social",
+   "first_ch": 5,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "厉飞雨",
-   "type": "social"
+   "type": "social",
+   "first_ch": 17,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "厉飞雨",
    "t": "张袖儿",
-   "type": "romance"
+   "type": "romance",
+   "first_ch": 71,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "王绝楚",
@@ -8021,62 +8031,86 @@
   {
    "s": "韩立",
    "t": "七玄门",
-   "type": "service"
+   "type": "service",
+   "first_ch": 1,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "黄枫谷",
-   "type": "service"
+   "type": "service",
+   "first_ch": 127,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "王陆",
    "t": "七玄门",
-   "type": "service"
+   "type": "service",
+   "first_ch": 6,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "贾天龙",
    "t": "野狼帮",
-   "type": "service"
+   "type": "service",
+   "first_ch": 38,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "贾天龙",
    "t": "金光上人",
-   "type": "alliance"
+   "type": "alliance",
+   "first_ch": 81,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "七玄门",
    "t": "野狼帮",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 2,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "金光上人",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 92,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "余子童",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 42,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "严氏",
-   "type": "marriage"
+   "type": "marriage",
+   "first_ch": 108,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "墨玉珠",
-   "type": "kinship"
+   "type": "kinship",
+   "first_ch": 122,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "墨凤舞",
-   "type": "kinship"
+   "type": "kinship",
+   "first_ch": 122,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
    "t": "墨彩环",
-   "type": "kinship"
+   "type": "kinship",
+   "first_ch": 108,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "孙二狗",
@@ -8088,12 +8122,16 @@
   {
    "s": "孙二狗",
    "t": "四平帮",
-   "type": "service"
+   "type": "service",
+   "first_ch": 100,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "吴剑鸣",
    "t": "墨玉珠",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 105,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "燕歌",
@@ -8105,52 +8143,72 @@
   {
    "s": "惊蛟会",
    "t": "五色门",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 118,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "惊蛟会",
    "t": "独霸山庄",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 118,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "严氏",
    "t": "惊蛟会",
-   "type": "service"
+   "type": "service",
+   "first_ch": 104,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "欧阳飞天",
    "t": "独霸山庄",
-   "type": "service"
+   "type": "service",
+   "first_ch": 123,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "沈重山",
    "t": "四平帮",
-   "type": "service"
+   "type": "service",
+   "first_ch": 104,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "马师伯",
-   "type": "service"
+   "type": "service",
+   "first_ch": 150,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "钟灵道",
    "t": "黄枫谷",
-   "type": "service"
+   "type": "service",
+   "first_ch": 144,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "李师祖",
    "t": "黄枫谷",
-   "type": "service"
+   "type": "service",
+   "first_ch": 176,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "浮云子",
    "t": "清虚门",
-   "type": "service"
+   "type": "service",
+   "first_ch": 196,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "霓裳仙子",
    "t": "掩月宗",
-   "type": "service"
+   "type": "service",
+   "first_ch": 178,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "陆师兄",
@@ -8162,42 +8220,58 @@
   {
    "s": "封岳",
    "t": "天阙堡",
-   "type": "service"
+   "type": "service",
+   "first_ch": 187,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "多宝女",
    "t": "掩月宗",
-   "type": "service"
+   "type": "service",
+   "first_ch": 187,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "封岳",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 187,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "陆师兄",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 158,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "董妮子",
    "t": "陆师兄",
-   "type": "romance"
+   "type": "romance",
+   "first_ch": 166,
+   "first_ch_note": "第166章同章提及"
   },
   {
    "s": "陈氏大公子",
    "t": "陈师妹",
-   "type": "kinship"
+   "type": "kinship",
+   "first_ch": 213,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "向之礼",
-   "type": "social"
+   "type": "social",
+   "first_ch": 174,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "黄枫谷",
    "t": "越国七派",
-   "type": "service"
+   "type": "service",
+   "first_ch": 145,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "王绝楚",
@@ -8208,22 +8282,30 @@
   {
    "s": "张长贵",
    "t": "王样",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 16,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "王大胖",
    "t": "王样",
-   "type": "kinship"
+   "type": "kinship",
+   "first_ch": 16,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "钟吾",
    "t": "灵兽山",
-   "type": "service"
+   "type": "service",
+   "first_ch": 193,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "寒天涯",
    "t": "化刀坞",
-   "type": "service"
+   "type": "service",
+   "first_ch": 193,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "金光上人",
@@ -8235,47 +8317,65 @@
   {
    "s": "韩立",
    "t": "李长老",
-   "type": "social"
+   "type": "social",
+   "first_ch": 68,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "马荣",
-   "type": "social"
+   "type": "social",
+   "first_ch": 68,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "叶长老",
-   "type": "social"
+   "type": "social",
+   "first_ch": 145,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "许老",
-   "type": "social"
+   "type": "social",
+   "first_ch": 154,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
-   "s": "韩立",
+   "s": "墨大夫",
    "t": "马空天",
-   "type": "conflict"
+   "type": "kinship",
+   "first_ch": 104,
+   "first_ch_note": "第104章马空天为墨大夫结拜义弟；原「韩立—马空天 conflict」无原文依据，改为义兄弟"
   },
   {
    "s": "韩立",
    "t": "吴剑鸣",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 105,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "沈重山",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 122,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "欧阳飞天",
-   "type": "conflict"
+   "type": "conflict",
+   "first_ch": 123,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "韩立",
    "t": "墨玉珠",
-   "type": "social"
+   "type": "social",
+   "first_ch": 107,
+   "first_ch_note": "按两端同章共现定位"
   },
   {
    "s": "墨大夫",
@@ -9030,37 +9130,42 @@
    "keys": [
     "无名口诀",
     "凉气"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_f03",
    "content": "墨大夫见韩立体内能量后面露狂热，收为亲传弟子，另有图谋",
    "plant_ch": 8,
-   "payoff_ch": 56,
+   "payoff_ch": 93,
    "keys": [
     "狂热",
     "亲传弟子"
-   ]
+   ],
+   "payoff_note": "原回收章不含任何 key，按最近含 key 的章改正"
   },
   {
    "id": "g_f04",
    "content": "墨大夫遗书与暖阳宝玉，牵出墨府与惊蛟会",
    "plant_ch": 62,
-   "payoff_ch": null,
+   "payoff_ch": 126,
    "keys": [
     "遗书",
     "暖阳宝玉"
-   ]
+   ],
+   "payoff_note": "候选回收章 126 含 keys"
   },
   {
    "id": "g_f05",
    "content": "铁奴是无魂尸人，来历可疑",
    "plant_ch": 51,
-   "payoff_ch": 63,
+   "payoff_ch": 64,
    "keys": [
     "铁奴",
     "曲魂"
-   ]
+   ],
+   "payoff_note": "原回收章不含任何 key，按最近含 key 的章改正"
   },
   {
    "id": "g_f06",
@@ -9098,7 +9203,9 @@
    "payoff_ch": null,
    "keys": [
     "赌约"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_f10",
@@ -9108,7 +9215,9 @@
    "keys": [
     "董妮子",
     "合欢丹"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_f11",
@@ -9132,10 +9241,11 @@
    "id": "g_f13",
    "content": "紫猴花有上阶毒虫守护",
    "plant_ch": 197,
-   "payoff_ch": 200,
+   "payoff_ch": 210,
    "keys": [
     "紫猴花"
-   ]
+   ],
+   "payoff_note": "原回收章不含任何 key，按最近含 key 的章改正"
   },
   {
    "id": "g_f14",
@@ -9144,7 +9254,9 @@
    "payoff_ch": null,
    "keys": [
     "燕歌"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_f15",
@@ -9164,7 +9276,9 @@
    "keys": [
     "合欢丹",
     "陈师妹"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_f17",
@@ -9173,7 +9287,9 @@
    "payoff_ch": null,
    "keys": [
     "向之礼"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_01",
@@ -9183,7 +9299,9 @@
    "keys": [
     "青凝镜",
     "掩月双娇"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_02",
@@ -9193,17 +9311,20 @@
    "keys": [
     "白玉亭",
     "金色巨箱"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_03",
    "content": "韩立在五色骸骨旁得到吸人灵力的蓝色令牌大挪移令，又发现一座缺角无法使用的古传送阵，并把阵法纹样拓在玉简上",
    "plant_ch": 271,
-   "payoff_ch": null,
+   "payoff_ch": 363,
    "keys": [
     "大挪移令",
     "古传送阵"
-   ]
+   ],
+   "payoff_note": "候选回收章 363 含 keys"
   },
   {
    "id": "g_s201_04",
@@ -9213,7 +9334,9 @@
    "keys": [
     "大衍诀",
     "结丹"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_05",
@@ -9223,7 +9346,9 @@
    "keys": [
     "鬼灵门少主",
     "密室"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_06",
@@ -9233,7 +9358,9 @@
    "keys": [
     "千竹教",
     "傀儡机关兽"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s201_07",
@@ -9253,7 +9380,9 @@
    "keys": [
     "素女轮回功",
     "墨蛟"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s301_01",
@@ -9263,7 +9392,9 @@
    "keys": [
     "玄阴经",
     "灰白玉简"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s301_02",
@@ -9295,7 +9426,9 @@
     "付家",
     "云霄心得",
     "承诺"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s301_05",
@@ -9306,7 +9439,9 @@
     "鬼头令牌",
     "青算子",
     "古长老"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s301_06",
@@ -9339,7 +9474,9 @@
     "妙音门",
     "妖兽材料",
     "清河茶馆"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s401_01",
@@ -9398,7 +9535,9 @@
    "payoff_ch": null,
    "keys": [
     "啼魂兽"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s401_07",
@@ -9408,7 +9547,9 @@
    "keys": [
     "鸣魂珠",
     "啼魂兽"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s401_08",
@@ -9419,7 +9560,9 @@
     "天星令",
     "逆星令",
     "逆星盟"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_01",
@@ -9430,7 +9573,9 @@
     "千叶露",
     "玛瑙角",
     "九曲灵参"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_02",
@@ -9440,7 +9585,9 @@
    "keys": [
     "补天丹",
     "五色圆珠"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_03",
@@ -9451,7 +9598,9 @@
     "碧焰酒",
     "风雷翅",
     "混沌邪气"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_04",
@@ -9462,7 +9611,9 @@
     "辟邪神雷",
     "金雷竹",
     "天雷竹"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_05",
@@ -9472,7 +9623,9 @@
    "keys": [
     "阴冥之地",
     "绝灵之气"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_06",
@@ -9483,7 +9636,9 @@
     "降灵符",
     "化形期妖兽精魄",
     "天符门"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s501_07",
@@ -9494,7 +9649,9 @@
     "定灵丹",
     "醇液",
     "灵眼之树"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_01",
@@ -9504,7 +9661,9 @@
    "keys": [
     "灵眼之玉",
     "天火神链"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_02",
@@ -9515,7 +9674,9 @@
     "银月",
     "器灵",
     "化神期"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_03",
@@ -9545,7 +9706,9 @@
    "keys": [
     "噬金灵剑",
     "韩家祠"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_06",
@@ -9555,7 +9718,9 @@
    "keys": [
     "坠魔谷",
     "空间裂缝"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_07",
@@ -9565,7 +9730,9 @@
    "keys": [
     "苍坤上人",
     "太妙神禁"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s601_08",
@@ -9575,7 +9742,9 @@
    "keys": [
     "梵圣真片",
     "妖神"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s701_01",
@@ -9585,7 +9754,9 @@
    "keys": [
     "黑气",
     "血魔剑"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s701_02",
@@ -9602,12 +9773,13 @@
    "id": "g_s701_03",
    "content": "掩月宗传出南宫婉三月后与化意门魏离辰举行双修大典的消息，韩立当场变色，决意赶去掩月宗见其一面并将人带走",
    "plant_ch": 710,
-   "payoff_ch": 720,
+   "payoff_ch": 749,
    "keys": [
     "双修大典",
     "魏离辰",
     "玲珑山"
-   ]
+   ],
+   "payoff_note": "原回收章不含任何 key，按最近含 key 的章改正"
   },
   {
    "id": "g_s701_04",
@@ -9618,7 +9790,9 @@
     "两仪环",
     "北极元光",
     "坠魔谷"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s701_05",
@@ -9628,7 +9802,9 @@
    "keys": [
     "玄天仙藤",
     "绿液"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s701_06",
@@ -9650,7 +9826,9 @@
     "上古火蟾兽",
     "封魂咒",
     "坠魔谷"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   },
   {
    "id": "g_s701_08",
@@ -9661,7 +9839,9 @@
     "上古魔界",
     "古魔",
     "空间裂缝"
-   ]
+   ],
+   "status": "open",
+   "payoff_note": "1-800 章内未确认回收"
   }
  ],
  "candidate_errors": {
