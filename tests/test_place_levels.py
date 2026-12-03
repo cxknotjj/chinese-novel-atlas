@@ -89,12 +89,20 @@ class DeriveTest(unittest.TestCase):
         self.assertEqual(got["level"], 4, "石屋应挂在 L3 驻地之下，而不是 L1")
         self.assertIn("驻地", why)
 
-    def test_owner_without_seat_stays_root(self):
+    def test_owner_without_seat_leaves_structure_unresolved(self):
         places = [{"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "七玄门"}}]
         entities = [{"id": "e_qixuanmen", "name": "七玄门", "type": "org", "attrs": {}}]
-        got, _ = place_levels.derive(places[0], self._by_id(places), entities)
+        got, why = place_levels.derive(places[0], self._by_id(places), entities)
         self.assertNotIn("parent", got)
-        self.assertEqual(got["level"], 1)
+        self.assertNotIn("level", got, "找不到驻地时不能把石屋兜底成 L1")
+        self.assertIn("需人工补", why)
+
+    def test_l4_root_is_not_coerced_to_l1(self):
+        """一间没有父级的石屋不能兜底成 L1，宁可留空等人工补。"""
+        places = [{"id": "p_shiwu", "name": "石屋"}]
+        got, why = place_levels.derive(places[0], self._by_id(places))
+        self.assertNotIn("level", got)
+        self.assertIn("L4", why)
 
     def test_existing_parent_wins_over_owner_seat(self):
         places = [P("p_caixiashan", "彩霞山", level=3, branch="continent"),
@@ -176,6 +184,14 @@ class CliTest(unittest.TestCase):
             places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
             self.assertEqual(places["p_shiwu"]["parent"], "p_caixiashan")
             self.assertEqual(places["p_shiwu"]["level"], 4)
+
+    def test_check_flags_l4_root_with_level(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_shiwu", "石屋", level=1, branch="continent")])
+            r = self._run("--book", str(Path(p).parent), "check")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("疑似缺父级的 L1 结构", r.stdout)
+            self.assertIn("石屋", r.stdout)
 
     def test_report_lists_each_place(self):
         with tempfile.TemporaryDirectory() as tmp:

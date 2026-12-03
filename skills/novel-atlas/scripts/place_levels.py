@@ -150,10 +150,15 @@ def derive(place: dict, by_id: dict[str, dict],
     if "level" in out:
         pass
     elif parent is None:
-        # 根节点只能是 L1；名称像 L2+ 说明缺一个父级容器，需要人工补
-        out["level"] = 1
-        why.append("无父级→L1" + ("（名称像 L%d，疑似缺父级容器，复核）" % hint
-                                  if hint and hint > 1 else ""))
+        if hint == 4 and not place.get("virtual"):
+            # 宗门/洞府/殿阁这类结构不可能是地理根节点；宁可留空等人工补
+            # 父级，也不要把一间石屋兜底成和大陆并列的 L1。
+            why.append("名称像 L4（宗门/洞府/殿阁）但没有父级，需人工补")
+        else:
+            # 其他根节点只能是 L1；名称像 L2+ 说明缺一个父级容器，需要人工补
+            out["level"] = 1
+            why.append("无父级→L1" + ("（名称像 L%d，疑似缺父级容器，复核）" % hint
+                                      if hint and hint > 1 else ""))
     else:
         pl = parent.get("level")
         if isinstance(pl, int):
@@ -253,6 +258,13 @@ def main() -> int:
               if isinstance(p.get("level"), int) and not isinstance(p.get("level"), bool)
               and p["level"] > 1 and not p.get("parent")]
 
+    # 已有 level 的旧数据也要查：一间石屋/洞府被写成 L1 根节点，结构合法但语义
+    # 荒唐，validate 拦不住。这里按名称类型把它拎出来，要求重挂父级。
+    root_suspects = [p for p in places
+                     if p.get("level") == 1 and not p.get("parent")
+                     and not p.get("virtual")
+                     and type_level(p.get("name") or "") == 4]
+
     _saved_stdout = sys.stdout
     if args.json:
         sys.stdout = sys.stderr
@@ -276,6 +288,10 @@ def main() -> int:
               "、".join(f"{p.get('name')}({p.get('id')}) L{p['level']} 没有 parent"
                        for p in broken[:8]) +
               ("…" if len(broken) > 8 else ""))
+    if root_suspects:
+        print("  疑似缺父级的 L1 结构：" +
+              "、".join(f"{p.get('name')}({p.get('id')})" for p in root_suspects[:8]) +
+              ("…" if len(root_suspects) > 8 else ""))
 
     if args.write and filled:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
@@ -288,7 +304,7 @@ def main() -> int:
         lines = ["# 地点层级推导报告", "",
                  f"- 数据：`{path.as_posix()}`",
                  f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}"
-                 f" · 层级结构错误 {len(broken)}", "",
+                 f" · 层级结构错误 {len(broken)} · L1 结构 {len(root_suspects)}", "",
                  "| id | 名称 | 父级 | 推导 level | 推导 branch | 依据 | 状态 |",
                  "|---|---|---|---|---|---|---|"]
         for p, got, why, ok in rows:
@@ -299,14 +315,14 @@ def main() -> int:
         Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"  报告 {args.report}")
 
-    code = 1 if broken or (args.check and unknown) else 0
+    code = 1 if broken or root_suspects or (args.check and unknown) else 0
 
     if args.json:
         sys.stdout = _saved_stdout
         emit_json(f"place_levels {args.mode}", book, code,
                   total=len(places), pending=len(todo),
                   derivable=len(filled), manual=len(unknown),
-                  invalid_parent=len(broken),
+                  invalid_parent=len(broken), l1_structures=len(root_suspects),
                   written=str(path) if (args.write and filled) else None,
                   report_file=args.report or None,
                   items=[{"id": p.get("id"), "name": p.get("name"),
@@ -315,7 +331,7 @@ def main() -> int:
                          for p, got, why, ok in rows])
         return code
 
-    if broken or (args.check and unknown):
+    if broken or root_suspects or (args.check and unknown):
         return 1
     return 0
 
