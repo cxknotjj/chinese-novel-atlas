@@ -1,15 +1,15 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T19:28:23+08:00",
+  "generated_at": "2026-12-03T19:38:54+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-800.json",
-    "sha256": "4741ba8fe663132e"
+    "sha256": "4c24d5154767c276"
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "10fbeeb00b365771",
-    "bytes": 1852784
+    "sha256": "e06edf961c6d65aa",
+    "bytes": 1848915
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-800.json",
@@ -528,10 +528,10 @@
       "bad": []
     },
     "relations": {
-      "gold": 170,
-      "hits": 153,
-      "recall": 90.0,
-      "pair_recall": 91.17647058823529,
+      "gold": 178,
+      "hits": 161,
+      "recall": 90.4494382022472,
+      "pair_recall": 91.57303370786516,
       "missed_type": [
         {
           "s": "韩立",
@@ -540,7 +540,7 @@
           "first_ch": 644
         }
       ],
-      "candidate_edges": 499,
+      "candidate_edges": 491,
       "extra": [
         {
           "pair": [
@@ -1555,18 +1555,6 @@
         {
           "pair": [
             "南宫婉",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "romance",
-            "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "南宫婉",
             "墨蛟"
           ],
           "candidate": "conflict",
@@ -1608,17 +1596,6 @@
           "candidate": "mentorship",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "韩立",
-            "马师伯"
-          ],
-          "candidate": "social",
-          "gold": [
-            "service"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2108,17 +2085,6 @@
         },
         {
           "pair": [
-            "辛如音",
-            "齐云霄"
-          ],
-          "candidate": "marriage",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "王蝉",
             "田不缺"
           ],
@@ -2249,17 +2215,6 @@
         {
           "pair": [
             "妙音门",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "妙音门",
             "紫灵仙子"
           ],
           "candidate": "service",
@@ -2306,17 +2261,6 @@
         },
         {
           "pair": [
-            "紫灵仙子",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "极阴祖师",
             "玄骨上人"
           ],
@@ -2341,17 +2285,6 @@
           "candidate": "service",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "玄骨上人",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2408,17 +2341,6 @@
           "candidate": "social",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "蛮胡子",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2674,34 +2596,12 @@
         },
         {
           "pair": [
-            "元瑶",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "温天仁",
             "紫灵仙子"
           ],
           "candidate": "social",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "梅凝",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2765,17 +2665,6 @@
           "candidate": "social",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "慕沛灵",
-            "韩立"
-          ],
-          "candidate": "service",
-          "gold": [
-            "marriage"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2848,17 +2737,6 @@
           "candidate": "service",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "银月",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "service"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2937,17 +2815,6 @@
         {
           "pair": [
             "柳玉",
-            "韩立"
-          ],
-          "candidate": "mentorship",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "柳玉",
             "落云宗"
           ],
           "candidate": "service",
@@ -2962,17 +2829,6 @@
           "candidate": "conflict",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "南陇侯",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -2993,17 +2849,6 @@
           "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "云姓老者",
-            "南陇侯"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -3031,17 +2876,6 @@
           "candidate": "alliance",
           "gold": [],
           "labeled_pair": false
-        },
-        {
-          "pair": [
-            "南陇侯",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
         },
         {
           "pair": [
@@ -3153,12 +2987,12 @@
         },
         {
           "pair": [
-            "火龙童子",
+            "慕沛灵",
             "韩立"
           ],
-          "candidate": "alliance",
+          "candidate": "service",
           "gold": [
-            "social"
+            "marriage"
           ],
           "labeled_pair": true
         },
@@ -3373,6 +3207,17 @@
         },
         {
           "pair": [
+            "南陇侯",
+            "韩立"
+          ],
+          "candidate": "social",
+          "gold": [
+            "alliance"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
             "养魂木",
             "南陇侯"
           ],
@@ -3407,55 +3252,10 @@
             "南宫婉",
             "韩立"
           ],
-          "candidate": "social",
-          "gold": [
-            "romance",
-            "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "韩立",
-            "马师伯"
-          ],
-          "candidate": "social",
-          "gold": [
-            "service"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "辛如音",
-            "齐云霄"
-          ],
-          "candidate": "marriage",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "南宫婉",
-            "韩立"
-          ],
           "candidate": "conflict",
           "gold": [
             "romance",
             "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "妙音门",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "social"
           ],
           "labeled_pair": true
         },
@@ -3467,28 +3267,6 @@
           "candidate": "service",
           "gold": [
             "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "紫灵仙子",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "玄骨上人",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
           ],
           "labeled_pair": true
         },
@@ -3505,61 +3283,6 @@
         },
         {
           "pair": [
-            "蛮胡子",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "元瑶",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "social"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "梅凝",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "romance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "慕沛灵",
-            "韩立"
-          ],
-          "candidate": "service",
-          "gold": [
-            "marriage"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "银月",
-            "韩立"
-          ],
-          "candidate": "social",
-          "gold": [
-            "service"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "慕沛灵",
             "韩立"
           ],
@@ -3571,28 +3294,6 @@
         },
         {
           "pair": [
-            "柳玉",
-            "韩立"
-          ],
-          "candidate": "mentorship",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "南陇侯",
-            "韩立"
-          ],
-          "candidate": "conflict",
-          "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
             "至木灵婴",
             "韩立"
           ],
@@ -3604,34 +3305,12 @@
         },
         {
           "pair": [
-            "云姓老者",
-            "南陇侯"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "conflict"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "南陇侯",
+            "慕沛灵",
             "韩立"
           ],
-          "candidate": "social",
+          "candidate": "service",
           "gold": [
-            "alliance"
-          ],
-          "labeled_pair": true
-        },
-        {
-          "pair": [
-            "火龙童子",
-            "韩立"
-          ],
-          "candidate": "alliance",
-          "gold": [
-            "social"
+            "marriage"
           ],
           "labeled_pair": true
         },
@@ -3643,6 +3322,17 @@
           "candidate": "service",
           "gold": [
             "conflict"
+          ],
+          "labeled_pair": true
+        },
+        {
+          "pair": [
+            "南陇侯",
+            "韩立"
+          ],
+          "candidate": "social",
+          "gold": [
+            "alliance"
           ],
           "labeled_pair": true
         }
@@ -6711,8 +6401,8 @@
       }
     },
     "evidence": {
-      "total": 1257,
-      "valid": 1257,
+      "total": 1249,
+      "valid": 1249,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 0,

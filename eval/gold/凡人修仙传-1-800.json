@@ -8640,6 +8640,54 @@
       "t": "大衍神君",
       "type": "alliance",
       "first_ch": 798
+    },
+    {
+      "s": "韩立",
+      "t": "马师伯",
+      "type": "social",
+      "first_ch": 217
+    },
+    {
+      "s": "辛如音",
+      "t": "齐云霄",
+      "type": "marriage",
+      "first_ch": 351
+    },
+    {
+      "s": "紫灵仙子",
+      "t": "韩立",
+      "type": "social",
+      "first_ch": 574
+    },
+    {
+      "s": "玄骨上人",
+      "t": "韩立",
+      "type": "alliance",
+      "first_ch": 456
+    },
+    {
+      "s": "元瑶",
+      "t": "韩立",
+      "type": "alliance",
+      "first_ch": 566
+    },
+    {
+      "s": "梅凝",
+      "t": "韩立",
+      "type": "social",
+      "first_ch": 581
+    },
+    {
+      "s": "韩立",
+      "t": "柳玉",
+      "type": "mentorship",
+      "first_ch": 785
+    },
+    {
+      "s": "云姓老者",
+      "t": "南陇侯",
+      "type": "alliance",
+      "first_ch": 701
     }
   ],
   "foreshadows": [
