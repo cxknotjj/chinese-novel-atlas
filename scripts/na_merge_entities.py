@@ -232,6 +232,25 @@ def merge_entities(batches, overrides=None):
     for i in range(len(pool)):
         clusters.setdefault(find(i), []).append(i)
 
+    # split 是「别把这两个并在一起」，但它拦不住构建阶段的同名合并，也可能被
+    # 间接路径绕开。这里按最终分簇复查一遍：还在一起就明确报出来，别让用户
+    # 以为改完 overrides 就生效了（同名只能改名/加限定，共享别名要先删一侧）。
+    split_failed = []
+    for one, others in (overrides.get("split") or {}).items():
+        i = id_to_idx.get(one)
+        if i is None:
+            continue
+        for other in others:
+            j = id_to_idx.get(other)
+            if j is None or find(i) != find(j):
+                continue
+            same_name = norm(pool[i].get("name")) == norm(pool[j].get("name"))
+            split_failed.append({
+                "pair": [one, other],
+                "name": pool[i].get("name"),
+                "reason": "same_name" if same_name else "indirect_merge",
+            })
+
     canonical_overrides = overrides.get("canonical") or {}
     out, id_map, clusters_log = [], {}, []
     for root, members in sorted(clusters.items(), key=lambda kv: min(kv[1])):
@@ -319,6 +338,13 @@ def merge_entities(batches, overrides=None):
         for c in alias_conflicts[:5]:
             print(f"    {c['owner_name']}({c['owner_id']}) 的别名「{c['alias']}」"
                   f"= {c['target_name']}({c['target_id']}) 的正名")
+    if split_failed:
+        print(f"  split 未生效 {len(split_failed)} 组（仍在同一个实体里）：")
+        for f in split_failed[:5]:
+            why = ("正名相同，构建阶段已合并，只能改名或用限定名区分"
+                   if f["reason"] == "same_name"
+                   else "经其他别名间接并簇，先删掉一侧共享的别名再重跑")
+            print(f"    {f['pair'][0]} ↔ {f['pair'][1]}（{f['name']}）：{why}")
     merge_log = {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -330,11 +356,13 @@ def merge_entities(batches, overrides=None):
             "name_merges": len(name_merges),
             "alias_merges": len(alias_merges),
             "alias_name_conflicts": len(alias_conflicts),
+            "split_ineffective": len(split_failed),
         },
         "clusters": clusters_log,
         "name_merges": name_merges,
         "alias_merges": alias_merges,
         "alias_conflicts": alias_conflicts,
+        "split_failures": split_failed,
     }
     return out, id_map, merge_log
 

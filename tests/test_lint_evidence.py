@@ -111,5 +111,24 @@ class LintPlaceLevelTest(unittest.TestCase):
         self.assertFalse(any("应为 L3" in w for w in warnings), warnings)
 
 
+class LintGenericAliasTest(unittest.TestCase):
+    """职务/称谓别名在批次阶段就提醒，别等 merge 把两个角色并成一个。"""
+
+    def batch(self, aliases):
+        return {"entities": [{"id": "e_a", "name": "甲长老", "type": "character",
+                              "aliases": aliases}],
+                "chapters": [], "foreshadows": []}
+
+    def test_role_alias_is_warned(self):
+        errors, warnings = check(self.batch(["大长老"]), {}, None)
+        self.assertEqual(errors, [], errors)
+        self.assertTrue(any("职务/泛称" in w for w in warnings), warnings)
+
+    def test_proper_alias_is_quiet(self):
+        errors, warnings = check(self.batch(["甲老魔"]), {}, None)
+        self.assertEqual(errors, [], errors)
+        self.assertFalse(any("职务/泛称" in w for w in warnings), warnings)
+
+
 if __name__ == "__main__":
     unittest.main()

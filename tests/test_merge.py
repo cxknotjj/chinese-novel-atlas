@@ -13,6 +13,7 @@ from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import apply_power_history  # noqa: E402
+from novel_atlas.names import is_generic_alias  # noqa: E402
 
 
 class PowerHistoryMergeTest(unittest.TestCase):
@@ -80,8 +81,8 @@ class AliasNameConflictTest(unittest.TestCase):
         return [
             ("batch-01.json", {"entities": [
                 {"id": "e_han", "name": "甲", "type": "character",
-                 "aliases": ["杜东"], "first_ch": 1, "desc": "主角"},
-                {"id": "e_dudong", "name": "杜东", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+                {"id": "e_bing", "name": "阿丙", "type": "character",
                  "first_ch": 120, "desc": "某谷同门"},
             ]}),
         ]
@@ -90,24 +91,24 @@ class AliasNameConflictTest(unittest.TestCase):
         ents, id_map, log = merge_entities(self._batches())
         self.assertEqual(len(ents), 2)
         names = {e["name"] for e in ents}
-        self.assertIn("杜东", names)
+        self.assertIn("阿丙", names)
         self.assertEqual(log["summary"]["alias_name_conflicts"], 1)
         conflict = log["alias_conflicts"][0]
-        self.assertEqual(conflict["alias"], "杜东")
+        self.assertEqual(conflict["alias"], "阿丙")
         self.assertEqual(conflict["owner_id"], "e_han")
-        self.assertEqual(conflict["target_id"], "e_dudong")
+        self.assertEqual(conflict["target_id"], "e_bing")
 
     def test_whitelisted_pair_still_merges(self):
         ents, id_map, log = merge_entities(
-            self._batches(), overrides={"merge": [["e_han", "e_dudong"]]})
+            self._batches(), overrides={"merge": [["e_han", "e_bing"]]})
         self.assertEqual(len(ents), 1)
         self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
 
     def test_generic_alias_is_not_a_conflict(self):
         batches = [
             ("batch-01.json", {"entities": [
-                {"id": "e_feng", "name": "封岳", "type": "character",
-                 "aliases": ["蓝衣人"], "first_ch": 79, "desc": "掩月宗弟子"},
+                {"id": "e_ding", "name": "丁", "type": "character",
+                 "aliases": ["蓝衣人"], "first_ch": 79, "desc": "某宗弟子"},
                 {"id": "e_lanyi", "name": "蓝衣人", "type": "character",
                  "first_ch": 190, "desc": "另一处出现的蓝衣人"},
             ]}),
@@ -115,6 +116,52 @@ class AliasNameConflictTest(unittest.TestCase):
         ents, _, log = merge_entities(batches)
         self.assertEqual(len(ents), 2)
         self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
+
+
+class GenericAliasTest(unittest.TestCase):
+    """职务/称谓别名不参与归并：两个角色共用「大长老」不能并成一个人。"""
+
+    def test_role_and_appellation_aliases_are_generic(self):
+        for a in ("大长老", "太上长老", "掌门", "师兄", "道友", "白须老者"):
+            self.assertTrue(is_generic_alias(a), a)
+
+    def test_surname_qualified_alias_is_personal(self):
+        for a in ("甲师兄", "甲长老", "甲道友"):
+            self.assertFalse(is_generic_alias(a), a)
+
+    def test_shared_role_alias_does_not_merge_two_people(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲长老", "type": "character", "group": "甲宗",
+             "aliases": ["大长老"], "first_ch": 10, "desc": "甲宗长老"},
+            {"id": "e_b", "name": "乙", "type": "character", "group": "乙盟",
+             "aliases": ["大长老"], "first_ch": 300, "desc": "散修"},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["alias_merges"], 0)
+
+
+class SplitOverrideTest(unittest.TestCase):
+    """split 没生效时要报出来，不能让人以为改完 overrides 就拆开了。"""
+
+    def test_same_name_split_is_reported(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character", "group": "甲宗"},
+            {"id": "e_b", "name": "甲", "type": "character", "group": "乙宗"},
+        ]})]
+        ents, _, log = merge_entities(batches, overrides={"split": {"e_a": ["e_b"]}})
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["split_ineffective"], 1)
+        self.assertEqual(log["split_failures"][0]["reason"], "same_name")
+
+    def test_effective_split_is_quiet(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"]},
+            {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"]},
+        ]})]
+        ents, _, log = merge_entities(batches, overrides={"split": {"e_a": ["e_b"]}})
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["split_ineffective"], 0)
 
 
 class ForeshadowTest(unittest.TestCase):

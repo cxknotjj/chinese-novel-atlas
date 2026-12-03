@@ -34,6 +34,7 @@ from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  
                               book_of, chunk_meta, emit_json)
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
+from novel_atlas.names import is_generic_alias  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
@@ -97,6 +98,14 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
                     warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
+                # 职务/称谓不是这个人的名字：两个不同角色都可能被叫「大长老」，
+                # 共用它归并会把两个人并成一条，属性随之张冠李戴。抽取阶段就提醒。
+                for alias in item.get("aliases") or []:
+                    if is_generic_alias(alias):
+                        warn("entity_alias_generic",
+                             f"实体 {ident} 的别名「{alias}」是职务/泛称，不指向具体的人："
+                             "merge 不会用它并簇，不同角色共用时会被并成一个人。"
+                             "只保留原文里的专称")
 
     known = ids | {str(i) for i in (known_ids or ())}
     for r in batch.get("relations") or []:

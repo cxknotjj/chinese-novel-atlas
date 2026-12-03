@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.2 — 2026-12-03
+
+**职务/称谓别名不再参与并簇；`split` 没拆开时会明确报错。**
+
+两个角色共用「大长老」这类职务别名时，别名归并会把他们的档案并成一条，所属、境界、关系随之张冠李戴（某宗长老显示成另一人的后期境界）。这是抽取侧写错别名 + 归并侧照单全收的叠加，只靠事后改数据不解决。
+
+### Changed
+
+- `scripts/na_names.py`：`GENERIC_ALIAS_EXTRA` 补入组织职务与泛称称谓（大长老、太上长老、掌门、门主、宗主、族长、护法、师兄/师姐/师叔、道友等），这类别名不进别名索引，不触发并簇。
+- `scripts/lint_batch.py`：新增 `entity_alias_generic` 警告——实体别名属于职务/泛称时，批次校验当场提示改成原文专称，不必等到 merge。
+- `scripts/na_merge_entities.py`：`merge_log` 新增 `summary.split_ineffective` 与 `split_failures`；`merge_overrides.json` 的 `split` 没把两条拆开时，终端说明原因（同名只能改名/限定；共享别名要先删一侧）。
+- `skills/novel-atlas/references/schema.md`：`aliases` 明确只装专称；`references/analyze.md` 补「两个角色被并成一条」的排查步骤。
+
+### Tests
+
+- `tests/test_merge.py`：职务/泛称为真、姓氏+称谓为假；共用职务别名的两个角色保持两条；同名 `split` 被报为 `same_name`，生效的 `split` 不报。
+- `tests/test_lint_evidence.py`：职务别名报 `entity_alias_generic`，专称别名不报。
+
 ## 2.6.1 — 2026-12-03
 
 **境界轨迹补上「仅有当前境界」的角色。**
