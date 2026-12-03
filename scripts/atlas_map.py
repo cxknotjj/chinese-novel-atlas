@@ -231,6 +231,50 @@ def audit_data(data: dict, root: Path) -> dict:
                 warnings.append(f"{where} 既没有 places 也没有 polygon：势力面没有几何，画不出来")
         stats["political_regions"] = len(political)
 
+        # 势力漏图检查：L1/L2 地点在 attrs 里点名了某个 org，却没有任何势力面覆盖它。
+        # 这类线索最容易在手工写 political_regions 时被漏掉（例如只写了几家宗门，
+        # 忘了同为势力的联盟）。只在已经启用势力面时检查，避免可选功能产生噪音。
+        org_names = {}
+        for eid, ent in entities.items():
+            if ent.get("type") != "org":
+                continue
+            names = [ent.get("name")] + list(ent.get("aliases") or [])
+            org_names[eid] = [n for n in names if isinstance(n, str) and n]
+        claim_keys = ("所属", "归属", "阵营", "势力", "领地", "控制",
+                      "占据", "占领", "治下")
+        node_xy = {n.get("place"): (n.get("x"), n.get("y")) for n in nodes
+                   if n.get("place") in places and is_num(n.get("x")) and is_num(n.get("y"))}
+        covered_places: set[str] = set()
+        for pr in political:
+            if not isinstance(pr, dict):
+                continue
+            for pid in pr.get("places") or []:
+                if isinstance(pid, str):
+                    covered_places.add(pid)
+            poly = pr.get("polygon")
+            if (isinstance(poly, list) and len(poly) >= 3
+                    and all(isinstance(pt, list) and len(pt) == 2
+                            and is_num(pt[0]) and is_num(pt[1]) for pt in poly)):
+                for pid, (x, y) in node_xy.items():
+                    if _point_in_poly(x, y, poly):
+                        covered_places.add(pid)
+        for p in data.get("places") or []:
+            if p.get("level") not in (1, 2) or p.get("id") not in node_xy:
+                continue
+            attrs = p.get("attrs") if isinstance(p.get("attrs"), dict) else {}
+            hits = set()
+            for key, val in attrs.items():
+                if not isinstance(val, str) or not any(k in key for k in claim_keys):
+                    continue
+                for names in org_names.values():
+                    if any(nm in val for nm in names):
+                        hits.add(names[0])
+            if hits and p["id"] not in covered_places:
+                warnings.append(
+                    f"地点「{p.get('name')}」({p['id']}) 的归属线索指向"
+                    f"「{'/'.join(sorted(hits))}」，但没有 political_regions 覆盖它："
+                    "地图不会显示这块势力")
+
     # 层根不是 L1 时必须显式标 map_layer，否则 map_levels 会把证据算到上级；
     # 只有一个节点、又没区域的层，多半是把邻国/单点误当成了独立层。
     for lid in sorted(region_layers | node_layers):

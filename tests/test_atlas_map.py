@@ -115,6 +115,37 @@ class MapLayerAuditTest(unittest.TestCase):
         self.assertIn("layer 指向不存在的 place", joined)
         self.assertIn("polygon 至少 3 个", joined)
 
+    def test_org_claim_without_political_region_warns(self):
+        """L1/L2 地点点名了 org，却没有势力面覆盖时，审计要提示漏图。"""
+        data = {
+            "places": [
+                P("p_tiannan", "天南", 1),
+                P("p_yueguo", "越国", 2, "p_tiannan"),
+            ],
+            "entities": [{"id": "e_guilingmen", "name": "鬼灵门", "type": "org"}],
+            "map_layout": layout(
+                [R("r_tiannan", "天南", "p_tiannan")],
+                [N("p_tiannan", "p_tiannan"), N("p_yueguo", "p_tiannan")]),
+        }
+        data["places"][1]["attrs"] = {"阵营": "鬼灵门"}
+        # 没有 political_regions 字段：可选能力未启用，不提示
+        self.assertFalse(any("归属线索" in w
+                             for w in atlas_map.audit_data(data, ROOT)["warnings"]))
+
+        # 已启用势力面，但没有覆盖越国：应提示漏图
+        data["map_layout"]["political_regions"] = [{
+            "id": "pr_x", "org": "e_guilingmen", "name": "鬼灵门",
+            "layer": "p_tiannan", "places": ["p_tiannan"],
+        }]
+        joined = "\n".join(atlas_map.audit_data(data, ROOT)["warnings"])
+        self.assertIn("归属线索", joined)
+        self.assertIn("越国", joined)
+
+        # 覆盖后不再提示
+        data["map_layout"]["political_regions"][0]["places"] = ["p_yueguo"]
+        joined = "\n".join(atlas_map.audit_data(data, ROOT)["warnings"])
+        self.assertNotIn("归属线索", joined)
+
     def test_layer_hierarchy_warnings(self):
         data = {
             "places": [
