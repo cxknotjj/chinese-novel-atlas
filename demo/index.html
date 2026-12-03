@@ -4076,10 +4076,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 只收显式标出的地图层：越国 / 乱星海 / 虚天殿。后端 layers 里
     // 还会带出车骑国、风都国这些节点根，不能全塞进层下拉。
     const declared = ((D._mapLevels || {}).layers || [])
-      .map(l => placeById.get(l.id)).filter(p => p && !p.virtual && p.map_layer);
+      .map(l => placeById.get(l.id)).filter(p => p && p.map_layer);
     let roots = declared;
     if (!roots.length) {
-      roots = PLACES.filter(p => p.map_layer && !p.virtual);
+      roots = PLACES.filter(p => p.map_layer);
     }
     if (!roots.length) roots = placeRoots.filter(p => !p.virtual);
     roots = roots.map(p => ({ id: p.id, name: p.name, count: mapSubtree(p.id).size }));

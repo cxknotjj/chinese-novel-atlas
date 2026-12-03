@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.12 — 2026-12-03
+
+**地图大陆层改回天南：邻国建筑收进陆地。**
+
+越国层只覆盖越国本土，元武国、天罗国、车骑国、风都国的节点和建筑落在陆地区域外的纸面上。地图实际覆盖的是天南整块大陆，层根应该是 `天南`，不是 `越国`。
+
+### Changed
+
+- `map_layout.regions`：`r_yueguo` 改为 `r_tiannan`，名称「天南」，`layer` 指向 `p_tiannan`；陆地多边形外扩到能包住邻国节点与建筑。
+- `map_layout.nodes`：越国及五个邻国节点统一 `layer=p_tiannan`；元武国、天罗国、车骑国、风都国坐标向陆地内收。
+- `political_regions` 的挂靠层同步为 `p_tiannan`；`terrain.ridges/rivers` 的区域引用同步改为 `r_tiannan`。
+- `p_tiannan`、`p_luanxinghai` 补 `map_layer: true`；查看器的拓扑层列表允许 virtual 层根，层选择器保持天南 / 乱星海 / 虚天殿三层。
+- `references/map.md` / `schema-spatial.md`：主大陆层可以直接用 L1（天南）；只有只画一国时才给 L2 的越国标 `map_layer`。
+
+### Tests
+
+- `atlas_map.py audit` 0 警告，`validate.py` 通过。
+- 浏览器验证：天南层 M2，邻国节点与建筑都在陆地区域内，势力面与开关正常，控制台无 JS 错误。
+
 ## 2.6.11 — 2026-12-03
 
 **地图支持势力面：势力叠在地理层上，不改 `places` 层级。**
