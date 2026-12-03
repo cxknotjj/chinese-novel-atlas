@@ -251,10 +251,22 @@ def merge_entities(batches, overrides=None):
                 "reason": "same_name" if same_name else "indirect_merge",
             })
 
+    # 一个实体只该有一套当前修为。别名并簇后同一个簇里出现两个不同修为值，
+    # 要么是跨批次的正常进阶（以时间线为准），要么是把两个人并成了一条。
+    realm_conflicts = []
+
     canonical_overrides = overrides.get("canonical") or {}
     out, id_map, clusters_log = [], {}, []
     for root, members in sorted(clusters.items(), key=lambda kv: min(kv[1])):
         members = sorted(members)
+        # 先记下各成员自己的修为值：_absorb 会就地改 head 的 attrs（浅拷贝），
+        # 之后再从 pool 读就拿不到原值了。
+        realm_vals = {}
+        if len(members) > 1:
+            for m in members:
+                rv = ((pool[m].get("attrs") or {}).get("修为") or "").strip()
+                if rv:
+                    realm_vals.setdefault(norm(rv), set()).add(pool[m].get("name"))
         # 主记录：出现频次 > 首现章早 > 批次靠前；merge_overrides.json 可覆盖。
         def rank(i):
             rec = pool[i]
@@ -313,6 +325,15 @@ def merge_entities(batches, overrides=None):
             id_map[old] = final
         id_map.setdefault(base, final)
         if len(members) > 1:
+            if len(realm_vals) > 1:
+                realm_conflicts.append({
+                    "final_id": final,
+                    "name": head.get("name"),
+                    "values": [
+                        {"realm": v, "names": sorted(ns)}
+                        for v, ns in realm_vals.items()
+                    ],
+                })
             clusters_log.append({
                 "final_id": final,
                 "name": head.get("name"),
@@ -345,6 +366,13 @@ def merge_entities(batches, overrides=None):
                    if f["reason"] == "same_name"
                    else "经其他别名间接并簇，先删掉一侧共享的别名再重跑")
             print(f"    {f['pair'][0]} ↔ {f['pair'][1]}（{f['name']}）：{why}")
+    if realm_conflicts:
+        print(f"  同一实体并存多个修为值 {len(realm_conflicts)} 处"
+              f"（可能是跨批次进阶，也可能是误并；误并请改批次别名或写 split）：")
+        for c in realm_conflicts[:5]:
+            vals = " / ".join(f"{x['realm']}（{'、'.join(x['names'])}）"
+                              for x in c["values"])
+            print(f"    {c['name']}：{vals}")
     merge_log = {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -357,12 +385,14 @@ def merge_entities(batches, overrides=None):
             "alias_merges": len(alias_merges),
             "alias_name_conflicts": len(alias_conflicts),
             "split_ineffective": len(split_failed),
+            "realm_conflicts": len(realm_conflicts),
         },
         "clusters": clusters_log,
         "name_merges": name_merges,
         "alias_merges": alias_merges,
         "alias_conflicts": alias_conflicts,
         "split_failures": split_failed,
+        "realm_conflicts": realm_conflicts,
     }
     return out, id_map, merge_log
 

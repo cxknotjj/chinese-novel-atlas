@@ -11,15 +11,16 @@
 | 层 | 位置 | 作用 |
 | --- | --- | --- |
 | 抽取 | `lint_batch.py` 的 `entity_alias_generic` 警告 | 实体别名是职务/泛称时当场提示改写，不等 merge |
-| 归并 | `na_names.py` 的 `GENERIC_ALIAS_EXTRA` | 职务/称谓不进别名索引，共用一个称呼也不并簇 |
+| 归并 | `na_names.py` 的 `GENERIC_ALIAS_EXTRA` | 职务/称谓/泛称称呼不进别名索引，共用一个称呼也不并簇 |
 | 排障 | `na_merge_entities.py` 的 `split_ineffective` | `merge_overrides.json` 的 `split` 没拆开时明确报错并说明原因 |
+| 校验 | `na_merge_entities.py` 的 `realm_conflicts` | 一个并簇里并存两个修为值时报告，区分「跨批次进阶」与「两人误并」 |
 | 口径 | `references/schema.md` / `references/analyze.md` | `aliases` 只装专称；补「两人被并成一条」的排查步骤 |
 
 ## 阶段 0 · 定性：先分清「视图不显示」与「数据被并错」
 
 **目的**
 
-角色在百科/图谱正常、在境界界面不显示，是前端只画 `power_history`、而百科读 `attrs.修为`；两条本该独立的人物变成一条，则是归并错误。两者的修法完全不同，先定性再动代码。
+角色在百科/图谱正常、在境界界面不显示，是前端只画 `power_history`、而百科读 `attrs.修为`；两条本该独立的人物变成一条，则是归并错误——常见表现是百科正文写着一个人的境界，境界界面却显示另一个人的。两者的修法完全不同，先定性再动代码。
 
 **命令**
 
@@ -99,7 +100,8 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>"
 `scripts/na_merge_entities.py`：
 
 - 别名 union-find 结束后，按最终分簇复查每条 `split`；仍在一起就记 `split_failures`，并区分 `same_name`（只能改名/加限定）与 `indirect_merge`（先删共享别名）。
-- `merge_log` 增写 `summary.split_ineffective` 与顶层 `split_failures`；终端打印前几条原因。
+- 同样在并簇阶段收集各成员的 `attrs.修为`：一个簇里出现两个不同值就记 `realm_conflicts`，终端提示可能是跨批次进阶，也可能是两人误并。
+- `merge_log` 增写 `summary.split_ineffective`、`summary.realm_conflicts` 与顶层清单；终端打印前几条原因。
 
 **命令**
 
@@ -278,7 +280,7 @@ git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
 | --- | --- | --- | --- |
 | 1 | `merge_overrides.json` 里写了 `split`，重跑后两条仍在一条记录里 | 同名记录在 pool 构建阶段已合并，`split` 只拦别名 union | 改名或用限定名区分；2.6.2 起看 `summary.split_ineffective` 的 `same_name` 提示 |
 | 2 | 删了一条共享别名后 `split` 仍无效 | 别名只是其中一条边，同名或第三方记录仍把两组连在一起 | 先看 `split_failures` 的 `reason`：同名只能改名，`indirect_merge` 要找共享别名/白名单 |
-| 3 | 校验通过但角色境界仍显示成别人的 | 只修了声明的字段，没查 `aliases` 里是否混入别人的称呼 | 按阶段 0 查 `data.json`：一条记录里出现两个人的身份就是误并，回到阶段 1 |
+| 3 | 校验通过但角色境界仍显示成别人的 | 只修了声明的字段，没查 `aliases` 里是否混入别人的称呼 | 按阶段 0 查 `data.json`：一条记录里出现两个人的身份就是误并；`merge-log.json` 的 `realm_conflicts` 会列出同一簇里的两套修为值，回到阶段 1 |
 | 4 | 重跑 merge 后地点层级又缺、提及轨迹消失 | `merge.py` 从批次重建 `data.json`，覆盖了后处理写入 | 固定顺序：merge → place_levels write → mentions apply → validate → score |
 | 5 | 系统 `python` 跑测试批量失败，报 `unexpected keyword argument 'newline'` 一类 | 系统解释器低于 3.10，源码用了较新的标准库参数 | 用仓库 `.\.venv\Scripts\python.exe` 重跑再判断 |
 | 6 | PowerShell 里多行/带引号的临时脚本报语法错 | shell 解析与 Python 字符串互相干扰 | 用 Write 把脚本写到 `.tmp/*.py`，再 `python .tmp/x.py` 执行 |
@@ -293,7 +295,7 @@ git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
 
 - [ ] 定性：查 `data.json` 有几人、`validate` 是否报境界与轨迹矛盾；记下评分基线
 - [ ] 定位：判断同名还是共享别名；确认 `split` 属于哪一层，别对同名写 `split`
-- [ ] 代码：`na_names.py` 职务词 → `lint_batch.py` 警告 → `na_merge_entities.py` split 复查
+- [ ] 代码：`na_names.py` 职务/泛称词 → `lint_batch.py` 警告 → `na_merge_entities.py` split 复查与 `realm_conflicts`
 - [ ] 测试：职务/专称正反例、共用别名不并、split 报告、lint 正反例；先同步副本再跑全量
 - [ ] 重跑：merge → place_levels write → mentions apply → validate → score；逐项对比基线
 - [ ] 文档版本：schema / analyze / CHANGELOG / 三处版本号；`sync_skills.py --prune` 后 `--check`

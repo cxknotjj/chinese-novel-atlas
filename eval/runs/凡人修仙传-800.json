@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T19:53:40+08:00",
+  "generated_at": "2026-12-03T20:04:20+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-800.json",
@@ -8,8 +8,8 @@
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "49873a2fb36e387d",
-    "bytes": 1849845
+    "sha256": "14ea5e1af804d3bf",
+    "bytes": 1850129
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-800.json",
@@ -187,7 +187,7 @@
         }
       ],
       "recall_any": 95.39877300613497,
-      "candidates": 680,
+      "candidates": 681,
       "errors": [],
       "warnings": [
         {
@@ -203,8 +203,8 @@
           "why": "同为掩月宗十五六岁白衣女修、身怀异宝，疑为同一人被拆成两个实体（待人工确认）"
         }
       ],
-      "correct": 661,
-      "precision": 97.20588235294117,
+      "correct": 663,
+      "precision": 97.3568281938326,
       "duplicates": [
         {
           "gold": "陈师妹",
@@ -323,13 +323,6 @@
           ]
         },
         {
-          "candidate": "南陇侯",
-          "gold": [
-            "南陇侯",
-            "大衍神君"
-          ]
-        },
-        {
           "candidate": "魂石",
           "gold": [
             "阴冥兽晶",
@@ -373,9 +366,9 @@
       ],
       "first_ch": {
         "compared": 287,
-        "exact": 214,
-        "within2": 236,
-        "mae": 21.45296167247387
+        "exact": 215,
+        "within2": 237,
+        "mae": 21.020905923344948
       }
     },
     "places": {
@@ -524,16 +517,22 @@
       "gold": 178,
       "hits": 162,
       "recall": 91.01123595505618,
-      "pair_recall": 92.13483146067416,
+      "pair_recall": 92.69662921348315,
       "missed_type": [
         {
           "s": "韩立",
           "t": "慕沛灵",
           "type": "marriage",
           "first_ch": 644
+        },
+        {
+          "s": "韩立",
+          "t": "大衍神君",
+          "type": "alliance",
+          "first_ch": 798
         }
       ],
-      "candidate_edges": 492,
+      "candidate_edges": 491,
       "extra": [
         {
           "pair": [
@@ -3192,7 +3191,7 @@
         {
           "pair": [
             "千竹教",
-            "南陇侯"
+            "大衍神君"
           ],
           "candidate": "service",
           "gold": [],
@@ -3200,7 +3199,7 @@
         },
         {
           "pair": [
-            "南陇侯",
+            "大衍神君",
             "韩立"
           ],
           "candidate": "social",
@@ -3212,7 +3211,7 @@
         {
           "pair": [
             "养魂木",
-            "南陇侯"
+            "大衍神君"
           ],
           "candidate": "social",
           "gold": [],
@@ -3320,7 +3319,7 @@
         },
         {
           "pair": [
-            "南陇侯",
+            "大衍神君",
             "韩立"
           ],
           "candidate": "social",
@@ -5899,7 +5898,7 @@
         {
           "pair": [
             "千竹教",
-            "南陇侯"
+            "大衍神君"
           ],
           "candidate": "service",
           "gold": [],
@@ -5908,7 +5907,7 @@
         {
           "pair": [
             "养魂木",
-            "南陇侯"
+            "大衍神君"
           ],
           "candidate": "social",
           "gold": [],
@@ -6002,12 +6001,6 @@
           "t": "魏无涯",
           "type": "social",
           "first_ch": 761
-        },
-        {
-          "s": "韩立",
-          "t": "大衍神君",
-          "type": "alliance",
-          "first_ch": 798
         }
       ],
       "unresolved": 314,
@@ -6388,8 +6381,8 @@
       }
     },
     "evidence": {
-      "total": 1250,
-      "valid": 1250,
+      "total": 1249,
+      "valid": 1249,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 0,

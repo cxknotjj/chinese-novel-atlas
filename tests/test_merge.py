@@ -122,7 +122,8 @@ class GenericAliasTest(unittest.TestCase):
     """职务/称谓别名不参与归并：两个角色共用「大长老」不能并成一个人。"""
 
     def test_role_and_appellation_aliases_are_generic(self):
-        for a in ("大长老", "太上长老", "掌门", "师兄", "道友", "白须老者"):
+        for a in ("大长老", "太上长老", "掌门", "师兄", "道友", "白须老者",
+                  "老怪物", "老家伙", "小家伙"):
             self.assertTrue(is_generic_alias(a), a)
 
     def test_surname_qualified_alias_is_personal(self):
@@ -139,6 +140,45 @@ class GenericAliasTest(unittest.TestCase):
         ents, _, log = merge_entities(batches)
         self.assertEqual(len(ents), 2)
         self.assertEqual(log["summary"]["alias_merges"], 0)
+
+    def test_shared_appellation_does_not_merge_two_people(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character",
+             "aliases": ["老怪物"], "first_ch": 10, "desc": "某宗长老"},
+            {"id": "e_b", "name": "乙", "type": "character",
+             "aliases": ["老怪物"], "first_ch": 300, "desc": "附身傀儡的残魂"},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["alias_merges"], 0)
+
+
+class RealmConflictTest(unittest.TestCase):
+    """一个实体只该有一套当前修为；并簇后并存两套就要报出来。"""
+
+    def test_alias_cluster_with_two_realms_is_reported(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character", "aliases": ["甲号"],
+             "first_ch": 10, "attrs": {"修为": "元婴中期顶峰"}},
+            {"id": "e_b", "name": "乙", "type": "character", "aliases": ["甲号"],
+             "first_ch": 90, "attrs": {"修为": "元婴后期"}},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["realm_conflicts"], 1)
+        values = {x["realm"] for x in log["realm_conflicts"][0]["values"]}
+        self.assertEqual(values, {"元婴中期顶峰", "元婴后期"})
+
+    def test_same_name_progression_is_not_a_conflict(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲", "type": "character",
+             "first_ch": 10, "attrs": {"修为": "筑基初期"}},
+            {"id": "e_b", "name": "甲", "type": "character",
+             "first_ch": 90, "attrs": {"修为": "结丹初期"}},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["realm_conflicts"], 0)
 
 
 class SplitOverrideTest(unittest.TestCase):
