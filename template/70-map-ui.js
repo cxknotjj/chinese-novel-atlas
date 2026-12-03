@@ -90,38 +90,70 @@
       sourceNote = '示意布局（非经纬度，叙事导航用近似摆放）';
     }
 
-    const relHTML = rels.length ? rels.map(r => {
-      const otherId = r.s === id ? r.t : r.s;
-      const other = placeById.get(otherId);
-      const ch = (r.evidence && r.evidence.ch) || r.first_ch || '—';
-      const quote = (r.evidence && r.evidence.quote) || '';
-      return `<div class="rel-item" data-map-goto="${otherId}">
-        <span class="rel-dot" style="background:${CONF_COLOR[r.confidence] || '#9A9488'}"></span>
-        <span class="rel-name">${other ? escHtml(other.name) : escHtml(otherId)}</span>
-        <span class="rel-label">${SPATIAL_KIND_CN[r.kind] || r.kind} · ${escHtml(r.value || '')} · ${CONF_CN[r.confidence] || r.confidence}</span>
-      </div>
-      <div class="geo-ev-body" style="padding:0 0 6px 22px">第 ${ch} 章 · ${escHtml(quote) || '（无原文摘录）'}</div>`;
-    }).join('') : '<div class="geo-empty">没有记录在案的空间关系。</div>';
+    panelBody.replaceChildren(cloneTpl('tpl-panel-map-place'));
+    panelBody.querySelector('.ent-name-text').textContent = p.name;
+    panelBody.querySelector('.ent-meta').textContent =
+      `地点 · 第 ${p.first_ch || '—'} 章首现${coordNote ? ` · ${coordNote}` : ''}${badgeNote}`;
+    panelBody.querySelector('.map-path-levels').textContent = `${path.length} 级层级`;
+    panelBody.querySelector('.map-kids-count').textContent = `${kids.length} 个下级地点`;
+    panelBody.querySelector('.map-source').textContent = sourceNote;
+    const descEl = panelBody.querySelector('.ent-desc');
+    descEl.textContent = p.desc || '暂无档案描述。';
+    const descBadge = textSafetyBadge(p);
+    if (descBadge) descEl.append(descBadge);
 
-    panelBody.innerHTML = `
-      <h2 class="ent-name"><span>${escHtml(p.name)}</span></h2>
-      <div class="ent-meta">地点 · 第 ${p.first_ch || '—'} 章首现${coordNote ? ` · ${escHtml(coordNote)}` : ''}${badgeNote}</div>
-      <div class="chips">
-        <span class="chip">${path.length} 级层级</span>
-        <span class="chip">${kids.length} 个下级地点</span>
-      </div>
-      <div class="sec-title">坐标来源</div>
-      <div class="attrs">${escHtml(sourceNote)}</div>
-      <p class="ent-desc">${escHtml(p.desc || '暂无档案描述。')}${textSafetyBadge(p)}</p>
-      <div class="sec-title">父级路径</div>
-      <div class="attrs">${path.map(x => `<button class="geo-jump" data-map-goto="${x.id}">${escHtml(x.name)}</button>`).join(' › ') || '—'}</div>
-      <div class="sec-title" style="margin-top:14px">子地点</div>
-      <div class="geo-chip-row">${kids.length ? kids.map(k =>
-        `<button class="geo-chip" data-map-goto="${k.id}">${escHtml(k.name)} <span style="color:#9A9488">第${k.first_ch || '—'}章</span></button>`).join('')
-        : '<span class="geo-empty">无下级地点记录</span>'}</div>
-      <div class="sec-title" style="margin-top:14px">相关空间关系 · ${rels.length}</div>
-      ${relHTML}
-    `;
+    const pathHost = panelBody.querySelector('.map-path');
+    if (path.length) {
+      path.forEach((x, i) => {
+        if (i) pathHost.append(document.createTextNode(' › '));
+        const b = tplEl('tpl-map-path-btn');
+        b.dataset.mapGoto = x.id;
+        b.querySelector('span').textContent = x.name;
+        pathHost.append(b);
+      });
+    } else pathHost.textContent = '—';
+
+    const kidsHost = panelBody.querySelector('.map-kids');
+    if (kids.length) {
+      kids.forEach(k => {
+        const b = tplEl('tpl-map-child-chip');
+        b.dataset.mapGoto = k.id;
+        b.querySelector('.geo-chip-name').textContent = k.name;
+        const ch = b.querySelector('.geo-chip-ch');
+        ch.textContent = `第${k.first_ch || '—'}章`;
+        ch.style.color = '#9A9488';
+        kidsHost.append(b);
+      });
+    } else {
+      const empty = tplEl('tpl-geo-empty-span');
+      empty.textContent = '无下级地点记录';
+      kidsHost.append(empty);
+    }
+
+    panelBody.querySelector('.map-rel-title').textContent = `相关空间关系 · ${rels.length}`;
+    const relHost = panelBody.querySelector('.map-rels');
+    if (rels.length) {
+      rels.forEach(r => {
+        const otherId = r.s === id ? r.t : r.s;
+        const other = placeById.get(otherId);
+        const ch = (r.evidence && r.evidence.ch) || r.first_ch || '—';
+        const quote = (r.evidence && r.evidence.quote) || '';
+        const frag = cloneTpl('tpl-map-rel-item');
+        const item = frag.querySelector('.rel-item');
+        item.dataset.mapGoto = otherId;
+        item.querySelector('.rel-dot').style.background = CONF_COLOR[r.confidence] || '#9A9488';
+        item.querySelector('.rel-name').textContent = other ? other.name : otherId;
+        item.querySelector('.rel-label').textContent =
+          `${SPATIAL_KIND_CN[r.kind] || r.kind} · ${r.value || ''} · ${CONF_CN[r.confidence] || r.confidence}`;
+        frag.querySelector('.geo-ev-body').textContent =
+          `第 ${ch} 章 · ${quote || '（无原文摘录）'}`;
+        relHost.append(frag);
+      });
+    } else {
+      const empty = tplEl('tpl-geo-ev-empty');
+      empty.textContent = '没有记录在案的空间关系。';
+      relHost.append(empty);
+    }
     panel.classList.add('open');
     animatePanelBody();
     panelBody.querySelectorAll('[data-map-goto]').forEach(el => {
@@ -143,55 +175,86 @@
     (MAP_LAYOUT.nodes || []).forEach(n => push(n.layer));
     return layers;
   }
-  function mapSelectOptions() {
+  function fillMapLayerOptions(sel) {
     const levels = { all: (D._mapLevels || {}).global };
     ((D._mapLevels || {}).layers || []).forEach(l => { levels[l.id] = l.level; });
+    sel.replaceChildren();
     if (mapMode === 'map2d') {
       const avail = new Set(map2dLayerOptions());
       const eff = (map2dLayer === 'all' || avail.has(map2dLayer)) ? map2dLayer : 'all';
       const opts = map2dLayerOptions().map(id => [id, (placeById.get(id) || {}).name || id]);
       opts.push(['all', '全部']);
-      return opts.map(([v, n]) =>
-        `<option value="${v}" ${v === eff ? 'selected' : ''}>${escHtml(n)}${levels[v] ? ` · ${levels[v]}` : ''}</option>`).join('');
+      opts.forEach(([v, n]) => {
+        const o = tplEl('tpl-map-option');
+        o.value = v;
+        o.textContent = n + (levels[v] ? ` · ${levels[v]}` : '');
+        o.selected = v === eff;
+        sel.append(o);
+      });
+      return;
     }
-    return mapLayerList().map(l =>
-      `<option value="${l.id}" ${l.id === resolvedMapLayer() ? 'selected' : ''}>${escHtml(l.name)}（${l.count}）${l.id !== 'all' && levels[l.id] ? ` · ${levels[l.id]}` : ''}</option>`).join('');
+    mapLayerList().forEach(l => {
+      const o = tplEl('tpl-map-option');
+      o.value = l.id;
+      o.textContent = `${l.name}（${l.count}）${l.id !== 'all' && levels[l.id] ? ` · ${levels[l.id]}` : ''}`;
+      o.selected = l.id === resolvedMapLayer();
+      sel.append(o);
+    });
   }
-  function mapSliceOptions() {
+  function fillMapSlice(host) {
     const slices = mapTimeSlices();
-    if (!slices.length) return '';
+    host.replaceChildren();
+    if (!slices.length) return;
+    const frag = cloneTpl('tpl-map-slice');
+    const sel = frag.querySelector('select');
     const eff = (mapSlice === 'all' || slices.some(s => String(s.ch) === mapSlice)) ? mapSlice : 'all';
-    return `<select id="mapSliceSel" title="M4 时态切片"><option value="all" ${eff === 'all' ? 'selected' : ''}>时间切片 · 全部</option>${
-      slices.map(s => `<option value="${escHtml(String(s.ch))}" ${eff === String(s.ch) ? 'selected' : ''}>第 ${escHtml(String(s.ch))} 章 · ${escHtml(s.label || '切片')}</option>`).join('')
-    }</select>`;
+    sel.querySelector('option').selected = eff === 'all';
+    slices.forEach(s => {
+      const o = tplEl('tpl-map-option');
+      o.value = String(s.ch);
+      o.textContent = `第 ${s.ch} 章 · ${s.label || '切片'}`;
+      o.selected = eff === String(s.ch);
+      sel.append(o);
+    });
+    host.append(frag);
   }
-  function mapEditInspectorHtml() {
-    if (!mapEditMode || mapMode !== 'map2d' || !MAP_LAYOUT) return '';
+  function syncMapInspector() {
+    const host = document.getElementById('mapInspector');
+    if (!host) return;
+    if (!mapEditMode || mapMode !== 'map2d' || !MAP_LAYOUT) { host.hidden = true; return; }
+    host.hidden = false;
     const place = mapEditSelected ? placeById.get(mapEditSelected) : null;
     const src = mapEditSelected
       ? ((MAP_LAYOUT && MAP_LAYOUT.nodes) || []).find(n => n.place === mapEditSelected)
       : null;
-    const layers = map2dLayerOptions().map(id => {
+    host.querySelector('.mi-head b').textContent = place ? place.name : '未选中节点';
+    const layerSel = document.getElementById('miLayer');
+    layerSel.disabled = !place;
+    layerSel.replaceChildren();
+    const none = tplEl('tpl-map-option');
+    none.value = '';
+    none.textContent = '（无）';
+    none.selected = !src || !src.layer;
+    layerSel.append(none);
+    map2dLayerOptions().forEach(id => {
+      const o = tplEl('tpl-map-option');
       const p = placeById.get(id);
-      return `<option value="${escHtml(id)}" ${src && src.layer === id ? 'selected' : ''}>${escHtml(p ? p.name : id)}</option>`;
-    }).join('');
-    const assets = ATLAS_STAMPS.map(a =>
-      `<option value="${escHtml(a.id)}">${escHtml(a.id)} · ${escHtml(a.type)}</option>`).join('');
-    return `
-      <div class="map-inspector" id="mapInspector" ${place ? '' : 'hidden'}>
-        <div class="mi-head"><b>${place ? escHtml(place.name) : '未选中节点'}</b><span>拖拽改坐标</span></div>
-        <label>层
-          <select id="miLayer" ${place ? '' : 'disabled'}>
-            <option value="">（无）</option>${layers}
-          </select>
-        </label>
-        <label>底件
-          <select id="miStamp" ${place ? '' : 'disabled'}>${assets}</select>
-        </label>
-        <button id="miAttach" ${place ? '' : 'disabled'}>挂到节点</button>
-        <button id="miRemoveStamp" ${place ? '' : 'disabled'}>移除该节点底件</button>
-        <span class="mi-tip">只写导出 JSON，不改 data.json</span>
-      </div>`;
+      o.value = id;
+      o.textContent = p ? p.name : id;
+      o.selected = !!(src && src.layer === id);
+      layerSel.append(o);
+    });
+    const stampSel = document.getElementById('miStamp');
+    stampSel.disabled = !place;
+    stampSel.replaceChildren();
+    ATLAS_STAMPS.forEach(a => {
+      const o = tplEl('tpl-map-option');
+      o.value = a.id;
+      o.textContent = `${a.id} · ${a.type}`;
+      stampSel.append(o);
+    });
+    document.getElementById('miAttach').disabled = !place;
+    document.getElementById('miRemoveStamp').disabled = !place;
   }
 
   function setMapDirty(v) {
@@ -201,12 +264,7 @@
   }
 
   function refreshMapInspector() {
-    const host = document.getElementById('mapInspector');
-    if (!host) return;
-    const html = mapEditInspectorHtml();
-    if (!html) { host.hidden = true; return; }
-    host.outerHTML = html;
-    bindMapInspector();
+    syncMapInspector();
   }
 
   function bindMapInspector() {
@@ -258,45 +316,17 @@
       const first = (MAP_LAYOUT.nodes || []).find(n => placeById.has(n.place));
       mapEditSelected = first ? first.place : null;
     }
-    wrap.innerHTML = `
-      <div class="map-wrap">
-        <div class="map-toolbar">
-          <div class="map-mode">
-            <button data-map-mode="map2d" class="${mapMode === 'map2d' ? 'on' : ''}">示意 2D</button>
-            <button data-map-mode="m2" class="${mapMode === 'm2' ? 'on' : ''}">证据方位</button>
-            <button data-map-mode="topo" class="${mapMode === 'topo' ? 'on' : ''}">拓扑</button>
-          </div>
-          <select id="mapLayerSel">${mapSelectOptions()}</select>
-          ${mapSliceOptions()}
-          <div class="map-edit">
-            <button id="mapEditToggle" class="${mapEditMode ? 'on' : ''}" ${mapMode === 'map2d' && MAP_LAYOUT ? '' : 'disabled'} title="拖拽节点调整示意位置">编排</button>
-            <button id="mapEditSave" ${mapDirty && mapMode === 'map2d' ? '' : 'disabled'} title="导出带节点坐标的 map_layout JSON">导出</button>
-            <button id="mapEditReset" title="放弃本轮拖动，重新载入页面">重置</button>
-          </div>
-        </div>
-        ${mapEditInspectorHtml()}
-        <div class="map-subbar">
-        <div class="map-note-bar" id="mapNote"></div>
-        <div class="map-zoom" id="mapZoom">
-            <button data-zoom="in" title="放大">＋</button>
-            <button data-zoom="out" title="缩小">－</button>
-            <button data-zoom="reset" title="适配画布">复位</button>
-            <button data-zoom="one" id="mapZoomValue" class="map-zoom-value" title="当前缩放 · 点击恢复到 100%">100%</button>
-            <button data-map-export="png" title="导出当前视图 PNG">PNG</button>
-            <button data-map-export="svg" title="导出当前视图 SVG（位图封装，非矢量重绘）">SVG</button>
-        </div>
-        </div>
-        <div class="map-stage" id="mapStage">
-          <canvas id="mapCanvas" class="map-canvas"></canvas>
-          <div class="map-fallback" id="mapFallback" hidden></div>
-          <div class="map-legend" id="mapLegend"></div>
-        </div>
-        <div class="map-tray" id="mapTray" hidden>
-          <div class="map-tray-head" id="mapTrayHead"></div>
-          <div class="map-chip-row" id="mapTrayBody"></div>
-        </div>
-        <div class="map-footer" id="mapFooter"></div>
-      </div>`;
+    wrap.replaceChildren(cloneTpl('tpl-map-page'));
+    wrap.querySelectorAll('[data-map-mode]').forEach(b => {
+      b.classList.toggle('on', b.dataset.mapMode === mapMode);
+    });
+    fillMapLayerOptions(document.getElementById('mapLayerSel'));
+    fillMapSlice(wrap.querySelector('.map-slice'));
+    const toggleBtn = document.getElementById('mapEditToggle');
+    if (mapEditMode) toggleBtn.classList.add('on');
+    toggleBtn.disabled = !(mapMode === 'map2d' && MAP_LAYOUT);
+    document.getElementById('mapEditSave').disabled = !(mapDirty && mapMode === 'map2d');
+    syncMapInspector();
 
     wrap.querySelectorAll('[data-map-mode]').forEach(b => b.addEventListener('click', () => {
       mapMode = b.dataset.mapMode;
@@ -413,16 +443,15 @@
         ? `地图 ${((D._mapLevels || {}).global || 'M1')} · 示意布局，不是精确经纬度；节点位置用于叙事导航`
         : `地图 ${((D._mapLevels || {}).global || 'M1')} · 层级/拓扑关系图 · 节点位置仅用于避让`;
       fallback.hidden = false;
-      fallback.innerHTML = `
-        <div class="fb-card">
-          <div class="fb-title">${is2d ? '未提供示意布局' : '证据不足，已回退'}</div>
-          <div class="fb-body">${escHtml(mapModel.fallback.reason)}</div>
-          <button id="mapFallbackBtn">切到拓扑</button>
-        </div>`;
-      document.getElementById('mapFallbackBtn').addEventListener('click', () => { mapMode = 'topo'; renderMap(); });
-      legend.innerHTML = '';
+      fallback.replaceChildren();
+      const card = tplEl('tpl-map-fallback');
+      card.querySelector('.fb-title').textContent = is2d ? '未提供示意布局' : '证据不足，已回退';
+      card.querySelector('.fb-body').textContent = mapModel.fallback.reason;
+      fallback.append(card);
+      card.querySelector('#mapFallbackBtn').addEventListener('click', () => { mapMode = 'topo'; renderMap(); });
+      legend.replaceChildren();
       tray.hidden = true;
-      footer.innerHTML = '<span>当前没有可用于二维定位的坐标证据；不画假坐标。</span>';
+      footer.replaceChildren(cloneTpl('tpl-map-footer-fallback'));
       return;
     }
 
@@ -431,8 +460,10 @@
         ? '示意布局，不是精确经纬度；当前进度下没有可见地点'
         : '层级/拓扑关系图 · 当前进度下没有可见地点';
       fallback.hidden = false;
-      fallback.innerHTML = '<div class="fb-card"><div class="fb-body">本层没有地点数据。</div></div>';
-      legend.innerHTML = ''; tray.hidden = true; footer.innerHTML = '';
+      fallback.replaceChildren(cloneTpl('tpl-map-fallback-empty'));
+      legend.replaceChildren();
+      tray.hidden = true;
+      footer.replaceChildren();
       return;
     }
 
@@ -442,37 +473,47 @@
       const slice = activeMapSlice();
       note.textContent = `地图 ${ml.global || 'M1'}${layer ? ` · ${layer.name} ${layer.level}` : ''}${slice ? ` · ${slice.label || '时态切片'}（第 ${slice.ch} 章）` : ''} · 示意布局，不是精确经纬度；节点位置用于叙事导航${mapEditMode ? ' · 编排模式：拖拽节点后导出 JSON' : ''}`;
       // 图例直接画在 canvas 上（见 drawMap2dLegend），DOM 图例留空并隐藏，避免空纸卡残留
-      legend.innerHTML = '';
+      legend.replaceChildren();
       legend.style.display = 'none';
-      footer.innerHTML = `<span>滚轮缩放 · 右键/单指拖拽平移 · 点节点看详情${mapEditMode ? ' · 拖拽节点改位置' : ''}</span><span>地图证据等级 ${ml.global || 'M1'} · ${escHtml(ml.reason || '')}</span>`;
+      footer.replaceChildren(cloneTpl('tpl-map-footer-2d'));
+      footer.querySelector('.map-help').textContent =
+        `滚轮缩放 · 右键/单指拖拽平移 · 点节点看详情${mapEditMode ? ' · 拖拽节点改位置' : ''}`;
+      footer.querySelector('.map-level').textContent =
+        `地图证据等级 ${ml.global || 'M1'} · ${ml.reason || ''}`;
     } else if (mapMode === 'topo') {
       note.textContent = '层级/拓扑关系图 · 节点位置仅用于避让，不代表原文方位';
       legend.style.display = '';
-      legend.innerHTML = `
-        <span><i class="lg-line"></i>父子层级</span>
-        <span><i class="lg-line dashed"></i>传送 / 航线等辅助边</span>
-        <span><i class="dot" style="background:${PALETTE[0]}"></i>按根层着色</span>`;
-      footer.innerHTML = '<span>拓扑只表达包含、传送、航线等层级关系；不画指北针、比例尺、经纬网。</span>';
+      const lf = cloneTpl('tpl-map-legend-topo');
+      lf.querySelector('.dot').style.background = PALETTE[0];
+      legend.replaceChildren(lf);
+      footer.replaceChildren(cloneTpl('tpl-map-footer-topo'));
     } else {
       note.textContent = '示意坐标，非真实经纬度；局部位置不可精确到里';
       legend.style.display = '';
-      legend.innerHTML = `
-        <span><i class="lg-line"></i>高置信 · 实线</span>
-        <span><i class="lg-line dashed"></i>中置信 · 虚线</span>
-        <span><i class="lg-line dotted"></i>低置信 · 点线低透明度</span>
-        <span><i class="dot" style="background:#9A9488"></i>层外关联地点</span>`;
+      legend.replaceChildren(cloneTpl('tpl-map-legend-m2'));
       const s = mapModel.sat;
-      footer.innerHTML = `<div class="sat">
-        <span>方向 ${s.direction}</span><span>距离 ${s.distance}</span><span>区域 ${s.region}</span>
-      </div><span>示意坐标，非真实经纬度；局部位置不可精确到里</span>`;
+      const ff = cloneTpl('tpl-map-footer-m2');
+      ff.querySelector('.sat-dir').textContent = `方向 ${s.direction}`;
+      ff.querySelector('.sat-dist').textContent = `距离 ${s.distance}`;
+      ff.querySelector('.sat-region').textContent = `区域 ${s.region}`;
+      footer.replaceChildren(ff);
     }
 
     // 方位未知托盘
     if (mapMode === 'm2' && mapModel.unknown.length) {
       tray.hidden = false;
-      trayHead.innerHTML = `<b>方位未知区</b> · ${mapModel.unknown.length} 个节点无方向/距离证据，不进入四象限`;
-      trayBody.innerHTML = mapModel.unknown.map(n =>
-        `<button class="map-chip" data-map-goto="${n.id}">${escHtml(n.name)}</button>`).join('');
+      const head = cloneTpl('tpl-map-tray-head');
+      head.querySelector('.map-tray-note').textContent =
+        ` · ${mapModel.unknown.length} 个节点无方向/距离证据，不进入四象限`;
+      trayHead.replaceChildren(head);
+      const chips = document.createDocumentFragment();
+      mapModel.unknown.forEach(n => {
+        const b = tplEl('tpl-map-tray-chip');
+        b.dataset.mapGoto = n.id;
+        b.textContent = n.name;
+        chips.append(b);
+      });
+      trayBody.replaceChildren(chips);
       trayBody.querySelectorAll('[data-map-goto]').forEach(el => {
         el.addEventListener('click', () => openMapPlace(el.dataset.mapGoto));
       });

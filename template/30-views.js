@@ -113,7 +113,7 @@
     return { rows, total, coord, para, paraTotal, pct: total ? Math.round(coord / total * 100) : 0 };
   }
 
-  function evidenceCardHTML(ev) {
+  function evidenceCard(ev) {
     const paraRows = ev.rows.filter(r => r.para !== null);
     const note = ev.total
       ? (paraRows.length
@@ -121,19 +121,21 @@
         : '坐标精确到章节。')
       : '当前进度还没有可统计的条目。';
     const gap = ev.total - ev.coord;
-    return `<div class="evidence-card${gap ? ' warn' : ''}">
-      <div class="evidence-head">
-        <span class="evidence-kicker" title="实体/地点=首现章；关系=首现章+证据坐标；伏笔=埋设章+埋设段落；按当前阅读进度统计">EVIDENCE COVERAGE · 证据覆盖率</span>
-        <b class="evidence-pct">${ev.pct}%</b>
-      </div>
-      <div class="evidence-bar"><i style="width:${ev.pct}%"></i></div>
-      <div class="evidence-grid">
-        ${ev.rows.map(r => `<span><b>${r.key}</b> ${r.coord} / ${r.total}</span>`).join('')}
-      </div>
-      <div class="evidence-note">${gap
-        ? `${gap} 条缺章节坐标，已在覆盖率里扣除；其余都能回到原文。`
-        : `全部 ${ev.total} 条记录都带章节坐标。`}${note}</div>
-    </div>`;
+    const card = tplEl('tpl-evidence-card');
+    if (gap) card.classList.add('warn');
+    card.querySelector('.evidence-pct').textContent = ev.pct + '%';
+    card.querySelector('.evidence-bar i').style.width = ev.pct + '%';
+    const grid = card.querySelector('.evidence-grid');
+    ev.rows.forEach(r => {
+      const row = tplEl('tpl-evidence-row');
+      row.querySelector('b').textContent = r.key;
+      row.querySelector('.ev-values').textContent = ` ${r.coord} / ${r.total}`;
+      grid.append(row);
+    });
+    card.querySelector('.evidence-note').textContent = (gap
+      ? `${gap} 条缺章节坐标，已在覆盖率里扣除；其余都能回到原文。`
+      : `全部 ${ev.total} 条记录都带章节坐标。`) + note;
+    return card;
   }
 
   function renderHome() {
@@ -156,64 +158,52 @@
       ['realms', '境界轨迹', `${D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
       ['foreshadow', '伏笔台账', `${D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
-    home.innerHTML = `
-      <section class="home-hero">
-        <div class="home-kicker">NOVEL ATLAS · 小说设定地图集</div>
-        <h1 class="home-title">${escHtml(meta.title || '未命名')}</h1>
-        <div class="home-sub">${escHtml(meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。')}</div>
-        <div class="home-meta">
-          <span>${escHtml(meta.author || '')}</span>
-          <span>${escHtml(meta.genre || '')} · ${escHtml(meta.platform || '')}</span>
-          <span><b>${escHtml(String(meta.status || '完结'))}</b></span>
-          <span>${(meta.chars / 10000).toFixed(0)} 万字 · 全书 ${total} 章</span>
-          <span>档案覆盖 <b>${done}</b> / ${total} 章</span>
-        </div>
-      </section>
+    home.replaceChildren(cloneTpl('tpl-home'));
+    home.querySelector('.home-title').textContent = meta.title || '未命名';
+    home.querySelector('.home-sub').textContent =
+      meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
+    home.querySelector('.hm-author').textContent = meta.author || '';
+    home.querySelector('.hm-genre').textContent =
+      [meta.genre, meta.platform].filter(Boolean).join(' · ');
+    home.querySelector('.hm-status').textContent = String(meta.status || '完结');
+    home.querySelector('.hm-size').textContent =
+      `${(meta.chars / 10000).toFixed(0)} 万字 · 全书 ${total} 章`;
+    home.querySelector('.hm-done').textContent = String(done);
+    home.querySelector('.hm-total').textContent = String(total);
 
-      ${anomalyNote ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(anomalyNote)}</div>` : ''}
+    const banner = home.querySelector('.analysis-banner');
+    if (anomalyNote) banner.querySelector('.analysis-banner-text').textContent = anomalyNote;
+    else banner.remove();
 
-      <div class="home-grid">
-        <div class="home-card static">
-          <div class="hc-k">你现在读到</div>
-          <div class="hc-v">第 ${cutoff} 章</div>
-          <div class="hc-n">${cutoff < maxChapter(FULL_D)
-            ? '后续内容已锁定，拖动上方进度条继续'
-            : done < total ? `档案覆盖到第 ${done} 章；后续尚未分析` : '全书已解锁，可随意回看章节'}</div>
-        </div>
-        <div class="home-card ${anomalyN ? 'alarm' : ''}" data-home-view="anomalies">
-          <div class="hc-k">作品疑点索引</div>
-          <div class="hc-v">${anomalyN} 条</div>
-          <div class="hc-n">每条都带原文/章节证据，不是判决，供读者自行复核</div>
-        </div>
-        <div class="home-card" data-home-view="foreshadow">
-          <div class="hc-k">伏笔回收</div>
-          <div class="hc-v">${D.foreshadows.filter(f => f.payoff_ch).length} 条已回收</div>
-          <div class="hc-n">${D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收</div>
-        </div>
-        <div class="home-card" data-home-view="map">
-          <div class="hc-k">世界地图</div>
-          <div class="hc-v">${mapLevel}</div>
-          <div class="hc-n">${D._mapLevels ? D._mapLevels.reason : '按地图证据自动分级'}</div>
-        </div>
-      </div>
+    home.querySelector('.home-now-ch').textContent = `第 ${cutoff} 章`;
+    home.querySelector('.home-now-note').textContent = cutoff < maxChapter(FULL_D)
+      ? '后续内容已锁定，拖动上方进度条继续'
+      : done < total ? `档案覆盖到第 ${done} 章；后续尚未分析` : '全书已解锁，可随意回看章节';
 
-      ${evidenceCardHTML(evidenceCoverage())}
+    const anomalyCard = home.querySelector('.home-anomaly-card');
+    if (anomalyN) anomalyCard.classList.add('alarm');
+    anomalyCard.querySelector('.home-anomaly-n').textContent = `${anomalyN} 条`;
+    home.querySelector('.home-fs-paid').textContent =
+      `${D.foreshadows.filter(f => f.payoff_ch).length} 条已回收`;
+    home.querySelector('.home-fs-open').textContent =
+      `${D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收`;
+    home.querySelector('.home-map-level').textContent = mapLevel;
+    home.querySelector('.home-map-reason').textContent =
+      D._mapLevels ? D._mapLevels.reason : '按地图证据自动分级';
 
-      <h2>世界入口 <span class="n">八个视图，共用同一份世界档案</span></h2>
-      <div class="home-grid">
-        ${entries.map(([v, title, count, desc]) => `
-          <div class="home-card" data-home-view="${v}">
-            <div class="hc-k">${escHtml(count)}</div>
-            <div class="hc-v">${escHtml(title)}</div>
-            <div class="hc-n">${escHtml(desc)}</div>
-          </div>`).join('')}
-      </div>
+    home.querySelector('.home-evidence').append(evidenceCard(evidenceCoverage()));
 
-      <div class="home-note">
-        <b>阅读原则：</b>所有视图都只显示第 1–${cutoff} 章读者已知的内容。
-        地图坐标是叙事示意，不是经纬度；疑点是数据候选，不是对作品的判决。
-      </div>
-    `;
+    const entryHost = home.querySelector('.home-entries');
+    entries.forEach(([v, title, count, desc]) => {
+      const card = tplEl('tpl-home-entry');
+      card.dataset.homeView = v;
+      card.querySelector('.hc-k').textContent = count;
+      card.querySelector('.hc-v').textContent = title;
+      card.querySelector('.hc-n').textContent = desc;
+      entryHost.append(card);
+    });
+
+    home.querySelector('.home-note-cut').textContent = String(cutoff);
     home.querySelectorAll('[data-home-view]').forEach(el => {
       el.addEventListener('click', () => setView(el.dataset.homeView));
     });
@@ -243,23 +233,30 @@
           ? all.filter(a => a.kind !== 'foreshadow_unresolved' && a.kind !== 'entity_after_last')
           : all;
     const note = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
-    wrap.innerHTML = `
-      <h2>作品疑点索引 <span class="n">${all.length} 条 · 第 1–${cutoff} 章范围内</span></h2>
-      ${note ? `<div class="analysis-banner"><b>疑点判定受限</b> · ${escHtml(note)}</div>` : ''}
-      <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
-        <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v">${sev.high || 0}</div><div class="hc-n">明确冲突或高置信候选</div></div>
-        <div class="home-card"><div class="hc-k">待复核</div><div class="hc-v">${sev.warning || 0}</div><div class="hc-n">需要回原文确认</div></div>
-        <div class="home-card"><div class="hc-k">线索型</div><div class="hc-v">${sev.info || 0}</div><div class="hc-n">越级、别名、关系等候选</div></div>
-      </div>
-      <div class="fs-meta" style="margin:4px 0 12px">
-        只标注，不给改稿建议。每条疑点必须带章节坐标或原文片段；点证据可跳到对应章节。
-      </div>
-      <div class="power-toolbar">
-        <span>筛选</span>
-        ${[['all','全部'],['warning','高优先/待复核'],['foreshadow','伏笔未回收'],['other','其他线索']].map(([k,n]) =>
-          `<button class="power-filter${anomalyFilter === k ? ' on' : ''}" data-anomaly-filter="${k}">${n}</button>`).join('')}
-      </div>
-      ${filtered.length ? filtered.map(a => {
+    wrap.replaceChildren(cloneTpl('tpl-anomalies'));
+    wrap.querySelector('h2 .n').textContent = `${all.length} 条 · 第 1–${cutoff} 章范围内`;
+    const banner = wrap.querySelector('.analysis-banner');
+    if (note) banner.querySelector('.analysis-banner-text').textContent = note;
+    else banner.remove();
+    wrap.querySelector('.anomaly-sev-high').textContent = String(sev.high || 0);
+    wrap.querySelector('.anomaly-sev-warning').textContent = String(sev.warning || 0);
+    wrap.querySelector('.anomaly-sev-info').textContent = String(sev.info || 0);
+
+    const toolbar = wrap.querySelector('.power-toolbar');
+    [['all', '全部'], ['warning', '高优先/待复核'], ['foreshadow', '伏笔未回收'], ['other', '其他线索']]
+      .forEach(([k, n]) => {
+        const b = tplEl('tpl-anomaly-filter');
+        b.textContent = n;
+        b.dataset.anomalyFilter = k;
+        if (anomalyFilter === k) b.classList.add('on');
+        toolbar.append(b);
+      });
+
+    const list = wrap.querySelector('.anomaly-list');
+    if (!filtered.length) {
+      list.append(cloneTpl('tpl-anomaly-empty'));
+    } else {
+      filtered.forEach(a => {
         const state = anomalyState(a.id);
         const sevCn = { high: '高优先', warning: '待复核', info: '线索' }[a.severity] || a.severity;
         const range = (() => {
@@ -267,28 +264,39 @@
           if (!r.length) return '';
           return r[0] === r[r.length - 1] ? String(r[0]) : `${r[0]}–${r[r.length - 1]}`;
         })();
-        const ev = (a.evidence || []).map(e =>
-          `<div><button class="geo-jump" data-anomaly-ch="${escHtml(String(e.coordinate || '').replace(/^ch/i, '').split(':')[0])}">${escHtml(e.coordinate || '')}</button>
-            ${escHtml(e.quote || '')}</div>`).join('');
-        return `<div class="anomaly-card ${state === 'verified' ? 'verified' : ''}">
-          <div class="anomaly-head">
-            <span class="anomaly-sev ${escHtml(a.severity)}">${sevCn}</span>
-            <span class="chip">${escHtml(a.kind_cn || a.kind)}</span>
-            <span class="chip">置信 ${escHtml(a.confidence || '—')}</span>
-            ${range ? `<span class="chip">第 ${escHtml(range)} 章</span>` : ''}
-            ${state === 'verified' ? '<span class="chip">已核实</span>' : state === 'rejected' ? '<span class="chip">已标误报</span>' : ''}
-          </div>
-          <div class="ac-title">${escHtml(a.title || '')}</div>
-          <div class="ac-meta">${escHtml(a.detail || '')}</div>
-          <div class="ac-ev">${ev || '暂无坐标证据'}</div>
-          <div class="ac-note">${escHtml(a.reader_note || '')}</div>
-          <div class="ac-actions">
-            <button data-anomaly-verify="${escHtml(a.id)}">标记已核实</button>
-            <button data-anomaly-reject="${escHtml(a.id)}">标为误报</button>
-          </div>
-        </div>`;
-      }).join('') : '<div class="anomaly-empty">当前进度没有可展示的疑点。继续阅读或换一本分析完整的书。</div>'}
-    `;
+        const card = tplEl('tpl-anomaly-card');
+        if (state === 'verified') card.classList.add('verified');
+        const sevEl = card.querySelector('.anomaly-sev');
+        sevEl.classList.add(a.severity);
+        sevEl.textContent = sevCn;
+        card.querySelector('.anomaly-kind').textContent = a.kind_cn || a.kind;
+        card.querySelector('.anomaly-conf').textContent = `置信 ${a.confidence || '—'}`;
+        const rangeEl = card.querySelector('.anomaly-range');
+        if (range) rangeEl.textContent = `第 ${range} 章`;
+        else rangeEl.remove();
+        const stateEl = card.querySelector('.anomaly-state');
+        if (state === 'verified') stateEl.textContent = '已核实';
+        else if (state === 'rejected') stateEl.textContent = '已标误报';
+        else stateEl.remove();
+        card.querySelector('.ac-title').textContent = a.title || '';
+        card.querySelector('.ac-meta').textContent = a.detail || '';
+        const evHost = card.querySelector('.ac-ev');
+        if ((a.evidence || []).length) {
+          a.evidence.forEach(e => {
+            const row = tplEl('tpl-anomaly-ev');
+            const btn = row.querySelector('button');
+            btn.textContent = e.coordinate || '';
+            btn.dataset.anomalyCh = String(e.coordinate || '').replace(/^ch/i, '').split(':')[0];
+            row.querySelector('.anomaly-ev-quote').textContent = e.quote || '';
+            evHost.append(row);
+          });
+        } else evHost.textContent = '暂无坐标证据';
+        card.querySelector('.ac-note').textContent = a.reader_note || '';
+        card.querySelector('[data-anomaly-verify]').dataset.anomalyVerify = a.id;
+        card.querySelector('[data-anomaly-reject]').dataset.anomalyReject = a.id;
+        list.append(card);
+      });
+    }
     wrap.querySelectorAll('[data-anomaly-filter]').forEach(b => b.addEventListener('click', () => {
       anomalyFilter = b.dataset.anomalyFilter;
       renderAnomalies();

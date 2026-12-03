@@ -18,8 +18,10 @@ class ForeshadowFilterTest(unittest.TestCase):
         css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
 
         for status in ("all", "overdue", "planted", "paid", "dropped"):
-            self.assertIn(f'data-fs-filter="{status}"', analysis,
+            self.assertIn(f"['{status}'", analysis,
                           f"缺少 {status} 统计卡")
+        self.assertIn("card.dataset.fsFilter = key", analysis)
+        self.assertIn('data-fs-filter', analysis)
         self.assertIn("fsFilter === 'all'", analysis)
         self.assertIn("FORESHADOWS.filter(f => fsStatus(f) === fsFilter)", analysis)
         self.assertIn("fsFilter = next", analysis)

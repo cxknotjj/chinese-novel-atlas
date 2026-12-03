@@ -252,34 +252,30 @@
     mentorship: '师承', alliance: '同盟', conflict: '敌对', social: '交游'
   };
 
-  /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 随文字颜色走 */
+  /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 在 viewer.html 的模板里 */
   const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };
-  const ENTITY_ICON = {
-    character: `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <circle cx="10" cy="6.2" r="2.8"></circle>
-      <path d="M4.6 16.8c.4-3.8 2.5-5.8 5.4-5.8s5 2 5.4 5.8"></path>
-    </svg>`,
-    org: `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M3.4 8.2 10 3.8l6.6 4.4"></path>
-      <path d="M5.1 8.4v7.4M14.9 8.4v7.4M8 15.8v-4h4v4"></path>
-      <path d="M3.6 17.6h12.8"></path>
-    </svg>`,
-    item: `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M12.5 3.2 16.8 7.5 8.7 15.6H5.2v-3.5l7.3-7.3z"></path>
-      <path d="M10.6 5.1 14.9 9.4"></path>
-      <path d="M4 16.8 6.5 14.3"></path>
-    </svg>`,
-    creature: `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M6.1 12.2c-1.2 0-2.1.9-2.1 2 0 1.4 1.2 2 2.7 2h6.6c1.5 0 2.7-.6 2.7-2 0-1.1-.9-2-2.1-2H6.1z"></path>
-      <circle cx="5.6" cy="7.1" r="1.5"></circle>
-      <circle cx="9.8" cy="5.2" r="1.6"></circle>
-      <circle cx="14.4" cy="7.1" r="1.5"></circle>
-    </svg>`
-  };
+  /* ================= 模板克隆 =================
+     页面骨架全部放在 viewer.html 的 <template> 里；
+     JS 只 clone 节点并填数据，不拼 HTML 字符串。 */
+  function cloneTpl(id) {
+    const t = document.getElementById(id);
+    if (!t) throw new Error('缺少模板 ' + id);
+    return t.content.cloneNode(true);
+  }
+  function tplEl(id) {
+    return cloneTpl(id).firstElementChild;
+  }
+  function prependText(el, text) {
+    if (text) el.insertBefore(document.createTextNode(text), el.firstChild);
+  }
+
   function entityIcon(type, cls) {
-    if (!ENTITY_ICON[type]) return '';
-    const extra = cls ? ' ' + cls : '';
-    return `<span class="entity-icon entity-icon-${type}${extra}" title="${TYPE_NAME[type] || type}">${ENTITY_ICON[type]}</span>`;
+    const t = document.getElementById('tpl-icon-' + type);
+    if (!t) return null;
+    const el = t.content.firstElementChild.cloneNode(true);
+    if (cls) el.classList.add(cls);
+    el.title = TYPE_NAME[type] || type;
+    return el;
   }
   const STATUS_META = {
     overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
@@ -368,11 +364,16 @@
   /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
   function textSafetyBadge(item) {
     const f = (item && item._text_safety) || {};
-    if (f.desc === 'hidden' || f.attrs === 'hidden')
-      return '<span class="spoiler-badge">简介按进度隐藏</span>';
-    if (f.desc === 'unbounded' || f.attrs === 'unbounded')
-      return '<span class="spoiler-badge" title="该条目来自全书视角抽取，无法可靠按章裁剪">简介含全书信息</span>';
-    return '';
+    let text = '', title = '';
+    if (f.desc === 'hidden' || f.attrs === 'hidden') text = '简介按进度隐藏';
+    else if (f.desc === 'unbounded' || f.attrs === 'unbounded') {
+      text = '简介含全书信息';
+      title = '该条目来自全书视角抽取，无法可靠按章裁剪';
+    } else return null;
+    const el = tplEl('tpl-spoiler-badge');
+    el.textContent = text;
+    if (title) el.title = title;
+    return el;
   }
 
   /* 地点层级树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
@@ -645,11 +646,14 @@
 
   /** 顶栏数字随进度热更新：角色/实体数与超期伏笔红点都要重算 */
   function renderHeaderStats() {
-    document.getElementById('stats').innerHTML =
-      `<span class="cov"><b>${cutoff}</b> / ${D.meta.chapters} 章可读</span>` +
-      `<span class="book"><b>${(D.meta.chars / 10000).toFixed(0)}</b> 万字</span>` +
-      `<span><b>${D.entities.filter(e => e.type === 'character').length}</b> 角色</span>` +
-      `<span class="entities"><b>${D.entities.length}</b> 实体</span>`;
+    const stats = document.getElementById('stats');
+    stats.replaceChildren(cloneTpl('tpl-stats'));
+    const bs = stats.querySelectorAll('b');
+    bs[0].textContent = String(cutoff);
+    stats.querySelector('.cov span').textContent = String(D.meta.chapters);
+    bs[1].textContent = (D.meta.chars / 10000).toFixed(0);
+    bs[2].textContent = String(D.entities.filter(e => e.type === 'character').length);
+    bs[3].textContent = String(D.entities.length);
     const overdueCnt = FORESHADOWS.filter(f => fsStatus(f) === 'overdue').length;
     const dot = document.getElementById('fsDot');
     if (dot) {

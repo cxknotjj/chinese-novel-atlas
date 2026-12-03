@@ -53,69 +53,97 @@
       const info = placeOwnerInfo(p);
       const direct = info.direct && info.roots[0] && info.direct.id !== info.roots[0].id
         ? ` · ${info.direct.name}辖` : '';
-      return `<button class="power-place" data-power-place="${p.id}"
-        title="${escHtml(p.desc || '')}">${escHtml(p.name)}<small>第${p.first_ch || '—'}章${escHtml(direct)}${info.disputed ? ' · 交界' : ''}</small></button>`;
+      const b = tplEl('tpl-power-place');
+      b.dataset.powerPlace = p.id;
+      b.title = p.desc || '';
+      b.querySelector('.power-place-name').textContent = p.name;
+      b.querySelector('small').textContent =
+        `第${p.first_ch || '—'}章${direct}${info.disputed ? ' · 交界' : ''}`;
+      return b;
+    };
+    const gapNode = text => {
+      const el = tplEl('tpl-power-gap');
+      el.textContent = text;
+      return el;
     };
 
-    views.power.innerHTML = `
-      <div class="power-note">
-        据点由 <b>places.attrs 的所属/所属势力/势力/门派</b> 加上 <b>parent 继承</b>得出；交界只在描述明确写「交界」时列双方；没有坐标，不做地图。
-      </div>
-      <div class="power-metrics">
-        <div class="power-metric"><div class="v">${topCount}</div><div class="k">顶层势力</div></div>
-        <div class="power-metric"><div class="v">${withPlaces}</div><div class="k">有据点记录</div></div>
-        <div class="power-metric"><div class="v">${placeRealCount()}</div><div class="k">地点总数</div></div>
-        <div class="power-metric"><div class="v" style="color:${unassigned.length ? 'var(--danger)' : 'var(--ink)'}">${unassigned.length}</div><div class="k">未归属地点</div></div>
-        <div class="power-metric"><div class="v">${disputed.length + special.length}</div><div class="k">交界/共管</div></div>
-        <div class="power-metric"><div class="v">${relPairs.length}</div><div class="k">势力关系边</div></div>
-      </div>
-      <div class="power-toolbar">
-        <span>显示</span>
-        <button class="power-filter${powerOnlyOwned ? '' : ' on'}" data-power-scope="all">全部 ${topCount}</button>
-        <button class="power-filter${powerOnlyOwned ? ' on' : ''}" data-power-scope="owned">仅有据点 ${withPlaces}</button>
-        <span>· 无据点的势力保留为可核查的数据缺口</span>
-      </div>
-      <div class="power-wrap">
-        <table class="power-table">
-          <thead><tr><th>势力</th><th>据点</th><th>首现</th><th>档案 / 结局线索</th><th>势力关系</th></tr></thead>
-          <tbody>
-            ${visibleRows.map(r => `
-              <tr class="${r.places.length ? '' : 'power-gap-row'}">
-                <td>
-                  <button class="power-org" data-power-org="${r.org.id}">${entityIcon(r.org.type, 'entity-icon-sm')}${escHtml(r.org.name)}</button>
-                  ${r.subs.length ? `<span class="power-sub">下辖：${r.subs.slice(0, 4).map(x => escHtml(x.name)).join('、')}${r.subs.length > 4 ? '…' : ''}</span>` : ''}
-                </td>
-                <td><div class="power-places">${r.places.length ? r.places.slice().sort(byFirstCh).map(placeChip).join('') : '<span class="power-gap">未记录据点（数据缺口）</span>'}</div></td>
-                <td>${r.first ? '第 ' + r.first + ' 章' : '—'}</td>
-                <td><span class="power-status" title="${escHtml(r.org.desc || '')}">${escHtml((r.org.desc || '无档案').slice(0, 88))}</span></td>
-                <td><div class="power-rel">
-                  ${r.conflict.length ? `<span class="enemy">敌对</span>：${r.conflict.join('、')}` : ''}
-                  ${r.conflict.length && r.alliance.length ? '<br>' : ''}
-                  ${r.alliance.length ? `<span class="ally">同盟</span>：${r.alliance.join('、')}` : ''}
-                  ${!r.conflict.length && !r.alliance.length ? '<span class="power-gap">未见同盟/敌对边</span>' : ''}
-                </div></td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div class="power-extra">
-        <div class="power-extra-card">
-          <h3>交界与共管（不强行归给单方）</h3>
-          <div class="chips">${[...disputed, ...special].length ? [...disputed, ...special].map(p => placeChip(p)).join('') : '<span class="power-gap">无</span>'}</div>
-          <p>按原文描述标注：明确写「交界 / 争议」的地点列出双方，明确写「共管」的单列；其余不强行归给单一势力。</p>
-        </div>
-        <div class="power-extra-card">
-          <h3>未归属地点（${unassigned.length}）</h3>
-          <div class="chips">${unassigned.length ? unassigned.slice().sort(byFirstCh).map(p => placeChip(p)).join('') : '<span class="power-gap">无</span>'}</div>
-          <p>这些地点只有行政/地理 parent，没有可核实的势力归属；保留为数据缺口，不猜。</p>
-        </div>
-        <div class="power-extra-card">
-          <h3>势力关系摘录</h3>
-          <div class="chips">${relPairs.length ? relPairs.map(x => `<span class="geo-badge ${x.type === 'conflict' ? '' : ''}" style="border-color:${x.type === 'conflict' ? '#EBC9C4' : '#CFE0D2'};color:${x.type === 'conflict' ? 'var(--danger)' : 'var(--ok)'}">${x.type === 'conflict' ? '敌对' : '同盟'} · ${escHtml(x.a)} ↔ ${escHtml(x.b)}</span>`).join('') : '<span class="power-gap">无</span>'}</div>
-          <p>来自 relations 的 alliance / conflict 边；只展示势力顶层，不把人物关系混进来。</p>
-        </div>
-      </div>
-    `;
+    views.power.replaceChildren(cloneTpl('tpl-power-page'));
+    const metricDefs = [
+      [topCount, '顶层势力'],
+      [withPlaces, '有据点记录'],
+      [placeRealCount(), '地点总数'],
+      [unassigned.length, '未归属地点', unassigned.length ? 'var(--danger)' : 'var(--ink)'],
+      [disputed.length + special.length, '交界/共管'],
+      [relPairs.length, '势力关系边']
+    ];
+    const metrics = views.power.querySelector('.power-metrics');
+    metricDefs.forEach(([v, k, color]) => {
+      const m = tplEl('tpl-power-metric');
+      m.querySelector('.v').textContent = String(v);
+      if (color) m.querySelector('.v').style.color = color;
+      m.querySelector('.k').textContent = k;
+      metrics.append(m);
+    });
+
+    const scopeBtns = views.power.querySelectorAll('[data-power-scope]');
+    scopeBtns[0].textContent = `全部 ${topCount}`;
+    scopeBtns[1].textContent = `仅有据点 ${withPlaces}`;
+    scopeBtns[powerOnlyOwned ? 1 : 0].classList.add('on');
+
+    const tbody = views.power.querySelector('tbody');
+    visibleRows.forEach(r => {
+      const tr = tplEl('tpl-power-row');
+      if (!r.places.length) tr.classList.add('power-gap-row');
+      const orgBtn = tr.querySelector('.power-org');
+      orgBtn.dataset.powerOrg = r.org.id;
+      orgBtn.textContent = r.org.name;
+      const ic = entityIcon(r.org.type, 'entity-icon-sm');
+      if (ic) orgBtn.prepend(ic);
+      const subEl = tr.querySelector('.power-sub');
+      if (r.subs.length) {
+        subEl.textContent = `下辖：${r.subs.slice(0, 4).map(x => x.name).join('、')}${r.subs.length > 4 ? '…' : ''}`;
+      } else subEl.remove();
+      const placesHost = tr.querySelector('.power-places');
+      if (r.places.length) r.places.slice().sort(byFirstCh).forEach(pl => placesHost.append(placeChip(pl)));
+      else placesHost.append(gapNode('未记录据点（数据缺口）'));
+      tr.querySelector('.power-first').textContent = r.first ? '第 ' + r.first + ' 章' : '—';
+      const status = tr.querySelector('.power-status');
+      status.title = r.org.desc || '';
+      status.textContent = (r.org.desc || '无档案').slice(0, 88);
+      const relHost = tr.querySelector('.power-rel');
+      if (r.conflict.length) {
+        relHost.append(tplEl('tpl-power-enemy'), document.createTextNode(`：${r.conflict.join('、')}`));
+      }
+      if (r.conflict.length && r.alliance.length) relHost.append(document.createElement('br'));
+      if (r.alliance.length) {
+        relHost.append(tplEl('tpl-power-ally'), document.createTextNode(`：${r.alliance.join('、')}`));
+      }
+      if (!r.conflict.length && !r.alliance.length) {
+        relHost.append(gapNode('未见同盟/敌对边'));
+      }
+      tbody.append(tr);
+    });
+
+    const extras = views.power.querySelectorAll('.power-extra-card');
+    const disputeHost = extras[0].querySelector('.chips');
+    if (disputed.length + special.length) {
+      [...disputed, ...special].forEach(pl => disputeHost.append(placeChip(pl)));
+    } else disputeHost.append(gapNode('无'));
+    extras[1].querySelector('h3').textContent = `未归属地点（${unassigned.length}）`;
+    const unassignedHost = extras[1].querySelector('.chips');
+    if (unassigned.length) unassigned.slice().sort(byFirstCh).forEach(pl => unassignedHost.append(placeChip(pl)));
+    else unassignedHost.append(gapNode('无'));
+    const relHost = extras[2].querySelector('.chips');
+    if (relPairs.length) {
+      relPairs.forEach(x => {
+        const badge = tplEl('tpl-power-rel-badge');
+        const isConflict = x.type === 'conflict';
+        badge.style.borderColor = isConflict ? '#EBC9C4' : '#CFE0D2';
+        badge.style.color = isConflict ? 'var(--danger)' : 'var(--ok)';
+        badge.textContent = `${isConflict ? '敌对' : '同盟'} · ${x.a} ↔ ${x.b}`;
+        relHost.append(badge);
+      });
+    } else relHost.append(gapNode('无'));
 
     views.power.querySelectorAll('[data-power-scope]').forEach(b => b.addEventListener('click', () => {
       powerOnlyOwned = b.dataset.powerScope === 'owned';
@@ -185,50 +213,47 @@
     chPage = Math.min(chPage, chPages - 1);
     const pageCh = sortedCh.slice(chPage * CH_PAGE_SIZE, (chPage + 1) * CH_PAGE_SIZE);
 
-    views.rhythm.innerHTML = `
-      ${sampled ? `<div class="sample-note">
-        章节数据为抽样（${CHAPTERS.length} / ${done} 章），爽点间隔与钩子率仅供参考；全量分析后指标才准确。
-      </div>` : ''}
-      <div class="metric-row">
-        <div class="metric ${hookWarn ? 'warn' : ''}">
-          <div class="k">章末钩子率</div>
-          <div class="v">${(hookRate * 100).toFixed(0)}%</div>
-          <div class="b">${isFanqie ? '番茄基准 80%' : '起点基准 60%'}</div>
-        </div>
-        <div class="metric">
-          <div class="k">爽点间隔</div>
-          <div class="v">${gap}</div>
-          <div class="b">${isFanqie ? '番茄基准 3 章' : '起点基准 10 章'}</div>
-        </div>
-        <div class="metric">
-          <div class="k">平均章字数</div>
-          <div class="v">${avgWords}</div>
-          <div class="b">${isFanqie ? '番茄基准 4000' : '起点基准 6000'}</div>
-        </div>
-        <div class="metric">
-          <div class="k">已分析章节</div>
-          <div class="v">${CHAPTERS.length}</div>
-          <div class="b">全书 ${D.meta.chapters} 章</div>
-        </div>
-      </div>
+    views.rhythm.replaceChildren(cloneTpl('tpl-rhythm-page'));
+    const sample = views.rhythm.querySelector('.sample-note');
+    if (sampled) {
+      sample.textContent =
+        `章节数据为抽样（${CHAPTERS.length} / ${done} 章），爽点间隔与钩子率仅供参考；全量分析后指标才准确。`;
+    } else sample.remove();
 
-      <h2>张力曲线 <span class="n">每点一章，颜色为情绪</span></h2>
-      <div class="rhythm-wrap">${svgLine()}</div>
+    const metricDefs = [
+      ['章末钩子率', `${(hookRate * 100).toFixed(0)}%`, isFanqie ? '番茄基准 80%' : '起点基准 60%', hookWarn],
+      ['爽点间隔', gap, isFanqie ? '番茄基准 3 章' : '起点基准 10 章', false],
+      ['平均章字数', String(avgWords), isFanqie ? '番茄基准 4000' : '起点基准 6000', false],
+      ['已分析章节', String(CHAPTERS.length), `全书 ${D.meta.chapters} 章`, false]
+    ];
+    const metricRow = views.rhythm.querySelector('.metric-row');
+    metricDefs.forEach(([k, v, b, warn]) => {
+      const m = tplEl('tpl-metric');
+      if (warn) m.classList.add('warn');
+      m.querySelector('.k').textContent = k;
+      m.querySelector('.v').textContent = v;
+      m.querySelector('.b').textContent = b;
+      metricRow.append(m);
+    });
 
-      <h2>章节明细 <span class="n">按张力排序 · 第 ${chPage + 1} / ${chPages} 页</span></h2>
-      <div class="ch-list">
-        ${pageCh.map(c => `
-          <div class="ch-row" data-ch="${c.ch}">
-            <div class="ch-no">第 ${c.ch} 章</div>
-            <div>
-              <div class="ch-title">${c.title}</div>
-              <div class="ch-hook">${c.hook || '无钩子'}</div>
-            </div>
-            <div class="ch-badge" style="color:${EMOTION_COLOR[c.emotion] || '#888'}">${c.emotion} · ${c.tension}</div>
-          </div>`).join('')}
-      </div>
-      ${pagerHTML(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage')}
-    `;
+    // 张力曲线是动态 SVG 路径，保留字符串生成
+    views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
+    views.rhythm.querySelectorAll('h2 .n')[1].textContent =
+      `按张力排序 · 第 ${chPage + 1} / ${chPages} 页`;
+    const chList = views.rhythm.querySelector('.ch-list');
+    pageCh.forEach(c => {
+      const row = tplEl('tpl-ch-row');
+      row.dataset.ch = c.ch;
+      row.querySelector('.ch-no').textContent = `第 ${c.ch} 章`;
+      row.querySelector('.ch-title').textContent = c.title;
+      row.querySelector('.ch-hook').textContent = c.hook || '无钩子';
+      const badge = row.querySelector('.ch-badge');
+      badge.style.color = EMOTION_COLOR[c.emotion] || '#888';
+      badge.textContent = `${c.emotion} · ${c.tension}`;
+      chList.append(row);
+    });
+    const pager = pagerEl(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage');
+    if (pager) views.rhythm.querySelector('.rhythm-pager').append(pager);
     views.rhythm.querySelectorAll('[data-ch]').forEach(row => {
       row.addEventListener('click', () => {
         const c = CHAPTERS.find(x => x.ch === +row.dataset.ch);
@@ -245,19 +270,33 @@
   }
 
   function showChapter(c) {
-    panelBody.innerHTML = `
-      <h2 class="ent-name">第 ${c.ch} 章</h2>
-      <div class="ent-meta">${c.title} · ${c.words} 字 · 张力 ${c.tension}</div>
-      <div class="chips">
-        <span class="chip" style="color:${EMOTION_COLOR[c.emotion] || '#888'}">${c.emotion}</span>
-        ${c.hook_type ? `<span class="chip">钩子：${c.hook_type}</span>` : ''}
-      </div>
-      <p class="ent-desc">${c.summary}</p>
-      ${c.hook ? `<div class="sec-title">章末钩子</div><div class="attrs">${c.hook}</div>` : ''}
-      ${(c.battles || []).length ? `<div class="sec-title" style="margin-top:16px">战斗</div>
-        ${c.battles.map(b => `<div class="attrs">${(byId.get(b.a || b.s) || {}).name || '未知'} vs ${(byId.get(b.b || b.t) || {}).name || '未知'}
-          · 境界差 ${b.gap > 0 ? '+' : ''}${b.gap} · ${b.note}</div>`).join('')}` : ''}
-    `;
+    panelBody.replaceChildren(cloneTpl('tpl-panel-chapter'));
+    panelBody.querySelector('.chapter-no').textContent = String(c.ch);
+    panelBody.querySelector('.ent-meta').textContent =
+      `${c.title} · ${c.words} 字 · 张力 ${c.tension}`;
+    const emoChip = panelBody.querySelector('.chip-emotion');
+    emoChip.style.color = EMOTION_COLOR[c.emotion] || '#888';
+    emoChip.textContent = c.emotion;
+    if (c.hook_type) {
+      const chip = tplEl('tpl-chip');
+      chip.textContent = `钩子：${c.hook_type}`;
+      panelBody.querySelector('.chips').append(chip);
+    }
+    panelBody.querySelector('.ent-desc').textContent = c.summary;
+    const hookSec = panelBody.querySelector('.chapter-hook');
+    if (c.hook) hookSec.querySelector('.attrs').textContent = c.hook;
+    else hookSec.remove();
+    const battleSec = panelBody.querySelector('.chapter-battles');
+    if ((c.battles || []).length) {
+      const list = battleSec.querySelector('.chapter-battle-list');
+      c.battles.forEach(b => {
+        const row = tplEl('tpl-panel-battle');
+        row.textContent =
+          `${(byId.get(b.a || b.s) || {}).name || '未知'} vs ${(byId.get(b.b || b.t) || {}).name || '未知'}` +
+          ` · 境界差 ${b.gap > 0 ? '+' : ''}${b.gap} · ${b.note}`;
+        list.append(row);
+      });
+    } else battleSec.remove();
     panel.classList.add('open');
     animatePanelBody();
   }
@@ -306,23 +345,32 @@
     realmCharPage = Math.min(realmCharPage, charPages - 1);
     const pageChars = chars.slice(realmCharPage * REALM_PAGE_SIZE, (realmCharPage + 1) * REALM_PAGE_SIZE);
 
-    const ladder = REALMS.map(r => {
+    const ladder = document.createDocumentFragment();
+    REALMS.forEach(r => {
       const st = r.stages || [];
       const base = realmBaseColor(r.id);
-      const bars = st.length
-        ? `<div class="rbar">${st.map((s, j) =>
-            `<i style="background:${realmTone(r.id, st.length > 1 ? j / (st.length - 1) : 0)}" title="${s}"></i>`
-          ).join('')}</div>`
-        : '';
       const seen = st.length
         ? (D.entities.flatMap(e => e.power_history || []).filter(p => p.realm === r.id).length) : 0;
-      return `
-      <div class="realm-step" style="background:linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)});border-color:${shade(base, 66)};border-left:3px solid ${shade(base, 48)}">
-        <div class="rn" style="color:${shade(base, 32)}">${r.name}${r.kind === 'technique_tier' ? ' · 功法层级' : ''}</div>
-        <div class="rs">${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}</div>
-        ${bars}
-      </div>`;
-    }).join('');
+      const step = tplEl('tpl-realm-step');
+      step.style.background = `linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)})`;
+      step.style.borderColor = shade(base, 66);
+      step.style.borderLeft = `3px solid ${shade(base, 48)}`;
+      const rn = step.querySelector('.rn');
+      rn.style.color = shade(base, 32);
+      rn.textContent = r.name + (r.kind === 'technique_tier' ? ' · 功法层级' : '');
+      step.querySelector('.rs').textContent =
+        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}`;
+      const barHost = step.querySelector('.rbar');
+      if (st.length) {
+        st.forEach((s, j) => {
+          const bar = tplEl('tpl-realm-bar');
+          bar.style.background = realmTone(r.id, st.length > 1 ? j / (st.length - 1) : 0);
+          bar.title = s;
+          barHost.append(bar);
+        });
+      } else barHost.remove();
+      ladder.append(step);
+    });
 
     const W = 800, P = 4;
     const minC = 1, maxC = CURRENT_CH;
@@ -339,24 +387,34 @@
       return a;
     }
 
-    const rows = pageChars.map(e => {
+    const rows = document.createDocumentFragment();
+    pageChars.forEach(e => {
       const h = e.power_history;
       const inferred = e._inferred;
-      const segs = h.map((p, i) => {
+      const isMain = e.id === mainId;
+      const row = tplEl('tpl-gantt-row');
+      if (isMain) row.classList.add('main');
+      const nameEl = row.querySelector('.gantt-name');
+      nameEl.dataset.ent = e.id;
+      nameEl.textContent = e.name + (isMain ? ' ★' : '');
+      const track = row.querySelector('.gantt-track');
+      h.forEach((p, i) => {
         const from = p.ch;
         const to = (i + 1 < h.length) ? h[i + 1].ch : (e.last_ch || CURRENT_CH);
-        return `<div class="gantt-seg${inferred ? ' inferred' : ''}" data-ent="${e.id}" style="left:${(X(from) / W * 100).toFixed(2)}%;
-          width:${Math.max((X(to) - X(from)) / W * 100, 0.8).toFixed(2)}%;
-          background:${realmSegFill(p, h[i + 1])}" title="${powerFull(p)} · 第${from}章${p.note ? ' · ' + p.note : ''}"></div>`;
-      }).join('');
+        const seg = tplEl('tpl-gantt-seg');
+        if (inferred) seg.classList.add('inferred');
+        seg.dataset.ent = e.id;
+        seg.style.left = (X(from) / W * 100).toFixed(2) + '%';
+        seg.style.width = Math.max((X(to) - X(from)) / W * 100, 0.8).toFixed(2) + '%';
+        seg.style.background = realmSegFill(p, h[i + 1]);
+        seg.title = `${powerFull(p)} · 第${from}章${p.note ? ' · ' + p.note : ''}`;
+        track.append(seg);
+      });
       const latest = h[h.length - 1];
-      const isMain = e.id === mainId;
-      return `<div class="gantt-row${isMain ? ' main' : ''}">
-        <div class="gantt-name" data-ent="${e.id}">${e.name}${isMain ? ' ★' : ''}</div>
-        <div class="gantt-track">${segs}</div>
-        <div class="gantt-now">${powerFull(latest)}${inferred ? ' · 推定' : ''}</div>
-      </div>`;
-    }).join('');
+      row.querySelector('.gantt-now').textContent =
+        powerFull(latest) + (inferred ? ' · 推定' : '');
+      rows.append(row);
+    });
 
     const battles = [];
     CHAPTERS.forEach(c => (c.battles || []).forEach(b => battles.push(Object.assign({ ch: c.ch }, b))));
@@ -364,41 +422,49 @@
     realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
     const pageBattles = battles.slice(realmBattlePage * BATTLE_PAGE_SIZE, (realmBattlePage + 1) * BATTLE_PAGE_SIZE);
 
-    views.realms.innerHTML = `
-      <h2>境界阶梯 <span class="n">${REALMS.length} 级</span></h2>
-      <div class="realm-ladder">${ladder}</div>
+    views.realms.replaceChildren(cloneTpl('tpl-realms-page'));
+    const h2ns = views.realms.querySelectorAll('h2 .n');
+    h2ns[0].textContent = `${REALMS.length} 级`;
+    views.realms.querySelector('.realm-ladder').append(ladder);
+    h2ns[1].textContent = `横轴为章号 · 第 ${realmCharPage + 1} / ${charPages} 页`;
+    views.realms.querySelector('.gantt-rows').append(rows);
+    const axis = views.realms.querySelector('.gantt-axis');
+    [1, 30, 60, 90, CURRENT_CH].forEach(c => {
+      const tick = tplEl('tpl-gantt-tick');
+      tick.style.left = (X(c) / W * 100).toFixed(2) + '%';
+      tick.textContent = String(c);
+      axis.append(tick);
+    });
+    const realmPager = pagerEl(chars.length, realmCharPage, REALM_PAGE_SIZE, 'realmpage');
+    if (realmPager) views.realms.querySelector('.realm-pager').append(realmPager);
 
-      <h2>各角色境界轨迹 <span class="n">横轴为章号 · 第 ${realmCharPage + 1} / ${charPages} 页</span></h2>
-      <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
-      <div class="gantt">
-        ${rows}
-        <div class="gantt-axis" style="margin-left:78px">
-          ${[1, 30, 60, 90, CURRENT_CH].map(c => `
-            <span class="gantt-tick" style="left:${(X(c) / W * 100).toFixed(2)}%">${c}</span>`).join('')}
-        </div>
-      </div>
-      ${pagerHTML(chars.length, realmCharPage, REALM_PAGE_SIZE, 'realmpage')}
-
-      ${battles.length ? `
-      <h2>战斗记录 <span class="n">负值为越级挑战 · 第 ${realmBattlePage + 1} / ${battlePages} 页</span></h2>
-      ${pageBattles.map(b => {
+    const battleSec = views.realms.querySelector('.battle-section');
+    if (!battles.length) battleSec.remove();
+    else {
+      battleSec.querySelector('h2 .n').textContent =
+        `负值为越级挑战 · 第 ${realmBattlePage + 1} / ${battlePages} 页`;
+      const list = battleSec.querySelector('.battle-list');
+      pageBattles.forEach(b => {
         const pa = powerAtCh(b.a || b.s, b.ch), pb = powerAtCh(b.b || b.t, b.ch);
         const diff = levelNum(pa) - levelNum(pb);
-        return `
-        <div class="battle-row">
-          <div class="ch-no" style="color:#9A9488">第 ${b.ch} 章</div>
-          <div class="battle-vs">
-            <span>${(byId.get(b.a || b.s) || {}).name || '未知'} <b>${powerFull(pa)}</b></span>
-            <span class="vs">vs</span>
-            <span>${(byId.get(b.b || b.t) || {}).name || '未知'} <b>${powerFull(pb)}</b></span>
-          </div>
-          <div style="color:${diff < 0 ? '#C0392B' : '#5A7A5E'}">
-            ${diff < 0 ? `境界差 ${fbLayer(diff)} · 越级` : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶'}
-          </div>
-        </div>`;
-      }).join('')}
-      ${pagerHTML(battles.length, realmBattlePage, BATTLE_PAGE_SIZE, 'battlepage')}` : ''}
-    `;
+        const row = tplEl('tpl-battle-row');
+        const chEl = row.querySelector('.ch-no');
+        chEl.style.color = '#9A9488';
+        chEl.textContent = `第 ${b.ch} 章`;
+        row.querySelector('.battle-a-name').textContent = (byId.get(b.a || b.s) || {}).name || '未知';
+        row.querySelector('.battle-a b').textContent = powerFull(pa);
+        row.querySelector('.battle-b-name').textContent = (byId.get(b.b || b.t) || {}).name || '未知';
+        row.querySelector('.battle-b b').textContent = powerFull(pb);
+        const diffEl = row.querySelector('.battle-diff');
+        diffEl.style.color = diff < 0 ? '#C0392B' : '#5A7A5E';
+        diffEl.textContent = diff < 0
+          ? `境界差 ${fbLayer(diff)} · 越级`
+          : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶';
+        list.append(row);
+      });
+      const battlePager = pagerEl(battles.length, realmBattlePage, BATTLE_PAGE_SIZE, 'battlepage');
+      if (battlePager) battleSec.querySelector('.battle-pager').append(battlePager);
+    }
     views.realms.querySelectorAll('[data-ent]').forEach(el => {
       el.addEventListener('click', () => select(el.dataset.ent));
     });
@@ -442,17 +508,27 @@
     return { label: '无后续提及', ch: null, note: '埋下后未再出现，仍待回收或已被作者放弃' };
   }
 
-  function fsEvidenceHTML(f) {
+  function fillFsEvidence(host, f) {
     const ev = fsEvidence(f);
     const c = ev.ch ? chByCh.get(ev.ch) : null;
-    const quoteOf = e => e && e.quote
-      ? `<span style="color:#A9A397">｜原文（${escHtml(e.coordinate || '')}）：${escHtml(e.quote)}</span>`
-      : '';
-    return `<div class="fs-evidence">
-      <b>${ev.label}</b>${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}
-      ${c && c.summary ? `<span style="color:#A9A397">｜章节摘要：${c.summary.slice(0, 76)}</span>` : ''}
-      ${quoteOf(f.plant_evidence)}${quoteOf(f.payoff_evidence)}
-    </div>`;
+    const el = tplEl('tpl-fs-evidence');
+    el.querySelector('b').textContent = ev.label;
+    el.querySelector('.fs-ev-main').textContent =
+      `${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}`;
+    const summaryEl = el.querySelector('.fs-ev-summary');
+    if (c && c.summary) {
+      summaryEl.style.color = '#A9A397';
+      summaryEl.textContent = `｜章节摘要：${c.summary.slice(0, 76)}`;
+    } else summaryEl.remove();
+    [['.fs-ev-quote-plant', f.plant_evidence], ['.fs-ev-quote-payoff', f.payoff_evidence]]
+      .forEach(([sel, e]) => {
+        const quoteEl = el.querySelector(sel);
+        if (e && e.quote) {
+          quoteEl.style.color = '#A9A397';
+          quoteEl.textContent = `｜原文（${e.coordinate || ''}）：${e.quote}`;
+        } else quoteEl.remove();
+      });
+    host.append(el);
   }
 
   function renderForeshadow() {
@@ -475,70 +551,74 @@
     const doneTotal = (D.meta.coverage && D.meta.coverage.chapters_done) || CURRENT_CH;
     const partial = doneTotal < D.meta.chapters;
     const atCutoff = CURRENT_CH < doneTotal;
-    views.foreshadow.innerHTML = `
-      ${(partial || atCutoff) ? `<div class="sample-note">
-        当前停在第 ${CURRENT_CH} 章${atCutoff ? `（档案已分析到第 ${doneTotal} 章，后续默认锁定）` : `（全书 ${D.meta.chapters} 章中的前 ${doneTotal} 章）`}。
-        「超期」看的是<b>沉默时长</b>：距最后一次提及超过 ${FS_THRESHOLD} 章才会标红
-        （阈值 = 当前进度 ${CURRENT_CH} 章 × 15%，下限 50）。
-        埋得久但一直在提的主线伏笔不算超期；埋下去就再没管过的才会。
-        当前进度之后的回收与提及已从视图移除。
-      </div>` : ''}
-      <div class="fs-summary" id="fsSummary">
-        <div class="fs-stat${fsFilter === 'all' ? ' on' : ''}" data-fs-filter="all" role="button" tabindex="0">
-          <div class="v">${FORESHADOWS.length}</div><div class="k">全部</div>
-        </div>
-        <div class="fs-stat alarm${fsFilter === 'overdue' ? ' on' : ''}" data-fs-filter="overdue" role="button" tabindex="0">
-          <div class="v">${counts.overdue}</div>
-          <div class="k">已超期（>${FS_THRESHOLD} 章未收）</div>
-        </div>
-        <div class="fs-stat${fsFilter === 'planted' ? ' on' : ''}" data-fs-filter="planted" role="button" tabindex="0">
-          <div class="v">${counts.planted}</div><div class="k">待回收</div>
-        </div>
-        <div class="fs-stat${fsFilter === 'evergreen' ? ' on' : ''}" data-fs-filter="evergreen" role="button" tabindex="0">
-          <div class="v">${counts.evergreen}</div><div class="k">常驻设定</div>
-        </div>
-        <div class="fs-stat${fsFilter === 'paid' ? ' on' : ''}" data-fs-filter="paid" role="button" tabindex="0">
-          <div class="v">${counts.paid}</div><div class="k">有回收章</div>
-        </div>
-        <div class="fs-stat${fsFilter === 'dropped' ? ' on' : ''}" data-fs-filter="dropped" role="button" tabindex="0">
-          <div class="v">${counts.dropped}</div><div class="k">已放弃</div>
-        </div>
-      </div>
-      <div class="fs-meta" style="margin:2px 0 10px">
-        判定口径：<b>有回收章</b>只认明确的回收章；只有“再次提及”仍归入待回收/超期，并单列证据；<b>无后续提及</b>表示埋下后再没出现。点上方数字卡只看该状态，点「全部」恢复。
-      </div>
+    views.foreshadow.replaceChildren(cloneTpl('tpl-foreshadow-page'));
+    const sample = views.foreshadow.querySelector('.sample-note');
+    if (partial || atCutoff) {
+      sample.querySelector('.sn-cut').textContent = String(CURRENT_CH);
+      sample.querySelector('.sn-cut2').textContent = String(CURRENT_CH);
+      sample.querySelector('.sn-threshold').textContent = String(FS_THRESHOLD);
+      sample.querySelector('.sn-done').textContent = atCutoff
+        ? `（档案已分析到第 ${doneTotal} 章，后续默认锁定）`
+        : `（全书 ${D.meta.chapters} 章中的前 ${doneTotal} 章）`;
+    } else sample.remove();
 
-      <h2>伏笔台账 <span class="n">${filterLabel} · ${sorted.length} 条 · 第 ${fsPage + 1} / ${pages} 页</span></h2>
-      ${pageRows.length ? pageRows.map(f => {
+    const summary = views.foreshadow.querySelector('.fs-summary');
+    [
+      ['all', FORESHADOWS.length, '全部', false],
+      ['overdue', counts.overdue, `已超期（>${FS_THRESHOLD} 章未收）`, true],
+      ['planted', counts.planted, '待回收', false],
+      ['evergreen', counts.evergreen, '常驻设定', false],
+      ['paid', counts.paid, '有回收章', false],
+      ['dropped', counts.dropped, '已放弃', false]
+    ].forEach(([key, value, label, alarm]) => {
+      const card = tplEl('tpl-fs-stat');
+      card.dataset.fsFilter = key;
+      if (alarm) card.classList.add('alarm');
+      if (fsFilter === key) card.classList.add('on');
+      card.querySelector('.v').textContent = String(value);
+      card.querySelector('.k').textContent = label;
+      summary.append(card);
+    });
+
+    views.foreshadow.querySelector('h2 .n').textContent =
+      `${filterLabel} · ${sorted.length} 条 · 第 ${fsPage + 1} / ${pages} 页`;
+    const list = views.foreshadow.querySelector('.fs-list');
+    if (!pageRows.length) list.append(cloneTpl('tpl-fs-empty'));
+    else {
+      pageRows.forEach(f => {
         const st = fsStatus(f);
         const meta = STATUS_META[st];
         const end = f.payoff_ch || CURRENT_CH;
         const leftPct = (f.plant_ch / maxC) * 100;
         const widthPct = Math.max(((end - f.plant_ch) / maxC) * 100, 1);
         const overPct = f.payoff_ch ? 0 : Math.max(((CURRENT_CH - f.plant_ch) / maxC) * 100 - widthPct, 0);
-        return `
-        <div class="fs-row">
-          <div class="fs-head">
-            <span class="fs-content">${f.content}</span>
-            <span class="fs-badge" style="color:${meta.color};background:${meta.bg}">${meta.cn}</span>
-          </div>
-          <div class="fs-meta">
-            第 ${f.plant_ch} 章埋${f.payoff_ch
-              ? ` · 第 ${f.payoff_ch} 章收 · 跨 ${f.payoff_ch - f.plant_ch} 章`
-              : ` · 已过 ${CURRENT_CH - f.plant_ch} 章`}${!f.payoff_ch && f.last_mention_ch
-              ? ` · 最后提及第 ${f.last_mention_ch} 章（沉默 ${fsSilent(f)} 章）`
-              : !f.payoff_ch ? ' · 埋下后再未提及' : ''}
-            ${f.thread ? ` · 线索「${f.thread}」` : ''}
-          </div>
-          ${fsEvidenceHTML(f)}
-          <div class="fs-bar">
-            <div class="span" style="left:${leftPct}%;width:${widthPct}%;background:${meta.color}"></div>
-            ${overPct > 0 && st === 'overdue' ? `<div class="over" style="left:${leftPct + widthPct}%;width:${overPct}%"></div>` : ''}
-          </div>
-        </div>`;
-      }).join('') : `<div class="fs-empty">当前筛选下没有伏笔。点「全部」查看所有。</div>`}
-      ${pagerHTML(sorted.length, fsPage, FS_PAGE_SIZE, 'fspage')}
-    `;
+        const row = tplEl('tpl-fs-row');
+        row.querySelector('.fs-content').textContent = f.content;
+        const badge = row.querySelector('.fs-badge');
+        badge.style.color = meta.color;
+        badge.style.background = meta.bg;
+        badge.textContent = meta.cn;
+        row.querySelector('.fs-meta').textContent =
+          `第 ${f.plant_ch} 章埋${f.payoff_ch
+            ? ` · 第 ${f.payoff_ch} 章收 · 跨 ${f.payoff_ch - f.plant_ch} 章`
+            : ` · 已过 ${CURRENT_CH - f.plant_ch} 章`}${!f.payoff_ch && f.last_mention_ch
+            ? ` · 最后提及第 ${f.last_mention_ch} 章（沉默 ${fsSilent(f)} 章）`
+            : !f.payoff_ch ? ' · 埋下后再未提及' : ''}${f.thread ? ` · 线索「${f.thread}」` : ''}`;
+        fillFsEvidence(row.querySelector('.fs-evidence-host'), f);
+        const bar = row.querySelector('.fs-bar .span');
+        bar.style.left = leftPct + '%';
+        bar.style.width = widthPct + '%';
+        bar.style.background = meta.color;
+        const over = row.querySelector('.fs-bar .over');
+        if (overPct > 0 && st === 'overdue') {
+          over.style.left = (leftPct + widthPct) + '%';
+          over.style.width = overPct + '%';
+        } else over.remove();
+        list.append(row);
+      });
+    }
+    const pager = pagerEl(sorted.length, fsPage, FS_PAGE_SIZE, 'fspage');
+    if (pager) views.foreshadow.querySelector('.fs-pager').append(pager);
     views.foreshadow.querySelectorAll('[data-fs-filter]').forEach(card => {
       const apply = () => {
         const next = card.dataset.fsFilter;

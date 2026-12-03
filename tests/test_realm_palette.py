@@ -28,7 +28,7 @@ class RealmPaletteTest(unittest.TestCase):
 
         self.assertIn("function realmSegFill", analysis)
         self.assertIn("linear-gradient(90deg", analysis)
-        self.assertIn("border-left:3px solid", analysis)
+        self.assertIn("borderLeft = `3px solid", analysis)
 
 
 if __name__ == "__main__":

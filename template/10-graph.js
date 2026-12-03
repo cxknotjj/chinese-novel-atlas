@@ -152,8 +152,17 @@
     all.classList.toggle('on', graphScope === 'all');
     // 势力列表随数据变化：切进度后可能多出或少掉阵营，按签名重填
     if (sel.dataset.groups !== groups.join('|')) {
-      sel.innerHTML = `<option value="">全部势力</option>` +
-        groups.map(g => `<option value="${g}">${g}</option>`).join('');
+      sel.replaceChildren();
+      const noneOpt = tplEl('tpl-map-option');
+      noneOpt.value = '';
+      noneOpt.textContent = '全部势力';
+      sel.append(noneOpt);
+      groups.forEach(g => {
+        const o = tplEl('tpl-map-option');
+        o.value = g;
+        o.textContent = g;
+        sel.append(o);
+      });
       sel.dataset.groups = groups.join('|');
       if (!groups.includes(groupFilter)) groupFilter = '';   // 选中的势力已不存在
       if (!sel.dataset.bound) {

@@ -208,17 +208,18 @@
 
   function relColor(t) { return (REL_STYLE[t] || REL_STYLE.social).color; }
 
-  function renderPowerHistory(e) {
+  function fillPowerHistory(host, e) {
     const h = e.power_history || [];
-    if (!h.length) return '';
-    return `<div class="sec-title" style="margin-top:18px">境界轨迹</div>
-      <div class="power-list">
-      ${h.map(p => `<div class="power-row">
-        <span class="power-ch">第 ${p.ch} 章</span>
-        <span><span class="power-realm">${powerFull(p)}</span>
-        ${p.note ? `<span class="power-note"> · ${p.note}</span>` : ''}</span>
-      </div>`).join('')}
-      </div>`;
+    if (!h.length) { host.remove(); return; }
+    const list = host.querySelector('.power-list');
+    h.forEach(p => {
+      const row = tplEl('tpl-power-history-row');
+      row.querySelector('.power-ch').textContent = `第 ${p.ch} 章`;
+      row.querySelector('.power-realm').textContent = powerFull(p);
+      if (p.note) row.querySelector('.power-note').textContent = ' · ' + p.note;
+      else row.querySelector('.power-note').remove();
+      list.append(row);
+    });
   }
 
   function select(id, opts = {}) {
@@ -237,35 +238,71 @@
       (f.content || '').includes(e.name) ||
       (f.note || '').includes(e.name));
 
-    panelBody.innerHTML = `
-      <h2 class="ent-name">${entityIcon(e.type, 'entity-icon-lg')}<span>${e.name}</span></h2>
-      <div class="ent-meta">
-        ${TYPE_NAME[e.type] || ''} · 第 ${e.first_ch} 章登场${e.last_ch ? ` · 第 ${e.last_ch} 章退场` : ''}
-        ${power ? ` · 当前 ${powerFull(power)}` : ''}
-      </div>
-      <div class="chips">
-        <span class="chip grp" style="background:${GROUP_COLOR[e.group] || '#999'}">${e.group}</span>
-        ${(e.aliases || []).map(a => `<span class="chip">${a}</span>`).join('')}
-      </div>
-      <p class="ent-desc">${e.desc || ''}${textSafetyBadge(e)}</p>
-      ${e.attrs ? `<div class="sec-title">档案</div><div class="attrs">${
-        Object.entries(e.attrs).map(([k, v]) => `<b>${k}</b> · ${v}`).join('<br>')
-      }</div>` : ''}
-      ${renderPowerHistory(e)}
-      <div class="sec-title" style="margin-top:18px">关系 · ${neighbors.length}</div>
-      ${neighbors.map(n => `
-        <div class="rel-item" data-goto="${n.other.id}">
-          <span class="rel-dot" style="background:${relColor(n.rel.type)}"></span>
-          <span class="rel-name">${entityIcon(n.other.ref.type, 'entity-icon-sm')}${n.other.name}</span>
-          <span class="rel-label">${n.rel.label || REL_CN[n.rel.type] || ''}</span>
-        </div>`).join('')}
-      ${myForeshadows.length ? `<div class="sec-title" style="margin-top:18px">相关伏笔</div>` +
-        myForeshadows.map(f => `
-          <div class="rel-item">
-            <span class="rel-dot" style="background:${STATUS_META[fsStatus(f)].color}"></span>
-            <span class="rel-name" style="font-size:12px">${f.content}</span>
-          </div>`).join('') : ''}
-    `;
+    panelBody.replaceChildren(cloneTpl('tpl-panel-entity'));
+    const iconHost = panelBody.querySelector('.ent-icon-lg');
+    const ic = entityIcon(e.type, 'entity-icon-lg');
+    if (ic) iconHost.append(ic);
+    panelBody.querySelector('.ent-name-text').textContent = e.name;
+    panelBody.querySelector('.ent-meta').textContent =
+      `${TYPE_NAME[e.type] || ''} · 第 ${e.first_ch} 章登场${e.last_ch ? ` · 第 ${e.last_ch} 章退场` : ''}` +
+      `${power ? ` · 当前 ${powerFull(power)}` : ''}`;
+    const grp = panelBody.querySelector('.chip.grp');
+    grp.style.background = GROUP_COLOR[e.group] || '#999';
+    grp.textContent = e.group;
+    const aliasHost = panelBody.querySelector('.alias-chips');
+    (e.aliases || []).forEach(a => {
+      const chip = tplEl('tpl-chip');
+      chip.textContent = a;
+      aliasHost.append(chip);
+    });
+    const descEl = panelBody.querySelector('.ent-desc');
+    descEl.textContent = e.desc || '';
+    const badge = textSafetyBadge(e);
+    if (badge) descEl.append(badge);
+
+    const attrsSec = panelBody.querySelector('.ent-attrs');
+    if (e.attrs) {
+      const attrsEl = attrsSec.querySelector('.attrs');
+      Object.entries(e.attrs).forEach(([k, v], i) => {
+        if (i) attrsEl.append(document.createElement('br'));
+        const pair = cloneTpl('tpl-attr-pair');
+        pair.querySelector('b').textContent = k;
+        pair.querySelector('span').textContent = ' · ' + v;
+        attrsEl.append(pair);
+      });
+    } else attrsSec.remove();
+
+    fillPowerHistory(panelBody.querySelector('.ent-power-history'), e);
+    panelBody.querySelector('.ent-rel-title').textContent = `关系 · ${neighbors.length}`;
+    const relHost = panelBody.querySelector('.ent-relations');
+    neighbors.forEach(n => {
+      const item = tplEl('tpl-rel-item');
+      item.dataset.goto = n.other.id;
+      item.querySelector('.rel-dot').style.background = relColor(n.rel.type);
+      const nameEl = item.querySelector('.rel-name');
+      const rowIcon = entityIcon(n.other.ref.type, 'entity-icon-sm');
+      if (rowIcon) nameEl.append(rowIcon);
+      nameEl.append(document.createTextNode(n.other.name));
+      item.querySelector('.rel-label').textContent = n.rel.label || REL_CN[n.rel.type] || '';
+      relHost.append(item);
+    });
+
+    const fsTitle = panelBody.querySelector('.ent-fs-title');
+    const fsHost = panelBody.querySelector('.ent-foreshadows');
+    if (myForeshadows.length) {
+      myForeshadows.forEach(f => {
+        const item = tplEl('tpl-rel-item');
+        item.querySelector('.rel-dot').style.background = STATUS_META[fsStatus(f)].color;
+        const nameEl = item.querySelector('.rel-name');
+        nameEl.style.fontSize = '12px';
+        nameEl.textContent = f.content;
+        item.querySelector('.rel-label').remove();
+        fsHost.append(item);
+      });
+    } else {
+      fsTitle.remove();
+      fsHost.remove();
+    }
     panel.classList.add('open');
     animatePanelBody();
     const picked = nodeById.get(id);
@@ -281,30 +318,48 @@
 
   function renderLite(r) {
     const kindCn = r.type === 'org' ? '势力' : r._kind === 'place' ? '地点' : '设定';
-    let extra = '';
+    panelBody.replaceChildren(cloneTpl('tpl-panel-lite'));
+    const iconHost = panelBody.querySelector('.ent-icon-lg');
+    const ic = r.type ? entityIcon(r.type, 'entity-icon-lg') : null;
+    if (ic) iconHost.append(ic);
+    panelBody.querySelector('.ent-name-text').textContent = r.name;
+    panelBody.querySelector('.ent-meta').textContent =
+      `${r.type ? TYPE_NAME[r.type] : kindCn} · 第 ${r.first_ch || '?'} 章出现`;
+    const extra = panelBody.querySelector('.lite-extra');
     if (r.parent) {
       const p = allById.get(r.parent);
-      if (p) extra = `<div class="chips"><span class="chip">上级：${p.name}</span></div>`;
+      if (p) {
+        const line = tplEl('tpl-chip-line');
+        line.querySelector('.chip').textContent = `上级：${p.name}`;
+        extra.append(line);
+      }
     }
     if (r._kind === 'concept' && r.kind) {
-      extra += `<div class="chips"><span class="chip">${
+      const line = tplEl('tpl-chip-line');
+      line.querySelector('.chip').textContent =
         { worldview: '世界观', golden_finger: '金手指', technique: '功法',
-          item_grade: '品阶', organization_rule: '组织规则', prophecy: '预言' }[r.kind] || r.kind
-      }</span></div>`;
+          item_grade: '品阶', organization_rule: '组织规则', prophecy: '预言' }[r.kind] || r.kind;
+      extra.append(line);
     }
-    const rules = (r.rules && r.rules.length) ? `
-      <div class="sec-title" style="margin-top:16px">规则</div>
-      <div class="attrs">${r.rules.map(x => '· ' + x).join('<br>')}</div>` : '';
-    const limits = (r.limits && r.limits.length) ? `
-      <div class="sec-title" style="margin-top:16px">限制 / 代价</div>
-      <div class="attrs" style="color:#A6314A">${r.limits.map(x => '· ' + x).join('<br>')}</div>` : '';
-    panelBody.innerHTML = `
-      <h2 class="ent-name">${r.type ? entityIcon(r.type, 'entity-icon-lg') : ''}<span>${r.name}</span></h2>
-      <div class="ent-meta">${r.type ? TYPE_NAME[r.type] : kindCn} · 第 ${r.first_ch || '?'} 章出现</div>
-      ${extra}
-      <p class="ent-desc">${r.desc || ''}</p>
-      ${rules}${limits}
-    `;
+    panelBody.querySelector('.ent-desc').textContent = r.desc || '';
+
+    const rulesSec = panelBody.querySelector('.lite-rules');
+    if (r.rules && r.rules.length) {
+      const host = rulesSec.querySelector('.attrs');
+      r.rules.forEach((x, i) => {
+        if (i) host.append(document.createElement('br'));
+        host.append(document.createTextNode('· ' + x));
+      });
+    } else rulesSec.remove();
+    const limitsSec = panelBody.querySelector('.lite-limits');
+    if (r.limits && r.limits.length) {
+      const host = limitsSec.querySelector('.attrs');
+      host.style.color = '#A6314A';
+      r.limits.forEach((x, i) => {
+        if (i) host.append(document.createElement('br'));
+        host.append(document.createTextNode('· ' + x));
+      });
+    } else limitsSec.remove();
     panel.classList.add('open');
     animatePanelBody();
   }

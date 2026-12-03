@@ -17,7 +17,7 @@
       out.push({
         kind: e.type === 'character' ? '人物' : e.type === 'org' ? '势力' : e.type === 'item' ? '器物' : '妖兽',
         id: e.id, name: e.name, desc: e.desc || '',
-        badge: textSafetyBadge(e),
+        badgeItem: e,
         text: searchText(e, ['name', 'aliases', 'desc', 'group']),
         first: e.first_ch
       });
@@ -25,13 +25,13 @@
     (data.places || []).forEach(p => {
       if (!all && typeof p.first_ch === 'number' && p.first_ch > cutoffCh) return;
       out.push({ kind: '地点', id: p.id, name: p.name, desc: p.desc || '',
-        badge: textSafetyBadge(p),
+        badgeItem: p,
         text: searchText(p, ['name', 'desc']), first: p.first_ch });
     });
     (data.concepts || []).forEach(c => {
       if (!all && typeof c.first_ch === 'number' && c.first_ch > cutoffCh) return;
       out.push({ kind: '设定', id: c.id, name: c.name, desc: c.desc || '',
-        badge: textSafetyBadge(c),
+        badgeItem: c,
         text: searchText(c, ['name', 'desc', 'rules', 'limits']), first: c.first_ch });
     });
     (data.foreshadows || []).forEach(f => {
@@ -93,27 +93,29 @@
     if (!q) { hideSearch(); return; }
     const visible = getSearchIndex().filter(x => x.text.includes(q)).slice(0, 24);
     const future = futureSearch(q).slice(0, 10);
-    const rows = visible.map(x => `
-      <div class="sp-row" data-sp-id="${escHtml(x.id)}" data-sp-kind="${escHtml(x.kind)}">
-        <div class="sp-kind">${escHtml(x.kind)}</div>
-        <div class="sp-main">
-          <div class="sp-name">${escHtml(x.name)}</div>
-          <div class="sp-desc">${escHtml((x.desc || '').slice(0, 90))}${x.badge || ''}</div>
-        </div>
-      </div>`).join('');
-    const locked = future.map(x => `
-      <div class="sp-row sp-locked">
-        <div class="sp-kind">${escHtml(x.kind)}</div>
-        <div class="sp-main">
-          <div class="sp-name">第 ${x.first} 章后解锁</div>
-          <div class="sp-desc">当前进度不展示未来内容</div>
-        </div>
-      </div>`).join('');
-    searchPanel.innerHTML = `
-      <div class="sp-title">全书搜索 · ${visible.length + future.length} 条命中</div>
-      ${rows}${locked}
-      ${!visible.length && !future.length ? '<div class="sp-empty">没有找到。试试人物名、地点、伏笔关键词或章节标题。</div>' : ''}
-    `;
+    searchPanel.replaceChildren(cloneTpl('tpl-search'));
+    searchPanel.querySelector('.sp-title').textContent =
+      `全书搜索 · ${visible.length + future.length} 条命中`;
+    const rowsHost = searchPanel.querySelector('.sp-rows');
+    if (visible.length || future.length) searchPanel.querySelector('.sp-empty').remove();
+    visible.forEach(x => {
+      const row = tplEl('tpl-sp-row');
+      row.dataset.spId = x.id;
+      row.dataset.spKind = x.kind;
+      row.querySelector('.sp-kind').textContent = x.kind;
+      row.querySelector('.sp-name').textContent = x.name;
+      const descEl = row.querySelector('.sp-desc');
+      descEl.textContent = (x.desc || '').slice(0, 90);
+      const badge = textSafetyBadge(x.badgeItem);
+      if (badge) descEl.append(badge);
+      rowsHost.append(row);
+    });
+    future.forEach(x => {
+      const row = tplEl('tpl-sp-locked');
+      row.querySelector('.sp-kind').textContent = x.kind;
+      row.querySelector('.sp-name').textContent = `第 ${x.first} 章后解锁`;
+      rowsHost.append(row);
+    });
     searchPanel.hidden = false;
     searchPanel.querySelectorAll('[data-sp-id]').forEach(el => {
       el.addEventListener('click', () => {
@@ -139,23 +141,41 @@
   /* ================= 图例 ================= */
   /** 图例随进度重画：阵营集合与「无关系连线」的人数都会变 */
   function renderLegend() {
-    document.getElementById('legend').innerHTML =
-      `<div class="legend-types legend-types-row">
-        <span>${entityIcon('character')}人物</span>
-        <span>${entityIcon('org')}势力</span>
-        <span>${entityIcon('item')}器物</span>
-        <span>${entityIcon('creature')}妖兽</span>
-      </div>` +
-      `<div class="legend-types rel-legend">
-        ${Object.keys(REL_STYLE).map(k => {
-          const st = REL_STYLE[k];
-          const style = st.dash.length ? (st.dash[0] <= 2 ? 'dotted' : 'dashed') : 'solid';
-          return `<span><i style="border-top-color:${st.color};border-top-style:${style}"></i>${REL_CN[k]}</span>`;
-        }).join('')}
-      </div>` +
-      [...new Set(D.entities.map(e => e.group))].map(g =>
-        `<span><i style="background:${GROUP_COLOR[g] || '#999'}"></i>${g}</span>`).join('') +
-      (isolatedCount ? `<span style="color:#9A9488">另有 ${isolatedCount} 个角色无关系连线（见百科）</span>` : '');
+    const legend = document.getElementById('legend');
+    legend.replaceChildren();
+    const types = cloneTpl('tpl-legend-types');
+    const iconHosts = types.querySelectorAll('.legend-icon');
+    ['character', 'org', 'item', 'creature'].forEach((t, i) => {
+      const ic = entityIcon(t);
+      if (ic) iconHosts[i].append(ic);
+    });
+    legend.append(types);
+
+    const relFrag = cloneTpl('tpl-legend-rel');
+    const relHost = relFrag.querySelector('.rel-legend');
+    Object.keys(REL_STYLE).forEach(k => {
+      const st = REL_STYLE[k];
+      const style = st.dash.length ? (st.dash[0] <= 2 ? 'dotted' : 'dashed') : 'solid';
+      const item = tplEl('tpl-legend-rel-item');
+      const i = item.querySelector('i');
+      i.style.borderTopColor = st.color;
+      i.style.borderTopStyle = style;
+      item.querySelector('.legend-rel-name').textContent = REL_CN[k];
+      relHost.append(item);
+    });
+    legend.append(relFrag);
+
+    [...new Set(D.entities.map(e => e.group))].forEach(g => {
+      const item = tplEl('tpl-legend-group');
+      item.querySelector('i').style.background = GROUP_COLOR[g] || '#999';
+      item.querySelector('.legend-group-name').textContent = g;
+      legend.append(item);
+    });
+    if (isolatedCount) {
+      const el = tplEl('tpl-legend-isolated');
+      el.textContent = `另有 ${isolatedCount} 个角色无关系连线（见百科）`;
+      legend.append(el);
+    }
   }
   renderLegend();
   const legendToggle = document.getElementById('legendToggle');
