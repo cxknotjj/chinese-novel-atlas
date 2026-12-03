@@ -7054,9 +7054,9 @@
    "first_ch": 271,
    "level": 4,
    "branch": "continent",
-   "parent": "黄枫谷",
+   "parent": "太岳山脉",
    "level_status": "verified",
-   "level_note": "第271章「黄枫谷的天知阁」，父级应为黄枫谷而非太岳山脉",
+   "level_note": "第271章「黄枫谷的天知阁」，阁在宗门内，地理容器记太岳山脉",
    "level_basis": "text",
    "level_evidence": {
     "ch": 271,
