@@ -1,5 +1,7 @@
 # 共享职务别名误并 → 机制防护落地 · 执行工作流
 
+> **历史执行记录**：本文记录的是 2.6.1 → 2.6.2 那轮改动的完整闭环，不是当前流程文档；现行流程以 `skills/novel-atlas/SKILL.md` 与 `references/analyze.md` 为准。
+>
 > **适用范围与前置条件**：本文记录「两个角色共用职务/称谓别名 → 被 merge 并成一条 → 所属与境界张冠李戴」从定性与定位、代码防护、测试、重跑到重装自检的完整闭环。对应仓库形态为「仓库根 `scripts/` 源码 + `skills/novel-atlas/` 分发副本」，仅用标准库；本次改动对应版本 2.6.1 → 2.6.2，提交 `fa22b90`。下文 `<SKILL_DIR>` 指当前加载到的 skill 目录（仓库内即 `skills/novel-atlas`，安装后以实际路径为准）。
 >
 > **Python 解释器**：本机系统 `python` 可能低于 3.10，遇到 `write_text(newline=...)` 之类参数会直接失败；仓库内统一用 `.\.venv\Scripts\python.exe`（下文命令仍写 `python`，按你的环境替换）。

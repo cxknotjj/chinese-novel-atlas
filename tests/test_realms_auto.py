@@ -74,6 +74,19 @@ class ComposeRealmsTest(unittest.TestCase):
         self.assertEqual(realms_mod.compose_realms({}), [])
 
 
+class ScanPhraseNoiseTest(unittest.TestCase):
+    """「引气入体」是动作，不该单独占一境；「引气三层」才是境界写法。"""
+
+    def test_verb_phrase_is_not_counted(self):
+        words, _, _ = realms_mod.scan([(1, "他引气入体，踏入修行。")])
+        self.assertNotIn("引气", words)
+
+    def test_realm_usage_is_still_counted(self):
+        words, _, _ = realms_mod.scan([(1, "他已至引气三层。")])
+        self.assertIn("引气", words)
+        self.assertEqual(words["引气"]["count"], 1)
+
+
 class WriteCommandTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

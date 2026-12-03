@@ -56,6 +56,11 @@ CN_NUM = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, 
 # 默认降权，命中句一并打印，由执行 agent 决定是否真正建条目。
 NOISE_WORDS = {"后天", "心动", "融合", "通灵", "练气打坐", "先天"}
 NOISE_WEIGHT = 0.2
+# 「引气入体」「引气入丹田」是动作，不是境界名。只在后面不接这些宾语时计数，
+# 这样「引气期」「引气三层」仍会被当成境界词收进来。
+PHRASE_NOISE_RE = {
+    "引气": re.compile(r"引气(?!入体|入气|入脉|入丹田)"),
+}
 QUOTE_RE = re.compile(r"ch\d+(?::p\d+)?")
 
 # 同一境界的两种写法。全书同时出现时**必须**只留一条：否则「炼气 / 练气」
@@ -122,7 +127,8 @@ def scan(chapters):
 
     for ch, text in chapters:
         for w in REALM_WORDS:
-            c = text.count(w)
+            c = (len(PHRASE_NOISE_RE[w].findall(text))
+                 if w in PHRASE_NOISE_RE else text.count(w))
             if c:
                 r = words[w]
                 r["count"] += c
