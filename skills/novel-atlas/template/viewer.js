@@ -6063,8 +6063,28 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function renderRealms() {
     // 主角（关系最多者）置顶，其余按最终修为降序
     const mainId = [...deg.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    // 没有 power_history 的角色用 attrs.修为 补一个「仅当前境界」的推定节点：
+    // 否则百科 / 图谱里看得到境界，境界轨迹里却找不到这个人。
+    function inferPower(e) {
+      const text = String((e.attrs || {})['修为'] || '').trim();
+      if (!text) return null;
+      const realm = REALMS.find(r => text.includes(r.name)
+        || (r.name === '练气' && text.includes('炼气')));
+      if (!realm) return null;
+      const stage = (realm.stages || []).find(s => text.includes(s)) || '';
+      return { ch: e.first_ch || 1, realm: realm.id, stage,
+               note: '按 attrs.修为 推定，未逐章考据' };
+    }
     const chars = D.entities
-      .filter(e => e.type === 'character' && (e.power_history || []).length)
+      .filter(e => e.type === 'character')
+      .map(e => {
+        const own = e.power_history || [];
+        const h = own.length ? own : [inferPower(e)].filter(Boolean);
+        return h.length
+          ? Object.assign({}, e, { power_history: h, _inferred: !own.length })
+          : null;
+      })
+      .filter(Boolean)
       .sort((a, b) => {
         if (a.id === mainId) return -1;
         if (b.id === mainId) return 1;
@@ -6108,10 +6128,11 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
     const rows = chars.map(e => {
       const h = e.power_history;
+      const inferred = e._inferred;
       const segs = h.map((p, i) => {
         const from = p.ch;
         const to = (i + 1 < h.length) ? h[i + 1].ch : (e.last_ch || CURRENT_CH);
-        return `<div class="gantt-seg" data-ent="${e.id}" style="left:${(X(from) / W * 100).toFixed(2)}%;
+        return `<div class="gantt-seg${inferred ? ' inferred' : ''}" data-ent="${e.id}" style="left:${(X(from) / W * 100).toFixed(2)}%;
           width:${Math.max((X(to) - X(from)) / W * 100, 0.8).toFixed(2)}%;
           background:${realmSegFill(p, h[i + 1])}" title="${powerFull(p)} · 第${from}章${p.note ? ' · ' + p.note : ''}"></div>`;
       }).join('');
@@ -6120,7 +6141,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       return `<div class="gantt-row${isMain ? ' main' : ''}">
         <div class="gantt-name" data-ent="${e.id}">${e.name}${isMain ? ' ★' : ''}</div>
         <div class="gantt-track">${segs}</div>
-        <div class="gantt-now">${powerFull(latest)}</div>
+        <div class="gantt-now">${powerFull(latest)}${inferred ? ' · 推定' : ''}</div>
       </div>`;
     }).join('');
 

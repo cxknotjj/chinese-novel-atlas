@@ -731,6 +731,7 @@
   .gantt-row.main .gantt-name { color: var(--ink); font-weight: 500; }
   .gantt-track { position: relative; height: 14px; background: #EDE9DF; border-radius: 3px; overflow: hidden; }
   .gantt-seg { position: absolute; top: 0; height: 14px; cursor: pointer; box-shadow: inset -1px 0 0 rgba(255,255,255,0.85); }
+  .gantt-seg.inferred { opacity: 0.45; border-top: 1px dashed rgba(0,0,0,0.45); }
   .gantt-seg:hover { outline: 1.5px solid var(--crimson); outline-offset: 1px; }
   .gantt-now { font-size: 11px; color: var(--ink); padding-left: 8px; white-space: nowrap; }
   .gantt-axis { position: relative; height: 18px; margin-top: 4px; margin-left: 72px; margin-right: 86px; }
