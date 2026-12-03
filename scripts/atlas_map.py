@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -364,6 +365,132 @@ def audit_data(data: dict, root: Path) -> dict:
     return {"errors": errors, "warnings": warnings, "stats": stats}
 
 
+# ---------- seed：首次从 places 铺地图节点 ----------
+def _is_map_root(p: dict) -> bool:
+    return bool(p.get("map_layer")) or p.get("level") == 1
+
+
+def _map_root_of(pid: str, by_id: dict[str, dict]) -> str | None:
+    cur, seen = by_id.get(pid), set()
+    while cur and cur.get("id") not in seen:
+        seen.add(cur["id"])
+        if _is_map_root(cur):
+            return cur["id"]
+        cur = by_id.get(cur.get("parent"))
+    return None
+
+
+def _point_in_poly(x: float, y: float, poly: list) -> bool:
+    inside = False
+    for i in range(len(poly)):
+        xi, yi = poly[i][0], poly[i][1]
+        xj, yj = poly[i - 1][0], poly[i - 1][1]
+        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi):
+            inside = not inside
+    return inside
+
+
+def _hash01(text: str) -> float:
+    return (sum(ord(c) * (i + 1) for i, c in enumerate(text)) % 10000) / 10000
+
+
+def _clamp_pct(v: float) -> float:
+    return max(1.0, min(99.0, v))
+
+
+def seed_nodes(data: dict, levels=(2,), layer: str | None = None,
+               min_dist: float = 4.5) -> tuple[list[dict], list[tuple[str, str]]]:
+    """从 places 给已有地图层补缺失节点；只补不覆盖，返回 (新增, 跳过原因)。"""
+    ml = data.get("map_layout") or {}
+    places = data.get("places") or []
+    by_id = {p["id"]: p for p in places if p.get("id")}
+    nodes = list(ml.get("nodes") or [])
+    node_by_place = {n.get("place"): n for n in nodes}
+    layers = {r.get("layer") for r in ml.get("regions") or [] if r.get("layer")}
+    layers |= {n.get("layer") for n in nodes if n.get("layer")}
+    polygons: dict[str, list] = {}
+    for r in ml.get("regions") or []:
+        lid, poly = r.get("layer"), r.get("polygon")
+        if lid and isinstance(poly, list) and len(poly) >= 3:
+            polygons.setdefault(lid, []).append(poly)
+
+    targets = []
+    skipped: list[tuple[str, str]] = []
+    for p in places:
+        pid, lv = p.get("id"), p.get("level")
+        if not pid or pid in node_by_place or lv not in levels or p.get("virtual"):
+            continue
+        root = _map_root_of(pid, by_id)
+        if not root or root not in layers:
+            continue
+        if layer and root != layer:
+            continue
+        parent_node = node_by_place.get(p.get("parent") or "")
+        child_nodes = [node_by_place[c["id"]] for c in places
+                       if c.get("parent") == pid and c["id"] in node_by_place]
+        if parent_node:
+            ax, ay = parent_node["x"], parent_node["y"]
+        elif child_nodes:
+            ax = sum(n["x"] for n in child_nodes) / len(child_nodes)
+            ay = sum(n["y"] for n in child_nodes) / len(child_nodes)
+        else:
+            polys = polygons.get(root) or []
+            if polys:
+                xs = [pt[0] for poly in polys for pt in poly]
+                ys = [pt[1] for poly in polys for pt in poly]
+                ax, ay = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            else:
+                siblings = [n for n in nodes if n.get("layer") == root]
+                if not siblings:
+                    skipped.append((pid, "没有区域多边形，也没有同层节点作锚点"))
+                    continue
+                ax = sum(n["x"] for n in siblings) / len(siblings)
+                ay = sum(n["y"] for n in siblings) / len(siblings)
+        targets.append((p, root, ax, ay))
+
+    targets.sort(key=lambda t: (t[0].get("first_ch") or 9999, t[0].get("name") or ""))
+    occupied = [(n["x"], n["y"]) for n in nodes if is_num(n.get("x")) and is_num(n.get("y"))]
+    added = []
+    for p, root, ax, ay in targets:
+        polys = polygons.get(root) or []
+        base = _hash01(p["id"]) * 2 * math.pi
+        placed = None
+        # 先在锚点周围按环找；环不够时再在整层多边形里按离锚点近的网格点兜底。
+        for ring in (5, 8, 12, 16, 20, 26, 32, 38, 44):
+            for k in range(24):
+                ang = base + k * 2 * math.pi / 24
+                x = _clamp_pct(ax + math.cos(ang) * ring)
+                y = _clamp_pct(ay + math.sin(ang) * ring)
+                if polys and not any(_point_in_poly(x, y, poly) for poly in polys):
+                    continue
+                if any(math.hypot(x - ox, y - oy) < min_dist for ox, oy in occupied):
+                    continue
+                placed = (round(x, 1), round(y, 1))
+                break
+            if placed:
+                break
+        if not placed:
+            grid = []
+            for x in range(2, 99, 3):
+                for y in range(2, 99, 3):
+                    if polys and not any(_point_in_poly(x, y, poly) for poly in polys):
+                        continue
+                    if any(math.hypot(x - ox, y - oy) < min_dist for ox, oy in occupied):
+                        continue
+                    grid.append((math.hypot(x - ax, y - ay), x, y))
+            if grid:
+                grid.sort()
+                _, x, y = grid[0]
+                placed = (float(x), float(y))
+        if not placed:
+            skipped.append((p["id"], "找不到不与现有节点冲突的位置"))
+            continue
+        added.append({"place": p["id"], "x": placed[0], "y": placed[1],
+                      "layer": root, "rank": 2, "label": True})
+        occupied.append(placed)
+    return added, skipped
+
+
 def print_audit(report: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -444,6 +571,55 @@ def cmd_build(args) -> None:
     print(f"  bytes        {output.stat().st_size:,}")
 
 
+def cmd_seed(args) -> None:
+    root = find_project_root(args.project_root)
+    book = book_of(args.book)
+    data_path = data_file(book)
+    data = load_json(data_path)
+    ml = data.get("map_layout")
+    if not isinstance(ml, dict):
+        raise SystemExit("没有 map_layout：先按 references/map.md 写地图骨架，再 seed")
+    try:
+        levels = tuple(int(x) for x in args.levels.split(",") if x.strip())
+    except ValueError:
+        raise SystemExit("--levels 写法应是 2 或 2,3")
+    known = {r.get("layer") for r in ml.get("regions") or [] if r.get("layer")}
+    known |= {n.get("layer") for n in ml.get("nodes") or [] if n.get("layer")}
+    if args.layer and args.layer not in known:
+        raise SystemExit(f"--layer 不是当前地图层：{args.layer}；现有层：{', '.join(sorted(known))}")
+    added, skipped = seed_nodes(data, levels, args.layer or None)
+
+    if args.json:
+        print(json.dumps({
+            "levels": list(levels), "layer": args.layer or None,
+            "added": added,
+            "skipped": [{"place": pid, "reason": why} for pid, why in skipped],
+        }, ensure_ascii=False, indent=2))
+    else:
+        print(f"seed：新增 {len(added)} 个节点 · 跳过 {len(skipped)} 个"
+              f"（levels={args.levels}{'，layer=' + args.layer if args.layer else ''}）")
+        for n in added:
+            print(f"  + {n['place']:<24} ({n['x']}, {n['y']}) layer={n['layer']}")
+        for pid, why in skipped:
+            print(f"  - {pid:<24} {why}")
+
+    if args.apply and added:
+        ml.setdefault("nodes", []).extend(added)
+        data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        spatial = book / "spatial.json"
+        if spatial.is_file():
+            sdoc = load_json(spatial)
+            sml = sdoc.get("map_layout")
+            if isinstance(sml, dict):
+                sml.setdefault("nodes", []).extend(added)
+                spatial.write_text(json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
+                                   encoding="utf-8")
+                print(f"  写入 {spatial}")
+        print(f"  写入 {data_path}")
+    elif args.apply:
+        print("  没有需要补的节点")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="Novel Atlas 地图渲染 skill")
@@ -457,6 +633,14 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(p_audit)
     p_audit.add_argument("--json", action="store_true", help="输出 JSON")
     p_audit.set_defaults(func=cmd_audit)
+
+    p_seed = sub.add_parser("seed", help="从 places 给已有地图层补缺失节点（默认只预览）")
+    add_book(p_seed)
+    p_seed.add_argument("--levels", default="2", help="要补的 level，逗号分隔，默认 2")
+    p_seed.add_argument("--layer", default="", help="只补指定地图层 id；默认所有当前层")
+    p_seed.add_argument("--apply", action="store_true", help="写入 spatial.json 与 data.json")
+    p_seed.add_argument("--json", action="store_true", help="输出 JSON")
+    p_seed.set_defaults(func=cmd_seed)
 
     p_levels = sub.add_parser("levels", help="输出 M0–M4 地图证据等级")
     add_book(p_levels)

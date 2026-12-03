@@ -33,6 +33,43 @@ def layout(regions, nodes):
             "note": "示意坐标，非经纬度", "regions": regions, "nodes": nodes}
 
 
+class SeedNodesTest(unittest.TestCase):
+    def _data(self):
+        return {
+            "places": [
+                P("p_tiannan", "天南", 1),
+                P("p_yueguo", "越国", 2, "p_tiannan", map_layer=True),
+                P("p_lanzhou", "岚州", 2, "p_yueguo"),
+                P("p_jianzhou", "建州", 2, "p_yueguo"),
+                P("p_xiguo", "溪国", 2, "p_tiannan"),
+            ],
+            "map_layout": {
+                "mode": "schematic", "canvas": [100, 100],
+                "note": "示意坐标，非经纬度",
+                "regions": [{"id": "r_yueguo", "name": "越国", "shape": "land",
+                             "layer": "p_yueguo",
+                             "polygon": [[0, 0], [100, 0], [100, 100], [0, 100]]}],
+                "nodes": [N("p_yueguo", "p_yueguo")],
+            },
+        }
+
+    def test_seed_adds_missing_nodes_and_keeps_existing(self):
+        added, skipped = atlas_map.seed_nodes(self._data(), levels=(2,), layer="p_yueguo")
+        ids = {n["place"] for n in added}
+        self.assertEqual(ids, {"p_lanzhou", "p_jianzhou"})
+        self.assertEqual(skipped, [])
+        for n in added:
+            self.assertEqual(n["layer"], "p_yueguo")
+            self.assertTrue(0 <= n["x"] <= 100 and 0 <= n["y"] <= 100)
+
+    def test_seed_does_not_touch_other_layers(self):
+        data = self._data()
+        data["map_layout"]["regions"].append(R("r_tiannan", "天南", "p_tiannan"))
+        data["map_layout"]["nodes"].append(N("p_tiannan", "p_tiannan"))
+        added, _ = atlas_map.seed_nodes(data, levels=(2,), layer="p_yueguo")
+        self.assertNotIn("p_xiguo", {n["place"] for n in added})
+
+
 class MapLayerAuditTest(unittest.TestCase):
     def test_clean_layers_have_no_warnings(self):
         data = {

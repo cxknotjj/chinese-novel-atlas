@@ -2,6 +2,28 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.6.15 — 2026-12-03
+
+**新增 `atlas_map.py seed`：首次从 `places` 给地图层补节点。**
+
+`map_layout.nodes` 一直是纯手工数据，地点树里有、图上没有的国家/岛屿只能逐个补。seed 把这件事变成一步：只补缺失节点，不覆盖手工坐标。
+
+### Added
+
+- `atlas_map.py seed --book <书目录> [--levels 2] [--layer <id>] [--apply]`：按 `places` + `map_layer` / L1 祖先确定层，围绕父级节点或层区域多边形内的自由网格铺点；避开已有节点，固定种子稳定复现。
+- 默认只预览；`--apply` 写入 `spatial.json` 与 `data.json`。只补 L2，`--levels 2,3` 可补更深层。
+- `references/map.md` 补「2.7 从 places 补节点」。
+- 当前书已 seed 出缺失的 13 个乱星海岛屿/海域与闵州、昌州，重建 demo。
+
+### Fixed
+
+- seed 的点在多边形判定原来遍历边的方式有误，导致所有候选都被判在区域外；改为标准的相邻边遍历。
+
+### Tests
+
+- `tests/test_atlas_map.py`：seed 只补缺、不覆盖已有节点、按 `--layer` 过滤。
+- 浏览器验证：乱星海新增节点与天南闵州/昌州正常显示，标签与势力块无严重碰撞，控制台无 JS 错误。
+
 ## 2.6.14 — 2026-12-03
 
 **地图补齐天南国家节点：地点树里有、`map_layout.nodes` 里没有的国家不上图。**

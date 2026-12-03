@@ -133,6 +133,20 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - 点击色块打开势力档案；仍然不要把 `e_` 实体 id 写进 `places.parent`。
 - `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
 
+### 2.7 从 places 补节点（seed）
+
+`map_layout.nodes` 不是从 `places` 自动生成的。首次搭图或补漏时，可以先用 seed 把某层缺失的 L2 节点铺上：
+
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --book "<书目录>" --levels 2
+```
+
+- 默认只预览；确认后加 `--apply` 写入 `spatial.json` 与 `data.json`。
+- 只补 `map_layout.nodes` 里还没有的地点，**不覆盖手工坐标**。
+- 默认只补 L2（国家/州/大岛）；`--levels 2,3` 可补更深层。
+- 层归属按 `map_layer` / L1 祖先确定；坐标优先围绕父级节点，其次用层区域多边形内的自由网格，并避开已有节点。
+- `--layer <id>` 只补某一层。没有 `regions` 多边形时用同层节点当锚点；两者都没有就跳过并提示。
+
 ### 3. 摆放景物
 
 只从 `atlas-kit/manifest.json` 中 `web: true` 的资产里选，景物素材作为 `stamps`，支撑素材由渲染器自动取用。
