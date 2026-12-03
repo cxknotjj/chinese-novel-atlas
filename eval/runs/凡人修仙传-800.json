@@ -1,6 +1,6 @@
 {
   "schema": "score/1",
-  "generated_at": "2026-12-03T19:38:54+08:00",
+  "generated_at": "2026-12-03T19:44:32+08:00",
   "book": "凡人修仙传",
   "gold": {
     "path": "eval/gold/凡人修仙传-1-800.json",
@@ -8,8 +8,8 @@
   },
   "candidate": {
     "path": "output/凡人修仙传/data.json",
-    "sha256": "e06edf961c6d65aa",
-    "bytes": 1848915
+    "sha256": "b645861cc45a24b8",
+    "bytes": 1849845
   },
   "report": {
     "gold": "eval/gold/凡人修仙传-1-800.json",
@@ -187,7 +187,7 @@
         }
       ],
       "recall_any": 95.39877300613497,
-      "candidates": 679,
+      "candidates": 680,
       "errors": [],
       "warnings": [
         {
@@ -203,8 +203,8 @@
           "why": "同为掩月宗十五六岁白衣女修、身怀异宝，疑为同一人被拆成两个实体（待人工确认）"
         }
       ],
-      "correct": 659,
-      "precision": 97.05449189985272,
+      "correct": 661,
+      "precision": 97.20588235294117,
       "duplicates": [
         {
           "gold": "陈师妹",
@@ -323,13 +323,6 @@
           ]
         },
         {
-          "candidate": "程长老",
-          "gold": [
-            "程长老",
-            "魏无涯"
-          ]
-        },
-        {
           "candidate": "南陇侯",
           "gold": [
             "南陇侯",
@@ -380,9 +373,9 @@
       ],
       "first_ch": {
         "compared": 287,
-        "exact": 213,
-        "within2": 235,
-        "mae": 21.72822299651568
+        "exact": 214,
+        "within2": 236,
+        "mae": 21.45296167247387
       }
     },
     "places": {
@@ -529,9 +522,9 @@
     },
     "relations": {
       "gold": 178,
-      "hits": 161,
-      "recall": 90.4494382022472,
-      "pair_recall": 91.57303370786516,
+      "hits": 162,
+      "recall": 91.01123595505618,
+      "pair_recall": 92.13483146067416,
       "missed_type": [
         {
           "s": "韩立",
@@ -540,7 +533,7 @@
           "first_ch": 644
         }
       ],
-      "candidate_edges": 491,
+      "candidate_edges": 492,
       "extra": [
         {
           "pair": [
@@ -2915,15 +2908,6 @@
         },
         {
           "pair": [
-            "程长老",
-            "魏离辰"
-          ],
-          "candidate": "kinship",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "紫铖兜",
             "银月"
           ],
@@ -2946,6 +2930,15 @@
             "血魔剑"
           ],
           "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "程长老",
+            "魏离辰"
+          ],
+          "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
         },
@@ -3052,8 +3045,8 @@
         },
         {
           "pair": [
-            "程长老",
-            "至阳上人"
+            "至阳上人",
+            "魏无涯"
           ],
           "candidate": "alliance",
           "gold": [],
@@ -3062,7 +3055,7 @@
         {
           "pair": [
             "碎魂真人",
-            "程长老"
+            "魏无涯"
           ],
           "candidate": "social",
           "gold": [],
@@ -3169,7 +3162,7 @@
         },
         {
           "pair": [
-            "程长老",
+            "魏无涯",
             "龙晗"
           ],
           "candidate": "social",
@@ -5644,15 +5637,6 @@
         },
         {
           "pair": [
-            "程长老",
-            "魏离辰"
-          ],
-          "candidate": "kinship",
-          "gold": [],
-          "labeled_pair": false
-        },
-        {
-          "pair": [
             "紫铖兜",
             "银月"
           ],
@@ -5675,6 +5659,15 @@
             "血魔剑"
           ],
           "candidate": "social",
+          "gold": [],
+          "labeled_pair": false
+        },
+        {
+          "pair": [
+            "程长老",
+            "魏离辰"
+          ],
+          "candidate": "kinship",
           "gold": [],
           "labeled_pair": false
         },
@@ -5770,8 +5763,8 @@
         },
         {
           "pair": [
-            "程长老",
-            "至阳上人"
+            "至阳上人",
+            "魏无涯"
           ],
           "candidate": "alliance",
           "gold": [],
@@ -5780,7 +5773,7 @@
         {
           "pair": [
             "碎魂真人",
-            "程长老"
+            "魏无涯"
           ],
           "candidate": "social",
           "gold": [],
@@ -5887,7 +5880,7 @@
         },
         {
           "pair": [
-            "程长老",
+            "魏无涯",
             "龙晗"
           ],
           "candidate": "social",
@@ -5997,12 +5990,6 @@
           "t": "韩立",
           "type": "conflict",
           "first_ch": 690
-        },
-        {
-          "s": "魏无涯",
-          "t": "魏离辰",
-          "type": "kinship",
-          "first_ch": 715
         },
         {
           "s": "云露老魔",
@@ -6401,8 +6388,8 @@
       }
     },
     "evidence": {
-      "total": 1249,
-      "valid": 1249,
+      "total": 1250,
+      "valid": 1250,
       "invalid": 0,
       "unverifiable": 0,
       "skipped": 0,
