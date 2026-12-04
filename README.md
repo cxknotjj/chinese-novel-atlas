@@ -276,7 +276,7 @@ python scripts/snapshot.py --diff output/我的书/versions/v1.json output/我�
 python -m unittest discover -s tests -v
 ```
 
-覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
+覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色，以及按域加载的域表与 atlas 迁移。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
 
 准确率用 gold set 量，不靠手感：`eval/gold/` 放人工标注（章节标题、实体、地点、关系、伏笔、境界），`scripts/accuracy.py` 拿它给一次拆书打分——召回、精确（扣过并/欠并/标注错误）、首现章偏差、证据有效率。改 prompt 或改规则前后各跑一次，指标掉了就是回归。`tests/test_accuracy.py` 守的是指标口径，不是分数。每次重跑数据后跑 `python eval/score.py`：它把 gold 与 `output/` 自动配对，复用同一套口径，把完整报告写进 `eval/runs/<书名>-<章数>.json`、摘要写进 `eval/runs/latest.json`（带候选文件 sha256），重跑前后 `git diff` 就是指标变化。这套是**仓库侧**的开发工具，不随 skill 包分发（gold 带原文内容、只对一本书有效；脚本单独进包只会让人撞上「找不到 gold set」）。
 
@@ -289,7 +289,7 @@ python -m unittest discover -s tests -v
 - 不做通用 RAG 聊天；先查结构，再回原文，答案必须带坐标。
 - 不做精确 GIS；示意地图不承担经纬度、比例尺、真实海岸线。
 - 不做 SaaS 书库；默认本地，稿件不上传、不训练。
-- 不继续加 tabs；八视图够多，下一步是收口成小说设定地图集。
+- 不继续加 tabs；九个视图够多，下一步是收口成小说设定地图集。
 
 ---
 
