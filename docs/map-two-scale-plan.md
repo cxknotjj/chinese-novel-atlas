@@ -96,27 +96,56 @@
 
 | 尺寸 | 由什么决定 | 用在哪 |
 |---|---|---|
-| 辖区面积 | 子树权重 / 可选 `extent` | L1/L2 区域面、像素场 |
+| 辖区面积 | **可见 L3 stamp 数量** / 可选 `extent` | L1/L2 区域面、像素场 |
 | 地标视觉大小 | `stamp.w` + `rank` + level | stamp 绘制、碰撞、标签锚点 |
 | 文字大小 | 字体阶梯 + 缩放 LOD | 区域名/地点名 |
 
-辖区权重：
+### 3.2.2 区域面积：按可见 stamp 数量
+
+区域不再“铺满父级 polygon”，而是先算一个**最大半径**：
 
 ```text
-weight(p) = attrs.extent（可选，1–10）
-         或 1 + Σ weight(child)
+n = 该区域子树内、当前 cutoff / 当前层可见的 L3 stamp 数
+r = clamp(r0 + k * sqrt(n), rMin, rMax)
 ```
 
-同级分配：
+建议初始值：
 
 ```text
-share_i = weight_i / Σ siblingWeight
-kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
+r0 = 3.2
+k  = 1.6
+rMin = 3.2
+rMax = 14
 ```
 
-- 面积上下限：`0.5×` 到 `3×` 平均面积；
+| stamp 数 | 半径 | 视觉 |
+|---|---|---|
+| 1 | 4.8 | 小区域，只包住这座城 |
+| 4 | 6.4 | 中等 |
+| 9 | 8.0 | 较大 |
+| 16 | 9.6 | 大区域 |
+| 25+ | 11.2+ | 封顶 14 |
+
+如果担心每次加一个地点导致区域抖动，用离散档位：
+
+```text
+n=1 → 4.0
+n=2–3 → 5.5
+n=4–7 → 7.0
+n=8–15 → 8.5
+n=16–31 → 10.0
+n=32+ → 12.0
+```
+
+规则：
+
 - `stamp.w` 只进碰撞框，不参与 `kernel.r`；
-- 原文说“浩瀚/广大”可写 `extent: 8`，小村落写 `extent: 1`；不写就按子树推算。
+- 像素场只在 `r(n)` 内分配格子；超出半径的格子留空，归父级底图/水洗；
+- 同级区域仍严格互斥；
+- 没有可见 stamp 的 L2 不生成区域面，只保留区域名/标记；
+- 原文说“浩瀚/广大”可写 `places[].attrs.extent` 覆盖 `n`；不写就按可见 stamp 数；
+- L2 父级不要直接包所有 L3 原始坐标，应由子 L2 区域多边形并集 + `regionPadding` 得到；
+- L1 手写 polygon 保留；自动派生的 L1 用子 L2 区域并集，不再用所有节点包络。
 
 ### 3.3 标记编码
 
@@ -180,7 +209,7 @@ kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
 1. 取被点击容器的直接子地点；
 2. 子地点有 `map_layout.nodes` 坐标就用坐标；没有就按父级多边形内均匀分布，或退回列表；
 3. 每个子地点生成一个核：
-   - 半径由子树权重 / 可选 `extent` / `rank` 决定，**不用 stamp.w**；
+   - 半径由直接子地点数量 / 可选 `extent` / `rank` 决定，**不用 stamp.w**；局部图不套主图的 L3 stamp 计数；
    - 权重至少为 1，避免极小块；
 4. 只在父级 `polygon` 内取格；
 5. 网格上每个格子归最近的加权核；
@@ -242,6 +271,14 @@ kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
     "atlas": {
       "stampPolicy": "landmarks",
       "maxPerRegion": 2,
+      "regionSizing": "stamp-count",
+      "regionRadius": {
+        "base": 3.2,
+        "step": 1.6,
+        "min": 3.2,
+        "max": 14
+      },
+      "regionPadding": 0.8,
       "detailView": {
         "enabled": true,
         "mode": "pixel-field",
@@ -259,6 +296,9 @@ kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
 - `stampPolicy` 只能是 `all / landmarks / containers / none`；
 - `detailView.mode` 只能是 `pixel-field / list`；
 - `detailView.grid` 限制在 48–240；
+- `regionSizing` 只能是 `stamp-count / extent / content / authored`；
+- `regionRadius` 的 `min <= base <= max`，`step > 0`；
+- 区域半径 / 可见 stamp 数比例异常 → warning；
 - `landmarks` 模式下，同一 L2 超过 `maxPerRegion` 张主 stamp → warning；
 - 显式给叶子地点配 stamp → warning（`all` 模式除外）；
 - 容器没有子节点、或被点击时无 polygon → 局部图退回列表，不报错。
@@ -267,11 +307,12 @@ kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
 
 ### P0：主图减负
 
-- `template/50-map-model.js`：给节点补 `isContainer`、`stampRank`、`parentL2` 元数据；
+- `template/50-map-model.js`：统计每个 L2 子树的可见 L3 stamp 数，给节点补 `isContainer`、`stampRank`、`parentL2` 元数据；
+- `template/50-map-model.js`：`kernel.r` 改为 `r(n)`；`atlas2dSurfaceMasks()` 增加 `maxDistance`，超出半径的格子留空；
 - `template/60-map-surface.js`：`drawAtlasStamps()` 按 `stampPolicy` 过滤；
 - 标签锚点：无 stamp 时回退到标记点；
-- `atlas_map.py audit`：新增策略校验与密度 warning；
-- 测试：`stampPolicy=all` 行为不变；`landmarks` 下 L4 不出现；每个 L2 最多 `maxPerRegion` 张主 stamp。
+- `atlas_map.py audit`：新增策略校验、区域半径/数量 warning；
+- 测试：`stampPolicy=all` 行为不变；`landmarks` 下 L4 不出现；每个 L2 最多 `maxPerRegion` 张主 stamp；stamp 素材放大 2 倍区域面积不变；1 个 stamp 区域面积 < 4 个 stamp 区域。
 
 ### P1：局部图
 
@@ -302,6 +343,7 @@ kernel.r = baseR * sqrt(weight_i / maxSiblingWeight)
 ## 8. 验收标准
 
 1. **主图密度**：`landmarks` 模式下，L4 不出现 stamp；同一 L2 最多 `maxPerRegion` 张主 stamp；主图 stamp 数量明显低于 `all`。
+2. **区域面积**：1 个可见 stamp 的 L2 区域明显小于 4 个、4 个小于 9 个；stamp 素材宽度变化不改变区域面积；无可见 stamp 的 L2 不生成区域面。
 2. **兼容**：`stampPolicy=all` 与当前渲染一致，便于回退。
 3. **局部图完整性**：点击任一容器，直接子地点全部出现（或明确列入“未定位”）；不加载任何 stamp 素材。
 4. **层级正确**：局部图只画当前容器的子树，不混入兄弟/祖先节点。
