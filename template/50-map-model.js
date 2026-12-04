@@ -23,6 +23,8 @@
       }, ATLAS.palette || {});
     }
     evidenceEndpoints.clear();
+    mapSubtreeCache.clear();
+    mapRootColor.clear();
     SPATIAL.forEach(r => {
       if (r.kind === 'direction' || r.kind === 'distance') {
         evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t);

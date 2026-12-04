@@ -181,6 +181,13 @@
   let geoSelected = defaultGeoPlaceId();
   const geoExpanded = new Set([...placeChildren.keys()]);
 
+  // 懒加载 places 后，默认选中项与展开集合必须按新树重建；否则地点志打开是空的。
+  function refreshGeoState() {
+    geoSelected = defaultGeoPlaceId();
+    geoExpanded.clear();
+    [...placeChildren.keys()].forEach(k => geoExpanded.add(k));
+  }
+
   function placeOwnerText(p, short) {
     const info = placeOwnerInfo(p);
     if (info.disputed) return short ? '交界' : info.roots.map(o => o.name).join(' / ');

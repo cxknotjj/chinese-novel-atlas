@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.0.3 — 2026-12-04
+
+**排查并修复其他模块的「空值捕获」陷阱。**
+
+懒加载后，首屏只有 core.js，模块如果在脚本初始化时把 `D.*` 或派生数组存成常量，
+切片加载后不会自动更新。除地图外又查出两处：
+
+- 地点志：`geoSelected` 与 `geoExpanded` 在 places 为空时初始化，加载后默认选中为空、
+  树未展开。新增 `refreshGeoState()`，在 `refreshFromFull()` 里按新树重建。
+- 节奏页：`chByCh` 在 chapters 为空时建索引，加载后查不到章节。改为可刷新，
+  新增 `refreshAnalysisData()`。
+- 地图：`refreshMapData()` 里同时清空 `mapSubtreeCache` / `mapRootColor`，避免旧的
+  空树缓存残留。
+
+其余顶层状态（图谱节点、搜索索引、REALMS/FORESHADOWS、统计）本来就在
+`rebuildIndexes()` / `resetSearchIndex()` / `refreshFromFull()` 里重建，无同类问题。
+重新生成 demo；309 测试通过。
+
 ## 3.0.2 — 2026-12-04
 
 **修复按域懒加载后示意 2D 地图不绘制。**

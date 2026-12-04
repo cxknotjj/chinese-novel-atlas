@@ -490,7 +490,12 @@
   let fsPage = 0;
   let fsFilter = 'all';
   const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
-  const chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+  let chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+
+  // chapters 切片是懒加载的：加载完成后重建索引，否则节奏页查不到章节。
+  function refreshAnalysisData() {
+    chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+  }
 
   function fsEvidence(f) {
     if (f.payoff_ch && f.payoff_ch !== f.plant_ch) {

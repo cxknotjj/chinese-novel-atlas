@@ -2245,6 +2245,8 @@
     FS_SPAN = Math.max(CURRENT_CH, 1);
     FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
     rebuildIndexes();
+    refreshGeoState();
+    refreshAnalysisData();
     refreshMapData();
     buildGraphData(true);
     if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
@@ -3815,6 +3817,13 @@
   let geoSelected = defaultGeoPlaceId();
   const geoExpanded = new Set([...placeChildren.keys()]);
 
+  // 懒加载 places 后，默认选中项与展开集合必须按新树重建；否则地点志打开是空的。
+  function refreshGeoState() {
+    geoSelected = defaultGeoPlaceId();
+    geoExpanded.clear();
+    [...placeChildren.keys()].forEach(k => geoExpanded.add(k));
+  }
+
   function placeOwnerText(p, short) {
     const info = placeOwnerInfo(p);
     if (info.disputed) return short ? '交界' : info.roots.map(o => o.name).join(' / ');
@@ -4136,6 +4145,8 @@
       }, ATLAS.palette || {});
     }
     evidenceEndpoints.clear();
+    mapSubtreeCache.clear();
+    mapRootColor.clear();
     SPATIAL.forEach(r => {
       if (r.kind === 'direction' || r.kind === 'distance') {
         evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t);
@@ -8185,7 +8196,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   let fsPage = 0;
   let fsFilter = 'all';
   const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
-  const chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+  let chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+
+  // chapters 切片是懒加载的：加载完成后重建索引，否则节奏页查不到章节。
+  function refreshAnalysisData() {
+    chByCh = new Map(CHAPTERS.map(c => [c.ch, c]));
+  }
 
   function fsEvidence(f) {
     if (f.payoff_ch && f.payoff_ch !== f.plant_ch) {

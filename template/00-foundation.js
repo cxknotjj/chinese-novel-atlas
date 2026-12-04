@@ -791,6 +791,8 @@
     FS_SPAN = Math.max(CURRENT_CH, 1);
     FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
     rebuildIndexes();
+    refreshGeoState();
+    refreshAnalysisData();
     refreshMapData();
     buildGraphData(true);
     if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
