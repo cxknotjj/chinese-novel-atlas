@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
+from novel_atlas.store import SLICES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
@@ -185,6 +186,81 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+
+def _lazy_stats(data):
+    """首屏用：只给计数与证据覆盖率，不加载整份档案。"""
+    ents = data.get("entities") or []
+    fores = data.get("foreshadows") or []
+    places = data.get("places") or []
+    rels = data.get("relations") or []
+    import re as _re
+    coord = lambda ev: (ev or {}).get("coordinate", "") if isinstance(ev, dict) else (ev or "")
+    pos = lambda n: isinstance(n, int) and n > 0
+    rows = [
+        {"key": "实体", "total": len(ents), "coord": sum(1 for e in ents if pos(e.get("first_ch"))), "para": None},
+        {"key": "关系", "total": len(rels),
+         "coord": sum(1 for r in rels if pos(r.get("first_ch")) or any(_re.match(r"^ch\d+", coord(x)) for x in (r.get("evidence") or []))),
+         "para": sum(1 for r in rels if any(_re.match(r"^ch\d+:p\d+$", coord(x)) for x in (r.get("evidence") or [])))},
+        {"key": "地点", "total": len(places), "coord": sum(1 for p in places if pos(p.get("first_ch"))), "para": None},
+        {"key": "伏笔", "total": len(fores),
+         "coord": sum(1 for f in fores if pos(f.get("plant_ch")) or _re.match(r"^ch\d+", coord(f.get("plant_evidence")))),
+         "para": sum(1 for f in fores if _re.match(r"^ch\d+:p\d+$", coord(f.get("plant_evidence"))))},
+    ]
+    total = sum(r["total"] for r in rows)
+    covered = sum(r["coord"] for r in rows)
+    para_total = sum(r["total"] for r in rows if r["para"] is not None)
+    para = sum(r["para"] or 0 for r in rows)
+    return {
+        "characters": sum(1 for e in ents if e.get("type") == "character"),
+        "organizations": sum(1 for e in ents if e.get("type") == "org"),
+        "concepts": len(data.get("concepts") or []),
+        "places": sum(1 for p in places if not p.get("virtual") and not p.get("_structure_only")),
+        "chapters": len(data.get("chapters") or []),
+        "realms": len(data.get("realms") or []),
+        "foreshadows": len(fores),
+        "paid": sum(1 for f in fores if f.get("payoff_ch")),
+        "open": sum(1 for f in fores if not f.get("payoff_ch")),
+        "evidence": {"rows": rows, "total": total, "coord": covered, "para": para,
+                     "paraTotal": para_total,
+                     "pct": round(covered / total * 100) if total else 0},
+    }
+
+
+def _write_lazy_web(out_dir, data, payload_data):
+    """link 形态：从同一份数据生成按域 JS 包装，首屏只留核心字段。"""
+    web = out_dir / "atlas-web"
+    web.mkdir(parents=True, exist_ok=True)
+    counts = {}
+    for name, keys in SLICES.items():
+        if name == "spatial":
+            value = {k: data.get(k) for k in keys}
+        else:
+            value = data.get(keys[0])
+        counts[name] = len(value) if isinstance(value, (list, dict)) else 0
+        (web / f"{name}.js").write_text(
+            "/* 由 scripts/build.py 生成，勿手改 */\n"
+            "window.ATLAS_SLICES = window.ATLAS_SLICES || {};\n"
+            f"window.ATLAS_SLICES.{name} = {json.dumps(value, ensure_ascii=False, separators=(',', ':'))};\n",
+            encoding="utf-8", newline="\n")
+    (web / "manifest.js").write_text(
+        "/* 由 scripts/build.py 生成，勿手改 */\n"
+        f"window.ATLAS_MANIFEST = {json.dumps({'slices': counts}, ensure_ascii=False)};\n",
+        encoding="utf-8", newline="\n")
+
+    core = {k: (dict(data.get(k)) if isinstance(data.get(k), dict) else data.get(k))
+            for k in ("meta", "volumes", "realms", "knowledge")}
+    core["meta"]["stats"] = _lazy_stats(data)
+    for key in ("entities", "relations", "places", "concepts", "foreshadows"):
+        core[key] = []
+    core["spatial_relations"] = []
+    core["map_layout"] = None
+    if payload_data.get("_assets"):
+        core["_assets"] = payload_data["_assets"]
+    for extra in ("anomalies", "_anomalyMeta", "_mapLevels"):
+        if extra in payload_data:
+            core[extra] = payload_data[extra]
+    return core
+
 def main():
     ap = build_parser()
     args = ap.parse_args()
@@ -266,11 +342,17 @@ def main():
     out_file = out_dir / out_name
 
     if external:
-        # 产物统一 LF：Windows 文本模式默认写 CRLF，重建后 git status 会出现假变更
+        # link 形态：data.js 只放核心字段，其余按域切成小 JS，点击标签才加载。
+        core = _write_lazy_web(out_dir, data, payload_data)
+        core_payload = json.dumps(core, ensure_ascii=False, separators=(",", ":"))
+        core_payload = core_payload.replace("</", "<\\/")
         with open(out_dir / "data.js", "w", encoding="utf-8", newline="\n") as f:
             f.write("/* 由 scripts/build.py 生成，勿手改 */\n"
-                    f"window.ATLAS_DATA = {payload};\n")
-        html = tpl
+                    "window.ATLAS_LAZY = true;\n"
+                    f"window.ATLAS_DATA = {core_payload};\n")
+        html = tpl.replace(
+            DATA_TAG,
+            '<script src="./atlas-web/manifest.js"></script>\n<script src="./data.js"></script>')
     else:
         inline = ("<script>\n/* 由 scripts/build.py 内嵌生成，勿手改 */\n"
                   f"window.ATLAS_DATA = {payload};\n</script>")

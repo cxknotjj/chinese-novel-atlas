@@ -136,3 +136,20 @@
 - 某一本小说的专名：只放世界数据，不放 `viewer.js`。
 - 精确经纬度、真实比例尺、真实海岸线：示意地图不承担这些。
 
+
+## link 形态的按域加载
+
+`build.py --delivery link` 不把整份档案塞进 `data.js`：
+
+- `data.js` 只放 `meta` / `volumes` / `realms` / `knowledge` 与构建期算好的计数，
+  并置 `window.ATLAS_LAZY = true`；
+- `atlas-web/*.js` 是按域生成的包装，形如
+  `window.ATLAS_SLICES.entities = [...]`；
+- `index.html` 首屏只引 `atlas-web/manifest.js` 与 `data.js`，点击标签时由
+  `setView()` 注入缺失的域，加载完成后用 `rebuildIndexes()` 重建索引再渲染；
+- 视图所需域是固定表：图谱 `entities + relations`，地点志 `places`，
+  地图 `places + spatial`，版图 `entities + places + spatial`，
+  节奏 `chapters`，境界 `entities`，伏笔 `foreshadows + entities`；
+  搜索首次使用时加载全部域。
+
+`single` / `assets` 形态仍内嵌全量数据，双击即可用，不受此契约影响。

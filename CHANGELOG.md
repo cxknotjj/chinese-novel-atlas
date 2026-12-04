@@ -2,6 +2,20 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.8.0 — 2026-12-04
+
+**Atlas 重构阶段 3：link 形态按域加载，首屏不再下载全量数据。**
+
+- `build.py --delivery link` 从切片生成 `atlas-web/*.js`（每域一个包装）与
+  `atlas-web/manifest.js`；`data.js` 只留 meta/volumes/realms/knowledge 与
+  构建期统计，置 `window.ATLAS_LAZY = true`。
+- viewer 的 `setView()` 改为异步：点击标签先注入缺失域的 JS，加载完成后
+  用 `rebuildIndexes()` 重建索引再渲染；搜索首次使用时加载全部域。
+- 总览页计数读构建期 stats，不为显示数字加载实体/关系。
+- `web-contract.md` 记录按域加载契约；demo 用 link 形态重建，
+  `data.js` 从全量降到核心字段。
+- 新增 link 拆分测试；309 测试通过。
+
 ## 2.7.1 — 2026-12-04
 
 **Atlas 重构阶段 2：脚本按域声明读取。**

@@ -88,9 +88,10 @@
     else if (rec._kind === 'place') openPlace(item.id);
     else renderLite(rec);
   }
-  function doSearch(raw) {
+  async function doSearch(raw) {
     const q = String(raw || '').trim().toLowerCase();
     if (!q) { hideSearch(); return; }
+    if (window.ATLAS_LAZY && window.ATLAS_LOAD_ALL) await window.ATLAS_LOAD_ALL();
     const visible = getSearchIndex().filter(x => x.text.includes(q)).slice(0, 24);
     const future = futureSearch(q).slice(0, 10);
     searchPanel.replaceChildren(cloneTpl('tpl-search'));

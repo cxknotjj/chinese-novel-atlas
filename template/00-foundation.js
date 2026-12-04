@@ -748,6 +748,73 @@
     if (wasMap) drawMap();
   }
 
+  /* ================= 按域懒加载（link 形态） =================
+     data.js 只带 meta/chapters/realms 等核心字段；点标签时再注入对应域的 JS，
+     然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
+  const VIEW_DOMAINS = {
+    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
+    geo: ['places'], map: ['places', 'spatial'],
+    power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
+    realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
+    anomalies: ['entities', 'relations', 'places', 'foreshadows']
+  };
+  const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);
+  function loadSliceScript(name) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = './atlas-web/' + name + '.js';
+      el.onload = resolve;
+      el.onerror = () => reject(new Error('加载切片失败：' + name));
+      document.head.appendChild(el);
+    });
+  }
+  function mergeDomain(name) {
+    const value = (window.ATLAS_SLICES || {})[name];
+    if (value === undefined) return;
+    if (name === 'spatial') {
+      FULL_D.spatial_relations = value.spatial_relations || [];
+      FULL_D.map_layout = value.map_layout || null;
+    } else {
+      FULL_D[name] = value;
+    }
+    loadedDomains.add(name);
+  }
+  function refreshFromFull() {
+    D = cutForReader(FULL_D, CUTOFF);
+    window.ATLAS_DATA = D;
+    CHAPTERS = D.chapters || [];
+    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    FORESHADOWS = D.foreshadows || [];
+    CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
+      ...CHAPTERS.map(c => c.ch),
+      (D.meta.coverage && D.meta.coverage.chapters_done) || 0, 1);
+    FS_SPAN = Math.max(CURRENT_CH, 1);
+    FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
+    rebuildIndexes();
+    buildGraphData(true);
+    if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
+    hoverId = hoverLink = null;
+    renderHeaderStats();
+    resetSearchIndex();
+    renderLegend();
+    renderReaderBar();
+    updateGraphTools();
+  }
+  async function loadSlicesForView(v) {
+    if (!window.ATLAS_LAZY) return;
+    let need;
+    if (v === 'all') {
+      need = [...new Set(Object.values(VIEW_DOMAINS).flat())];
+    } else {
+      need = VIEW_DOMAINS[v] || [];
+    }
+    const missing = need.filter(k => !loadedDomains.has(k));
+    if (!missing.length) return;
+    await Promise.all(missing.map(k => loadSliceScript(k).then(() => mergeDomain(k))));
+    refreshFromFull();
+  }
+  window.ATLAS_LOAD_ALL = () => loadSlicesForView('all');
+
   if (document.getElementById('cutoff')) {
     renderReaderBar();
     const range = document.getElementById('cutoff');

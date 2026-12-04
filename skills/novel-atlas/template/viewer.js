@@ -750,6 +750,73 @@
     if (wasMap) drawMap();
   }
 
+  /* ================= 按域懒加载（link 形态） =================
+     data.js 只带 meta/chapters/realms 等核心字段；点标签时再注入对应域的 JS，
+     然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
+  const VIEW_DOMAINS = {
+    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
+    geo: ['places'], map: ['places', 'spatial'],
+    power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
+    realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
+    anomalies: ['entities', 'relations', 'places', 'foreshadows']
+  };
+  const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);
+  function loadSliceScript(name) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = './atlas-web/' + name + '.js';
+      el.onload = resolve;
+      el.onerror = () => reject(new Error('加载切片失败：' + name));
+      document.head.appendChild(el);
+    });
+  }
+  function mergeDomain(name) {
+    const value = (window.ATLAS_SLICES || {})[name];
+    if (value === undefined) return;
+    if (name === 'spatial') {
+      FULL_D.spatial_relations = value.spatial_relations || [];
+      FULL_D.map_layout = value.map_layout || null;
+    } else {
+      FULL_D[name] = value;
+    }
+    loadedDomains.add(name);
+  }
+  function refreshFromFull() {
+    D = cutForReader(FULL_D, CUTOFF);
+    window.ATLAS_DATA = D;
+    CHAPTERS = D.chapters || [];
+    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    FORESHADOWS = D.foreshadows || [];
+    CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
+      ...CHAPTERS.map(c => c.ch),
+      (D.meta.coverage && D.meta.coverage.chapters_done) || 0, 1);
+    FS_SPAN = Math.max(CURRENT_CH, 1);
+    FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
+    rebuildIndexes();
+    buildGraphData(true);
+    if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
+    hoverId = hoverLink = null;
+    renderHeaderStats();
+    resetSearchIndex();
+    renderLegend();
+    renderReaderBar();
+    updateGraphTools();
+  }
+  async function loadSlicesForView(v) {
+    if (!window.ATLAS_LAZY) return;
+    let need;
+    if (v === 'all') {
+      need = [...new Set(Object.values(VIEW_DOMAINS).flat())];
+    } else {
+      need = VIEW_DOMAINS[v] || [];
+    }
+    const missing = need.filter(k => !loadedDomains.has(k));
+    if (!missing.length) return;
+    await Promise.all(missing.map(k => loadSliceScript(k).then(() => mergeDomain(k))));
+    refreshFromFull();
+  }
+  window.ATLAS_LOAD_ALL = () => loadSlicesForView('all');
+
   if (document.getElementById('cutoff')) {
     renderReaderBar();
     const range = document.getElementById('cutoff');
@@ -1828,10 +1895,28 @@
     } catch (e) { /* file:// 等环境不支持时静默忽略，不影响页面 */ }
   }
 
-  function setView(v) {
+  function showViewLoading(v) {
+    const el = views[v];
+    if (!el) return;
+    if (!el.querySelector('.atlas-view-loading')) {
+      const note = document.createElement('div');
+      note.className = 'atlas-view-loading';
+      note.textContent = '正在载入本页数据…';
+      note.style.cssText = 'padding:24px;color:#7A6A5A;font-size:13px';
+      el.appendChild(note);
+    }
+  }
+  let viewLoadToken = 0;
+  async function setView(v) {
     if (!isView(v)) v = 'home';
     curView = v;
     syncViewUrl(v);
+    const token = ++viewLoadToken;
+    if (window.ATLAS_LAZY) {
+      showViewLoading(v);
+      await loadSlicesForView(v);
+      if (token !== viewLoadToken) return;   // 期间又切了视图：只让最后一次渲染生效
+    }
     if (D.meta && D.meta.title) {
       document.title = `${D.meta.title} · ${VIEW_LABEL[v]} · 小说设定地图集`;
     }
@@ -1848,6 +1933,7 @@
     if (v === 'realms') renderRealms();
     if (v === 'foreshadow') renderForeshadow();
     if (v === 'anomalies') renderAnomalies();
+    document.querySelectorAll('.atlas-view-loading').forEach(el => el.remove());
   }
   document.querySelectorAll('.tab').forEach(t =>
     t.addEventListener('click', () => setView(t.dataset.view)));
@@ -1920,7 +2006,9 @@
   function renderHome() {
     const home = views.home;
     if (!home) return;
-    const chars = D.entities.filter(e => e.type === 'character');
+    // link 形态首屏只有核心字段：计数读构建期算好的 stats，不为显示数字加载全量。
+    const st = window.ATLAS_LAZY ? ((FULL_D.meta && FULL_D.meta.stats) || {}) : null;
+    const chars = st ? new Array(st.characters || 0) : D.entities.filter(e => e.type === 'character');
     const anomalyN = (D.anomalies || []).length;
     const anomalyNote = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     const mapLevel = (D._mapLevels && D._mapLevels.global) || 'M1';
@@ -1928,14 +2016,14 @@
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
     const total = meta.chapters || maxChapter(FULL_D);
     const entries = [
-      ['graph', '人物图谱', `${chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
-      ['wiki', '设定百科', `${D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
-      ['geo', '地点志', `${placeRealCount()} 个地点`, '按 L1–L4 地理层级展开，带首现章与证据'],
+      ['graph', '人物图谱', `${st ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
+      ['wiki', '设定百科', `${st ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
+      ['geo', '地点志', `${st ? st.places : placeRealCount()} 个地点`, '按 L1–L4 地理层级展开，带首现章与证据'],
       ['map', `世界地图`, `${mapLevel} 证据等级`, '按阅读进度显示地点与路线，不剧透'],
-      ['power', '势力版图', `${D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
-      ['rhythm', '节奏曲线', `${D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
-      ['realms', '境界轨迹', `${D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
-      ['foreshadow', '伏笔台账', `${D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
+      ['power', '势力版图', `${st ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
+      ['rhythm', '节奏曲线', `${st ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
+      ['realms', '境界轨迹', `${st ? st.realms : D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
+      ['foreshadow', '伏笔台账', `${st ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
@@ -1963,14 +2051,14 @@
     if (anomalyN) anomalyCard.classList.add('alarm');
     anomalyCard.querySelector('.home-anomaly-n').textContent = `${anomalyN} 条`;
     home.querySelector('.home-fs-paid').textContent =
-      `${D.foreshadows.filter(f => f.payoff_ch).length} 条已回收`;
+      `${st ? st.paid : D.foreshadows.filter(f => f.payoff_ch).length} 条已回收`;
     home.querySelector('.home-fs-open').textContent =
-      `${D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收`;
+      `${st ? st.open : D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收`;
     home.querySelector('.home-map-level').textContent = mapLevel;
     home.querySelector('.home-map-reason').textContent =
       D._mapLevels ? D._mapLevels.reason : '按地图证据自动分级';
 
-    home.querySelector('.home-evidence').append(evidenceCard(evidenceCoverage()));
+    home.querySelector('.home-evidence').append(evidenceCard(st && st.evidence ? st.evidence : evidenceCoverage()));
 
     const entryHost = home.querySelector('.home-entries');
     entries.forEach(([v, title, count, desc]) => {
@@ -6867,9 +6955,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     else if (rec._kind === 'place') openPlace(item.id);
     else renderLite(rec);
   }
-  function doSearch(raw) {
+  async function doSearch(raw) {
     const q = String(raw || '').trim().toLowerCase();
     if (!q) { hideSearch(); return; }
+    if (window.ATLAS_LAZY && window.ATLAS_LOAD_ALL) await window.ATLAS_LOAD_ALL();
     const visible = getSearchIndex().filter(x => x.text.includes(q)).slice(0, 24);
     const future = futureSearch(q).slice(0, 10);
     searchPanel.replaceChildren(cloneTpl('tpl-search'));

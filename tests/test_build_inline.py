@@ -251,6 +251,36 @@ class InlineAssetTest(unittest.TestCase):
             self.assertEqual(copied.read_bytes(), WEBP_BYTES)
 
     # 12. link 模式的完整构建：首屏 HTML 里不应再有任何 base64 素材。
+    def test_link_mode_splits_data_by_domain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            body = '<img src="__ASSET__:map/web/foo.webp">'
+            tpl, assets = self._make_template(tmp, html_body=body)
+            self._write_asset(assets, "foo.webp", WEBP_BYTES)
+            data_dir = Path(tmp) / "data"
+            data_dir.mkdir()
+            (data_dir / "data.json").write_text(json.dumps({
+                "meta": {"title": "测试书", "chapters": 1},
+                "chapters": [{"ch": 1, "title": "第一章"}],
+                "entities": [{"id": "e_a", "name": "甲", "first_ch": 1}],
+                "relations": [], "places": [], "concepts": [],
+                "foreshadows": [], "realms": [], "volumes": [], "knowledge": [],
+                "spatial_relations": [], "map_layout": None,
+            }, ensure_ascii=False), encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "build.py"),
+                 "--book", str(data_dir), "--out", str(out_dir),
+                 "--template", str(tpl), "--skip-validate", "--delivery", "link"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            html = (out_dir / "index.html").read_text(encoding="utf-8")
+            js = (out_dir / "data.js").read_text(encoding="utf-8")
+            self.assertIn("window.ATLAS_LAZY = true;", js)
+            self.assertIn("atlas-web/manifest.js", html)
+            self.assertTrue((out_dir / "atlas-web" / "entities.js").is_file())
+            self.assertIn("window.ATLAS_SLICES.entities", (out_dir / "atlas-web" / "entities.js").read_text(encoding="utf-8"))
+            self.assertTrue((out_dir / "atlas-web" / "manifest.js").is_file())
+
     def test_link_mode_build_smoke(self):
         with tempfile.TemporaryDirectory() as tmp:
             body = '<img src="__ASSET__:map/web/foo.webp">'
