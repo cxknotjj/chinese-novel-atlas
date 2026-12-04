@@ -130,6 +130,49 @@ def load_atlas(book: Path, needs=()):
     return out
 
 
+ALL_DOMAINS = tuple(SLICES)
+
+
+class AtlasStore:
+    """按域懒加载的读取层。脚本声明 needs，避免整份档案进上下文。"""
+
+    def __init__(self, book: Path, needs=()):
+        self.book = Path(book)
+        self.needs = tuple(needs)
+        self._data = None
+
+    @property
+    def data(self) -> dict:
+        if self._data is None:
+            if manifest_path(self.book).is_file():
+                self._data = load_atlas(self.book, self.needs)
+            else:
+                # 迁移期回退：旧书只有 data.json 时仍可读，按 needs 裁剪。
+                # 阶段 5 会删掉这个分支。
+                raw_path = self.book / "data.json"
+                if not raw_path.is_file():
+                    raise SystemExit(f"缺少 {manifest_path(self.book)} 与 {raw_path}\n"
+                                     "  先跑 merge.py 生成 atlas 目录")
+                raw = json.loads(raw_path.read_text(encoding="utf-8"))
+                out = {}
+                for name in self.needs:
+                    if name == "spatial":
+                        out.update({k: raw.get(k) for k in SLICES["spatial"]})
+                    else:
+                        keys = SLICES[name]
+                        out[name] = raw.get(keys[0])
+                self._data = out
+        return self._data
+
+    def require(self, *names) -> dict:
+        """运行中发现还需要别的域：增量加载，不重复读已加载的切片。"""
+        adding = tuple(n for n in names if n not in self.needs)
+        if adding:
+            self.needs += adding
+            self._data = None
+        return self.data
+
+
 def check_atlas(book: Path, data: dict | None = None) -> list[str]:
     """核对 manifest 与切片内容；给出 data 时再与源数据比对条数。"""
     errors = []

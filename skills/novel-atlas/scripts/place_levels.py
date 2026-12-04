@@ -39,6 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 # 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
 # 「洞府」被「府」抢先匹配。
@@ -434,7 +435,7 @@ def main() -> int:
 
     book = book_of(args.book)
     path = data_file(book)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     places = data.get("places") or []
     entities = data.get("entities") or []
     by_id = {p.get("id"): p for p in places}

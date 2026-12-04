@@ -2,6 +2,19 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.7.1 — 2026-12-04
+
+**Atlas 重构阶段 2：脚本按域声明读取。**
+
+- `novel_atlas.store` 新增 `AtlasStore(book, needs=(...))`：按需懒加载切片，
+  运行中发现缺域用 `require()` 增量加载；迁移期没有 atlas 时回退到 data.json
+  并按 needs 裁剪。
+- anomalies / atlas_map / audit / build / compare / map_levels / mentions /
+  place_levels / project / snapshot 改为通过 `AtlasStore` 读数据，入口声明所需域；
+  validate 仍以 data.json 做全量校验并检查 atlas 一致性。
+- `slices.py read` 与 AtlasStore 共用读取实现；新增 2 个测试覆盖 needs 裁剪与回退。
+- 端到端复核：validate 通过、build 出单文件、benchmark 与基线一致。
+
 ## 2.7.0 — 2026-12-04
 
 **Atlas 目录化重构 · 阶段 0 与阶段 1：merge 写切片，agent 按域读取。**

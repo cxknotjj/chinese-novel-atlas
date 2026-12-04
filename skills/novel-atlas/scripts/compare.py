@@ -20,7 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import book_of, load_data  # noqa: E402
+from novel_atlas.book import book_of  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 
 
@@ -154,7 +155,7 @@ def main():
     ap = build_parser()
     args = ap.parse_args()
 
-    da, db = load_data(book_of(args.book_a)), load_data(book_of(args.book_b))
+    da, db = AtlasStore(book_of(args.book_a), needs=ALL_DOMAINS).data(book_of(args.book_b))
     va = (da.get("meta") or {}).get("schema_version")
     vb = (db.get("meta") or {}).get("schema_version")
     if va != vb:

@@ -33,7 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json, load_data  # noqa: E402
+from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
@@ -189,7 +190,7 @@ def main():
     args = ap.parse_args()
 
     book = book_of(args.book)
-    data = load_data(book)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     # 交付形态只在一个开关上表达，内部再拆成「数据是否外链」与「素材是否内联」两个维度
     asset_mode = "inline" if args.delivery == "single" else "link"
     external = args.delivery == "link"

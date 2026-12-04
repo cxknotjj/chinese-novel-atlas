@@ -33,7 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json, load_data  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 from bisect import bisect_right  # noqa: E402
 from collections import Counter  # noqa: E402
@@ -172,7 +173,7 @@ def main():
         sys.stdout = sys.stderr
 
     root = book_of(args.book)
-    data = load_data(root)
+    data = AtlasStore(root, needs=ALL_DOMAINS).data
 
     # 沉默时长只能在「已分析到的章」里算。原文有 2443 章、只拆了前 500 章时，
     # 用全 2443 章做分母会让每条伏笔都显示沉默上千章，并把错误的 status 写回去。

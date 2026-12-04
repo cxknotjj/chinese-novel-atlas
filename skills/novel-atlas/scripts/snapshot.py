@@ -13,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
+from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 
@@ -39,7 +40,7 @@ def main():
     if not args.book:
         ap.error("需要 --book（做快照）或 --diff A B（比快照）")
     book = book_of(args.book)
-    data = load_data(book)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     snap = create_snapshot(data, book, label=args.label)
     print(f"快照 v{snap['version']} → {snap['path']}")
     print(f"指纹 {snap['fingerprint'][:16]}…")

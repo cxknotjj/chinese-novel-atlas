@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
                               data_file, emit_json)
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 VERDICT_FILE = "anomalies-verdicts.json"
 
@@ -551,7 +552,7 @@ def main() -> int:
 
     # ---- 联网核对模式：只读写 review/，不碰 data.json ----
     if args.command in ("web-plan", "web-report"):
-        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data = AtlasStore(book, needs=ALL_DOMAINS).data
         anomalies = []
         if anomalies_path.exists():
             anomalies = json.loads(anomalies_path.read_text(encoding="utf-8")).get("anomalies") or []

@@ -13,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
+from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.anomaly_rules import anomaly_known, build_anomalies  # noqa: E402
 
 
@@ -35,7 +36,7 @@ def main():
     args = ap.parse_args()
 
     book = book_of(args.book)
-    data = load_data(book)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     live = args.cutoff or args.live
     report = build_anomalies(data, live=live)
     if args.cutoff:

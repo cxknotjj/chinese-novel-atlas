@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
 from novel_atlas.book import add_book, book_of, data_file  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
 ROUTE_KINDS = {"portal", "travel_path", "road", "river"}
@@ -569,7 +570,7 @@ def cmd_info(args) -> None:
 def cmd_audit(args) -> None:
     root = find_project_root(args.project_root)
     data_path = data_file(book_of(args.book))
-    report = audit_data(load_json(data_path), root)
+    report = audit_data(AtlasStore(book_of(args.book), needs=ALL_DOMAINS).data, root)
     print_audit(report, args.json)
     if report["errors"]:
         raise SystemExit(1)
@@ -577,7 +578,7 @@ def cmd_audit(args) -> None:
 
 def cmd_levels(args) -> None:
     root = find_project_root(args.project_root)
-    data = load_json(data_file(book_of(args.book)))
+    data = AtlasStore(book_of(args.book), needs=ALL_DOMAINS).data
     sys.path.insert(0, str(root / "scripts"))
     from novel_atlas.cutoff import filter_data
     from novel_atlas.map_levels import compute_map_levels
@@ -595,7 +596,7 @@ def cmd_build(args) -> None:
     if not out_dir.is_absolute():
         out_dir = (Path.cwd() / out_dir).resolve()
 
-    data = load_json(data_path)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     report = audit_data(data, root)
     print_audit(report, False)
     if report["errors"]:
@@ -619,7 +620,7 @@ def cmd_seed(args) -> None:
     root = find_project_root(args.project_root)
     book = book_of(args.book)
     data_path = data_file(book)
-    data = load_json(data_path)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     ml = data.get("map_layout")
     if not isinstance(ml, dict):
         raise SystemExit("没有 map_layout：先按 references/map.md 写地图骨架，再 seed")

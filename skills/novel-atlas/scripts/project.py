@@ -18,7 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, load_data  # noqa: E402
+from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
@@ -44,7 +45,7 @@ def main() -> int:
         raise SystemExit("--cutoff 必须是正整数")
 
     book = book_of(args.book)
-    data = load_data(book)
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
     redact = {"safe": True, "strict": "strict", "raw": False}[args.text]
     projected = filter_data(data, args.cutoff, redact_text=redact)
 

@@ -16,7 +16,7 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 from novel_atlas.store import (  # noqa: E402
-    SCHEMA_VERSION, check_atlas, load_atlas, load_manifest, read_slice, write_atlas,
+    SCHEMA_VERSION, AtlasStore, check_atlas, load_atlas, load_manifest, read_slice, write_atlas,
 )
 
 
@@ -79,6 +79,21 @@ class AtlasStoreTest(unittest.TestCase):
         write_atlas(self.book, self.data)
         data = load_atlas(self.book, needs=("entities", "relations"))
         self.assertEqual(set(data), {"entities", "relations"})
+
+    def test_store_declares_needs(self):
+        write_atlas(self.book, self.data)
+        store = AtlasStore(self.book, needs=("entities",))
+        self.assertEqual(set(store.data), {"entities"})
+        self.assertEqual(len(store.data["entities"]), 1)
+
+    def test_store_falls_back_to_legacy_data_file(self):
+        legacy = Path(self.tmp.name) / "legacy"
+        legacy.mkdir()
+        (legacy / "data.json").write_text(
+            json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
+        store = AtlasStore(legacy, needs=("entities", "chapters"))
+        self.assertEqual(set(store.data), {"entities", "chapters"})
+        self.assertEqual(store.data["entities"][0]["id"], "e_a")
 
     def test_tampered_slice_is_detected(self):
         write_atlas(self.book, self.data)
