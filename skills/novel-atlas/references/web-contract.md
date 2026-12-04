@@ -147,9 +147,10 @@
   `window.ATLAS_SLICES.entities = [...]`；
 - `index.html` 首屏只引 `atlas-web/manifest.js` 与 `atlas-web/core.js`，点击标签时由
   `setView()` 注入缺失的域，加载完成后用 `rebuildIndexes()` 重建索引再渲染；
-- 视图所需域是固定表：图谱 `entities + relations`，地点志 `places`，
-  地图 `places + spatial`，版图 `entities + places + spatial`，
-  节奏 `chapters`，境界 `entities`，伏笔 `foreshadows + entities`；
+- 视图所需域是固定表：图谱 `entities + relations`，百科 `entities + places + concepts`，
+  地点志 `entities + places`，地图 `entities + places + spatial`，
+  版图 `entities + relations + places + spatial`，节奏 `chapters`，
+  境界 `entities + relations`，伏笔 `foreshadows + entities + chapters`；
   搜索首次使用时加载全部域。
 
 `single` / `assets` 形态仍内嵌全量数据，双击即可用，不受此契约影响。

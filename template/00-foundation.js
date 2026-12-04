@@ -752,10 +752,10 @@
      data.js 只带 meta/chapters/realms 等核心字段；点标签时再注入对应域的 JS，
      然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
   const VIEW_DOMAINS = {
-    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
-    geo: ['places'], map: ['entities', 'places', 'spatial'],
-    power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
-    realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
+    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'places', 'concepts'],
+    geo: ['entities', 'places'], map: ['entities', 'places', 'spatial'],
+    power: ['entities', 'relations', 'places', 'spatial'], rhythm: ['chapters'],
+    realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
   const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);

@@ -754,10 +754,10 @@
      data.js 只带 meta/chapters/realms 等核心字段；点标签时再注入对应域的 JS，
      然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
   const VIEW_DOMAINS = {
-    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
-    geo: ['places'], map: ['entities', 'places', 'spatial'],
-    power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
-    realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
+    home: [], graph: ['entities', 'relations'], wiki: ['entities', 'places', 'concepts'],
+    geo: ['entities', 'places'], map: ['entities', 'places', 'spatial'],
+    power: ['entities', 'relations', 'places', 'spatial'], rhythm: ['chapters'],
+    realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
   const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);
@@ -2011,7 +2011,9 @@
     if (!home) return;
     // link 形态首屏只有核心字段：计数读构建期算好的 stats，不为显示数字加载全量。
     const st = window.ATLAS_LAZY ? ((FULL_D.meta && FULL_D.meta.stats) || {}) : null;
-    const chars = st ? new Array(st.characters || 0) : D.entities.filter(e => e.type === 'character');
+    const loaded = k => loadedDomains.has(k);
+    const chars = st && !loaded('entities')
+      ? new Array(st.characters || 0) : D.entities.filter(e => e.type === 'character');
     const anomalyN = (D.anomalies || []).length;
     const anomalyNote = (D._anomalyMeta && D._anomalyMeta.disabled_reason) || '';
     const mapLevel = (D._mapLevels && D._mapLevels.global) || 'M1';
@@ -2019,14 +2021,14 @@
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
     const total = meta.chapters || maxChapter(FULL_D);
     const entries = [
-      ['graph', '人物图谱', `${st ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
-      ['wiki', '设定百科', `${st ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
-      ['geo', '地点志', `${st ? st.places : placeRealCount()} 个地点`, '按 L1–L4 地理层级展开，带首现章与证据'],
+      ['graph', '人物图谱', `${st && !loaded('entities') ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
+      ['wiki', '设定百科', `${st && !loaded('concepts') ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
+      ['geo', '地点志', `${st && !loaded('places') ? st.places : placeRealCount()} 个地点`, '按 L1–L4 地理层级展开，带首现章与证据'],
       ['map', `世界地图`, `${mapLevel} 证据等级`, '按阅读进度显示地点与路线，不剧透'],
-      ['power', '势力版图', `${st ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
-      ['rhythm', '节奏曲线', `${st ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
-      ['realms', '境界轨迹', `${st ? st.realms : D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
-      ['foreshadow', '伏笔台账', `${st ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
+      ['power', '势力版图', `${st && !loaded('entities') ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
+      ['rhythm', '节奏曲线', `${st && !loaded('chapters') ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
+      ['realms', '境界轨迹', `${D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
+      ['foreshadow', '伏笔台账', `${st && !loaded('foreshadows') ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
@@ -2054,14 +2056,14 @@
     if (anomalyN) anomalyCard.classList.add('alarm');
     anomalyCard.querySelector('.home-anomaly-n').textContent = `${anomalyN} 条`;
     home.querySelector('.home-fs-paid').textContent =
-      `${st ? st.paid : D.foreshadows.filter(f => f.payoff_ch).length} 条已回收`;
+      `${st && !loaded('foreshadows') ? st.paid : D.foreshadows.filter(f => f.payoff_ch).length} 条已回收`;
     home.querySelector('.home-fs-open').textContent =
-      `${st ? st.open : D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收`;
+      `${st && !loaded('foreshadows') ? st.open : D.foreshadows.filter(f => !f.payoff_ch).length} 条在当前进度仍未回收`;
     home.querySelector('.home-map-level').textContent = mapLevel;
     home.querySelector('.home-map-reason').textContent =
       D._mapLevels ? D._mapLevels.reason : '按地图证据自动分级';
 
-    home.querySelector('.home-evidence').append(evidenceCard(st && st.evidence ? st.evidence : evidenceCoverage()));
+    home.querySelector('.home-evidence').append(evidenceCard(st && !(loaded('entities') && loaded('relations') && loaded('places') && loaded('foreshadows')) ? st.evidence : evidenceCoverage()));
 
     const entryHost = home.querySelector('.home-entries');
     entries.forEach(([v, title, count, desc]) => {
