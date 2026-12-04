@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.6.25
+version: 2.7.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -40,7 +40,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 四条共同契约
 
-1. **先找数据。** 一切从这里开始：`output/{书名}/data.json`。找不到就是还没拆，走 analyze。
+1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；完整 `data.json` 只在合并/校验等需要全量视图时用。找不到目录就是还没拆，走 analyze。
 2. **证据要能回原文。** 结论必须给可追溯坐标 + 原文片段：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。关系与伏笔的证据是 `{coordinate, quote}`（伏笔可为 `null`），`quote` 逐字摘录该段原文、≤120 字、不含换行。坐标只认这两种写法，`pM` 要落在该章的非空段落范围内，`quote` 要能在该章原文里找到，`validate.py` 会核对。
 3. **默认只读。** 除用户明确要求，不直接改 `data.json`；要改走 `scripts/merge.py`、`scripts/mentions.py` 这类带校验的入口。
 4. **不调外部 API。** 抽取、问答、复核都由执行 agent 自己完成；脚本只做确定性处理，不需要 key。
@@ -52,7 +52,8 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ```
 output/{书名}/             ← --book 就是这一层
 ├── meta.json              书身份（书名/作者/题材/平台/状态），写一次就够
-├── data.json              档案主体
+├── data.json              档案主体（合并/校验用）
+├── atlas/                 按域切片 + manifest（agent 查数据只读这里）
 ├── chapters/ch-*.txt      分章原文
 ├── out/batch-*.json       抽取批次
 ├── chunk-meta.json        分章元信息
@@ -79,7 +80,7 @@ output/{书名}/             ← --book 就是这一层
 
 ## `--json`：给程序读的输出
 
-12 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit` / `failures` / `seek`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+13 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -101,6 +102,8 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md"
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"

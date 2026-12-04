@@ -2,6 +2,21 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.7.0 — 2026-12-04
+
+**Atlas 目录化重构 · 阶段 0 与阶段 1：merge 写切片，agent 按域读取。**
+
+按 `docs/atlas-split-plan.md` 执行：
+
+- 阶段 0 冻结基线：保存 data.json 哈希、800 章 benchmark 与脚本域需求清单。
+- 阶段 1 新增 `novel_atlas.store`（内部）与 `slices.py` CLI：
+  - merge 出口原子写出 `atlas/*.json` + 带条数/校验和的 manifest；
+  - `slices.py list/read/check` 按域读取，默认精简字段与 limit 20，
+    agent 查人查关系不再整本读档案；
+  - validate 在 atlas 存在时核对其与 data.json 的一致性。
+- `data.json` 仍是权威产物，现有六个流程不变；端到端复核 benchmark 与基线一致。
+- 新增 7 个测试（写入、读取、篡改检测、原子重写、CLI）。
+
 ## 2.6.25 — 2026-12-03
 
 **清掉代码里的小说专有名词。**

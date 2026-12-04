@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""slices.py — 按域查看 atlas 切片，不把整份档案读进上下文。
+
+用法：
+    python scripts/slices.py --book output/示例书 list
+    python scripts/slices.py --book output/示例书 read entities --names 某角色 --fields id,name,first_ch
+    python scripts/slices.py --book output/示例书 read chapters --range 1-50 --fields ch,title,hook
+    python scripts/slices.py --book output/示例书 check
+
+默认精简字段、默认 limit 20；agent 查数据优先用这里，不要再整本读档案。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.store import (  # noqa: E402
+    SLICES, check_atlas, load_manifest, read_slice,
+)
+
+DEFAULT_FIELDS = {
+    "meta": ("title", "author", "genre", "platform", "status", "chapters"),
+    "chapters": ("ch", "title", "words", "hook"),
+    "entities": ("id", "name", "type", "group", "first_ch"),
+    "relations": ("s", "t", "type", "label", "first_ch"),
+    "places": ("id", "name", "level", "branch", "parent", "first_ch"),
+    "concepts": ("id", "kind", "name", "first_ch"),
+    "foreshadows": ("id", "content", "plant_ch", "payoff_ch", "status"),
+    "realms": ("id", "name", "order", "stages"),
+    "knowledge": ("id", "name", "truth_ch"),
+    "volumes": ("name", "ch_start", "ch_end"),
+    "spatial": (),
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="按域查看 atlas 切片")
+    add_book(ap, help_text="书目录（含 atlas/ 切片）")
+    sub = ap.add_subparsers(dest="mode")
+
+    p_list = sub.add_parser("list", help="列出切片及条数")
+    add_json(p_list)
+    p_check = sub.add_parser("check", help="核对 manifest 与切片内容；有 data.json 时同时比对条数")
+    add_json(p_check)
+
+    p_read = sub.add_parser("read", help="读取一个切片，支持过滤与字段裁剪")
+    p_read.add_argument("slice", choices=sorted(SLICES), help="要读取的切片名")
+    p_read.add_argument("--ids", default="", help="逗号分隔的 id；chapters 用章号")
+    p_read.add_argument("--names", default="", help="逗号分隔的名称")
+    p_read.add_argument("--range", dest="chapter_range", default="",
+                        help="章范围，如 1-50；按 first_ch/plant_ch/ch 过滤")
+    p_read.add_argument("--fields", default="", help="逗号分隔的字段；不传用该切片默认字段")
+    p_read.add_argument("--limit", type=int, default=20, help="最多输出条数，0 表示不限")
+    add_json(p_read)
+    add_json(ap)
+    return ap
+
+
+def _as_items(value):
+    if isinstance(value, dict):
+        return list(value.values()) if value else []
+    return value if isinstance(value, list) else [value]
+
+
+def _filter(items, args, name):
+    ids = {x.strip() for x in args.ids.split(",") if x.strip()}
+    names = {x.strip() for x in args.names.split(",") if x.strip()}
+    lo = hi = None
+    if args.chapter_range:
+        try:
+            a, b = args.chapter_range.split("-", 1)
+            lo, hi = int(a), int(b)
+        except (ValueError, TypeError):
+            raise SystemExit(f"--range 写法应为 1-50，当前 {args.chapter_range!r}")
+
+    def hit(item):
+        if not isinstance(item, dict):
+            return not (ids or names or lo is not None)
+        if ids and not ({str(item.get("id")), str(item.get("ch"))} & ids):
+            return False
+        if names and str(item.get("name") or "") not in names:
+            return False
+        if lo is not None:
+            ch = item.get("first_ch")
+            if ch is None:
+                ch = item.get("plant_ch", item.get("ch"))
+            if not isinstance(ch, int) or ch < lo or ch > hi:
+                return False
+        return True
+
+    return [x for x in items if hit(x)]
+
+
+def _project(item, fields):
+    if not isinstance(item, dict):
+        return item
+    return {k: item[k] for k in fields if k in item}
+
+
+def main():
+    ap = build_parser()
+    args = ap.parse_args()
+    book = book_of(args.book)
+    mode = args.mode or "list"
+    as_json = args.json
+    code = 0
+
+    if mode == "list":
+        manifest = load_manifest(book)
+        slices = manifest.get("slices") or {}
+        if as_json:
+            emit_json("slices list", book, 0, schema_version=manifest.get("schema_version"),
+                      slices=slices)
+            return 0
+        for name in sorted(slices):
+            print(f"{name:<12} {slices[name].get('count', 0):>6}  {slices[name].get('file', '')}")
+        return 0
+
+    if mode == "check":
+        errors = check_atlas(book)
+        data_path = book / "data.json"
+        if data_path.is_file():
+            data = json.loads(data_path.read_text(encoding="utf-8"))
+            errors += check_atlas(book, data)
+        code = 1 if errors else 0
+        if as_json:
+            emit_json("slices check", book, code, errors=errors)
+            return code
+        print("切片一致" if not errors else "\n".join("✗ " + e for e in errors))
+        return code
+
+    value = read_slice(book, args.slice)
+    items = _as_items(value)
+    items = _filter(items, args, args.slice)
+    total = len(items)
+    fields = ([x.strip() for x in args.fields.split(",") if x.strip()]
+              or list(DEFAULT_FIELDS[args.slice]))
+    if args.limit and total > args.limit:
+        items = items[:args.limit]
+    rows = [_project(x, fields) for x in items]
+    if as_json:
+        emit_json("slices read", book, 0, slice=args.slice, total=total,
+                  shown=len(rows), items=rows)
+    else:
+        for row in rows:
+            print(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+        if args.limit and total > len(rows):
+            print(f"… 共 {total} 条，已显示 {len(rows)} 条（--limit 0 显示全部）", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

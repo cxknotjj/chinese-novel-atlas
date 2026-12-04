@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
+from novel_atlas.store import check_atlas  # noqa: E402
 
 RELATION_TYPES = {"kinship", "marriage", "romance", "service",
                   "mentorship", "alliance", "conflict", "social"}
@@ -908,6 +909,9 @@ def main():
         raise SystemExit(f"{p} 不是合法 JSON：{e}")
 
     rep = Report()
+    if (book / "atlas").is_dir():
+        for msg in check_atlas(book, data):
+            rep.err("atlas", msg)
     cm_path = book / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
     validate(data, rep, chunk_meta=cm, book=book)

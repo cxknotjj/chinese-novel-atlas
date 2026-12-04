@@ -13,6 +13,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json, resolve_profile, write_meta  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status  # noqa: F401,E402  (mentions.py 兼容)
 from novel_atlas.merge.pipeline import merge_book  # noqa: E402
+from novel_atlas.store import write_atlas  # noqa: E402
 
 
 def _origin_hint(key: str, origins: dict) -> str:
@@ -80,6 +81,9 @@ def main():
     mpath = write_meta(book, {k: data["meta"].get(k) for k in
                               ("title", "author", "genre", "platform", "status")})
 
+    # 按域生成 atlas/ 切片：迁移期 data.json 仍是权威，但 agent 与前端只读切片。
+    atlas_path = write_atlas(book, data)
+
     # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志
     # 与地图分层会静默退化，所以在合并出口就点出来。
     no_tax = [p for p in (data.get("places") or [])
@@ -89,7 +93,7 @@ def main():
         sys.stdout = _saved_stdout
         emit_json("merge", book, 0,
                   stats=stats, profile=profile, origins=origins,
-                  meta_file=mpath.name, output=str(out),
+                  meta_file=mpath.name, output=str(out), atlas=str(atlas_path),
                   places_missing_taxonomy=len(no_tax),
                   warnings=None if not no_tax else [
                       f"{len(no_tax)} 个地点缺 level / branch：先跑 place_levels.py check 看清单，"
@@ -113,6 +117,7 @@ def main():
     print(f"身份    {data['meta']['title']} · {data['meta']['genre']}"
           f" · {data['meta']['platform'] or '未标注平台'} → {mpath.name}")
     print(f"输出    {out}")
+    print(f"切片    {atlas_path.name}/（明细见 manifest.json）")
 
     if no_tax:
         print(f"提示    {len(no_tax)} 个地点缺 level / branch：先跑 "

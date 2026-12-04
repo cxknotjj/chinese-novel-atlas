@@ -143,6 +143,19 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
 
+**合并出口同时写 `atlas/`**：按域拆成 `meta.json` / `chapters.json` / `entities.json` /
+`relations.json` / `places.json` / `concepts.json` / `foreshadows.json` / `realms.json` /
+`knowledge.json` / `volumes.json` / `spatial.json`，并写带条数与校验和的 `manifest.json`。
+写入是原子切换，不会留下半成品。迁移期 `data.json` 仍是权威，但 agent 查数据应只读切片：
+
+```bash
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --names "某角色" --fields id,name,first_ch
+```
+
+`read` 默认精简字段、默认 limit 20；不要为查一个人把整份档案读进上下文。
+
 误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
 
 ```json
