@@ -129,6 +129,27 @@ class SlicesCliTest(unittest.TestCase):
             doc = json.loads(proc.stdout)
             self.assertTrue(doc["ok"], doc)
 
+    def test_migrate_converts_and_removes_legacy(self):
+        legacy = Path(self.tmp.name) / "legacy"
+        legacy.mkdir()
+        (legacy / "data.json").write_text(
+            json.dumps(sample_data(), ensure_ascii=False), encoding="utf-8")
+        proc = run("slices.py", "--book", str(legacy), "migrate")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse((legacy / "data.json").exists())
+        self.assertTrue((legacy / "atlas" / "manifest.json").is_file())
+        self.assertIn("已删除", proc.stdout)
+
+    def test_migrate_keep_legacy(self):
+        legacy = Path(self.tmp.name) / "legacy2"
+        legacy.mkdir()
+        (legacy / "data.json").write_text(
+            json.dumps(sample_data(), ensure_ascii=False), encoding="utf-8")
+        proc = run("slices.py", "--book", str(legacy), "migrate", "--keep-legacy")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue((legacy / "data.json").exists())
+        self.assertIn("保留", proc.stdout)
+
     def test_read_filters_fields_and_limit(self):
         proc = run("slices.py", "--book", str(self.book), "read", "entities",
                    "--fields", "id,name", "--limit", "1", "--json")

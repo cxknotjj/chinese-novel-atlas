@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 3.0.5
+version: 3.0.6
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -73,6 +73,8 @@ output/{书名}/             ← --book 就是这一层
 `--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据另存 `data.js` + 素材 `assets/`（站点部署）。
 
 **路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同级已有的书。
+
+**旧书迁移。** 只有 `data.json` 的旧目录先跑 `python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" migrate`，转成 `atlas/` 并删除旧文件；之后所有命令只认 atlas。
 
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 

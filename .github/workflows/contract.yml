@@ -41,6 +41,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/install/skills" "$RUNNER_TEMP/work"
           cp -r skills/novel-atlas "$RUNNER_TEMP/install/skills/"
           cp output/fictional/data.json "$RUNNER_TEMP/work/data.json"
+          # 3.0 起运行形态是 atlas/；先迁移再删掉 data.json，验证安装包不依赖旧格式。
+          python scripts/slices.py --book "$RUNNER_TEMP/work" migrate
+          test ! -e "$RUNNER_TEMP/work/data.json"
 
       - name: One skill routes to all six workflows
         run: |

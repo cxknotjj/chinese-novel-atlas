@@ -2,6 +2,19 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.0.6 — 2026-12-04
+
+**测试与 CI 补上 atlas 形态，新增迁移命令。**
+
+- `slices.py migrate`：把旧 `data.json` 转成 `atlas/` 并删除旧文件（`--keep-legacy`
+  可保留），补 2 个测试；旧书有了明确迁移入口。
+- 新增 `tests/test_lazy_domains.py`：锁定每个视图的依赖域，防止再漏
+  relations/places/chapters；断言域必须是真实切片。
+- CI 安装测试改为先 migrate 再断言 `data.json` 不存在，安装包在纯 atlas 形态下
+  跑 validate/build/anomalies。
+- 打包测试同样在删掉 data.json 后运行。
+- 314 个测试通过，跳过 0。
+
 ## 3.0.5 — 2026-12-04
 
 **测试代码审查：修永久跳过、未被发现的用例与过时断言。**

@@ -49,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_check = sub.add_parser("check", help="核对 manifest 与切片内容；有 data.json 时同时比对条数")
     add_json(p_check)
 
+    p_migrate = sub.add_parser("migrate", help="把旧 data.json 转成 atlas/ 并删除该文件")
+    p_migrate.add_argument("--keep-legacy", action="store_true",
+                           help="迁移后保留 data.json（默认删除）")
+    add_json(p_migrate)
+
     p_read = sub.add_parser("read", help="读取一个切片，支持过滤与字段裁剪")
     p_read.add_argument("slice", choices=sorted(SLICES), help="要读取的切片名")
     p_read.add_argument("--ids", default="", help="逗号分隔的 id；chapters 用章号")
@@ -120,6 +125,23 @@ def main():
             return 0
         for name in sorted(slices):
             print(f"{name:<12} {slices[name].get('count', 0):>6}  {slices[name].get('file', '')}")
+        return 0
+
+    if mode == "migrate":
+        raw = book / "data.json"
+        if not raw.is_file():
+            raise SystemExit(f"{raw} 不存在；已经是 atlas 形态就不需要迁移")
+        data = json.loads(raw.read_text(encoding="utf-8"))
+        from novel_atlas.store import write_atlas
+        target = write_atlas(book, data)
+        if not args.keep_legacy:
+            raw.unlink()
+        if as_json:
+            emit_json("slices migrate", book, 0, atlas=str(target),
+                      legacy_kept=bool(args.keep_legacy))
+        else:
+            print(f"迁移完成  {target}")
+            print("data.json  " + ("保留" if args.keep_legacy else "已删除"))
         return 0
 
     if mode == "check":
