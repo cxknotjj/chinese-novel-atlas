@@ -753,7 +753,7 @@
      然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
   const VIEW_DOMAINS = {
     home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
-    geo: ['places'], map: ['places', 'spatial'],
+    geo: ['places'], map: ['entities', 'places', 'spatial'],
     power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
     realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
@@ -791,6 +791,7 @@
     FS_SPAN = Math.max(CURRENT_CH, 1);
     FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
     rebuildIndexes();
+    refreshMapData();
     buildGraphData(true);
     if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
     hoverId = hoverLink = null;

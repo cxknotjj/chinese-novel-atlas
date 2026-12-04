@@ -45,8 +45,8 @@
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
   // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
   // 文字、路线、标记位置都来自 map_layout，不烘焙进图片。
-  const ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
-  const ATLAS_THEME = Object.assign({
+  let ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
+  let ATLAS_THEME = Object.assign({
     ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});

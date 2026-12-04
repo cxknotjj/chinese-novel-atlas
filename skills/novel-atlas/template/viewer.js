@@ -755,7 +755,7 @@
      然后复用 applyCutoff 那一套索引重建逻辑，避免为看一页读整份档案。 */
   const VIEW_DOMAINS = {
     home: [], graph: ['entities', 'relations'], wiki: ['entities', 'concepts'],
-    geo: ['places'], map: ['places', 'spatial'],
+    geo: ['places'], map: ['entities', 'places', 'spatial'],
     power: ['entities', 'places', 'spatial'], rhythm: ['chapters'],
     realms: ['entities'], foreshadow: ['foreshadows', 'entities'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
@@ -793,6 +793,7 @@
     FS_SPAN = Math.max(CURRENT_CH, 1);
     FS_THRESHOLD = Math.max(50, Math.round(FS_SPAN * 0.15));
     rebuildIndexes();
+    refreshMapData();
     buildGraphData(true);
     if (selectId && !nodeById.has(selectId)) { selectId = null; closePanel(); }
     hoverId = hoverLink = null;
@@ -2662,14 +2663,34 @@
    职责：M1/M2/2D 模型 / 分层 / 缩放 / drawMap 调度 */
   /* ================= 地图视图（M1 拓扑 / M2 证据化示意） ================= */
   // 空间关系可选：缺失或空 list 时 M2 自动回退 M1，不算错误
-  const SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
+  let SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
   // 示意布局可选：data.map_layout（v2 契约），缺失时 2D 回退拓扑
-  const MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
+  let MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
   // 有 direction/distance 证据的端点集合（徽标判定）
   const evidenceEndpoints = new Set();
   SPATIAL.forEach(r => {
     if (r.kind === 'direction' || r.kind === 'distance') { evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t); }
   });
+
+  // 懒加载把 spatial 切片注入后，这些值必须跟着换，不能停在首屏的空值。
+  function refreshMapData() {
+    SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
+    MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
+    if (typeof ATLAS !== 'undefined') {
+      ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
+      ATLAS_THEME = Object.assign({
+        ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
+        water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
+      }, ATLAS.palette || {});
+    }
+    evidenceEndpoints.clear();
+    SPATIAL.forEach(r => {
+      if (r.kind === 'direction' || r.kind === 'distance') {
+        evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t);
+      }
+    });
+    mapModel = null;
+  }
   const SPATIAL_KIND_CN = {
     direction: '方位', distance: '距离', contain: '包含', adjacent: '相邻',
     portal: '传送', travel_path: '航线/路径', road: '道路', river: '河流',
@@ -3984,8 +4005,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
   // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
   // 文字、路线、标记位置都来自 map_layout，不烘焙进图片。
-  const ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
-  const ATLAS_THEME = Object.assign({
+  let ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
+  let ATLAS_THEME = Object.assign({
     ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});

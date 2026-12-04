@@ -2,14 +2,34 @@
    职责：M1/M2/2D 模型 / 分层 / 缩放 / drawMap 调度 */
   /* ================= 地图视图（M1 拓扑 / M2 证据化示意） ================= */
   // 空间关系可选：缺失或空 list 时 M2 自动回退 M1，不算错误
-  const SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
+  let SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
   // 示意布局可选：data.map_layout（v2 契约），缺失时 2D 回退拓扑
-  const MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
+  let MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
   // 有 direction/distance 证据的端点集合（徽标判定）
   const evidenceEndpoints = new Set();
   SPATIAL.forEach(r => {
     if (r.kind === 'direction' || r.kind === 'distance') { evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t); }
   });
+
+  // 懒加载把 spatial 切片注入后，这些值必须跟着换，不能停在首屏的空值。
+  function refreshMapData() {
+    SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
+    MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
+    if (typeof ATLAS !== 'undefined') {
+      ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
+      ATLAS_THEME = Object.assign({
+        ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
+        water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
+      }, ATLAS.palette || {});
+    }
+    evidenceEndpoints.clear();
+    SPATIAL.forEach(r => {
+      if (r.kind === 'direction' || r.kind === 'distance') {
+        evidenceEndpoints.add(r.s); evidenceEndpoints.add(r.t);
+      }
+    });
+    mapModel = null;
+  }
   const SPATIAL_KIND_CN = {
     direction: '方位', distance: '距离', contain: '包含', adjacent: '相邻',
     portal: '传送', travel_path: '航线/路径', road: '道路', river: '河流',
