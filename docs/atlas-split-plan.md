@@ -50,7 +50,7 @@ output/示例书/
 └── index.html               # 构建产物
 ```
 
-`data.json` 在迁移期保留；最终版本里改为可选产物（`build --emit-legacy-data` 才生成）。
+`data.json` 在阶段 1–3 保留；阶段 4 降为可选产物（`build --emit-legacy-data` 才生成），阶段 5 彻底移除构建与读取能力。
 
 ## 3. 域与页面的对应关系
 
@@ -170,6 +170,29 @@ window.ATLAS_SLICES.entities = [...];
 - 删除兼容分支与迁移期校验。
 - 验收：不生成 `data.json` 时所有流程仍可跑通；文档与 CLI 帮助不再提及必读 `data.json`。
 
+### 阶段 5 · 移除 `data.json` 构建能力与旧兼容数据
+
+这一阶段是**不可逆清理**，必须在阶段 4 稳定运行一段时间、所有已有书目都完成迁移后执行。
+
+- **删构建能力**：移除 `build.py --emit-legacy-data` 及 `merge.py` 里所有写 `data.json` 的分支；
+  `merge.py` 只写 `atlas/*.json` + manifest。
+- **删读取兼容**：删除所有 `if data.json exists` 之类的回退分支、`AtlasStore` 里的 legacy 模式；
+  任何脚本遇到旧目录都明确报「请先运行 `slices.py migrate`」，不再静默降级。
+- **迁移动作**：提供一次性 `slices.py migrate --book`，把旧 `data.json` 转成 `atlas/` 后删除该文件；
+  迁移前自动备份到 `atlas-legacy-backup/`，并校验 manifest 与源文件一致。
+- **删旧产物**：从仓库与发布包中移除 `demo/data.js` 等由全量 `data.json` 生成的产物；
+  发布站只保留 `index.html` + `atlas-web/*.js`。
+- **清测试与文档**：删除测试夹具里的 `data.json` 读写；`schema.md` 只保留 `schema_version: 3` 的目录契约；
+  `SKILL.md` / `analyze.md` / `web-contract.md` 不再出现 `data.json` 作为必读或必产文件的说法。
+- **版本**：这是破坏性变更，主版本升到 `3.0.0`，CHANGELOG 单列迁移指南与回滚说明。
+
+验收：
+
+- 全仓库搜索 `data.json` 只剩历史文档与迁移工具中的说明，没有任何读写代码路径。
+- 全新书目从 `chunk.py` 到 `build.py` 全程不产生 `data.json`。
+- 已有书目执行 `slices.py migrate` 后，全部命令与页面行为不变。
+- 发布包体积下降，且不再包含全量数据副本。
+
 ## 6. 测试计划
 
 | 测试面 | 内容 |
@@ -180,6 +203,7 @@ window.ATLAS_SLICES.entities = [...];
 | 一致性 | 阶段 1–3 每轮 validate 对比 atlas 与 data.json |
 | 前端 | 视图点击加载顺序、重复点击不重复注入、cutoff 改变后重建索引 |
 | 回归 | 每阶段跑一次全量 benchmark，与阶段 0 对照 |
+| 清理 | 阶段 5 后全仓库无 `data.json` 读写路径；新书全程不产生该文件 |
 
 ## 7. 风险与回滚
 
@@ -187,7 +211,8 @@ window.ATLAS_SLICES.entities = [...];
 - **跨域引用断裂**：`validate` 全量加载做跨字段检查，读取层不做隐式补全。
 - **异步渲染竞态**：视图点击加加载序号，只有最后一次请求负责渲染。
 - **本地 file:// 限制**：用 `<script src>` 而非 `fetch()` 规避。
-- **回滚点**：阶段 1–3 的 `data.json` 都是完整兼容产物，任一阶段出问题可恢复旧脚本直接读它。
+- **回滚点**：阶段 1–3 的 `data.json` 都是完整兼容产物，任一阶段出问题可恢复旧脚本直接读它；
+  阶段 5 不可逆，执行前依赖 `atlas-legacy-backup/` 与版本发布记录回滚。
 
 ## 8. 文档同步
 
