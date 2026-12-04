@@ -2,7 +2,7 @@
 
 > 本文件是 `novel-atlas` 的「书内问答」流程，按需读取；公共契约见 `SKILL.md`。
 
-基于 analyze 流程产出的 `data.json` 回答问题。
+基于 analyze 流程产出的 `atlas/` 回答问题。
 
 ## 前置
 

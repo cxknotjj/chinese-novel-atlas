@@ -16,6 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import lint_batch  # noqa: E402
 import place_levels  # noqa: E402
@@ -133,11 +136,17 @@ class AuditTest(unittest.TestCase):
 
 class CliTest(unittest.TestCase):
     def _write(self, tmp, places, entities=None):
-        p = Path(tmp) / "data.json"
-        p.write_text(json.dumps({"meta": {"title": "t"}, "places": places,
-                                 "entities": entities or []},
-                                ensure_ascii=False), encoding="utf-8")
-        return p
+        book = Path(tmp)
+        data = {"meta": {"title": "t"}, "places": places, "entities": entities or []}
+        (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        write_atlas(book, data)
+        return book
+
+    def _places(self, book):
+        return json.loads((book / "atlas" / "places.json").read_text(encoding="utf-8"))
+
+    def _places_text(self, book):
+        return (book / "atlas" / "places.json").read_text(encoding="utf-8")
 
     def _run(self, *args):
         return subprocess.run([sys.executable, str(ROOT / "scripts" / "place_levels.py"), *args],
@@ -146,14 +155,14 @@ class CliTest(unittest.TestCase):
     def test_check_passes_when_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_a", "某洲", level=1, branch="continent")])
-            r = self._run("--book", str(Path(p).parent), "check")
+            r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("待补 0", r.stdout)
 
     def test_check_fails_on_broken_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_x", "某地", parent="p_ghost")])
-            r = self._run("--book", str(Path(p).parent), "check")
+            r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 1)
             self.assertIn("需人工判定 1", r.stdout)
 
@@ -161,7 +170,7 @@ class CliTest(unittest.TestCase):
         """字段齐全但 L2 没有 parent：check 不能再报「待补 0」退出 0。"""
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_x", "山门", level=2, branch="continent")])
-            r = self._run("--book", str(Path(p).parent), "check")
+            r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("待补 0", r.stdout)
             self.assertIn("层级结构错误", r.stdout)
@@ -174,17 +183,17 @@ class CliTest(unittest.TestCase):
                 P("p_b", "青云山", parent="p_a"),
                 P("p_c", "杂役院", parent="p_b", level=3, branch="continent"),
             ])
-            r = self._run("--book", str(Path(p).parent), "write")
+            r = self._run("--book", str(p), "write")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
+            places = {x["id"]: x for x in self._places(p)}
             self.assertEqual(places["p_a"]["level"], 1)
             self.assertEqual(places["p_b"]["level"], 2)
             self.assertEqual(places["p_c"]["level"], 3, "已有 level 不该被改写")
 
-            before = p.read_text(encoding="utf-8")
-            r2 = self._run("--book", str(Path(p).parent), "write")
+            before = self._places_text(p)
+            r2 = self._run("--book", str(p), "write")
             self.assertEqual(r2.returncode, 0)
-            self.assertEqual(before, p.read_text(encoding="utf-8"), "再跑一次不应产生变化")
+            self.assertEqual(before, self._places_text(p), "再跑一次不应产生变化")
 
     def test_write_persists_owner_seat_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -195,16 +204,16 @@ class CliTest(unittest.TestCase):
                 P("p_caixiashan", "甲山", parent="p_tiannan", level=3, branch="continent"),
                 {"id": "p_shiwu", "name": "石屋", "attrs": {"所属": "甲宗"}},
             ], entities)
-            r = self._run("--book", str(Path(p).parent), "write")
+            r = self._run("--book", str(p), "write")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            places = {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["places"]}
+            places = {x["id"]: x for x in self._places(p)}
             self.assertEqual(places["p_shiwu"]["parent"], "p_caixiashan")
             self.assertEqual(places["p_shiwu"]["level"], 4)
 
     def test_check_flags_l4_root_with_level(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_shiwu", "石屋", level=1, branch="continent")])
-            r = self._run("--book", str(Path(p).parent), "check")
+            r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("疑似缺父级的 L1 结构", r.stdout)
             self.assertIn("石屋", r.stdout)
@@ -220,7 +229,7 @@ class CliTest(unittest.TestCase):
                  "level": 4, "branch": "continent",
                  "desc": "越京城皇城内的大内皇宫，占皇城三分之一。"},
             ])
-            r = self._run("--book", str(Path(p).parent), "audit")
+            r = self._run("--book", str(p), "audit")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("简介线索", r.stdout)
             self.assertIn("皇城", r.stdout)
@@ -231,7 +240,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = self._write(tmp, [P("p_a", "东域"), P("p_b", "青云山", parent="p_a")])
             rep = Path(tmp) / "levels.md"
-            r = self._run("--book", str(Path(p).parent), "check", "--report", str(rep))
+            r = self._run("--book", str(p), "check", "--report", str(rep))
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             text = rep.read_text(encoding="utf-8")
             self.assertIn("p_b", text)

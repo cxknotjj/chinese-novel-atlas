@@ -1,0 +1,55 @@
+[
+ {
+  "id": "c_qianDao",
+  "kind": "golden_finger",
+  "name": "签到系统",
+  "desc": "穿越自带的金手指。每日在特定地点签到可得奖励，地点越特殊，奖励越好。",
+  "first_ch": 1,
+  "rules": [
+   "每日可签到一次",
+   "地点越特殊，奖励品质越高",
+   "连续签到有额外加成"
+  ],
+  "limits": [
+   "每日仅一次，不可累积",
+   "签到所得不可转让",
+   "系统对自身来历始终沉默"
+  ]
+ },
+ {
+  "id": "c_pinjie",
+  "kind": "item_grade",
+  "name": "器物品阶",
+  "desc": "凡品、灵品、宝器、道器、仙器，各分下中上三档。",
+  "first_ch": 18,
+  "rules": [],
+  "limits": []
+ },
+ {
+  "id": "c_xuelian",
+  "kind": "technique",
+  "name": "血炼术",
+  "desc": "血刀门核心功法，以生灵精血淬体，进境极快但易走火入魔。",
+  "first_ch": 20,
+  "rules": [],
+  "limits": []
+ },
+ {
+  "id": "c_yuyan",
+  "kind": "prophecy",
+  "name": "青云将倾，玉碎人全",
+  "desc": "天机阁给出的八字预言，贯穿全书。",
+  "first_ch": 30,
+  "rules": [],
+  "limits": []
+ },
+ {
+  "id": "c_gongxian",
+  "kind": "organization_rule",
+  "name": "贡献点制度",
+  "desc": "青云宗弟子以贡献点兑换功法、丹药、洞府。",
+  "first_ch": 45,
+  "rules": [],
+  "limits": []
+ }
+]

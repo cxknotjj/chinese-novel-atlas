@@ -38,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 # 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
@@ -434,7 +434,7 @@ def main() -> int:
     args.check = args.mode == "check"
 
     book = book_of(args.book)
-    path = data_file(book)
+    path = book / "atlas" / "manifest.json"
     data = AtlasStore(book, needs=ALL_DOMAINS).data
     places = data.get("places") or []
     entities = data.get("entities") or []
@@ -534,9 +534,9 @@ def main() -> int:
               ("…" if len(root_suspects) > 8 else ""))
 
     if args.write and filled:
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8", newline="\n")
-        print(f"  写入 {path}")
+        from novel_atlas.store import write_atlas
+        target = write_atlas(book, data)
+        print(f"  写入 {target}")
     elif args.write and not todo:
         print("  无需改动")
 

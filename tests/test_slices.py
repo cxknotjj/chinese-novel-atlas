@@ -86,14 +86,13 @@ class AtlasStoreTest(unittest.TestCase):
         self.assertEqual(set(store.data), {"entities"})
         self.assertEqual(len(store.data["entities"]), 1)
 
-    def test_store_falls_back_to_legacy_data_file(self):
+    def test_store_rejects_legacy_data_file(self):
         legacy = Path(self.tmp.name) / "legacy"
         legacy.mkdir()
         (legacy / "data.json").write_text(
             json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
-        store = AtlasStore(legacy, needs=("entities", "chapters"))
-        self.assertEqual(set(store.data), {"entities", "chapters"})
-        self.assertEqual(store.data["entities"][0]["id"], "e_a")
+        with self.assertRaisesRegex(SystemExit, "migrate"):
+            AtlasStore(legacy, needs=("entities",)).data
 
     def test_tampered_slice_is_detected(self):
         write_atlas(self.book, self.data)

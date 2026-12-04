@@ -144,24 +144,13 @@ class AtlasStore:
     @property
     def data(self) -> dict:
         if self._data is None:
-            if manifest_path(self.book).is_file():
-                self._data = load_atlas(self.book, self.needs)
-            else:
-                # 迁移期回退：旧书只有 data.json 时仍可读，按 needs 裁剪。
-                # 阶段 5 会删掉这个分支。
-                raw_path = self.book / "data.json"
-                if not raw_path.is_file():
-                    raise SystemExit(f"缺少 {manifest_path(self.book)} 与 {raw_path}\n"
-                                     "  先跑 merge.py 生成 atlas 目录")
-                raw = json.loads(raw_path.read_text(encoding="utf-8"))
-                out = {}
-                for name in self.needs:
-                    if name == "spatial":
-                        out.update({k: raw.get(k) for k in SLICES["spatial"]})
-                    else:
-                        keys = SLICES[name]
-                        out[name] = raw.get(keys[0])
-                self._data = out
+            if not manifest_path(self.book).is_file():
+                raise SystemExit(
+                    f"缺少 {manifest_path(self.book)}\n"
+                    f"  这是旧格式书目录；先运行：\n"
+                    f"  python scripts/slices.py --book {self.book} migrate\n"
+                    "  迁移会生成 atlas/ 并删除旧 data.json。")
+            self._data = load_atlas(self.book, self.needs)
         return self._data
 
     def require(self, *names) -> dict:

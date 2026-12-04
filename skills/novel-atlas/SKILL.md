@@ -1,11 +1,11 @@
 ---
 name: webnovel-world-atlas
-version: 3.0.6
+version: 3.1.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
 description_en: "Compile a web novel into a searchable, spoiler-safe settings atlas: extraction, in-book Q&A, anomaly audit, comparison, export, and map rendering."
-description: "把一部网文编译成可查、可分享、按阅读进度不剧透的小说设定地图集。六个流程共用同一份 data.json：拆书成结构化档案（analyze）、带原文坐标的书内问答（ask）、疑点复核（audit）、跨书指标对比（compare）、导出设定集/角色表（export）、小说地图编排与渲染（map）。适用于拆书、做人物关系图与知识图谱、整理设定、按章节查角色境界与伏笔回收、核对设定矛盾、比较两本书的节奏与伏笔回收率、生成设定地图集或世界地图。触发词：拆书、拆这本书、拆《XXX》、分析这本小说、生成人物图谱、人物关系图、整理设定、做个设定地图集、这本书里XX是谁、问书、查设定、XX现在什么境界、XX在第几章出现、XX和XX什么关系、有没有提到XX、伏笔回收、疑点、考据、矛盾、死亡又出现、战力倒退、对比这两本书、跨书比较、哪本书节奏更好、伏笔回收率对比、导出设定集、导出人物表、给我 CSV、导出到第 N 章、小说地图、生成地图、地图渲染、map_layout、世界地图、势力地图、novel atlas。"
+description: "把一部网文编译成可查、可分享、按阅读进度不剧透的小说设定地图集。六个流程共用同一份 atlas/ 档案：拆书成结构化档案（analyze）、带原文坐标的书内问答（ask）、疑点复核（audit）、跨书指标对比（compare）、导出设定集/角色表（export）、小说地图编排与渲染（map）。适用于拆书、做人物关系图与知识图谱、整理设定、按章节查角色境界与伏笔回收、核对设定矛盾、比较两本书的节奏与伏笔回收率、生成设定地图集或世界地图。触发词：拆书、拆这本书、拆《XXX》、分析这本小说、生成人物图谱、人物关系图、整理设定、做个设定地图集、这本书里XX是谁、问书、查设定、XX现在什么境界、XX在第几章出现、XX和XX什么关系、有没有提到XX、伏笔回收、疑点、考据、矛盾、死亡又出现、战力倒退、对比这两本书、跨书比较、哪本书节奏更好、伏笔回收率对比、导出设定集、导出人物表、给我 CSV、导出到第 N 章、小说地图、生成地图、地图渲染、map_layout、世界地图、势力地图、novel atlas。"
 ---
 
 > **脚本已内置**：本 skill 自带全部 CLI 与渲染资源，装完即可运行，**不需要 clone 仓库**。  
@@ -23,14 +23,14 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 # Novel Atlas · 网文世界档案
 
-一部小说 → 一份 `data.json`（人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN[:pM]` 原文坐标（有段落才写 pM））→ 六个流程共用它。
+一部小说 → 一个 `atlas/` 目录（按域切片：人物 / 关系 / 章节 / 伏笔 / 地点 / 概念，每条都带 `chN[:pM]` 原文坐标（有段落才写 pM））→ 六个流程共用它。
 
 ## 先认意图，再只读那一份流程
 
 | 用户想做的事                        | 读这个文件                   | 入口                                             |
 | ----------------------------- | ----------------------- | ---------------------------------------------- |
 | 拆一本新书、补批次、重跑合并与校验、生成图谱页       | `references/analyze.md` | `scripts/chunk.py` → 分批抽取 → `scripts/merge.py` |
-| 问书里的人和事：谁、第几章出场、什么境界、和谁什么关系   | `references/ask.md`     | `scripts/seek.py` + `data.json`                |
+| 问书里的人和事：谁、第几章出场、什么境界、和谁什么关系   | `references/ask.md`     | `scripts/seek.py` + `atlas/`                |
 | 复核疑点、标已核实 / 误报、可选联网核对         | `references/audit.md`   | `scripts/audit.py`                             |
 | 两本书横向比节奏、伏笔、战力            | `references/compare.md` | `scripts/compare.py`                           |
 | 导出设定集 / 角色表 / CSV / 静态站      | `references/export.md`  | `scripts/export.py`、`scripts/build.py`         |
@@ -40,9 +40,9 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 四条共同契约
 
-1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；`data.json` 已是可选兼容产物，默认不生成。找不到 atlas 就是还没拆，走 analyze。
+1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；`data.json` 只出现在旧书里，先跑 `slices.py migrate`。找不到 atlas 就是还没拆，走 analyze。
 2. **证据要能回原文。** 结论必须给可追溯坐标 + 原文片段：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。关系与伏笔的证据是 `{coordinate, quote}`（伏笔可为 `null`），`quote` 逐字摘录该段原文、≤120 字、不含换行。坐标只认这两种写法，`pM` 要落在该章的非空段落范围内，`quote` 要能在该章原文里找到，`validate.py` 会核对。
-3. **默认只读。** 除用户明确要求，不直接改 `data.json`；要改走 `scripts/merge.py`、`scripts/mentions.py` 这类带校验的入口。
+3. **默认只读。** 除用户明确要求，不直接改 `atlas/`；要改走 `scripts/merge.py`、`scripts/mentions.py` 这类带校验的入口。
 4. **按域读取。** 脚本通过 `AtlasStore(book, needs=(...))` 声明需要的切片；agent 查数据用 `slices.py read`，不整本加载档案。
 5. **不调外部 API。** 抽取、问答、复核都由执行 agent 自己完成；脚本只做确定性处理，不需要 key。
 
@@ -124,7 +124,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 实体    6 → 6（去重）
 章节    10 / 10（覆盖 100.0%）
-输出    data.json
+输出    atlas/
 ```
 
 `chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，…）`，末尾是 `单文件内嵌（数据 + 素材）`。要用 `--delivery assets` / `link` 出站点形态时分发要连 `assets/`（和 `data.js`）一起拷。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。

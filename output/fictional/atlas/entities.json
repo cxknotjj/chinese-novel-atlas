@@ -1,0 +1,472 @@
+[
+ {
+  "id": "e_linyun",
+  "name": "林云",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "云哥",
+   "林师弟",
+   "林师兄"
+  ],
+  "desc": "主角。穿越前是程序员，附身青云宗杂役。性格谨慎多疑，靠签到系统悄悄修炼，从不显山露水。",
+  "first_ch": 1,
+  "last_ch": null,
+  "attrs": {
+   "性格": "谨慎、护短",
+   "金手指": "签到系统",
+   "目标": "查明父亲死因"
+  },
+  "ranks": [
+   "杂役",
+   "外门弟子",
+   "内门弟子"
+  ],
+  "power_history": [
+   {
+    "ch": 1,
+    "realm": "r_qi",
+    "stage": "三层",
+    "note": "原身遗留"
+   },
+   {
+    "ch": 8,
+    "realm": "r_qi",
+    "stage": "五层",
+    "note": "签到得聚气丹"
+   },
+   {
+    "ch": 18,
+    "realm": "r_qi",
+    "stage": "七层",
+    "note": "后山禁地奇遇"
+   },
+   {
+    "ch": 45,
+    "realm": "r_zhuji",
+    "stage": "初期",
+    "note": "服筑基丹"
+   },
+   {
+    "ch": 78,
+    "realm": "r_zhuji",
+    "stage": "后期",
+    "note": "剑冢悟道"
+   },
+   {
+    "ch": 98,
+    "realm": "r_jindan",
+    "stage": "初期",
+    "note": "血战突破"
+   }
+  ]
+ },
+ {
+  "id": "e_suqing",
+  "name": "苏清",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "苏师姐",
+   "清剑仙子"
+  ],
+  "desc": "青云宗真传弟子，剑修。外表冷傲，实则心软。第 87 章认出林云的玉佩是掌门信物，是全书转折点。",
+  "first_ch": 15,
+  "last_ch": null,
+  "attrs": {
+   "性格": "冷傲、重诺",
+   "剑名": "霜华"
+  },
+  "power_history": [
+   {
+    "ch": 15,
+    "realm": "r_zhuji",
+    "stage": "后期",
+    "note": "登场即筑基后期"
+   },
+   {
+    "ch": 98,
+    "realm": "r_jindan",
+    "stage": "中期",
+    "note": "剑冢同悟"
+   }
+  ]
+ },
+ {
+  "id": "e_zhaohu",
+  "name": "赵虎",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "赵师兄"
+  ],
+  "desc": "外门弟子，仗着叔叔王执事的势，长期欺压杂役。第 60 章被林云当众击败后怀恨投靠血刀门。",
+  "first_ch": 4,
+  "last_ch": null,
+  "attrs": {
+   "性格": "跋扈、睚眦必报"
+  },
+  "power_history": [
+   {
+    "ch": 4,
+    "realm": "r_qi",
+    "stage": "六层",
+    "note": "登场"
+   },
+   {
+    "ch": 60,
+    "realm": "r_qi",
+    "stage": "九层",
+    "note": "被击败时"
+   }
+  ]
+ },
+ {
+  "id": "e_wangzhishi",
+  "name": "王执事",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "王长老"
+  ],
+  "desc": "外门执事，赵虎的叔父。掌管杂役分派，克扣月例。第 75 章因通敌被废去修为逐出宗门。",
+  "first_ch": 6,
+  "last_ch": 75,
+  "attrs": {
+   "性格": "贪吝、欺软怕硬"
+  },
+  "power_history": [
+   {
+    "ch": 6,
+    "realm": "r_zhuji",
+    "stage": "中期",
+    "note": "登场"
+   }
+  ]
+ },
+ {
+  "id": "e_qingyunzi",
+  "name": "青云子",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "宗主"
+  ],
+  "desc": "青云宗宗主，元婴初期。常年闭关，宗门事务由三位长老打理。与林云的父亲有旧。",
+  "first_ch": 25,
+  "last_ch": null,
+  "attrs": {
+   "性格": "深沉、护短"
+  },
+  "power_history": [
+   {
+    "ch": 25,
+    "realm": "r_yuanying",
+    "stage": "初期",
+    "note": "闭关中"
+   }
+  ]
+ },
+ {
+  "id": "e_lizhanglao",
+  "name": "李长老",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "传功长老"
+  ],
+  "desc": "传功长老，金丹中期。第 45 章主持筑基试，看中林云心性，收为内门弟子。",
+  "first_ch": 30,
+  "last_ch": null,
+  "attrs": {
+   "性格": "方正、惜才"
+  },
+  "power_history": [
+   {
+    "ch": 30,
+    "realm": "r_jindan",
+    "stage": "中期",
+    "note": "登场"
+   }
+  ]
+ },
+ {
+  "id": "e_laoqigai",
+  "name": "老乞丐",
+  "type": "character",
+  "group": "其他",
+  "parent": null,
+  "aliases": [
+   "疯乞丐",
+   "上任宗主"
+  ],
+  "desc": "第 5 章在集市被林云施舍的乞丐。真实身份是青云宗上任宗主，因走火入魔隐姓埋名。第 87 章揭示。",
+  "first_ch": 5,
+  "last_ch": null,
+  "attrs": {
+   "真实身份": "上任宗主玄阳",
+   "状态": "走火入魔，记忆残缺"
+  },
+  "power_history": [
+   {
+    "ch": 5,
+    "realm": "r_yuanying",
+    "stage": "后期",
+    "note": "表面疯癫，实力仍在"
+   }
+  ]
+ },
+ {
+  "id": "e_xuewuhen",
+  "name": "血无痕",
+  "type": "character",
+  "group": "血刀门",
+  "parent": "e_xuedaomen",
+  "aliases": [
+   "血少主"
+  ],
+  "desc": "血刀门少主，筑基后期。安插密探入青云宗，图谋后山禁地。第 100 章与林云血战。",
+  "first_ch": 55,
+  "last_ch": null,
+  "attrs": {
+   "性格": "阴狠、自负"
+  },
+  "power_history": [
+   {
+    "ch": 55,
+    "realm": "r_zhuji",
+    "stage": "后期",
+    "note": "登场"
+   },
+   {
+    "ch": 100,
+    "realm": "r_jindan",
+    "stage": "初期",
+    "note": "血战突破"
+   }
+  ]
+ },
+ {
+  "id": "e_chenshi",
+  "name": "陈实",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [
+   "陈师兄"
+  ],
+  "desc": "杂役出身的外门弟子，林云在宗内唯一的朋友。第 22 章被赵虎设计打断腿，此后帮林云打理外务。",
+  "first_ch": 7,
+  "last_ch": null,
+  "attrs": {
+   "性格": "憨厚、讲义气"
+  },
+  "power_history": [
+   {
+    "ch": 7,
+    "realm": "r_qi",
+    "stage": "四层",
+    "note": "登场"
+   }
+  ]
+ },
+ {
+  "id": "e_xiaocui",
+  "name": "小翠",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [],
+  "desc": "杂役院的丫头，负责洒扫。第 12 章给林云送饭时提起阿福临死前的话，成为关键线索。",
+  "first_ch": 9,
+  "last_ch": null,
+  "attrs": {
+   "性格": "胆怯、心细"
+  },
+  "power_history": [
+   {
+    "ch": 9,
+    "realm": "r_qi",
+    "stage": "一层",
+    "note": "凡人水准"
+   }
+  ]
+ },
+ {
+  "id": "e_afu",
+  "name": "阿福",
+  "type": "character",
+  "group": "青云宗",
+  "parent": "e_qingyunzong",
+  "aliases": [],
+  "desc": "杂役，林云原身的好友。第 12 章因「失足坠崖」身亡，实为发现王执事克扣证据被灭口。",
+  "first_ch": 2,
+  "last_ch": 12,
+  "attrs": {
+   "死因": "被灭口，伪造成失足"
+  },
+  "power_history": [
+   {
+    "ch": 2,
+    "realm": "r_qi",
+    "stage": "二层",
+    "note": "登场"
+   }
+  ]
+ },
+ {
+  "id": "e_zhouzhishi",
+  "name": "周执事",
+  "type": "character",
+  "group": "血刀门",
+  "parent": "e_xuedaomen",
+  "aliases": [
+   "周管事"
+  ],
+  "desc": "血刀门安插在青云宗的密探，伪装成采买执事二十年。第 75 章暴露。",
+  "first_ch": 20,
+  "last_ch": 76,
+  "attrs": {
+   "真实身份": "血刀门密探"
+  },
+  "power_history": [
+   {
+    "ch": 20,
+    "realm": "r_zhuji",
+    "stage": "初期",
+    "note": "伪装时压低修为"
+   }
+  ]
+ },
+ {
+  "id": "e_xuanyangzi",
+  "name": "玄阳子",
+  "type": "character",
+  "group": "天机阁",
+  "parent": "e_tianjige",
+  "aliases": [
+   "天机老人"
+  ],
+  "desc": "天机阁阁主，擅长推演。第 30 章给出「青云将倾，玉碎人全」八字预言，贯穿全书。",
+  "first_ch": 30,
+  "last_ch": null,
+  "attrs": {
+   "性格": "疏离、言不尽意"
+  },
+  "power_history": [
+   {
+    "ch": 30,
+    "realm": "r_yuanying",
+    "stage": "后期",
+    "note": "深不可测"
+   }
+  ]
+ },
+ {
+  "id": "e_qingyunzong",
+  "name": "青云宗",
+  "type": "org",
+  "group": "青云宗",
+  "parent": null,
+  "aliases": [
+   "青云"
+  ],
+  "desc": "东域三大宗门之一，宗主青云子。内部分杂役、外门、内门、真传四级。",
+  "first_ch": 1,
+  "last_ch": null,
+  "attrs": {
+   "等级": "东域三大宗门"
+  },
+  "ranks": [
+   "杂役",
+   "外门弟子",
+   "内门弟子",
+   "真传弟子",
+   "长老",
+   "宗主"
+  ]
+ },
+ {
+  "id": "e_xuedaomen",
+  "name": "血刀门",
+  "type": "org",
+  "group": "血刀门",
+  "parent": null,
+  "aliases": [
+   "血刀"
+  ],
+  "desc": "邪道宗门，以血炼功法闻名。少主血无痕图谋青云宗后山禁地。",
+  "first_ch": 20,
+  "last_ch": null,
+  "attrs": {
+   "性质": "邪道宗门"
+  },
+  "ranks": [
+   "弟子",
+   "血卫",
+   "堂主",
+   "少主",
+   "门主"
+  ]
+ },
+ {
+  "id": "e_tianjige",
+  "name": "天机阁",
+  "type": "org",
+  "group": "天机阁",
+  "parent": null,
+  "aliases": [
+   "天机"
+  ],
+  "desc": "超然物外的推演组织，不参与争斗，只卖消息和预言。",
+  "first_ch": 30,
+  "last_ch": null,
+  "attrs": {
+   "性质": "中立情报组织"
+  },
+  "ranks": [
+   "阁员",
+   "执事",
+   "阁主"
+  ]
+ },
+ {
+  "id": "e_yupei",
+  "name": "云纹玉佩",
+  "type": "item",
+  "group": "青云宗",
+  "parent": null,
+  "aliases": [
+   "玉佩"
+  ],
+  "desc": "林云父亲留下的遗物，刻有云纹。第 87 章被苏清认出是青云宗掌门信物。",
+  "first_ch": 3,
+  "last_ch": null,
+  "attrs": {
+   "品阶": "掌门信物"
+  }
+ },
+ {
+  "id": "e_xuantiejian",
+  "name": "玄铁剑",
+  "type": "item",
+  "group": "青云宗",
+  "parent": null,
+  "aliases": [
+   "黑剑"
+  ],
+  "desc": "第 18 章在后山禁地获得，无锋无锷，重三十六斤。签到系统判定为「凡品巅峰」。",
+  "first_ch": 18,
+  "last_ch": null,
+  "attrs": {
+   "品阶": "凡品巅峰",
+   "重量": "三十六斤"
+  }
+ }
+]

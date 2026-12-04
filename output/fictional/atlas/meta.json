@@ -1,0 +1,20 @@
+{
+ "schema_version": "2.0",
+ "title": "青云签到三十年",
+ "author": "示例作者",
+ "genre": "仙侠",
+ "platform": "番茄",
+ "status": "完结",
+ "source_file": "qingyun.txt",
+ "chars": 920000,
+ "chapters": 300,
+ "analyzed_at": "2026-11-27T06:00:00Z",
+ "model": "manual",
+ "cost_cny": 0,
+ "elapsed_sec": 0,
+ "coverage": {
+  "chapters_done": 120,
+  "chapters_skipped": 180
+ },
+ "note": "虚构样例：原书已完结，档案目前覆盖前120章；用于演示读者向 schema v2.0"
+}

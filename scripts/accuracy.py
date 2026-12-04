@@ -39,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json, load_data  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 
 COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
 REL_TYPES = {"kinship", "marriage", "romance", "service", "mentorship",

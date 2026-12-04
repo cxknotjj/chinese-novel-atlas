@@ -8,18 +8,23 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FICTIONAL = ROOT / "output" / "fictional" / "data.json"
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
+FICTIONAL = ROOT / "output" / "fictional"
 
 
 class OptionalMapTest(unittest.TestCase):
     def test_audit_without_map_layout_passes(self):
-        if not FICTIONAL.is_file():
-            self.skipTest("缺少 output/fictional/data.json")
+        if not (FICTIONAL / "atlas" / "manifest.json").is_file():
+            self.skipTest("缺少 output/fictional/atlas")
         with tempfile.TemporaryDirectory() as td:
-            data = json.loads(FICTIONAL.read_text(encoding="utf-8"))
+            from novel_atlas.store import ALL_DOMAINS, AtlasStore
+            data = AtlasStore(FICTIONAL, needs=ALL_DOMAINS).data
             data.pop("map_layout", None)
             p = Path(td) / "data.json"
             p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            write_atlas(Path(td), data)
 
             r = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),

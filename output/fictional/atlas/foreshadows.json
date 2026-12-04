@@ -1,0 +1,194 @@
+[
+ {
+  "id": "f_yupei",
+  "content": "父亲留下的云纹玉佩，系统无法鉴定",
+  "plant_ch": 3,
+  "payoff_ch": 87,
+  "status": "paid",
+  "thread": "身世之谜",
+  "importance": 1,
+  "note": "第 87 章揭示为掌门信物，是全书最大转折",
+  "plant_evidence": {
+   "coordinate": "ch03:p14",
+   "quote": "林云整理原身遗物，发现一枚刻着云纹的玉佩，系统提示「无法鉴定」。"
+  },
+  "payoff_evidence": {
+   "coordinate": "ch87:p06",
+   "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+  }
+ },
+ {
+  "id": "f_qigai",
+  "content": "疯乞丐认出云纹，问「你姓林？」",
+  "plant_ch": 5,
+  "payoff_ch": 87,
+  "status": "paid",
+  "thread": "身世之谜",
+  "importance": 0.95,
+  "note": "乞丐即上任宗主玄阳",
+  "plant_evidence": {
+   "coordinate": "ch05:p18",
+   "quote": "林云下山采买，把仅剩的铜钱给了一个疯乞丐。乞丐盯着他看了很久。"
+  },
+  "payoff_evidence": {
+   "coordinate": "ch87:p16",
+   "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+  }
+ },
+ {
+  "id": "f_xitong",
+  "content": "签到系统的来源与代价",
+  "plant_ch": 1,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "金手指",
+  "importance": 0.9,
+  "note": "至今未解释，已超过阈值 50 章，读者开始追问",
+  "plant_evidence": {
+   "coordinate": "ch01:p06",
+   "quote": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_zhangben",
+  "content": "王执事克扣月例的账本",
+  "plant_ch": 6,
+  "payoff_ch": 75,
+  "status": "paid",
+  "thread": "宗门内斗",
+  "importance": 0.7,
+  "note": "第 75 章成为扳倒王执事的证据",
+  "plant_evidence": {
+   "coordinate": "ch06:p16",
+   "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+  },
+  "payoff_evidence": {
+   "coordinate": "ch75:p08",
+   "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+  }
+ },
+ {
+  "id": "f_canye",
+  "content": "阿福枕下的半张残页，只剩「血刀门」三字",
+  "plant_ch": 11,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "血刀门",
+  "importance": 0.85,
+  "note": "指向周执事",
+  "plant_evidence": {
+   "coordinate": "ch11:p22",
+   "quote": "阿福被发现死在断崖下，宗门定性为「失足」。林云在他枕下摸到半张残页。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_dongxi",
+  "content": "阿福托小翠转交的东西不见了",
+  "plant_ch": 12,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "血刀门",
+  "importance": 0.8,
+  "note": "被周执事截走",
+  "plant_evidence": {
+   "coordinate": "ch12:p16",
+   "quote": "小翠告诉林云，阿福死前一晚说过「要是出事，把这东西给林云」。但东西不见了。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_jiansui",
+  "content": "苏清剑穗上的一缕黑线",
+  "plant_ch": 15,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "苏清身世",
+  "importance": 0.6,
+  "note": "与血刀门血炼术有关",
+  "plant_evidence": {
+   "coordinate": "ch15:p18",
+   "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_jindi",
+  "content": "后山禁地石台下「青云子留」四字",
+  "plant_ch": 18,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "禁地之谜",
+  "importance": 0.75,
+  "note": "宗主与禁地的关系",
+  "plant_evidence": {
+   "coordinate": "ch18:p20",
+   "quote": "林云误入后山禁地，在石台上签到，得到玄铁剑，修为突破至练气七层。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_hongxian",
+  "content": "周执事与王执事袖口同沾红线",
+  "plant_ch": 20,
+  "payoff_ch": 75,
+  "status": "paid",
+  "thread": "血刀门",
+  "importance": 0.8,
+  "note": "通敌信物",
+  "plant_evidence": {
+   "coordinate": "ch20:p18",
+   "quote": "周执事来杂役院查账，林云发现他和王执事交换了一个眼神。"
+  },
+  "payoff_evidence": {
+   "coordinate": "ch75:p12",
+   "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+  }
+ },
+ {
+  "id": "f_chushen",
+  "content": "李长老评「根基不像杂役出身」",
+  "plant_ch": 45,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "身世之谜",
+  "importance": 0.7,
+  "note": "指向父亲来历",
+  "plant_evidence": {
+   "coordinate": "ch45:p14",
+   "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_fuzhai",
+  "content": "血无痕：你父亲欠我们的",
+  "plant_ch": 98,
+  "payoff_ch": null,
+  "status": "planted",
+  "thread": "父辈恩怨",
+  "importance": 0.9,
+  "note": "下一卷主线",
+  "plant_evidence": {
+   "coordinate": "ch98:p18",
+   "quote": "血无痕夜袭，林云在生死间结成金丹，与苏清联手击退。"
+  },
+  "payoff_evidence": null
+ },
+ {
+  "id": "f_benjian",
+  "content": "第 8 章突破当夜，院外停顿的脚步声",
+  "plant_ch": 8,
+  "payoff_ch": null,
+  "status": "overdue",
+  "thread": "暗线",
+  "importance": 0.5,
+  "note": "周执事在观察，但一直没交代，已成悬案",
+  "plant_evidence": {
+   "coordinate": "ch08:p22",
+   "quote": "林云连续签到七日，得聚气丹三粒，一夜突破至练气五层。"
+  },
+  "payoff_evidence": null
+ }
+]

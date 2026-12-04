@@ -1,0 +1,66 @@
+[
+ {
+  "id": "k_zhuansheng",
+  "fact": "林云是穿越者，前世是现代程序员",
+  "truth_ch": 1,
+  "reader_known_ch": 1,
+  "known_by": [
+   {
+    "entity": "e_linyun",
+    "ch": 1
+   }
+  ]
+ },
+ {
+  "id": "k_yupei",
+  "fact": "云纹玉佩是青云宗掌门信物",
+  "truth_ch": 87,
+  "reader_known_ch": 87,
+  "known_by": [
+   {
+    "entity": "e_suqing",
+    "ch": 87
+   },
+   {
+    "entity": "e_linyun",
+    "ch": 87
+   }
+  ]
+ },
+ {
+  "id": "k_qigai",
+  "fact": "老乞丐是上任宗主玄阳，走火入魔",
+  "truth_ch": 87,
+  "reader_known_ch": 87,
+  "known_by": [
+   {
+    "entity": "e_qingyunzi",
+    "ch": 87
+   },
+   {
+    "entity": "e_laoqigai",
+    "ch": 87
+   }
+  ]
+ },
+ {
+  "id": "k_mifa",
+  "fact": "周执事是血刀门密探",
+  "truth_ch": 20,
+  "reader_known_ch": 20,
+  "known_by": [
+   {
+    "entity": "e_zhouzhishi",
+    "ch": 20
+   },
+   {
+    "entity": "e_xuewuhen",
+    "ch": 20
+   },
+   {
+    "entity": "e_qingyunzi",
+    "ch": 75
+   }
+  ]
+ }
+]

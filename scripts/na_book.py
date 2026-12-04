@@ -66,7 +66,8 @@ def book_of(value) -> Path:
             # 否则新手在第一步打错字时，提示里恰好没有他刚建的那本。
             peers = sorted(x.name for x in parent.iterdir()
                            if x.is_dir()
-                           and ((x / "data.json").is_file() or (x / "chapters").is_dir()))
+                           and ((x / "atlas" / "manifest.json").is_file()
+                                or (x / "chapters").is_dir()))
             if peers:
                 shown = "、".join(peers[:8]) + ("…" if len(peers) > 8 else "")
                 lines.append(f"  {parent} 下有这些书：{shown}")

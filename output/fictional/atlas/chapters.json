@@ -1,0 +1,407 @@
+[
+ {
+  "ch": 1,
+  "title": "穿越成杂役",
+  "words": 3120,
+  "volume": "v1",
+  "summary": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。",
+  "hook": "系统提示：七日未签到，宿主神魂俱灭",
+  "hook_type": "危机",
+  "emotion": "压抑",
+  "tension": 0.55,
+  "new_entities": [
+   "e_linyun"
+  ],
+  "new_foreshadows": [
+   "f_xitong"
+  ]
+ },
+ {
+  "ch": 2,
+  "title": "阿福",
+  "words": 2980,
+  "volume": "v1",
+  "summary": "同屋的阿福照顾他，告诉他杂役院规矩。林云第一次签到，得到一粒劣质聚气丹。",
+  "hook": "阿福欲言又止：有些事你别打听",
+  "hook_type": "悬念",
+  "emotion": "平",
+  "tension": 0.35,
+  "new_entities": [
+   "e_afu"
+  ],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 3,
+  "title": "父亲的遗物",
+  "words": 3240,
+  "volume": "v1",
+  "summary": "林云整理原身遗物，发现一枚刻着云纹的玉佩，系统提示「无法鉴定」。",
+  "hook": "系统罕见地沉默了",
+  "hook_type": "悬念",
+  "emotion": "压抑",
+  "tension": 0.45,
+  "new_entities": [
+   "e_yupei"
+  ],
+  "new_foreshadows": [
+   "f_yupei"
+  ]
+ },
+ {
+  "ch": 4,
+  "title": "赵虎",
+  "words": 3010,
+  "volume": "v1",
+  "summary": "外门弟子赵虎来杂役院索要月例，林云交不出，被打了一顿。",
+  "hook": "赵虎冷笑：下个月翻倍",
+  "hook_type": "冲突",
+  "emotion": "压抑",
+  "tension": 0.6,
+  "new_entities": [
+   "e_zhaohu"
+  ],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 5,
+  "title": "一枚铜钱",
+  "words": 2870,
+  "volume": "v1",
+  "summary": "林云下山采买，把仅剩的铜钱给了一个疯乞丐。乞丐盯着他看了很久。",
+  "hook": "乞丐喃喃：云纹……你姓林？",
+  "hook_type": "悬念",
+  "emotion": "温情",
+  "tension": 0.4,
+  "new_entities": [
+   "e_laoqigai"
+  ],
+  "new_foreshadows": [
+   "f_qigai"
+  ]
+ },
+ {
+  "ch": 6,
+  "title": "克扣",
+  "words": 3260,
+  "volume": "v1",
+  "summary": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。",
+  "hook": "账本上的数字，少了整整三成",
+  "hook_type": "悬念",
+  "emotion": "压抑",
+  "tension": 0.5,
+  "new_entities": [
+   "e_wangzhishi"
+  ],
+  "new_foreshadows": [
+   "f_zhangben"
+  ]
+ },
+ {
+  "ch": 7,
+  "title": "陈实",
+  "words": 2950,
+  "volume": "v1",
+  "summary": "杂役出身的外门弟子陈实帮林云解围，两人结识。",
+  "hook": "陈实压低声音：王执事上面有人",
+  "hook_type": "悬念",
+  "emotion": "平",
+  "tension": 0.35,
+  "new_entities": [
+   "e_chenshi"
+  ],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 8,
+  "title": "连签七日",
+  "words": 3080,
+  "volume": "v1",
+  "summary": "林云连续签到七日，得聚气丹三粒，一夜突破至练气五层。",
+  "hook": "他听见院外有脚步声停了一下",
+  "hook_type": "危机",
+  "emotion": "爽",
+  "tension": 0.6,
+  "new_entities": [],
+  "new_foreshadows": [
+   "f_benjian"
+  ]
+ },
+ {
+  "ch": 9,
+  "title": "小翠",
+  "words": 2760,
+  "volume": "v1",
+  "summary": "杂役院的丫头小翠给林云送饭，提到阿福最近总往账房跑。",
+  "hook": "小翠：阿福哥说他要发财了",
+  "hook_type": "悬念",
+  "emotion": "平",
+  "tension": 0.4,
+  "new_entities": [
+   "e_xiaocui"
+  ],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 10,
+  "title": "山雨",
+  "words": 3140,
+  "volume": "v1",
+  "summary": "林云察觉阿福神色慌张，劝他别掺和账房的事，阿福不听。",
+  "hook": "阿福：等这票干完，我请你喝酒",
+  "hook_type": "悬念",
+  "emotion": "压抑",
+  "tension": 0.5,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 11,
+  "title": "坠崖",
+  "words": 3290,
+  "volume": "v1",
+  "summary": "阿福被发现死在断崖下，宗门定性为「失足」。林云在他枕下摸到半张残页。",
+  "hook": "残页只剩三个字：血、刀、门",
+  "hook_type": "反转",
+  "emotion": "悲",
+  "tension": 0.85,
+  "new_entities": [],
+  "new_foreshadows": [
+   "f_canye"
+  ]
+ },
+ {
+  "ch": 12,
+  "title": "他没说出口的话",
+  "words": 3050,
+  "volume": "v1",
+  "summary": "小翠告诉林云，阿福死前一晚说过「要是出事，把这东西给林云」。但东西不见了。",
+  "hook": "东西去哪了？",
+  "hook_type": "悬念",
+  "emotion": "悲",
+  "tension": 0.7,
+  "new_entities": [],
+  "new_foreshadows": [
+   "f_dongxi"
+  ]
+ },
+ {
+  "ch": 15,
+  "title": "霜华",
+  "words": 3320,
+  "volume": "v1",
+  "summary": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。",
+  "hook": "苏清回头看了他一眼",
+  "hook_type": "悬念",
+  "emotion": "平",
+  "tension": 0.45,
+  "new_entities": [
+   "e_suqing"
+  ],
+  "new_foreshadows": [
+   "f_jiansui"
+  ]
+ },
+ {
+  "ch": 18,
+  "title": "后山禁地",
+  "words": 3410,
+  "volume": "v1",
+  "summary": "林云误入后山禁地，在石台上签到，得到玄铁剑，修为突破至练气七层。",
+  "hook": "石台下的刻字：青云子留",
+  "hook_type": "悬念",
+  "emotion": "爽",
+  "tension": 0.75,
+  "new_entities": [
+   "e_xuantiejian"
+  ],
+  "new_foreshadows": [
+   "f_jindi"
+  ]
+ },
+ {
+  "ch": 20,
+  "title": "采买执事",
+  "words": 2980,
+  "volume": "v1",
+  "summary": "周执事来杂役院查账，林云发现他和王执事交换了一个眼神。",
+  "hook": "两人的袖口，都沾着红线",
+  "hook_type": "悬念",
+  "emotion": "紧张",
+  "tension": 0.6,
+  "new_entities": [
+   "e_zhouzhishi",
+   "e_xuedaomen"
+  ],
+  "new_foreshadows": [
+   "f_hongxian"
+  ]
+ },
+ {
+  "ch": 22,
+  "title": "暗线",
+  "words": 2460,
+  "volume": "v1",
+  "summary": "周执事暗中与血无痕接头，把宗门消息递出山外。",
+  "hook": "血无痕问：青云子还在闭关？",
+  "hook_type": "悬念",
+  "emotion": "紧张",
+  "tension": 0.55,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 25,
+  "title": "宗主",
+  "words": 2510,
+  "volume": "v1",
+  "summary": "宗主青云子现身，召集全宗长老议事。",
+  "hook": "青云子点名要看杂役名册",
+  "hook_type": "悬念",
+  "emotion": "压抑",
+  "tension": 0.6,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 30,
+  "title": "天机阁",
+  "words": 2580,
+  "volume": "v1",
+  "summary": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。",
+  "hook": "玄阳子：这笔买卖，你出得起吗",
+  "hook_type": "冲突",
+  "emotion": "平",
+  "tension": 0.5,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 45,
+  "title": "筑基",
+  "words": 3560,
+  "volume": "v2",
+  "summary": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。",
+  "hook": "李长老：你这根基，不像杂役出身",
+  "hook_type": "悬念",
+  "emotion": "爽",
+  "tension": 0.85,
+  "new_entities": [
+   "e_lizhanglao"
+  ],
+  "new_foreshadows": [
+   "f_chushen"
+  ]
+ },
+ {
+  "ch": 60,
+  "title": "当众一战",
+  "words": 3480,
+  "volume": "v2",
+  "summary": "赵虎挑衅，林云在演武场当众击败练气九层的他，全宗哗然。",
+  "hook": "赵虎跪地咬牙：你会后悔的",
+  "hook_type": "冲突",
+  "emotion": "爽",
+  "tension": 0.9,
+  "new_entities": [],
+  "new_foreshadows": [],
+  "battles": [
+   {
+    "a": "e_linyun",
+    "b": "e_zhaohu",
+    "result": "win",
+    "gap": -2,
+    "note": "练气七层越两级击败九层，靠玄铁剑"
+   }
+  ]
+ },
+ {
+  "ch": 62,
+  "title": "投靠",
+  "words": 2490,
+  "volume": "v2",
+  "summary": "赵虎暗中投靠血刀门，为外人引路。",
+  "hook": "赵虎把内门巡逻图交了出去",
+  "hook_type": "危机",
+  "emotion": "压抑",
+  "tension": 0.65,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 75,
+  "title": "败露",
+  "words": 2620,
+  "volume": "v2",
+  "summary": "周执事身份败露，青云宗与血刀门正面冲突。",
+  "hook": "血刀门的人已经进了山门",
+  "hook_type": "冲突",
+  "emotion": "紧张",
+  "tension": 0.8,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 87,
+  "title": "云纹",
+  "words": 3610,
+  "volume": "v2",
+  "summary": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。",
+  "hook": "苏清：这玉佩，本该在宗主手里",
+  "hook_type": "反转",
+  "emotion": "紧张",
+  "tension": 0.95,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 98,
+  "title": "血战突破",
+  "words": 3720,
+  "volume": "v2",
+  "summary": "血无痕夜袭，林云在生死间结成金丹，与苏清联手击退。",
+  "hook": "血无痕逃走时留下一句：你父亲欠我们的",
+  "hook_type": "危机",
+  "emotion": "爽",
+  "tension": 1,
+  "new_entities": [],
+  "new_foreshadows": [
+   "f_fuzhai"
+  ],
+  "battles": [
+   {
+    "a": "e_linyun",
+    "b": "e_xuewuhen",
+    "result": "draw",
+    "gap": -1,
+    "note": "金丹初期对筑基后期，靠苏清助战"
+   }
+  ]
+ },
+ {
+  "ch": 100,
+  "title": "决战",
+  "words": 2860,
+  "volume": "v2",
+  "summary": "林云与血无痕决战，金丹初成，血无痕负伤退走。",
+  "hook": "血无痕留下一句：你父亲欠我们的",
+  "hook_type": "悬念",
+  "emotion": "爽",
+  "tension": 0.9,
+  "new_entities": [],
+  "new_foreshadows": []
+ },
+ {
+  "ch": 120,
+  "title": "第一卷末",
+  "words": 3040,
+  "volume": "v2",
+  "summary": "林云入内门满一年，修为金丹初期。宗门开始调查密探，风暴将至。",
+  "hook": "宗主出关，第一句话：查林云",
+  "hook_type": "悬念",
+  "emotion": "紧张",
+  "tension": 0.8,
+  "new_entities": [],
+  "new_foreshadows": []
+ }
+]

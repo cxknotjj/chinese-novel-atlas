@@ -249,9 +249,9 @@ def main():
                 f["last_mention_ch"] = rec.get("last_mention_ch")
                 f["keywords"] = rec.get("keywords") or []
         thr, changed = apply_status(data)
-        (root / "data.json").write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"已写回 data.json：阈值 {thr} 章，{changed} 条状态被修正")
+        from novel_atlas.store import write_atlas
+        target = write_atlas(root, data)
+        print(f"已写回 {target}：阈值 {thr} 章，{changed} 条状态被修正")
 
     if args.report:
         rows = [v for v in out.values() if v["silent"] is not None]

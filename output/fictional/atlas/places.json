@@ -1,0 +1,67 @@
+[
+ {
+  "id": "p_dongyu",
+  "name": "东域",
+  "parent": null,
+  "desc": "青云宗所在的大域，三大宗门并立。",
+  "first_ch": 1,
+  "attrs": {},
+  "level": 1,
+  "branch": "continent",
+  "virtual": false
+ },
+ {
+  "id": "p_qingyunshan",
+  "name": "青云山",
+  "parent": "p_dongyu",
+  "desc": "青云宗山门所在，主峰九座。",
+  "first_ch": 1,
+  "attrs": {},
+  "level": 2,
+  "branch": "continent"
+ },
+ {
+  "id": "p_zayiyuan",
+  "name": "杂役院",
+  "parent": "p_qingyunshan",
+  "desc": "山脚最破的院子，住着百余杂役。",
+  "first_ch": 1,
+  "attrs": {
+   "主人": "杂役"
+  },
+  "level": 3,
+  "branch": "continent"
+ },
+ {
+  "id": "p_yanwuchang",
+  "name": "演武场",
+  "parent": "p_qingyunshan",
+  "desc": "外门弟子比试之地，第 60 章一战在此。",
+  "first_ch": 4,
+  "attrs": {},
+  "level": 3,
+  "branch": "continent"
+ },
+ {
+  "id": "p_houshan",
+  "name": "后山禁地",
+  "parent": "p_qingyunshan",
+  "desc": "历代宗主闭关之所，有石台与刻字。",
+  "first_ch": 18,
+  "attrs": {
+   "禁令": "非宗主不得入"
+  },
+  "level": 3,
+  "branch": "continent"
+ },
+ {
+  "id": "p_jishiji",
+  "name": "集市",
+  "parent": "p_qingyunshan",
+  "desc": "山门外的凡人集市，第 5 章施舍乞丐处。",
+  "first_ch": 5,
+  "attrs": {},
+  "level": 3,
+  "branch": "continent"
+ }
+]

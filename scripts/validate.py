@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, data_file, emit_json  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore, check_atlas  # noqa: E402
 

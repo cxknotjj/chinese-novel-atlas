@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FICTIONAL = ROOT / "output" / "fictional" / "data.json"
+FICTIONAL = ROOT / "output" / "fictional"
 
 
 class PackSkillTest(unittest.TestCase):
@@ -44,14 +44,7 @@ class PackSkillTest(unittest.TestCase):
                 zf.extractall(td)
             work = Path(td) / "work"
             work.mkdir()
-            shutil.copy2(FICTIONAL, work / "data.json")
-            # 3.0 起 data.json 只是旧格式；这里先转成 atlas，再删掉它，
-            # 确保安装包在「没有 data.json」的真实形态下也能跑。
-            sys.path.insert(0, str(ROOT / "scripts"))
-            import _bootstrap  # noqa: F401
-            from novel_atlas.store import write_atlas
-            write_atlas(work, json.loads((work / "data.json").read_text(encoding="utf-8")))
-            (work / "data.json").unlink()
+            shutil.copytree(FICTIONAL / "atlas", work / "atlas")
             proc = subprocess.run(
                 [sys.executable, str(skill / "scripts" / "validate.py"), "--book", "."],
                 cwd=work, capture_output=True, text=True, encoding="utf-8",

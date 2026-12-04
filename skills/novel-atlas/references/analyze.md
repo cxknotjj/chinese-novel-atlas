@@ -5,13 +5,13 @@
 把一本已完结小说编译成一套可查询、可按章截断、可发布的设定地图集：
 
 ```text
-output/{书名}/data.json         结构化数据
+output/{书名}/atlas/             结构化数据（按域切片 + manifest）
 output/{书名}/anomalies.json    疑点索引（规则引擎生成）
 output/{书名}/index.html       单文件地图集，双击打开
 output/{书名}/project-N/        只看前 N 章的投影副本（project.py 按需生成）
 ```
 
-核心产物是 `data.json` + 证据链，不是 HTML；HTML 只是投影。
+核心产物是 `atlas/` + 证据链，不是 HTML；HTML 只是投影。
 
 > **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 3 步」。
 
@@ -54,14 +54,14 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
 
-**一本书只有一个目录。** 章节、批次、`data.json`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book "output/{书名}"`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
+**一本书只有一个目录。** 章节、批次、`atlas/`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book "output/{书名}"`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
 
 ```
 output/{书名}/
 ├── chapters/ch-0001.txt …   分章原文
 ├── chunk-meta.json          分章元信息
 ├── out/batch-01.json …      抽取批次
-├── data.json                档案（merge 产出）
+├── atlas/                   档案（merge 产出：按域切片 + manifest）
 └── index.html               单页地图集（build 产出）
 ```
 
@@ -148,7 +148,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 **合并出口同时写 `atlas/`**：按域拆成 `meta.json` / `chapters.json` / `entities.json` /
 `relations.json` / `places.json` / `concepts.json` / `foreshadows.json` / `realms.json` /
 `knowledge.json` / `volumes.json` / `spatial.json`，并写带条数与校验和的 `manifest.json`。
-写入是原子切换，不会留下半成品。迁移期 `data.json` 仍是权威，但 agent 查数据应只读切片：
+写入是原子切换，不会留下半成品。agent 查数据只读切片：
 
 ```bash
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
@@ -170,11 +170,11 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 
 **外貌类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」这种「修饰 + 人称」的复合写法不该成为把两个人连起来的边：两个无关角色各自都有「巨汉」作别名时，会在别名层串成一条链被一起合并。这类写法默认视为泛称，不参与别名并簇。
 
-书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema-spatial.md`），merge 会把其中 data.json 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样挂到 data.json 顶层并校验引用的地点 id；没有该文件时，data.json 的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
+书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema-spatial.md`），merge 会把其中 atlas 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样写进 atlas 的 spatial 切片并校验引用的地点 id；没有该文件时，spatial 切片的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
 境界体系在这里不需要再处理——第 2 步的 `realms.json` 已经生效。合并输出里会有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去，先看那一步的提示再重跑。
 
-书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置。要改就在命令行传一次，值会写回 `meta.json`；`data.json.meta` 每次都按「命令行 > `meta.json` > 默认」重算。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
+书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置。要改就在命令行传一次，值会写回 `meta.json`；`atlas/meta.json` 每次都按「命令行 > `meta.json` > 默认」重算。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
 
 `--status` 默认「完结」：连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，页头也会显示「完结」。
 
@@ -190,7 +190,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 
 指纹词的挑法：`mentions.py` 会从伏笔描述里取**出现的实体名**，按稀有度过滤掉「韩立」这类满篇都有的名字，留 1–3 个只在少数章节出现的（如「抽髓丸」「眨眼剑谱」），并把结果**覆盖写回** `foreshadows[].keywords`。批次里手填的 `keywords` 不会被采用，只当抽取阶段的参考；描述里没有任何实体名时这条伏笔追不到，`last_mention_ch` 不写，判定退回埋设章，偏保守。
 
-`apply` 会直接写回 `data.json` 并重算 `status`，不用再跑一次 merge；只想看统计用 `report`，只反查地点首现章用 `places`。
+`apply` 会直接写回 `atlas/` 并重算 `status`，不用再跑一次 merge；只想看统计用 `report`，只反查地点首现章用 `places`。
 
 ### 地图视图（交给 `references/map.md`）
 
@@ -238,7 +238,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 5. 简介里提到但原文没写的，以原文为准；简介可能只是在说邻国、邻接或势力范围。
 6. 首现倒挂（父级 `first_ch` 晚于子级）多数是父级地名出现得晚，回原文确认，不要为了让顺序好看改错章。
 
-确认后改**批次 JSON** 的 `parent` / `level` / `branch`（不是只改 `data.json`，`merge` 会从批次重建），再按 `merge → place_levels write → audit → validate` 重跑。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
+确认后改**批次 JSON** 的 `parent` / `level` / `branch`（不是只改 `atlas/`，`merge` 会从批次重建），再按 `merge → place_levels write → audit → validate` 重跑。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
 
 `audit` 的退出码只反映结构问题；简介线索是给 agent 判断的，不会因为没改而失败。`place_levels.py ... check` 才是出图前的硬门槛：退出码 1 表示有地点定不了级（缺父级容器、父级自己也缺，或把宗门 / 洞府 / 殿阁写成了 L1 根）。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
 
@@ -248,7 +248,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
-把 `data.json` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
+把 `atlas/` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
 默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据另存 `data.js`）。
 同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。
@@ -277,7 +277,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。
 - `failures.py --book "<书目录>" stats|list|export`：读失败台账，按错误码给出「记录数 / 不同问题数」，并列出低置信断言（`export` 产出按码分组的 markdown 清单）。
 - `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
-- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 `data.json` 时只校验体系文件）。
+- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 atlas 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。

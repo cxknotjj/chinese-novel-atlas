@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.1.0 — 2026-12-04
+
+**移除 AtlasStore 的 data.json 回退，测试夹具全部迁到 atlas。**
+
+- `AtlasStore` 遇到只有 `data.json` 的旧书不再静默读取，直接提示运行
+  `slices.py migrate`；`data_file` 同样改为迁移提示。
+- `output/fictional/data.json` 删除，仓库样例改为 `output/fictional/atlas/`。
+- 测试夹具、pack 测试、CI 安装测试全部改用 atlas；`mentions apply`、
+  `place_levels write` 写回 atlas 而不是 data.json。
+- 导出层 `load()` 改为 AtlasStore；`na_book.load_data` 同步改走切片。
+- 317 个测试通过，跳过 0。
+
 ## 3.0.6 — 2026-12-04
 
 **测试与 CI 补上 atlas 形态，新增迁移命令。**

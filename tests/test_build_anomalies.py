@@ -14,6 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "scripts" / "build.py"
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
 TPL = '<!doctype html><html><body><script src="./data.js"></script></body></html>'
 
 
@@ -25,6 +28,7 @@ def _run(tmp: Path, *extra: str) -> subprocess.CompletedProcess:
         "foreshadows": [], "chapters": [],
         "map_layout": {"mode": "schematic", "nodes": [], "regions": []},
     }, ensure_ascii=False), encoding="utf-8")
+    write_atlas(tmp, json.loads(data.read_text(encoding="utf-8")))
     tpl = tmp / "viewer.html"
     tpl.write_text(TPL, encoding="utf-8")
     return subprocess.run(

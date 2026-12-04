@@ -1,0 +1,360 @@
+[
+ {
+  "s": "e_linyun",
+  "t": "e_suqing",
+  "type": "romance",
+  "label": "相知",
+  "weight": 0.7,
+  "first_ch": 15,
+  "evidence": [
+   {
+    "coordinate": "ch15:p20",
+    "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_suqing",
+  "type": "alliance",
+  "label": "并肩",
+  "weight": 0.8,
+  "first_ch": 98,
+  "evidence": [
+   {
+    "coordinate": "ch98:p12",
+    "quote": "血无痕夜袭，林云在生死间结成金丹，与苏清联手击退。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_laoqigai",
+  "type": "alliance",
+  "label": "一饭之恩",
+  "weight": 0.9,
+  "first_ch": 5,
+  "evidence": [
+   {
+    "coordinate": "ch05:p18",
+    "quote": "林云下山采买，把仅剩的铜钱给了一个疯乞丐。乞丐盯着他看了很久。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_lizhanglao",
+  "type": "mentorship",
+  "label": "师徒",
+  "weight": 0.85,
+  "first_ch": 45,
+  "evidence": [
+   {
+    "coordinate": "ch45:p06",
+    "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_chenshi",
+  "type": "social",
+  "label": "挚友",
+  "weight": 0.9,
+  "first_ch": 7,
+  "evidence": [
+   {
+    "coordinate": "ch07:p14",
+    "quote": "杂役出身的外门弟子陈实帮林云解围，两人结识。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_xiaocui",
+  "type": "social",
+  "label": "同院",
+  "weight": 0.4,
+  "first_ch": 9,
+  "evidence": [
+   {
+    "coordinate": "ch09:p08",
+    "quote": "杂役院的丫头小翠给林云送饭，提到阿福最近总往账房跑。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_afu",
+  "type": "social",
+  "label": "旧友",
+  "weight": 0.7,
+  "first_ch": 2,
+  "evidence": [
+   {
+    "coordinate": "ch02:p10",
+    "quote": "同屋的阿福照顾他，告诉他杂役院规矩。林云第一次签到，得到一粒劣质聚气丹。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_zhaohu",
+  "type": "conflict",
+  "label": "宿怨",
+  "weight": 0.85,
+  "first_ch": 4,
+  "evidence": [
+   {
+    "coordinate": "ch04:p12",
+    "quote": "外门弟子赵虎来杂役院索要月例，林云交不出，被打了一顿。"
+   },
+   {
+    "coordinate": "ch60:p18",
+    "quote": "赵虎挑衅，林云在演武场当众击败练气九层的他，全宗哗然。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_wangzhishi",
+  "type": "conflict",
+  "label": "被克扣",
+  "weight": 0.7,
+  "first_ch": 6,
+  "evidence": [
+   {
+    "coordinate": "ch06:p16",
+    "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_xuewuhen",
+  "type": "conflict",
+  "label": "生死仇敌",
+  "weight": 0.95,
+  "first_ch": 55,
+  "evidence": [
+   {
+    "coordinate": "ch100:p08",
+    "quote": "林云与血无痕决战，金丹初成，血无痕负伤退走。"
+   }
+  ]
+ },
+ {
+  "s": "e_zhaohu",
+  "t": "e_wangzhishi",
+  "type": "kinship",
+  "label": "叔侄",
+  "weight": 0.8,
+  "first_ch": 6,
+  "evidence": [
+   {
+    "coordinate": "ch06:p14",
+    "quote": "王执事以「杂役损耗」为名克扣全院月例，林云发现账目有问题。"
+   }
+  ]
+ },
+ {
+  "s": "e_zhouzhishi",
+  "t": "e_xuewuhen",
+  "type": "service",
+  "label": "上下线",
+  "weight": 0.8,
+  "first_ch": 22,
+  "evidence": [
+   {
+    "coordinate": "ch22:p20",
+    "quote": "周执事暗中与血无痕接头，把宗门消息递出山外。"
+   }
+  ]
+ },
+ {
+  "s": "e_zhouzhishi",
+  "t": "e_xuedaomen",
+  "type": "service",
+  "label": "密探",
+  "weight": 0.9,
+  "first_ch": 20,
+  "evidence": [
+   {
+    "coordinate": "ch75:p10",
+    "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+   }
+  ]
+ },
+ {
+  "s": "e_zhouzhishi",
+  "t": "e_qingyunzong",
+  "type": "service",
+  "label": "伪装执事",
+  "weight": 0.4,
+  "first_ch": 20,
+  "evidence": [
+   {
+    "coordinate": "ch20:p06",
+    "quote": "周执事来杂役院查账，林云发现他和王执事交换了一个眼神。"
+   }
+  ]
+ },
+ {
+  "s": "e_zhaohu",
+  "t": "e_xuedaomen",
+  "type": "alliance",
+  "label": "投靠",
+  "weight": 0.7,
+  "first_ch": 62,
+  "evidence": [
+   {
+    "coordinate": "ch62:p14",
+    "quote": "赵虎暗中投靠血刀门，为外人引路。"
+   }
+  ]
+ },
+ {
+  "s": "e_qingyunzi",
+  "t": "e_qingyunzong",
+  "type": "service",
+  "label": "宗主",
+  "weight": 0.95,
+  "first_ch": 25,
+  "evidence": [
+   {
+    "coordinate": "ch25:p04",
+    "quote": "宗主青云子现身，召集全宗长老议事。"
+   }
+  ]
+ },
+ {
+  "s": "e_lizhanglao",
+  "t": "e_qingyunzong",
+  "type": "service",
+  "label": "传功长老",
+  "weight": 0.85,
+  "first_ch": 30,
+  "evidence": [
+   {
+    "coordinate": "ch30:p02",
+    "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+   }
+  ]
+ },
+ {
+  "s": "e_suqing",
+  "t": "e_qingyunzong",
+  "type": "service",
+  "label": "真传弟子",
+  "weight": 0.85,
+  "first_ch": 15,
+  "evidence": [
+   {
+    "coordinate": "ch15:p06",
+    "quote": "真传弟子苏清下山历练路过杂役院，林云第一次见到筑基后期剑修的威势。"
+   }
+  ]
+ },
+ {
+  "s": "e_qingyunzi",
+  "t": "e_laoqigai",
+  "type": "social",
+  "label": "同代旧识",
+  "weight": 0.6,
+  "first_ch": 87,
+  "evidence": [
+   {
+    "coordinate": "ch87:p16",
+    "quote": "苏清看到林云的玉佩，认出是掌门信物，告知他父亲当年是青云宗的人。老乞丐的身份同时揭晓。"
+   }
+  ]
+ },
+ {
+  "s": "e_xuanyangzi",
+  "t": "e_tianjige",
+  "type": "service",
+  "label": "阁主",
+  "weight": 0.9,
+  "first_ch": 30,
+  "evidence": [
+   {
+    "coordinate": "ch30:p20",
+    "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+   }
+  ]
+ },
+ {
+  "s": "e_xuanyangzi",
+  "t": "e_qingyunzi",
+  "type": "social",
+  "label": "旧交",
+  "weight": 0.5,
+  "first_ch": 30,
+  "evidence": [
+   {
+    "coordinate": "ch30:p22",
+    "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+   }
+  ]
+ },
+ {
+  "s": "e_qingyunzong",
+  "t": "e_xuedaomen",
+  "type": "conflict",
+  "label": "正邪对峙",
+  "weight": 0.8,
+  "first_ch": 20,
+  "evidence": [
+   {
+    "coordinate": "ch75:p12",
+    "quote": "周执事身份败露，青云宗与血刀门正面冲突。"
+   }
+  ]
+ },
+ {
+  "s": "e_qingyunzong",
+  "t": "e_tianjige",
+  "type": "social",
+  "label": "买卖消息",
+  "weight": 0.4,
+  "first_ch": 30,
+  "evidence": [
+   {
+    "coordinate": "ch30:p18",
+    "quote": "李长老受命传功；玄阳子现身天机阁与青云子叙旧，宗门托他打听消息。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_qingyunzong",
+  "type": "service",
+  "label": "杂役→内门",
+  "weight": 0.6,
+  "first_ch": 1,
+  "evidence": [
+   {
+    "coordinate": "ch01:p04",
+    "quote": "林云穿越到青云宗杂役身上，原身刚被打死。脑中响起签到系统的声音。"
+   },
+   {
+    "coordinate": "ch45:p08",
+    "quote": "李长老主持筑基试，林云服下签到所得的筑基丹，一举成功，被收为内门弟子。"
+   }
+  ]
+ },
+ {
+  "s": "e_linyun",
+  "t": "e_yupei",
+  "type": "social",
+  "label": "持有",
+  "weight": 0.8,
+  "first_ch": 3,
+  "evidence": [
+   {
+    "coordinate": "ch03:p14",
+    "quote": "林云整理原身遗物，发现一枚刻着云纹的玉佩，系统提示「无法鉴定」。"
+   }
+  ]
+ }
+]

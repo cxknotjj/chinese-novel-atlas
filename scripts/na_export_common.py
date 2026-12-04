@@ -17,10 +17,8 @@ STATUS_ORDER = {"overdue": 0, "planted": 1, "paid": 2, "dropped": 3}
 
 
 def load(root):
-    p = Path(root) / "data.json"
-    if not p.exists():
-        raise SystemExit(f"找不到 {p}")
-    d = json.loads(p.read_text(encoding="utf-8"))
+    from novel_atlas.store import ALL_DOMAINS, AtlasStore
+    d = AtlasStore(Path(root), needs=ALL_DOMAINS).data
     meta = d.get("meta") or {}
     live = max((c.get("ch") or 0 for c in d.get("chapters") or []), default=0)
     d["_live"] = live

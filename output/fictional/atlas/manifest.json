@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "slices": {
+    "meta": {
+      "file": "meta.json",
+      "count": 15,
+      "sha256": "ba33371b40b0fa809df7fe9528ae34d6157b2fe7e3144c9f436bfe261a09646e"
+    },
+    "chapters": {
+      "file": "chapters.json",
+      "count": 26,
+      "sha256": "d280c28fe8703517fb0631cbefee24bea84d2dd7c4ecf6d39bfc32d3fe499d95"
+    },
+    "entities": {
+      "file": "entities.json",
+      "count": 18,
+      "sha256": "670840c424ac4b009d40a8bd893a6542376ac8ca44598e57582419281f2f633e"
+    },
+    "relations": {
+      "file": "relations.json",
+      "count": 25,
+      "sha256": "2886388db2ac9cc466f7efc512809ab00f7730c50d0598ec0ca2e58812c07f15"
+    },
+    "places": {
+      "file": "places.json",
+      "count": 6,
+      "sha256": "46b0cc7700ca88ad37a6cedbd451cafa226cdd89177a6beee75cab8ec14e8354"
+    },
+    "concepts": {
+      "file": "concepts.json",
+      "count": 5,
+      "sha256": "f00b82606a5b492198c27fd3341b0c585fc22456679fdc20e70096eebfc0bb6d"
+    },
+    "foreshadows": {
+      "file": "foreshadows.json",
+      "count": 12,
+      "sha256": "b7825b860850660ccfb8992ed6da02e11ad90790f430f6c2ceddd9ed116daf50"
+    },
+    "realms": {
+      "file": "realms.json",
+      "count": 4,
+      "sha256": "f6e0eecd0b1f97fd382e5a06c7a08bf25976248a2cd6d41e5f985933ca604862"
+    },
+    "knowledge": {
+      "file": "knowledge.json",
+      "count": 4,
+      "sha256": "558b06e7893251f5ec7a53b266b442b26531d1015b803cf0b31fa44603355911"
+    },
+    "volumes": {
+      "file": "volumes.json",
+      "count": 2,
+      "sha256": "0dee4de4e29877ab9f76d038751b6586aa11cb391f62137ce91a426825109e6d"
+    },
+    "spatial": {
+      "file": "spatial.json",
+      "count": 2,
+      "sha256": "6c3d02aea7a2796c06148e97b0255e3846758ddf51e4d8ddc3f71df87c11c19d"
+    }
+  }
+}

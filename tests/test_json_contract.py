@@ -11,6 +11,7 @@
 """
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
 SAMPLE = ROOT / "output" / "fictional"     # 仓库自带的样例书，随包分发
 
 
@@ -45,6 +49,7 @@ def make_book(tmp: Path, chapters: int = 2) -> Path:
         "foreshadows": [], "knowledge": [], "places": [], "concepts": [],
     }
     (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    write_atlas(book, data)
     return book
 
 
@@ -56,8 +61,8 @@ def make_audit_book(tmp: Path) -> Path:
     """
     book = tmp / "audit-book"
     book.mkdir(parents=True)
-    for name in ("data.json", "anomalies.json"):
-        (book / name).write_bytes((SAMPLE / name).read_bytes())
+    shutil.copytree(SAMPLE / "atlas", book / "atlas")
+    (book / "anomalies.json").write_bytes((SAMPLE / "anomalies.json").read_bytes())
     return book
 
 
@@ -164,7 +169,7 @@ class JsonContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             book = make_audit_book(Path(tmp))
             (book / "review").mkdir()
-            target = json.loads((book / "data.json").read_text(encoding="utf-8"))["entities"][0]["id"]
+            target = json.loads((book / "atlas" / "entities.json").read_text(encoding="utf-8"))[0]["id"]
             leads = {"version": "1.0", "leads": [
                 {"id": "wl_001", "field": "aliases", "target_id": target,
                  "claim": "外部说法", "confidence": "low", "spoiler_risk": "none",

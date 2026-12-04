@@ -37,16 +37,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
-                              data_file, emit_json)
+                              emit_json)
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 VERDICT_FILE = "anomalies-verdicts.json"
 
 
-def load_report(data_path: Path, anomalies_path: Path | None) -> tuple[dict, Path]:
-    ap = anomalies_path or (data_path.parent / "anomalies.json")
+def load_report(book: Path, anomalies_path: Path | None) -> tuple[dict, Path]:
+    ap = anomalies_path or (book / "anomalies.json")
     if not ap.exists():
-        raise SystemExit(f"找不到疑点文件：{ap}\n先运行 scripts/anomalies.py --book {data_path.parent}\n"
+        raise SystemExit(f"找不到疑点文件：{ap}\n先运行 scripts/anomalies.py --book {book}\n"
                          f"（anomalies.py 与本脚本同目录）")
     return json.loads(ap.read_text(encoding="utf-8")), ap
 
@@ -546,7 +546,6 @@ def main() -> int:
         sys.stdout = sys.stderr
 
     book = book_of(args.book)
-    data_path = data_file(book)
     anomalies_path = anomalies_file(book)
     review_dir = anomalies_path.parent / "review"
 
@@ -562,7 +561,7 @@ def main() -> int:
         else:
             code, payload = cmd_web_plan(data, anomalies, review_dir, args.limit)
     else:
-        report, apath = load_report(data_path, anomalies_path)
+        report, apath = load_report(book, anomalies_path)
         verdict_path = apath.parent / VERDICT_FILE
         verdicts = load_verdicts(verdict_path)
         if args.command == "list":

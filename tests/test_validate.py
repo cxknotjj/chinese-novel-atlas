@@ -21,8 +21,9 @@ from validate import Report, validate  # noqa: E402
 class ContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sample_path = ROOT / "output" / "fictional" / "data.json"
-        cls.sample = json.loads(cls.sample_path.read_text(encoding="utf-8"))
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        cls.sample_path = ROOT / "output" / "fictional"
+        cls.sample = AtlasStore(cls.sample_path, needs=ALL_DOMAINS).data
 
     def check(self, data):
         report = Report()
@@ -437,8 +438,8 @@ class EvidenceCheckTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.sample = json.loads(
-            (ROOT / "output" / "fictional" / "data.json").read_text(encoding="utf-8"))
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        cls.sample = AtlasStore(ROOT / "output" / "fictional", needs=ALL_DOMAINS).data
 
     def check(self, data, book=None):
         report = Report()

@@ -48,16 +48,13 @@ def check_places(testcase: unittest.TestCase, data: dict, label: str) -> None:
 
 class PlaceTaxonomyTest(unittest.TestCase):
     def test_sample(self):
-        path = ROOT / "output" / "fictional" / "data.json"
-        check_places(self, json.loads(path.read_text(encoding="utf-8")), "sample")
+        path = ROOT / "output" / "fictional" / "atlas" / "places.json"
+        check_places(self, {"places": json.loads(path.read_text(encoding="utf-8"))}, "sample")
 
     def test_fictional_sample(self):
         """仓库自带 sample 必须满足地点契约；不依赖未入库的 output。"""
-        sys.path.insert(0, str(ROOT / "scripts"))
-        import _bootstrap  # noqa: F401
-        from novel_atlas.store import AtlasStore
-        data = AtlasStore(ROOT / "output" / "fictional", needs=("places",)).data
-        check_places(self, data, "fictional")
+        path = ROOT / "output" / "fictional" / "atlas" / "places.json"
+        check_places(self, {"places": json.loads(path.read_text(encoding="utf-8"))}, "fictional")
 
     def test_taxonomy_doc_exists(self):
         doc = (ROOT / "skills" / "novel-atlas" / "references" / "place-taxonomy.md").read_text(encoding="utf-8")

@@ -15,6 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import mentions  # noqa: E402
 
@@ -128,7 +131,7 @@ class MentionsScopeTest(unittest.TestCase):
     """只分析了前 5 章时，第 8 章的提及不能算数。"""
 
     def test_missing_data_gets_friendly_error(self):
-        """缺 data.json 时给「先跑 merge」提示，不把 traceback 甩给新用户。"""
+        """缺 atlas 时给迁移提示，不把 traceback 甩给新用户。"""
         with tempfile.TemporaryDirectory() as tmp:
             book = Path(tmp) / "book"
             book.mkdir()
@@ -138,7 +141,8 @@ class MentionsScopeTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8",
             )
             self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("先跑 merge.py", proc.stderr)
+            self.assertIn("slices.py", proc.stderr)
+            self.assertIn("migrate", proc.stderr)
             self.assertNotIn("Traceback", proc.stderr)
 
     def _make_book(self, tmp: str) -> Path:
@@ -155,6 +159,7 @@ class MentionsScopeTest(unittest.TestCase):
             "foreshadows": [{"id": "f1", "content": "某专有词的下落", "plant_ch": 1}],
         }
         (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        write_atlas(book, data)
         return book
 
     def test_chapters_are_truncated_to_analyzed_range(self):
@@ -173,8 +178,8 @@ class MentionsScopeTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            saved = json.loads((book / "data.json").read_text(encoding="utf-8"))
-            fs = saved["foreshadows"][0]
+            saved = json.loads((book / "atlas" / "foreshadows.json").read_text(encoding="utf-8"))
+            fs = saved[0]
             self.assertEqual(fs["last_mention_ch"], 1)
             # 已分析 5 章、阈值 50（下限），所以不该判超期
             self.assertNotEqual(fs["status"], "overdue")

@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build  # noqa: E402
+import _bootstrap  # noqa: E402,F401
+from novel_atlas.store import write_atlas  # noqa: E402
 
 WEBP_BYTES = b"WEBP-FAKE-PAYLOAD-0001"
 PNG_BYTES = b"\x89PNG\r\n\x1a\nFAKE-PNG"
@@ -141,6 +143,7 @@ class InlineAssetTest(unittest.TestCase):
                 "meta": {"title": "测试书"},
                 "entities": [], "chapters": [], "foreshadows": [],
             }, ensure_ascii=False), encoding="utf-8")
+            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
             out_dir = Path(tmp) / "out"
 
             proc = subprocess.run(
@@ -170,6 +173,7 @@ class InlineAssetTest(unittest.TestCase):
             data_json.write_text(json.dumps(
                 {"meta": {"title": "测试书"}, "entities": [], "chapters": [],
                  "foreshadows": []}, ensure_ascii=False), encoding="utf-8")
+            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
             out_dir = Path(tmp) / "out"
             out_dir.mkdir()
             legacy = out_dir / "atlas.html"
@@ -205,6 +209,7 @@ class InlineAssetTest(unittest.TestCase):
                 data_json.write_text(json.dumps(
                     {"meta": {"title": "测试书"}}, ensure_ascii=False),
                     encoding="utf-8")
+                write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
                 out_dir = Path(tmp) / "out"
 
                 proc = subprocess.run(
@@ -266,6 +271,7 @@ class InlineAssetTest(unittest.TestCase):
                 "foreshadows": [], "realms": [], "volumes": [], "knowledge": [],
                 "spatial_relations": [], "map_layout": None,
             }, ensure_ascii=False), encoding="utf-8")
+            write_atlas(data_dir, json.loads((data_dir / "data.json").read_text(encoding="utf-8")))
             out_dir = Path(tmp) / "out"
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
@@ -293,6 +299,7 @@ class InlineAssetTest(unittest.TestCase):
             data_json.write_text(json.dumps(
                 {"meta": {"title": "测试书"}, "entities": [], "chapters": [],
                  "foreshadows": []}, ensure_ascii=False), encoding="utf-8")
+            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
             out_dir = Path(tmp) / "out"
 
             proc = subprocess.run(
