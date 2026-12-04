@@ -155,7 +155,8 @@ def main():
     ap = build_parser()
     args = ap.parse_args()
 
-    da, db = AtlasStore(book_of(args.book_a), needs=ALL_DOMAINS).data(book_of(args.book_b))
+    da = AtlasStore(book_of(args.book_a), needs=ALL_DOMAINS).data
+    db = AtlasStore(book_of(args.book_b), needs=ALL_DOMAINS).data
     va = (da.get("meta") or {}).get("schema_version")
     vb = (db.get("meta") or {}).get("schema_version")
     if va != vb:

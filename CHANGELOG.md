@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.1.2 — 2026-12-04
+
+**修 `compare.py` 在 3.1.0 后彻底跑不起来。** `AtlasStore.data` 从方法改成属性后，
+`compare.py` 仍写成 `.data(book_of(book_b))`，一旦真跑就是
+`TypeError: 'dict' object is not callable`；单测只覆盖了 parser，是 CI 的 skills job
+先撞出来的。改为各自开一个 store 读 `data`。
+
+- 补 `tests/test_cli_contracts.py::CompareCliTest`，直接跑 CLI 并检查
+  `metrics.md` / `diff.json`，避免同类「parser 通过、main 崩」再漏掉。
+- 318 测试通过。
+
 ## 3.1.1 — 2026-12-04
 
 **修正地图管线的两个实现问题。**

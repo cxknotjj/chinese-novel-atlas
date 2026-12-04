@@ -37,6 +37,26 @@ class OptionalMapTest(unittest.TestCase):
             self.assertIn("通过", out)
 
 
+class CompareCliTest(unittest.TestCase):
+    """compare.py 的 main() 曾经沿用旧接口 AtlasStore.data(...)，
+    单测只测了 parser，CI 的 skills job 才把它跑出来。这里直接把 CLI 跑通。"""
+
+    def test_two_books_produce_metrics(self):
+        if not (FICTIONAL / "atlas" / "manifest.json").is_file():
+            self.skipTest("缺少 output/fictional/atlas")
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "compare.py"),
+                 "--book-a", str(FICTIONAL), "--book-b", str(FICTIONAL),
+                 "--out", td],
+                capture_output=True, text=True, encoding="utf-8",
+            )
+            out = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, f"compare 不该失败：{out[-600:]}")
+            self.assertTrue((Path(td) / "metrics.md").is_file())
+            self.assertTrue((Path(td) / "diff.json").is_file())
+
+
 class ChunkBookTest(unittest.TestCase):
     def _book(self, td: Path) -> Path:
         p = td / "书.txt"
