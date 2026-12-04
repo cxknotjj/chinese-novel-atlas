@@ -13,7 +13,7 @@
 - CI 安装测试改为先 migrate 再断言 `data.json` 不存在，安装包在纯 atlas 形态下
   跑 validate/build/anomalies。
 - 打包测试同样在删掉 data.json 后运行。
-- 314 个测试通过，跳过 0。
+- 317 个测试通过，跳过 0。
 
 ## 3.0.5 — 2026-12-04
 
