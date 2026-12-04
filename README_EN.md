@@ -4,6 +4,10 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
+[![version](https://img.shields.io/badge/version-3.1.0-A6314A)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
+[![tests](https://img.shields.io/badge/tests-317%20passing-5A7A5E)](tests/)
+[![data](https://img.shields.io/badge/data-atlas%2F%20slices-8A7254)](skills/novel-atlas/references/schema.md)
 [![MIT](https://img.shields.io/badge/license-MIT-5A7A5E)](LICENSE)
 ![Skills](https://img.shields.io/badge/Skills-1%20skill%2C%206%20flows-5A7A5E)
 
@@ -11,9 +15,9 @@
 
 Every view has its own address (`?view=graph`, `?view=map`, …) so refresh and shared links stay put; add `?cutoff=349` to pin the reading progress too. The home view reports evidence coverage — how many entities, relations, places and foreshadowings carry chapter coordinates, and how many are paragraph-precise.
 
-![Settings atlas: eight views over one dataset](docs/screenshots/reader-home-fanren.png)
+![Settings atlas: nine views over one atlas archive](docs/screenshots/reader-home-fanren.png)
 
-One `data.json` projects into eight views: character graph, encyclopedia, gazetteer, world map, faction map, pacing curve, cultivation-realm timeline, and a foreshadowing ledger. Drag the progress bar and the whole archive truncates to the chapter you've read.
+One `atlas/` archive projects into nine views: overview, character graph, encyclopedia, gazetteer, world map, faction map, pacing curve, cultivation-realm timeline, and a foreshadowing ledger. Drag the progress bar and the whole archive truncates to the chapter you've read.
 
 ---
 
