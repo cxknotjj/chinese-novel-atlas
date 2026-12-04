@@ -143,8 +143,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 `merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
 
-默认只写 `atlas/`，不再写全量 `data.json`。需要兼容旧流程时加 `--emit-legacy-data`；
-`validate.py` 在没有 data.json 时直接从 atlas 加载全部域做校验。
+只写 `atlas/`，不再写全量 `data.json`；`validate.py` 直接从 atlas 加载全部域做校验。
 
 **合并出口同时写 `atlas/`**：按域拆成 `meta.json` / `chapters.json` / `entities.json` /
 `relations.json` / `places.json` / `concepts.json` / `foreshadows.json` / `realms.json` /

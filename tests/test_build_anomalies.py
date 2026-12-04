@@ -46,7 +46,7 @@ class BuildAnomaliesTest(unittest.TestCase):
             proc = _run(tmp, "--with-anomalies")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
-            js = (tmp / "out" / "data.js").read_text(encoding="utf-8")
+            js = (tmp / "out" / "atlas-web" / "core.js").read_text(encoding="utf-8")
             self.assertIn('"anomalies":[{"id":"an_x"', js)
             self.assertIn('"_anomalyMeta"', js)
             self.assertIn('"live_ch":10', js)
@@ -57,7 +57,7 @@ class BuildAnomaliesTest(unittest.TestCase):
             tmp = Path(tmp)
             proc = _run(tmp)
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
-            js = (tmp / "out" / "data.js").read_text(encoding="utf-8")
+            js = (tmp / "out" / "atlas-web" / "core.js").read_text(encoding="utf-8")
             self.assertNotIn('"anomalies"', js)
             self.assertNotIn('"_mapLevels"', js)
 

@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.9.0
+version: 3.0.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -53,8 +53,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ```
 output/{书名}/             ← --book 就是这一层
 ├── meta.json              书身份（书名/作者/题材/平台/状态），写一次就够
-├── atlas/                 按域切片 + manifest（权威数据）
-├── data.json              兼容产物，仅 --emit-legacy-data 时生成
+├── atlas/                 按域切片 + manifest（唯一数据目录）
 ├── chapters/ch-*.txt      分章原文
 ├── out/batch-*.json       抽取批次
 ├── chunk-meta.json        分章元信息

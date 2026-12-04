@@ -1,6 +1,6 @@
 # Atlas 目录化重构计划
 
-> 状态：阶段 0–4 已完成（2.9.0）；阶段 5 待执行。本文只描述目标形态、迁移步骤与验收判据，不含易变数字；
+> 状态：阶段 0–5 全部完成（3.0.0）。本文只描述目标形态、迁移步骤与验收判据，不含易变数字；
 > 具体条数与体积以运行时的 `atlas/manifest.json` 为准。
 
 ## 1. 目标与非目标
@@ -221,3 +221,10 @@ window.ATLAS_SLICES.entities = [...];
 - `references/schema.md`：新增 `schema_version: 3` 的目录契约；旧 `data.json` 标为兼容形态。
 - `references/web-contract.md`：新增按域 JS 包装与点击加载契约。
 - `CHANGELOG.md`：每个阶段单独记版本与验收结果。
+
+
+## 9. 执行结果备注
+
+阶段 5 保留了 `AtlasStore` 的只读迁移桥：遇到只有旧 `data.json` 的书仍能读取，
+但不写回、不产出该文件。这样已分发的书目不必强制重装即可迁移到 atlas 目录。
+`output/fictional/data.json` 仅作为测试夹具保留，不属于运行时数据。

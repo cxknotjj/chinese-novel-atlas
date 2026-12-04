@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.0.0 — 2026-12-04
+
+**Atlas 重构阶段 5：移除 data.json 构建与旧兼容产物。**
+
+- `merge.py` 不再支持 `--emit-legacy-data`，任何情况下都不写 `data.json`；
+  `output/fictional/data.json` 降级为测试夹具，不再是运行时输入。
+- 前端 link 形态把核心数据从 `data.js` 改名为 `atlas-web/core.js`，构建时删除旧
+  `data.js`；产物只由 `atlas-web/*.js` 组成。demo 已按新形态重建。
+- `AtlasStore` 保留只读迁移桥：遇到只有 data.json 的旧书仍能读取，但不再产出该文件。
+- 文档全面去掉「data.json 是必读/必产文件」的说法。
+- 破坏性变更主版本升 3.0.0；309 测试通过。
+
 ## 2.9.0 — 2026-12-04
 
 **Atlas 重构阶段 4：data.json 降级为可选兼容产物。**

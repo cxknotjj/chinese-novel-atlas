@@ -229,13 +229,14 @@ class SingleMergeTest(unittest.TestCase):
     def test_one_merge_picks_up_generated_system(self):
         self.assertEqual(run("realms.py", "--book", str(self.book), "write").returncode, 0)
 
-        proc = run("merge.py", "--book", str(self.book), "--genre", "仙侠", "--emit-legacy-data")
+        proc = run("merge.py", "--book", str(self.book), "--genre", "仙侠")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("境界体系 3 级（来自 realms.json）", proc.stdout)
 
-        data = json.loads((self.book / "data.json").read_text(encoding="utf-8"))
-        self.assertEqual([r["name"] for r in data["realms"]], ["炼气", "筑基", "结丹"])
-        li = next(e for e in data["entities"] if e["name"] == "李四")
+        realms = json.loads((self.book / "atlas" / "realms.json").read_text(encoding="utf-8"))
+        entities = json.loads((self.book / "atlas" / "entities.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["name"] for r in realms], ["炼气", "筑基", "结丹"])
+        li = next(e for e in entities if e["name"] == "李四")
         self.assertEqual([p["realm"] for p in li["power_history"]], ["r_01", "r_02"])
 
 

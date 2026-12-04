@@ -346,13 +346,17 @@ def main():
         core = _write_lazy_web(out_dir, data, payload_data)
         core_payload = json.dumps(core, ensure_ascii=False, separators=(",", ":"))
         core_payload = core_payload.replace("</", "<\\/")
-        with open(out_dir / "data.js", "w", encoding="utf-8", newline="\n") as f:
-            f.write("/* 由 scripts/build.py 生成，勿手改 */\n"
-                    "window.ATLAS_LAZY = true;\n"
-                    f"window.ATLAS_DATA = {core_payload};\n")
+        (out_dir / "atlas-web" / "core.js").write_text(
+            "/* 由 scripts/build.py 生成，勿手改 */\n"
+            "window.ATLAS_LAZY = true;\n"
+            f"window.ATLAS_DATA = {core_payload};\n",
+            encoding="utf-8", newline="\n")
+        stale = out_dir / "data.js"
+        if stale.exists():
+            stale.unlink()
         html = tpl.replace(
             DATA_TAG,
-            '<script src="./atlas-web/manifest.js"></script>\n<script src="./data.js"></script>')
+            '<script src="./atlas-web/manifest.js"></script>\n<script src="./atlas-web/core.js"></script>')
     else:
         inline = ("<script>\n/* 由 scripts/build.py 内嵌生成，勿手改 */\n"
                   f"window.ATLAS_DATA = {payload};\n</script>")

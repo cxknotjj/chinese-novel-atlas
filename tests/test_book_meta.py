@@ -49,12 +49,12 @@ def _book(tmp) -> Path:
 
 def _merge(book: Path, *extra: str):
     return subprocess.run(
-        [sys.executable, str(SCRIPTS / "merge.py"), "--book", str(book), "--emit-legacy-data", *extra],
+        [sys.executable, str(SCRIPTS / "merge.py"), "--book", str(book), *extra],
         capture_output=True, text=True, encoding="utf-8")
 
 
 def _data_meta(book: Path) -> dict:
-    return json.loads((book / "data.json").read_text(encoding="utf-8"))["meta"]
+    return json.loads((book / "atlas" / "meta.json").read_text(encoding="utf-8"))
 
 
 def _saved(book: Path) -> dict:

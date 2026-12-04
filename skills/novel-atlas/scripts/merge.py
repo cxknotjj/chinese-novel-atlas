@@ -45,8 +45,6 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--elapsed", type=int, default=0, help="处理耗时（秒），写入 meta.elapsed_sec")
     ap.add_argument("--allow-lint-errors", action="store_true",
                     help="批次自检有 error 也强行合并（不推荐）")
-    ap.add_argument("--emit-legacy-data", action="store_true",
-                    help="兼容旧流程：额外写全量 data.json（默认只写 atlas 切片）")
     add_json(ap)
     return ap
 
@@ -77,7 +75,6 @@ def main():
         status=profile["status"],
         elapsed=args.elapsed,
         allow_lint_errors=args.allow_lint_errors,
-        legacy_data=args.emit_legacy_data,
     )
 
     # 第一次合并把身份落盘：之后重跑 merge 不再需要任何标注参数。
@@ -97,7 +94,7 @@ def main():
         emit_json("merge", book, 0,
                   stats=stats, profile=profile, origins=origins,
                   meta_file=mpath.name,
-                  output=str(out) if args.emit_legacy_data else None,
+                  output=None,
                   atlas=str(atlas_path),
                   places_missing_taxonomy=len(no_tax),
                   warnings=None if not no_tax else [
@@ -121,10 +118,7 @@ def main():
 
     print(f"身份    {data['meta']['title']} · {data['meta']['genre']}"
           f" · {data['meta']['platform'] or '未标注平台'} → {mpath.name}")
-    if args.emit_legacy_data:
-        print(f"输出    {out}")
-    else:
-        print("输出    atlas/（未写 data.json；旧流程加 --emit-legacy-data）")
+    print("输出    atlas/（atlas 是唯一数据目录；不再生成 data.json）")
     print(f"切片    {atlas_path.name}/（明细见 manifest.json）")
 
     if no_tax:
