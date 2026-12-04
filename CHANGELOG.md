@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.0.1 — 2026-12-04
+
+**修正 link 形态构建提示，按新产物重新生成 demo。**
+
+- `build.py` 的交付说明从「数据外链 data.js」改为「atlas-web 按域加载」，
+  与阶段 5 的产品形态一致。
+- 用 3.0.1 重新生成 demo：`index.html` + `atlas-web/manifest.js` + `core.js`
+  + 按域切片；不再有 `data.js`。
+
 ## 3.0.0 — 2026-12-04
 
 **Atlas 重构阶段 5：移除 data.json 构建与旧兼容产物。**

@@ -405,7 +405,7 @@ def main():
     print(f"模板    {tpl_path}")
     delivery = {"single": "单文件内嵌（数据 + 素材）",
                 "assets": "数据内嵌 + 素材外链 assets/",
-                "link": "数据外链 data.js + 素材 assets/"}[args.delivery]
+                "link": "atlas-web 按域加载 + 素材 assets/"}[args.delivery]
     print(f"输出    {out_file}（{out_file.stat().st_size / 1024:.1f} KB，{delivery}）")
     if args.delivery == "assets":
         print("提示    素材未内联：分发时请连 assets/ 一起拷贝；要单文件用 --delivery single")
