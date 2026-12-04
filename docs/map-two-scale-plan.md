@@ -61,7 +61,7 @@
 | 值 | 行为 |
 |---|---|
 | `all` | 当前行为：L3、L4 都尝试自动配图 |
-| `landmarks` | **默认**：只给 L3 地标配 stamp，L4 不配 |
+| `landmarks` | **默认**：只给 L3 根（没有 L3 祖先）配 stamp；嵌套 L3、L4 不配 |
 | `containers` | 只给“有子地点的 L3”配 stamp，叶子 L3 也不配 |
 | `none` | 主图完全不贴 stamp，只画标记 |
 
@@ -105,7 +105,7 @@
 区域不再“铺满父级 polygon”，而是先算一个**最大半径**：
 
 ```text
-n = 该区域子树内、当前 cutoff / 当前层可见的 L3 stamp 数
+n = 该区域子树内、当前 cutoff / 当前层可见的 **L3 根** stamp 数
 r = clamp(r0 + k * sqrt(n), rMin, rMax)
 ```
 
@@ -146,6 +146,39 @@ n=32+ → 12.0
 - 原文说“浩瀚/广大”可写 `places[].attrs.extent` 覆盖 `n`；不写就按可见 stamp 数；
 - L2 父级不要直接包所有 L3 原始坐标，应由子 L2 区域多边形并集 + `regionPadding` 得到；
 - L1 手写 polygon 保留；自动派生的 L1 用子 L2 区域并集，不再用所有节点包络。
+
+### 3.2.3 只渲染 L3 根
+
+L3 允许嵌套 L3：`魁星岛 (L3) → 魁星城 (L3)`、`越京城 (L3) → 皇城 (L3)`。  
+主图只画 **L3 根**，不画嵌套 L3。
+
+定义：
+
+```text
+l3Depth(place) = 从 place 往上数，经过的 L3 祖先数量
+L3 根 = level == 3 且 l3Depth == 0
+```
+
+规则：
+
+- 主图 stamp 只给 L3 根；
+- 嵌套 L3 不贴 stamp、不单独出主图标签，只存在于父级 L3 的局部图；
+- 父级 L3 上给一个很小的“下辖 N”角标或环，提示可点，不要完全无痕；
+- 嵌套 L3 不参与区域面积统计，`n` 只数 L3 根；
+- L3 根如果还有 L4，点击进局部图，L4 在局部图里展示；
+- 显式例外：`places[].attrs.mainStamp: true` 可强制某个嵌套 L3 上主图，但审计给 warning，避免又回到满屏 stamp。
+
+这样：
+
+```text
+乱星海 (L1)
+└─ 内海 (L2)                 → 区域面
+   └─ 魁星岛 (L3 根)          → 主图 stamp
+      └─ 魁星城 (L3 嵌套)     → 只在魁星岛局部图
+         └─ 天都街 (L4)       → 局部图细节
+```
+
+主图只看到“魁星岛”，点开后才看到“魁星城”和“天都街”。
 
 ### 3.3 标记编码
 
@@ -312,7 +345,7 @@ n=32+ → 12.0
 - `template/60-map-surface.js`：`drawAtlasStamps()` 按 `stampPolicy` 过滤；
 - 标签锚点：无 stamp 时回退到标记点；
 - `atlas_map.py audit`：新增策略校验、区域半径/数量 warning；
-- 测试：`stampPolicy=all` 行为不变；`landmarks` 下 L4 不出现；每个 L2 最多 `maxPerRegion` 张主 stamp；stamp 素材放大 2 倍区域面积不变；1 个 stamp 区域面积 < 4 个 stamp 区域。
+- 测试：`stampPolicy=all` 行为不变；`landmarks` 下 L4 与嵌套 L3 不出现；每个 L2 最多 `maxPerRegion` 张主 stamp；stamp 素材放大 2 倍区域面积不变；1 个 stamp 区域面积 < 4 个 stamp 区域；区域统计只数 L3 根。
 
 ### P1：局部图
 
@@ -342,7 +375,7 @@ n=32+ → 12.0
 
 ## 8. 验收标准
 
-1. **主图密度**：`landmarks` 模式下，L4 不出现 stamp；同一 L2 最多 `maxPerRegion` 张主 stamp；主图 stamp 数量明显低于 `all`。
+1. **主图密度**：`landmarks` 模式下，L4 与嵌套 L3 不出现 stamp；同一 L2 最多 `maxPerRegion` 张主 stamp；主图 stamp 数量明显低于 `all`。
 2. **区域面积**：1 个可见 stamp 的 L2 区域明显小于 4 个、4 个小于 9 个；stamp 素材宽度变化不改变区域面积；无可见 stamp 的 L2 不生成区域面。
 2. **兼容**：`stampPolicy=all` 与当前渲染一致，便于回退。
 3. **局部图完整性**：点击任一容器，直接子地点全部出现（或明确列入“未定位”）；不加载任何 stamp 素材。
