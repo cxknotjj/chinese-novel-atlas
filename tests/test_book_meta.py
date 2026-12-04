@@ -49,7 +49,7 @@ def _book(tmp) -> Path:
 
 def _merge(book: Path, *extra: str):
     return subprocess.run(
-        [sys.executable, str(SCRIPTS / "merge.py"), "--book", str(book), *extra],
+        [sys.executable, str(SCRIPTS / "merge.py"), "--book", str(book), "--emit-legacy-data", *extra],
         capture_output=True, text=True, encoding="utf-8")
 
 

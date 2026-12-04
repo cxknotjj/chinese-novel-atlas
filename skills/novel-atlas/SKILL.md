@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 2.8.0
+version: 2.9.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -40,7 +40,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 四条共同契约
 
-1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；完整 `data.json` 只在合并/校验等需要全量视图时用。找不到目录就是还没拆，走 analyze。
+1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；`data.json` 已是可选兼容产物，默认不生成。找不到 atlas 就是还没拆，走 analyze。
 2. **证据要能回原文。** 结论必须给可追溯坐标 + 原文片段：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。关系与伏笔的证据是 `{coordinate, quote}`（伏笔可为 `null`），`quote` 逐字摘录该段原文、≤120 字、不含换行。坐标只认这两种写法，`pM` 要落在该章的非空段落范围内，`quote` 要能在该章原文里找到，`validate.py` 会核对。
 3. **默认只读。** 除用户明确要求，不直接改 `data.json`；要改走 `scripts/merge.py`、`scripts/mentions.py` 这类带校验的入口。
 4. **按域读取。** 脚本通过 `AtlasStore(book, needs=(...))` 声明需要的切片；agent 查数据用 `slices.py read`，不整本加载档案。
@@ -53,8 +53,8 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ```
 output/{书名}/             ← --book 就是这一层
 ├── meta.json              书身份（书名/作者/题材/平台/状态），写一次就够
-├── data.json              档案主体（合并/校验用）
-├── atlas/                 按域切片 + manifest（agent 查数据只读这里）
+├── atlas/                 按域切片 + manifest（权威数据）
+├── data.json              兼容产物，仅 --emit-legacy-data 时生成
 ├── chapters/ch-*.txt      分章原文
 ├── out/batch-*.json       抽取批次
 ├── chunk-meta.json        分章元信息

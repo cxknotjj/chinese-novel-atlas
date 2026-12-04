@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 2.9.0 — 2026-12-04
+
+**Atlas 重构阶段 4：data.json 降级为可选兼容产物。**
+
+- `merge.py` 默认只写 `atlas/*.json` + manifest；旧流程加 `--emit-legacy-data` 才写全量
+  `data.json`，终端与 `--json` 都标明本次是否生成。
+- `validate.py` 在没有 data.json 时从 atlas 加载全部域做校验；`accuracy.py` 同样兼容
+  无 data.json 的书目录。
+- 测试里的 merge 调用显式加 `--emit-legacy-data`；端到端验证新书目录无 data.json
+  时 merge / slices check / validate 都能跑通。
+- 文档改为「atlas 是权威、data.json 是可选产物」。
+
 ## 2.8.0 — 2026-12-04
 
 **Atlas 重构阶段 3：link 形态按域加载，首屏不再下载全量数据。**

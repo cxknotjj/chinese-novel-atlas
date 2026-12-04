@@ -63,7 +63,7 @@ def _write_progress(root, batch_dir, batches, cm):
 
 
 def merge_book(root, *, out="", batches="", title="", author="", genre="未标注",
-               platform="", status="完结", elapsed=0, allow_lint_errors=False):
+               platform="", status="完结", elapsed=0, allow_lint_errors=False, legacy_data=True):
     """读取批次并写出 data.json / merge-log.json，返回 (data, log, out, stats)。"""
     root = Path(root)
     if batches:
@@ -217,7 +217,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     thr, changed = apply_status(data)
 
     out_path = Path(out) if out else root / "data.json"
-    out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if legacy_data:
+        out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     merge_log["summary"]["chapters_done"] = len(chaps)
     merge_log["summary"]["relations_out"] = len(rels)
     merge_log["summary"]["foreshadows_out"] = len(fores)

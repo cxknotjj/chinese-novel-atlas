@@ -581,7 +581,18 @@ def run(args):
     book = book_of(args.book)
     data_path = Path(args.data) if args.data else book / "data.json"
     if not data_path.is_file():
-        raise SystemExit(f"找不到候选数据 {data_path}\n  先跑 merge.py，或用 --data 指到别的文件")
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        data_path = book / "atlas" / "manifest.json"
+        if not data_path.is_file():
+            raise SystemExit("找不到候选数据：既没有 data.json，也没有 atlas/manifest.json\n"
+                             "  先跑 merge.py，或用 --data 指到别的文件")
+        # evaluate 接受 path，这里用临时包装让下面的读取走 AtlasStore
+        import tempfile
+        store = AtlasStore(book, needs=ALL_DOMAINS)
+        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        json.dump(store.data, f, ensure_ascii=False)
+        f.close()
+        data_path = Path(f.name)
     gold_path = Path(args.gold)
     if not gold_path.is_file():
         raise SystemExit(
