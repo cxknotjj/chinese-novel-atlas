@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +26,7 @@ from lint_batch import check as lint_check  # noqa: E402
 
 
 def test_alias_alias_and_names_in_aliases():
+    """共用同一个别名不再自动并簇——这类称呼往往指向不同人。"""
     batches = [("b1", {"entities": [
         {"id": "e_lv", "name": "绿袍神秘人", "type": "character", "group": "正派",
          "aliases": ["神秘人"], "first_ch": 8, "desc": "较短"},
@@ -32,12 +34,14 @@ def test_alias_alias_and_names_in_aliases():
          "aliases": ["神秘人"], "first_ch": 5, "desc": "更详细的描述"},
     ], "relations": [], "chapters": []})]
     ents, id_map, log = merge_entities(batches)
+    assert len(ents) == 2, ents
+    assert id_map["e_lv"] == "e_lv" and id_map["e_tie"] == "e_tie"
+    assert log["summary"]["alias_merges"] == 0
+
+    # 确认是同一人时，用 merge_overrides 显式合并，而不是靠别名自动连。
+    ents, id_map, _ = merge_entities(batches, {"merge": [["e_lv", "e_tie"]]})
     assert len(ents) == 1, ents
-    assert {e["id"] for e in ents} == {"e_tie"}, ents  # first_ch 更早者胜出
-    assert "绿袍神秘人" in ents[0]["aliases"]
-    assert "神秘人" in ents[0]["aliases"]
-    assert id_map["e_lv"] == "e_tie"
-    assert log["summary"]["alias_merges"] >= 1
+    assert id_map["e_lv"] == id_map["e_tie"]
 
 
 def test_canonical_frequency_and_overrides():
@@ -48,11 +52,15 @@ def test_canonical_frequency_and_overrides():
          "first_ch": 5, "group": "A"},
     ], "relations": [{"s": "e_a", "t": "e_x", "type": "alliance", "weight": 0.5}],
         "chapters": []})]
-    ents, _, _ = merge_entities(batches)
+    # 共享别名默认不并；用 merge_overrides 强制合并后再看 canonical。
+    ents, _, _ = merge_entities(batches, {"merge": [["e_a", "e_b"]]})
+    assert len(ents) == 1
     assert ents[0]["id"] == "e_a"  # 关系命中数更高
-    ents, _, _ = merge_entities(batches, {"canonical": {"e_b": "e_b"}})
+    ents, _, _ = merge_entities(batches, {"merge": [["e_a", "e_b"]],
+                                          "canonical": {"e_b": "e_b"}})
     assert ents[0]["id"] == "e_b"
-    ents, _, _ = merge_entities(batches, {"split": {"e_a": ["e_b"]}})
+    ents, _, _ = merge_entities(batches, {"merge": [["e_a", "e_b"]],
+                                          "split": {"e_a": ["e_b"]}})
     assert len(ents) == 2
 
 
@@ -69,6 +77,7 @@ def test_progress_written():
         (root / "out" / "batch-01.json").write_text(json.dumps({
             "entities": [], "chapters": [{"ch": 1, "summary": "x", "words": 500}]}
         ), encoding="utf-8")
+        (root / "chapters" / "ch-0001.txt").write_text("第一章正文。", encoding="utf-8")
         subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), "--book", str(root)],
                        capture_output=True, text=True, encoding="utf-8", check=True)
         rows = json.loads((root / "progress.json").read_text(encoding="utf-8"))
@@ -149,3 +158,19 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+class RegressionCases(unittest.TestCase):
+    """把本文件的 pytest 风格用例纳入 unittest discover。
+
+    这些函数原来只能在 `python tests/<file>.py` 下跑，CI 的
+    `unittest discover` 不会收集模块级函数，等于长期没被执行。
+    """
+
+    def test_all_regressions(self):
+        cases = [(n, f) for n, f in sorted(globals().items())
+                 if n.startswith("test_") and callable(f)]
+        self.assertTrue(cases)
+        for name, fn in cases:
+            with self.subTest(case=name):
+                fn()

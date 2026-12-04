@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -150,3 +151,19 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+class RegressionCases(unittest.TestCase):
+    """把本文件的 pytest 风格用例纳入 unittest discover。
+
+    这些函数原来只能在 `python tests/<file>.py` 下跑，CI 的
+    `unittest discover` 不会收集模块级函数，等于长期没被执行。
+    """
+
+    def test_all_regressions(self):
+        cases = [(n, f) for n, f in sorted(globals().items())
+                 if n.startswith("test_") and callable(f)]
+        self.assertTrue(cases)
+        for name, fn in cases:
+            with self.subTest(case=name):
+                fn()

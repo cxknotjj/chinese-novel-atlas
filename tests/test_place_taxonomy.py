@@ -5,6 +5,7 @@
 """
 
 import json
+import sys
 import unittest
 from pathlib import Path
 
@@ -50,11 +51,13 @@ class PlaceTaxonomyTest(unittest.TestCase):
         path = ROOT / "output" / "fictional" / "data.json"
         check_places(self, json.loads(path.read_text(encoding="utf-8")), "sample")
 
-    def test_real_book_if_present(self):
-        path = ROOT / "output" / "示例书" / "data.json"
-        if not path.exists():
-            self.skipTest("output 目录未生成")
-        check_places(self, json.loads(path.read_text(encoding="utf-8")), "示例书")
+    def test_fictional_sample(self):
+        """仓库自带 sample 必须满足地点契约；不依赖未入库的 output。"""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import _bootstrap  # noqa: F401
+        from novel_atlas.store import AtlasStore
+        data = AtlasStore(ROOT / "output" / "fictional", needs=("places",)).data
+        check_places(self, data, "fictional")
 
     def test_taxonomy_doc_exists(self):
         doc = (ROOT / "skills" / "novel-atlas" / "references" / "place-taxonomy.md").read_text(encoding="utf-8")

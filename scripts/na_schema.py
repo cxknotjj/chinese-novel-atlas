@@ -25,7 +25,7 @@
 from __future__ import annotations
 
 import argparse
-import importlib
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -39,14 +39,25 @@ FLOW_SCRIPTS = ("chunk", "catalog", "lint_batch", "merge", "realms", "mentions",
 #: 其余用户可见脚本
 #: accuracy 是仓库侧的评测工具（需要 gold set，且只对已标注的书有意义），不随包分发。
 EXTRA_SCRIPTS = ("anomalies", "compare", "export", "failures", "project",
-                 "seek", "atlas_map", "map_levels", "snapshot")
+                 "seek", "slices", "atlas_map", "map_levels", "snapshot")
 #: 对外暴露成 tool 的脚本。pack_skill / sync_skills 是仓库维护工具，不在此列。
 TOOL_SCRIPTS = FLOW_SCRIPTS + EXTRA_SCRIPTS
 
 
 def load_parser(script: str) -> argparse.ArgumentParser:
-    """导入 ``<script>.py`` 并调用它的 ``build_parser()``。"""
-    module = importlib.import_module(script)
+    """按文件路径导入 ``<script>.py`` 并调用它的 ``build_parser()``。
+
+    不用 importlib.import_module(script)：``merge`` 这类通用模块名会和
+    ``novel_atlas.merge`` 或安装目录里的同名模块撞车，测试顺序一变就拿到旧副本。
+    """
+    path = _HERE / f"{script}.py"
+    name = f"_atlas_cli_{script}"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"找不到 {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
     build = getattr(module, "build_parser", None)
     if build is None:
         raise AttributeError(f"{script}.py 没有 build_parser()，无法反射参数")

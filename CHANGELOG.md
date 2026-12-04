@@ -2,6 +2,23 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.0.5 — 2026-12-04
+
+**测试代码审查：修永久跳过、未被发现的用例与过时断言。**
+
+- `test_p0_p1_fixes.py` / `test_round2_fixes.py` 是模块级 `test_*` 函数，
+  `unittest discover` 不会收集，等于 14 个用例长期没跑。加 `RegressionCases`
+  包装后纳入 CI（失败能按 subTest 定位）。
+- 两处永久 skip 改成真跑：真实素材改用 `atlas-kit/resource_l1_continent_ink.webp`；
+  地点层级样例改用仓库自带的 `output/fictional` + `AtlasStore`，不再等未入库的
+  `output/示例书`。
+- round2 的别名/ canonical 断言按现行策略更新：共享别名默认不并簇，需要合并时
+  显式写 `merge_overrides`；progress 用例补上缺失的章节文件。
+- 打包测试不再只验旧 `data.json`：先转成 atlas、删掉 data.json，再跑安装包校验。
+- `na_schema.load_parser` 改为按文件路径加载，避免 `merge` 这类通用名与
+  `novel_atlas.merge` / 安装目录副本撞车；`slices` 纳入 schema 覆盖。
+- 311 个测试通过，跳过 0。
+
 ## 3.0.4 — 2026-12-04
 
 **逐页核对懒加载域依赖，补上漏掉的域。**
