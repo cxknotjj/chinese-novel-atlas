@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.1.1 — 2026-12-04
+
+**修正地图管线的两个实现问题。**
+
+- `build.py` 之前只在 `--with-anomalies` 时才计算 `_mapLevels`，普通构建会默认 M1；
+  现在地图等级与疑点解耦，始终按当前数据注入。
+- `atlas_map.py seed --apply` 仍在写已移除的 `data.json`，且 `data_path` 未定义；
+  改为写 `atlas/`，`spatial.json` 存在时同步更新。
+- 同步更新地图测试断言；317 测试通过。
+
 ## 3.1.0 — 2026-12-04
 
 **移除 AtlasStore 的 data.json 回退，测试夹具全部迁到 atlas。**

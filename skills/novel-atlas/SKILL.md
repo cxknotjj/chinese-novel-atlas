@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 3.1.0
+version: 3.1.1
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"

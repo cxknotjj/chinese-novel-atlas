@@ -647,7 +647,8 @@ def cmd_seed(args) -> None:
 
     if args.apply and added:
         ml.setdefault("nodes", []).extend(added)
-        data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        from novel_atlas.store import write_atlas
+        target = write_atlas(book, data)
         spatial = book / "spatial.json"
         if spatial.is_file():
             sdoc = load_json(spatial)
@@ -657,7 +658,7 @@ def cmd_seed(args) -> None:
                 spatial.write_text(json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
                                    encoding="utf-8")
                 print(f"  写入 {spatial}")
-        print(f"  写入 {data_path}")
+        print(f"  写入 {target}")
     elif args.apply:
         print("  没有需要补的节点")
 

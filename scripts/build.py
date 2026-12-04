@@ -294,9 +294,10 @@ def main():
         report = load_json(anomalies_file(book, must=True))
         data["anomalies"] = report.get("anomalies") or []
         data["_anomalyMeta"] = {k: v for k, v in report.items() if k != "anomalies"}
-        sys.path.insert(0, str(ROOT / "scripts"))
-        from novel_atlas.map_levels import compute_map_levels
-        data["_mapLevels"] = compute_map_levels(data)
+    # 地图等级与疑点无关：始终按当前数据算，页面/层筛选才能显示正确的 M 级。
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from novel_atlas.map_levels import compute_map_levels
+    data["_mapLevels"] = compute_map_levels(data)
     tpl_path = Path(args.template)
     if not tpl_path.exists():
         raise SystemExit(f"找不到模板 {tpl_path}")

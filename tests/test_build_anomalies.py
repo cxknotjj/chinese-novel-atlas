@@ -63,7 +63,8 @@ class BuildAnomaliesTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
             js = (tmp / "out" / "atlas-web" / "core.js").read_text(encoding="utf-8")
             self.assertNotIn('"anomalies"', js)
-            self.assertNotIn('"_mapLevels"', js)
+            # 地图等级与疑点无关：即使不注入 anomalies，也要有 _mapLevels
+            self.assertIn('"_mapLevels"', js)
 
 
 if __name__ == "__main__":
