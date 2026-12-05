@@ -551,8 +551,18 @@ class DetailShellContractTest(unittest.TestCase):
         css = self._read("viewer.css")
         self.assertIn("width: min(600px, 92%);", css)
         mobile = css[css.index("/* 手机：底部抽屉"):]
-        self.assertIn("height: 72%;", mobile)
-        self.assertIn("bottom: 8px;", mobile)
+        self.assertIn("height: 70vh; height: 70dvh;", mobile, "底部抽屉贴着视口，约 70vh")
+        self.assertIn("position: fixed;", mobile)
+        # 画布跟着抽屉剩余高度走，不用固定宽高比：矮抽屉里不会被截掉半截
+        self.assertNotIn("aspect-ratio: 5 / 4", css)
+        self.assertIn(".md-stage { position: relative; flex: 1 1 230px; min-height: 230px; }", css)
+
+    def test_mobile_swipe_down_closes_the_drawer(self):
+        detail_src = self._read("72-map-detail.js")
+        self.assertIn("function bindMapDetailGesture(drawer)", detail_src)
+        self.assertIn("if (e.pointerType === 'mouse') return;", detail_src, "鼠标拖拽不触发下滑关闭")
+        self.assertIn("if (dy > 72) closeMapDetail();", detail_src)
+        self.assertIn("bindMapDetailGesture(drawer);", detail_src)
 
 
 class TwoScaleAuditTest(unittest.TestCase):

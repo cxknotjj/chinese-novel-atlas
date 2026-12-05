@@ -376,7 +376,36 @@
     const png = drawer.querySelector('#mapDetailPng');
     png.hidden = !!mapDetailInfoId || !mapDetailModel || !mapDetailModel.frame;
     png.onclick = () => exportDetailPng();
+    bindMapDetailGesture(drawer);
     if (mapDetailModel) drawDetailMap();
+  }
+
+  // 手机：按住抽屉头部往下拖，拖过一定距离就松手关闭（底部抽屉的下滑关闭）。
+  // 用 onpointerdown 赋值而不是 addEventListener，重复渲染抽屉不会越绑越多。
+  function bindMapDetailGesture(drawer) {
+    const head = drawer.querySelector('.md-head');
+    head.onpointerdown = e => {
+      if (e.pointerType === 'mouse') return;
+      const startY = e.clientY;
+      let dy = 0;
+      try { head.setPointerCapture(e.pointerId); } catch (err) { /* 指针已释放 */ }
+      const move = ev => {
+        dy = Math.max(0, ev.clientY - startY);
+        drawer.style.transition = 'none';
+        drawer.style.transform = `translateY(${dy}px)`;
+      };
+      const end = () => {
+        head.removeEventListener('pointermove', move);
+        head.removeEventListener('pointerup', end);
+        head.removeEventListener('pointercancel', end);
+        drawer.style.transition = '';
+        drawer.style.transform = '';
+        if (dy > 72) closeMapDetail();
+      };
+      head.addEventListener('pointermove', move);
+      head.addEventListener('pointerup', end);
+      head.addEventListener('pointercancel', end);
+    };
   }
 
   // 一排可点的地点 chip（未定位 / 列表回退）：点的去向和地图上一致
