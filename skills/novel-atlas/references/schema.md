@@ -50,14 +50,23 @@
 
 **按章截断**：`filter_data(data, cutoff, redact_text=True)` 返回 UI 投影，只保留
 `first_ch <= cutoff` 的实体/地点/关系/概念/境界、`truth_ch/reader_known_ch <= cutoff`
-的认知记录、`plant_ch <= cutoff` 的伏笔（未来 `payoff_ch` 置 null）、
+的认知记录（没有真相章的不保留）、`plant_ch <= cutoff` 的伏笔（未来 `payoff_ch` 置 null）、
 `first_ch <= cutoff` 的地图节点/区域/路线/stamp，以及证据章不晚于 cutoff 的疑点。
+
+不带章号、却可能写着后文的几类内容同样按进度处理：
+
+- 关系的 `evidence` 只留已读章；证据全在未来的关系整条不保留（与空间关系同一口径）。
+  页面不渲染关系证据，所以页面仍显示这条关系——这是两端唯一有意不同的地方。
+- 伏笔的 `note` 按契约放的是回收期的真相：读者进度还没到回收章、且没读到最新分析章时，
+  投影去掉未回收伏笔的 `note`；页面虽不渲染它，但搜索与实体面板会拿它做关键词匹配。
+- `political_regions` 按势力实体的 `first_ch` 裁，控制的地点只留已读到的。
+- `desc_by_ch` / `attrs_by_ch` / `lore_by_ch` 只保留已读章的键。
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `desc_safe` / `attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
-（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`；`lore_by_ch` 只保留已读章。
+（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
-「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字。
+「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字，并去掉所有伏笔的 `note`。
 所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_safe`，读者从 `first_ch` 起就会读到
 后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补 `desc_safe` / `desc_by_ch`，或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，

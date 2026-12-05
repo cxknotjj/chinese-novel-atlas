@@ -1528,6 +1528,8 @@
       if (typeof x.last_ch === 'number' && x.last_ch > c) x.last_ch = null;
       return x;
     });
+    // 关系的 evidence 不在这里裁：页面不渲染它，也没有泄漏渠道。filter_data 会把
+    // 证据全在未来的关系整条去掉（冻结副本要求 evidence 非空），页面照常显示这条关系。
     copy.relations = (full.relations || []).filter(r =>
       typeof r.first_ch !== 'number' || (r.first_ch <= c && entityIds.has(r.s) && entityIds.has(r.t)));
     copy.chapters = (full.chapters || []).filter(ch => ch.ch <= c).map(ch => {
@@ -1543,6 +1545,10 @@
         x.payoff_ch = null; x.payoff_evidence = null;
       }
       if (typeof x.last_mention_ch === 'number' && x.last_mention_ch > c) x.last_mention_ch = null;
+      // note 按契约放的是回收期的真相（schema：只参与关键词匹配、不渲染）。
+      // 页面不渲染它，但搜索与实体面板会拿它做匹配：读者进度没到回收章时去掉，
+      // 与 scripts 侧 filter_data 同口径；已读到最新分析章时不算未来，照常保留。
+      if (x.payoff_ch == null && c < maxChapter(full)) delete x.note;
       return x;
     });
 
@@ -1585,8 +1591,9 @@
       placeIds.has(r.s) && placeIds.has(r.t) &&
       (typeof r.first_ch !== 'number' || r.first_ch <= c) &&
       (!r.evidence || typeof r.evidence.ch !== 'number' || r.evidence.ch <= c));
+    // 与 filter_data 同口径：没有首现章的概念无从判断读者何时可知，不进投影
     copy.concepts = (full.concepts || []).filter(x =>
-      typeof x.first_ch !== 'number' || (x.first_ch > 0 && x.first_ch <= c)).map(x => safeCopy(x, c));
+      typeof x.first_ch === 'number' && x.first_ch > 0 && x.first_ch <= c).map(x => safeCopy(x, c));
     // 境界表同受进度约束：第 20 章不该看到「后面还有三个大境界」。
     // 已读章节的 power_history 若引用了 first_ch 偏晚的境界，只留结构定义。
     const usedRealms = new Set();
@@ -1632,6 +1639,15 @@
             Object.entries(ml.atlas.markers).filter(([id]) => placeIds.has(id)));
         }
       }
+      // 势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的（org 为必填）
+      ml.political_regions = (ml.political_regions || [])
+        .filter(pr => pr && entityIds.has(pr.org))
+        .map(pr => {
+          if (Array.isArray(pr.places)) pr.places = pr.places.filter(id => placeIds.has(id));
+          return pr;
+        })
+        // 没有手写边界、可见地点又一个不剩时画不出来，与渲染侧的凸包判定一致
+        .filter(pr => (Array.isArray(pr.polygon) && pr.polygon.length >= 3) || (pr.places || []).length);
     }
 
     const evCh = ev => {

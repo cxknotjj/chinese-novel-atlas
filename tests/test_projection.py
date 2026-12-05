@@ -136,6 +136,87 @@ class CutoffTest(unittest.TestCase):
         self.assertEqual(meta["total_chapters"], 30)
         self.assertFalse(meta["analysis_complete"])
 
+    def test_relation_evidence_after_cutoff_is_trimmed(self):
+        """关系证据只留已读章；证据全在未来的关系整条不进投影。
+
+        冻结副本曾把 ch60 的证据原文原样留在只发前 50 章的文件里。"""
+        data = base_data()
+        data["relations"][0]["evidence"] = [
+            {"coordinate": "ch01:p2", "quote": "甲与丙结盟"},
+            {"coordinate": "ch18:p3", "quote": "后来二人反目"},
+        ]
+        out = filter_data(data, 10)
+        rel1 = next(r for r in out["relations"] if r["id"] == "rel1")
+        self.assertEqual([e["coordinate"] for e in rel1["evidence"]], ["ch01:p2"])
+        # 源数据不被改动
+        self.assertEqual(len(data["relations"][0]["evidence"]), 2)
+
+        data["relations"][0]["evidence"] = [{"coordinate": "ch18:p3", "quote": "后来二人反目"}]
+        self.assertEqual([r["id"] for r in filter_data(data, 10)["relations"]], [])
+
+        # 没写 evidence 的老数据原样保留；证据全在未来的关系在进度跟上后恢复
+        data["relations"][0].pop("evidence")
+        data["relations"][1]["evidence"] = [{"coordinate": "ch12:p1", "quote": "甲与乙相遇"}]
+        self.assertEqual([r["id"] for r in filter_data(data, 10)["relations"]], ["rel1"])
+        self.assertEqual([r["id"] for r in filter_data(data, 20)["relations"]], ["rel1", "rel2"])
+
+    def test_pending_foreshadow_note_is_hidden_behind_cutoff(self):
+        """note 按契约放的是回收期的真相；页面不渲染它，冻结副本的文件里却带着。"""
+        data = base_data()
+        data["foreshadows"][0]["note"] = "第 28 章揭示是某人遗留"
+        data["foreshadows"][1]["note"] = "第 26 章回收时的真相"
+
+        def notes(out):
+            return {f["id"]: f.get("note") for f in out["foreshadows"]}
+
+        behind = notes(filter_data(data, 10))
+        self.assertEqual(behind, {"f1": None, "f2": None})      # f2 回收章 26 > 10，仍算未回收
+        # 读到最新分析章时不算未来：照常保留
+        latest = notes(filter_data(data, 25))
+        self.assertEqual(latest, {"f1": "第 28 章揭示是某人遗留", "f2": "第 26 章回收时的真相"})
+        # strict：一律去掉；raw：不处理文字
+        self.assertEqual(notes(filter_data(data, 25, redact_text="strict")), {"f1": None, "f2": None})
+        self.assertIn("第 28 章", notes(filter_data(data, 10, redact_text=False))["f1"])
+
+    def test_by_ch_text_maps_are_trimmed_to_cutoff(self):
+        """desc_by_ch / attrs_by_ch 与 lore_by_ch 同待遇：只留已读章。"""
+        data = base_data()
+        data["entities"][0]["desc_by_ch"] = {"1": "少年", "18": "宗主", "30": "飞升"}
+        data["entities"][0]["attrs_by_ch"] = {"1": {"身份": "弟子"}, "22": {"身份": "长老"}}
+        # lore_by_ch 原先用 _int 判断键，JSON 里的字符串键解不出来，从未真正裁过
+        data["entities"][0]["lore_by_ch"] = {"1": "开山", "18": "后山禁地"}
+        out = filter_data(data, 10)
+        self.assertEqual(out["entities"][0]["desc_by_ch"], {"1": "少年"})
+        self.assertEqual(out["entities"][0]["attrs_by_ch"], {"1": {"身份": "弟子"}})
+        self.assertEqual(out["entities"][0]["lore_by_ch"], {"1": "开山"})
+        self.assertEqual(out["entities"][0]["desc"], "少年")
+        self.assertEqual(out["entities"][0]["attrs"], {"身份": "弟子"})
+        raw = filter_data(data, 10, redact_text=False)
+        self.assertEqual(raw["entities"][0]["desc_by_ch"], {"1": "少年", "18": "宗主", "30": "飞升"})
+
+    def test_knowledge_without_truth_chapter_is_dropped(self):
+        """没有真相章的认知记录无从判断读者何时可知，不进投影（与 viewer 同口径）。"""
+        data = base_data()
+        data["knowledge"].append({"id": "k0", "fact": "没有真相章", "known_by": []})
+        self.assertEqual([k["id"] for k in filter_data(data, 10)["knowledge"]], ["k1"])
+
+    def test_political_regions_follow_org_first_appearance(self):
+        """势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的。"""
+        data = base_data()
+        data["map_layout"]["political_regions"] = [
+            {"id": "pr_1", "org": "e1", "places": ["p1", "p2"]},
+            {"id": "pr_2", "org": "e2", "places": ["p1"]},             # e2 第 12 章才登场
+            {"id": "pr_3", "org": "e3", "places": ["p2"],
+             "polygon": [[0, 0], [10, 0], [10, 10]]},
+            {"id": "pr_4", "org": "e3", "places": ["p2"]},             # 没有可见地点也没有边界
+        ]
+        kept = {p["id"]: p for p in filter_data(data, 10)["map_layout"]["political_regions"]}
+        self.assertEqual(sorted(kept), ["pr_1", "pr_3"])
+        self.assertEqual(kept["pr_1"]["places"], ["p1"])
+        self.assertEqual(kept["pr_3"]["places"], [])                    # 手写边界仍在
+        later = filter_data(data, 20)["map_layout"]["political_regions"]
+        self.assertEqual(sorted(p["id"] for p in later), ["pr_1", "pr_2", "pr_3", "pr_4"])
+
 
 class AnomalyTest(unittest.TestCase):
     def test_entity_after_last_and_death_upgrade(self):

@@ -60,6 +60,21 @@ def _text_at(obj: dict, field: str, cutoff: int):
     return None, "safe"
 
 
+def _ch_key(k: Any) -> int:
+    """按章表的键对应的章号。
+
+    JSON 里键一定是字符串（`"18"`），不能只用 `_int`；解不出来的键按 0 处理
+    （无法判断，保留），与 `_text_at` 挑选时的口径一致。
+    """
+    n = _int(k)
+    if n is None:
+        try:
+            n = int(str(k).strip())
+        except (TypeError, ValueError):
+            n = 0
+    return n
+
+
 def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
     """处理简介/属性/后期设定；返回新对象，不改动入参。"""
     if not redact_text:
@@ -84,13 +99,16 @@ def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
         elif value is not None:
             out[field] = value
         flags[field] = state
+        # 按章表只留已读章：页面会按进度自己挑，但冻结副本的文件里不该带着未来章的文本
+        by_ch = obj.get(f"{field}_by_ch")
+        if isinstance(by_ch, dict):
+            out[f"{field}_by_ch"] = {k: v for k, v in by_ch.items() if _ch_key(k) <= cutoff}
     if flags:
         out["_text_safety"] = flags
     # lore 是全书视角的补充设定；按章表只放读者已读到的部分。
     lore_by_ch = obj.get("lore_by_ch")
     if isinstance(lore_by_ch, dict):
-        out["lore_by_ch"] = {k: v for k, v in lore_by_ch.items()
-                             if (_int(k) if _int(k) is not None else 0) <= cutoff}
+        out["lore_by_ch"] = {k: v for k, v in lore_by_ch.items() if _ch_key(k) <= cutoff}
     lore = obj.get("lore")
     if isinstance(lore, list):
         out["lore"] = [x for x in lore if not isinstance(x, dict)
@@ -133,6 +151,31 @@ def _evidence_ch(ev: Any) -> int | None:
     return _int(ev.get("ch"))
 
 
+_COORD_PREFIX = re.compile(r"ch(\d+)")
+
+
+def _ev_ch(ev: Any) -> int | None:
+    """关系证据条目的章号：`{coordinate, quote}` 对象，兼容纯坐标字符串。"""
+    raw = ev.get("coordinate") if isinstance(ev, dict) else ev
+    m = _COORD_PREFIX.match(str(raw or ""))
+    return int(m.group(1)) if m else None
+
+
+def _cut_relation(r: dict, cutoff: int) -> dict | None:
+    """关系的证据只留已读章；证据全在未来时整条不进投影。
+
+    与空间关系同一口径：证据是未来章，说明这条关系在当前进度里还没有原文
+    支撑。没写 evidence 的老数据原样保留（没有可裁的东西）。
+    """
+    ev = r.get("evidence")
+    if not isinstance(ev, list) or not ev:
+        return r
+    kept = [x for x in ev if (_ev_ch(x) is None or _ev_ch(x) <= cutoff)]
+    if not kept:
+        return None
+    return {**r, "evidence": kept}
+
+
 def _foreshadow_status(f: dict, live: int, threshold: int) -> str:
     if f.get("status") == "dropped":
         return "dropped"
@@ -158,8 +201,9 @@ def reader_meta(data: dict, cutoff: int | None = None) -> dict:
     }
 
 
-def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int) -> dict:
-    """只保留读者已经读到的地图节点、区域、路线和 stamp。"""
+def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int,
+                    visible_entities: set | None = None) -> dict:
+    """只保留读者已经读到的地图节点、区域、路线、势力面和 stamp。"""
     out = copy.deepcopy(layout)
     raw_nodes = out.get("nodes") or []
     out["nodes"] = [n for n in raw_nodes if n.get("place") in visible_places]
@@ -210,6 +254,22 @@ def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int) -> dict
             atlas["markers"] = {k: v for k, v in markers.items() if k in visible_places}
         out["atlas"] = atlas
 
+    # 势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的。
+    # org 是必填字段，所以直接按「势力实体在当前进度可见」判。
+    if isinstance(out.get("political_regions"), list):
+        orgs = visible_entities or set()
+        kept = []
+        for pr in out["political_regions"]:
+            if not isinstance(pr, dict) or pr.get("org") not in orgs:
+                continue
+            if isinstance(pr.get("places"), list):
+                pr["places"] = [x for x in pr["places"] if x in visible_places]
+            has_polygon = isinstance(pr.get("polygon"), list) and len(pr["polygon"]) >= 3
+            if not has_polygon and not pr.get("places"):
+                continue                # 没有手写边界，可见地点又一个不剩：画不出来
+            kept.append(pr)
+        out["political_regions"] = kept
+
     if isinstance(out.get("time_slices"), list):
         def slice_ch(x):
             return (_int(x.get("ch")) or _int(x.get("first_ch")) or
@@ -232,8 +292,14 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     `redact_text`：
       - True（默认）：优先用 `desc_safe` / `desc_by_ch` 等按章安全文本；
         老数据只有全书视角简介时保留原文并打 `_text_safety=unbounded`，UI 标注。
-      - "strict"：没有安全文本的简介/属性直接隐藏（适合真正不剧透的冻结副本）。
+      - "strict"：没有安全文本的简介/属性直接隐藏（适合真正不剧透的冻结副本），
+        未回收伏笔的 `note` 也一并去掉。
       - False：不处理文字（仅兼容旧调用，不推荐）。
+
+    除了按 `first_ch` 过滤条目，几类不带章号、却可能写着后文的内容也一并处理：
+    关系的 `evidence` 只留已读章（证据全在未来的关系整条不保留）；读者进度还没到
+    回收章的伏笔去掉 `note`（契约上它放的是回收期的真相）；`desc_by_ch` /
+    `attrs_by_ch` / `lore_by_ch` 只留已读章；地图的势力面按势力实体的 `first_ch` 裁。
 
     注意：这是 UI 投影，不替代服务端鉴权。静态单文件 HTML 仍携带完整
     data.json；若要真正不发布未来内容，应由发布端按 cutoff 生成对应副本。
@@ -258,9 +324,10 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         entity_ids.add(e.get("id"))
     out["entities"] = entities
 
+    relations = (_cut_relation(r, c) for r in out.get("relations") or [])
     out["relations"] = [
-        r for r in out.get("relations") or []
-        if (_int(r.get("first_ch"), 0) or 0) <= c
+        r for r in relations
+        if r is not None and (_int(r.get("first_ch"), 0) or 0) <= c
         and r.get("s") in entity_ids and r.get("t") in entity_ids
     ]
 
@@ -282,6 +349,14 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         last = _int(f.get("last_mention_ch"))
         if last is not None and last > c:
             f["last_mention_ch"] = None
+            if "last_mention_quote" in f:
+                f["last_mention_quote"] = None
+        # note 按契约放的是回收期的真相（schema：只参与关键词匹配、不渲染）。
+        # 页面不渲染它，但冻结副本的文件里带着，读者进度没到回收章就是剧透：
+        # 未回收的伏笔不带 note；读者已读到最新分析章时不算未来，照常保留。
+        if redact_text and (redact_text == "strict" or (
+                f.get("payoff_ch") is None and c < meta["chapter_max"])):
+            f.pop("note", None)
         # 状态按读者进度派生，不能用全书分析时的快照
         from .foreshadow_rules import threshold
         thr = threshold(c, meta["total_chapters"])
@@ -293,7 +368,8 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     for k in out.get("knowledge") or []:
         truth = _int(k.get("truth_ch"), 0) or 0
         known = _int(k.get("reader_known_ch"), truth) or truth
-        if truth > c or known > c:
+        # 没有真相章的认知记录无从判断读者何时可知，不进投影（与 viewer 同口径）
+        if truth <= 0 or truth > c or known > c:
             continue
         k = copy.deepcopy(k)
         k["known_by"] = [x for x in (k.get("known_by") or [])
@@ -345,7 +421,8 @@ def filter_data(data: dict, cutoff: int | None = None, *,
                       if (_int(v.get("first_ch"), 0) or 1) <= c]
 
     if isinstance(out.get("map_layout"), dict):
-        out["map_layout"] = _cut_map_layout(out["map_layout"], place_ids, c)
+        out["map_layout"] = _cut_map_layout(out["map_layout"], place_ids, c,
+                                            visible_entities=entity_ids)
 
     anomalies = []
     for a in out.get("anomalies") or []:
