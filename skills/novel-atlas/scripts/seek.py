@@ -4,7 +4,7 @@
 给 novel-atlas 的 ask 流程用的最后一步：结构化数据里查不到时，回原文找坐标，
 但**不要把整章塞进上下文**。
 
-坐标格式与 schema 一致：ch12:p8 = 第 12 章第 8 段（段 = 非空行）。
+坐标格式与 schema 一致：ch12:p8 = 第 12 章第 8 段（段 = 非空行，空行不计）。
 
 用法：
     python scripts/seek.py --book output/example-book --keyword "小瓶" --context 2
@@ -33,8 +33,14 @@ def load_chapters(book):
 
 
 def paragraphs(path):
+    """章内的非空段落 → [(段号, 文本)]。
+
+    段号是「第几个非空行」，空行不计：证据坐标 chN:pM 与 validate.py 的越界检查
+    都是这一口径。以前这里给的是物理行号，段间有空行的章会对不上段，
+    后半章的坐标还会被判越界。
+    """
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    return [(i + 1, ln.strip()) for i, ln in enumerate(lines) if ln.strip()]
+    return list(enumerate((ln.strip() for ln in lines if ln.strip()), 1))
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -60,7 +60,7 @@ python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹�
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 
-只返回命中位置前后各 2 段，附带 `chN:pM` 坐标，**不要整章加载**。可加 `--chapter-range 1-200` 限定范围，`--json` 供程序消费。
+只返回命中位置前后各 2 段，附带 `chN:pM` 坐标，**不要整章加载**。可加 `--chapter-range 1-200` 限定范围，`--json` 供程序消费。`pM` 是该章第 M 个非空段（空行不计），与 `validate.py` 判越界的口径一致，可以直接写进证据。
 
 ## 输出格式
 
