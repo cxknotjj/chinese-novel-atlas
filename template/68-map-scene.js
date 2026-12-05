@@ -322,6 +322,7 @@
       glyphCount: nodes.filter(n => !n._hidden && !n._hasStamp && atlasMarkerTypeOf(n) !== 'none').length,
       mainHiddenCount: nodes.filter(n => n.mainHidden).length,
       stampPolicy: atlasStampPolicy(),
+      regionSizing: atlasRegionSizing(),
       zoomZ: +zoomZ.toFixed(2),
       fitKx: +(mapView.fitKx || 0).toFixed(2),
       kx: +(mapView.kx || 0).toFixed(2),
