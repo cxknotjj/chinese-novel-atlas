@@ -212,6 +212,7 @@ def _lazy_stats(data):
     para = sum(r["para"] or 0 for r in rows)
     return {
         "characters": sum(1 for e in ents if e.get("type") == "character"),
+        "entities": len(ents),
         "organizations": sum(1 for e in ents if e.get("type") == "org"),
         "concepts": len(data.get("concepts") or []),
         "places": sum(1 for p in places if not p.get("virtual") and not p.get("_structure_only")),

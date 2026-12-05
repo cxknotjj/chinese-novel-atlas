@@ -606,8 +606,11 @@
         ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
         ctx.scale(1 / view.k, 1 / view.k);
         ctx.font = `${n.selT > 0.2 ? '600 ' : ''}10.5px -apple-system, "PingFang SC", sans-serif`;
-        ctx.fillStyle = '#2B2A26';
         ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(250,249,245,.92)';
+        ctx.strokeText(n.name, 0, 0);
+        ctx.fillStyle = '#2B2A26';
         ctx.fillText(n.name, 0, 0);
         ctx.restore();
       }

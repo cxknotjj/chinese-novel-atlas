@@ -282,6 +282,7 @@ class InlineAssetTest(unittest.TestCase):
             html = (out_dir / "index.html").read_text(encoding="utf-8")
             js = (out_dir / "atlas-web" / "core.js").read_text(encoding="utf-8")
             self.assertIn("window.ATLAS_LAZY = true;", js)
+            self.assertIn("\"entities\":", js)  # 首屏顶栏需要实体总数
             self.assertIn("atlas-web/manifest.js", html)
             self.assertIn("atlas-web/core.js", html)
             self.assertTrue((out_dir / "atlas-web" / "entities.js").is_file())

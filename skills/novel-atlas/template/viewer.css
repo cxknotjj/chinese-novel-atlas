@@ -80,7 +80,10 @@
     font-family: inherit; white-space: nowrap;
   }
   .tab:hover { background: rgba(0,0,0,0.035); }
-  .tab.on { background: var(--ink); color: #fff; }
+  .tab.on {
+    background: rgba(166,49,74,.08); color: var(--crimson);
+    box-shadow: inset 0 -2px 0 var(--crimson);
+  }
   .tab .dot {
     display: inline-block; width: 5px; height: 5px; border-radius: 50%;
     background: var(--danger); margin-left: 5px; vertical-align: middle;
@@ -130,10 +133,16 @@
   .home-meta b { color: var(--ink); font-weight: 500; }
   .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
   .home-card {
-    border: 1px solid var(--line); border-radius: 10px; background: #fff;
-    padding: 14px 15px; cursor: pointer; transition: border-color .15s, transform .15s;
+    position: relative; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+    padding: 14px 15px; cursor: pointer;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
   }
-  .home-card:hover { border-color: #C9C2B2; transform: translateY(-1px); }
+  .home-card:not(.static):before {
+    content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px;
+    border-radius: 2px; background: var(--gold); opacity: 0; transition: opacity .15s;
+  }
+  .home-card:not(.static):hover:before { opacity: 1; }
+  .home-card:hover { border-color: #C9C2B2; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(43,42,38,.05); }
   .home-card.static { cursor: default; }
   .home-card.static:hover { border-color: var(--line); transform: none; }
   .home-card .hc-k { font-size: 10.5px; letter-spacing: .1em; color: var(--ink-3); }
@@ -223,6 +232,8 @@
   #legend {
     position: absolute; left: 16px; bottom: 16px;
     display: flex; flex-wrap: wrap; gap: 4px 11px; max-width: 330px;
+    padding: 8px 10px; border: 1px solid rgba(227,223,213,.9); border-radius: 8px;
+    background: rgba(250,249,245,.88); backdrop-filter: blur(6px);
     font-size: 11px; color: var(--ink-2); pointer-events: none;
   }
   #legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -374,7 +385,7 @@
   .card .n { font-size: 13.5px; font-weight: 500; margin-bottom: 3px; display: flex; align-items: center; gap: 6px; }
   .card .n .entity-icon { width: 15px; height: 15px; }
   .card .d {
-    font-size: 11px; color: var(--ink-3); line-height: 1.5;
+    font-size: 11.5px; color: var(--ink-3); line-height: 1.65;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   }
 

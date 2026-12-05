@@ -1,6 +1,8 @@
 /* Novel Atlas viewer · 数据、截断、颜色与公共小工具
    职责：FULL_D / D / 阅读进度 / 调色板 / 实体索引 */
   const FULL_D = window.ATLAS_DATA;
+  // 首屏 core.js 自带的域；按域加载完成后再往里加。提前声明，顶栏统计也要用。
+  const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);
   if (!FULL_D) {
     document.body.innerHTML = '<p style="padding:40px">未找到数据文件 data.js</p>';
     return;
@@ -665,12 +667,17 @@
     const stats = document.getElementById('stats');
     stats.replaceChildren(cloneTpl('tpl-stats'));
     const bs = stats.querySelectorAll('b');
+    const st = window.ATLAS_LAZY ? (D.meta.stats || {}) : null;
+    const entitiesLoaded = !st || loadedDomains.has('entities');
+    const foresLoaded = !st || loadedDomains.has('foreshadows');
     bs[0].textContent = String(cutoff);
     stats.querySelector('.cov span').textContent = String(D.meta.chapters);
     bs[1].textContent = (D.meta.chars / 10000).toFixed(0);
-    bs[2].textContent = String(D.entities.filter(e => e.type === 'character').length);
-    bs[3].textContent = String(D.entities.length);
-    const overdueCnt = FORESHADOWS.filter(f => fsStatus(f) === 'overdue').length;
+    bs[2].textContent = String(entitiesLoaded
+      ? D.entities.filter(e => e.type === 'character').length : (st.characters || 0));
+    bs[3].textContent = String(entitiesLoaded ? D.entities.length : (st.entities || 0));
+    const overdueCnt = foresLoaded
+      ? FORESHADOWS.filter(f => fsStatus(f) === 'overdue').length : 0;
     const dot = document.getElementById('fsDot');
     if (dot) {
       dot.hidden = !overdueCnt;
@@ -774,7 +781,6 @@
     realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
-  const loadedDomains = new Set(['meta', 'realms', 'volumes', 'knowledge']);
   function loadSliceScript(name) {
     return new Promise((resolve, reject) => {
       const el = document.createElement('script');
@@ -828,9 +834,10 @@
       need = VIEW_DOMAINS[v] || [];
     }
     const missing = need.filter(k => !loadedDomains.has(k));
-    if (!missing.length) return;
+    if (!missing.length) return false;
     await Promise.all(missing.map(k => loadSliceScript(k).then(() => mergeDomain(k))));
     refreshFromFull();
+    return true;
   }
   window.ATLAS_LOAD_ALL = () => loadSlicesForView('all');
 

@@ -66,9 +66,10 @@
     curView = v;
     syncViewUrl(v);
     const token = ++viewLoadToken;
+    let loadedNow = false;
     if (window.ATLAS_LAZY) {
       showViewLoading(v);
-      await loadSlicesForView(v);
+      loadedNow = await loadSlicesForView(v);
       if (token !== viewLoadToken) return;   // 期间又切了视图：只让最后一次渲染生效
     }
     if (D.meta && D.meta.title) {
@@ -78,7 +79,7 @@
     document.querySelectorAll('.tab').forEach(t =>
       t.classList.toggle('on', t.dataset.view === v));
     if (v === 'home') renderHome();
-    if (v === 'graph') { resize(); alpha = Math.max(alpha, 0.3); }
+    if (v === 'graph') { resize(); if (loadedNow || !window.ATLAS_LAZY) fitView(); alpha = Math.max(alpha, 0.3); }
     if (v === 'wiki') renderWiki();
     if (v === 'geo') renderGeo();
     if (v === 'map') renderMap();

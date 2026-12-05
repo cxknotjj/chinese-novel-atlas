@@ -4,9 +4,9 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-3.1.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-3.2.1-A6314A)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
-[![tests](https://img.shields.io/badge/tests-317%20passing-5A7A5E)](tests/)
+[![tests](https://img.shields.io/badge/tests-393%20passing-5A7A5E)](tests/)
 [![data](https://img.shields.io/badge/data-atlas%2F%20slices-8A7254)](skills/novel-atlas/references/schema.md)
 [![MIT](https://img.shields.io/badge/license-MIT-5A7A5E)](LICENSE)
 ![Skills](https://img.shields.io/badge/Skills-1%20skill%2C%206%20flows-5A7A5E)
