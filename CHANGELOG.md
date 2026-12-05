@@ -2,6 +2,54 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.1.3 — 2026-12-05
+
+**逐项修复一轮全量排查出的问题：拆书起点丢章、冻结副本剧透泄漏，以及 3.1.0 迁移的剩余遗漏。**
+
+**`chunk.py` 不再被楔子 / 番外挤掉真章。** `merge_special` 原按「前一章号 +1」给无编号
+标题硬补号：楔子顶掉第 1 章、章间的番外顶掉其后那一章，真章在递增过滤里被静默丢弃，
+`chapters_found` 也跟着少计。现在只有落在真章空号上的无编号标题才立条，占不到空号的
+正文并入相邻章节或前言，去向记在 `chunk-meta.json` 的 `absorbed_specials`、终端与 `--json` 里。
+
+**按进度投影不再泄漏三类后文。** 冻结副本（`project.py`）曾原样带着：未回收伏笔的
+`note`（契约上放的是回收期真相）、晚于进度的关系 `evidence` 原文，以及完全没裁的
+`map_layout.political_regions`。viewer 端 `cutForReader` 同步：读者进度没到回收章时 `note`
+不再参与搜索与面板匹配，势力面按势力 `first_ch` 裁，concept / knowledge 的首现章口径与
+scripts 侧对齐。另修 `lore_by_ch` / `desc_by_ch` / `attrs_by_ch` 的裁剪：键在 JSON 里是
+字符串，原判断解不出来，从未真正裁过。关系证据全在未来的情况两端有意不同（冻结副本
+整条去掉以满足 evidence 非空，页面照常显示），在 `schema.md` 写明。新增
+`tests/test_reader_cut_js.py`，用 node 真实执行 `cutForReader` 与 `filter_data` 对照。
+
+**补齐 3.1.0「atlas 是唯一数据目录」的剩余遗漏。** `validate.py` 只要目录里有
+`data.json` 就优先校验它，旁边留着过时的旧文件时，真正被读的 atlas 没人看；
+`failures.py stats` 的低置信统计与 `realms.py check` 的 power_history 校验同样只认
+`data.json`，在纯 atlas 的书上分别输出「还没有 data.json，跳过」和「无错误」。三者统一走
+`AtlasStore`：validate 只读 atlas（只有 `data.json` 的旧书提示先 migrate），failures 只加载
+relations / foreshadows，realms check 从 entities 切片核对战力时间线。
+
+**`project.py` 的产物改为 atlas 形态的书目录。** 3.1.0 之后下游只认 `atlas/`，而
+`project.py` 还只写 `data.json`，文档里「project 之后对副本跑 `build.py`」照做必然报缺少
+manifest。现在直接写出 `atlas/` + `manifest.json`，默认不再生成 `data.json`（`--name` 改为
+可选的「另存一份单文件 JSON」）。产物变成整个目录后，`--out` 指向书目录本身会用前 N 章的
+投影盖掉整本档案，已加拦截。CI 的安装测试把 build 这一步也跑通。
+
+**`seek.py` 的段落号改为「第几个非空段」。** schema 与 `validate.py` 都是这个口径，
+`seek.py` 给的却是物理行号：段间有空行的章，前半章坐标指到别的段，后半章被判越界，
+而 ask 流程正是拿它去写证据。
+
+**疑点规则三处。** `rule_timeline` 把正则捕获的字符串章号交给只认数字的 `_ch`，恒为
+None，自上线起从未触发过；`rule_place_conflict` 对同一对地点把 (a, b) 与 (b, a) 各报一次；
+「死亡」判定是「死 / 亡 / 陨落 / 被杀 / 身亡」任一子串，「生死未卜」「逃亡海外」会被升级成
+「记录已死亡」，而「被某人所杀」「斩杀」「已故」反而认不出来。死亡判定改为只认明确的
+死因措辞、排除「没死 / 生死不明」的说法，拿不准留在较轻的一类。
+
+**两处小修。** `?debug=1` 调试面板的换行写成了 `\translated`（JS 里是制表符转义）；
+`audit.py web-plan` 声明了从不使用的 `--leads`，已去掉。
+
+- 重建 demo：按修复后的模板与规则，并用当前档案重算疑点（此前 demo 的疑点数据停在
+  档案更新之前）。
+- 358 测试通过。
+
 ## 3.1.2 — 2026-12-04
 
 **修 `compare.py` 在 3.1.0 后彻底跑不起来。** `AtlasStore.data` 从方法改成属性后，
