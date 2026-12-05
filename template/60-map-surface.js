@@ -746,10 +746,14 @@
       drawn++;
       if (out.architecture && out.box) boxes.push({ id: s.attach || null, box: out.box });
     });
-    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑
+    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑。
+    // all 保持原样；其余策略只画模型已经选定的高层地标（见 50 的 atlasStampPlan），
+    // L2 区域面和 L4 院落不再自动贴楼，细节交给局部图。
+    const legacyMain = atlasMainIsLegacy();
     const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
     nodes.forEach(n => {
-      if (!n.id || explicit.has(n.id) || regionIds.has(n.id)) return;
+      if (!n.id || explicit.has(n.id) || regionIds.has(n.id) || n.mainHidden) return;
+      if (legacyMain ? !atlasAutoStamp(n) : n.mainStamp !== 'auto') return;
       const pick = atlasAutoStamp(n);
       if (!pick) return;
       const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);

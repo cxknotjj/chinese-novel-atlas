@@ -2984,7 +2984,78 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     }
     return out;
   }
+
+  /* ---------- 主图双尺度：stamp 策略 / 区域面积口径 ---------- */
+  const ATLAS_STAMP_POLICIES = ['all', 'landmarks', 'containers', 'none'];
+  const ATLAS_REGION_SIZINGS = ['stamp-count', 'extent', 'content', 'authored'];
+  // all 是完整回退：主图保持双尺度之前的全部行为（L3/L4 自动配图、嵌套 L3 可见、区域铺满父级）
+  function atlasStampPolicy() {
+    return ATLAS_STAMP_POLICIES.includes(ATLAS.stampPolicy) ? ATLAS.stampPolicy : 'landmarks';
+  }
+  function atlasMainIsLegacy() { return atlasStampPolicy() === 'all'; }
+  // 区域面积口径单独一个开关；all 下没显式写时沿用旧的「按素材内容撑开」
+  function atlasRegionSizing() {
+    return ATLAS_REGION_SIZINGS.includes(ATLAS.regionSizing) ? ATLAS.regionSizing
+      : (atlasMainIsLegacy() ? 'content' : 'stamp-count');
+  }
+  function atlasMaxPerRegion() {
+    const v = ATLAS.maxPerRegion;
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : 2;
+  }
+
+  /** 主图 stamp 决策：给每个节点定 mainStamp = 'explicit' | 'auto' | null。
+      显式 atlas.stamps[].attach 永远优先，任何层级都画；
+      自动配图按 stampPolicy：
+        all        改动前的行为——L3/L4 等一律尝试自动配图；
+        landmarks  只给 L3 根（没有 L3 祖先；attrs.mainStamp 可强制），同一 L2 下与显式合计最多 maxPerRegion 张；
+        containers 只给有下辖的 L3 根，上限同上；
+        none       不自动配图，只画标记。
+      上限内的优先级：rank 1 → 有下辖 → first_ch 更早 → place.id 稳定排序。 */
+  function atlasStampPriority(a, b) {
+    const ch = n => (n.ref.first_ch === 0 ? 0 : (n.ref.first_ch || 9999));
+    return ((a.rank === 1 ? 0 : 1) - (b.rank === 1 ? 0 : 1)) ||
+      ((b.kids > 0 ? 1 : 0) - (a.kids > 0 ? 1 : 0)) ||
+      (ch(a) - ch(b)) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  }
+  function atlasStampPlan(nodes, explicit) {
+    const policy = atlasStampPolicy();
+    const groups = new Map();
+    nodes.forEach(n => {
+      n.mainStamp = null;
+      if (explicit.has(n.id)) { n.mainStamp = 'explicit'; return; }
+      if (n.stamp === false || n.unknown) return;
+      if (policy === 'none') return;
+      if (policy === 'all') { if (atlasAutoStamp(n)) n.mainStamp = 'auto'; return; }
+      if (!n.landmark || (policy === 'containers' && !n.isContainer)) return;
+      // 配不出图的地点（山脉、谷这类）不占名额
+      if (!atlasAutoStamp(n)) return;
+      if (!groups.has(n.parentL2)) groups.set(n.parentL2, []);
+      groups.get(n.parentL2).push(n);
+    });
+    groups.forEach((list, key) => {
+      // 显式的先占位但不参与淘汰：自动的只补剩下的名额
+      const used = nodes.filter(x => x.parentL2 === key && x.landmark && x.mainStamp === 'explicit').length;
+      list.sort(atlasStampPriority).slice(0, Math.max(0, atlasMaxPerRegion() - used)).forEach(n => {
+        n.mainStamp = 'auto';
+      });
+    });
+  }
+
+  /** 辖区半径：只看这片区域里有几个可见的 L3 根地标，不看 stamp 画多大。
+      r(n) = clamp(base + step × √n, min, max)；extent 口径下 attrs.extent 顶替 n。 */
+  function atlasRegionRadiusOf(place, n) {
+    const R = Object.assign({ base: 3.2, step: 1.6, min: 3.2, max: 14 }, ATLAS.regionRadius || {});
+    let count = Math.max(0, n);
+    const ext = place && place.attrs && place.attrs.extent;
+    if (atlasRegionSizing() === 'extent' && typeof ext === 'number' && ext > 0) count = ext;
+    const r = atlasNum(R.base, 3.2) + atlasNum(R.step, 1.6) * Math.sqrt(count);
+    return Math.max(atlasNum(R.min, 3.2), Math.min(atlasNum(R.max, 14), r));
+  }
+
   function buildAtlasRegions(allNodes, authored) {
+    const sizing = atlasRegionSizing();
+    if (sizing !== 'content') return buildAtlasRegionsByLandmarks(allNodes, authored, sizing);
     const containers = new Map();
     const touch = place => {
       if (!containers.has(place.id)) {
@@ -3170,6 +3241,189 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     return regions;
   }
+
+  /* ---------- 区域面：按可见 L3 根地标推导（stamp-count / extent / authored） ----------
+     素材大小 ≠ 辖区大小：stamp.w 只是画布视觉宽度，不进 kernel.r。
+     1. 每个区域的地标各出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，
+        超出半径的格子留空，归父级底图/水洗——区域不再铺满父级。
+     2. 同级区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
+        再裁回自己的地盘，外扩也不会压到兄弟。
+     3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
+     4. 派生的 L1 取子 L2 区域并集（节点外框只做兜底），不再包所有素材外框。 */
+  function buildAtlasRegionsByLandmarks(allNodes, authored, sizing) {
+    const G = ATLAS_SURFACE_GRID;
+    const padding = Math.max(0, atlasNum(ATLAS.regionPadding, 0.8));
+    const CANVAS = [[0, 0], [100, 0], [100, 100], [0, 100]];
+    const regions = [];
+    const byPlace = new Map();
+    const shapeOf = place => place.branch === 'ocean' ? 'sea' : place.branch === 'realm' ? 'void' : 'land';
+    const chainOf = id => atlas2dAncestorChain(id);
+    const depthOf = pid => chainOf(pid).length;
+    const l1Of = id => chainOf(id).find(p => placeLevel(p) === 1) || null;
+    const push = (map, key, v) => { if (!map.has(key)) map.set(key, []); map.get(key).push(v); };
+    // L2 place id → 直接归属它的地标（嵌套在子 L2 里的不算）；L1 place id → 子树节点的外框点
+    const landmarks = new Map();
+    const l1Points = new Map();
+    allNodes.forEach(n => {
+      if (placeLevel(n.ref) === 3 && n.landmark && !n.mainHidden) {
+        const owner = chainOf(n.id).find(p => placeLevel(p) === 2);
+        // 核放在素材的视觉中心而不是落脚点：建筑向上长，放在脚底会让楼顶探出辖区
+        if (owner) push(landmarks, owner.id, n._fp ? [n.x, n.y - n._fp.h * 0.28] : [n.x, n.y]);
+      }
+      const l1 = l1Of(n.id);
+      if (!l1) return;
+      push(l1Points, l1.id, [n.x, n.y]);
+      const fp = n._fp;
+      if (!fp) return;
+      const hw = fp.w / 2 + 0.4, h = fp.h + 0.3;
+      [[n.x - hw, n.y], [n.x + hw, n.y], [n.x - hw, n.y - h], [n.x + hw, n.y - h], [n.x, n.y - h],
+       [n.x - hw, n.y + fp.h * 0.25], [n.x + hw, n.y + fp.h * 0.25]]
+        .forEach(q => push(l1Points, l1.id, q));
+    });
+
+    authored.forEach(r => {
+      if (!r.layer || !placeById.has(r.layer)) return;
+      const lv = placeLevel(placeById.get(r.layer));
+      if (lv !== 1 && lv !== 2) return;
+      const reg = Object.assign({}, r, { level: lv, derived: false });
+      regions.push(reg);
+      byPlace.set(r.layer, reg);
+    });
+    // 有地标的 L2 及其 L2 祖先先立一个区域壳子（有了面才进 regions）：父级面 = 自身 ∪ 子级并集
+    const ensure = pid => {
+      if (byPlace.has(pid)) return byPlace.get(pid);
+      const place = placeById.get(pid);
+      const reg = { id: 'r_auto_' + pid, name: place.name, layer: pid, level: 2,
+        shape: shapeOf(place), derived: true, surface: true, polygon: null };
+      byPlace.set(pid, reg);
+      return reg;
+    };
+    if (sizing !== 'authored') {
+      landmarks.forEach((_, pid) => {
+        ensure(pid);
+        chainOf(pid).slice(1).forEach(p => { if (placeLevel(p) === 2) ensure(p.id); });
+      });
+    }
+    const parentOf = pid => chainOf(pid).slice(1).map(p => byPlace.get(p.id)).find(Boolean) || null;
+    const finalMasks = new Map();
+    const byRegId = new Map();
+
+    if (sizing !== 'authored') {
+      // 同一个父级下的 L2 一组：组内按加权 Voronoi 竞争
+      const groups = new Map();
+      landmarks.forEach((pts, pid) => {
+        const radius = atlasRegionRadiusOf(placeById.get(pid), pts.length);
+        const parent = parentOf(pid);
+        // 只有手写的 L1 轮廓当裁剪边界：派生父级的面要等子级算完才有
+        const parentClip = parent && parent.level === 1 && !parent.derived && Array.isArray(parent.polygon) &&
+          parent.polygon.length >= 3 ? parent.polygon : null;
+        const reg = byPlace.get(pid);
+        byRegId.set(reg.id, reg);
+        // 作者手写的 L2 轮廓当上限：面仍由地标半径决定，只是不超出作者画的范围
+        const ownClip = !reg.derived && Array.isArray(reg.polygon) && reg.polygon.length >= 3 ? reg.polygon : null;
+        push(groups, parent, { id: reg.id, parentClip, ownClip, radius,
+          kernels: pts.map(([x, y]) => ({ x, y, r: radius })) });
+      });
+      Array.from(groups.keys()).sort((a, b) => {
+        if (!a) return -1;
+        if (!b) return 1;
+        return depthOf(a.layer) - depthOf(b.layer);
+      }).forEach(key => {
+        const items = groups.get(key);
+        // 辖域：只在地标周围 r(n) 内取格
+        const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
+        // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
+        const territory = atlas2dSurfaceMasks(
+          items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), { grid: G });
+        // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
+        // 退回只按半径取格，以地标为准。
+        const capped = atlas2dSurfaceMasks(
+          items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), { grid: G });
+        const loose = atlas2dSurfaceMasks(
+          items.map(it => Object.assign(shape(it), { clip: it.parentClip || null })), { grid: G });
+        items.forEach(it => {
+          const mask = capped.get(it.id) || loose.get(it.id);
+          if (!mask) return;
+          finalMasks.set(it.id, mask);
+          const reg = byRegId.get(it.id);
+          reg._territory = territory.get(it.id) || null;
+        });
+      });
+    }
+
+    // 自深向浅合并：父级 = 自身 ∪ 子级并集，外扩 padding 后裁回地盘
+    const kidsOf = new Map();
+    byPlace.forEach(reg => {
+      if (reg.level !== 2) return;
+      reg._depth = depthOf(reg.layer);
+      byRegId.set(reg.id, reg);
+      const parent = parentOf(reg.layer);
+      if (parent) push(kidsOf, parent.id, reg);
+    });
+    Array.from(byPlace.values()).filter(r => r.level === 2)
+      .sort((a, b) => b._depth - a._depth)
+      .forEach(reg => {
+        // 作者手写的本级轮廓（合并过程中 reg.polygon 还没被派生面覆盖）
+        const authoredPoly = !reg.derived && Array.isArray(reg.polygon) && reg.polygon.length >= 3;
+        let mask = finalMasks.get(reg.id) || null;
+        let hasKid = false;
+        (kidsOf.get(reg.id) || []).forEach(k => {
+          const km = finalMasks.get(k.id);
+          if (!km) return;
+          hasKid = true;
+          mask = atlas2dMaskUnion(mask || new Uint8Array(G * G), km);
+        });
+        // 没有地标、子级也都没有面：不生成区域面
+        if (!mask || !atlas2dMaskCount(mask)) { finalMasks.delete(reg.id); return; }
+        if (hasKid) mask = atlas2dMaskDilate(mask, G, padding);
+        if (reg._territory) {
+          const cut = atlas2dMaskIntersect(mask.slice(), reg._territory);
+          if (atlas2dMaskCount(cut)) mask = cut;
+          // 整块落在父级手写轮廓之外：作者专门画了这块 L2，就以它为准，渲染时不再按父级裁
+          else if (authoredPoly) reg.cap = 'authored';
+        }
+        const s = atlas2dSurfaceFromMask(mask, { grid: G });
+        if (!s || !s.polygon || s.polygon.length < 3) { finalMasks.delete(reg.id); return; }
+        finalMasks.set(reg.id, mask);
+        reg.polygon = s.polygon;
+        reg.holes = s.holes;
+        reg.parts = s.parts;
+        reg.derived = true;
+        reg.surface = true;
+        if (!regions.includes(reg)) regions.push(reg);
+      });
+
+    // L1：手写轮廓保留；派生的取子 L2 区域并集，节点外框只做兜底
+    l1Points.forEach((pts, pid) => {
+      let reg = byPlace.get(pid);
+      if (reg && Array.isArray(reg.polygon) && reg.polygon.length >= 3) return;
+      if (!reg) {
+        const place = placeById.get(pid);
+        reg = { id: 'r_auto_' + pid, name: place.name, layer: pid, level: 1,
+          shape: shapeOf(place), derived: true, surface: true, polygon: null };
+        byPlace.set(pid, reg);
+      }
+      const verts = [];
+      regions.forEach(r => {
+        const l1 = r.level === 2 && r.polygon ? l1Of(r.layer) : null;
+        if (l1 && l1.id === pid) r.polygon.forEach(q => verts.push(q));
+      });
+      const hull = atlas2dBufferedHull(verts.concat(pts), atlas2dRegionMargin({ level: 1 }));
+      if (hull.length < 3) return;
+      reg.polygon = hull;
+      if (!regions.includes(reg)) regions.push(reg);
+    });
+
+    const listed = new Map(regions.map(r => [r.layer, r]));
+    regions.forEach(r => {
+      const parentPlace = chainOf(r.layer).slice(1).find(p => listed.has(p.id));
+      if (parentPlace) r.parentId = listed.get(parentPlace.id).id;
+      delete r._depth;
+      delete r._territory;
+    });
+    regions.sort((a, b) => depthOf(a.layer) - depthOf(b.layer) || (a.level || 1) - (b.level || 1));
+    return regions;
+  }
   // 势力面没有节点时，用所属地点的节点坐标算一个外扩凸包；只有一个点时给一个小方块。
   function politicalHull(ids, nodes) {
     const pts = (nodes || []).filter(n => (ids || []).includes(n.id)).map(n => [n.x, n.y]);
@@ -3265,19 +3519,52 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const nodes = rawNodes.map(n => {
       const p = placeById.get(n.place);
       const layer = n.layer || map2dRegionLayerOf(n.place);
+      const kids = (placeChildren.get(n.place) || []).length;
+      // 层级语义：level 是地理类型，不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
+      // 为 0 的 L3 才是「L3 根」——主图只认它，嵌套 L3 只进父级的局部图。
+      const chain = atlas2dAncestorChain(n.place);
+      const level = placeLevel(p);
+      const l3Depth = chain.slice(1).filter(a => placeLevel(a) === 3).length;
+      const attrs = p.attrs && typeof p.attrs === 'object' ? p.attrs : {};
+      const isL3Root = level === 3 && l3Depth === 0;
+      // attrs.mainStamp: true 把嵌套 L3 / L4 强制提上主图，当作 L3 根地标
+      const forced = attrs.mainStamp === true;
+      const owner = chain.find(a => placeLevel(a) === 2) || chain.find(a => placeLevel(a) === 1);
       return {
         id: n.place, ref: p, name: p.name, x: n.x, y: n.y,
         rank: n.rank || 2, label: n.label !== false, layer,
         marker: n.marker || null, markerOffset: n.markerOffset, stamp: n.stamp,
-        rootId: mapRootOf(n.place), kids: (placeChildren.get(n.place) || []).length,
+        rootId: mapRootOf(n.place), kids,
         r: 7, evidence: evidenceEndpoints.has(n.place),
-        unknown: false, inLayer: true
+        unknown: false, inLayer: true,
+        level, l3Depth, isL3Root, forcedMain: forced,
+        landmark: isL3Root || (forced && level >= 3),
+        // 下钻容器 = L3 根且有直接子地点；只决定点击后能不能打开局部图，不改变渲染类型
+        isContainer: (isL3Root || (forced && level === 3)) && kids > 0,
+        // 所在的 L2（没有 L2 时退到 L1）：maxPerRegion 按它分组
+        parentL2: owner ? owner.id : '@root',
+        mainStamp: null, mainHidden: false
       };
+    });
+    // 主图 stamp 决策：显式 attach 永远优先，自动配图按 stampPolicy / maxPerRegion 取舍
+    atlasStampPlan(nodes, new Set((((MAP_LAYOUT.atlas || {}).stamps) || [])
+      .map(s => s.attach).filter(Boolean)));
+    const legacyMain = atlasMainIsLegacy();
+    nodes.forEach(n => {
+      // 嵌套 L3 只存在于父级 L3 的局部图：主图不贴 stamp、不画标记、不出标签。
+      // 显式 attach 了素材的例外——显式配置永远优先，要不要留由审计提示作者。
+      n.mainHidden = !legacyMain && n.level === 3 && !n.landmark && n.mainStamp !== 'explicit';
     });
     // 同级建筑不重叠：把同级节点的素材框轻微推开；父子嵌套不算冲突
     const stampWorldSize = n => {
       const spec = ((MAP_LAYOUT.atlas || {}).stamps || []).find(s => s.attach === n.id);
       let w = spec && typeof spec.w === 'number' ? spec.w * ATLAS_STAMP_SCALE : null;
+      if (w == null && spec && !legacyMain) {
+        // 新策略下显式条目没写 w 时按素材类型的默认宽度占位（编排器导出的条目都会带 w）
+        const asset = ATLAS_STAMP_BY_ID[spec.asset];
+        const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
+        if (asset) w = (defaults[asset.type] || 8) * ATLAS_STAMP_SCALE;
+      }
       if (w == null) {
         const pick = atlasAutoStamp(n);
         if (!pick) return null;
@@ -3290,7 +3577,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     };
     const foot = new Map();
     nodes.forEach(n => {
-      if (placeLevel(n.ref) < 3) return;
+      // all 保持原口径（L3 及以上都参与）；其余策略只有主图确实贴 stamp 的节点占位，L2 岛屿也算
+      if (legacyMain ? placeLevel(n.ref) < 3 : (!n.mainStamp || placeLevel(n.ref) < 2)) return;
       const f = stampWorldSize(n);
       if (f) { foot.set(n.id, f); n._fp = f; }
     });
@@ -3384,6 +3672,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     }
     const visibleNodes = nodes.filter(n => layerFilter === 'all' || n.layer === layerFilter);
     const visibleIds = new Set(visibleNodes.map(n => n.id));
+    // 区域入口节点由区域面承载，不自动配图：mainStamp 如实置空，别让模型说一套、画另一套
+    const regionLayerIds = new Set(regions.map(r => r.layer).filter(Boolean));
+    nodes.forEach(n => { if (n.mainStamp === 'auto' && regionLayerIds.has(n.id)) n.mainStamp = null; });
     const edges = SPATIAL
       .filter(r => visibleIds.has(r.s) && visibleIds.has(r.t))
       .map(r => ({ s: r.s, t: r.t, kind: r.kind, ref: r }));
@@ -3895,7 +4186,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
 
   // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
-  // items: [{ id, kernels: [{x,y,r}], clip?: polygon }]
+  // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
@@ -3904,10 +4195,14 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
     const fill = o.fillParent !== false;
+    // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
+    // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
+    const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
     const owner = new Int16Array(G * G).fill(-1);
     const best = new Float32Array(G * G).fill(Infinity);
-    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙
-    const scanAll = fill;
+    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
+    // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
+    const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
         const r = Math.max(0.4, k.r || 1);
@@ -3935,22 +4230,72 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       let any = false;
       const hasClip = !!(it.clip && it.clip.length >= 3);
       const needSpread = !hasClip || !fill;
+      const reach = reachOf(it);
+      const kernels = it.kernels || [];
       for (let j = 0; j < G; j++) {
+        const wy = (j + 0.5) * cell;
         for (let i = 0; i < G; i++) {
           const g = j * G + i;
           if (owner[g] !== idx) continue;
           // 瓜分父级时不看距离，只要求这格离自己的核最近；否则限制在核的势力范围内
-          if (needSpread && best[g] > spread) continue;
-          if (hasClip) {
-            const wx = (i + 0.5) * cell, wy = (j + 0.5) * cell;
-            if (!atlas2dPolyContains([wx, wy], it.clip)) continue;
+          if (needSpread && reach == null && best[g] > spread) continue;
+          const wx = (i + 0.5) * cell;
+          // 超出自身半径的格子留空：辖区只在地标周围成形，不铺满父级
+          if (reach != null) {
+            let ad = Infinity;
+            for (let q = 0; q < kernels.length; q++) {
+              ad = Math.min(ad, Math.hypot(wx - kernels[q].x, (wy - kernels[q].y) / ATLAS_SURFACE_ASPECT));
+            }
+            if (ad > reach) continue;
           }
+          if (hasClip && !atlas2dPolyContains([wx, wy], it.clip)) continue;
           mask[g] = 1;
           any = true;
         }
       }
       if (any) out.set(it.id, mask);
     });
+    return out;
+  }
+
+  // 掩码形态运算：并 / 交 / 外扩 / 计数。外扩量是世界 x 单位，y 按画幅比例放大，
+  // 屏幕上仍是圆角；父级辖区 = 自身 ∪ 子级并集再外扩 regionPadding，才有「父包住子」的一圈。
+  function atlas2dMaskCount(mask) {
+    let n = 0;
+    for (let g = 0; g < mask.length; g++) if (mask[g]) n++;
+    return n;
+  }
+  function atlas2dMaskUnion(target, src) {
+    if (!src) return target;
+    for (let g = 0; g < target.length; g++) if (src[g]) target[g] = 1;
+    return target;
+  }
+  function atlas2dMaskIntersect(target, src) {
+    if (!src) { target.fill(0); return target; }
+    for (let g = 0; g < target.length; g++) if (!src[g]) target[g] = 0;
+    return target;
+  }
+  function atlas2dMaskDilate(mask, G, radius) {
+    const out = mask.slice();
+    if (!(radius > 0)) return out;
+    const cell = 100 / G;
+    const rx = Math.max(1, Math.round(radius / cell));
+    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cell));
+    for (let j = 0; j < G; j++) {
+      for (let i = 0; i < G; i++) {
+        if (!mask[j * G + i]) continue;
+        for (let dj = -ry; dj <= ry; dj++) {
+          const jj = j + dj;
+          if (jj < 0 || jj >= G) continue;
+          const fy = dj / ry;
+          for (let di = -rx; di <= rx; di++) {
+            const ii = i + di;
+            if (ii < 0 || ii >= G) continue;
+            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * G + ii] = 1;
+          }
+        }
+      }
+    }
     return out;
   }
 
@@ -4735,10 +5080,14 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       drawn++;
       if (out.architecture && out.box) boxes.push({ id: s.attach || null, box: out.box });
     });
-    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑
+    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑。
+    // all 保持原样；其余策略只画模型已经选定的高层地标（见 50 的 atlasStampPlan），
+    // L2 区域面和 L4 院落不再自动贴楼，细节交给局部图。
+    const legacyMain = atlasMainIsLegacy();
     const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
     nodes.forEach(n => {
-      if (!n.id || explicit.has(n.id) || regionIds.has(n.id)) return;
+      if (!n.id || explicit.has(n.id) || regionIds.has(n.id) || n.mainHidden) return;
+      if (legacyMain ? !atlasAutoStamp(n) : n.mainStamp !== 'auto') return;
       const pick = atlasAutoStamp(n);
       if (!pick) return;
       const rankScale = n.rank === 1 ? 1.1 : (n.rank === 3 ? 0.85 : 1);
@@ -4838,9 +5187,25 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const nodesById = new Map((mapModel.nodes || []).map(n => [n.id, n]));
     const seaPolys = (mapModel.regions || []).filter(r => r.shape === 'sea' && r.polygon).map(r => r.polygon);
     const labels = [];
+    // 嵌套 L3 在主图上不出现（只进局部图），以它为端点的路线落到最近的可见祖先上：
+    // 主图看的是地标之间的关系，不能因为终点被收进局部图就整条消失。
+    // 被层筛选隐藏的端点不吸附，照旧整条不画。
+    const endpoint = id => {
+      const node = nodesById.get(id);
+      if (!node || !node.mainHidden || atlasMainIsLegacy()) return node || null;
+      const seen = new Set([id]);
+      let cur = placeById.get(id);
+      while (cur && cur.parent && !seen.has(cur.parent)) {
+        seen.add(cur.parent);
+        cur = placeById.get(cur.parent);
+        const up = cur && nodesById.get(cur.id);
+        if (up && !up.mainHidden) return up;
+      }
+      return null;
+    };
     (mapModel.routes || []).forEach(route => {
-      const a = nodesById.get(route.s), b = nodesById.get(route.t);
-      if (!a || !b) return;
+      const a = endpoint(route.s), b = endpoint(route.t);
+      if (!a || !b || a === b) return;
       const world = [{ x: a.x, y: a.y }]
         .concat((route.curve || []).map(p => ({ x: p[0], y: p[1] })))
         .concat([{ x: b.x, y: b.y }]);
@@ -4968,6 +5333,114 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.beginPath(); ctx.arc(50, 50, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = atlasRgba(ATLAS_THEME.ink, 0.62); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  /* ---------- 主图几何符号 / 可下钻角标（双尺度） ----------
+     没有 stamp 的顶层地点用形状表达类型，不靠一排同样的圆点：
+       方 = 城/镇/村   三角 = 宗门/殿/观   菱 = 秘境/洞府/遗迹   圆 = 岛/礁   点 = 普通地点
+     大小只看 rank；颜色只表达分支（陆/海/界面）或势力，不表达等级。 */
+  const ATLAS_GLYPH_COLOR = { continent: '#4A4234', ocean: '#35606B', realm: '#7A5F7C' };
+  function atlasGlyphOf(n) {
+    const type = atlasMarkerTypeOf(n);
+    if (type === 'none') return 'none';
+    // 显式指定的标记类型优先；没指定时岛礁按名字认
+    const explicit = (ATLAS.markers || {})[n.id] || n.marker;
+    if (!explicit && /岛|屿|礁/.test(String(n.name || ''))) return 'circle';
+    if (type === 'danger') return 'danger';
+    if (type === 'city') return 'square';
+    if (type === 'sect') return 'triangle';
+    if (type === 'secret') return 'diamond';
+    return 'dot';
+  }
+  function atlasGlyphColor(n) {
+    // 势力面开着、且该地点被某个势力面点名时用势力色，否则用所属分支的颜色
+    if (mapPoliticalOn && mapModel) {
+      const t = (mapModel.political || []).find(p => (p.places || []).includes(n.id));
+      if (t) return t.color;
+    }
+    return ATLAS_GLYPH_COLOR[(n.ref && n.ref.branch) || 'continent'] || ATLAS_GLYPH_COLOR.continent;
+  }
+  function atlasGlyphSize(rank, rect) {
+    const s = rect.width / 1440;
+    if (rank === 1) return Math.max(15, Math.min(20, 20 * s));
+    if (rank === 3) return Math.max(9, Math.min(12, 12 * s));
+    return Math.max(11, Math.min(15, 15 * s));
+  }
+  function drawAtlasGlyph(ctx, glyph, cx, cy, size, color, highlighted) {
+    if (glyph === 'none' || !size) return;
+    const h = size / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1.1, size * 0.1);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(243,236,221,0.92)';
+    const poly = pts => {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.closePath();
+    };
+    if (glyph === 'circle') {
+      ctx.beginPath(); ctx.arc(0, 0, h * 0.72, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else if (glyph === 'square') {
+      poly([[-h * 0.62, -h * 0.62], [h * 0.62, -h * 0.62], [h * 0.62, h * 0.62], [-h * 0.62, h * 0.62]]);
+      ctx.fill(); ctx.stroke();
+    } else if (glyph === 'triangle' || glyph === 'danger') {
+      poly([[0, -h * 0.78], [h * 0.74, h * 0.56], [-h * 0.74, h * 0.56]]);
+      ctx.fill(); ctx.stroke();
+      if (glyph === 'danger') {
+        // 险地：三角里加一道竖线和一点，保留警示语义
+        ctx.beginPath(); ctx.moveTo(0, -h * 0.28); ctx.lineTo(0, h * 0.16); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, h * 0.36, Math.max(0.8, ctx.lineWidth * 0.45), 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+      }
+    } else if (glyph === 'diamond') {
+      poly([[0, -h * 0.82], [h * 0.62, 0], [0, h * 0.82], [-h * 0.62, 0]]);
+      ctx.fill(); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, size * 0.17), 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    if (highlighted) {
+      ctx.beginPath(); ctx.arc(0, 0, h * 0.96, 0, Math.PI * 2);
+      ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.8); ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 已配素材的节点被指到时，沿素材外框亮一圈，代替原来盖在楼上的圆点图标
+  function drawAtlasStampHalo(ctx, box, color) {
+    ctx.save();
+    const r = Math.min(10, box.w * 0.14);
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, r); }
+    else ctx.strokeRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4);
+    ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.78);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // 可下钻角标：L3 根有下辖时挂一个小圆标写数量，提示这里点开还有局部图，不要完全无痕
+  function drawAtlasKidsBadge(ctx, x, y, count) {
+    const z = mapZoomScale();
+    const text = String(count);
+    const fs = Math.max(8, 10 * z);
+    const r = Math.max(7, (text.length > 1 ? 9.5 : 8) * z);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = ATLAS_THEME.seal;
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(243,236,221,0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#F5EBD7';
+    ctx.font = `600 ${fs}px -apple-system,"PingFang SC",sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
     ctx.restore();
   }
 
@@ -5239,6 +5712,17 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const zoomZ = mapView.fitKx ? (mapView.kx / mapView.fitKx) : 1;
     const markerSizes = {};
     const hideMarker = n => n.rank === 3 && zoomZ < 1.32;
+    // all 是改动前的主图（图标标记）；其余策略下没有 stamp 的地点用几何符号。
+    // 嵌套 L3 不上主图，只在编排模式里放出来，否则选不中、拖不动。
+    const legacyMain = atlasMainIsLegacy();
+    const showHidden = !!mapEditMode;
+    const gone = n => !!(n.mainHidden && !showHidden);
+    const markerSizeOf = n => {
+      const type = atlasMarkerTypeOf(n);
+      if (legacyMain) return type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
+      return type === 'none' ? 0 : atlasGlyphSize(n.rank || 2, rect) * mapZoomScale();
+    };
+    nodes.forEach(n => { markerSizes[n.id] = markerSizeOf(n); });
     // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
     // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
     // L3（城 / 岛 / 山）的门槛抬到 1.15×：100% 下十来个这样的名字挤在一起谁也读不出来；
@@ -5264,7 +5748,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const regionById = new Map(regions.map(r => [r.id, r]));
     l2Regions.forEach(r => {
       const parent = r.parentId ? regionById.get(r.parentId) : null;
-      drawAtlasSubRegion(ctx, r, rect, parent && parent.polygon);
+      // cap=authored：作者手写的 L2 轮廓整体在父级轮廓之外，按作者画的走，不再裁进父级
+      const clip = parent && parent.polygon && r.cap !== 'authored' ? parent.polygon : null;
+      drawAtlasSubRegion(ctx, r, rect, clip);
     });
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
@@ -5340,15 +5826,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
 
     nodes.forEach(n => {
-      if (n.label === false || regionLayerIds.has(n.id)) return;
+      if (n.label === false || regionLayerIds.has(n.id) || gone(n)) return;
       const lvl = n.ref ? placeLevel(n.ref) : 4;
       // 分层标注：缩小后先收起低级别名字，只留区域名和主要地点
       if (n.rank !== 1 && zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lvl)] || 0)) return;
       if (n.rank === 3 && zoomZ < 1.3) return;
       const s = atlasNodeScreen(n);
-      const type = atlasMarkerTypeOf(n);
-      const size = type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
-      markerSizes[n.id] = size;
+      const size = markerSizes[n.id];
       if (!onStage(s.x, s.y, size)) return;
       const font = (n.rank === 1 ? Math.max(14.5, Math.min(17.5, rect.width / 68)) : Math.max(13, Math.min(15, rect.width / 80))) * mapLabelScale();
       ctx.save();
@@ -5379,7 +5863,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 区域层节点不再画小点，不占标签位置。
     // 配了建筑素材的节点已由素材框占位，不再按放大的图标半径重复占位，
     // 否则缩放后图标框会把周围文字全部挤掉。
-    const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) &&
+    const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) && !gone(n) &&
       !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
       const s = atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
@@ -5440,22 +5924,42 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
     // 8) 标记：区域层节点已由区域面承载，不再单独画小点
     nodes.forEach(n => {
-      if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id)) {
+      if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id) || gone(n)) {
         n._markerR = 0; n._hidden = true; return;
       }
       const type = atlasMarkerTypeOf(n);
       n._hidden = type === 'none';
       if (type === 'none') { n._markerR = 0; return; }
-      // 已配建筑素材的节点：圆点默认收起，指到素材上才显示在素材正中
       const stamped = n._hasStamp && n._stampBox;
-      if (stamped && n !== mapHoverNode && n.id !== mapEditSelected) { n._markerR = 0; return; }
+      const highlighted = n === mapHoverNode || n.id === mapEditSelected;
       const s = stamped
         ? { x: n._stampBox.x + n._stampBox.w / 2, y: n._stampBox.y + n._stampBox.h / 2 }
         : atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       if (!onStage(s.x, s.y, size)) { n._markerR = 0; n._hidden = true; return; }
-      drawAtlasMarker(ctx, type, s.x, s.y, size, n === mapHoverNode || n.id === mapEditSelected);
-      n._markerR = Math.max(12, size);
+      if (stamped) {
+        // 已配建筑素材的节点：符号默认收起，指到素材上才亮
+        n._markerR = Math.max(12, size);
+        if (highlighted) {
+          if (legacyMain) drawAtlasMarker(ctx, type, s.x, s.y, size, true);
+          else drawAtlasStampHalo(ctx, n._stampBox, atlasGlyphColor(n));
+        }
+      } else if (legacyMain) {
+        drawAtlasMarker(ctx, type, s.x, s.y, size, highlighted);
+        n._markerR = Math.max(12, size);
+      } else {
+        drawAtlasGlyph(ctx, atlasGlyphOf(n), s.x, s.y, size, atlasGlyphColor(n), highlighted);
+        n._markerR = Math.max(12, size);
+      }
+      // 可下钻角标：有下辖的 L3 根挂一个小圆标，提示点开还有局部图
+      if (!legacyMain && n.isContainer) {
+        if (stamped) {
+          const b = n._stampBox;
+          drawAtlasKidsBadge(ctx, b.x + b.w - 4, b.y + b.h - 6, n.kids);
+        } else {
+          drawAtlasKidsBadge(ctx, s.x + size * 0.42, s.y + size * 0.42, n.kids);
+        }
+      }
     });
 
     // 9) 节点名 / 航路名
@@ -5517,6 +6021,11 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       regionVisible: kept.filter(b => b.kind === 'region').length,
       compassBadgeMinGapPx: Math.round(compassGap),
       nodeCount: nodes.length,
+      // 双尺度验收用：主图实际贴了几张 stamp、几个几何符号；all 下 stampsDrawn 与改动前一致
+      stampsDrawn: stampResult.drawn || 0,
+      glyphCount: nodes.filter(n => !n._hidden && !n._hasStamp && atlasMarkerTypeOf(n) !== 'none').length,
+      mainHiddenCount: nodes.filter(n => n.mainHidden).length,
+      stampPolicy: atlasStampPolicy(),
       zoomZ: +zoomZ.toFixed(2),
       fitKx: +(mapView.fitKx || 0).toFixed(2),
       kx: +(mapView.kx || 0).toFixed(2),
@@ -5539,7 +6048,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     } else if (mapHoverNode) {
       const n = mapHoverNode;
       const badge = n.evidence ? '有原文方位证据' : '近似摆放';
-      drawMapTooltip(ctx, `${n.name} · ${badge}`);
+      // 有下辖的 L3 根点开是局部图，叶子才是地点详情：悬停时先把去向说清楚
+      const drill = !legacyMain && n.isContainer ? ` · 下辖 ${n.kids}，点击展开局部图` : '';
+      drawMapTooltip(ctx, `${n.name} · ${badge}${drill}`);
     }
   }
 

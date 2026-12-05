@@ -120,7 +120,7 @@
   }
 
   // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
-  // items: [{ id, kernels: [{x,y,r}], clip?: polygon }]
+  // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
@@ -129,10 +129,14 @@
     // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
     const fill = o.fillParent !== false;
+    // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
+    // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
+    const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
     const owner = new Int16Array(G * G).fill(-1);
     const best = new Float32Array(G * G).fill(Infinity);
-    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙
-    const scanAll = fill;
+    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
+    // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
+    const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
         const r = Math.max(0.4, k.r || 1);
@@ -160,22 +164,72 @@
       let any = false;
       const hasClip = !!(it.clip && it.clip.length >= 3);
       const needSpread = !hasClip || !fill;
+      const reach = reachOf(it);
+      const kernels = it.kernels || [];
       for (let j = 0; j < G; j++) {
+        const wy = (j + 0.5) * cell;
         for (let i = 0; i < G; i++) {
           const g = j * G + i;
           if (owner[g] !== idx) continue;
           // 瓜分父级时不看距离，只要求这格离自己的核最近；否则限制在核的势力范围内
-          if (needSpread && best[g] > spread) continue;
-          if (hasClip) {
-            const wx = (i + 0.5) * cell, wy = (j + 0.5) * cell;
-            if (!atlas2dPolyContains([wx, wy], it.clip)) continue;
+          if (needSpread && reach == null && best[g] > spread) continue;
+          const wx = (i + 0.5) * cell;
+          // 超出自身半径的格子留空：辖区只在地标周围成形，不铺满父级
+          if (reach != null) {
+            let ad = Infinity;
+            for (let q = 0; q < kernels.length; q++) {
+              ad = Math.min(ad, Math.hypot(wx - kernels[q].x, (wy - kernels[q].y) / ATLAS_SURFACE_ASPECT));
+            }
+            if (ad > reach) continue;
           }
+          if (hasClip && !atlas2dPolyContains([wx, wy], it.clip)) continue;
           mask[g] = 1;
           any = true;
         }
       }
       if (any) out.set(it.id, mask);
     });
+    return out;
+  }
+
+  // 掩码形态运算：并 / 交 / 外扩 / 计数。外扩量是世界 x 单位，y 按画幅比例放大，
+  // 屏幕上仍是圆角；父级辖区 = 自身 ∪ 子级并集再外扩 regionPadding，才有「父包住子」的一圈。
+  function atlas2dMaskCount(mask) {
+    let n = 0;
+    for (let g = 0; g < mask.length; g++) if (mask[g]) n++;
+    return n;
+  }
+  function atlas2dMaskUnion(target, src) {
+    if (!src) return target;
+    for (let g = 0; g < target.length; g++) if (src[g]) target[g] = 1;
+    return target;
+  }
+  function atlas2dMaskIntersect(target, src) {
+    if (!src) { target.fill(0); return target; }
+    for (let g = 0; g < target.length; g++) if (!src[g]) target[g] = 0;
+    return target;
+  }
+  function atlas2dMaskDilate(mask, G, radius) {
+    const out = mask.slice();
+    if (!(radius > 0)) return out;
+    const cell = 100 / G;
+    const rx = Math.max(1, Math.round(radius / cell));
+    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cell));
+    for (let j = 0; j < G; j++) {
+      for (let i = 0; i < G; i++) {
+        if (!mask[j * G + i]) continue;
+        for (let dj = -ry; dj <= ry; dj++) {
+          const jj = j + dj;
+          if (jj < 0 || jj >= G) continue;
+          const fy = dj / ry;
+          for (let di = -rx; di <= rx; di++) {
+            const ii = i + di;
+            if (ii < 0 || ii >= G) continue;
+            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * G + ii] = 1;
+          }
+        }
+      }
+    }
     return out;
   }
 

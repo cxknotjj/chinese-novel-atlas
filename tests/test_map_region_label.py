@@ -15,8 +15,8 @@ def read_viewer():
 class MapRegionExpressionContractTest(unittest.TestCase):
     def test_region_layer_nodes_are_not_drawn_as_points(self):
         scene = read_viewer()
-        # 区域入口节点不能只跳过标签、却继续画 marker
-        self.assertIn("if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id))", scene)
+        # 区域入口节点不能只跳过标签、却继续画 marker（gone = 只进局部图的嵌套 L3，同样不上主图）
+        self.assertIn("if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id) || gone(n))", scene)
         self.assertIn("!regionLayerIds.has(n.id)", scene)
         self.assertIn("区域层节点已由区域面承载", scene)
 

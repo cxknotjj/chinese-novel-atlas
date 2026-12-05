@@ -4,9 +4,25 @@
     const nodesById = new Map((mapModel.nodes || []).map(n => [n.id, n]));
     const seaPolys = (mapModel.regions || []).filter(r => r.shape === 'sea' && r.polygon).map(r => r.polygon);
     const labels = [];
+    // 嵌套 L3 在主图上不出现（只进局部图），以它为端点的路线落到最近的可见祖先上：
+    // 主图看的是地标之间的关系，不能因为终点被收进局部图就整条消失。
+    // 被层筛选隐藏的端点不吸附，照旧整条不画。
+    const endpoint = id => {
+      const node = nodesById.get(id);
+      if (!node || !node.mainHidden || atlasMainIsLegacy()) return node || null;
+      const seen = new Set([id]);
+      let cur = placeById.get(id);
+      while (cur && cur.parent && !seen.has(cur.parent)) {
+        seen.add(cur.parent);
+        cur = placeById.get(cur.parent);
+        const up = cur && nodesById.get(cur.id);
+        if (up && !up.mainHidden) return up;
+      }
+      return null;
+    };
     (mapModel.routes || []).forEach(route => {
-      const a = nodesById.get(route.s), b = nodesById.get(route.t);
-      if (!a || !b) return;
+      const a = endpoint(route.s), b = endpoint(route.t);
+      if (!a || !b || a === b) return;
       const world = [{ x: a.x, y: a.y }]
         .concat((route.curve || []).map(p => ({ x: p[0], y: p[1] })))
         .concat([{ x: b.x, y: b.y }]);
@@ -134,6 +150,114 @@
       ctx.beginPath(); ctx.arc(50, 50, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = atlasRgba(ATLAS_THEME.ink, 0.62); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  /* ---------- 主图几何符号 / 可下钻角标（双尺度） ----------
+     没有 stamp 的顶层地点用形状表达类型，不靠一排同样的圆点：
+       方 = 城/镇/村   三角 = 宗门/殿/观   菱 = 秘境/洞府/遗迹   圆 = 岛/礁   点 = 普通地点
+     大小只看 rank；颜色只表达分支（陆/海/界面）或势力，不表达等级。 */
+  const ATLAS_GLYPH_COLOR = { continent: '#4A4234', ocean: '#35606B', realm: '#7A5F7C' };
+  function atlasGlyphOf(n) {
+    const type = atlasMarkerTypeOf(n);
+    if (type === 'none') return 'none';
+    // 显式指定的标记类型优先；没指定时岛礁按名字认
+    const explicit = (ATLAS.markers || {})[n.id] || n.marker;
+    if (!explicit && /岛|屿|礁/.test(String(n.name || ''))) return 'circle';
+    if (type === 'danger') return 'danger';
+    if (type === 'city') return 'square';
+    if (type === 'sect') return 'triangle';
+    if (type === 'secret') return 'diamond';
+    return 'dot';
+  }
+  function atlasGlyphColor(n) {
+    // 势力面开着、且该地点被某个势力面点名时用势力色，否则用所属分支的颜色
+    if (mapPoliticalOn && mapModel) {
+      const t = (mapModel.political || []).find(p => (p.places || []).includes(n.id));
+      if (t) return t.color;
+    }
+    return ATLAS_GLYPH_COLOR[(n.ref && n.ref.branch) || 'continent'] || ATLAS_GLYPH_COLOR.continent;
+  }
+  function atlasGlyphSize(rank, rect) {
+    const s = rect.width / 1440;
+    if (rank === 1) return Math.max(15, Math.min(20, 20 * s));
+    if (rank === 3) return Math.max(9, Math.min(12, 12 * s));
+    return Math.max(11, Math.min(15, 15 * s));
+  }
+  function drawAtlasGlyph(ctx, glyph, cx, cy, size, color, highlighted) {
+    if (glyph === 'none' || !size) return;
+    const h = size / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1.1, size * 0.1);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(243,236,221,0.92)';
+    const poly = pts => {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.closePath();
+    };
+    if (glyph === 'circle') {
+      ctx.beginPath(); ctx.arc(0, 0, h * 0.72, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else if (glyph === 'square') {
+      poly([[-h * 0.62, -h * 0.62], [h * 0.62, -h * 0.62], [h * 0.62, h * 0.62], [-h * 0.62, h * 0.62]]);
+      ctx.fill(); ctx.stroke();
+    } else if (glyph === 'triangle' || glyph === 'danger') {
+      poly([[0, -h * 0.78], [h * 0.74, h * 0.56], [-h * 0.74, h * 0.56]]);
+      ctx.fill(); ctx.stroke();
+      if (glyph === 'danger') {
+        // 险地：三角里加一道竖线和一点，保留警示语义
+        ctx.beginPath(); ctx.moveTo(0, -h * 0.28); ctx.lineTo(0, h * 0.16); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, h * 0.36, Math.max(0.8, ctx.lineWidth * 0.45), 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+      }
+    } else if (glyph === 'diamond') {
+      poly([[0, -h * 0.82], [h * 0.62, 0], [0, h * 0.82], [-h * 0.62, 0]]);
+      ctx.fill(); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, size * 0.17), 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    if (highlighted) {
+      ctx.beginPath(); ctx.arc(0, 0, h * 0.96, 0, Math.PI * 2);
+      ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.8); ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 已配素材的节点被指到时，沿素材外框亮一圈，代替原来盖在楼上的圆点图标
+  function drawAtlasStampHalo(ctx, box, color) {
+    ctx.save();
+    const r = Math.min(10, box.w * 0.14);
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, r); }
+    else ctx.strokeRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4);
+    ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.78);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // 可下钻角标：L3 根有下辖时挂一个小圆标写数量，提示这里点开还有局部图，不要完全无痕
+  function drawAtlasKidsBadge(ctx, x, y, count) {
+    const z = mapZoomScale();
+    const text = String(count);
+    const fs = Math.max(8, 10 * z);
+    const r = Math.max(7, (text.length > 1 ? 9.5 : 8) * z);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = ATLAS_THEME.seal;
+    ctx.globalAlpha = 0.92;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(243,236,221,0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#F5EBD7';
+    ctx.font = `600 ${fs}px -apple-system,"PingFang SC",sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
     ctx.restore();
   }
 

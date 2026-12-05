@@ -29,6 +29,14 @@ from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
 ROUTE_KINDS = {"portal", "travel_path", "road", "river"}
 REGION_SHAPES = {"land", "sea", "void"}
+# 主图双尺度（template/50-map-model.js 的 atlasStampPlan / atlasRegionRadiusOf 用同一套默认值）
+STAMP_POLICIES = {"all", "landmarks", "containers", "none"}
+REGION_SIZINGS = {"stamp-count", "extent", "content", "authored"}
+DETAIL_MODES = {"pixel-field", "list"}
+REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
+DETAIL_GRID_RANGE = (48, 240)
+# 派生区域的半径超过画布宽度的这个比例时，相邻区域基本会被互相截断
+REGION_RADIUS_WARN = 25
 
 
 def find_project_root(explicit: str | None) -> Path:
@@ -78,6 +86,213 @@ def is_num(v) -> bool:
 
 def in_pct(v) -> bool:
     return is_num(v) and 0 <= v <= 100
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _place_levels(data: dict) -> dict:
+    """地点的地理层级：优先数据里的 level，旧数据按 parent 深度退化（与 viewer 的 placeLevel 同口径）。"""
+    by_id = {p.get("id"): p for p in data.get("places") or [] if p.get("id")}
+    out: dict = {}
+
+    def level_of(pid: str, seen: tuple = ()) -> int:
+        if pid in out:
+            return out[pid]
+        p = by_id.get(pid)
+        if not p:
+            return 0
+        lv = p.get("level")
+        if _is_int(lv) and 1 <= lv <= 4:
+            out[pid] = lv
+            return lv
+        parent = p.get("parent")
+        depth = level_of(parent, seen + (pid,)) if parent and parent not in seen else 0
+        out[pid] = min(4, depth + 1)
+        return out[pid]
+
+    for pid in by_id:
+        level_of(pid)
+    return out
+
+
+def _place_facts(data: dict) -> dict:
+    """每个地点的层级事实：level / l3Depth / 所在的 L2（没有 L2 时退到 L1）/ 直接子地点数。
+
+    viewer 的主图规则靠这几个量：L3 根 = level 3 且 l3Depth 0；maxPerRegion 按所在 L2 分组。
+    """
+    places = [p for p in data.get("places") or [] if p.get("id")]
+    by_id = {p["id"]: p for p in places}
+    levels = _place_levels(data)
+    kids: dict = {}
+    for p in places:
+        if p.get("parent") in by_id:
+            kids[p["parent"]] = kids.get(p["parent"], 0) + 1
+    facts: dict = {}
+    for pid, p in by_id.items():
+        chain, cur, seen = [], p.get("parent"), {pid}
+        while cur and cur not in seen:
+            seen.add(cur)
+            chain.append(cur)
+            cur = by_id.get(cur, {}).get("parent")
+        facts[pid] = {
+            "level": levels.get(pid, 0),
+            "l3_depth": sum(1 for a in chain if levels.get(a) == 3),
+            "owner": (next((a for a in chain if levels.get(a) == 2), None)
+                      or next((a for a in chain if levels.get(a) == 1), None)),
+            "kids": kids.get(pid, 0),
+        }
+    return facts
+
+
+def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warnings: list,
+                     stats: dict) -> dict:
+    """主图双尺度：stamp 策略 / 区域面积口径 / 局部图的取值校验与提示。
+
+    只看数据、不重算渲染：自动配图的名额由 viewer 运行时决定（还取决于名字能不能配出图），
+    这里能确定的是显式配置有没有把主图重新塞满。返回归一后的配置。
+    """
+    policy = atlas.get("stampPolicy", "landmarks")
+    if policy not in STAMP_POLICIES:
+        errors.append(f"atlas.stampPolicy 必须是 all/landmarks/containers/none：{policy}")
+        policy = "landmarks"
+    max_per = atlas.get("maxPerRegion", 2)
+    if not _is_int(max_per) or max_per < 0:
+        errors.append("atlas.maxPerRegion 必须是非负整数")
+        max_per = 2
+    sizing = atlas.get("regionSizing")
+    if sizing is None:
+        # all 是完整回退：没写区域口径时沿用旧的按素材内容撑开
+        sizing = "content" if policy == "all" else "stamp-count"
+    elif sizing not in REGION_SIZINGS:
+        errors.append(f"atlas.regionSizing 必须是 stamp-count/extent/content/authored：{sizing}")
+        sizing = "stamp-count"
+
+    radius = atlas.get("regionRadius", {})
+    if not isinstance(radius, dict):
+        errors.append("atlas.regionRadius 必须是对象")
+        radius = {}
+    rr, radius_ok = dict(REGION_RADIUS_DEFAULTS), True
+    for key, default in REGION_RADIUS_DEFAULTS.items():
+        if key not in radius:
+            continue
+        if not is_num(radius[key]):
+            errors.append(f"atlas.regionRadius.{key} 必须是数字")
+            radius_ok = False
+        else:
+            rr[key] = radius[key]
+    if radius_ok:
+        if not rr["min"] <= rr["base"] <= rr["max"]:
+            errors.append("atlas.regionRadius 需满足 min <= base <= max")
+            radius_ok = False
+        if not rr["step"] > 0:
+            errors.append("atlas.regionRadius.step 必须 > 0")
+            radius_ok = False
+    padding = atlas.get("regionPadding", 0.8)
+    if not is_num(padding) or padding < 0:
+        errors.append("atlas.regionPadding 必须是 >= 0 的数字")
+
+    detail = atlas.get("detailView", {})
+    if not isinstance(detail, dict):
+        errors.append("atlas.detailView 必须是对象")
+        detail = {}
+    for key in ("enabled", "stamps"):
+        if key in detail and not isinstance(detail[key], bool):
+            errors.append(f"atlas.detailView.{key} 必须是布尔")
+    if "mode" in detail and detail["mode"] not in DETAIL_MODES:
+        errors.append(f"atlas.detailView.mode 必须是 pixel-field/list：{detail['mode']}")
+    lo, hi = DETAIL_GRID_RANGE
+    grid = detail.get("grid", 120)
+    if not _is_int(grid) or not lo <= grid <= hi:
+        errors.append(f"atlas.detailView.grid 必须是 {lo}–{hi} 的整数")
+    depth = detail.get("maxDepth", 4)
+    if not _is_int(depth) or not 1 <= depth <= 4:
+        errors.append("atlas.detailView.maxDepth 必须是 1–4 的整数")
+    if detail.get("stamps") is True:
+        warnings.append("atlas.detailView.stamps=true 不会生效：局部图不加载任何 stamp 素材，只用几何符号")
+
+    stats["stampPolicy"] = policy
+    stats["maxPerRegion"] = max_per
+    stats["regionSizing"] = sizing
+    stats["detailView"] = detail.get("mode", "pixel-field") if detail.get("enabled", True) else "off"
+
+    place_by_id = {p.get("id"): p for p in data.get("places") or [] if p.get("id")}
+    facts = _place_facts(data)
+    node_places = {n.get("place") for n in nodes if isinstance(n, dict) and n.get("place")}
+    attach = [s.get("attach") for s in (atlas.get("stamps") or []) if isinstance(s, dict)]
+
+    def attrs_of(pid):
+        p = place_by_id.get(pid) or {}
+        return p.get("attrs") if isinstance(p.get("attrs"), dict) else {}
+
+    def name_of(pid):
+        return str((place_by_id.get(pid) or {}).get("name") or pid or "（无）")
+
+    # attrs 是自由字段，写错只提示、不阻断
+    for pid in place_by_id:
+        attrs, f = attrs_of(pid), facts.get(pid)
+        forced = attrs.get("mainStamp") is True
+        if "mainStamp" in attrs and not forced:
+            warnings.append(f"地点「{name_of(pid)}」({pid}) 的 attrs.mainStamp 只认 true，当前值不生效")
+        elif forced and f and (f["level"] == 4 or (f["level"] == 3 and f["l3_depth"] >= 1)):
+            warnings.append(f"地点「{name_of(pid)}」({pid}) 标了 attrs.mainStamp，被强制提上主图；"
+                            "这类例外多了主图又会变密")
+        if "extent" in attrs and not (is_num(attrs["extent"]) and attrs["extent"] > 0):
+            warnings.append(f"地点「{name_of(pid)}」({pid}) 的 attrs.extent 应为正数"
+                            "（顶替 L3 根数量参与区域半径），当前值已被忽略")
+
+    # 显式 attach 永远优先：L4 / 嵌套 L3 的楼会照画，这里只提醒作者
+    if policy != "all":
+        for pid in attach:
+            f = facts.get(pid)
+            if not f:
+                continue
+            if f["level"] == 4 or (f["level"] == 3 and f["l3_depth"] >= 1):
+                if attrs_of(pid).get("mainStamp") is True:
+                    continue
+                kind = "嵌套 L3" if f["level"] == 3 else "L4 院落细节"
+                warnings.append(
+                    f"atlas.stamps 显式给「{name_of(pid)}」({pid}) 配了图：它属于「{kind}」，"
+                    f"按当前 stampPolicy={policy} 本该只进局部图。显式配置优先，主图仍会画它；"
+                    "想去掉就删掉这条 attach，确实要留在主图就标 places[].attrs.mainStamp: true")
+
+    # 自动配图有名额上限、显式的不受限：同一 L2 的显式 L3 根 stamp 超出上限，就是主图变密的来源
+    if policy in ("landmarks", "containers"):
+        explicit_roots: dict = {}
+        for pid in attach:
+            f = facts.get(pid)
+            if f and pid in node_places and f["level"] == 3 and f["l3_depth"] == 0:
+                explicit_roots.setdefault(f["owner"] or "@root", []).append(pid)
+        for owner, ids in explicit_roots.items():
+            if len(ids) > max_per:
+                warnings.append(
+                    f"区域「{name_of(owner)}」下有 {len(ids)} 张显式 L3 根 stamp，超过 maxPerRegion={max_per}"
+                    f"（{'、'.join(name_of(i) for i in ids)}）：显式配置不受上限约束，这一块的主图仍会偏密")
+
+    # 区域半径只跟可见 L3 根数量走：被 max 截断、或大到会互相挤压时提示
+    if sizing in ("stamp-count", "extent") and radius_ok:
+        counts: dict = {}
+        for pid in node_places:
+            f = facts.get(pid)
+            if f and f["level"] == 3 and f["l3_depth"] == 0 and f["owner"]:
+                counts[f["owner"]] = counts.get(f["owner"], 0) + 1
+        for owner, n in counts.items():
+            count, ext = n, None
+            attrs = attrs_of(owner)
+            if sizing == "extent" and is_num(attrs.get("extent")) and attrs["extent"] > 0:
+                count = ext = attrs["extent"]
+            raw = rr["base"] + rr["step"] * math.sqrt(count)
+            r = min(max(raw, rr["min"]), rr["max"])
+            why = f"按 extent={ext}" if ext else f"有 {n} 个 L3 根地标"
+            if raw > rr["max"] * 1.1:
+                warnings.append(f"区域「{name_of(owner)}」{why}，区域半径 {raw:.1f} 被 "
+                                f"regionRadius.max={rr['max']} 截断：再多地标区域也不再变大")
+            elif r > REGION_RADIUS_WARN:
+                warnings.append(f"区域「{name_of(owner)}」{why}，区域半径 {r:.1f} 超过画布宽度的 "
+                                f"{REGION_RADIUS_WARN}%：相邻区域会被互相截断，建议调小 regionRadius.base/step")
+    return {"stampPolicy": policy, "maxPerRegion": max_per, "regionSizing": sizing,
+            "regionRadius": rr, "regionPadding": padding if is_num(padding) else 0.8}
 
 
 def audit_data(data: dict, root: Path) -> dict:
@@ -396,6 +611,9 @@ def audit_data(data: dict, root: Path) -> dict:
         palette = atlas.get("palette")
         if palette is not None and not isinstance(palette, dict):
             errors.append("atlas.palette 必须是对象")
+
+    # 主图双尺度：取值校验与提示对默认配置同样生效，所以放在 `if atlas` 之外
+    _audit_two_scale(data, atlas, nodes, errors, warnings, stats)
 
     stats.update({
         "regions": len(regions),

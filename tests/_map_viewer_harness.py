@@ -1,0 +1,116 @@
+"""在 node 里跑真实的 viewer 地图模型代码（不碰 DOM）。
+
+viewer 的各模块平铺在同一个闭包里，靠闭包共享 placeById / placeLevel 这类索引。
+这里把地图模型需要的几个模块原样拼进一个函数，补上正式页面由 00-foundation 提供的
+索引，就能直接调 buildMap2dModel / atlasStampPlan / buildDetailModel——测的是真代码，
+不是另抄一份算法。只加载不在顶层碰 DOM 的模块（55 / 50 / 60 / 65 / 72）。
+"""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "template"
+NODE = shutil.which("node")
+MODULES = ("55-map-region-surface.js", "50-map-model.js", "60-map-surface.js",
+           "65-map-overlays.js", "72-map-detail.js")
+
+
+def _foundation_slice() -> str:
+    """placeDepth / placePath / placeLevel 三个纯函数，从源码里原样截出来。"""
+    src = (TEMPLATE / "00-foundation.js").read_text(encoding="utf-8")
+    return src[src.index("function placeDepth(p) {"):src.index("function placeBranchCN(p) {")]
+
+
+def _modules() -> str:
+    return "\n\n".join((TEMPLATE / name).read_text(encoding="utf-8")
+                       for name in MODULES if (TEMPLATE / name).exists())
+
+
+_PRELUDE = r'''
+  // 正式页面里这些索引由 00-foundation 的 rebuildIndexes / rebuildPlaceTree 建好
+  const FULL_D = __DATA__;
+  const D = FULL_D;
+  let cutoff = __CUTOFF__;
+  let curView = 'map';
+  const PALETTE = ['#A6314A', '#3D6B7D', '#6B4A7A', '#B8925A', '#5A7A5E'];
+  const placeById = new Map();
+  const placeChildren = new Map();
+  const placeRoots = [];
+  let PLACES = [];
+  const byId = new Map();
+  (D.places || []).forEach(p => { placeById.set(p.id, p); });
+  PLACES = (D.places || []).slice();
+  PLACES.forEach(p => {
+    if (p.parent && placeById.has(p.parent)) {
+      if (!placeChildren.has(p.parent)) placeChildren.set(p.parent, []);
+      placeChildren.get(p.parent).push(p);
+    } else placeRoots.push(p);
+  });
+  (D.entities || []).forEach(e => byId.set(e.id, e));
+'''
+
+_EPILOGUE = r'''
+  return {
+    build() { mapModel = buildMap2dModel(); return mapModel; },
+    nodes: () => mapModel.nodes,
+    regions: () => mapModel.regions,
+    policy: atlasStampPolicy,
+    sizing: atlasRegionSizing,
+    radiusOf: atlasRegionRadiusOf,
+    masks: atlas2dSurfaceMasks,
+    maskCount: atlas2dMaskCount,
+    area: atlas2dArea,
+    glyph: atlasGlyphOf,
+    detail: id => buildDetailModel(id),
+    setAtlas(patch) { Object.assign(ATLAS, patch); refreshMapData(); }
+  };
+'''
+
+
+def run_viewer(data: dict, body: str, cutoff: int = 9999):
+    """把 data 交给 viewer 模型，执行 body（里面用 `api` 访问模型），返回它的 JSON 结果。
+
+    body 是函数体，return 的值必须能 JSON 化。
+    """
+    if NODE is None:
+        raise RuntimeError("没有 node：无法执行 viewer 的地图模型")
+    source = ("(function () {" + _PRELUDE.replace("__DATA__", json.dumps(data, ensure_ascii=False))
+              .replace("__CUTOFF__", str(cutoff)) + "\n" + _foundation_slice() + "\n\n"
+              + _modules() + "\n" + _EPILOGUE + "})()")
+    script = ("const api = " + source + ";\n"
+              "(function () { " + body + " })();")
+    proc = subprocess.run([NODE, "-"], input=script, capture_output=True,
+                          text=True, encoding="utf-8")
+    if proc.returncode != 0:
+        raise AssertionError(f"viewer 模型执行失败：\n{proc.stderr}")
+    return json.loads(proc.stdout)
+
+
+def summary(api) -> str:
+    """测试里常用：节点 → {id: mainStamp / mainHidden / landmark}，区域 → [{layer, area}]}。"""
+    return r'''
+      const m = api.build();
+      process.stdout.write(JSON.stringify({
+        policy: api.policy(), sizing: api.sizing(),
+        nodes: Object.fromEntries(m.nodes.map(n => [n.id, {
+          level: n.level, l3Depth: n.l3Depth, landmark: n.landmark, isContainer: n.isContainer,
+          parentL2: n.parentL2, mainStamp: n.mainStamp, mainHidden: n.mainHidden, x: n.x, y: n.y
+        }])),
+        regions: m.regions.map(r => ({ id: r.id, layer: r.layer, level: r.level,
+          derived: !!r.derived, parent: r.parentId || null, cap: r.cap || null,
+          area: +Math.abs(api.area(r.polygon || [])).toFixed(1) }))
+      }));
+    '''
+
+
+def poly_area(poly) -> float:
+    """与 viewer 的 atlas2dArea 同口径的鞋带公式（Python 侧算期望值用）。"""
+    a = 0.0
+    for i in range(len(poly)):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % len(poly)]
+        a += x1 * y2 - x2 * y1
+    return abs(a / 2)

@@ -8,6 +8,17 @@
     const zoomZ = mapView.fitKx ? (mapView.kx / mapView.fitKx) : 1;
     const markerSizes = {};
     const hideMarker = n => n.rank === 3 && zoomZ < 1.32;
+    // all 是改动前的主图（图标标记）；其余策略下没有 stamp 的地点用几何符号。
+    // 嵌套 L3 不上主图，只在编排模式里放出来，否则选不中、拖不动。
+    const legacyMain = atlasMainIsLegacy();
+    const showHidden = !!mapEditMode;
+    const gone = n => !!(n.mainHidden && !showHidden);
+    const markerSizeOf = n => {
+      const type = atlasMarkerTypeOf(n);
+      if (legacyMain) return type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
+      return type === 'none' ? 0 : atlasGlyphSize(n.rank || 2, rect) * mapZoomScale();
+    };
+    nodes.forEach(n => { markerSizes[n.id] = markerSizeOf(n); });
     // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
     // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
     // L3（城 / 岛 / 山）的门槛抬到 1.15×：100% 下十来个这样的名字挤在一起谁也读不出来；
@@ -33,7 +44,9 @@
     const regionById = new Map(regions.map(r => [r.id, r]));
     l2Regions.forEach(r => {
       const parent = r.parentId ? regionById.get(r.parentId) : null;
-      drawAtlasSubRegion(ctx, r, rect, parent && parent.polygon);
+      // cap=authored：作者手写的 L2 轮廓整体在父级轮廓之外，按作者画的走，不再裁进父级
+      const clip = parent && parent.polygon && r.cap !== 'authored' ? parent.polygon : null;
+      drawAtlasSubRegion(ctx, r, rect, clip);
     });
 
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
@@ -109,15 +122,13 @@
     });
 
     nodes.forEach(n => {
-      if (n.label === false || regionLayerIds.has(n.id)) return;
+      if (n.label === false || regionLayerIds.has(n.id) || gone(n)) return;
       const lvl = n.ref ? placeLevel(n.ref) : 4;
       // 分层标注：缩小后先收起低级别名字，只留区域名和主要地点
       if (n.rank !== 1 && zoomZ < (LABEL_ZOOM_FLOOR[Math.min(4, lvl)] || 0)) return;
       if (n.rank === 3 && zoomZ < 1.3) return;
       const s = atlasNodeScreen(n);
-      const type = atlasMarkerTypeOf(n);
-      const size = type === 'none' ? 10 * mapZoomScale() : atlasMarkerSizeOnScreen(n.rank || 2, rect);
-      markerSizes[n.id] = size;
+      const size = markerSizes[n.id];
       if (!onStage(s.x, s.y, size)) return;
       const font = (n.rank === 1 ? Math.max(14.5, Math.min(17.5, rect.width / 68)) : Math.max(13, Math.min(15, rect.width / 80))) * mapLabelScale();
       ctx.save();
@@ -148,7 +159,7 @@
     // 区域层节点不再画小点，不占标签位置。
     // 配了建筑素材的节点已由素材框占位，不再按放大的图标半径重复占位，
     // 否则缩放后图标框会把周围文字全部挤掉。
-    const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) &&
+    const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) && !gone(n) &&
       !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
       const s = atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
@@ -209,22 +220,42 @@
 
     // 8) 标记：区域层节点已由区域面承载，不再单独画小点
     nodes.forEach(n => {
-      if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id)) {
+      if (n.unknown || hideMarker(n) || regionLayerIds.has(n.id) || gone(n)) {
         n._markerR = 0; n._hidden = true; return;
       }
       const type = atlasMarkerTypeOf(n);
       n._hidden = type === 'none';
       if (type === 'none') { n._markerR = 0; return; }
-      // 已配建筑素材的节点：圆点默认收起，指到素材上才显示在素材正中
       const stamped = n._hasStamp && n._stampBox;
-      if (stamped && n !== mapHoverNode && n.id !== mapEditSelected) { n._markerR = 0; return; }
+      const highlighted = n === mapHoverNode || n.id === mapEditSelected;
       const s = stamped
         ? { x: n._stampBox.x + n._stampBox.w / 2, y: n._stampBox.y + n._stampBox.h / 2 }
         : atlasNodeScreen(n);
       const size = markerSizes[n.id] || atlasMarkerSizeOnScreen(n.rank || 2, rect);
       if (!onStage(s.x, s.y, size)) { n._markerR = 0; n._hidden = true; return; }
-      drawAtlasMarker(ctx, type, s.x, s.y, size, n === mapHoverNode || n.id === mapEditSelected);
-      n._markerR = Math.max(12, size);
+      if (stamped) {
+        // 已配建筑素材的节点：符号默认收起，指到素材上才亮
+        n._markerR = Math.max(12, size);
+        if (highlighted) {
+          if (legacyMain) drawAtlasMarker(ctx, type, s.x, s.y, size, true);
+          else drawAtlasStampHalo(ctx, n._stampBox, atlasGlyphColor(n));
+        }
+      } else if (legacyMain) {
+        drawAtlasMarker(ctx, type, s.x, s.y, size, highlighted);
+        n._markerR = Math.max(12, size);
+      } else {
+        drawAtlasGlyph(ctx, atlasGlyphOf(n), s.x, s.y, size, atlasGlyphColor(n), highlighted);
+        n._markerR = Math.max(12, size);
+      }
+      // 可下钻角标：有下辖的 L3 根挂一个小圆标，提示点开还有局部图
+      if (!legacyMain && n.isContainer) {
+        if (stamped) {
+          const b = n._stampBox;
+          drawAtlasKidsBadge(ctx, b.x + b.w - 4, b.y + b.h - 6, n.kids);
+        } else {
+          drawAtlasKidsBadge(ctx, s.x + size * 0.42, s.y + size * 0.42, n.kids);
+        }
+      }
     });
 
     // 9) 节点名 / 航路名
@@ -286,6 +317,11 @@
       regionVisible: kept.filter(b => b.kind === 'region').length,
       compassBadgeMinGapPx: Math.round(compassGap),
       nodeCount: nodes.length,
+      // 双尺度验收用：主图实际贴了几张 stamp、几个几何符号；all 下 stampsDrawn 与改动前一致
+      stampsDrawn: stampResult.drawn || 0,
+      glyphCount: nodes.filter(n => !n._hidden && !n._hasStamp && atlasMarkerTypeOf(n) !== 'none').length,
+      mainHiddenCount: nodes.filter(n => n.mainHidden).length,
+      stampPolicy: atlasStampPolicy(),
       zoomZ: +zoomZ.toFixed(2),
       fitKx: +(mapView.fitKx || 0).toFixed(2),
       kx: +(mapView.kx || 0).toFixed(2),
@@ -308,6 +344,8 @@
     } else if (mapHoverNode) {
       const n = mapHoverNode;
       const badge = n.evidence ? '有原文方位证据' : '近似摆放';
-      drawMapTooltip(ctx, `${n.name} · ${badge}`);
+      // 有下辖的 L3 根点开是局部图，叶子才是地点详情：悬停时先把去向说清楚
+      const drill = !legacyMain && n.isContainer ? ` · 下辖 ${n.kids}，点击展开局部图` : '';
+      drawMapTooltip(ctx, `${n.name} · ${badge}${drill}`);
     }
   }
