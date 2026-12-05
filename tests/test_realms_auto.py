@@ -27,6 +27,47 @@ def run(script, *args):
                           capture_output=True, text=True, encoding="utf-8")
 
 
+class CheckCommandTest(unittest.TestCase):
+    """check 的 power_history 校验读的是 atlas。
+
+    以前它只认 data.json：纯 atlas 的书永远落在「只校验体系文件」那条分支，
+    战力时间线指向不存在的境界也报「无错误」。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.book = Path(self.tmp.name) / "book"
+        (self.book / "chapters").mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, power_history):
+        from novel_atlas.store import write_atlas
+        realms = [{"id": "r_01", "name": "炼气", "order": 1},
+                  {"id": "r_02", "name": "筑基", "order": 2}]
+        (self.book / "realms.json").write_text(
+            json.dumps({"realms": realms, "power_history": {}}, ensure_ascii=False),
+            encoding="utf-8")
+        write_atlas(self.book, {"entities": [
+            {"id": "e_jia", "name": "甲", "power_history": power_history}]})
+
+    def test_unknown_realm_in_atlas_is_reported(self):
+        self._write([{"ch": 1, "realm": "r_01"}, {"ch": 9, "realm": "r_none"}])
+        proc = run("realms.py", "--book", str(self.book), "check", "realms.json")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("r_none 不在体系中", proc.stdout)
+        self.assertIn("战力时间线", proc.stdout)
+
+    def test_json_reports_entities_were_checked(self):
+        self._write([{"ch": 1, "realm": "r_01"}, {"ch": 9, "realm": "r_02"}])
+        proc = run("realms.py", "--book", str(self.book), "check", "realms.json", "--json")
+        doc = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(doc["checked_data"])
+        self.assertEqual(doc["entities"], 1)
+
+
 def w(count, first):
     """一个扫描结果里的境界词记录。"""
     return {"count": count, "weight": float(count), "first_ch": first,

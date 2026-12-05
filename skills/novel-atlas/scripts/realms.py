@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
 
 # 通用境界词表（按从低到高的常见序列，仅作候选提示，不预设某本书的顺序）
 REALM_WORDS = [
@@ -246,7 +247,7 @@ def report(words, layers, techs, chapters):
 
 
 def check(root, spec_path, as_json: bool = False):
-    """校验体系文件；有 data.json 时再校验 power_history。"""
+    """校验体系文件；书目录里有 atlas 时再校验 power_history。"""
     spec_path = Path(spec_path)
     if not spec_path.is_file():
         # 没命中境界词的书本来就不写 realms.json（都市/悬疑/短篇常见）。
@@ -278,8 +279,9 @@ def check(root, spec_path, as_json: bool = False):
             if isinstance(val, str) and not QUOTE_RE.search(val):
                 errs.append(f"{r.get('name')} 的 {key} 格式应为 chN:pM：{val}")
 
-    data_path = Path(root) / "data.json"
-    if not data_path.exists():
+    # 战力时间线在 atlas 的 entities 切片里。以前这里只读 data.json：纯 atlas 的书
+    # 永远走「只校验体系文件」那条分支，power_history 的检查形同虚设。
+    if not manifest_path(root).is_file():
         code = 0 if not errs else 1
         if as_json:
             emit_json("realms check", root, code, spec=str(spec_path),
@@ -287,15 +289,17 @@ def check(root, spec_path, as_json: bool = False):
                       errors=errs, warnings=[])
             return code
         print(f"校验体系 {spec_path}: {len(realm_list)} 个境界")
-        print("\n".join(errs) if errs else "无错误（未找到 data.json，只校验体系文件）")
+        print("\n".join(errs) if errs else
+              "无错误（书目录里还没有 atlas/，只校验体系文件；"
+              "跑 merge.py 之后再 check 会一并核对 power_history）")
         return code
 
     order = {r["id"]: r.get("order", 99) for r in realm_list}
     stages = {r["id"]: set(r.get("stages") or []) for r in realm_list}
 
-    data = json.loads(data_path.read_text(encoding="utf-8"))
+    entities = AtlasStore(root, needs=("entities",)).data.get("entities") or []
 
-    for e in data["entities"]:
+    for e in entities:
         ph = e.get("power_history") or []
         for i, p in enumerate(ph):
             if p.get("realm") not in order:
@@ -311,10 +315,9 @@ def check(root, spec_path, as_json: bool = False):
     if as_json:
         emit_json("realms check", root, code, spec=str(spec_path),
                   realms=len(realm_list), checked_data=True,
-                  entities=len(data["entities"]),
-                  errors=errs, warnings=warns)
+                  entities=len(entities), errors=errs, warnings=warns)
         return code
-    print(f"校验 {len(data['entities'])} 个实体")
+    print(f"校验体系 {spec_path}: {len(realm_list)} 个境界 · {len(entities)} 个实体的战力时间线")
     print("\n".join(errs) if errs else "无错误")
     if warns:
         print("\n降境警告：")

@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
 
 LOG_NAME = "failures.jsonl"
 
@@ -64,13 +65,15 @@ def _error_rows(entries):
 
 
 def _low_confidence(book: Path):
-    """从 data.json 找低置信与未标注的断言（只统计，不改数据）。"""
-    p = book / "data.json"
-    if not p.exists():
+    """从 atlas 找低置信与未标注的断言（只统计，不改数据）；没有档案时返回 None。
+
+    只加载 relations / foreshadows 两个域：低置信标注只在这两处。
+    """
+    if not manifest_path(book).is_file():
         return None
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+        data = AtlasStore(book, needs=("relations", "foreshadows")).data
+    except SystemExit:                   # 切片缺失或损坏：统计不了就不统计，不拖垮台账
         return None
     out = {"relations": {"low": [], "unmarked": 0},
            "foreshadows": {"low": [], "unmarked": 0}}
@@ -148,7 +151,7 @@ def stats(book: Path, args):
     for b, n in worst_batch:
         print(f"  {b}: {n} 次")
     if low is None:
-        print("低置信断言：还没有 data.json，跳过")
+        print("低置信断言：还没有 atlas/（先跑 merge.py 生成档案），跳过")
         return code
     rel_low, fs_low = low["relations"]["low"], low["foreshadows"]["low"]
     print("低置信断言（建议人工复核）：")

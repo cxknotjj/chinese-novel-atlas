@@ -7,6 +7,7 @@
 
 import copy
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,55 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from validate import Report, validate  # noqa: E402
+from novel_atlas.store import write_atlas  # noqa: E402
+
+SAMPLE = ROOT / "output" / "fictional"
+
+
+class ValidateSourceTest(unittest.TestCase):
+    """validate 只认 atlas：目录里留着旧 data.json 时，校验的不能再是那份旧文件。"""
+
+    @staticmethod
+    def make_book(tmp) -> Path:
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        book = Path(tmp) / "book"
+        book.mkdir()
+        write_atlas(book, AtlasStore(SAMPLE, needs=ALL_DOMAINS).data)
+        return book
+
+    @staticmethod
+    def run_validate(book):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "validate.py"), "--book", str(book)],
+            capture_output=True, text=True, encoding="utf-8")
+
+    def test_stale_data_json_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = self.make_book(tmp)
+            # 一份自相矛盾的旧文件：关系指向不存在的实体。校验它必然报错
+            (book / "data.json").write_text(json.dumps(
+                {"meta": {}, "relations": [{"s": "ghost_a", "t": "ghost_b"}]}),
+                encoding="utf-8")
+            out = self.run_validate(book)
+            self.assertNotIn("ghost", out.stdout + out.stderr, "校验的是旧 data.json")
+            self.assertIn("未参与校验", out.stderr)
+            self.assertTrue(out.stdout.splitlines()[0].endswith("atlas"), out.stdout[:200])
+
+    def test_data_json_only_book_is_asked_to_migrate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "book"
+            book.mkdir()
+            (book / "data.json").write_text("{}", encoding="utf-8")
+            out = self.run_validate(book)
+            self.assertNotEqual(out.returncode, 0)
+            self.assertIn("slices.py", out.stderr)
+            self.assertIn("migrate", out.stderr)
+
+    def test_atlas_only_book_reports_the_atlas_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.run_validate(self.make_book(tmp))
+            self.assertTrue(out.stdout.splitlines()[0].endswith("atlas"), out.stdout[:200])
+            self.assertNotIn("data.json", out.stdout + out.stderr)
 
 
 class ContractTest(unittest.TestCase):
@@ -554,6 +604,7 @@ class EvidenceCheckTest(unittest.TestCase):
             place["first_ch"] = 2
             (book / "data.json").write_text(
                 json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            write_atlas(book, data)
             out = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "validate.py"),
                  "--book", str(book), "--first-ch"],

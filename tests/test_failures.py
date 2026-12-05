@@ -20,6 +20,7 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.book import CONFIDENCE_OF, CONFIDENCE_RANK  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
+from novel_atlas.store import write_atlas  # noqa: E402
 
 
 def run(script, *args):
@@ -148,11 +149,13 @@ class FailuresReportTest(unittest.TestCase):
         (root / "out" / "failures.jsonl").write_text(
             "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
             encoding="utf-8")
-        (root / "data.json").write_text(json.dumps({
+        # 低置信标注在 atlas 里（纯 atlas 形态，没有 data.json）
+        write_atlas(root, {
             "relations": [{"s": "e_a", "t": "e_b", "confidence": "low"},
                           {"s": "e_a", "t": "e_c"}],
-            "foreshadows": [],
-        }, ensure_ascii=False), encoding="utf-8")
+            "foreshadows": [{"id": "f_1", "content": "旧信", "confidence": "low"},
+                            {"id": "f_2", "content": "玉佩"}],
+        })
         return root
 
     def test_stats_separates_records_from_problems(self):
@@ -176,6 +179,10 @@ class FailuresReportTest(unittest.TestCase):
             self.assertEqual(doc["by_code"][0]["count"], 2)
             self.assertEqual(doc["by_code"][0]["distinct"], 1)
             self.assertEqual(doc["low_confidence"]["relations"]["low"], ["e_a→e_b"])
+            self.assertEqual(doc["low_confidence"]["relations"]["unmarked"], 1)
+            self.assertEqual(doc["low_confidence"]["foreshadows"]["low"], ["f_1：旧信"])
+            self.assertEqual(doc["low_confidence"]["foreshadows"]["unmarked"], 1)
+            self.assertFalse((root / "data.json").exists(), "低置信统计不该依赖 data.json")
 
     def test_export_groups_by_code(self):
         with tempfile.TemporaryDirectory() as tmp:

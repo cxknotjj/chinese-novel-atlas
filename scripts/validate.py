@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate.py — 按 references/schema.md 与 references/schema-spatial.md 的规则校验 data.json。
+"""validate.py — 按 references/schema.md 与 references/schema-spatial.md 的规则校验 atlas 档案。
 
 schema 是契约，这个脚本是契约的执行者。校验不通过时**不要手改数据蒙混过去**，
 先判断是抽取错了还是契约该改。
@@ -22,7 +22,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
-from novel_atlas.store import ALL_DOMAINS, AtlasStore, check_atlas  # noqa: E402
+from novel_atlas.store import (  # noqa: E402
+    ALL_DOMAINS, AtlasStore, check_atlas, manifest_path,
+)
 
 RELATION_TYPES = {"kinship", "marriage", "romance", "service",
                   "mentorship", "alliance", "conflict", "social"}
@@ -887,7 +889,7 @@ def validate(data, report, chunk_meta=None, book=None):
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="校验 data.json 契约与剧情一致性")
+    ap = argparse.ArgumentParser(description="校验 atlas 档案的契约与剧情一致性")
     add_book(ap)
     add_json(ap)
     ap.add_argument("--strict", action="store_true", help="警告也按失败处理")
@@ -901,19 +903,25 @@ def main():
     args = ap.parse_args()
 
     book = book_of(args.book)
-    p = book / "data.json"
-    if p.is_file():
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as e:
-            raise SystemExit(f"{p} 不是合法 JSON：{e}")
-    else:
-        data = AtlasStore(book, needs=ALL_DOMAINS).data
+    # atlas 是唯一数据目录：旧书先迁移。以前这里「有 data.json 就优先读它」，
+    # 目录里留着过时的旧文件时，校验的是旧内容，atlas/ 里真正被读的数据反而没人看。
+    if not manifest_path(book).is_file():
+        if (book / "data.json").is_file():
+            raise SystemExit(
+                f"这本书只有 data.json，还没有 atlas/\n"
+                f"  先运行：python scripts/slices.py --book {book} migrate\n"
+                "  迁移会生成 atlas/ 并删除旧 data.json；之后所有命令只认 atlas。")
+        raise SystemExit(f"缺少 {manifest_path(book)}\n"
+                         f"  先跑 merge.py --book {book} 生成 atlas 目录")
+    data = AtlasStore(book, needs=ALL_DOMAINS).data
+    if (book / "data.json").is_file():
+        # slices.py migrate --keep-legacy 会留下旧文件；它可能已经过时，只提示不读
+        print(f"注意      {book / 'data.json'} 未参与校验（atlas/ 是唯一数据目录）",
+              file=sys.stderr)
 
     rep = Report()
-    if (book / "atlas").is_dir():
-        for msg in check_atlas(book, data):
-            rep.err("atlas", msg)
+    for msg in check_atlas(book):
+        rep.err("atlas", msg)
     cm_path = book / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
     validate(data, rep, chunk_meta=cm, book=book)
@@ -949,7 +957,7 @@ def main():
         )
         return code
 
-    print(f"校验 {p}")
+    print(f"校验 {manifest_path(book).parent}")
     print(f"  实体 {len(data.get('entities') or [])} · 关系 {len(data.get('relations') or [])}"
           f" · 章节 {len(data.get('chapters') or [])} · 伏笔 {len(data.get('foreshadows') or [])}"
           f" · 境界 {len(data.get('realms') or [])}")
