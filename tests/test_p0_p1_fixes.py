@@ -134,8 +134,11 @@ def test_project_entry():
                "--book", str(FIXTURE), "--cutoff", "20", "--out", str(out)]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        payload = json.loads((out / "data.json").read_text(encoding="utf-8"))
-        assert payload["_reader"]["cutoff_ch"] == 20
+        # 产物是 atlas 形态的书目录：下游的 build / validate 只认它
+        assert (out / "atlas" / "manifest.json").is_file(), proc.stdout
+        assert not (out / "data.json").exists(), "默认不该再生成 data.json"
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        payload = AtlasStore(out, needs=ALL_DOMAINS).data
         assert payload["meta"]["coverage"]["chapters_done"] == 20
         rep = Report()
         validate(payload, rep)

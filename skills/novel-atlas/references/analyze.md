@@ -262,7 +262,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
 - `anomalies.json` 只产疑点，不给改稿建议；每条必须有 `evidence`，没有证据不进入索引；`rule_error` 这类规则自身报错可例外。
-- **只看前 N 章的一等入口**：`project.py --cutoff 50`（默认产出 `output/{书名}/project-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。产物是 `data.json`，可直接喂给 `build.py` 出单页地图集。不要再手写 build-50.py。
+- **只看前 N 章的一等入口**：`project.py --cutoff 50`（默认产出 `output/{书名}/project-50/`）。它一次完成文本安全投影、地点祖先闭包、`coverage` 重算和 `validate`；`--text strict` 会隐藏全书视角简介。产物是 atlas 形态的书目录（`atlas/` + `manifest.json`），可直接 `build.py --book "output/{书名}/project-50"` 出单页地图集，`validate` / `export` 同样直接认；不需要再 migrate。不要再手写 build-50.py。
 - 页面自带的进度条只是浏览器内投影，完整数据仍在文件里；要真正只发布前 N 章，必须用 `project.py` 生成冻结副本再分发。
 - 疑点报告在已分析 < 100 章时会写 `disabled_reason`（阈值 50 章 > 最长沉默），首页横幅会提示「0 条不等于没问题」。
 - 疑点复核交给 `references/audit.md`，不要在 analyze 里做“已修/误报”工作流。
@@ -281,7 +281,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
-- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`）、`--text safe|strict|raw`（默认 safe）、`--name`、`--skip-validate`。
+- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`，不能是书目录本身）、`--text safe|strict|raw`（默认 safe）、`--name <文件>`（另存一份单文件 JSON，默认只出 `atlas/`）、`--skip-validate`。
 - `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。

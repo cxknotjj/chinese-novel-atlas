@@ -73,7 +73,8 @@
 保证 `parent` 不悬空、路径能落到 L1。
 
 一次性产出独立副本：`python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50`
-（投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate）。
+（投影 + 祖先闭包 + 文本策略 + coverage 重算 + 自动 validate）。产物是 atlas 形态的书目录，
+`build.py` / `validate.py` / `export.py` 可直接对它运行；`_reader` 不落盘，页面会按 `coverage.chapters_done` 自行重算。
 
 这是**前端投影**，不替代服务端鉴权；真正不发布未来内容时应用 `project.py` 生成静态副本。
 

@@ -65,12 +65,16 @@ jobs:
           test -s anomalies.json
 
       - name: Chapter projection builds with a relative --out
-        # 曾经的 bug：build.py 以仓库根为 cwd 起子进程，相对 --out 被解析到别处
+        # 曾经的 bug：build.py 以仓库根为 cwd 起子进程，相对 --out 被解析到别处；
+        # 3.1.0 后 project.py 还只写 data.json，下游却只认 atlas/，照文档走第二步必挂
         working-directory: ${{ runner.temp }}/work
         run: |
           S="$RUNNER_TEMP/install/skills/novel-atlas/scripts"
           python "$S/project.py" --book . --cutoff 5 --out out/p5
-          test -s out/p5/data.json
+          test -s out/p5/atlas/manifest.json
+          test ! -e out/p5/data.json
+          python "$S/build.py" --book out/p5 --out out/p5/site
+          test -s out/p5/site/index.html
 
       - name: Query, audit, compare and export run without the repo
         working-directory: ${{ runner.temp }}/work
