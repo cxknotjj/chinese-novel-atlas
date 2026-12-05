@@ -205,6 +205,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "o
 3. **读者版截断**：只画 `first_ch <= cutoff_ch` 的区域、节点、路线、stamp；未来层不画。
 4. **示意 2D 可以随机摆放**：`map_layout` 只保证 `places.parent` 包含关系；原文没写方位时可随机/自动摆放并避开建筑。坐标仍不是经纬度或原文方位证据，只有 `spatial_relations` 的 direction/distance 才对回原文。
 5. **缩放不裁装饰**：地图内容随缩放变化，纸底、题签和工具条保持屏幕尺寸；桌面右键拖拽、移动端单指拖拽平移，缩放百分比实时更新。
+6. **主图看关系，局部图看层级**：主图只给 L3 根地标配楼（同一区域最多 `maxPerRegion` 张，默认 2），区域面围着地标成形、不铺满父级；其余地点用几何符号表示类型。点有下辖的 L3 根打开局部图抽屉，用像素场分地盘 + 符号展示它的直接子地点，嵌套层级继续下钻。要回到旧渲染写 `"stampPolicy": "all"`。
 
 ---
 

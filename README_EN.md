@@ -35,6 +35,7 @@ The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `
 - **One dataset, many outputs.** Single-file settings atlas, map, setting compendium, character table, cross-book metrics.
 - **Reader-facing, spoiler-free.** A `cutoff_ch` truncates characters, relations, plot threads and map layers to your reading progress.
 - **Maps aren't stickers.** 21 hand-drawn webp base assets composited with 9 code/SVG variable layers.
+- **Two-scale maps.** The main map keeps only landmark stamps, with regions sized by their landmarks rather than by artwork; click a landmark that has children to open a pixel-field detail drawer that splits it into its direct sub-places.
 
 ## Install
 

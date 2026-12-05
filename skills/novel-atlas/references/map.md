@@ -73,13 +73,29 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 顺序建议：
 
-1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域**必填** `id`（`r_` 开头）、`name`、`shape`、`polygon`，`layer` 指向入口地点 id，`label_at` 可选。漏写 `name` 时审计会直接报 `regions[0].name 不能为空`。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画小点；区域名自动落在区域底边中点内侧，碰撞时退到底边外侧，不压建筑。
+1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域**必填** `id`（`r_` 开头）、`name`、`shape`、`polygon`，`layer` 指向入口地点 id，`label_at` 可选。漏写 `name` 时审计会直接报 `regions[0].name 不能为空`。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画点；区域名固定在面的视觉中心（一级地区有 `label_at` 就用它），固定位被占用时隐藏，不换位、不压建筑。
 2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
 3. **地形**：`terrain.ridges / rivers / lakes / islets` 只做水洗与氛围，不承担精确地理。`islets` 必须是 `{x,y,r}` 对象，不能写成数组。
 4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离；可选 `routes[].id` 供 `time_slices[].routes` 引用。
 5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。L1 底形按 `regions[].shape` 或 `regions[].base` 从 manifest 的 `role/type` 选取；景物通过 `atlas.stamps[].asset` 引用 asset id，不写文件路径。
 
 详细字段与 `stamps` 规则见 [web-contract.md](web-contract.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
+
+### 2.4 主图双尺度：主图看关系，局部图看层级
+
+示意 2D 默认把信息分到两个尺度上，配置都在 `map_layout.atlas`（字段契约见 [schema-spatial.md](schema-spatial.md) 的「主图双尺度」）：
+
+- **主图只留 L3 根地标**：没有 L3 祖先的 L3 才在主图自动配楼，同一 L2 下最多 `maxPerRegion` 张（默认 2）；L4 院落和嵌套 L3 不再贴楼，只进局部图。没有楼的地点用几何符号表示类型（方=城、三角=宗门、菱=秘境、圆=岛、点=普通地点）。
+- **区域面积按地标数量**：L2 的面是围着它可见 L3 根地标的色块，半径只看地标数（`regionRadius`），与素材画多大无关，也不再铺满父级。
+- **点开有下辖的 L3 根是局部图**：抽屉里用像素场分地盘 + 几何符号 + 名字展示它的直接子地点，不加载任何 stamp；嵌套 L3 还能继续展开。叶子点开是地点详情，共用同一个抽屉。
+
+写 `map_layout` 时的对应建议：
+
+- 想让一个地点在主图有楼：它是 L3 根（必要时调 `level`/`parent`），并且排得进名额；重要的用 `atlas.stamps` 显式 `attach`，显式永远优先。
+- 嵌套 L3、L4 也写 `nodes` 坐标：它们不上主图，但**局部图靠这些坐标分区**；没坐标的会进「未定位」列表，一个坐标都没有时只能均匀分区。
+- 觉得某块主图还是太密：先看审计 warning——多半是显式 `attach` 了 L4 或嵌套 L3。确实要留在主图就标 `places[].attrs.mainStamp: true`。
+- 原文强调某地「浩瀚/广大」：写 `places[].attrs.extent`（正数）并设 `"regionSizing": "extent"`。
+- 要回到双尺度之前的渲染：`"stampPolicy": "all"`（区域口径也会一并回落到旧算法）。
 
 ### 2.5 地图成熟度 M0–M4
 
@@ -94,8 +110,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 | 等级 | 条件 | 渲染行为 |
 |---|---|---|
 | **M0** | 没有地点，或只有地点索引、没有坐标/层级 | 只给地点列表；不画假地图 |
-| **M1** | `places.parent` 拓扑 或 有 `map_layout` 但方向/距离证据 <3 | 拓扑/示意图；节点可按包含关系随机摆放，只表达归属；标注“节点位置为示意/叙事导航” |
-| **M2** | 某一根层有 ≥3 条 `direction` / `distance` 证据 | 证据方位；不足 3 条自动回退 M1 |
+| **M1** | `places.parent` 拓扑 或 有 `map_layout` 但方向/距离证据 <3 | 拓扑/示意图；节点可按包含关系随机摆放，只表达归属；标注“节点位置为示意/叙事导航”。局部图只能按层级列表或均匀分区，不承诺方位 |
+| **M2** | 某一根层有 ≥3 条 `direction` / `distance` 证据 | 证据方位；不足 3 条自动回退 M1。局部图里子地点有示意坐标就按坐标分区，没坐标的进「未定位」列表 |
 | **M3** | ≥2 个显式 `layer`（位面/父地图下钻/星域） | 多层地图；层筛选，不把不同层硬塞进一张平面 |
 | **M4** | `map_layout.time_slices` 非空且切片带章号 | 时态地图；读者版按 cutoff 隐藏未来切片 |
 
@@ -179,7 +195,16 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 - `atlas.stamps.asset` 是否属于 manifest 的 web 资产
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
+- 双尺度字段的取值：`stampPolicy`、`maxPerRegion`、`regionSizing`、`regionRadius`、`regionPadding`、`detailView`
 - L1/L2 地点的归属线索（`attrs` 点名 org）是否有势力面覆盖；漏了会提示「地图不会显示这块势力」
+
+除归属线索外，双尺度还有三类 warning，都是「不阻断构建、但主图可能不是你要的样子」：
+
+- 显式 `attach` 了 L4 或嵌套 L3（`stampPolicy: all`、标了 `attrs.mainStamp: true` 的除外）——显式配置永远优先，楼会照画，想干净就删掉这条 attach；
+- 同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`——自动配图有名额上限、显式的不受限，主图偏密多半出在这里；
+- 区域半径被 `regionRadius.max` 截断，或超过画布宽度的四分之一。
+
+另外 `places[].attrs.mainStamp: true`（强制嵌套 L3 / L4 上主图）本身也会留一条提示：这类例外多了主图又会变密。
 
 数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步写 `map_layout`。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build` 在没有 `map_layout` 时仍会出页，但那是拓扑回退页，终端会再提示一次。
 
@@ -211,6 +236,8 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 3. 「导出」下载 `<书名>-map-layout.json`，包含节点、区域、路线、地形、atlas、time_slices。这是示意坐标，不是证据坐标；合并回 `data.json` 前先跑 `atlas_map.py audit`。
 4. 「PNG / SVG」导出当前视图；SVG 当前是位图封装，不是矢量重绘。
 5. M3 用层筛选下钻；M4 数据出现 `时间切片` 下拉（全部 / 第 N 章），选中后按切片过滤。读者版地图受 `cutoff_ch` 约束，未来层/节点/路线/切片不画。
+6. 点有下辖的 L3 根打开**局部图抽屉**（桌面在右侧、手机在底部，工具栏照常可用）：像素场分地盘 + 几何符号 + 名字，不加载任何 stamp。抽屉里有面包屑、返回上一层、在主图中定位（关掉抽屉并把主图居中放大到这里）、局部图 PNG；嵌套 L3 还能继续展开。`Esc` 关闭、`Backspace` 返回上一层，手机按住抽屉头部下滑关闭。叶子点开是地点详情，共用同一个抽屉壳。
+7. 抽屉开着时切层、切时间切片或改阅读进度，页面会重渲染，抽屉随之关闭——局部图始终跟着当前进度与切片走。
 
 **发布边界**：地图 PNG/SVG 是传播物；`map_layout` 仍是唯一可编辑源。不要把导出图当数据源反向 OCR。
 
@@ -251,6 +278,12 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - 题签/印章/罗盘/免责声明不压地图内容
 - 建筑不会因为层切换掉到画布中心
 - 控制台无 JS 报错
+- 主图只留 L3 根地标的楼，L4 与嵌套 L3 没有 stamp；同一 L2 的主图 stamp 不超过 `maxPerRegion`（显式的除外，审计会提示）
+- 点有下辖的 L3 根开局部图、点叶子开地点详情，两者在同一个抽屉里；抽屉里不出现任何 stamp 素材，直接子地点全部出现（没坐标的列在「未定位」里）
+- 局部图里：下钻、返回上一层、在主图中定位、`Esc` 都可用；手机上是底部抽屉，下滑能关闭
+- 拖拽/平移主图不会误开抽屉（位移小于 3px 才算点击）
+
+`window.__atlasMap.stats()` 里的 `stampsDrawn` / `glyphCount` / `stampPolicy` / `regionSizing` 可用来核对主图实际画了什么；具体数字随数据集变化，不要写死。
 
 ## 不要做
 

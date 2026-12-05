@@ -2,6 +2,43 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.2.0 — 2026-12-05
+
+**示意 2D 改成双尺度：主图只留 L3 根地标的楼，点开有下辖的 L3 根进入像素场局部图。**
+设计稿见 `docs/map-two-scale-plan.md`，字段契约见 `references/schema-spatial.md` 的「主图双尺度」。
+
+**主图减负。** 新增 `map_layout.atlas.stampPolicy`（默认 `landmarks`）：只给 L3 根（没有 L3
+祖先的 L3）自动配楼，同一 L2 下与显式条目合计最多 `maxPerRegion` 张（默认 2，按 rank → 有下辖 →
+首现章 → id 排序）；L4 院落和嵌套 L3 不再贴楼，L2 区域面也不自动配楼。没有楼的地点改用几何符号
+表示类型（方=城、三角=宗门、菱=秘境、圆=岛、点=普通地点），有下辖的 L3 根带数量角标。
+嵌套 L3 不再上主图，以它为端点的路线落到最近的可见祖先上。
+
+**区域面积与素材大小分开。** 新增 `regionSizing`（默认 `stamp-count`）与 `regionRadius`：
+L2 区域面是围着它可见 L3 根地标的色块，半径 `r(n) = clamp(base + step × √n, min, max)`，
+不再按素材外框撑开、也不再铺满父级；没有地标的 L2 不生成区域面。国下挂州时父级面并进子级面
+再外扩 `regionPadding`；手写的 L2 `polygon` 当上限与兜底。`atlas2dSurfaceMasks` 增加
+`maxDistance` 与 `aspect` 选项。
+
+**局部图抽屉。** 新增 `template/72-map-detail.js`：点有下辖的 L3 根打开抽屉，用像素场在父级
+轮廓内分地盘 + 几何符号 + 名字展示它的**直接子地点**，不加载任何 stamp 素材。子地点有示意坐标
+就按坐标，一个坐标都没有就均匀分区（界面说明只表达隶属），少于两个子地点退回列表。面包屑、
+返回上一层、在主图中定位、局部图 PNG；嵌套 L3 可继续下钻，L4 只打开详情；`Esc` 关闭、
+`Backspace` 返回，手机是底部抽屉、下滑关闭。遵守 `cutoff_ch` 与 `time_slices`。
+
+**回退与兼容。** `stampPolicy: all` 是完整回退：主图与改动前逐像素一致（区域口径也回落到旧的
+`content`）。主图节点的点击统一走一个入口，其余节点（叶子、L4）点开是地点详情，与局部图共用
+同一个抽屉壳；证据方位 / 拓扑视图仍用右侧面板。
+
+**审计。** `atlas_map.py audit` 校验 `stampPolicy` / `maxPerRegion` / `regionSizing` /
+`regionRadius` / `regionPadding` / `detailView` 的取值，并提示：显式给 L4 或嵌套 L3 配图、
+同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`、区域半径被截断或过大。
+
+**测试。** 新增 `tests/test_map_two_scale.py`（`tests/_map_viewer_harness.py` 用 node 直接执行
+真实的 viewer 模型代码），覆盖 stamp 决策、区域面积、局部图模型与抽屉壳契约。
+
+**注意。** 旧档案不做任何改动也能直接用：默认策略下主图的 L4、嵌套 L3 与 L2 入口节点不再有
+自动配的楼。想让它们继续留在主图，用 `atlas.stamps` 显式 `attach`，或整体设 `"stampPolicy": "all"`。
+
 ## 3.1.3 — 2026-12-05
 
 **逐项修复一轮全量排查出的问题：拆书起点丢章、冻结副本剧透泄漏，以及 3.1.0 迁移的剩余遗漏。**

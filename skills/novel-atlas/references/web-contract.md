@@ -80,6 +80,12 @@
 | `markers`       | object       | `{place_id: "city" / "sect" / "secret" / "danger" / "place" / "none"}` |
 | `titleByLayer`  | object       | `{layer_id: {text,sealCh,...}}`；切层时替换题签                                |
 | `stamps`        | array        | manifest 中 web 资产的摆放                                                   |
+| `stampPolicy`   | string       | 主图自动配楼的范围：`landmarks`（默认）/ `all` / `containers` / `none`；见下「主图双尺度」     |
+| `maxPerRegion`  | int          | 同一 L2 下自动 + 显式的 L3 根 stamp 合计上限，默认 2                             |
+| `regionSizing`  | string       | 区域面积口径：`stamp-count`（默认）/ `extent` / `content` / `authored`            |
+| `regionRadius`  | object       | `{base, step, min, max}`，区域半径 r(n) 的参数                                   |
+| `regionPadding` | number       | 父级面并进子级面后的外扩量                                                     |
+| `detailView`    | object       | `{enabled, mode, stamps, grid, maxDepth}`，局部图抽屉                             |
 | `seaTexture`    | bool         | 默认 `false`，代码画海面；`true` 叠 `water_sea_01` 纹理                            |
 | `terrainStamps` | bool         | 默认山脊用 `terrain_ridge_01` webp；`false` 回退代码墨线                          |
 | `palette`       | object       | 可覆盖颜色 token                                                            |
@@ -108,6 +114,18 @@
 | `layer`        | 无 `attach` 时按层过滤；有 `attach` 时以节点层为准          |
 
 **隐藏层规则**：节点被当前层过滤时，`attach` 的 stamp 直接不画，绝不落到画布中心。
+
+**显式优先规则**：`attach` 的条目任何层级都画，不受 `stampPolicy` 约束；所以显式给 L4 / 嵌套 L3 配图时审计只警告、不拦截，楼会照画。
+
+## 主图双尺度
+
+主图与局部图各回答一个问题，渲染侧的分工是固定的（取值与审计见 [schema-spatial.md](schema-spatial.md)）：
+
+- 主图：L1 底形 + L2 区域面 + **L3 根**地标的 stamp；其余地点是几何符号。
+- `stampPolicy: all` 是完整回退，主图保持双尺度之前的全部行为。
+- 没有 stamp 的地点：方 = 城/镇/村，三角 = 宗门/殿/观，菱 = 秘境/洞府/遗迹，圆 = 岛/礁，点 = 普通地点；大小只看 `rank`，颜色只表达分支或势力。
+- 区域面只跟可见 L3 根地标数走，不跟素材宽度走；手写的 `regions[].polygon` 在这里只当上限与兜底。
+- 局部图抽屉只读 `places.parent` 与 `map_layout.nodes` 的坐标，不请求 `_assets` 里的任何素材。
 
 ## 网页资产
 
