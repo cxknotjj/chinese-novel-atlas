@@ -526,6 +526,20 @@
       <canvas id="mapCanvas" class="map-canvas"></canvas>
       <div class="map-fallback" id="mapFallback" hidden></div>
       <div class="map-legend" id="mapLegend"></div>
+      <!-- 局部图抽屉：有下辖的 L3 根点开是像素场局部图，叶子点开是地点详情，共用这个壳 -->
+      <aside class="map-drawer" id="mapDrawer" hidden aria-label="局部图">
+        <div class="md-head">
+          <nav class="md-crumbs" aria-label="层级路径"></nav>
+          <button class="md-close" id="mapDetailClose" type="button" title="关闭（Esc）" aria-label="关闭局部图">×</button>
+        </div>
+        <div class="md-tools">
+          <button id="mapDetailBack" type="button" title="返回上一层（Backspace）">返回上一层</button>
+          <button id="mapDetailLocate" type="button" title="关闭抽屉，把主图居中到这里">在主图中定位</button>
+          <button id="mapDetailPng" type="button" title="导出局部图 PNG">PNG</button>
+        </div>
+        <div class="md-body"></div>
+        <div class="md-legend"></div>
+      </aside>
     </div>
     <div class="map-tray" id="mapTray" hidden>
       <div class="map-tray-head" id="mapTrayHead"></div>
@@ -562,6 +576,20 @@
 <template id="tpl-map-tray-head"><b>方位未知区</b><span class="map-tray-note"></span></template>
 <template id="tpl-map-child-chip"><button class="geo-chip"><span class="geo-chip-name"></span> <span class="geo-chip-ch"></span></button></template>
 <template id="tpl-map-path-btn"><button class="geo-jump"><span></span></button></template>
+
+<template id="tpl-map-detail-stage"><div class="md-stage"><canvas id="mapDetailCanvas" class="map-detail-canvas" aria-hidden="true"></canvas></div></template>
+<template id="tpl-map-detail-note"><p class="md-note"></p></template>
+<template id="tpl-map-detail-list">
+  <div class="md-list"><span class="md-list-title"></span><span class="geo-chip-row"></span></div>
+</template>
+<template id="tpl-map-detail-legend">
+  <span><i class="md-g md-g-square"></i>城 / 镇 / 村</span>
+  <span><i class="md-g md-g-triangle"></i>宗门 / 殿 / 观</span>
+  <span><i class="md-g md-g-diamond"></i>秘境 / 洞府 / 遗迹</span>
+  <span><i class="md-g md-g-circle"></i>岛屿 / 礁</span>
+  <span><i class="md-g md-g-dot"></i>普通地点</span>
+  <span><i class="md-g md-g-badge">N</i>可继续展开</span>
+</template>
 
 <template id="tpl-search">
   <div class="sp-title"></div>

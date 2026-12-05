@@ -31,8 +31,8 @@ def _modules() -> str:
 
 _PRELUDE = r'''
   // 正式页面里这些索引由 00-foundation 的 rebuildIndexes / rebuildPlaceTree 建好
-  const FULL_D = __DATA__;
-  const D = FULL_D;
+  const FULL_D = __FULL__;
+  const D = __DATA__;
   let cutoff = __CUTOFF__;
   let curView = 'map';
   const PALETTE = ['#A6314A', '#3D6B7D', '#6B4A7A', '#B8925A', '#5A7A5E'];
@@ -65,19 +65,25 @@ _EPILOGUE = r'''
     area: atlas2dArea,
     glyph: atlasGlyphOf,
     detail: id => buildDetailModel(id),
+    drillable: id => atlasDetailDrillable(placeById.get(id)),
+    weight: atlasDetailWeight,
+    setSlice: s => { mapSlice = s; },
     setAtlas(patch) { Object.assign(ATLAS, patch); refreshMapData(); }
   };
 '''
 
 
-def run_viewer(data: dict, body: str, cutoff: int = 9999):
+def run_viewer(data: dict, body: str, cutoff: int = 9999, full: dict | None = None):
     """把 data 交给 viewer 模型，执行 body（里面用 `api` 访问模型），返回它的 JSON 结果。
 
-    body 是函数体，return 的值必须能 JSON 化。
+    body 是函数体，return 的值必须能 JSON 化。full 是截断前的完整档案：正式页面里
+    读者进度把 D 裁过、FULL_D 保留全量，局部图靠两者的差判断「未来子地点」。
     """
     if NODE is None:
         raise RuntimeError("没有 node：无法执行 viewer 的地图模型")
-    source = ("(function () {" + _PRELUDE.replace("__DATA__", json.dumps(data, ensure_ascii=False))
+    source = ("(function () {" + _PRELUDE
+              .replace("__DATA__", json.dumps(data, ensure_ascii=False))
+              .replace("__FULL__", json.dumps(full if full is not None else data, ensure_ascii=False))
               .replace("__CUTOFF__", str(cutoff)) + "\n" + _foundation_slice() + "\n\n"
               + _modules() + "\n" + _EPILOGUE + "})()")
     script = ("const api = " + source + ";\n"

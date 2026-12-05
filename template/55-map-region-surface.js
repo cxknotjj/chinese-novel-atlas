@@ -121,11 +121,13 @@
 
   // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
   // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
+  // opts.aspect：世界 y 的 1 单位在屏幕上等于 x 的 1/aspect（主图默认 3；局部图是正方形画布，传 1）
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
     const spread = o.spread || 1.1;
     const cell = 100 / G;
+    const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
     // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
     const fill = o.fillParent !== false;
@@ -142,11 +144,11 @@
         const r = Math.max(0.4, k.r || 1);
         const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread) / cell));
         const i1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.x + r * spread) / cell));
-        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * ATLAS_SURFACE_ASPECT) / cell));
-        const j1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.y + r * spread * ATLAS_SURFACE_ASPECT) / cell));
+        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * aspect) / cell));
+        const j1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.y + r * spread * aspect) / cell));
         for (let j = j0; j <= j1; j++) {
           const wy = (j + 0.5) * cell;
-          const ny = (wy - k.y) / (r * ATLAS_SURFACE_ASPECT);
+          const ny = (wy - k.y) / (r * aspect);
           for (let i = i0; i <= i1; i++) {
             const wx = (i + 0.5) * cell;
             const nx = (wx - k.x) / r;
@@ -178,7 +180,7 @@
           if (reach != null) {
             let ad = Infinity;
             for (let q = 0; q < kernels.length; q++) {
-              ad = Math.min(ad, Math.hypot(wx - kernels[q].x, (wy - kernels[q].y) / ATLAS_SURFACE_ASPECT));
+              ad = Math.min(ad, Math.hypot(wx - kernels[q].x, (wy - kernels[q].y) / aspect));
             }
             if (ad > reach) continue;
           }

@@ -91,8 +91,10 @@
     return best;
   }
 
-  /* ---------- 点位详情（复用右侧面板，补父级路径/子地点/空间关系） ---------- */
-  function openMapPlace(id) {
+  /* ---------- 点位详情（补父级路径/子地点/空间关系） ----------
+     host 可以是右侧面板，也可以是局部图抽屉：有下辖的 L3 根点开是局部图，
+     叶子点开是这份详情，两者共用一个抽屉壳。opener 决定点里面的路径/子地点后去哪。 */
+  function renderMapPlace(host, id, opener) {
     const p = placeById.get(id);
     if (!p) return;
     const path = placePath(p);
@@ -110,19 +112,19 @@
       sourceNote = '示意布局（非经纬度，叙事导航用近似摆放）';
     }
 
-    panelBody.replaceChildren(cloneTpl('tpl-panel-map-place'));
-    panelBody.querySelector('.ent-name-text').textContent = p.name;
-    panelBody.querySelector('.ent-meta').textContent =
+    host.replaceChildren(cloneTpl('tpl-panel-map-place'));
+    host.querySelector('.ent-name-text').textContent = p.name;
+    host.querySelector('.ent-meta').textContent =
       `地点 · 第 ${p.first_ch || '—'} 章首现${coordNote ? ` · ${coordNote}` : ''}${badgeNote}`;
-    panelBody.querySelector('.map-path-levels').textContent = `${path.length} 级层级`;
-    panelBody.querySelector('.map-kids-count').textContent = `${kids.length} 个下级地点`;
-    panelBody.querySelector('.map-source').textContent = sourceNote;
-    const descEl = panelBody.querySelector('.ent-desc');
+    host.querySelector('.map-path-levels').textContent = `${path.length} 级层级`;
+    host.querySelector('.map-kids-count').textContent = `${kids.length} 个下级地点`;
+    host.querySelector('.map-source').textContent = sourceNote;
+    const descEl = host.querySelector('.ent-desc');
     descEl.textContent = p.desc || '暂无档案描述。';
     const descBadge = textSafetyBadge(p);
     if (descBadge) descEl.append(descBadge);
 
-    const pathHost = panelBody.querySelector('.map-path');
+    const pathHost = host.querySelector('.map-path');
     if (path.length) {
       path.forEach((x, i) => {
         if (i) pathHost.append(document.createTextNode(' › '));
@@ -133,7 +135,7 @@
       });
     } else pathHost.textContent = '—';
 
-    const kidsHost = panelBody.querySelector('.map-kids');
+    const kidsHost = host.querySelector('.map-kids');
     if (kids.length) {
       kids.forEach(k => {
         const b = tplEl('tpl-map-child-chip');
@@ -146,12 +148,14 @@
       });
     } else {
       const empty = tplEl('tpl-geo-empty-span');
-      empty.textContent = '无下级地点记录';
+      // 子地点都在当前进度之后：明说，别让人以为档案漏了
+      const future = (FULL_D.places || []).some(k => k.parent === id);
+      empty.textContent = future ? '当前进度没有可见的子地点' : '无下级地点记录';
       kidsHost.append(empty);
     }
 
-    panelBody.querySelector('.map-rel-title').textContent = `相关空间关系 · ${rels.length}`;
-    const relHost = panelBody.querySelector('.map-rels');
+    host.querySelector('.map-rel-title').textContent = `相关空间关系 · ${rels.length}`;
+    const relHost = host.querySelector('.map-rels');
     if (rels.length) {
       rels.forEach(r => {
         const otherId = r.s === id ? r.t : r.s;
@@ -174,15 +178,22 @@
       empty.textContent = '没有记录在案的空间关系。';
       relHost.append(empty);
     }
-    panel.classList.add('open');
-    animatePanelBody();
-    panelBody.querySelectorAll('[data-map-goto]').forEach(el => {
+    host.querySelectorAll('[data-map-goto]').forEach(el => {
       el.addEventListener('click', () => {
         const t = el.getAttribute('data-map-goto');
-        if (placeById.has(t)) openMapPlace(t);
+        if (placeById.has(t)) opener(t);
         else if (byId.has(t)) select(t, { center: true });
       });
     });
+  }
+  function openMapPlace(id) {
+    renderMapPlace(panelBody, id, openMapPlace);
+    panel.classList.add('open');
+    animatePanelBody();
+  }
+  // 示意 2D 下优先走局部图抽屉（容器开局部图、其余开详情，共用一个壳）；其它情况用右侧面板
+  function activateMapNode(id) {
+    if (!openMapNode(id)) openMapPlace(id);
   }
 
   /* ---------- 渲染 ---------- */
@@ -553,6 +564,7 @@
       };
     }
 
+    bindMapDetailKeys();
     mapBindCanvas();
     mapResize(false);
   }
@@ -681,7 +693,7 @@
           refreshMapInspector();
           drawMap();
         } else if (!mapMoved) {
-          openMapPlace(mapDragNode.id);
+          activateMapNode(mapDragNode.id);
         }
       } else if (mapPanning && !mapMoved) {
         const rect = canvas.getBoundingClientRect();
@@ -690,7 +702,7 @@
           const org = byId.get(pol.org);
           if (org) renderLite(org);
         } else if (mapPressNode) {
-          openMapPlace(mapPressNode.id);
+          activateMapNode(mapPressNode.id);
         }
       }
       mapDragNode = null; mapPanning = false; mapLast = null; mapPressNode = null;
@@ -719,6 +731,11 @@
     stats: () => (mapModel && mapModel._stats) || null,
     canvas: () => document.getElementById('mapCanvas'),
     set2dLayer: l => { map2dLayer = l; renderMap(); },
-    setMode: m => { mapMode = m; renderMap(); }
+    setMode: m => { mapMode = m; renderMap(); },
+    // 局部图抽屉
+    openDetail: id => mapDetailJump(id),
+    closeDetail: () => closeMapDetail(),
+    getDetail: () => mapDetailModel,
+    getDetailState: () => ({ stack: mapDetailStack.slice(), info: mapDetailInfoId })
   };
 

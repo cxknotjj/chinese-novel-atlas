@@ -19,6 +19,7 @@
 | `65-map-overlays.js` | 路线、图标、地名、题签、印章、免责声明 |
 | `68-map-scene.js` | `drawMap2d` 场景合成、标签避让、悬停提示 |
 | `70-map-ui.js` | 地图交互、图层/切片选择、编排器、拖拽与保存 |
+| `72-map-detail.js` | 局部图抽屉：`buildDetailModel` / `drawDetailMap`、下钻与返回、主图定位（双尺度的第二尺度） |
 | `80-analysis.js` | 势力版图、章节节奏、境界表、伏笔 |
 | `90-search-boot.js` | 全书搜索、启动参数、动画循环初始化 |
 

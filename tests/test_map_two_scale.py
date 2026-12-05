@@ -360,6 +360,201 @@ class GlyphTest(unittest.TestCase):
                          "方=城 三角=宗门 菱=秘境 圆=岛 点=普通地点；显式 markers 优先")
 
 
+DETAIL_BODY = r'''
+  const id = __ID__;
+  const m = typeof id === 'function' ? null : api.detail(id);
+  if (!m) { __RAW__; return; }
+  process.stdout.write(JSON.stringify({
+    id: m.id, layout: m.layout, note: m.note, future: m.future, unlocated: m.unlocated,
+    path: m.path.map(p => p.name),
+    kids: m.kids.map(k => ({ id: k.id, level: k.level, glyph: k.glyph, isContainer: k.isContainer,
+      lx: k.lx == null ? null : +k.lx.toFixed(1), ly: k.ly == null ? null : +k.ly.toFixed(1) })),
+    parts: m.parts ? m.parts.map(p => p.id) : null,
+    areas: Object.fromEntries((m.parts || []).map(p => [p.id, +Math.abs(api.area(p.polygon)).toFixed(1)])),
+    partArea: (m.parts || []).reduce((s, p) => s + Math.abs(api.area(p.polygon)), 0),
+    frameArea: m.frame ? Math.abs(api.area(m.frame)) : 0
+  }));
+'''
+
+
+def detail(data, place_id, cutoff=9999, full=None, pre=""):
+    """buildDetailModel(place_id) 的摘要；pre 里可以先调 api.setSlice / api.setAtlas。"""
+    body = ("const __ID__ = " + repr(place_id) + ";\n" + pre + "\n" +
+            DETAIL_BODY.replace("__ID__", "__ID__").replace("__RAW__;", "process.stdout.write('null');"))
+    return harness.run_viewer(data, body, cutoff=cutoff, full=full)
+
+
+# 甲城是个容器：两个子地点有示意坐标（一东一西），一个没有；另有嵌套 L3、兄弟和祖先
+CITY = [
+    place("p_land", "甲大陆", 1),
+    place("p_guo", "甲国", 2, "p_land"),
+    place("p_city", "甲城", 3, "p_guo"),
+    place("p_fu", "甲府", 4, "p_city", first_ch=9),
+    place("p_jie", "甲街", 3, "p_city", first_ch=12),
+    place("p_jie_si", "甲寺", 4, "p_jie"),
+    place("p_yuan", "甲园", 4, "p_city", first_ch=15),
+    place("p_xiang", "甲村", 4, "p_city", first_ch=18),
+    place("p_other", "乙城", 3, "p_guo"),
+]
+CITY_NODES = [node("p_city", 50, 50, rank=1), node("p_fu", 53, 54), node("p_jie", 47, 53),
+              node("p_xiang", 51, 46)]
+
+
+@unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
+class DetailModelTest(unittest.TestCase):
+    def test_only_direct_children_appear(self):
+        """局部图只画当前容器的直接子地点：兄弟、祖先、孙辈都不进来。"""
+        out = detail(book(CITY, CITY_NODES), "p_city")
+        self.assertEqual([k["id"] for k in out["kids"]], ["p_fu", "p_jie", "p_yuan", "p_xiang"])
+        self.assertEqual(out["path"], ["甲大陆", "甲国", "甲城"])
+        self.assertEqual(out["future"], 0)
+
+    def test_coordinates_layout_keeps_relative_direction(self):
+        out = detail(book(CITY, CITY_NODES), "p_city")
+        self.assertEqual(out["layout"], "coordinates")
+        pos = {k["id"]: k for k in out["kids"]}
+        self.assertGreater(pos["p_fu"]["lx"], 50, "甲府在主图上偏东，局部图里也在中线右边")
+        self.assertLess(pos["p_jie"]["lx"], 50, "甲街偏西")
+        self.assertGreater(pos["p_fu"]["ly"], 50, "甲府偏南")
+        # 没有示意坐标的进「未定位」列表，不编位置
+        self.assertEqual(out["unlocated"], ["p_yuan"])
+        self.assertEqual(sorted(out["parts"]), ["p_fu", "p_jie", "p_xiang"])
+        self.assertIn("示意坐标", out["note"])
+        self.assertNotIn("甲园", out["note"])
+
+    def test_nested_l3_can_drill_but_l4_cannot(self):
+        flags = harness.run_viewer(book(CITY, CITY_NODES), """
+          process.stdout.write(JSON.stringify([api.drillable('p_jie'), api.drillable('p_fu'),
+            api.drillable('p_land'), api.drillable('p_nope')]));
+        """)
+        self.assertEqual(flags, [True, False, True, False], "嵌套 L3 与区域能展开，L4 和不存在的地点不能")
+        out = detail(book(CITY, CITY_NODES), "p_city")
+        self.assertEqual({k["id"]: k["isContainer"] for k in out["kids"]},
+                         {"p_fu": False, "p_jie": True, "p_yuan": False, "p_xiang": False})
+
+    def test_glyps_match_place_type(self):
+        out = detail(book(CITY, CITY_NODES), "p_city")
+        self.assertEqual({k["id"]: k["glyph"] for k in out["kids"]},
+                         {"p_fu": "dot", "p_jie": "square", "p_yuan": "dot", "p_xiang": "square"})
+
+    def test_parts_tile_the_frame_without_overlapping(self):
+        out = detail(book(CITY, CITY_NODES), "p_city")
+        self.assertLessEqual(out["partArea"], out["frameArea"] * 1.02, "同级地盘严格互斥")
+        self.assertGreater(out["partArea"], out["frameArea"] * 0.8, "父级轮廓内的地盘被瓜分干净")
+
+    def test_uniform_layout_when_nothing_has_coordinates(self):
+        nodes = [node("p_city", 50, 50, rank=1)]
+        out = detail(book(CITY, nodes), "p_city")
+        self.assertEqual(out["layout"], "uniform")
+        self.assertEqual(out["unlocated"], [])
+        self.assertEqual(sorted(out["parts"]), ["p_fu", "p_jie", "p_xiang", "p_yuan"])
+        self.assertIn("均匀分区", out["note"])
+        spots = {(k["lx"], k["ly"]) for k in out["kids"]}
+        self.assertEqual(len(spots), 4, "均匀铺开后各占一个位置")
+        self.assertTrue(all(4 <= k["lx"] <= 96 and 4 <= k["ly"] <= 96 for k in out["kids"]))
+
+    def test_single_child_falls_back_to_list(self):
+        places = [p for p in CITY if p["id"] in ("p_land", "p_guo", "p_city", "p_fu")]
+        out = detail(book(places, CITY_NODES), "p_city")
+        self.assertEqual(out["layout"], "list")
+        self.assertIsNone(out["parts"])
+        self.assertIn("不画分区", out["note"])
+        self.assertEqual([k["id"] for k in out["kids"]], ["p_fu"])
+
+    def test_no_visible_children_is_stated_not_drawn(self):
+        """cutoff 之后的子地点不出现，并明说「当前进度没有可见的子地点」。"""
+        cut_places = [p for p in CITY if p["id"] in ("p_land", "p_guo", "p_city")]
+        cut = book(cut_places, [node("p_city", 50, 50, rank=1)])
+        cut["places"][2]["first_ch"] = 3
+        out = detail(cut, "p_city", cutoff=20, full=book(CITY, CITY_NODES))
+        self.assertEqual(out["kids"], [])
+        self.assertIsNone(out["parts"])
+        self.assertEqual(out["frameArea"], 0, "不画空图")
+        self.assertIn("当前进度没有可见的子地点", out["note"])
+        self.assertEqual(out["future"], 4)
+
+    def test_time_slice_hides_future_children(self):
+        data = book(CITY, CITY_NODES)
+        data["map_layout"]["time_slices"] = [{"ch": 100, "label": "前期", "nodes": ["p_city", "p_fu"]}]
+        out = detail(data, "p_city", cutoff=200, pre="api.setSlice('100');")
+        self.assertEqual([k["id"] for k in out["kids"]], ["p_fu"], "切片只点名了甲府")
+        out = detail(data, "p_city", cutoff=200, pre="api.setSlice('all');")
+        self.assertEqual(len(out["kids"]), 4)
+        # 切片章号在 cutoff 之后：这个切片本身不可选，子地点照常全显示
+        out = detail(data, "p_city", cutoff=50, pre="api.setSlice('100');")
+        self.assertEqual(len(out["kids"]), 4)
+
+    def test_list_mode_and_disabled_switch(self):
+        out = detail(book(CITY, CITY_NODES), "p_city", pre="api.setAtlas({ detailView: { mode: 'list' } });")
+        self.assertEqual(out["layout"], "list")
+        self.assertIsNone(out["parts"])
+
+    def test_extent_and_rank_change_the_parcel_weight(self):
+        """核的权重决定地盘大小：rank 1 大、rank 3 小，attrs.extent 可以顶替，有上下限。"""
+        weights = harness.run_viewer(book(CITY, CITY_NODES), """
+          const w = (rank, extent) => api.weight({ rank, ref: { attrs: extent == null ? {} : { extent } } });
+          process.stdout.write(JSON.stringify([w(1), w(2), w(3), w(2, 1), w(2, 9), w(2, 0.01), w(2, 999)]));
+        """)
+        self.assertEqual(weights, [1.3, 1, 0.85, 1, 2, 0.8, 2.5])
+        places = [dict(p) for p in CITY]
+        next(p for p in places if p["id"] == "p_xiang")["attrs"] = {"extent": 36}
+        plain, boosted = detail(book(CITY, CITY_NODES), "p_city"), detail(book(places, CITY_NODES), "p_city")
+        self.assertGreater(boosted["areas"]["p_xiang"], plain["areas"]["p_xiang"] * 1.3,
+                           f"extent=36 的权重 2.5：{plain['areas']['p_xiang']} → {boosted['areas']['p_xiang']}")
+
+    def test_unknown_place_is_safe(self):
+        out = detail(book(CITY, CITY_NODES), "p_nope")
+        self.assertEqual(out["layout"], "list")
+        self.assertEqual(out["kids"], [])
+
+
+class DetailShellContractTest(unittest.TestCase):
+    """抽屉壳的源码契约：这些行为发生在浏览器里，单测不做完整 DOM 仿真。"""
+
+    def _read(self, name):
+        return (ROOT / "template" / name).read_text(encoding="utf-8")
+
+    def test_drawer_lives_in_the_map_stage(self):
+        html = self._read("viewer.html")
+        stage, drawer, tray = (html.index('class="map-stage"'), html.index('id="mapDrawer"'),
+                               html.index('class="map-tray"'))
+        self.assertTrue(stage < drawer < tray, "抽屉放在地图舞台里，只盖画布、不挡工具栏")
+        self.assertIn('id="mapDrawer" hidden', html, "默认关闭")
+        for part in ("mapDetailBack", "mapDetailLocate", "mapDetailClose", "mapDetailPng"):
+            self.assertIn(f'id="{part}"', html)
+        self.assertIn('class="md-crumbs"', html)
+        self.assertIn('id="tpl-map-detail-legend"', html)
+
+    def test_click_routes_through_one_shell(self):
+        ui = self._read("70-map-ui.js")
+        detail_src = self._read("72-map-detail.js")
+        self.assertEqual(ui.count("activateMapNode("), 3, "拖拽抬起与轻点都走同一个入口")
+        self.assertIn("function activateMapNode(id) {\n    if (!openMapNode(id)) openMapPlace(id);", ui)
+        self.assertIn("if (node && node.isContainer) mapDetailJump(id);", detail_src, "L3 根有下辖开局部图")
+        self.assertIn("else mapDetailShowInfo(id, true);", detail_src, "叶子开地点详情，仍在抽屉里")
+        self.assertIn("function renderMapPlace(host, id, opener)", ui, "点位详情可以画进抽屉")
+
+    def test_detail_map_loads_no_stamp_assets(self):
+        detail_src = self._read("72-map-detail.js")
+        for banned in ("drawAtlasStamp", "mapAsset(", "featheredImage", "drawAtlasTerrain", "drawAtlasPaper"):
+            self.assertNotIn(banned, detail_src, f"局部图不加载 stamp 素材：不该出现 {banned}")
+        self.assertIn("atlas2dSurfaceMasks(items, { grid: cfg.grid, aspect: 1 })", detail_src)
+        self.assertIn("atlas2dSurfaceFromMask(mask, { grid: cfg.grid })", detail_src)
+
+    def test_keyboard_and_back(self):
+        detail_src = self._read("72-map-detail.js")
+        self.assertIn("if (e.key === 'Escape') { closeMapDetail(); e.preventDefault(); }", detail_src)
+        self.assertIn("e.key === 'Backspace'", detail_src)
+        self.assertIn("b.className = 'md-kid';", detail_src, "子地点是原生按钮：Tab 能走到、Enter 能触发")
+
+    def test_drawer_is_a_side_panel_on_desktop_and_a_sheet_on_mobile(self):
+        css = self._read("viewer.css")
+        self.assertIn("width: min(600px, 92%);", css)
+        mobile = css[css.index("/* 手机：底部抽屉"):]
+        self.assertIn("height: 72%;", mobile)
+        self.assertIn("bottom: 8px;", mobile)
+
+
 class TwoScaleAuditTest(unittest.TestCase):
     def _audit(self, atlas=None, places=None, nodes=None):
         data = book(places or FLAT, nodes or FLAT_NODES, atlas or {})
