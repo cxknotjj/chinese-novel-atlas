@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
 
-from novel_atlas.anomaly_rules import build_anomalies  # noqa: E402
+from novel_atlas.anomaly_rules import (  # noqa: E402
+    build_anomalies, is_dead_status, rule_place_conflict, rule_timeline,
+)
 from novel_atlas.cutoff import filter_data, reader_meta  # noqa: E402
 from novel_atlas.map_levels import compute_map_levels  # noqa: E402
 from novel_atlas.versions import create_snapshot, diff_snapshots  # noqa: E402
@@ -256,6 +258,63 @@ class AnomalyTest(unittest.TestCase):
         self.assertEqual(build_anomalies(base_data(), live=10)["generated_at"], "")
         report = build_anomalies(base_data(), live=10, generated_at="2020-01-01T00:00:00Z")
         self.assertEqual(report["generated_at"], "2020-01-01T00:00:00Z")
+
+    def test_timeline_rule_fires_on_forward_reference(self):
+        """正则捕获的是字符串，以前直接交给只认数字的 _ch，恒为 None，规则从未触发。"""
+        data = base_data()
+        data["chapters"] = [
+            {"ch": 10, "title": "回望", "summary": "他想起后来的变故，也就是第50章之后的事。", "hook": ""},
+            {"ch": 20, "title": "", "summary": "三十年前，也就是第5章以后，再没人来过。", "hook": ""},
+            {"ch": 30, "title": "", "summary": "平静的一天。", "hook": "100章后会怎样？"},
+        ]
+        found = rule_timeline(data)
+        self.assertEqual([(a["chapter_range"], a["title"]) for a in found], [
+            ([10, 50], "第 10 章摘要提前引用第 50 章之后的事"),
+            ([30, 100], "第 30 章摘要提前引用第 100 章之后的事")])
+
+    def test_place_conflict_reports_each_pair_once(self):
+        """以前 (a, b) 与 (b, a) 各报一次，首条证据不同，去重拦不住。"""
+        def rel(id_, value, ch):
+            return {"id": id_, "s": "p1", "t": "p2", "kind": "direction", "value": value,
+                    "first_ch": ch, "evidence": {"ch": ch, "quote": f"{id_} 的原文"}}
+        data = base_data()
+        data["spatial_relations"] = [rel("sr_a", "south_of", 40), rel("sr_b", "north_of", 5)]
+        found = rule_place_conflict(data)
+        self.assertEqual(len(found), 1)
+        self.assertEqual([e["coordinate"] for e in found[0]["evidence"]], ["ch40", "ch5"])
+        self.assertEqual(sum(1 for a in build_anomalies(data)["anomalies"]
+                             if a["kind"] == "place_conflict"), 1)
+        # 三条里有两对相反组合，仍是同一对地点的一处冲突
+        data["spatial_relations"].append(rel("sr_c", "south_of", 60))
+        self.assertEqual(len(rule_place_conflict(data)), 1)
+        # 同向记录不算冲突
+        data["spatial_relations"] = [rel("sr_a", "north_of", 5), rel("sr_c", "north_of", 9)]
+        self.assertEqual(rule_place_conflict(data), [])
+
+    def test_death_status_phrases(self):
+        """只认明确的死因措辞：「生死未卜」「逃亡」不再升级为「记录已死亡」，
+        「被某人所杀」「斩杀」「已故」这些常见写法要认得出来。"""
+        for text in ("死亡", "已死", "陨落", "被杀", "身死道消", "被吸干精血而亡",
+                     "被仇家所杀", "遭人斩杀", "被围杀", "已故", "被斩首", "形神俱灭",
+                     "重伤不治", "被毒杀", "坐化"):
+            with self.subTest(dead=text):
+                self.assertTrue(is_dead_status(text))
+        for text in ("生死未卜", "下落不明，生死不知", "逃亡海外", "假死脱身", "不死之身",
+                     "誓死效忠", "流亡", "亡命天涯", "被追杀", "重伤", "闭关", "走火入魔",
+                     "被刺杀未遂", "重伤未死"):
+            with self.subTest(alive=text):
+                self.assertFalse(is_dead_status(text), text)
+        # 死亡措辞与「没死」的说法同时出现：拿不准就不升级
+        self.assertFalse(is_dead_status("假死脱身，后身亡"))
+        # 规则层面：状态写「生死未卜」的仍是较轻的那一类
+        data = base_data()
+        data["entities"][2]["attrs"] = {"状态": "生死未卜"}
+        kinds = {a["kind"] for a in build_anomalies(data, live=10)["anomalies"]}
+        self.assertNotIn("death_reappearance", kinds)
+        self.assertIn("entity_after_last", kinds)
+        data["entities"][2]["attrs"] = {"状态": "被仇家所杀"}
+        self.assertIn("death_reappearance",
+                      {a["kind"] for a in build_anomalies(data, live=10)["anomalies"]})
 
 
 class MapLevelTest(unittest.TestCase):

@@ -33,6 +33,33 @@ KIND_CN = {
 
 SEVERITY_ORDER = {"high": 0, "warning": 1, "info": 2}
 
+# attrs 的「状态 / 结局 / 生死」是自由文本，判定只认明确的死因或结局措辞。
+# 以前是「死 / 亡 / 陨落 / 被杀 / 身亡」里任一子串：「生死未卜」「逃亡海外」
+# 「誓死效忠」都被判成死亡；而「被某人所杀」「斩杀」「已故」这些更常见的写法
+# 反而认不出来，两头都不准。
+DEAD_STATUS_RE = re.compile(
+    r"死亡|已死|身死|病死|死于|死了|致死|惨死|战死|猝死|老死"
+    r"|咬死|打死|杀死|毒死|饿死|淹死|烧死|冻死|斩首|腰斩|枭首"
+    r"|身亡|而亡|亡于|亡故|已故|去世|逝世|离世|过世|阵亡|丧生|殒身|不治"
+    r"|坐化|圆寂"
+    r"|陨落|陨命|殒命|毙命|丧命|命丧|遇害"
+    r"|形神俱灭|神魂俱灭|魂飞魄散|灰飞烟灭|尸骨无存|化灰"
+    r"|[为被遭]杀"
+    r"|[为被遭][^，。；,;]{0,14}(?:所杀|斩杀|击杀|诛杀|灭杀|围杀|残杀|扼杀|毒杀"
+    r"|绞杀|虐杀|坑杀|格杀|截杀|杀死|害死|杀害)"
+)
+# 明确「没死」或「生死不明」的说法。与死亡措辞同时出现时不按死亡处理：
+# 这条规则升级后是 warning 级的「记录已死亡」，拿不准就留在较轻的那一类。
+NOT_DEAD_STATUS_RE = re.compile(
+    r"生死未卜|生死不知|生死不明|不知生死|假死|诈死|不死|未死|没死|未遂"
+    r"|死里逃生|死逃生天|九死一生|死而复生|起死回生"
+)
+
+
+def is_dead_status(status: str) -> bool:
+    """状态文本是否明确写了死亡；拿不准一律 False。"""
+    return bool(DEAD_STATUS_RE.search(status)) and not NOT_DEAD_STATUS_RE.search(status)
+
 
 def _ch(v: Any, default: int | None = None) -> int | None:
     if isinstance(v, bool):
@@ -253,7 +280,7 @@ def rule_entity_after_last(data: dict) -> list[dict]:
         suggest = max(hit_chs) if hit_chs else None
         attrs = e.get("attrs") or {}
         status = " ".join(str(attrs.get(k) or "") for k in ("状态", "结局", "生死"))
-        dead = any(w in status for w in ("死", "亡", "陨落", "被杀", "身亡"))
+        dead = is_dead_status(status)
         kind = "death_reappearance" if dead else "entity_after_last"
         _add(out, kind=kind,
              title=(f"{e.get('name')}：记录已死亡，第 {_ch(ch.get('ch'))} 章仍被点名"
@@ -287,22 +314,29 @@ def rule_place_conflict(data: dict) -> list[dict]:
     }
     for (s, t), rows in by_pair.items():
         dirs = [r for r in rows if r.get("kind") == "direction"]
-        values = [r.get("value") for r in dirs]
-        for a in dirs:
-            for b in dirs:
-                if a is b:
-                    continue
+        # 同一对地点只报一条：按出现顺序取第一组相反的方位。
+        # 以前双重循环把 (a, b) 与 (b, a) 各报一次，两条的首条证据不同，去重拦不住。
+        hit = None
+        for i, a in enumerate(dirs):
+            for b in dirs[i + 1:]:
                 if opposites.get(a.get("value")) == b.get("value"):
-                    _add(out, kind="place_conflict",
-                         title=f"地点方位冲突：{s} ↔ {t}",
-                         detail=f"同时记录 {a.get('value')} 与 {b.get('value')}；同一对地点出现相反方位。",
-                         chapter_range=[_ch(a.get("first_ch"), 0) or 0,
-                                        _ch(b.get("first_ch"), 0) or 0],
-                         entities=[s, t],
-                         evidence=[_evidence(_ch(a.get("first_ch")), (a.get("evidence") or {}).get("quote"), "方向 A"),
-                                   _evidence(_ch(b.get("first_ch")), (b.get("evidence") or {}).get("quote"), "方向 B")],
-                         confidence="high", severity="warning",
-                         reader_note="可能来自不同角色/不同时期的说法，先对照两条原文证据。")
+                    hit = (a, b)
+                    break
+            if hit:
+                break
+        if not hit:
+            continue
+        a, b = hit
+        _add(out, kind="place_conflict",
+             title=f"地点方位冲突：{s} ↔ {t}",
+             detail=f"同时记录 {a.get('value')} 与 {b.get('value')}；同一对地点出现相反方位。",
+             chapter_range=[_ch(a.get("first_ch"), 0) or 0,
+                            _ch(b.get("first_ch"), 0) or 0],
+             entities=[s, t],
+             evidence=[_evidence(_ch(a.get("first_ch")), (a.get("evidence") or {}).get("quote"), "方向 A"),
+                       _evidence(_ch(b.get("first_ch")), (b.get("evidence") or {}).get("quote"), "方向 B")],
+             confidence="high", severity="warning",
+             reader_note="可能来自不同角色/不同时期的说法，先对照两条原文证据。")
     return out
 
 
@@ -392,7 +426,8 @@ def rule_timeline(data: dict) -> list[dict]:
         n = _ch(ch.get("ch"), 0) or 0
         text = _chapter_text(ch)
         for m in re.finditer(r"(?:第\s*(\d+)\s*章|(\d+)\s*章)(?:之后|以后|后)", text):
-            target = _ch(m.group(1) or m.group(2))
+            # 正则捕获的是字符串：_ch 只认数字类型，以前传进去恒为 None，这条规则从未触发过
+            target = int(m.group(1) or m.group(2))
             if target and target > n:
                 _add(out, kind="timeline_conflict",
                      title=f"第 {n} 章摘要提前引用第 {target} 章之后的事",
