@@ -520,8 +520,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_mark.add_argument("--note", default="", help="复核备注")
 
     p_plan = sub.add_parser("web-plan", help="生成待联网核对的问题清单")
-    p_plan.add_argument("--leads", default="",
-                        help="已有线索 JSON（默认 <book>/review/web-leads.json）")
     p_plan.add_argument("--limit", type=int, default=24, help="清单一共提多少个问题（默认 24）")
 
     p_report = sub.add_parser("web-report", help="把外部线索汇总成 review/web-leads.md")
@@ -555,8 +553,8 @@ def main() -> int:
         anomalies = []
         if anomalies_path.exists():
             anomalies = json.loads(anomalies_path.read_text(encoding="utf-8")).get("anomalies") or []
-        leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
         if args.command == "web-report":
+            leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
             code, payload = cmd_web_report(data, leads_path, review_dir)
         else:
             code, payload = cmd_web_plan(data, anomalies, review_dir, args.limit)
