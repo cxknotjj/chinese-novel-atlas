@@ -1,5 +1,6 @@
 """chunk.py 的输入格式回归：md 的 ## 标题、epub 的 spine 顺序、短篇兜底。"""
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,56 @@ class ChunkFormatTest(unittest.TestCase):
             log = run(src, out)
             self.assertIn("fallback", log + (out / "chunk-meta.json").read_text(encoding="utf-8"),
                           "两章的文件应走固定字数兜底并记录在 meta 里")
+
+    def test_specials_never_displace_real_chapters(self):
+        """楔子/番外曾按「前一章号+1」硬补号：楔子顶掉第 1 章、章间的番外
+        顶掉其后那一章，真章被静默丢弃。现在只有真章之间的空号可立条。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            lines = ["楔子", "上古年间的一段引子正文。" * 40]
+            for i in (1, 2, 3):
+                lines.append(f"第{i}章 测试章{i}")
+                lines.append("这一章的正文内容。" * 40)
+                if i == 2:
+                    lines.append("番外 小店日常")
+                    lines.append("番外里的日常正文。" * 40)
+            lines.append("番外 后日谈")
+            lines.append("结尾番外的正文内容。" * 40)
+            src = Path(tmp) / "book.txt"
+            src.write_text("\n".join(lines), encoding="utf-8")
+            out = Path(tmp) / "out"
+            log = run(src, out)
+
+            meta = json.loads((out / "chunk-meta.json").read_text(encoding="utf-8"))
+            titles = [r["title"] for r in meta["chapters"]]
+            self.assertEqual(titles, ["测试章1", "测试章2", "测试章3", "番外 后日谈"],
+                             f"真章 1-3 必须原位保留，结尾番外顺延为 ch4：{titles}")
+            self.assertEqual(meta["chapters_written"], 4)
+            # 没占到空号的两个特殊标题要说明去向
+            self.assertEqual(meta["absorbed_specials"], ["楔子", "番外 小店日常"])
+            self.assertIn("楔子", log)
+            # 楔子进前言，章间番外并入第 2 章正文，正文都不丢
+            front = (out / "front-matter.txt").read_text(encoding="utf-8")
+            self.assertIn("楔子", front)
+            ch2 = (out / "chapters" / "ch-0002.txt").read_text(encoding="utf-8")
+            self.assertIn("番外 小店日常", ch2)
+            self.assertIn("番外里的日常正文", ch2)
+
+    def test_special_between_numbering_gaps_takes_the_free_number(self):
+        """章号本身有断档时，断档里的番外占空号立条，不打乱真章。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            lines = ["第1章 开端", "开端的正文内容。" * 40,
+                     "番外 插曲", "插曲的正文内容。" * 40,
+                     "第3章 转折", "转折的正文内容。" * 40]
+            src = Path(tmp) / "gaps.txt"
+            src.write_text("\n".join(lines) + "\n" + "\n".join(
+                f"第{i}章 补足{i}\n" + "补足的正文内容。" * 40 for i in (4, 5, 6)),
+                encoding="utf-8")
+            out = Path(tmp) / "out"
+            log = run(src, out)
+            meta = json.loads((out / "chunk-meta.json").read_text(encoding="utf-8"))
+            self.assertEqual([(r["ch"], r["title"]) for r in meta["chapters"]][:3],
+                             [(1, "开端"), (2, "番外 插曲"), (3, "转折")], log)
+            self.assertEqual(meta["absorbed_specials"], [])
 
 
 if __name__ == "__main__":

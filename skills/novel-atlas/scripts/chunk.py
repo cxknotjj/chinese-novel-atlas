@@ -305,7 +305,19 @@ def detect(lines):
 
 
 def merge_special(hits, lines):
-    """把楔子/番外这类无编号标题，按行号插入章节序列。"""
+    """把楔子/番外这类无编号标题并进章节序列。
+
+    真章的编号不能动：chunk 的章号就是原文的「第 N 章」，first_ch 与证据
+    坐标都建立在它之上。所以无编号标题只有落在真章之间的**空号**上才立为
+    独立章节（首章之前的占 1..首章-1，末章之后的从 max+1 顺延）；占不到
+    空号就不立条——正文随行号自然并入前一章（首章之前的进前言），绝不
+    挤掉真章。
+
+    旧实现按「前一个编号+1」硬补号：楔子会顶掉第 1 章、第 X 章之间的番外
+    会顶掉第 X 章，真章在随后的递增过滤里被静默丢弃。
+
+    返回 (hits, absorbed)：absorbed 是没占到空号、并入相邻正文的标题。
+    """
     specials = []
     for i, line in enumerate(lines):
         t = line.strip()
@@ -316,17 +328,25 @@ def merge_special(hits, lines):
             specials.append({"line": i, "num": None,
                              "title": m.group("title"), "vol": None, "volname": None})
     if not specials:
-        return hits
+        return hits, []
+
     merged = sorted(hits + specials, key=lambda x: x["line"])
-    # 给无编号的补一个序号：取前一个编号，没有则从 0 起
-    last = 0
-    for h in merged:
-        if h["num"] is None:
-            last += 1
-            h["num"] = last
+    out, absorbed = [], []
+    prev_real = 0                       # 上一个真章号；0 表示还没遇到真章
+    for idx, h in enumerate(merged):
+        if h["num"] is not None:
+            prev_real = h["num"]
+            out.append(h)
+            continue
+        nxt = next((x["num"] for x in merged[idx + 1:] if x["num"] is not None), None)
+        cand = prev_real + 1            # 顺位候选：前一章号 + 1
+        if nxt is None or cand < nxt:   # 候选号落在空档里才立条
+            h["num"] = cand
+            out.append(h)
+            prev_real = cand            # 连续的特殊标题依次向后占号
         else:
-            last = h["num"]
-    return merged
+            absorbed.append(h["title"])
+    return out, absorbed
 
 
 def parse_range(value):
@@ -400,8 +420,9 @@ def main():
             name, desc, hits = "fallback", "固定字数兜底", []
 
     # 过滤：只保留章号递增的序列，剔除误匹配
+    absorbed_specials = []
     if hits:
-        hits = merge_special(hits, lines)
+        hits, absorbed_specials = merge_special(hits, lines)
         clean, expect = [], 1
         for h in hits:
             if h["num"] >= expect:
@@ -478,6 +499,7 @@ def main():
         "chapters_written": len(records),
         "chapters_skipped": skipped,
         "skipped_chapters": dropped,
+        "absorbed_specials": absorbed_specials,
         "total_chars": total,
         "volume_count": len({r["vol"] for r in records if r["vol"]}),
         "has_front_matter": bool(front),
@@ -501,7 +523,8 @@ def main():
                   source=meta["source"], encoding=enc,
                   mode=name, mode_desc=desc, used_fallback=used_fallback,
                   chapters_found=total_found, chapters_written=len(records),
-                  chapters_skipped=skipped, skipped_chapters=dropped, total_chars=total,
+                  chapters_skipped=skipped, skipped_chapters=dropped,
+                  absorbed_specials=absorbed_specials or None, total_chars=total,
                   volume_count=meta["volume_count"], has_front_matter=bool(front),
                   chapters=records,
                   warnings=warns or None)
@@ -526,6 +549,10 @@ def main():
             print(f"  {d['mode']:<14} 命中 {d['hits']:>5}  "
                   f"递增率 {d.get('inc_rate', '-'):<6}  得分 {d.get('score', '-')}{mark}")
     print(f"写出章节    {len(records)}（跳过 {skipped} 个过短章）")
+    if absorbed_specials:
+        shown = "、".join(absorbed_specials[:6]) + ("…" if len(absorbed_specials) > 6 else "")
+        print(f"特殊标题    {shown}（{len(absorbed_specials)} 个没占到空章号，"
+              "正文已并入相邻章节/前言，未挤掉任何真章）")
     print(f"总字数      {total:,}")
     if records:
         ws = [r["words"] for r in records]
