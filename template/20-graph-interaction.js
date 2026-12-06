@@ -298,7 +298,7 @@
         const item = tplEl('tpl-rel-item');
         item.querySelector('.rel-dot').style.background = STATUS_META[fsStatus(f)].color;
         const nameEl = item.querySelector('.rel-name');
-        nameEl.style.fontSize = '12px';
+        nameEl.style.fontSize = '14px';
         nameEl.textContent = f.content;
         item.querySelector('.rel-label').remove();
         fsHost.append(item);

@@ -1352,7 +1352,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ? (n.kids >= 1 || n.id === resolvedMapLayer())
         : (n.inLayer && (n.kids >= 1 || n.id === resolvedMapLayer())));
       if (showLabel) {
-        ctx.font = `${hover ? '600 ' : ''}10.5px -apple-system, "PingFang SC", sans-serif`;
+        ctx.font = `${hover ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
         ctx.fillStyle = '#2B2A26';
         ctx.textAlign = 'center';
         ctx.fillText(n.name, s.x, s.y + n.r + 13 / Math.max(mapView.k, 0.6));

@@ -159,7 +159,7 @@
     if (!CHAPTERS.length) return '';
     const compact = window.matchMedia('(max-width: 900px)').matches;
     const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
-    const FS = compact ? 9.5 : 10;
+    const FS = 12;
     const minC = CHAPTERS[0].ch, maxC = CURRENT_CH;
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
     const Y = t => H - P - t * (H - P * 2 - 8);
@@ -361,8 +361,8 @@
       const rn = step.querySelector('.rn');
       rn.style.color = shade(base, 32);
       rn.textContent = r.name + (r.kind === 'technique_tier' ? ' · 功法层级' : '');
-      step.querySelector('.rs').textContent =
-        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}`;
+      step.querySelector('.rs').innerHTML =
+        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? `<br>${seen} 条记录` : ''}`;
       const barHost = step.querySelector('.rbar');
       if (st.length) {
         st.forEach((s, j) => {

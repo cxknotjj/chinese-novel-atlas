@@ -247,7 +247,7 @@
     if (!links.length || W <= 0) return;
     const boxes = [];
     const place = (text, sx, sy, color) => {
-      ctx.font = '10px -apple-system, "PingFang SC", sans-serif';
+      ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
       const tw = ctx.measureText(text).width;
       const bw = tw + 12, bh = 17;
       const candidates = [0, 11, -11, 22, -22];
@@ -305,7 +305,7 @@
     if (!hoverLink) return;
     const st = REL_STYLE[hoverLink.type] || REL_STYLE.social;
     const text = `${hoverLink.s.name} · ${relLabel(hoverLink)} · ${hoverLink.t.name}`;
-    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
     const bw = ctx.measureText(text).width + 20, bh = 25;
     let left = pointer.x + 13, top = pointer.y - 36;
     if (left + bw > W - 6) left = pointer.x - bw - 13;
@@ -603,12 +603,12 @@
       }
 
       if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
-        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 7)) : (type === 'org' || n.d >= 8)))) {
+        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
         ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
         ctx.save();
         ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
         ctx.scale(1 / view.k, 1 / view.k);
-        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}10.5px -apple-system, "PingFang SC", sans-serif`;
+        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(250,249,245,.92)';

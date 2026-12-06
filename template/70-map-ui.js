@@ -4,7 +4,7 @@
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
-    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
     const tw = ctx.measureText(text).width;
     const bw = tw + 20, bh = 24;
     let left = mapPointer.x + 13, top = mapPointer.y - 32;

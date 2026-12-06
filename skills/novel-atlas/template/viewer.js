@@ -1125,7 +1125,7 @@
     if (!links.length || W <= 0) return;
     const boxes = [];
     const place = (text, sx, sy, color) => {
-      ctx.font = '10px -apple-system, "PingFang SC", sans-serif';
+      ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
       const tw = ctx.measureText(text).width;
       const bw = tw + 12, bh = 17;
       const candidates = [0, 11, -11, 22, -22];
@@ -1183,7 +1183,7 @@
     if (!hoverLink) return;
     const st = REL_STYLE[hoverLink.type] || REL_STYLE.social;
     const text = `${hoverLink.s.name} · ${relLabel(hoverLink)} · ${hoverLink.t.name}`;
-    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
     const bw = ctx.measureText(text).width + 20, bh = 25;
     let left = pointer.x + 13, top = pointer.y - 36;
     if (left + bw > W - 6) left = pointer.x - bw - 13;
@@ -1481,12 +1481,12 @@
       }
 
       if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
-        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 7)) : (type === 'org' || n.d >= 8)))) {
+        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
         ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
         ctx.save();
         ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
         ctx.scale(1 / view.k, 1 / view.k);
-        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}10.5px -apple-system, "PingFang SC", sans-serif`;
+        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(250,249,245,.92)';
@@ -1827,7 +1827,7 @@
         const item = tplEl('tpl-rel-item');
         item.querySelector('.rel-dot').style.background = STATUS_META[fsStatus(f)].color;
         const nameEl = item.querySelector('.rel-name');
-        nameEl.style.fontSize = '12px';
+        nameEl.style.fontSize = '14px';
         nameEl.textContent = f.content;
         item.querySelector('.rel-label').remove();
         fsHost.append(item);
@@ -4097,7 +4097,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         ? (n.kids >= 1 || n.id === resolvedMapLayer())
         : (n.inLayer && (n.kids >= 1 || n.id === resolvedMapLayer())));
       if (showLabel) {
-        ctx.font = `${hover ? '600 ' : ''}10.5px -apple-system, "PingFang SC", sans-serif`;
+        ctx.font = `${hover ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
         ctx.fillStyle = '#2B2A26';
         ctx.textAlign = 'center';
         ctx.fillText(n.name, s.x, s.y + n.r + 13 / Math.max(mapView.k, 0.6));
@@ -6121,7 +6121,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
-    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
     const tw = ctx.measureText(text).width;
     const bw = tw + 20, bh = 24;
     let left = mapPointer.x + 13, top = mapPointer.y - 32;
@@ -7582,7 +7582,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (!CHAPTERS.length) return '';
     const compact = window.matchMedia('(max-width: 900px)').matches;
     const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
-    const FS = compact ? 9.5 : 10;
+    const FS = 12;
     const minC = CHAPTERS[0].ch, maxC = CURRENT_CH;
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
     const Y = t => H - P - t * (H - P * 2 - 8);
@@ -7784,8 +7784,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       const rn = step.querySelector('.rn');
       rn.style.color = shade(base, 32);
       rn.textContent = r.name + (r.kind === 'technique_tier' ? ' · 功法层级' : '');
-      step.querySelector('.rs').textContent =
-        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? ` · ${seen} 条记录` : ''}`;
+      step.querySelector('.rs').innerHTML =
+        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? `<br>${seen} 条记录` : ''}`;
       const barHost = step.querySelector('.rbar');
       if (st.length) {
         st.forEach((s, j) => {
