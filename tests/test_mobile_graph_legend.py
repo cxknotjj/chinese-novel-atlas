@@ -80,5 +80,34 @@ class ViewLoadingStateTest(unittest.TestCase):
         self.assertIn(".vl-spinner", text, "demo 未包含等待页样式")
 
 
+class MobileGraphDragTest(unittest.TestCase):
+    """手机端图谱：按在节点上可以拖动，轻点仍然能选中。"""
+
+    def assert_mobile_drag(self, base: Path, label: str) -> None:
+        module = base / "20-graph-interaction.js"
+        js = module.read_text(encoding="utf-8") if module.exists() \
+            else (base / "viewer.js").read_text(encoding="utf-8")
+        self.assertIn("按在节点上就抓节点", js, f"{label} 触屏没有把节点设为拖拽目标")
+        self.assertIn("let pressStart", js, f"{label} 缺少轻点位移阈值")
+        self.assertIn("const slop = e.pointerType === 'mouse' ? 3 : 10", js,
+                      f"{label} 触屏移动阈值不对")
+        self.assertIn("const tapSlop = e.pointerType === 'mouse' ? 6 : 12", js,
+                      f"{label} 触屏轻点判定过严")
+
+    def test_shared_template_and_vendored_skill(self):
+        for rel in ("template", "skills/novel-atlas/template"):
+            with self.subTest(path=rel):
+                self.assert_mobile_drag(ROOT / rel, rel)
+
+    def test_built_demo_page(self):
+        path = ROOT / "demo/index.html"
+        if not path.exists():
+            return
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("按在节点上就抓节点", text, "demo 未包含触屏拖拽修复")
+        self.assertIn("const tapSlop = e.pointerType === 'mouse' ? 6 : 12", text,
+                      "demo 未包含触屏轻点阈值")
+
+
 if __name__ == "__main__":
     unittest.main()

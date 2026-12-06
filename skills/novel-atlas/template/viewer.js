@@ -1632,6 +1632,7 @@
 
   let dragNode = null, panning = false, last = null, moved = false, clickedEmpty = false;
   let pressNode = null;              // 按下时命中的节点：抬手没移动就直接选中
+  let pressStart = null;             // 按下位置：触屏轻点的位移阈值
   const activePointers = new Map();  // pointerId → { x, y }，双指缩放用
   let pinch = null;                  // { d, k, world }：起始指距、起始缩放、锚点世界坐标
 
@@ -1647,7 +1648,7 @@
   }
   function endGesture() {
     dragNode = null; panning = false; last = null;
-    clickedEmpty = false; pressNode = null;
+    clickedEmpty = false; pressNode = null; pressStart = null;
     canvas.classList.remove('dragging');
   }
 
@@ -1672,20 +1673,22 @@
     const p = canvasPos(e);
     const n = pick(p.x, p.y);
     moved = false;
+    pressStart = { x: e.clientX, y: e.clientY };
     if (mouse && e.button === 2) {
       // 右键与地图一致：只平移，不抓节点、不选中，也不弹浏览器菜单
       dragNode = null; pressNode = null; clickedEmpty = false;
       panning = true; last = { x: e.clientX, y: e.clientY };
-    } else if (mouse && n) {
+    } else if (n) {
+      // 鼠标左键 / 触屏：按在节点上就抓节点；位移很小时抬手算轻点选中。
+      // 之前触屏一律平移，导致手机上节点既不能拖、轻点也常被微小抖动判定成拖动。
       clickedEmpty = false; pressNode = n;
       dragNode = n; n.fixed = true; n._px = e.clientX; n._py = e.clientY;
-    } else if (mouse) {
-      clickedEmpty = true; pressNode = null;
-      panning = true; last = { x: e.clientX, y: e.clientY };
+      panning = false; last = null;
+      hoverId = hoverLink = null;
     } else {
-      // 触屏：单指一律平移，轻点才选中 —— 否则按在节点上就再也拖不动图了
-      pressNode = n; clickedEmpty = !n; dragNode = null;
-      panning = true; last = { x: e.clientX, y: e.clientY };
+      // 空白处：鼠标左键 / 单指平移
+      clickedEmpty = true; pressNode = null;
+      dragNode = null; panning = true; last = { x: e.clientX, y: e.clientY };
       hoverId = hoverLink = null;
     }
     canvas.classList.add('dragging');
@@ -1712,17 +1715,20 @@
       return;
     }
 
+    const slop = e.pointerType === 'mouse' ? 3 : 10;
     if (dragNode) {
       const p = canvasPos(e);
-      if (Math.hypot(e.clientX - dragNode._px, e.clientY - dragNode._py) > 3) moved = true;
+      if (Math.hypot(e.clientX - dragNode._px, e.clientY - dragNode._py) > slop) moved = true;
       const w = toWorld(p.x, p.y);
       dragNode.x = w.x; dragNode.y = w.y;
       alpha = Math.max(alpha, 0.28);
       return;
     }
     if (panning && last) {
+      if (!moved && pressStart &&
+          Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > slop) moved = true;
       view.x += e.clientX - last.x; view.y += e.clientY - last.y;
-      last = { x: e.clientX, y: e.clientY }; moved = true;
+      last = { x: e.clientX, y: e.clientY };
       return;
     }
     // 以下只服务鼠标悬停：触屏没有 hover，别在拖动时反复算命中
@@ -1758,7 +1764,8 @@
     if (dragNode) {
       const n = dragNode;
       const dist = Math.hypot(e.clientX - n._px, e.clientY - n._py);
-      if (dist < 6) select(n.id); else n.fixed = false;
+      const tapSlop = e.pointerType === 'mouse' ? 6 : 12;
+      if (dist < tapSlop) select(n.id); else n.fixed = false;
     } else if (pressNode && !moved) {
       select(pressNode.id);                    // 触屏轻点节点
     } else if (clickedEmpty && !moved) {
