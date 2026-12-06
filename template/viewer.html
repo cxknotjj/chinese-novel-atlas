@@ -91,7 +91,7 @@
   <div class="stats" id="stats"></div>
   <div class="head-search">
     <span class="hs-mark">检</span>
-    <input type="search" id="search" placeholder="搜索人物 / 地点 / 伏笔">
+    <input type="search" id="search" placeholder="搜索人物 / 地点" title="搜索人物 / 地点 / 伏笔">
   </div>
 </header>
 
@@ -216,7 +216,7 @@
     </div>
   </div>
   <div class="home-evidence"></div>
-  <h2>世界入口 <span class="n">八个视图，共用同一份世界档案</span></h2>
+  <h2><span class="h2-t">世界入口</span> <span class="n">八个视图，共用同一份世界档案</span></h2>
   <div class="home-grid home-entries"></div>
   <div class="home-note">
     <b>阅读原则：</b>所有视图都只显示第 1–<span class="home-note-cut"></span> 章读者已知的内容。
@@ -245,7 +245,7 @@
 <template id="tpl-evidence-row"><span><b></b><span class="ev-values"></span></span></template>
 
 <template id="tpl-anomalies">
-  <h2>作品疑点索引 <span class="n"></span></h2>
+  <h2><span class="h2-t">作品疑点索引</span> <span class="n"></span></h2>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
   <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
     <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
@@ -419,9 +419,9 @@
 <template id="tpl-rhythm-page">
   <div class="sample-note"></div>
   <div class="metric-row"></div>
-  <h2>张力曲线 <span class="n">每点一章，颜色为情绪</span></h2>
+  <h2><span class="h2-t">张力曲线</span> <span class="n">每点一章，颜色为情绪</span></h2>
   <div class="rhythm-wrap"></div>
-  <h2>章节明细 <span class="n"></span></h2>
+  <h2><span class="h2-t">章节明细</span> <span class="n"></span></h2>
   <div class="ch-list"></div>
   <div class="rhythm-pager"></div>
 </template>
@@ -445,9 +445,9 @@
 <template id="tpl-panel-battle"><div class="attrs"></div></template>
 
 <template id="tpl-realms-page">
-  <h2>境界阶梯 <span class="n"></span></h2>
+  <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
   <div class="realm-ladder"></div>
-  <h2>各角色境界轨迹 <span class="n"></span></h2>
+  <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
   <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
   <div class="gantt">
     <div class="gantt-rows"></div>
@@ -455,7 +455,7 @@
   </div>
   <div class="realm-pager"></div>
   <div class="battle-section">
-    <h2>战斗记录 <span class="n"></span></h2>
+    <h2><span class="h2-t">战斗记录</span> <span class="n"></span></h2>
     <div class="battle-list"></div>
     <div class="battle-pager"></div>
   </div>
@@ -499,7 +499,7 @@
   </div>
   <div class="fs-summary"></div>
   <div class="fs-meta" style="margin:2px 0 10px">判定口径：<b>有回收章</b>只认明确的回收章；只有“再次提及”仍归入待回收/超期，并单列证据；<b>无后续提及</b>表示埋下后再没出现。点上方数字卡只看该状态，点「全部」恢复。</div>
-  <h2>伏笔台账 <span class="n"></span></h2>
+  <h2><span class="h2-t">伏笔台账</span> <span class="n"></span></h2>
   <div class="fs-list"></div>
   <div class="fs-pager"></div>
 </template>

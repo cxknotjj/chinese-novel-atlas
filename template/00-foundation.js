@@ -723,13 +723,16 @@
     const total = FULL_D.meta.chapters || max;
     if (cutoff < max) {
       hint.className = 'reader-hint is-future';
-      hint.textContent = `只显示第 1–${cutoff} 章；第 ${cutoff + 1} 章后默认锁定`;
+      hint.textContent = `显示至第 ${cutoff} 章 · 之后锁定`;
+      hint.title = `只显示第 1–${cutoff} 章；第 ${cutoff + 1} 章后默认锁定`;
     } else if (done < total) {
       hint.className = 'reader-hint';
-      hint.textContent = `档案覆盖到第 ${max} 章（全书 ${total} 章；后续尚未分析）`;
+      hint.textContent = `覆盖至 ${max} 章 · 共 ${total} 章`;
+      hint.title = `档案覆盖到第 ${max} 章（全书 ${total} 章；后续尚未分析）`;
     } else {
       hint.className = 'reader-hint';
       hint.textContent = '全书已解锁 · 可拖动进度回看任意章节';
+      hint.title = hint.textContent;
     }
   }
   /** 切换阅读进度：原地换数据 + 重渲染，不刷新页面。

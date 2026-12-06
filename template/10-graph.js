@@ -187,6 +187,7 @@
   }
 
   let view = { x: 0, y: 0, k: 1, fitK: 1 };
+  let relLabelBoxes = [];
   let hoverId = null, hoverLink = null, selectId = null, alpha = 1;
   let camAnim = null;
   const ripples = [];
@@ -244,7 +245,7 @@
   }
 
   function drawRelationLabels(focus, hot) {
-    if (!links.length || W <= 0) return;
+    if (!links.length || W <= 0) { relLabelBoxes = []; return; }
     const boxes = [];
     const place = (text, sx, sy, color) => {
       ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
@@ -299,6 +300,7 @@
       const st = REL_STYLE[l.type] || REL_STYLE.social;
       place(relLabel(l), mx, my, st.color);
     });
+    relLabelBoxes = boxes;
   }
 
   function drawLinkTooltip() {
@@ -540,6 +542,7 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
+    const labelQueue = [];
     nodes.forEach(n => {
       if (!visibleNode(n)) return;
       const targetDim = (focus && !hot.has(n.id)) ? 1 : 0;
@@ -604,19 +607,39 @@
 
       if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
         (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
-        ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
-        ctx.save();
-        ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
-        ctx.scale(1 / view.k, 1 / view.k);
-        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(250,249,245,.92)';
-        ctx.strokeText(n.name, 0, 0);
-        ctx.fillStyle = '#2B2A26';
-        ctx.fillText(n.name, 0, 0);
-        ctx.restore();
+        labelQueue.push({
+          n, rr,
+          alpha: (1 - n.dimT) * (0.55 + 0.45 * n.selT),
+          bold: n.selT > 0.2,
+        });
       }
+    });
+    ctx.globalAlpha = 1;
+
+    // 标签按选中优先、度数次之排序；默认缩放下做屏幕空间避让，避免中心节点压字
+    labelQueue.sort((a, b) => (b.n.selT - a.n.selT) || (b.n.d - a.n.d));
+    const labelBoxes = relLabelBoxes.slice();
+    labelQueue.forEach(({ n, rr, alpha, bold }) => {
+      ctx.save();
+      ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
+      ctx.scale(1 / view.k, 1 / view.k);
+      ctx.font = `${bold ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
+      ctx.textAlign = 'center';
+      const sx = view.x + n.x * view.k;
+      const sy = view.y + (n.y + rr + 11 / Math.max(view.k, 0.5)) * view.k;
+      const tw = ctx.measureText(n.name).width;
+      const box = { x1: sx - tw / 2 - 2, y1: sy - 13, x2: sx + tw / 2 + 2, y2: sy + 3 };
+      const overlaps = labelBoxes.some(b =>
+        box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1);
+      if (view.k <= 1.45 && n.selT <= 0.2 && overlaps) { ctx.restore(); return; }
+      labelBoxes.push(box);
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(250,249,245,.92)';
+      ctx.strokeText(n.name, 0, 0);
+      ctx.fillStyle = '#2B2A26';
+      ctx.fillText(n.name, 0, 0);
+      ctx.restore();
     });
     ctx.globalAlpha = 1;
 

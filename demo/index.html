@@ -2332,6 +2332,64 @@
   .view h2 .n, .evidence-kicker { font-size: 14px; }
 
   #realms .rs { word-break: keep-all; }
+
+  /* ============================================================
+     2026-12 显示修复：窄桌面阶段条与宽表、搜索框、阅读尺、移动标题与筛选
+     ============================================================ */
+  @media (min-width: 901px) {
+    #geo .geo-stage-strip {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+      overflow: visible;
+    }
+    #geo .geo-stage-chip {
+      display: flex; align-items: baseline; gap: 6px;
+      min-width: 0; flex: none; border-bottom: 0;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1580px) {
+    #geo .geo-stage-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #geo .geo-stage-chip { border-bottom: 1px solid var(--line-2); }
+    #geo .geo-stage-chip:nth-child(3n) { border-right: 0; }
+    #geo .geo-stage-chip:nth-child(n+4) { border-bottom: 0; }
+  }
+
+  @media (min-width: 901px) and (max-width: 1080px) {
+    #power .power-table { min-width: 0; }
+    #power .power-table th:nth-child(1) { width: 120px; }
+    #power .power-table th:nth-child(2) { width: 32%; }
+    #power .power-table th:nth-child(3) { width: 78px; }
+    #power .power-table th, #power .power-table td { padding-left: 8px; padding-right: 8px; }
+  }
+
+  @media (max-width: 900px) {
+    .head-search input:focus { width: 130px; }
+  }
+  @media (max-width: 600px) {
+    .head-search input:focus { width: 120px; }
+  }
+
+  @media (max-width: 380px) {
+    .view h2 { flex-wrap: wrap; row-gap: 2px; }
+    .view h2 .h2-t { white-space: nowrap; }
+    #anomalies .power-toolbar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    #anomalies .power-toolbar > span { grid-column: 1 / -1; }
+    #anomalies .power-toolbar .power-filter { width: 100%; justify-content: center; }
+  }
+
+  @media (max-width: 340px) {
+    #readerBar { padding: 5px 8px; }
+    #readerBar .reader-progress {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 4px 5px;
+    }
+    #readerBar #cutoffPrev { grid-area: 1 / 1; }
+    #readerBar input[type=range] { grid-area: 1 / 2; width: auto; min-width: 0; }
+    #readerBar #cutoffNext { grid-area: 1 / 3; }
+    #readerBar #cutoffLabel { grid-area: 2 / 1 / 3 / 3; }
+    #readerBar #cutoffAll { grid-area: 2 / 3; justify-self: end; }
+  }
 </style>
 </head>
 <body>
@@ -2419,7 +2477,7 @@
   <div class="stats" id="stats"></div>
   <div class="head-search">
     <span class="hs-mark">检</span>
-    <input type="search" id="search" placeholder="搜索人物 / 地点 / 伏笔">
+    <input type="search" id="search" placeholder="搜索人物 / 地点" title="搜索人物 / 地点 / 伏笔">
   </div>
 </header>
 
@@ -2544,7 +2602,7 @@
     </div>
   </div>
   <div class="home-evidence"></div>
-  <h2>世界入口 <span class="n">八个视图，共用同一份世界档案</span></h2>
+  <h2><span class="h2-t">世界入口</span> <span class="n">八个视图，共用同一份世界档案</span></h2>
   <div class="home-grid home-entries"></div>
   <div class="home-note">
     <b>阅读原则：</b>所有视图都只显示第 1–<span class="home-note-cut"></span> 章读者已知的内容。
@@ -2573,7 +2631,7 @@
 <template id="tpl-evidence-row"><span><b></b><span class="ev-values"></span></span></template>
 
 <template id="tpl-anomalies">
-  <h2>作品疑点索引 <span class="n"></span></h2>
+  <h2><span class="h2-t">作品疑点索引</span> <span class="n"></span></h2>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
   <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
     <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
@@ -2747,9 +2805,9 @@
 <template id="tpl-rhythm-page">
   <div class="sample-note"></div>
   <div class="metric-row"></div>
-  <h2>张力曲线 <span class="n">每点一章，颜色为情绪</span></h2>
+  <h2><span class="h2-t">张力曲线</span> <span class="n">每点一章，颜色为情绪</span></h2>
   <div class="rhythm-wrap"></div>
-  <h2>章节明细 <span class="n"></span></h2>
+  <h2><span class="h2-t">章节明细</span> <span class="n"></span></h2>
   <div class="ch-list"></div>
   <div class="rhythm-pager"></div>
 </template>
@@ -2773,9 +2831,9 @@
 <template id="tpl-panel-battle"><div class="attrs"></div></template>
 
 <template id="tpl-realms-page">
-  <h2>境界阶梯 <span class="n"></span></h2>
+  <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
   <div class="realm-ladder"></div>
-  <h2>各角色境界轨迹 <span class="n"></span></h2>
+  <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
   <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
   <div class="gantt">
     <div class="gantt-rows"></div>
@@ -2783,7 +2841,7 @@
   </div>
   <div class="realm-pager"></div>
   <div class="battle-section">
-    <h2>战斗记录 <span class="n"></span></h2>
+    <h2><span class="h2-t">战斗记录</span> <span class="n"></span></h2>
     <div class="battle-list"></div>
     <div class="battle-pager"></div>
   </div>
@@ -2827,7 +2885,7 @@
   </div>
   <div class="fs-summary"></div>
   <div class="fs-meta" style="margin:2px 0 10px">判定口径：<b>有回收章</b>只认明确的回收章；只有“再次提及”仍归入待回收/超期，并单列证据；<b>无后续提及</b>表示埋下后再没出现。点上方数字卡只看该状态，点「全部」恢复。</div>
-  <h2>伏笔台账 <span class="n"></span></h2>
+  <h2><span class="h2-t">伏笔台账</span> <span class="n"></span></h2>
   <div class="fs-list"></div>
   <div class="fs-pager"></div>
 </template>
@@ -3763,13 +3821,16 @@
     const total = FULL_D.meta.chapters || max;
     if (cutoff < max) {
       hint.className = 'reader-hint is-future';
-      hint.textContent = `只显示第 1–${cutoff} 章；第 ${cutoff + 1} 章后默认锁定`;
+      hint.textContent = `显示至第 ${cutoff} 章 · 之后锁定`;
+      hint.title = `只显示第 1–${cutoff} 章；第 ${cutoff + 1} 章后默认锁定`;
     } else if (done < total) {
       hint.className = 'reader-hint';
-      hint.textContent = `档案覆盖到第 ${max} 章（全书 ${total} 章；后续尚未分析）`;
+      hint.textContent = `覆盖至 ${max} 章 · 共 ${total} 章`;
+      hint.title = `档案覆盖到第 ${max} 章（全书 ${total} 章；后续尚未分析）`;
     } else {
       hint.className = 'reader-hint';
       hint.textContent = '全书已解锁 · 可拖动进度回看任意章节';
+      hint.title = hint.textContent;
     }
   }
   /** 切换阅读进度：原地换数据 + 重渲染，不刷新页面。
@@ -4103,6 +4164,7 @@
   }
 
   let view = { x: 0, y: 0, k: 1, fitK: 1 };
+  let relLabelBoxes = [];
   let hoverId = null, hoverLink = null, selectId = null, alpha = 1;
   let camAnim = null;
   const ripples = [];
@@ -4160,7 +4222,7 @@
   }
 
   function drawRelationLabels(focus, hot) {
-    if (!links.length || W <= 0) return;
+    if (!links.length || W <= 0) { relLabelBoxes = []; return; }
     const boxes = [];
     const place = (text, sx, sy, color) => {
       ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
@@ -4215,6 +4277,7 @@
       const st = REL_STYLE[l.type] || REL_STYLE.social;
       place(relLabel(l), mx, my, st.color);
     });
+    relLabelBoxes = boxes;
   }
 
   function drawLinkTooltip() {
@@ -4456,6 +4519,7 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
+    const labelQueue = [];
     nodes.forEach(n => {
       if (!visibleNode(n)) return;
       const targetDim = (focus && !hot.has(n.id)) ? 1 : 0;
@@ -4520,19 +4584,39 @@
 
       if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
         (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
-        ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
-        ctx.save();
-        ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
-        ctx.scale(1 / view.k, 1 / view.k);
-        ctx.font = `${n.selT > 0.2 ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(250,249,245,.92)';
-        ctx.strokeText(n.name, 0, 0);
-        ctx.fillStyle = '#2B2A26';
-        ctx.fillText(n.name, 0, 0);
-        ctx.restore();
+        labelQueue.push({
+          n, rr,
+          alpha: (1 - n.dimT) * (0.55 + 0.45 * n.selT),
+          bold: n.selT > 0.2,
+        });
       }
+    });
+    ctx.globalAlpha = 1;
+
+    // 标签按选中优先、度数次之排序；默认缩放下做屏幕空间避让，避免中心节点压字
+    labelQueue.sort((a, b) => (b.n.selT - a.n.selT) || (b.n.d - a.n.d));
+    const labelBoxes = relLabelBoxes.slice();
+    labelQueue.forEach(({ n, rr, alpha, bold }) => {
+      ctx.save();
+      ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
+      ctx.scale(1 / view.k, 1 / view.k);
+      ctx.font = `${bold ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
+      ctx.textAlign = 'center';
+      const sx = view.x + n.x * view.k;
+      const sy = view.y + (n.y + rr + 11 / Math.max(view.k, 0.5)) * view.k;
+      const tw = ctx.measureText(n.name).width;
+      const box = { x1: sx - tw / 2 - 2, y1: sy - 13, x2: sx + tw / 2 + 2, y2: sy + 3 };
+      const overlaps = labelBoxes.some(b =>
+        box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1);
+      if (view.k <= 1.45 && n.selT <= 0.2 && overlaps) { ctx.restore(); return; }
+      labelBoxes.push(box);
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(250,249,245,.92)';
+      ctx.strokeText(n.name, 0, 0);
+      ctx.fillStyle = '#2B2A26';
+      ctx.fillText(n.name, 0, 0);
+      ctx.restore();
     });
     ctx.globalAlpha = 1;
 
