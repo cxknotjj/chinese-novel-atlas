@@ -93,6 +93,9 @@ class MobileGraphDragTest(unittest.TestCase):
                       f"{label} 触屏移动阈值不对")
         self.assertIn("const tapSlop = e.pointerType === 'mouse' ? 6 : 12", js,
                       f"{label} 触屏轻点判定过严")
+        self.assertIn("if (!(keepSelection && mobile)) selectId = null", js,
+                      f"{label} 手机端关闭面板后没有保留选中虚化")
+        self.assertIn("closePanel(true)", js, f"{label} 面板关闭没有走保留选中分支")
 
     def test_shared_template_and_vendored_skill(self):
         for rel in ("template", "skills/novel-atlas/template"):

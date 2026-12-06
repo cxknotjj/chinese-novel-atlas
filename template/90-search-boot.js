@@ -224,6 +224,8 @@
     window.__atlasGraph = {
       nodes: () => nodes.map(n => ({ id: n.id, x: n.x, y: n.y, r: n.r })),
       view: () => ({ ...view }),
+      selectId: () => selectId,
+      dims: () => nodes.map(n => ({ id: n.id, dimT: +n.dimT.toFixed(2), selT: +n.selT.toFixed(2) })),
       screenOf: id => {
         const n = nodeById.get(id);
         return n ? toScreen(n) : null;

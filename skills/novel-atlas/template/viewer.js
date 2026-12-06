@@ -1803,19 +1803,22 @@
   const panel = document.getElementById('panel');
   const panelBody = document.getElementById('panelBody');
 
-  function closePanel() {
+  function closePanel(keepSelection) {
     panel.classList.remove('open');
-    selectId = null;
+    const mobile = window.matchMedia('(max-width: 900px)').matches;
+    // 手机端面板全屏，点 × 只是收起面板，保留选中态让图谱继续虚化；
+    // 切视图 / 点空白仍会清空，避免选中状态串到别的页面。
+    if (!(keepSelection && mobile)) selectId = null;
   }
   function animatePanelBody() {
     panelBody.classList.remove('switch-in');
     void panelBody.offsetWidth;
     panelBody.classList.add('switch-in');
   }
-  document.getElementById('panelClose').addEventListener('click', closePanel);
+  document.getElementById('panelClose').addEventListener('click', () => closePanel(true));
   // Esc 同 ×：面板打开时才响应，避免抢掉搜索框与地图的 Esc
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
+    if (e.key === 'Escape' && panel.classList.contains('open')) closePanel(true);
   });
 
   function relColor(t) { return (REL_STYLE[t] || REL_STYLE.social).color; }
@@ -8439,6 +8442,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     window.__atlasGraph = {
       nodes: () => nodes.map(n => ({ id: n.id, x: n.x, y: n.y, r: n.r })),
       view: () => ({ ...view }),
+      selectId: () => selectId,
+      dims: () => nodes.map(n => ({ id: n.id, dimT: +n.dimT.toFixed(2), selT: +n.selT.toFixed(2) })),
       screenOf: id => {
         const n = nodeById.get(id);
         return n ? toScreen(n) : null;
