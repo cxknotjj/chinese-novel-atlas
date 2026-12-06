@@ -138,13 +138,15 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 ```bash
 /plugin marketplace add cxknotjj/chinese-novel-atlas
-/plugin install novel-atlas
+/plugin install novel-atlas@novel-atlas-marketplace
 ```
+
+插件市场名是 `novel-atlas-marketplace`；只写 `/plugin install novel-atlas` 在部分 Claude Code 版本里会找不到对应市场。
 
 **B. 下载 ZIP 手动放**
 
-1. 下载 <https://github.com/cxknotjj/chinese-novel-atlas/archive/refs/heads/master.zip>
-2. 解压后把 `skills/novel-atlas/` 这一个目录拷进 skill root：Claude Code 是 `~/.claude/skills/`，WorkBuddy 是 `~/.workbuddy/skills/`
+1. 下载最新 Release 的 `novel-atlas-<版本>.zip`：<https://github.com/cxknotjj/chinese-novel-atlas/releases/latest>
+2. 解压到 skill root，得到 `novel-atlas/` 目录：Claude Code 是 `~/.claude/skills/`，WorkBuddy 是 `~/.workbuddy/skills/`。如果用的是仓库的 `master.zip`，则把里面的 `skills/novel-atlas/` 拷进 skill root。
 3. 重开会话，skill 列表里出现 `webnovel-world-atlas` 即成功。目录名是 `novel-atlas`（也是 `/plugin install` 的插件名），但 `SKILL.md` 的 `name` 用的是平台资产名 `webnovel-world-atlas`：资产名首次上传后固定、不可修改，改成目录名会导致上传被平台拒绝。
 
 地图流程也随 skill 可用：平铺素材与 `atlas-kit/manifest.json` 都在包内，`atlas_map.py` 直接以 skill 目录为项目根。
