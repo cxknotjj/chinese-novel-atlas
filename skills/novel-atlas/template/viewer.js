@@ -2069,10 +2069,13 @@
       `已缓存 ${maxChapter(FULL_D)} 章 · 正在拉取${info[1]}`;
     viewLoading.querySelector('.vl-body').innerHTML = viewLoadingSkeleton(v);
     viewLoading.hidden = false;
+    viewLoading.setAttribute('aria-busy', 'true');
   }
 
   function hideViewLoading() {
-    if (viewLoading) viewLoading.hidden = true;
+    if (!viewLoading) return;
+    viewLoading.hidden = true;
+    viewLoading.setAttribute('aria-busy', 'false');
   }
 
   let viewLoadToken = 0;

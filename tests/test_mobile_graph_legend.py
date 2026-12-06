@@ -52,6 +52,8 @@ class ViewLoadingStateTest(unittest.TestCase):
         js = module.read_text(encoding="utf-8") if module.exists() \
             else (base / "viewer.js").read_text(encoding="utf-8")
         self.assertIn('id="viewLoading"', html, f"{label} 缺少等待页容器")
+        # 首屏（总览）也要能先看到骨架：等待页默认可见
+        self.assertIn('aria-busy="true"', html, f"{label} 等待页没有默认进入忙碌态")
         self.assertIn('class="vl-spinner"', html, f"{label} 缺少加载转圈")
         self.assertIn(".view-loading", css, f"{label} 缺少等待页样式")
         self.assertIn(".vl-head", css, f"{label} 缺少加载指示布局")
