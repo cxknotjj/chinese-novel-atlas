@@ -42,5 +42,38 @@ class MobileGraphLegendTest(unittest.TestCase):
                 self.assertIn("#legend.mobile-open", text, f"{rel} 未包含手机端图例样式")
 
 
+class ViewLoadingStateTest(unittest.TestCase):
+    """数据切片没加载完时的等待页：骨架屏 + 居中的加载指示。"""
+
+    def assert_loading_state(self, base: Path, label: str) -> None:
+        html = (base / "viewer.html").read_text(encoding="utf-8")
+        css = (base / "viewer.css").read_text(encoding="utf-8")
+        module = base / "30-views.js"
+        js = module.read_text(encoding="utf-8") if module.exists() \
+            else (base / "viewer.js").read_text(encoding="utf-8")
+        self.assertIn('id="viewLoading"', html, f"{label} 缺少等待页容器")
+        self.assertIn('class="vl-spinner"', html, f"{label} 缺少加载转圈")
+        self.assertIn(".view-loading", css, f"{label} 缺少等待页样式")
+        self.assertIn(".vl-head", css, f"{label} 缺少加载指示布局")
+        self.assertIn("justify-content: center", css, f"{label} 的加载指示没有居中")
+        self.assertIn("function showViewLoading", js, f"{label} 没有显示等待页")
+        self.assertIn("function hideViewLoading", js, f"{label} 没有隐藏等待页")
+        self.assertIn("function viewLoadingSkeleton", js, f"{label} 缺少骨架屏")
+        self.assertIn("正在拉取", js, f"{label} 缺少加载说明文案")
+
+    def test_shared_template_and_vendored_skill(self):
+        for rel in ("template", "skills/novel-atlas/template"):
+            with self.subTest(path=rel):
+                self.assert_loading_state(ROOT / rel, rel)
+
+    def test_built_demo_page(self):
+        path = ROOT / "demo/index.html"
+        if not path.exists():
+            return
+        text = path.read_text(encoding="utf-8")
+        self.assertIn('id="viewLoading"', text, "demo 未包含等待页")
+        self.assertIn(".vl-spinner", text, "demo 未包含等待页样式")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -351,6 +351,73 @@
     flex: 1; min-width: 0; width: 100%;
     padding: 20px 32px 48px; overflow-y: auto; height: 100%;
   }
+
+  /* ---------- 数据加载中（link 形态切视图 / 首次进入） ---------- */
+  .view-loading {
+    position: absolute; inset: 0; z-index: 60;
+    background: var(--paper);
+    padding: 20px 32px 48px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .vl-page-title {
+    font-family: var(--serif); font-size: 24px; font-weight: 500;
+    letter-spacing: .08em; color: var(--ink); margin: 0 0 8px;
+  }
+  .vl-page-sub { margin: 0; font-size: 16px; color: var(--ink-3); }
+  /* 桌面端把「正在加载」放在内容区正中；手机端靠左，避免窄屏折行 */
+  .vl-head {
+    display: flex; align-items: center; justify-content: center;
+    gap: 14px; margin: 30px 0 26px;
+  }
+  .vl-spinner {
+    width: 30px; height: 30px; border-radius: 50%; flex: none;
+    border: 2.5px solid rgba(166,49,74,.16); border-top-color: var(--crimson);
+    animation: vl-spin .9s linear infinite;
+  }
+  .vl-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .vl-title { font-size: 16px; font-weight: 500; color: var(--ink); }
+  .vl-sub { font-size: 14px; color: var(--ink-3); }
+  .vl-body { display: flex; gap: 44px; align-items: flex-start; flex: 1; min-height: 0; }
+  .vl-tree {
+    flex: 0 0 33%; max-width: 380px; padding-top: 6px;
+    display: flex; flex-direction: column; gap: 21px;
+  }
+  .vl-detail {
+    flex: 1; min-width: 0; padding-top: 6px;
+    display: flex; flex-direction: column; gap: 17px;
+  }
+  .vl-row { display: flex; align-items: center; gap: 12px; }
+  .vl-dot {
+    width: 11px; height: 11px; flex: none; border-radius: 2px;
+    border: 1.5px solid #A99A80; transform: rotate(45deg);
+  }
+  .vl-bar, .vl-titlebar, .vl-chip, .vl-panel {
+    background: linear-gradient(90deg, #EDE5D8 25%, #F7F1E7 40%, #EDE5D8 55%);
+    background-size: 320% 100%; animation: vl-shimmer 1.6s ease-in-out infinite;
+    border-radius: 4px;
+  }
+  .vl-bar { height: 12px; }
+  .vl-titlebar { height: 18px; width: 60%; }
+  .vl-chip { width: 78px; height: 26px; }
+  .vl-chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .vl-panel { flex: 1; min-height: 300px; border-radius: 6px; }
+  @keyframes vl-spin { to { transform: rotate(360deg); } }
+  @keyframes vl-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+  @media (max-width: 900px) {
+    .view-loading { padding: 16px 14px 32px; }
+    .vl-page-title { font-size: 20px; }
+    .vl-head { justify-content: flex-start; margin: 24px 0 20px; }
+    .vl-body { flex-direction: column; gap: 18px; }
+    .vl-tree { flex: none; width: 100%; max-width: none; }
+    .vl-detail { width: 100%; }
+    .vl-panel { width: 100%; min-height: 220px; }
+  }
+  @media (min-width: 901px) {
+    .view-loading { padding: 30px max(34px, calc((100% - 1400px) / 2)) 64px; }
+  }
   .pager {
     display: flex; align-items: center; justify-content: center;
     gap: 7px; flex-wrap: wrap; margin: 18px 0 4px;
@@ -2518,6 +2585,21 @@
   <div id="realms" class="view" hidden></div>
   <div id="foreshadow" class="view" hidden></div>
   <div id="anomalies" class="view" hidden></div>
+
+  <div id="viewLoading" class="view-loading" hidden aria-live="polite">
+    <div class="vl-page">
+      <h2 class="vl-page-title"></h2>
+      <p class="vl-page-sub"></p>
+    </div>
+    <div class="vl-head">
+      <span class="vl-spinner" aria-hidden="true"></span>
+      <div class="vl-copy">
+        <b class="vl-title">正在加载…</b>
+        <span class="vl-sub"></span>
+      </div>
+    </div>
+    <div class="vl-body" aria-hidden="true"></div>
+  </div>
 
   <aside id="panel">
     <button class="panel-close" id="panelClose">×</button>
@@ -5118,17 +5200,59 @@
     } catch (e) { /* file:// 等环境不支持时静默忽略，不影响页面 */ }
   }
 
-  function showViewLoading(v) {
-    const el = views[v];
-    if (!el) return;
-    if (!el.querySelector('.atlas-view-loading')) {
-      const note = document.createElement('div');
-      note.className = 'atlas-view-loading';
-      note.textContent = '正在载入本页数据…';
-      note.style.cssText = 'padding:24px;color:#7A6A5A;font-size:13px';
-      el.appendChild(note);
-    }
+  const viewLoading = document.getElementById('viewLoading');
+  const LOADING_PANEL_VIEWS = new Set(['graph', 'map', 'rhythm']);
+
+  function viewLoadingInfo(v) {
+    const stats = (D.meta && D.meta.stats) || {};
+    const num = x => (x == null ? '—' : x);
+    const map = {
+      geo: [`${num(stats.places)} 个地点 · ${num(stats.organizations)} 个势力`, '地点档案'],
+      wiki: [`${num(stats.entities)} 个条目`, '百科条目'],
+      graph: [`${num(stats.entities)} 个实体`, '关系数据'],
+      power: [`${num(stats.organizations)} 个势力`, '势力档案'],
+      rhythm: [`${num(stats.chapters)} 章`, '章节节奏'],
+      realms: [`${num(stats.realms)} 个境界`, '境界数据'],
+      foreshadow: [`${num(stats.foreshadows)} 条伏笔`, '伏笔档案'],
+      map: [`${num(stats.places)} 个地点`, '地图数据'],
+      anomalies: [`${num(stats.entities)} 个实体`, '疑点数据']
+    };
+    return map[v] || ['数据', '档案'];
   }
+
+  function viewLoadingSkeleton(v) {
+    if (LOADING_PANEL_VIEWS.has(v)) return '<div class="vl-panel"></div>';
+    const rows = [46, 62, 35, 54, 41, 66, 38].map(w =>
+      `<div class="vl-row"><span class="vl-dot"></span><span class="vl-bar" style="width:${w}%"></span></div>`
+    ).join('');
+    return `<div class="vl-tree">${rows}</div><div class="vl-detail">` +
+      '<div class="vl-titlebar"></div>' +
+      '<div class="vl-bar" style="width:100%"></div>' +
+      '<div class="vl-bar" style="width:92%"></div>' +
+      '<div class="vl-bar" style="width:97%"></div>' +
+      '<div class="vl-bar" style="width:64%"></div>' +
+      '<div class="vl-chips"><span class="vl-chip"></span><span class="vl-chip"></span>' +
+      '<span class="vl-chip"></span><span class="vl-chip"></span></div>' +
+      '<div class="vl-bar" style="width:36%"></div>' +
+      '<div class="vl-bar" style="width:22%"></div></div>';
+  }
+
+  function showViewLoading(v) {
+    if (!viewLoading) return;
+    const info = viewLoadingInfo(v);
+    viewLoading.querySelector('.vl-page-title').textContent = VIEW_LABEL[v] || '';
+    viewLoading.querySelector('.vl-page-sub').textContent = info[0];
+    viewLoading.querySelector('.vl-title').textContent = '正在加载…';
+    viewLoading.querySelector('.vl-sub').textContent =
+      `已缓存 ${maxChapter(FULL_D)} 章 · 正在拉取${info[1]}`;
+    viewLoading.querySelector('.vl-body').innerHTML = viewLoadingSkeleton(v);
+    viewLoading.hidden = false;
+  }
+
+  function hideViewLoading() {
+    if (viewLoading) viewLoading.hidden = true;
+  }
+
   let viewLoadToken = 0;
   async function setView(v) {
     if (!isView(v)) v = 'home';
@@ -5139,7 +5263,11 @@
     const token = ++viewLoadToken;
     let loadedNow = false;
     if (window.ATLAS_LAZY) {
-      showViewLoading(v);
+      const need = VIEW_DOMAINS[v] || [];
+      // 切片已经在内存里（预取过）时只差 merge，不弹整页 loading，避免闪一下
+      const waiting = need.some(k => !loadedDomains.has(k) &&
+        !(window.ATLAS_SLICES && window.ATLAS_SLICES[k] !== undefined));
+      if (waiting) showViewLoading(v);
       loadedNow = await loadSlicesForView(v);
       if (token !== viewLoadToken) return;   // 期间又切了视图：只让最后一次渲染生效
     }
@@ -5168,7 +5296,7 @@
     if (v === 'realms') renderRealms();
     if (v === 'foreshadow') renderForeshadow();
     if (v === 'anomalies') renderAnomalies();
-    document.querySelectorAll('.atlas-view-loading').forEach(el => el.remove());
+    hideViewLoading();
   }
   document.querySelectorAll('.tab').forEach(t =>
     t.addEventListener('click', () => setView(t.dataset.view)));

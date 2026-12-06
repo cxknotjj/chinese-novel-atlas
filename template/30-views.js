@@ -49,17 +49,59 @@
     } catch (e) { /* file:// 等环境不支持时静默忽略，不影响页面 */ }
   }
 
-  function showViewLoading(v) {
-    const el = views[v];
-    if (!el) return;
-    if (!el.querySelector('.atlas-view-loading')) {
-      const note = document.createElement('div');
-      note.className = 'atlas-view-loading';
-      note.textContent = '正在载入本页数据…';
-      note.style.cssText = 'padding:24px;color:#7A6A5A;font-size:13px';
-      el.appendChild(note);
-    }
+  const viewLoading = document.getElementById('viewLoading');
+  const LOADING_PANEL_VIEWS = new Set(['graph', 'map', 'rhythm']);
+
+  function viewLoadingInfo(v) {
+    const stats = (D.meta && D.meta.stats) || {};
+    const num = x => (x == null ? '—' : x);
+    const map = {
+      geo: [`${num(stats.places)} 个地点 · ${num(stats.organizations)} 个势力`, '地点档案'],
+      wiki: [`${num(stats.entities)} 个条目`, '百科条目'],
+      graph: [`${num(stats.entities)} 个实体`, '关系数据'],
+      power: [`${num(stats.organizations)} 个势力`, '势力档案'],
+      rhythm: [`${num(stats.chapters)} 章`, '章节节奏'],
+      realms: [`${num(stats.realms)} 个境界`, '境界数据'],
+      foreshadow: [`${num(stats.foreshadows)} 条伏笔`, '伏笔档案'],
+      map: [`${num(stats.places)} 个地点`, '地图数据'],
+      anomalies: [`${num(stats.entities)} 个实体`, '疑点数据']
+    };
+    return map[v] || ['数据', '档案'];
   }
+
+  function viewLoadingSkeleton(v) {
+    if (LOADING_PANEL_VIEWS.has(v)) return '<div class="vl-panel"></div>';
+    const rows = [46, 62, 35, 54, 41, 66, 38].map(w =>
+      `<div class="vl-row"><span class="vl-dot"></span><span class="vl-bar" style="width:${w}%"></span></div>`
+    ).join('');
+    return `<div class="vl-tree">${rows}</div><div class="vl-detail">` +
+      '<div class="vl-titlebar"></div>' +
+      '<div class="vl-bar" style="width:100%"></div>' +
+      '<div class="vl-bar" style="width:92%"></div>' +
+      '<div class="vl-bar" style="width:97%"></div>' +
+      '<div class="vl-bar" style="width:64%"></div>' +
+      '<div class="vl-chips"><span class="vl-chip"></span><span class="vl-chip"></span>' +
+      '<span class="vl-chip"></span><span class="vl-chip"></span></div>' +
+      '<div class="vl-bar" style="width:36%"></div>' +
+      '<div class="vl-bar" style="width:22%"></div></div>';
+  }
+
+  function showViewLoading(v) {
+    if (!viewLoading) return;
+    const info = viewLoadingInfo(v);
+    viewLoading.querySelector('.vl-page-title').textContent = VIEW_LABEL[v] || '';
+    viewLoading.querySelector('.vl-page-sub').textContent = info[0];
+    viewLoading.querySelector('.vl-title').textContent = '正在加载…';
+    viewLoading.querySelector('.vl-sub').textContent =
+      `已缓存 ${maxChapter(FULL_D)} 章 · 正在拉取${info[1]}`;
+    viewLoading.querySelector('.vl-body').innerHTML = viewLoadingSkeleton(v);
+    viewLoading.hidden = false;
+  }
+
+  function hideViewLoading() {
+    if (viewLoading) viewLoading.hidden = true;
+  }
+
   let viewLoadToken = 0;
   async function setView(v) {
     if (!isView(v)) v = 'home';
@@ -70,7 +112,11 @@
     const token = ++viewLoadToken;
     let loadedNow = false;
     if (window.ATLAS_LAZY) {
-      showViewLoading(v);
+      const need = VIEW_DOMAINS[v] || [];
+      // 切片已经在内存里（预取过）时只差 merge，不弹整页 loading，避免闪一下
+      const waiting = need.some(k => !loadedDomains.has(k) &&
+        !(window.ATLAS_SLICES && window.ATLAS_SLICES[k] !== undefined));
+      if (waiting) showViewLoading(v);
       loadedNow = await loadSlicesForView(v);
       if (token !== viewLoadToken) return;   // 期间又切了视图：只让最后一次渲染生效
     }
@@ -99,7 +145,7 @@
     if (v === 'realms') renderRealms();
     if (v === 'foreshadow') renderForeshadow();
     if (v === 'anomalies') renderAnomalies();
-    document.querySelectorAll('.atlas-view-loading').forEach(el => el.remove());
+    hideViewLoading();
   }
   document.querySelectorAll('.tab').forEach(t =>
     t.addEventListener('click', () => setView(t.dataset.view)));
