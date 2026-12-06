@@ -804,14 +804,21 @@
     realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
+  const sliceLoads = new Map();
   function loadSliceScript(name) {
-    return new Promise((resolve, reject) => {
+    // 已经预取过（脚本执行完、只差 merge）就直接复用，不再发第二次请求
+    if (window.ATLAS_SLICES && window.ATLAS_SLICES[name] !== undefined) return Promise.resolve();
+    if (sliceLoads.has(name)) return sliceLoads.get(name);
+    const p = new Promise((resolve, reject) => {
       const el = document.createElement('script');
       el.src = './atlas-web/' + name + '.js';
       el.onload = resolve;
       el.onerror = () => reject(new Error('加载切片失败：' + name));
       document.head.appendChild(el);
     });
+    sliceLoads.set(name, p);
+    p.then(() => sliceLoads.delete(name), () => sliceLoads.delete(name));
+    return p;
   }
   function mergeDomain(name) {
     const value = (window.ATLAS_SLICES || {})[name];
@@ -863,6 +870,45 @@
     return true;
   }
   window.ATLAS_LOAD_ALL = () => loadSlicesForView('all');
+
+  // 切片预取：首屏视图渲染完成后，利用空闲时间把其余域的数据脚本逐个拉下来。
+  // 当前视图的域由 setView 先加载，已经优先；这里只负责剩下的，按常用度排队。
+  // 只加载、不 merge——真正切过去时再重建索引，避免后台无谓刷新整份数据。
+  let prefetchStarted = false;
+  const SLICE_PREFETCH_ORDER = ['entities', 'places', 'relations', 'spatial',
+                                'chapters', 'foreshadows', 'concepts'];
+  function prefetchAllSlices() {
+    if (prefetchStarted || !window.ATLAS_LAZY) return;
+    prefetchStarted = true;
+    if (navigator.connection && navigator.connection.saveData) return;
+    const fromManifest = (window.ATLAS_MANIFEST && window.ATLAS_MANIFEST.slices)
+      ? Object.keys(window.ATLAS_MANIFEST.slices) : [];
+    const known = [...new Set([...SLICE_PREFETCH_ORDER, ...fromManifest,
+                               ...Object.values(VIEW_DOMAINS).flat()])];
+    const cur = VIEW_DOMAINS[curView] || [];
+    const queue = [...cur, ...known.filter(k => !cur.includes(k))];
+    let i = 0;
+    const step = () => {
+      let name = null;
+      while (i < queue.length) {
+        const k = queue[i++];
+        if (loadedDomains.has(k)) continue;
+        if (window.ATLAS_SLICES && window.ATLAS_SLICES[k] !== undefined) continue;
+        // 当前页正在加载的域不要重复排队
+        if (sliceLoads.has(k)) continue;
+        name = k;
+        break;
+      }
+      if (!name) return;
+      loadSliceScript(name).catch(() => {}).then(schedule);
+    };
+    const schedule = () => {
+      if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 1500 });
+      else setTimeout(step, 300);
+    };
+    // 让首屏自己的图片/字体先走一轮，再开始后台补数据
+    setTimeout(schedule, 800);
+  }
 
   if (document.getElementById('cutoff')) {
     renderReaderBar();
@@ -8353,7 +8399,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   if (!Number.isFinite(bootZoomPending) || bootZoomPending <= 0) bootZoomPending = 0;
   if (bootQuery.get('edit') === '1') mapEditMode = true;
   if (bootQuery.get('slice')) mapSlice = bootQuery.get('slice');
-  setView(readViewParam());
+  setView(readViewParam()).then(prefetchAllSlices, prefetchAllSlices);
   requestAnimationFrame(loop);
   for (let i = 0; i < 900; i++) tick();
   spreadLayoutAspect();

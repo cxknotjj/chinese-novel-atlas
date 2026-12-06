@@ -316,5 +316,20 @@ class InlineAssetTest(unittest.TestCase):
             self.assertTrue((out_dir / "assets" / "map" / "web" / "foo.webp").exists())
 
 
+class LazyPrefetchContractTest(unittest.TestCase):
+    """link 形态下，首屏之后应后台预取全部切片，当前视图优先。"""
+
+    def test_viewer_prefetches_all_slices_after_boot(self):
+        js = "\n\n".join(p.read_text(encoding="utf-8")
+                         for p in sorted((ROOT / "template").glob("*.js")))
+        self.assertIn("function prefetchAllSlices", js)
+        self.assertIn("requestIdleCallback(step", js)
+        self.assertIn("window.ATLAS_MANIFEST.slices", js)
+        self.assertIn("setView(readViewParam()).then(prefetchAllSlices", js)
+        # 预取过的切片要能被 setView 直接复用，不再发第二次请求
+        self.assertIn("window.ATLAS_SLICES[name] !== undefined", js)
+        self.assertIn("sliceLoads.has(name)", js)
+
+
 if __name__ == "__main__":
     unittest.main()

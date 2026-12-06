@@ -250,7 +250,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 把 `atlas/` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
-默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据另存 `data.js`）。
+默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据切成 `atlas-web/*.js` 按域加载）；link 形态会在首屏后空闲时预取全部切片，当前视图优先，切栏目通常不再等网络。
 同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
 

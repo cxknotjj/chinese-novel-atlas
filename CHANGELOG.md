@@ -2,6 +2,24 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.3.2 — 2026-12-06
+
+**link 形态后台预取全部数据切片，切栏目不再等网络。**
+
+首屏视图渲染完成后，利用空闲时间按常用度逐个预取 `atlas-web/*.js`；当前视图的数据仍由 `setView` 先加载。预取只执行脚本、不重建索引，真正切过去时再合并；已预取的切片直接命中内存，不重复请求。
+
+### Changed
+
+- `template/00-foundation.js`：`loadSliceScript` 增加内存命中与并发去重；新增 `prefetchAllSlices`，按 `ATLAS_MANIFEST.slices` 排队，`requestIdleCallback` 调度，尊重 `saveData`。
+- `template/90-search-boot.js`：首屏 `setView` 完成后启动预取。
+- `tests/test_build_inline.py`：新增预取契约测试。
+- 重建 demo（link 形态）。
+
+### Tests
+
+- Playwright：map 首屏先加载 entities/places/spatial，随后预取 relations/chapters/foreshadows/concepts；切到图谱 0 次新请求、0 页面错误。
+- `pytest` 通过。
+
 ## 3.3.1 — 2026-12-06
 
 **修窄桌面与手机端的显示挤压、越界与标签重叠。**
