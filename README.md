@@ -11,10 +11,18 @@
 [![MIT](https://img.shields.io/badge/license-MIT-5A7A5E)](LICENSE)
 ![Skills](https://img.shields.io/badge/Skills-1%20skill%2C%206%20flows-5A7A5E)
 
-**[小说设定地图集](https://deerfect.me/chinese-novel-atlas/demo/)** ·
+**[小说设定地图集（在线 Demo，免安装）](https://deerfect.me/chinese-novel-atlas/demo/)** ·
 [数据契约](skills/novel-atlas/references/schema.md) ·
 [功能文档](docs/功能文档.md) ·
 [English](README_EN.md)
+
+## ⚡ 3 分钟看懂
+
+- **先看效果（不用安装）**：打开[在线 Demo](https://deerfect.me/chinese-novel-atlas/demo/)，拖动顶部阅读进度条——人物、地点、关系、伏笔和地图会一起截断到第 N 章。
+- **拆自己的书**：按下方「安装」一节装好 skill，在 Agent 里说“拆《我的书》”；完整流程见 [analyze](skills/novel-atlas/references/analyze.md)。
+- **想二次开发**：先看[功能文档](docs/功能文档.md)和[数据契约](skills/novel-atlas/references/schema.md)。
+
+> 演示数据来自《凡人修仙传》的分析样本，仅用于技术演示；页面中的原文均为短引文。
 
 ![小说设定地图集：九个视图共用一份 atlas 档案](docs/screenshots/reader-home-fanren.png)
 
