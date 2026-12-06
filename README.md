@@ -344,5 +344,5 @@ tests/                单元测试与契约回归
 
 ---
 
-如果这套流程帮你把一本网文拆明白了，欢迎回到 [GitHub 仓库](https://github.com/cxknotjj/chinese-novel-atlas) 点一个 ⭐ Star。
+如果这套流程帮你把一本网文拆明白了，欢迎点一个 ⭐ Star。
 
