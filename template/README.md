@@ -39,3 +39,17 @@ python -m unittest discover -s tests
 `node --check template/viewer.js` 只检查空入口；真正产物要用浏览器验收，或从构建出的页面抽出 script 再 `node --check`。
 
 **最小验收**：构建后打开 `index.html?view=home` 与 `?view=map`，控制台必须没有 `ReferenceError` / `TypeError`。模块合并漏声明过一次 `ATLAS_STAMP_BY_ID`，页面只剩顶栏，构建却完全成功。
+
+## 多书复用约定
+
+模板面向任意一本小说，**不得写死某一本书的书名、人名、地名、势力名、境界名**。所有内容一律从 `D.meta`、`D.entities`、`D.places` 等数据字段读取；模板里只允许出现“总览 / 图谱 / 百科 / 地点志 / 地图 / 版图 / 节奏 / 境界 / 伏笔”这类通用界面文案。
+
+卷目印章是数据驱动的：`00-foundation.js` 取 `D.meta.title` 的第一个有效字符填入 `#railSeal`，换书后自动变化；不要把手写汉字写进 `.rail-seal span`。
+
+图标与装饰同样是模板自带的、书无关的：
+
+- `viewer.html` 顶部有一张内联 SVG 雪碧图（`<symbol id="i-*">`），卷目、指标卡、首页入口都用 `<use href="#i-*">` 引用；**不要引用外部图标文件、图标字体或 CDN**。
+- 首页入口的图标由 `30-views.js` 按 `data-home-view` 的视图 id 写入 `href`（`#i-` + 视图 id），新增视图时在雪碧图里补一个同名 symbol 即可。
+- 卷首的水墨远山是 `tpl-home` 里的一段通用山水 SVG，纸纹颗粒是 `viewer.css` 里的 data URI 噪点；两者都不含书名、地名、势力名，也不依赖 `assets/` 下的单书素材。
+- 阅读尺的朱线进度由 `00-foundation.js` 把已读比例写进 `--rp`，样式只读这个变量，不要改回 `accent-color` 默认轨道。
+

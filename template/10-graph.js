@@ -390,7 +390,7 @@
 
   function fitView(pad) {
     if (!nodes.length || W <= 0) return;
-    pad = pad || 46;
+    pad = pad || (W < 520 ? 22 : 46);
     const shown = nodes.filter(visibleNode);
     const scope = shown.length ? shown : nodes;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -400,7 +400,8 @@
     });
 
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
-    const k = Math.max(0.42, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.4));
+    const kMin = W < 520 ? 0.18 : 0.42;
+    const k = Math.max(kMin, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.4));
     view.k = k;
     view.fitK = k;      // 缩放倍数以此为基准，见 20-graph-interaction 的 wheel
     view.x = W / 2 - (minX + maxX) / 2 * k;
@@ -418,7 +419,7 @@
       minX = Math.min(minX, n.x - n.r); maxX = Math.max(maxX, n.x + n.r);
       minY = Math.min(minY, n.y - n.r); maxY = Math.max(maxY, n.y + n.r);
     });
-    const pad = 46, floor = 0.42;      // floor 与 fitView 的下限一致
+    const pad = W < 520 ? 22 : 46, floor = W < 520 ? 0.18 : 0.42;      // floor 与 fitView 的下限一致
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
     const fit = Math.min((W - pad * 2) / w, (H - pad * 2) / h);
     if (fit >= floor) return;
@@ -429,6 +430,7 @@
 
   // 力导向天然接近圆形；宽屏下把横向铺开，避免左右两侧大片留白
   function spreadLayoutAspect() {
+    if (W < 520) return;   // 竖屏手机保持近圆形，横向铺开会溢出画布
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     nodes.forEach(n => {
       minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
@@ -600,7 +602,8 @@
         ctx.stroke();
       }
 
-      if (!targetDim && (type === 'org' || n.d >= 8 || n.selT > 0.2 || view.k > 1.45)) {
+      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
+        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 7)) : (type === 'org' || n.d >= 8)))) {
         ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
         ctx.save();
         ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));

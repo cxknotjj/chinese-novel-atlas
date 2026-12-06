@@ -8,30 +8,91 @@
 </head>
 <body>
 
+<!-- ===== 图标雪碧图：全部手绘线稿，随模板分发，不引用外部图标文件 ===== -->
+<svg class="atlas-sprite" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 20 20">
+    <path d="M2.8 5.4c2.3-1 4.6-1 7.2.3 2.6-1.3 4.9-1.3 7.2-.3v9.2c-2.3-1-4.6-1-7.2.3-2.6-1.3-4.9-1.3-7.2-.3z"/>
+    <path d="M10 5.7v9.2"/>
+  </symbol>
+  <symbol id="i-graph" viewBox="0 0 20 20">
+    <circle cx="4.8" cy="6.2" r="1.9"/><circle cx="15.2" cy="5.2" r="1.9"/><circle cx="10" cy="14.6" r="2.2"/>
+    <path d="M6.6 7.1 8.9 12.5M13.6 6.6 11.2 12.5M6.8 5.9h6.4"/>
+  </symbol>
+  <symbol id="i-wiki" viewBox="0 0 20 20">
+    <path d="M5 3.2h6.2L15 7v9.2a.8.8 0 0 1-.8.8H5.8a.8.8 0 0 1-.8-.8V4a.8.8 0 0 1 .8-.8z"/>
+    <path d="M11 3.4v3.6h3.6M7.2 10.8h5.6M7.2 13.6h5.6"/>
+  </symbol>
+  <symbol id="i-geo" viewBox="0 0 20 20">
+    <path d="M10 17.4c3.1-3.4 4.7-5.9 4.7-8.2a4.7 4.7 0 0 0-9.4 0c0 2.3 1.6 4.8 4.7 8.2z"/>
+    <circle cx="10" cy="9.1" r="1.7"/>
+  </symbol>
+  <symbol id="i-map" viewBox="0 0 20 20">
+    <path d="M2.8 6.3 7.6 4.5v9.3l-4.8 1.8zM7.6 4.5l4.8 1.8v9.3l-4.8-1.8zM12.4 6.3l4.8-1.8v9.3l-4.8 1.8z"/>
+  </symbol>
+  <symbol id="i-power" viewBox="0 0 20 20">
+    <path d="M5 17.4V3.2M5 4.4h10l-2 3 2 3H5"/>
+  </symbol>
+  <symbol id="i-rhythm" viewBox="0 0 20 20">
+    <path d="M2.4 10.6h3.2l1.7-5 2.7 9.2 2.3-6.6 1.5 2.4h3.8"/>
+  </symbol>
+  <symbol id="i-realms" viewBox="0 0 20 20">
+    <path d="M2.6 16.6h14.8M4.4 16.6v-3.8h3.8V9h3.8V5.2h3.8"/>
+  </symbol>
+  <symbol id="i-foreshadow" viewBox="0 0 20 20">
+    <path d="M5.8 3.4h8.4M5.8 16.6h8.4M7 3.4c0 3.6 6 3.9 6 6.6s-6 3-6 6.6M13 3.4c0 3.6-6 3.9-6 6.6s6 3 6 6.6"/>
+  </symbol>
+  <symbol id="i-mark" viewBox="0 0 20 20">
+    <path d="M6 3.4h8v13.2l-4-3.1-4 3.1z"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 20 20">
+    <path d="M10 3.4 17.2 16H2.8z"/>
+    <path d="M10 8.4v3.4M10 13.9v.1"/>
+  </symbol>
+  <symbol id="i-paid" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="7.2"/>
+    <path d="M6.8 10.3 9 12.5l4.2-4.7"/>
+  </symbol>
+  <symbol id="i-compass" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="7.2"/>
+    <path d="M13.5 6.5 11.5 11.5 6.5 13.5 8.5 8.5z"/>
+  </symbol>
+</svg>
+
+<div class="rail" aria-label="全书视图">
+  <a class="rail-seal" href="?" title="回到总览" aria-label="回到总览">
+    <span id="railSeal">志</span>
+    <small>卷</small>
+  </a>
+  <div class="rail-en">NOVEL&nbsp;ATLAS</div>
+  <nav class="tabs" aria-label="视图切换">
+    <button class="tab on" data-view="home"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>总览</span></button>
+    <button class="tab" data-view="graph"><svg class="ic" aria-hidden="true"><use href="#i-graph"/></svg><span>图谱</span></button>
+    <button class="tab" data-view="wiki"><svg class="ic" aria-hidden="true"><use href="#i-wiki"/></svg><span>百科</span></button>
+    <button class="tab" data-view="geo"><svg class="ic" aria-hidden="true"><use href="#i-geo"/></svg><span>地点志</span></button>
+    <button class="tab" data-view="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span>地图</span></button>
+    <button class="tab" data-view="power"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg><span>版图</span></button>
+    <button class="tab" data-view="rhythm"><svg class="ic" aria-hidden="true"><use href="#i-rhythm"/></svg><span>节奏</span></button>
+    <button class="tab" data-view="realms"><svg class="ic" aria-hidden="true"><use href="#i-realms"/></svg><span>境界</span></button>
+    <button class="tab" data-view="foreshadow"><svg class="ic" aria-hidden="true"><use href="#i-foreshadow"/></svg><span>伏笔</span><span class="dot" id="fsDot" hidden></span></button>
+  </nav>
+  <a class="rail-gh" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="觉得好用的话，就给个 Star 吧：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
+    <svg class="gh-star-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/>
+    </svg>
+    <span class="gh-star-text"><b>Star</b></span>
+  </a>
+</div>
+
 <header>
   <div class="brand">
     <h1 id="title">—</h1>
     <span class="tag" id="tag">—</span>
   </div>
   <div class="stats" id="stats"></div>
-  <a class="gh-star-strip" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="觉得好用的话，就给个 Star 吧：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
-    <svg class="gh-star-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/>
-    </svg>
-    <span class="gh-star-text"><b>Star</b></span>
-  </a>
-  <div class="tabs">
-    <button class="tab on" data-view="home">总览</button>
-    <button class="tab" data-view="graph">图谱</button>
-    <button class="tab" data-view="wiki">百科</button>
-    <button class="tab" data-view="geo">地点志</button>
-    <button class="tab" data-view="map">地图</button>
-    <button class="tab" data-view="power">版图</button>
-    <button class="tab" data-view="rhythm">节奏</button>
-    <button class="tab" data-view="realms">境界</button>
-    <button class="tab" data-view="foreshadow">伏笔<span class="dot" id="fsDot" hidden></span></button>
+  <div class="head-search">
+    <span class="hs-mark">检</span>
+    <input type="search" id="search" placeholder="搜索全书：人物 / 地点 / 设定 / 伏笔">
   </div>
-  <input type="search" id="search" placeholder="搜索全书：人物 / 地点 / 设定 / 伏笔">
 </header>
 
 <div id="readerBar">
@@ -41,7 +102,7 @@
     <input id="cutoff" type="range" min="1" max="1" value="1" step="1">
     <button id="cutoffNext" class="rp-step" title="向后 10 章">+10</button>
     <b id="cutoffLabel">第 1 章</b>
-    <button id="cutoffAll" class="rp-all">全书</button>
+    <button id="cutoffAll" class="rp-all" title="跳到已分析的最新一章">已分析</button>
   </div>
   <div id="readerHint" class="reader-hint">只显示当前进度之前的人物、地点、关系和地图层</div>
 </div>
@@ -94,35 +155,61 @@
 
 <template id="tpl-home">
   <section class="home-hero">
-    <div class="home-kicker">NOVEL ATLAS · 小说设定地图集</div>
-    <h1 class="home-title"></h1>
-    <div class="home-sub"></div>
-    <div class="home-meta">
-      <span class="hm-author"></span>
-      <span class="hm-genre"></span>
-      <span><b class="hm-status"></b></span>
-      <span class="hm-size"></span>
-      <span>档案覆盖 <b class="hm-done"></b> / <span class="hm-total"></span> 章</span>
+    <!-- 卷首水墨远山：通用山水纹样，不含任何书名、地名或势力名 -->
+    <div class="hero-art" aria-hidden="true"><svg viewBox="0 0 900 280" preserveAspectRatio="xMidYMax slice" focusable="false">
+      <defs>
+        <linearGradient id="hx-far" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2E5466" stop-opacity=".26"/>
+          <stop offset="1" stop-color="#2E5466" stop-opacity=".03"/>
+        </linearGradient>
+        <linearGradient id="hx-mid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2E5466" stop-opacity=".46"/>
+          <stop offset="1" stop-color="#2E5466" stop-opacity=".08"/>
+        </linearGradient>
+        <linearGradient id="hx-near" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1F1C16" stop-opacity=".58"/>
+          <stop offset="1" stop-color="#1F1C16" stop-opacity=".16"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 168C62 148 112 142 172 154S300 182 360 164 470 130 540 146 660 180 730 160 830 134 900 146V280H0Z" fill="url(#hx-far)"/>
+      <path d="M0 204C80 186 140 174 210 190S340 226 420 200 560 160 640 182 780 218 900 194V280H0Z" fill="url(#hx-mid)"/>
+      <path d="M0 244C90 226 160 234 240 248S400 272 480 254 620 216 700 236 820 266 900 248V280H0Z" fill="url(#hx-near)"/>
+    </svg></div>
+    <div class="hero-body">
+      <div class="home-kicker"><i class="en">NOVEL ATLAS</i> · 小说设定地图集</div>
+      <h1 class="home-title"></h1>
+      <div class="home-sub"></div>
+      <div class="home-meta">
+        <span class="hm-author"></span>
+        <span class="hm-genre"></span>
+        <span><b class="hm-status"></b></span>
+        <span class="hm-size"></span>
+        <span>档案覆盖 <b class="hm-done"></b> / <span class="hm-total"></span> 章</span>
+      </div>
     </div>
   </section>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
   <div class="home-grid">
     <div class="home-card static">
+      <svg class="hc-ic" aria-hidden="true"><use href="#i-mark"/></svg>
       <div class="hc-k">你现在读到</div>
       <div class="hc-v home-now-ch"></div>
       <div class="hc-n home-now-note"></div>
     </div>
     <div class="home-card home-anomaly-card" data-home-view="anomalies">
+      <svg class="hc-ic" aria-hidden="true"><use href="#i-alert"/></svg>
       <div class="hc-k">作品疑点索引</div>
       <div class="hc-v home-anomaly-n"></div>
       <div class="hc-n">每条都带原文/章节证据，不是判决，供读者自行复核</div>
     </div>
     <div class="home-card" data-home-view="foreshadow">
+      <svg class="hc-ic" aria-hidden="true"><use href="#i-paid"/></svg>
       <div class="hc-k">伏笔回收</div>
       <div class="hc-v home-fs-paid"></div>
       <div class="hc-n home-fs-open"></div>
     </div>
     <div class="home-card" data-home-view="map">
+      <svg class="hc-ic" aria-hidden="true"><use href="#i-compass"/></svg>
       <div class="hc-k">世界地图</div>
       <div class="hc-v home-map-level"></div>
       <div class="hc-n home-map-reason"></div>
@@ -138,6 +225,7 @@
 </template>
 <template id="tpl-home-entry">
   <div class="home-card">
+    <svg class="he-ic" aria-hidden="true"><use href="#i-graph"/></svg>
     <div class="hc-k"></div>
     <div class="hc-v"></div>
     <div class="hc-n"></div>
@@ -146,7 +234,7 @@
 <template id="tpl-evidence-card">
   <div class="evidence-card">
     <div class="evidence-head">
-      <span class="evidence-kicker" title="实体/地点=首现章；关系=首现章+证据坐标；伏笔=埋设章+埋设段落；按当前阅读进度统计">EVIDENCE COVERAGE · 证据覆盖率</span>
+      <span class="evidence-kicker" title="实体/地点=首现章；关系=首现章+证据坐标；伏笔=埋设章+埋设段落；按当前阅读进度统计"><i class="en">EVIDENCE COVERAGE</i> · 证据覆盖率</span>
       <b class="evidence-pct"></b>
     </div>
     <div class="evidence-bar"><i></i></div>

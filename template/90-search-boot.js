@@ -3,6 +3,21 @@
   /* ================= 全书搜索 ================= */
   const searchInput = document.getElementById('search');
   const searchPanel = document.getElementById('searchPanel');
+  // 手机上顶栏只有一百多像素：占位文案压成短句，避免被截成半截话。
+  if (searchInput) {
+    const shortPlaceholder = '搜索人物 / 地点 / 伏笔';
+    const fullPlaceholder = searchInput.getAttribute('placeholder') || '';
+    const syncPlaceholder = () => {
+      if (window.matchMedia('(max-width: 900px)').matches) searchInput.placeholder = shortPlaceholder;
+      else if (fullPlaceholder) searchInput.placeholder = fullPlaceholder;
+    };
+    syncPlaceholder();
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(max-width: 900px)');
+      if (mq.addEventListener) mq.addEventListener('change', syncPlaceholder);
+      else if (mq.addListener) mq.addListener(syncPlaceholder);
+    }
+  }
   function searchText(obj, fields) {
     return fields.map(k => {
       const v = obj[k];
@@ -92,11 +107,16 @@
     const q = String(raw || '').trim().toLowerCase();
     if (!q) { hideSearch(); return; }
     if (window.ATLAS_LAZY && window.ATLAS_LOAD_ALL) await window.ATLAS_LOAD_ALL();
-    const visible = getSearchIndex().filter(x => x.text.includes(q)).slice(0, 24);
-    const future = futureSearch(q).slice(0, 10);
+    const allVisible = getSearchIndex().filter(x => x.text.includes(q));
+    const allFuture = futureSearch(q);
+    const visible = allVisible.slice(0, 24);
+    const future = allFuture.slice(0, 10);
+    const total = allVisible.length + allFuture.length;
     searchPanel.replaceChildren(cloneTpl('tpl-search'));
-    searchPanel.querySelector('.sp-title').textContent =
-      `全书搜索 · ${visible.length + future.length} 条命中`;
+    searchPanel.querySelector('.sp-title').textContent = total > visible.length + future.length
+      // 命中太多只列前若干条：标题给真实总数，别把截断后的条数当总数
+      ? `全书搜索 · ${total} 条命中 · 仅列前 ${visible.length + future.length} 条`
+      : `全书搜索 · ${total} 条命中`;
     const rowsHost = searchPanel.querySelector('.sp-rows');
     if (visible.length || future.length) searchPanel.querySelector('.sp-empty').remove();
     visible.forEach(x => {

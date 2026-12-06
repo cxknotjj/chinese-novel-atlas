@@ -63,6 +63,8 @@
   let viewLoadToken = 0;
   async function setView(v) {
     if (!isView(v)) v = 'home';
+    // 换视图时收起详情抽屉：否则人物面板会跟着盖到总览/地图上
+    if (v !== curView) closePanel();
     curView = v;
     syncViewUrl(v);
     const token = ++viewLoadToken;
@@ -77,7 +79,16 @@
     }
     Object.keys(views).forEach(k => { views[k].hidden = k !== v; });
     document.querySelectorAll('.tab').forEach(t =>
-      t.classList.toggle('on', t.dataset.view === v));
+      t.classList.toggle('on', t.dataset.view === v
+        // 疑点是从总览里展开的子页，左栏没有独立卷目：用「总览」保留当前位置感
+        || (v === 'anomalies' && t.dataset.view === 'home')));
+    // 手机端卷目是一条横向滚动条：切视图后把当前项滚进可视区，避免“选了却看不见”。
+    const activeTab = document.querySelector('.tab.on');
+    if (activeTab && activeTab.scrollIntoView && window.matchMedia('(max-width: 900px)').matches) {
+      try {
+        activeTab.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      } catch (e) { /* 老浏览器不支持参数，忽略 */ }
+    }
     if (v === 'home') renderHome();
     if (v === 'graph') { resize(); if (loadedNow || !window.ATLAS_LAZY) fitView(); alpha = Math.max(alpha, 0.3); }
     if (v === 'wiki') renderWiki();
@@ -92,6 +103,12 @@
   }
   document.querySelectorAll('.tab').forEach(t =>
     t.addEventListener('click', () => setView(t.dataset.view)));
+  const railHome = document.querySelector('.rail-seal');
+  if (railHome) railHome.addEventListener('click', e => {
+    // 卷目印章回总览时保留当前阅读进度，不重新加载页面
+    e.preventDefault();
+    setView('home');
+  });
   // 手动改 hash（或在地址被外部重写时）也能切视图：#graph / #view=map
   window.addEventListener('hashchange', () => {
     const v = readViewParam();
@@ -221,6 +238,9 @@
     entries.forEach(([v, title, count, desc]) => {
       const card = tplEl('tpl-home-entry');
       card.dataset.homeView = v;
+      // 图标来自模板内的雪碧图，按视图 id 取引用；模板不写死任何书名/势力名。
+      const use = card.querySelector('.he-ic use');
+      if (use) use.setAttribute('href', '#i-' + v);
       card.querySelector('.hc-k').textContent = count;
       card.querySelector('.hc-v').textContent = title;
       card.querySelector('.hc-n').textContent = desc;

@@ -23,11 +23,17 @@ class GitHubStarTest(unittest.TestCase):
         self.assertIn(STAR_LABEL, text, f"{label} 缺少无障碍标签")
         self.assertIn('class="gh-star-icon"', text, f"{label} 缺少 GitHub 图标")
         self.assertIn("M6.766 11.328", text, f"{label} 的 GitHub 图标路径不完整")
-        self.assertIn("gh-star-strip", text, f"{label} 缺少 Star 入口样式")
-        header_start = text.index("<header>")
-        header_end = text.index("</header>", header_start)
-        star_at = text.index('class="gh-star-strip"', header_start)
-        self.assertLess(star_at, header_end, f"{label} 的 Star 入口应嵌在 header 内")
+        # 旧版把 Star 放在 header；新版收进左侧卷目底部，两处都算合格入口。
+        header_start = text.find("<header>")
+        header_end = text.find("</header>", header_start)
+        in_header = header_start != -1 and header_end != -1 and \
+            'class="gh-star-strip"' in text[header_start:header_end]
+        in_rail = 'class="rail"' in text and 'class="rail-gh"' in text
+        self.assertTrue(in_header or in_rail, f"{label} 缺少 Star 入口容器")
+        if in_header:
+            self.assertIn("gh-star-strip", text, f"{label} 缺少 Star 入口样式")
+        else:
+            self.assertIn("rail-gh", text, f"{label} 缺少卷目 Star 入口样式")
 
     def test_shared_template_and_vendored_skill(self):
         for rel in (

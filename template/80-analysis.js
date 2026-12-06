@@ -157,7 +157,9 @@
 
   function svgLine() {
     if (!CHAPTERS.length) return '';
-    const W = 860, H = 190, P = 34;
+    const compact = window.matchMedia('(max-width: 900px)').matches;
+    const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
+    const FS = compact ? 9.5 : 10;
     const minC = CHAPTERS[0].ch, maxC = CURRENT_CH;
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
     const Y = t => H - P - t * (H - P * 2 - 8);
@@ -167,24 +169,25 @@
       path += (i === 0 ? 'M' : 'L') + X(c.ch).toFixed(1) + ' ' + Y(c.tension).toFixed(1) + ' ';
     });
     const area = path + `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
+    const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
 
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#A6314A" stop-opacity="0.18"/>
-        <stop offset="100%" stop-color="#A6314A" stop-opacity="0"/>
+        <stop offset="0%" stop-color="#A3352C" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#A3352C" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t => `
-        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#F0ECE2" stroke-width="1"/>
-        <text x="${P - 8}" y="${Y(t) + 3}" font-size="9" fill="#B4B2A9" text-anchor="end">${t}</text>`).join('')}
+        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#E7DDCA" stroke-width="1" stroke-dasharray="2 7"/>
+        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="#A79C87" text-anchor="end">${t}</text>`).join('')}
+      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
-      <path d="${path}" fill="none" stroke="#A6314A" stroke-width="1.6" stroke-linejoin="round"/>
-      ${CHAPTERS.map(c => `
-        <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="3.2"
-          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" stroke="#fff" stroke-width="1.2">
+      <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
+      ${compact ? '' : CHAPTERS.map(c => `
+        <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
+          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
-      <text x="${P}" y="${H - 8}" font-size="9" fill="#B4B2A9">第 1 章</text>
-      <text x="${W - P}" y="${H - 8}" font-size="9" fill="#B4B2A9" text-anchor="end">第 ${CURRENT_CH} 章</text>
+      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
   }
 
@@ -429,7 +432,18 @@
     h2ns[1].textContent = `横轴为章号 · 第 ${realmCharPage + 1} / ${charPages} 页`;
     views.realms.querySelector('.gantt-rows').append(rows);
     const axis = views.realms.querySelector('.gantt-axis');
-    [1, 30, 60, 90, CURRENT_CH].forEach(c => {
+    // 刻度按当前章数等距生成：原来写死的 30/60/90 在几百章的书里挤成一团、毫无信息量。
+    const axisTicks = (() => {
+      const end = Math.max(1, Math.round(CURRENT_CH));
+      const raw = end / 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))));
+      const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => s >= raw) || raw;
+      const list = [1];
+      for (let c = step; c < end - step * 0.4; c += step) list.push(Math.round(c));
+      list.push(end);
+      return Array.from(new Set(list.filter(c => c >= 1 && c <= end)));
+    })();
+    axisTicks.forEach(c => {
       const tick = tplEl('tpl-gantt-tick');
       tick.style.left = (X(c) / W * 100).toFixed(2) + '%';
       tick.textContent = String(c);

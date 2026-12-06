@@ -658,6 +658,14 @@
   const isPartial = analyzedCh < D.meta.chapters;
   let cutoff = CURRENT_CH;
   document.getElementById('title').textContent = D.meta.title;
+  const railSeal = document.getElementById('railSeal');
+  if (railSeal) {
+    const sealCh = Array.from(String(D.meta.title || ''))
+      .find(ch => /[\u3400-\u9fffA-Za-z0-9]/.test(ch));
+    railSeal.textContent = sealCh || '志';
+    const sealLink = railSeal.closest('.rail-seal');
+    if (sealLink) sealLink.title = `${D.meta.title || '小说'} · 小说设定地图集`;
+  }
   document.getElementById('tag').textContent =
     [D.meta.genre, D.meta.platform, D.meta.status].filter(Boolean).join(' · ') +
     (isPartial ? ` · 已分析 ${analyzedCh} 章` : ' · 全书');
@@ -687,6 +695,15 @@
   renderHeaderStats();
 
   /* ---------- 阅读进度控件 ---------- */
+  /** 把已读比例写进 --rp，供样式自绘朱线进度（不依赖浏览器默认轨道） */
+  function paintRange() {
+    const range = document.getElementById('cutoff');
+    if (!range) return;
+    const min = Number(range.min) || 1;
+    const max = Number(range.max) || 1;
+    const pct = max > min ? ((Number(range.value) - min) / (max - min)) * 100 : 0;
+    range.style.setProperty('--rp', pct.toFixed(2) + '%');
+  }
   function renderReaderBar() {
     const max = maxChapter(FULL_D);
     const range = document.getElementById('cutoff');
@@ -696,6 +713,7 @@
     range.min = 1;
     range.max = max;
     range.value = cutoff;
+    paintRange();
     label.textContent = `第 ${cutoff} / ${max} 章`;
     const allBtn = document.getElementById('cutoffAll');
     if (allBtn) allBtn.disabled = cutoff >= max;
@@ -845,6 +863,7 @@
     renderReaderBar();
     const range = document.getElementById('cutoff');
     range.addEventListener('input', () => {
+      paintRange();
       document.getElementById('cutoffLabel').textContent = `第 ${range.value} / ${maxChapter(FULL_D)} 章`;
     });
     range.addEventListener('change', () => applyCutoff(Number(range.value)));

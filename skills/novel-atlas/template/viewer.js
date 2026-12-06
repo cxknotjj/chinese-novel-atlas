@@ -660,6 +660,14 @@
   const isPartial = analyzedCh < D.meta.chapters;
   let cutoff = CURRENT_CH;
   document.getElementById('title').textContent = D.meta.title;
+  const railSeal = document.getElementById('railSeal');
+  if (railSeal) {
+    const sealCh = Array.from(String(D.meta.title || ''))
+      .find(ch => /[\u3400-\u9fffA-Za-z0-9]/.test(ch));
+    railSeal.textContent = sealCh || '志';
+    const sealLink = railSeal.closest('.rail-seal');
+    if (sealLink) sealLink.title = `${D.meta.title || '小说'} · 小说设定地图集`;
+  }
   document.getElementById('tag').textContent =
     [D.meta.genre, D.meta.platform, D.meta.status].filter(Boolean).join(' · ') +
     (isPartial ? ` · 已分析 ${analyzedCh} 章` : ' · 全书');
@@ -689,6 +697,15 @@
   renderHeaderStats();
 
   /* ---------- 阅读进度控件 ---------- */
+  /** 把已读比例写进 --rp，供样式自绘朱线进度（不依赖浏览器默认轨道） */
+  function paintRange() {
+    const range = document.getElementById('cutoff');
+    if (!range) return;
+    const min = Number(range.min) || 1;
+    const max = Number(range.max) || 1;
+    const pct = max > min ? ((Number(range.value) - min) / (max - min)) * 100 : 0;
+    range.style.setProperty('--rp', pct.toFixed(2) + '%');
+  }
   function renderReaderBar() {
     const max = maxChapter(FULL_D);
     const range = document.getElementById('cutoff');
@@ -698,6 +715,7 @@
     range.min = 1;
     range.max = max;
     range.value = cutoff;
+    paintRange();
     label.textContent = `第 ${cutoff} / ${max} 章`;
     const allBtn = document.getElementById('cutoffAll');
     if (allBtn) allBtn.disabled = cutoff >= max;
@@ -847,6 +865,7 @@
     renderReaderBar();
     const range = document.getElementById('cutoff');
     range.addEventListener('input', () => {
+      paintRange();
       document.getElementById('cutoffLabel').textContent = `第 ${range.value} / ${maxChapter(FULL_D)} 章`;
     });
     range.addEventListener('change', () => applyCutoff(Number(range.value)));
@@ -1249,7 +1268,7 @@
 
   function fitView(pad) {
     if (!nodes.length || W <= 0) return;
-    pad = pad || 46;
+    pad = pad || (W < 520 ? 22 : 46);
     const shown = nodes.filter(visibleNode);
     const scope = shown.length ? shown : nodes;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -1259,7 +1278,8 @@
     });
 
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
-    const k = Math.max(0.42, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.4));
+    const kMin = W < 520 ? 0.18 : 0.42;
+    const k = Math.max(kMin, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.4));
     view.k = k;
     view.fitK = k;      // 缩放倍数以此为基准，见 20-graph-interaction 的 wheel
     view.x = W / 2 - (minX + maxX) / 2 * k;
@@ -1277,7 +1297,7 @@
       minX = Math.min(minX, n.x - n.r); maxX = Math.max(maxX, n.x + n.r);
       minY = Math.min(minY, n.y - n.r); maxY = Math.max(maxY, n.y + n.r);
     });
-    const pad = 46, floor = 0.42;      // floor 与 fitView 的下限一致
+    const pad = W < 520 ? 22 : 46, floor = W < 520 ? 0.18 : 0.42;      // floor 与 fitView 的下限一致
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
     const fit = Math.min((W - pad * 2) / w, (H - pad * 2) / h);
     if (fit >= floor) return;
@@ -1288,6 +1308,7 @@
 
   // 力导向天然接近圆形；宽屏下把横向铺开，避免左右两侧大片留白
   function spreadLayoutAspect() {
+    if (W < 520) return;   // 竖屏手机保持近圆形，横向铺开会溢出画布
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     nodes.forEach(n => {
       minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
@@ -1459,7 +1480,8 @@
         ctx.stroke();
       }
 
-      if (!targetDim && (type === 'org' || n.d >= 8 || n.selT > 0.2 || view.k > 1.45)) {
+      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
+        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 7)) : (type === 'org' || n.d >= 8)))) {
         ctx.globalAlpha = (1 - n.dimT) * (0.55 + 0.45 * n.selT);
         ctx.save();
         ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
@@ -1712,6 +1734,10 @@
     panelBody.classList.add('switch-in');
   }
   document.getElementById('panelClose').addEventListener('click', closePanel);
+  // Esc 同 ×：面板打开时才响应，避免抢掉搜索框与地图的 Esc
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
+  });
 
   function relColor(t) { return (REL_STYLE[t] || REL_STYLE.social).color; }
 
@@ -1938,6 +1964,8 @@
   let viewLoadToken = 0;
   async function setView(v) {
     if (!isView(v)) v = 'home';
+    // 换视图时收起详情抽屉：否则人物面板会跟着盖到总览/地图上
+    if (v !== curView) closePanel();
     curView = v;
     syncViewUrl(v);
     const token = ++viewLoadToken;
@@ -1952,7 +1980,16 @@
     }
     Object.keys(views).forEach(k => { views[k].hidden = k !== v; });
     document.querySelectorAll('.tab').forEach(t =>
-      t.classList.toggle('on', t.dataset.view === v));
+      t.classList.toggle('on', t.dataset.view === v
+        // 疑点是从总览里展开的子页，左栏没有独立卷目：用「总览」保留当前位置感
+        || (v === 'anomalies' && t.dataset.view === 'home')));
+    // 手机端卷目是一条横向滚动条：切视图后把当前项滚进可视区，避免“选了却看不见”。
+    const activeTab = document.querySelector('.tab.on');
+    if (activeTab && activeTab.scrollIntoView && window.matchMedia('(max-width: 900px)').matches) {
+      try {
+        activeTab.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      } catch (e) { /* 老浏览器不支持参数，忽略 */ }
+    }
     if (v === 'home') renderHome();
     if (v === 'graph') { resize(); if (loadedNow || !window.ATLAS_LAZY) fitView(); alpha = Math.max(alpha, 0.3); }
     if (v === 'wiki') renderWiki();
@@ -1967,6 +2004,12 @@
   }
   document.querySelectorAll('.tab').forEach(t =>
     t.addEventListener('click', () => setView(t.dataset.view)));
+  const railHome = document.querySelector('.rail-seal');
+  if (railHome) railHome.addEventListener('click', e => {
+    // 卷目印章回总览时保留当前阅读进度，不重新加载页面
+    e.preventDefault();
+    setView('home');
+  });
   // 手动改 hash（或在地址被外部重写时）也能切视图：#graph / #view=map
   window.addEventListener('hashchange', () => {
     const v = readViewParam();
@@ -2096,6 +2139,9 @@
     entries.forEach(([v, title, count, desc]) => {
       const card = tplEl('tpl-home-entry');
       card.dataset.homeView = v;
+      // 图标来自模板内的雪碧图，按视图 id 取引用；模板不写死任何书名/势力名。
+      const use = card.querySelector('.he-ic use');
+      if (use) use.setAttribute('href', '#i-' + v);
       card.querySelector('.hc-k').textContent = count;
       card.querySelector('.hc-v').textContent = title;
       card.querySelector('.hc-n').textContent = desc;
@@ -7534,7 +7580,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
   function svgLine() {
     if (!CHAPTERS.length) return '';
-    const W = 860, H = 190, P = 34;
+    const compact = window.matchMedia('(max-width: 900px)').matches;
+    const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
+    const FS = compact ? 9.5 : 10;
     const minC = CHAPTERS[0].ch, maxC = CURRENT_CH;
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
     const Y = t => H - P - t * (H - P * 2 - 8);
@@ -7544,24 +7592,25 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       path += (i === 0 ? 'M' : 'L') + X(c.ch).toFixed(1) + ' ' + Y(c.tension).toFixed(1) + ' ';
     });
     const area = path + `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
+    const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
 
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#A6314A" stop-opacity="0.18"/>
-        <stop offset="100%" stop-color="#A6314A" stop-opacity="0"/>
+        <stop offset="0%" stop-color="#A3352C" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#A3352C" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t => `
-        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#F0ECE2" stroke-width="1"/>
-        <text x="${P - 8}" y="${Y(t) + 3}" font-size="9" fill="#B4B2A9" text-anchor="end">${t}</text>`).join('')}
+        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#E7DDCA" stroke-width="1" stroke-dasharray="2 7"/>
+        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="#A79C87" text-anchor="end">${t}</text>`).join('')}
+      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
-      <path d="${path}" fill="none" stroke="#A6314A" stroke-width="1.6" stroke-linejoin="round"/>
-      ${CHAPTERS.map(c => `
-        <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="3.2"
-          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" stroke="#fff" stroke-width="1.2">
+      <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
+      ${compact ? '' : CHAPTERS.map(c => `
+        <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
+          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
-      <text x="${P}" y="${H - 8}" font-size="9" fill="#B4B2A9">第 1 章</text>
-      <text x="${W - P}" y="${H - 8}" font-size="9" fill="#B4B2A9" text-anchor="end">第 ${CURRENT_CH} 章</text>
+      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
   }
 
@@ -7806,7 +7855,18 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     h2ns[1].textContent = `横轴为章号 · 第 ${realmCharPage + 1} / ${charPages} 页`;
     views.realms.querySelector('.gantt-rows').append(rows);
     const axis = views.realms.querySelector('.gantt-axis');
-    [1, 30, 60, 90, CURRENT_CH].forEach(c => {
+    // 刻度按当前章数等距生成：原来写死的 30/60/90 在几百章的书里挤成一团、毫无信息量。
+    const axisTicks = (() => {
+      const end = Math.max(1, Math.round(CURRENT_CH));
+      const raw = end / 4;
+      const mag = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))));
+      const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => s >= raw) || raw;
+      const list = [1];
+      for (let c = step; c < end - step * 0.4; c += step) list.push(Math.round(c));
+      list.push(end);
+      return Array.from(new Set(list.filter(c => c >= 1 && c <= end)));
+    })();
+    axisTicks.forEach(c => {
       const tick = tplEl('tpl-gantt-tick');
       tick.style.left = (X(c) / W * 100).toFixed(2) + '%';
       tick.textContent = String(c);
@@ -8030,6 +8090,21 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ================= 全书搜索 ================= */
   const searchInput = document.getElementById('search');
   const searchPanel = document.getElementById('searchPanel');
+  // 手机上顶栏只有一百多像素：占位文案压成短句，避免被截成半截话。
+  if (searchInput) {
+    const shortPlaceholder = '搜索人物 / 地点 / 伏笔';
+    const fullPlaceholder = searchInput.getAttribute('placeholder') || '';
+    const syncPlaceholder = () => {
+      if (window.matchMedia('(max-width: 900px)').matches) searchInput.placeholder = shortPlaceholder;
+      else if (fullPlaceholder) searchInput.placeholder = fullPlaceholder;
+    };
+    syncPlaceholder();
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(max-width: 900px)');
+      if (mq.addEventListener) mq.addEventListener('change', syncPlaceholder);
+      else if (mq.addListener) mq.addListener(syncPlaceholder);
+    }
+  }
   function searchText(obj, fields) {
     return fields.map(k => {
       const v = obj[k];
@@ -8119,11 +8194,16 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const q = String(raw || '').trim().toLowerCase();
     if (!q) { hideSearch(); return; }
     if (window.ATLAS_LAZY && window.ATLAS_LOAD_ALL) await window.ATLAS_LOAD_ALL();
-    const visible = getSearchIndex().filter(x => x.text.includes(q)).slice(0, 24);
-    const future = futureSearch(q).slice(0, 10);
+    const allVisible = getSearchIndex().filter(x => x.text.includes(q));
+    const allFuture = futureSearch(q);
+    const visible = allVisible.slice(0, 24);
+    const future = allFuture.slice(0, 10);
+    const total = allVisible.length + allFuture.length;
     searchPanel.replaceChildren(cloneTpl('tpl-search'));
-    searchPanel.querySelector('.sp-title').textContent =
-      `全书搜索 · ${visible.length + future.length} 条命中`;
+    searchPanel.querySelector('.sp-title').textContent = total > visible.length + future.length
+      // 命中太多只列前若干条：标题给真实总数，别把截断后的条数当总数
+      ? `全书搜索 · ${total} 条命中 · 仅列前 ${visible.length + future.length} 条`
+      : `全书搜索 · ${total} 条命中`;
     const rowsHost = searchPanel.querySelector('.sp-rows');
     if (visible.length || future.length) searchPanel.querySelector('.sp-empty').remove();
     visible.forEach(x => {

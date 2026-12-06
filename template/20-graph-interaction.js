@@ -205,6 +205,10 @@
     panelBody.classList.add('switch-in');
   }
   document.getElementById('panelClose').addEventListener('click', closePanel);
+  // Esc 同 ×：面板打开时才响应，避免抢掉搜索框与地图的 Esc
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
+  });
 
   function relColor(t) { return (REL_STYLE[t] || REL_STYLE.social).color; }
 
