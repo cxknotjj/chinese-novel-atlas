@@ -54,6 +54,9 @@ class ViewLoadingStateTest(unittest.TestCase):
         self.assertIn('id="viewLoading"', html, f"{label} 缺少等待页容器")
         # 首屏（总览）也要能先看到骨架：等待页默认可见
         self.assertIn('aria-busy="true"', html, f"{label} 等待页没有默认进入忙碌态")
+        # 刷新非总览页时，首屏骨架要先对齐 URL 里的视图
+        self.assertIn("首屏骨架先对齐 URL 里的视图", html, f"{label} 首屏骨架没有对齐当前视图")
+        self.assertIn("t.dataset.view === tabView", html, f"{label} 首屏没有同步高亮 tab")
         self.assertIn('class="vl-spinner"', html, f"{label} 缺少加载转圈")
         self.assertIn(".view-loading", css, f"{label} 缺少等待页样式")
         self.assertIn(".vl-head", css, f"{label} 缺少加载指示布局")

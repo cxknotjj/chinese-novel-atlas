@@ -2621,6 +2621,32 @@
     </div>
   </div>
 
+  <script>
+    /* 首屏骨架先对齐 URL 里的视图：刷新百科时不要先闪一下总览。
+       这段脚本必须在 viewer 主脚本之前执行，只改骨架的标题、tab 高亮与骨架形态。 */
+    (function () {
+      var LABELS = { home: '总览', graph: '图谱', wiki: '百科', geo: '地点志', map: '地图',
+                     power: '版图', rhythm: '节奏', realms: '境界', foreshadow: '伏笔', anomalies: '疑点' };
+      var q = new URLSearchParams(location.search);
+      var v = q.get('view');
+      var h = String(location.hash || '').replace(/^#\/?/, '');
+      if (/^view=/.test(h)) v = h.slice(5);
+      else if (h && LABELS[h]) v = h;
+      if (!LABELS[v]) v = 'home';
+      var tabView = v === 'anomalies' ? 'home' : v;
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('on', t.dataset.view === tabView);
+      });
+      var el = document.getElementById('viewLoading');
+      if (!el) return;
+      el.querySelector('.vl-page-title').textContent = LABELS[v];
+      el.querySelector('.vl-page-sub').textContent = '正在读取档案…';
+      if (v === 'graph' || v === 'map' || v === 'rhythm') {
+        el.querySelector('.vl-body').innerHTML = '<div class="vl-panel"></div>';
+      }
+    })();
+  </script>
+
   <aside id="panel">
     <button class="panel-close" id="panelClose">×</button>
     <div id="panelBody"></div>
