@@ -47,6 +47,22 @@ def add_book(ap, help_text: str = "书目录（含 atlas/ / chapters/ / out/）"
     ap.add_argument("--book", required=required, metavar="DIR", help=help_text)
 
 
+def _book_dir_for(file: Path) -> Path:
+    """从误传的文件往上找真正的那一层书目录。
+
+    最常见的误传是旧习惯 `--book <书>/data.json`（父目录就是书目录），但也有人
+    传 `<书>/atlas/places.json` 或 `<书>/chapters/ch-0001.txt`——此时父目录是
+    数据目录，照它去跑下一步只会得到「缺少 <书>/atlas/atlas/manifest.json」，
+    把用户带进更深的死胡同。所以按「最近的、含档案迹象的祖先」来提示。
+    """
+    for cand in [file.parent, *file.parent.parents]:
+        if ((cand / "atlas" / "manifest.json").is_file()
+                or (cand / "data.json").is_file()
+                or (cand / "chapters").is_dir()):
+            return cand
+    return file.parent
+
+
 def book_of(value) -> Path:
     """把 --book 解析成存在的书目录。
 
@@ -56,7 +72,7 @@ def book_of(value) -> Path:
     """
     p = Path(value).expanduser()
     if p.is_file():
-        raise SystemExit(f"--book 要传书目录，不是文件：{p}\n  正确写法：--book {p.parent}")
+        raise SystemExit(f"--book 要传书目录，不是文件：{p}\n  正确写法：--book {_book_dir_for(p)}")
     if not p.is_dir():
         cwd = Path.cwd()
         lines = [f"找不到书目录 {p}", f"  当前目录 {cwd}（--book 的相对路径按它解析）"]

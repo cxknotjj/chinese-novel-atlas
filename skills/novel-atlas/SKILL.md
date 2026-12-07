@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 3.3.9
+version: 3.3.10
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -70,7 +70,7 @@ output/{书名}/             ← --book 就是这一层
 | `--out DIR/PATH` | 输出位置；多数脚本是**目录**，`catalog.py` / `failures.py export` 是文件 | 由各脚本按书目录推导 |
 | `--delivery single\|assets\|link` | 交付形态 | `single` |
 
-`--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据另存 `data.js` + 素材 `assets/`（站点部署）。
+`--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据按域拆成 `atlas-web/*.js`（首屏只取 `manifest.js` + `core.js`）+ 素材 `assets/`（站点部署）。
 
 **路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同级已有的书。
 
@@ -91,7 +91,9 @@ output/{书名}/             ← --book 就是这一层
 | `command` | 脚本名；有子命令时写成 `realms check` 这种 |
 | `book` | 书目录的绝对路径 |
 
-`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
+**唯一的例外是 `seek.py`**：它的 `--json` 直接输出命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），没有外壳——命中 0 处时是 `[]`、退出码 1。要外壳就不要用 `seek --json`，改用 `slices read`。
+
+`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`slices` 给 `slices`（`list`）/ `slice`+`total`+`shown`+`items[]`（`read`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
 
 退出码语义不变：`0` 通过 / `1` 需要处理 / `2` 参数错。不用 `--json` 时输出与以前完全一致，人读文本没有被替换。
 
@@ -127,7 +129,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 输出    atlas/
 ```
 
-`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，…）`，末尾是 `单文件内嵌（数据 + 素材）`。要用 `--delivery assets` / `link` 出站点形态时分发要连 `assets/`（和 `data.js`）一起拷。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。
+`chapters_out / chapters_total` 不到 100% 说明只拆了部分章；`validate.py` 最后一行必须是 `结果：通过`（有 warning 时是 `结果：通过 · 警告 N`）；`build.py` 必须打印 `输出 …（… KB，…）`，末尾是 `单文件内嵌（数据 + 素材）`。要用 `--delivery assets` / `link` 出站点形态时分发要连 `assets/` 一起拷（`link` 还要带上 `atlas-web/`）。看到「拒绝合并」「校验失败」，或 `chapters` 一个都没写出来又不是短章 / `--min-chars` 所致，才是没跑完，按提示修。
 
 ## 数据契约
 

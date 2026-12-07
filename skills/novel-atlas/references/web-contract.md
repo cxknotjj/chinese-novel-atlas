@@ -157,7 +157,7 @@
 
 ## link 形态的按域加载
 
-`build.py --delivery link` 不把整份档案塞进 `data.js`：
+`build.py --delivery link` 不再生成单个 `data.js`，而是按域拆开：
 
 - `atlas-web/core.js` 只放 `meta` / `volumes` / `realms` / `knowledge` 与构建期算好的计数，
   并置 `window.ATLAS_LAZY = true`；

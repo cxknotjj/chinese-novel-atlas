@@ -85,6 +85,25 @@ class CatalogTest(unittest.TestCase):
             self.assertIn("目录已写入", proc.stdout)
             self.assertIn("甲", (root / "catalog.md").read_text(encoding="utf-8"))
 
+    def test_first_batch_before_any_batch_is_written(self):
+        """写第 1 批之前取目录是一次真实调用：不能退出码 1、也不能不产文件。
+
+        analyze 第 3 步和 SKILL.md 最短路径的第一条 catalog 命令就是
+        `--before batch-01`；那时 `out/` 还是空的，旧实现在这里直接
+        SystemExit("out 下没有 batch-*.json")，`&&` 串联的后续步骤全断。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "out").mkdir()
+            proc = run("--book", str(root), "--before", "batch-01",
+                       "--out", "catalog.md")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            text = (root / "catalog.md").read_text(encoding="utf-8")
+            self.assertIn("读入批次 0", text)
+            self.assertIn("（暂无已登场实体）", text)
+            self.assertIn("（暂无）", text)
+
+
 
 if __name__ == "__main__":
     unittest.main()

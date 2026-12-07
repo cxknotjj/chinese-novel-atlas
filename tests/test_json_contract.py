@@ -99,6 +99,37 @@ class JsonContract(unittest.TestCase):
             self.assert_envelope(run("mentions.py", "--book", str(book), "scan", "--json"),
                                  "mentions")
 
+    def test_slices_json_works_on_either_side_of_the_subcommand(self):
+        """`--json` 写在子命令前也要生效。
+
+        subparser 各自注册的 `--json` 默认值会把主 parser 已设的 True 覆盖成
+        False（argparse 的经典坑）。slices 曾因此静默丢掉 --json，输出变回
+        JSONL；SKILL.md 又教用户「--book 写在子命令前」，两条叠起来就是
+        「文档说给程序读，程序拿到一堆逐行对象」。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            book = make_book(Path(tmp))
+            before = self.assert_envelope(
+                run("slices.py", "--book", str(book), "--json", "list"), "slices list")
+            after = self.assert_envelope(
+                run("slices.py", "--book", str(book), "list", "--json"), "slices list")
+            self.assertEqual(before["slices"], after["slices"])
+
+            doc = self.assert_envelope(
+                run("slices.py", "--book", str(book), "--json", "read", "entities",
+                    "--limit", "1"), "slices read")
+            self.assertIsInstance(doc["items"], list)
+            self.assertEqual(doc["slice"], "entities")
+
+    def test_seek_json_is_the_documented_exception(self):
+        """seek --json 输出裸数组（SKILL.md 已写明这是唯一例外）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            book = make_book(Path(tmp))
+            proc = run("seek.py", "--book", str(book), "--keyword", "根本不存在的词",
+                       "--json")
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(json.loads(proc.stdout), [])
+
     def test_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             doc = self.assert_envelope(
@@ -185,10 +216,10 @@ class JsonContract(unittest.TestCase):
             self.assertEqual(doc["blocked"][0]["id"], "wl_002")
 
     def test_every_highfreq_script_registers_json(self):
-        """11 个脚本都必须认 --json，且写在 help 里。"""
+        """高频脚本都必须认 --json，且写在 help 里。"""
         for script in ("chunk.py", "catalog.py", "lint_batch.py", "merge.py", "realms.py",
                        "mentions.py", "place_levels.py", "validate.py", "build.py",
-                       "audit.py", "failures.py"):
+                       "audit.py", "failures.py", "seek.py", "slices.py"):
             proc = run(script, "--help")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("--json", proc.stdout, f"{script} 的 help 里没有 --json")

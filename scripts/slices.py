@@ -45,14 +45,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="mode")
 
     p_list = sub.add_parser("list", help="列出切片及条数")
-    add_json(p_list)
+    add_json(p_list, hidden=True)
     p_check = sub.add_parser("check", help="核对 manifest 与切片内容；有 data.json 时同时比对条数")
-    add_json(p_check)
+    add_json(p_check, hidden=True)
 
     p_migrate = sub.add_parser("migrate", help="把旧 data.json 转成 atlas/ 并删除该文件")
     p_migrate.add_argument("--keep-legacy", action="store_true",
                            help="迁移后保留 data.json（默认删除）")
-    add_json(p_migrate)
+    add_json(p_migrate, hidden=True)
 
     p_read = sub.add_parser("read", help="读取一个切片，支持过滤与字段裁剪")
     p_read.add_argument("slice", choices=sorted(SLICES), help="要读取的切片名")
@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="章范围，如 1-50；按 first_ch/plant_ch/ch 过滤")
     p_read.add_argument("--fields", default="", help="逗号分隔的字段；不传用该切片默认字段")
     p_read.add_argument("--limit", type=int, default=20, help="最多输出条数，0 表示不限")
-    add_json(p_read)
+    add_json(p_read, hidden=True)
     add_json(ap)
     return ap
 

@@ -102,8 +102,9 @@ def pick_keywords(content, names, df, total_ch):
     df: {name: 出现在多少章}，由调用方预先算好。
     """
     hits = [n for n in names if n in content]
-    # 先按稀有度排（出现章数少的优先），再按长度（长的更具体）
-    hits.sort(key=lambda n: (df.get(n, 0), -len(n)))
+    # 先按稀有度排（出现章数少的优先），再按长度（长的更具体），最后按名字
+    # 兜底：三层键保证同一份数据每次跑出同一组关键词。
+    hits.sort(key=lambda n: (df.get(n, 0), -len(n), n))
     limit = max(2, int(total_ch * MAX_DF_RATIO))
     keep = [n for n in hits if df.get(n, 0) <= limit]
     return keep[:3] if keep else hits[:1]
@@ -210,8 +211,10 @@ def main():
         kws = pick_keywords(content, names, df, total_ch)
         if not kws:
             # 没匹配到实体名时给可执行建议，别只报一个数字。
+            # 候选按 (稀有度, 长度, 名字) 排：前三项常并列，名字兜底保证两次
+            # 运行给出同一份提示（实体名来自 set，不兜底会随进程哈希变）。
             candidates = [n for n in names if n not in content and len(n) >= 2]
-            candidates.sort(key=lambda n: (df.get(n, 0), -len(n)))
+            candidates.sort(key=lambda n: (df.get(n, 0), -len(n), n))
             no_kw.append({"id": fid, "content": content[:48],
                           "suggest": candidates[:3]})
             continue
@@ -233,7 +236,10 @@ def main():
     print(f"伏笔 {len(data.get('foreshadows') or [])} 条，追踪成功 {len(out)} 条"
           f"（{'%d 条无可用关键词' % len(no_kw) if no_kw else '全部命中'}）")
     for row in no_kw:
-        print(f"  未匹配 {row['id']}：{row['content']} → 建议 {', '.join(row['suggest']) or '无稀有专名，改为从原文补关键词'}")
+        hint = (f"这条描述里没有实体名；本书稀有专名例如 {', '.join(row['suggest'])}，"
+                f"确认对得上再写进 content" if row["suggest"]
+                else "无稀有专名，改为从原文补关键词")
+        print(f"  未匹配 {row['id']}：{row['content']} → {hint}")
     print(f"输出 {dst}")
 
     thr = changed = None

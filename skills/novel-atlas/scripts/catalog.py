@@ -41,7 +41,9 @@ def batch_index(name: str) -> int:
 
 
 def load_pairs(book: Path, before: str):
-    pairs = load_batches(book / "out")
+    # 写第 1 批之前 `out/` 还是空的：此时目录该给出「暂无」的空表，而不是
+    # 让 analyze 第 3 步的第一条命令直接退出码 1。merge.py 仍要求非空。
+    pairs = load_batches(book / "out", allow_empty=True)
     if before:
         limit = batch_index(before)
         pairs = [(n, b) for n, b in pairs if batch_index(n) < limit]

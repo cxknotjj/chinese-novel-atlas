@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build.py — 把 data.json 注入视图模板，产出可双击打开的 index.html。
+"""build.py — 把 atlas/ 档案注入视图模板，产出可双击打开的 index.html。
 
 **产物名固定为 `index.html`**：一本书只有一份单页地图集，文件名不再随命令变化
 （以前默认 `atlas.html`，同一份数据被复制成两个名字，用户分不清哪个才是最新的）。
@@ -15,7 +15,7 @@ build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和�
 
     single  单文件：数据内嵌 + 素材 base64（默认）
     assets  数据内嵌 + 素材拷到 <out>/assets/（页面还是单文件，素材另带）
-    link    data.js 外链 + 素材 assets/（数据大、要反复重建视图时用）
+    link    atlas-web/*.js 按域外链 + 素材 assets/（数据大、要反复重建视图时用）
 
 用法：
     python scripts/build.py --book output/青云签到三十年
@@ -344,7 +344,7 @@ def main():
     out_file = out_dir / out_name
 
     if external:
-        # link 形态：data.js 只放核心字段，其余按域切成小 JS，点击标签才加载。
+        # link 形态：core.js 只放核心字段，其余按域切成小 JS，点击标签才加载。
         core = _write_lazy_web(out_dir, data, payload_data)
         core_payload = json.dumps(core, ensure_ascii=False, separators=(",", ":"))
         core_payload = core_payload.replace("</", "<\\/")

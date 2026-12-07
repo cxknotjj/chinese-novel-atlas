@@ -387,7 +387,7 @@
         schema: 'novel-atlas/map-layout',
         title: D.meta.title,
         exported_at: new Date().toISOString(),
-        note: '节点坐标为示意布局；可用 atlas_map.py 导入或人工合并进 data.json 的 map_layout',
+        note: '节点坐标为示意布局；可用 atlas_map.py 导入或人工合并进 atlas/spatial.json 的 map_layout',
         map_layout: {
           nodes: layout.nodes || [],
           regions: layout.regions || [],

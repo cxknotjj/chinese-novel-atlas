@@ -258,7 +258,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 
 `build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `atlas/`。
 
-数据很大或要反复改时用 `--delivery link`，页面只引用同目录 `data.js`，不把数据塞进 HTML。
+数据很大或要反复改时用 `--delivery link`，页面只引用同目录 `atlas-web/*.js`（首屏 `manifest.js` + `core.js`），不把数据塞进 HTML。
 
 ### 6. 浏览器验收
 

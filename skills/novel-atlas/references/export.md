@@ -32,7 +32,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 - 产物固定叫 `index.html`（不传 `--name`），数据与素材全内嵌，双击即开。
 - 九个视图共用一份数据：总览、人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；顶部进度条按章截断。
-- 站点形态用 `--delivery link`（`index.html` + `data.js` + `assets/`）；要改素材走 `--delivery assets`。
+- 站点形态用 `--delivery link`（`index.html` + `atlas-web/*.js` + `assets/`）；要改素材走 `--delivery assets`。
 - 想只发前 N 章：先 `project.py --cutoff N` 生成投影副本，再对副本跑 `build.py`。
 
 **截断边界**：页面里的进度条是浏览器内投影，完整数据仍在文件里；要真正不发布未来内容，必须用 `project.py --cutoff N` 生成冻结副本再分发。UI 截断不是服务端鉴权。

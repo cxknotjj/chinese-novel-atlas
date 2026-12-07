@@ -2,6 +2,20 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.3.10 — 2026-12-07
+
+**第二轮新用户重装审查：修掉会直接卡住流程的四处，并把文档对齐真实产物。**
+
+- `catalog.py`：写第 1 批之前调用不再退出码 1。`--before batch-01` 时 `out/` 还是空的，旧实现直接 `SystemExit`，analyze 第 3 步与 SKILL.md 最短路径的第一条命令必然失败；现在输出「（暂无已登场实体）」的空目录（`na_batches.load_batches(allow_empty=True)`，`merge.py` 仍要求非空）。
+- `project.py` 投影：虚拟挂载容器（`virtual`）与祖先补链桩（`_structure_only`）的空 `desc` 不再被判错。这两者按 taxonomy 约定就不带剧情文字，旧校验让「投影 + validate 一次跑完」对用了虚拟容器、或父级晚于子级出场的书必然失败；`validate.py` 现在只对真实地点要求 `desc`。
+- `--book` 误传文件：提示指向真正的那一层书目录。旧提示取 `p.parent`，传 `<书>/atlas/places.json` 时会让人去 `--book <书>/atlas`，下一步报「缺少 `<书>/atlas/atlas/manifest.json`」，越走越远。
+- `slices.py`：`--json` 写在子命令前也生效。子命令各自注册的 `--json` 默认值覆盖了主 parser 的 `True`，`--book X --json read …` 会静默退回 JSONL；现在与其余脚本一致（`add_json(..., hidden=True)`）。
+- `mentions.py`：未匹配伏笔的提示改为「本书稀有专名例如 …，确认对得上再写进 content」，并给排序补了名字兜底——原来同一份数据两次运行会给出不同的候选（实体名来自 set）。
+- 文档：`--delivery link` 的产物从过期的 `data.js` 改为按域拆分的 `atlas-web/*.js`（`SKILL.md`、`references/export.md`、`references/map.md`、`references/web-contract.md`、`README.md`）；`SKILL.md` 的 `--json` 契约补上 `seek.py` 这个唯一例外（裸命中数组）与 `slices` 的字段。
+- 界面与脚本内的提示文案：地图编辑器「不改 data.json」与导出 JSON 的 `note` 都指向 `atlas/`（`atlas/spatial.json`），`build.py` 的 docstring 同步改为 `atlas-web/*.js`。
+- 测试：新增空批次取目录、虚拟容器/祖先桩投影、误传文件的提示落点、`--json` 两侧位置、`seek --json` 例外五组回归；JSON 契约的脚本清单补齐 `seek` / `slices`。
+- 版本同步到 3.3.10。
+
 ## 3.3.9 — 2026-12-07
 
 **新用户视角重装审查：安装包内的命令、帮助与地图口径对齐 `atlas/`。**

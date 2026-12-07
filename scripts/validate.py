@@ -168,7 +168,9 @@ def validate(data, report, chunk_meta=None, book=None):
     for p in data.get("places") or []:
         if p.get("parent") and p["parent"] not in place:
             report.err("规则1", f"地点 {p.get('id')} 的 parent 不存在：{p['parent']}")
-        if not p.get("desc"):
+        # virtual 是纯挂载容器、_structure_only 是投影补的祖先桩：两者都按
+        # taxonomy 约定不带剧情文字，空 desc 是正常形态，不该判错。
+        if not p.get("desc") and not p.get("virtual") and not p.get("_structure_only"):
             report.err("字段", f"地点 {p.get('name')} 缺少 desc")
     # ---------- 规则9 地理层级 L1–L4 ----------
     # level 表示地理类型而不是 parent 深度；旧档案没有这两个字段时跳过。
