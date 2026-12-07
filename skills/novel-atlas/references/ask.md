@@ -6,11 +6,11 @@
 
 ## 前置
 
-必须已经有 `output/{书名}/data.json`。没有就先读 `references/analyze.md` 把书拆了。
+必须已经有 `output/{书名}/atlas/manifest.json`。没有就先读 `references/analyze.md` 把书拆了；只有旧 `data.json` 的书先跑 `slices.py migrate`。
 
 ```bash
-ls output/*/data.json                      # macOS / Linux
-Get-ChildItem output\*\data.json           # Windows PowerShell
+ls output/*/atlas/manifest.json             # macOS / Linux
+Get-ChildItem output\*\atlas\manifest.json   # Windows PowerShell
 ```
 
 ## 回答顺序（重要）
@@ -56,7 +56,7 @@ Get-ChildItem output\*\data.json           # Windows PowerShell
 python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹玉佩" --context 2
 ```
 
-`--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 `data.json`。
+`--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 atlas，结构查询用 `slices.py read`。
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 
@@ -84,12 +84,12 @@ python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹�
 · 赵虎 — 宿怨 · 第 4 章
 …
 
-出处：data.json · 依据 ch1、ch98（有明确段落时再写 `chN:pM`）
+出处：atlas/ · 依据 ch1、ch98（有明确段落时再写 `chN:pM`）
 ```
 
 ## 硬性约束
 
-1. **答案必须能追溯到 `data.json` 的字段，或原文的具体坐标。** 两者都没有，就说"数据里没有"。
+1. **答案必须能追溯到 `atlas/` 切片的字段，或原文的具体坐标。** 两者都没有，就说"数据里没有"。
 2. **不要用模型常识补充。** 用户问的是"这本书里怎么写"，不是"网文一般怎么设定"。
 3. **境界一定要带章号。** 只回答"金丹期"是错的——200 万字的书里，角色会升好几级。
 4. **不确定时给候选。** 匹配到多个实体就列出来让用户选。

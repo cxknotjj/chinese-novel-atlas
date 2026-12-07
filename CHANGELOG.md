@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.3.8 — 2026-12-07
+
+**流程文档统一到 `atlas/` 与九视图口径。**
+
+- `ask.md`：前置改为 `atlas/manifest.json`，示例出处与硬性约束改为 `atlas/`；旧 `data.json` 只作为迁移提示。
+- `audit.md`：消费对象改为 `atlas/` + `anomalies.json`，回原文核对改为引用 `atlas/chapters.json` / `atlas/entities.json`。
+- `export.md`：内部格式改为 `atlas/`，九个视图，导出不再产出新的 `atlas/`。
+- `compare.md`：前置改为两本已拆解书各自的 `atlas/manifest.json`。
+- 版本同步到 3.3.8。
+
 ## 3.3.7 — 2026-12-06
 
 **手机端关闭详情面板后保留选中虚化。**

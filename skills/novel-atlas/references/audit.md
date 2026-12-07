@@ -2,20 +2,20 @@
 
 > 本文件是 `novel-atlas` 的「疑点复核」流程，按需读取；公共契约见 `SKILL.md`。
 
-本流程不重新分析小说，只消费 `anomalies.json` 和 `data.json`。它回答的是“这条疑点值不值得信、原文在哪、是不是误报”，不是“作者该怎么改”。
+本流程不重新分析小说，只消费 `atlas/` 与 `anomalies.json`。它回答的是“这条疑点值不值得信、原文在哪、是不是误报”，不是“作者该怎么改”。
 
 ## 数据在哪
 
-本 skill 只读两个文件，不关心仓库结构：
+本 skill 只读两类数据，不关心仓库结构：
 
 ```text
-data.json          # 由 analyze 流程产出
-anomalies.json     # 默认取 data.json 同目录，由本 skill 的 anomalies.py 生成
+atlas/             # 由 analyze 流程产出（按域切片 + manifest）
+anomalies.json     # 默认取 <book>/anomalies.json，由本 skill 的 anomalies.py 生成
 ```
 
 `--book` 指向书目录（相对当前目录解析，写绝对路径最稳）；`anomalies.json` 默认取 `<book>/anomalies.json`，`review/` 也建在书目录下。不再需要 `--project-root`。
 
-默认只读；`web-plan` / `web-report` 两个子命令只写 `review/`，不修改 `data.json` 或 `anomalies.json`。
+默认只读；`web-plan` / `web-report` 两个子命令只写 `review/`，不修改 `atlas/` 或 `anomalies.json`。
 
 **`--book` 写在子命令前面**：`audit.py --book "<书目录>" stats`。每个子命令只接受自己那几个参数，看 `audit.py <子命令> --help`。
 
@@ -57,7 +57,7 @@ python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" list --sev
 
 ### 3. 回原文核对
 
-先读 `evidence[].coordinate`，再到 `data.json` 的 `chapters[].summary` / `hook` / `battles` / `entities.power_history` 找对应记录。
+先读 `evidence[].coordinate`，再到 `atlas/chapters.json` 的 `summary` / `hook` / `battles` 或 `atlas/entities.json` 的 `power_history` 找对应记录。
 
 - `chN:pM`：段落坐标；如果数据源没有段落，`quote` 只能是章节摘要，要明确告诉用户“只有章节级证据”。
 - `chN`：章节级证据；不要伪装成段落级。
@@ -84,7 +84,7 @@ python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" mark --id 
 
 ## 联网核对模式（`web-plan` / `web-report`，可选）
 
-默认关闭，只产出**外部线索**，不写 `data.json`，也不改变疑点索引。它只处理规则引擎判不了、原文又没直说的字段：别名、类型、上级、术语、写法。
+默认关闭，只产出**外部线索**，不写 `atlas/`，也不改变疑点索引。它只处理规则引擎判不了、原文又没直说的字段：别名、类型、上级、术语、写法。
 
 ### 1. 生成核对清单
 
@@ -116,12 +116,12 @@ python "<SKILL_DIR>/scripts/audit.py" --book "output/凡人修仙传" web-report
 
 产出 `review/web-leads.md`。以下情况进「已隔离」，不混进可参考区：
 
-- 目标 id 不在 `data.json`；
+- 目标 id 不在 `atlas/` 对应切片；
 - 字段不在白名单（例如 `death` / `ending` / `payoff`）；
 - 来源缺失、URL 不是 http(s)、没有 `retrieved_at`；
 - `spoiler_risk=high`。
 
-报告始终标注「外部线索不是原文证据」。确认后由人手工改 `data.json`，再跑 `merge.py` / `validate.py`；**脚本不自动改**。
+报告始终标注「外部线索不是原文证据」。确认后由人改批次 JSON 或书目录源文件，再跑 `merge.py` / `validate.py`；**脚本不自动改**。
 
 ### 4. 什么时候值得跑
 

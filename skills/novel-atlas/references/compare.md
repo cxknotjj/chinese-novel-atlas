@@ -2,15 +2,15 @@
 
 > 本文件是 `novel-atlas` 的「跨书对比」流程，按需读取；公共契约见 `SKILL.md`。
 
-把多个 `data.json` 放在一起，产出可比指标和并排视图。对比是**读者/研究者视角**，不是“作者和爆款差在哪”的改稿诊断。
+把多本已拆解的书（各自 `atlas/manifest.json`）放在一起，产出可比指标和并排视图。对比是**读者/研究者视角**，不是“作者和爆款差在哪”的改稿诊断。
 
 ## 前置
 
 至少两本已拆解的书：
 
 ```bash
-ls output/*/data.json                      # macOS / Linux
-Get-ChildItem output\*\data.json           # Windows PowerShell
+ls output/*/atlas/manifest.json             # macOS / Linux
+Get-ChildItem output\*\atlas\manifest.json   # Windows PowerShell
 ```
 
 **schema 版本必须一致（当前为 `2.0`）。** 版本不同不能硬比，包内也没有转换器：用同一版流程重跑 `merge.py`，或重新拆一遍；不要手工补字段凑版本。

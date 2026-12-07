@@ -2,7 +2,7 @@
 
 > 本文件是 `novel-atlas` 的「导出」流程，按需读取；公共契约见 `SKILL.md`。
 
-`data.json` 是内部格式。这个 skill 把它变成读者能直接打开、能按阅读进度截断的产物。
+`atlas/` 是内部格式。这个 skill 把它变成读者能直接打开、能按阅读进度截断的产物。
 
 ## 五种导出
 
@@ -31,7 +31,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
 - 产物固定叫 `index.html`（不传 `--name`），数据与素材全内嵌，双击即开。
-- 八个视图共用一份数据：人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；顶部进度条按章截断。
+- 九个视图共用一份数据：总览、人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；顶部进度条按章截断。
 - 站点形态用 `--delivery link`（`index.html` + `data.js` + `assets/`）；要改素材走 `--delivery assets`。
 - 想只发前 N 章：先 `project.py --cutoff N` 生成投影副本，再对副本跑 `build.py`。
 
@@ -134,7 +134,7 @@ export/site/
 3. **CSV 要处理逗号和引号。** 中文简介里有逗号，必须加引号；内容里已有「」的不要再套引号。
 4. **伏笔状态要现算。** 用 `plant_ch` / `payoff_ch` / 阈值派生，不要照抄存储的 `status`。
 
-`export` 是终点，不产出新的 `data.json`；`project.py` 的截断副本只写输出目录，不改源数据。
+`export` 是终点，不产出新的 `atlas/`；`project.py` 的截断副本只写输出目录，不改源数据。
 
 ## 扩展点
 
