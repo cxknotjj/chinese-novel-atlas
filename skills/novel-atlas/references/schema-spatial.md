@@ -82,11 +82,11 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 ### 可选性与回退
 
-`spatial_relations` **可选**：缺失或空 list 时证据方位自动回退拓扑，不算错误。没有 `spatial.json` 时，data.json 的 `spatial_relations` 为 `[]`（保持字段存在，便于视图判断）。
+`spatial_relations` **可选**：缺失或空 list 时证据方位自动回退拓扑，不算错误。没有源 `spatial.json` 时，合并后的数据对象里 `spatial_relations` 为 `[]`（`atlas/spatial.json` 也保留该字段，便于视图判断）。
 
 ### map\_layout（示意坐标）· 可选
 
-`map_layout` 位于 data.json 顶层，是示意 2D 视图的人工/自动近似布局；源头是书目录下的 `spatial.json`。2D 的视觉层由 `map_layout.atlas` 控制：清单中的景物素材作为 `stamps` 景物层，9 件代码/SVG 作为路线、标记、题签、印章、罗盘。
+`map_layout` 在合并后的数据对象里是顶层字段，是示意 2D 视图的人工/自动近似布局；落盘在 `atlas/spatial.json`，源头是书目录下的 `spatial.json`。2D 的视觉层由 `map_layout.atlas` 控制：清单中的景物素材作为 `stamps` 景物层，9 件代码/SVG 作为路线、标记、题签、印章、罗盘。
 
 ```json
 "map_layout": {
@@ -403,10 +403,10 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 merge 行为：
 
-- `places` 里 data.json 没有的 id 追加进 `places`（已存在则报冲突并跳过）；
-- `spatial_relations` 原样挂到 data.json 顶层（并校验两端 id）；
-- `map_layout` 原样挂到 data.json 顶层（并校验其中引用的 `places` id）；
-- 没有 `spatial.json` 时，data.json 的 `spatial_relations` 为 `[]`；`map_layout` 缺失时 2D 回退拓扑，不算错误。
+- `places` 里 atlas 没有的 id 追加进 `atlas/places.json`（已存在则报冲突并跳过）；
+- `spatial_relations` 原样写入 `atlas/spatial.json`（并校验两端 id）；
+- `map_layout` 原样写入 `atlas/spatial.json`（并校验其中引用的 `places` id）；
+- 没有源 `spatial.json` 时，`atlas/spatial.json` 的 `spatial_relations` 为 `[]`；`map_layout` 缺失时 2D 回退拓扑，不算错误。
 
 ### 禁忌
 

@@ -18,7 +18,7 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format site
 
 | format   | 产出                | 给谁用                                                            |
 | -------- | ----------------- | -------------------------------------------------------------- |
-| `single` | `export/设定集.html` | 轻量静态设定集（单文件、无地图/交互）；要地图或八视图用 `build.py` 的 `index.html` |
+| `single` | `export/设定集.html` | 轻量静态设定集（单文件、无地图/交互）；要地图或九视图用 `build.py` 的 `index.html` |
 | `md`     | `export/设定集.md`   | 贴进笔记、提交到 Wiki                                                |
 | `csv`    | `export/角色表.csv`  | 导入 Excel 做统计                                                  |
 | `fs`     | `export/伏笔清单.csv` | 书评/考据者查回收率，不再称“作者改稿清单”                                       |

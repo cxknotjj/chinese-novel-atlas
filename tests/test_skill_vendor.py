@@ -127,6 +127,45 @@ class SkillVendorTest(unittest.TestCase):
         self.assertTrue((root / "scripts" / "audit.py").exists())
 
 
+class SkillCliContractTest(unittest.TestCase):
+    """安装后的 CLI 帮助与报错不能把新用户指回仓库根。"""
+
+    def test_public_help_uses_installed_paths(self):
+        skill = ROOT / "skills" / "novel-atlas"
+        entries = sorted(
+            p for p in (skill / "scripts").glob("*.py")
+            if not p.name.startswith(("na_", "_"))
+            and p.name not in {"sync_skills.py", "pack_skill.py", "accuracy.py"}
+        )
+        self.assertTrue(entries)
+        for entry in entries:
+            proc = subprocess.run(
+                [sys.executable, str(entry), "--help"],
+                capture_output=True, text=True, encoding="utf-8",
+            )
+            text = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 0, f"{entry.name} --help 失败：{text}")
+            self.assertNotIn("python scripts/", text,
+                             f"{entry.name} 的 --help 仍指向仓库根：{text}")
+            self.assertNotIn("书目录（含 data.json", text,
+                             f"{entry.name} 的 --help 仍把 data.json 当档案主体：{text}")
+
+    def test_missing_atlas_hint_uses_skill_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "book"
+            book.mkdir()
+            (book / "data.json").write_text("{}", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "validate.py"),
+                 "--book", str(book)],
+                capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            text = proc.stdout + proc.stderr
+            self.assertIn("<SKILL_DIR>/scripts/slices.py", text)
+            self.assertNotIn("python scripts/slices.py", text)
+
+
 class MentionsScopeTest(unittest.TestCase):
     """只分析了前 5 章时，第 8 章的提及不能算数。"""
 

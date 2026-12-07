@@ -148,7 +148,7 @@ class AtlasStore:
                 raise SystemExit(
                     f"缺少 {manifest_path(self.book)}\n"
                     f"  这是旧格式书目录；先运行：\n"
-                    f"  python scripts/slices.py --book {self.book} migrate\n"
+                    f"  python \"<SKILL_DIR>/scripts/slices.py\" --book \"{self.book}\" migrate\n"
                     "  迁移会生成 atlas/ 并删除旧 data.json。")
             self._data = load_atlas(self.book, self.needs)
         return self._data

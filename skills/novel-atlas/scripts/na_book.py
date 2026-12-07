@@ -12,17 +12,17 @@
 书目录的约定（由 chunk / merge 产出，脚本不再让人手填）：
 
     <book>/meta.json          这本书的身份（书名/作者/题材/平台/状态）
-    <book>/data.json          档案主体
+    <book>/atlas/             档案主体（按域切片 + manifest）
     <book>/chapters/ch-*.txt  分章原文
     <book>/out/batch-*.json   抽取批次
     <book>/chunk-meta.json    分章元信息
     <book>/anomalies.json     疑点索引
     <book>/realms.json        境界体系
 
-`meta.json` 与 `data.json` 里的 `meta` 分工：
+`meta.json` 与 `atlas/meta.json` 里的 `meta` 分工：
 
-    meta.json      是**输入**：人写一次，之后所有命令都读它，不再重复传参
-    data.json.meta 是**产物**：merge 每次按「命令行 > meta.json > 默认」重算并写回
+    meta.json          是**输入**：人写一次，之后所有命令都读它，不再重复传参
+    atlas/meta.json    是**产物**：merge 每次按「命令行 > meta.json > 默认」重算并写回
 
 这样 `--genre` / `--platform` / `--status` 只需要在第一次出现；之后为补数据
 重跑 merge（改批次、补 `realms.json`、调 `merge_overrides.json`）不会再把它们
@@ -41,7 +41,7 @@ CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1}
 CONFIDENCE_OF = {v: k for k, v in CONFIDENCE_RANK.items()}
 
 
-def add_book(ap, help_text: str = "书目录（含 data.json / chapters/ / out/）",
+def add_book(ap, help_text: str = "书目录（含 atlas/ / chapters/ / out/）",
              required: bool = True) -> None:
     """给 argparse 加上统一的 --book。"""
     ap.add_argument("--book", required=required, metavar="DIR", help=help_text)

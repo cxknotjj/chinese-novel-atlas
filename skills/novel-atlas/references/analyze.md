@@ -271,7 +271,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 
 ## 参数（以脚本实际支持为准）
 
-所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 一律是**目录**，默认由书目录推导。
+所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，默认由书目录推导；`catalog.py` 与 `failures.py export` 例外，写的是文件。
 
 - `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。

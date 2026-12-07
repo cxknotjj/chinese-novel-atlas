@@ -31,7 +31,7 @@ from novel_atlas.export.site import export_site  # noqa: E402
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="把 data.json 导出成 CSV / Markdown / 静态站")
+    ap = argparse.ArgumentParser(description="把 atlas/ 导出成 CSV / Markdown / 静态站")
     add_book(ap)
     ap.add_argument("--format", required=True,
                     choices=["fs", "md", "csv", "single", "site", "all"],

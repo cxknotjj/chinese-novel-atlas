@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.3.9 — 2026-12-07
+
+**新用户视角重装审查：安装包内的命令、帮助与地图口径对齐 `atlas/`。**
+
+- `SKILL.md`：修 `catalog.py` 命令多余引号、契约条数、寻址例外与 `--out` 的文件例外。
+- 流程文档：地图相关 `data.json` 口径改为 `atlas/spatial.json`，导出视图数改为九视图，schema 的唯一事实源改为 `atlas/`。
+- CLI：`--help` 不再把新用户指回仓库根或把 `data.json` 当档案主体；缺 atlas 时的迁移提示给出 `<SKILL_DIR>`；`project.py` 的下一步命令可直接在安装目录运行。
+- `tests/test_skill_vendor.py`：新增安装后 `--help` 与迁移提示回归测试。
+- `WORKFLOW.md` 的新用户重装自检口径改为 `atlas/`。
+- 版本同步到 3.3.9。
+
 ## 3.3.8 — 2026-12-07
 
 **流程文档统一到 `atlas/` 与九视图口径。**

@@ -99,7 +99,7 @@ class WebLeadsTest(unittest.TestCase):
     def test_rejects_unknown_target_and_bad_field(self):
         bad = dict(GOOD_LEAD, id="wl_002", target_id="e_nope")
         _, rejected = self.mod.validate_web_leads(DATA, {"leads": [bad]})
-        self.assertIn("不在 data.json", rejected[0]["errors"][0])
+        self.assertIn("不在 atlas 对应切片里", rejected[0]["errors"][0])
         bad2 = dict(GOOD_LEAD, id="wl_003", field="death")
         _, rejected2 = self.mod.validate_web_leads(DATA, {"leads": [bad2]})
         self.assertTrue(any("不在允许列表" in e for e in rejected2[0]["errors"]))

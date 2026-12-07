@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 3.3.8
+version: 3.3.9
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -38,7 +38,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 **按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`（空间/地图字段单独在 `references/schema-spatial.md`，拆书产地图或排查地图时再读），视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。
 
-## 四条共同契约
+## 五条共同契约
 
 1. **先找数据。** 查数据先找 `output/{书名}/atlas/manifest.json`，用 `slices.py read` 只读需要的域；`data.json` 只出现在旧书里，先跑 `slices.py migrate`。找不到 atlas 就是还没拆，走 analyze。
 2. **证据要能回原文。** 结论必须给可追溯坐标 + 原文片段：有段落信息写 `chN:pM`，只有章级信息写 `chN`；不允许伪造段落号。关系与伏笔的证据是 `{coordinate, quote}`（伏笔可为 `null`），`quote` 逐字摘录该段原文、≤120 字、不含换行。坐标只认这两种写法，`pM` 要落在该章的非空段落范围内，`quote` 要能在该章原文里找到，`validate.py` 会核对。
@@ -46,9 +46,9 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 4. **按域读取。** 脚本通过 `AtlasStore(book, needs=(...))` 声明需要的切片；agent 查数据用 `slices.py read`，不整本加载档案。
 5. **不调外部 API。** 抽取、问答、复核都由执行 agent 自己完成；脚本只做确定性处理，不需要 key。
 
-## 寻址：所有脚本只认 `--book`
+## 寻址：脚本统一用 `--book`
 
-**每个脚本都用同一个参数指书**：`--book "output/{书名}"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
+**绝大多数脚本用同一个参数指书**：`--book "output/{书名}"`。`compare.py` 例外，用 `--book-a` / `--book-b`；`atlas_map.py` 还要额外传 `--project-root "<SKILL_DIR>"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
 
 ```
 output/{书名}/             ← --book 就是这一层
@@ -67,7 +67,7 @@ output/{书名}/             ← --book 就是这一层
 | 参数 | 含义 | 默认 |
 | --- | --- | --- |
 | `--book DIR` | 书目录，必填 | — |
-| `--out DIR` | **产物目录**（不是文件） | 由各脚本按书目录推导 |
+| `--out DIR/PATH` | 输出位置；多数脚本是**目录**，`catalog.py` / `failures.py export` 是文件 | 由各脚本按书目录推导 |
 | `--delivery single\|assets\|link` | 交付形态 | `single` |
 
 `--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据另存 `data.js` + 素材 `assets/`（站点部署）。
@@ -101,7 +101,7 @@ output/{书名}/             ← --book 就是这一层
 # 1 分章 · 2 定境界 · 3 抽取并逐批自检 · 4 合并与校验 · 5 出页面
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
-python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md"
+python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list

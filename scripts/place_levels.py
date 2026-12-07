@@ -2,13 +2,13 @@
 """place_levels.py — 检查并按结构推导 `places[].level` / `branch`。
 
 为什么要有这个脚本：`level` / `branch` 不是原文抽取字段，1.2.9 之前一直靠
-事后手工补写进 `data.json`；只要重跑 `merge.py`（用批次重建 places），这层
+事后手工补写进 `atlas/`；只要重跑 `merge.py`（用批次重建 places），这层
 标注就整体丢失，地点志退化成分组平铺、地图分层只剩骨架，而 `validate.py`
 以前对缺字段是静默放行的。本脚本把「缺了怎么办」变成一条可执行的路径：
 
 1. `--check`：只体检。有地点拿不到层级（例如有父级但名字看不出类型、或没有
    父级的城池）就以退出码 1 结束，用来卡住「先发布再说」。
-2. `--write`：把**能确定**的推导结果写回 `data.json`。推导只依赖结构，不猜
+2. `--write`：把**能确定**的推导结果写回 `atlas/`。推导只依赖结构，不猜
    剧情：`level` 取「父级 +1」（同一父级下允许同级嵌套），再用名称类型收窄；
    `branch` 一律继承父级，只有根节点才用名称关键词判定。
    没有 `parent` 的地点，如果 `attrs` 里写着所属势力、而该势力自己有驻地地点，
@@ -24,7 +24,7 @@ parent 深度）。
     python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名} write --report output/{书名}/place-levels.md
     python "<SKILL_DIR>/scripts/place_levels.py" --book output/{书名} audit --report output/{书名}/place-audit.md
 
-`check` 只读，有地点定不了级就退出码 1；`write` 把能确定的写回 data.json；
+`check` 只读，有地点定不了级就退出码 1；`write` 把能确定的写回 atlas/；
 `audit` 也只读，只把根节点、结构问题和简介里的地点线索摊开，是否改父级由
 agent 回原文判断——脚本不代替 agent 做地理判断。
 """
@@ -402,7 +402,7 @@ def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="检查/推导/审计地点 L1–L4 与 branch",
-        epilog="不带子命令时等同 check（只读，不改 data.json）。")
+        epilog="不带子命令时等同 check（只读，不改 atlas/）。")
     add_book(ap)
     sub = ap.add_subparsers(dest="mode", metavar="{check,write,audit}")
 
@@ -410,7 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
     p_check.add_argument("--quiet", action="store_true", help="不打印逐条清单，只看退出码")
 
-    p_write = sub.add_parser("write", help="把可推导的 level/branch 写回 data.json")
+    p_write = sub.add_parser("write", help="把可推导的 level/branch 写回 atlas/")
     p_write.add_argument("--report", default="", help="把逐条推导过程写成 markdown")
 
     p_audit = sub.add_parser(

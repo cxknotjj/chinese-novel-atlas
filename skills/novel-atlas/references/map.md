@@ -5,7 +5,7 @@
 > 平铺素材 `atlas-kit/resource_*.webp` 与 `scripts/build.py`，skill 包里都已内置。
 > 不再需要另 clone 仓库；素材路径与数量以 `atlas-kit/manifest.json` 为准。
 
-地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `data.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库把渲染逻辑平铺在 `template/*.js`，安装包内是合并后的单文件）。
+地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `atlas/spatial.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库把渲染逻辑平铺在 `template/*.js`，安装包内是合并后的单文件）。
 
 ## 先定位项目根
 
@@ -34,7 +34,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 | 层 | 内容 | 谁负责 |
 |---|---|---|
-| 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `data.json` |
+| 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `atlas/spatial.json`（源 `spatial.json`） |
 | 共用底件 | manifest 中 `web: true` 的素材 | atlas-kit 下的平铺素材（清单见 manifest.json） |
 | 变量渲染 | 路线、标记、题签、印章、罗盘、海面、标签避让、缩放 LOD | `template/viewer.js` 的 atlas 段 |
 
@@ -44,7 +44,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 ### 1. 先读世界数据
 
-读 `data.json` 的 `places` 与 `spatial_relations`，再决定地图层级：
+读 `atlas/places.json` 与 `atlas/spatial.json` 的 `spatial_relations`，再决定地图层级：
 
 - `places` 是节点来源；每个 `map_layout.nodes[].place` 必须存在。
 - `spatial_relations` 只记录原文有证据的方向/距离；没有原文句子就留空，不能反推经纬度。
@@ -159,7 +159,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --book "<书目录>" --levels 2
 ```
 
-- 默认只预览；确认后加 `--apply` 写入 `spatial.json` 与 `data.json`。
+- 默认只预览；确认后加 `--apply` 写入 `atlas/spatial.json` 与源 `spatial.json`（后者存在时）。
 - 只补 `map_layout.nodes` 里还没有的地点，**不覆盖手工坐标**。
 - 默认只补 L2（国家/州/大岛）；`--levels 2,3` 可补更深层。
 - 层归属按 `map_layer` / L1 祖先确定；坐标优先围绕父级节点，其次用层区域多边形内的自由网格，并避开已有节点。
@@ -233,7 +233,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 
 1. 切到「示意 2D」，点工具栏「编排」进入编辑；点节点选中，拖拽改 `x/y`。
 2. 选中节点后，下方检查器可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
-3. 「导出」下载 `<书名>-map-layout.json`，包含节点、区域、路线、地形、atlas、time_slices。这是示意坐标，不是证据坐标；合并回 `data.json` 前先跑 `atlas_map.py audit`。
+3. 「导出」下载 `<书名>-map-layout.json`，包含节点、区域、路线、地形、atlas、time_slices。这是示意坐标，不是证据坐标；合并回 `atlas/spatial.json` 前先跑 `atlas_map.py audit`。
 4. 「PNG / SVG」导出当前视图；SVG 当前是位图封装，不是矢量重绘。
 5. M3 用层筛选下钻；M4 数据出现 `时间切片` 下拉（全部 / 第 N 章），选中后按切片过滤。读者版地图受 `cutoff_ch` 约束，未来层/节点/路线/切片不画。
 6. 点有下辖的 L3 根打开**局部图抽屉**（桌面在右侧、手机在底部，工具栏照常可用）：像素场分地盘 + 几何符号 + 名字，不加载任何 stamp。抽屉里有面包屑、返回上一层、在主图中定位（关掉抽屉并把主图居中放大到这里）、局部图 PNG；嵌套 L3 还能继续展开。`Esc` 关闭、`Backspace` 返回上一层，手机按住抽屉头部下滑关闭。叶子点开是地点详情，共用同一个抽屉壳。
@@ -256,7 +256,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 
 一本书只留一份单页地图集，产物固定叫 `index.html`，不要用 `--name` 另起名字，否则同一份内容会有两个入口。
 
-`build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `data.json`。
+`build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；地点层级跳级、境界引用这类非地图错误也会让构建停下，先按报错修 `atlas/`。
 
 数据很大或要反复改时用 `--delivery link`，页面只引用同目录 `data.js`，不把数据塞进 HTML。
 
@@ -291,7 +291,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - 不要把某一本小说的专名写进渲染代码或底件；多本书共用同一套清单资产 + 9 类代码变量。
 - 不要编造原文没有的地点或海岸线；`spatial_relations` 不编造方向/距离。示意 2D 可以随机摆放无方位证据的节点，但不能把随机坐标当证据，也不能压住建筑/题签。
 - 不要把 `spatial_relations` 的方向/距离直接换算成像素；示意图不承担测量。
-- 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `data.json` 和 `titleByLayer`。
+- 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `atlas/spatial.json` 的 `map_layout` 与 `titleByLayer`。
 
 ## 常见故障
 

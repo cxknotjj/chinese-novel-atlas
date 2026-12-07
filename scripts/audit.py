@@ -19,7 +19,7 @@
 --book 写在子命令前面；每个子命令只接受自己那几个参数（看 <子命令> --help）。
 --json 时 stdout 只有一个 JSON（外壳 ok/status/command/book），人读输出改走 stderr。
 
-外部线索只是参考，不是原文证据，脚本绝不修改 data.json。
+外部线索只是参考，不是原文证据，脚本绝不修改 atlas/。
 
 疑点文件默认取 <book>/anomalies.json，由 <SKILL_DIR>/scripts/anomalies.py 生成。
 """
@@ -75,7 +75,7 @@ WEB_RISK_LEVELS = {"none", "low", "medium", "high"}
 WEB_POLICY = {
     "allowed_fields": sorted(WEB_ALLOWED_FIELDS),
     "blocked": "死亡、退场、结局、伏笔回收、战力终值等剧情字段",
-    "evidence_rule": "外部线索不是原文证据，禁止自动写入 data.json",
+    "evidence_rule": "外部线索不是原文证据，禁止自动写入 atlas/",
     "source_rule": "每条线索至少 1 个 http(s) 来源，并带 retrieved_at",
     "spoiler_rule": "spoiler_risk=high 的线索会被隔离，不进入可参考区",
 }
@@ -223,7 +223,7 @@ def cmd_web_plan(data: dict, anomalies: list[dict], review_dir: Path,
         for q in questions) or "| — | — | — | 没有需要外部核对的字段 | — | — |"
     md = f"""# 《{title}》联网核对清单
 
-> 这是**外部线索**清单，不是原文证据，也不会自动写入 `data.json`。
+> 这是**外部线索**清单，不是原文证据，也不会自动写入 `atlas/`。
 > 只核验非剧情字段：{', '.join(WEB_POLICY['allowed_fields'])}；禁止核验：{WEB_POLICY['blocked']}。
 > 网页资料容易剧透，搜索时只看词条首段，不要把结局、死亡、伏笔回收写进线索。
 
@@ -285,7 +285,7 @@ def validate_web_leads(data: dict, payload: dict) -> tuple[list[dict], list[dict
             errors.append(f"字段 {field or '（空）'} 不在允许列表 {sorted(WEB_ALLOWED_FIELDS)}")
         target_id = str(lead.get("target_id") or "")
         if target_id not in idx:
-            errors.append(f"目标 {target_id or '（空）'} 不在 data.json 里")
+            errors.append(f"目标 {target_id or '（空）'} 不在 atlas 对应切片里")
         claim = str(lead.get("claim") or "").strip()
         if not claim:
             errors.append("缺少 claim（外部资料的说法）")
@@ -347,8 +347,8 @@ def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> tuple[int,
         for r in rejected) or "（无）"
     md = f"""# 《{title}》外部线索（联网核对）
 
-> **这些是外部资料的说法，不是原文证据；不会自动写入 `data.json`。**
-> 确认后请手工改 `data.json`（别名/归属/术语），再跑 `merge.py` 与 `validate.py`。
+> **这些是外部资料的说法，不是原文证据；不会自动写入 `atlas/`。**
+> 确认后请手工改批次与书目录源文件（别名/归属/术语），再跑 `merge.py` 与 `validate.py`。
 > 本报告只覆盖非剧情字段：{', '.join(WEB_POLICY['allowed_fields'])}。
 
 - 生成时间：{_now()}
@@ -370,7 +370,7 @@ def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> tuple[int,
     print(f"标题      {title}")
     print(f"线索      {len(accepted)} 条可参考 · {len(rejected)} 条已隔离")
     print(f"报告      {out}")
-    print("提醒      外部线索不是原文证据；确认后手工改 data.json，再跑 validate")
+    print("提醒      外部线索不是原文证据；确认后手工改批次，再跑 merge 与 validate")
     payload = {
         "title": title,
         "accepted": len(accepted),
@@ -513,7 +513,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_show = sub.add_parser("show", help="打印单条疑点的完整 JSON 与复核记录")
     p_show.add_argument("--id", required=True, help="疑点 id，如 an_0007")
 
-    p_mark = sub.add_parser("mark", help="标记疑点（写入 <book>/review/，不改 data.json）")
+    p_mark = sub.add_parser("mark", help="标记疑点（写入 <book>/review/，不改 atlas/）")
     p_mark.add_argument("--id", required=True, help="疑点 id")
     p_mark.add_argument("--status", choices=["verified", "rejected", "pending"], default="verified",
                         help="核实结果（默认 verified）")
@@ -547,7 +547,7 @@ def main() -> int:
     anomalies_path = anomalies_file(book)
     review_dir = anomalies_path.parent / "review"
 
-    # ---- 联网核对模式：只读写 review/，不碰 data.json ----
+    # ---- 联网核对模式：只读写 review/，不碰 atlas/ ----
     if args.command in ("web-plan", "web-report"):
         data = AtlasStore(book, needs=ALL_DOMAINS).data
         anomalies = []

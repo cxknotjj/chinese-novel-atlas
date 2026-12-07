@@ -35,7 +35,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/<书名>"
 python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.json
 ```
 
-没有对应 gold 时，直接查 `data.json`：按正名与别名各搜一遍，看目标人物是否只剩一条、`aliases` 里是否混进了别人的称呼。
+没有对应 gold 时，直接查 `atlas/entities.json`：按正名与别名各搜一遍，看目标人物是否只剩一条、`aliases` 里是否混进了别人的称呼。
 
 **验收判据**
 
@@ -45,7 +45,7 @@ python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.js
 
 **踩过的坑**
 
-- 只看页面容易误判成渲染 bug；先确认 `data.json` 里有几条目标人物。
+- 只看页面容易误判成渲染 bug；先确认 `atlas/entities.json` 里有几条目标人物。
 - `validate.py` 的「`attrs.修为` 与 `power_history` 末节点不一致」是数据侧信号，不要先改前端。
 - `score.py` 与 gold 只在仓库 `eval/`，不进 skill 包；skill 用户没有这套基线。
 
@@ -70,7 +70,7 @@ python scripts/sync_skills.py --check
 python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>"
 ```
 
-读三处：`output/<书名>/data.json` 的目标记录、`merge_log.json` 的 `summary` 与 `clusters`、`merge_overrides.json` 的 `split`。
+读三处：`output/<书名>/atlas/entities.json` 的目标记录、`merge-log.json` 的 `summary` 与 `clusters`、`merge_overrides.json` 的 `split`。
 
 **验收判据**
 
@@ -155,7 +155,7 @@ python -m unittest discover -s tests -q
 
 **目的**
 
-用修好的归并逻辑重建 `data.json`，再补地点层级、提及轨迹，跑校验与评分，确认修好误并的同时没有掉召回。
+用修好的归并逻辑重建 `atlas/`，再补地点层级、提及轨迹，跑校验与评分，确认修好误并的同时没有掉召回。
 
 **命令**
 
@@ -191,7 +191,7 @@ python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.js
 
 **踩过的坑**
 
-- **`merge.py` 会从批次重建 `data.json`**，`place_levels.py write` 与 `mentions.py apply` 写进 `data.json` 的内容会被覆盖；顺序必须是 merge → place_levels write → place_levels audit → mentions。
+- **`merge.py` 会从批次重建 `atlas/`**，`place_levels.py write` 与 `mentions.py apply` 写进 `atlas/` 的内容会被覆盖；顺序必须是 merge → place_levels write → place_levels audit → mentions。
 - `eval/runs/` 里的 `generated_at` 与 `candidate_sha256` 每次重跑都会变，指标不变属正常，别当成回归。
 - 只去掉别名、不删批次里的那条，下次重跑还会回来；要根治就改批次（或让 lint 在抽取时拦住）。
 
@@ -248,7 +248,7 @@ python scripts/sync_skills.py --check
 
 **踩过的坑**
 
-- 在副本里跑 merge 会重写 `data.json`，之前写入的层级与提及轨迹会被覆盖：跑完要按顺序补 `place_levels.py write`、`mentions.py apply`，再跑校验与评分。
+- 在副本里跑 merge 会重写 `atlas/`，之前写入的层级与提及轨迹会被覆盖：跑完要按顺序补 `place_levels.py write`、`mentions.py apply`，再跑校验与评分。
 - 安装副本路径随宿主不同，自检时不要写死旧安装目录；临时目录用完即删。
 
 ## 阶段 7 · 提交：单主题，不推送
@@ -288,8 +288,8 @@ git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
 | --- | --- | --- | --- |
 | 1 | `merge_overrides.json` 里写了 `split`，重跑后两条仍在一条记录里 | 同名记录在 pool 构建阶段已合并，`split` 只拦别名 union | 改名或用限定名区分；2.6.2 起看 `summary.split_ineffective` 的 `same_name` 提示 |
 | 2 | 删了一条共享别名后 `split` 仍无效 | 别名只是其中一条边，同名或第三方记录仍把两组连在一起 | 先看 `split_failures` 的 `reason`：同名只能改名，`indirect_merge` 要找共享别名/白名单 |
-| 3 | 校验通过但角色境界仍显示成别人的 | 只修了声明的字段，没查 `aliases` 里是否混入别人的称呼 | 按阶段 0 查 `data.json`：一条记录里出现两个人的身份就是误并；`merge-log.json` 的 `realm_conflicts` 会列出同一簇里的两套修为值，回到阶段 1 |
-| 4 | 重跑 merge 后地点层级又缺、提及轨迹消失 | `merge.py` 从批次重建 `data.json`，覆盖了后处理写入 | 固定顺序：merge → place_levels write → mentions apply → validate → score |
+| 3 | 校验通过但角色境界仍显示成别人的 | 只修了声明的字段，没查 `aliases` 里是否混入别人的称呼 | 按阶段 0 查 `atlas/entities.json`：一条记录里出现两个人的身份就是误并；`merge-log.json` 的 `realm_conflicts` 会列出同一簇里的两套修为值，回到阶段 1 |
+| 4 | 重跑 merge 后地点层级又缺、提及轨迹消失 | `merge.py` 从批次重建 `atlas/`，覆盖了后处理写入 | 固定顺序：merge → place_levels write → mentions apply → validate → score |
 | 5 | 系统 `python` 跑测试批量失败，报 `unexpected keyword argument 'newline'` 一类 | 系统解释器低于 3.10，源码用了较新的标准库参数 | 用仓库 `.\.venv\Scripts\python.exe` 重跑再判断 |
 | 6 | PowerShell 里多行/带引号的临时脚本报语法错 | shell 解析与 Python 字符串互相干扰 | 用 Write 把脚本写到 `.tmp/*.py`，再 `python .tmp/x.py` 执行 |
 | 7 | `sync_skills.py` 跑完仍报副本漂移 | 只同步未校验；或有手工改动残留 | 同步后再跑 `--check`，退出码 0 且报「与源码一致」才算数 |
@@ -301,7 +301,7 @@ git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
 
 ## 下次照着做的 checklist
 
-- [ ] 定性：查 `data.json` 有几人、`validate` 是否报境界与轨迹矛盾；记下评分基线
+- [ ] 定性：查 `atlas/entities.json` 有几人、`validate` 是否报境界与轨迹矛盾；记下评分基线
 - [ ] 定位：判断同名还是共享别名；确认 `split` 属于哪一层，别对同名写 `split`
 - [ ] 代码：`na_names.py` 职务/泛称词 → `lint_batch.py` 警告 → `na_merge_entities.py` split 复查与 `realm_conflicts`
 - [ ] 测试：职务/专称正反例、共用别名不并、split 报告、lint 正反例；先同步副本再跑全量

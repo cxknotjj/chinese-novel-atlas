@@ -166,7 +166,7 @@ def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="把 data.json 注入视图模板，产出 index.html")
+    ap = argparse.ArgumentParser(description="把 atlas/ 注入视图模板，产出 index.html")
     add_book(ap)
     ap.add_argument("--out", default="", help="输出目录（默认书目录本身）")
     ap.add_argument("--name", default="index.html",
@@ -176,12 +176,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                     help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     ap.add_argument("--with-anomalies", action="store_true",
-                    help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据，"
-                         "并计算地图等级（默认不注入）")
+                    help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据"
+                         "（地图等级始终计算，不依赖此开关）")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
-                    help="跳过构建前的 data.json 契约校验（仅用于临时预览）")
+                    help="跳过构建前的 atlas 契约校验（仅用于临时预览）")
     add_json(ap)
     return ap
 
@@ -282,12 +282,12 @@ def main():
                 print(f"  ✗ [{rule}] {msg}", file=sys.stderr)
             if len(rep.errors) > 12:
                 print(f"  ✗ …另有 {len(rep.errors) - 12} 条错误", file=sys.stderr)
-            raise SystemExit(f"data.json 校验失败（{len(rep.errors)} 个错误），"
+            raise SystemExit(f"atlas 校验失败（{len(rep.errors)} 个错误），"
                              "修好数据或加 --skip-validate 后再构建")
         if args.strict and rep.warnings:
             for rule, msg in rep.warnings[:8]:
                 print(f"  ! [{rule}] {msg}", file=sys.stderr)
-            raise SystemExit(f"严格模式：data.json 有 {len(rep.warnings)} 条警告")
+            raise SystemExit(f"严格模式：atlas 有 {len(rep.warnings)} 条警告")
 
     # 可选：把 <book>/anomalies.json 注入为视图数据，让页面与疑点索引同源；
     # 不开则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。

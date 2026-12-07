@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--cutoff", type=int, required=True, help="冻结到第 N 章")
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/project-<N>）")
     ap.add_argument("--name", default="",
-                    help="另存一份单文件 JSON 到输出目录（如 data.json）；默认只出 atlas/")
+                    help="另存一份单文件 JSON 到输出目录（如 book.json）；默认只出 atlas/")
     ap.add_argument("--text", choices=["safe", "strict", "raw"], default="safe",
                     help="safe=优先安全简介并标记老数据；strict=隐藏无安全版的简介；raw=不处理")
     ap.add_argument("--skip-validate", action="store_true", help="校验出错也写出产物")
@@ -82,7 +82,7 @@ def main() -> int:
     print(f"投影  第 {reader.get('cutoff_ch')} / {reader.get('chapter_max')} 章 → {target}")
     print(f"校验  错误 {len(rep.errors)} · 警告 {len(rep.warnings)}")
     print(f"文本  {args.text}（未标安全的简介由页面提示「简介含全书信息」）")
-    print(f"下一步  python scripts/build.py --book {out_dir}")
+    print(f"下一步  python \"<SKILL_DIR>/scripts/build.py\" --book \"{out_dir}\"")
     return 0
 
 

@@ -899,7 +899,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(p_seed)
     p_seed.add_argument("--levels", default="2", help="要补的 level，逗号分隔，默认 2")
     p_seed.add_argument("--layer", default="", help="只补指定地图层 id；默认所有当前层")
-    p_seed.add_argument("--apply", action="store_true", help="写入 spatial.json 与 data.json")
+    p_seed.add_argument("--apply", action="store_true", help="写入 atlas/spatial.json 与源 spatial.json（存在时）")
     p_seed.add_argument("--json", action="store_true", help="输出 JSON")
     p_seed.set_defaults(func=cmd_seed)
 

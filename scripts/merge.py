@@ -31,7 +31,7 @@ def _origin_hint(key: str, origins: dict) -> str:
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
-        description="把抽取批次合并为 data.json",
+        description="把抽取批次合并为 atlas/ 切片",
         epilog="书名/作者/题材/平台/状态写在 <book>/meta.json，只需第一次传；"
                "命令行传了就是本次覆盖，并写回 meta.json。")
     add_book(ap)

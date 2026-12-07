@@ -18,11 +18,11 @@
     （"主角名"每章都有，不能当指纹；"某专有词"只在 7 章出现，才是好指纹）。
 
 用法：
-    python scripts/mentions.py --book output/example-book            # 生成 mentions.json（scan）
-    python scripts/mentions.py --book output/example-book report     # 顺带打印统计
-    python scripts/mentions.py --book output/example-book apply      # 写回 last_mention_ch
-    python scripts/mentions.py --book output/example-book places
-        # 反查地点名/别名的首现章，交叉校验 data.json 里的 first_ch
+    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book            # 生成 mentions.json（scan）
+    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book report     # 顺带打印统计
+    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book apply      # 写回 last_mention_ch
+    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book places
+        # 反查地点名/别名的首现章，交叉校验 atlas/places.json 里的 first_ch
 """
 
 import argparse
@@ -141,15 +141,15 @@ def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
         description="伏笔提及追踪（沉默时长 / 状态重算）",
-        epilog="不带子命令时等同 scan（只生成 mentions.json，不改 data.json）。")
-    add_book(ap, "书目录（含 data.json 与 chapters/）")
+        epilog="不带子命令时等同 scan（只生成 mentions.json，不改 atlas/）。")
+    add_book(ap, "书目录（含 atlas/ 与 chapters/）")
     sub = ap.add_subparsers(dest="mode", metavar="{scan,report,apply,places}")
 
-    sub.add_parser("scan", help="生成 mentions.json（默认，不改 data.json）")
+    sub.add_parser("scan", help="生成 mentions.json（默认，不改 atlas/）")
     p_report = sub.add_parser("report", help="扫描后打印沉默时长统计")
     p_report.add_argument("--min-silent", type=int, default=50,
                           help="只列沉默超过这么多章的（默认 50）")
-    sub.add_parser("apply", help="把重算后的提及状态写回 data.json")
+    sub.add_parser("apply", help="把重算后的提及状态写回 atlas/")
     sub.add_parser("places", help="反查地点首现章，产出 place-first-check.json")
     add_json(ap)
     for _p in sub.choices.values():
@@ -238,7 +238,7 @@ def main():
 
     thr = changed = None
     if args.apply:
-        # 直接写回 data.json，省掉「merge 要跑两次」的别扭。
+        # 直接写回 atlas/，省掉「merge 要跑两次」的别扭。
         # status 的重算复用 merge.py 的规则，保证只有一处真源。
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from merge import apply_status

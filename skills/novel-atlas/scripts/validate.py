@@ -909,10 +909,10 @@ def main():
         if (book / "data.json").is_file():
             raise SystemExit(
                 f"这本书只有 data.json，还没有 atlas/\n"
-                f"  先运行：python scripts/slices.py --book {book} migrate\n"
+                f"  先运行：python \"<SKILL_DIR>/scripts/slices.py\" --book \"{book}\" migrate\n"
                 "  迁移会生成 atlas/ 并删除旧 data.json；之后所有命令只认 atlas。")
         raise SystemExit(f"缺少 {manifest_path(book)}\n"
-                         f"  先跑 merge.py --book {book} 生成 atlas 目录")
+                         f"  先跑 python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\" 生成 atlas 目录")
     data = AtlasStore(book, needs=ALL_DOMAINS).data
     if (book / "data.json").is_file():
         # slices.py migrate --keep-legacy 会留下旧文件；它可能已经过时，只提示不读
