@@ -1,311 +1,325 @@
-# 共享职务别名误并 → 机制防护落地 · 执行工作流
+# Novel Atlas · 完整执行流程
 
-> **历史执行记录**：本文记录的是 2.6.1 → 2.6.2 那轮改动的完整闭环，不是当前流程文档；现行流程以 `skills/novel-atlas/SKILL.md` 与 `references/analyze.md` 为准。
+> 本文是从拿到一本小说到产出全部交付物的**完整执行手册**：一条主路径（拆书 analyze）+ 五条后续流程（问书 ask / 疑点复核 audit / 跨书对比 compare / 导出 export / 地图 map），并标出每步的**可选动作**。
 >
-> **适用范围与前置条件**：本文记录「两个角色共用职务/称谓别名 → 被 merge 并成一条 → 所属与境界张冠李戴」从定性与定位、代码防护、测试、重跑到重装自检的完整闭环。对应仓库形态为「仓库根 `scripts/` 源码 + `skills/novel-atlas/` 分发副本」，仅用标准库；本次改动对应版本 2.6.1 → 2.6.2，提交 `fa22b90`。下文 `<SKILL_DIR>` 指当前加载到的 skill 目录（仓库内即 `skills/novel-atlas`，安装后以实际路径为准）。
+> 命令里的 `<SKILL_DIR>` 是当前加载到的 skill 目录（装完即可用，**不需要 clone 仓库**），产出路径 `output/{书名}/` 相对当前工作目录。**先 cd 到工作目录再跑**，所有路径加双引号（书名常带空格）。约定见 `SKILL.md`，字段语义见 `references/schema.md`，空间/地图字段见 `references/schema-spatial.md`。本文不写易变数字（实体数、警告数、耗时），以当次脚本输出为准。
 >
-> **Python 解释器**：本机系统 `python` 可能低于 3.10，遇到 `write_text(newline=...)` 之类参数会直接失败；仓库内统一用 `.\.venv\Scripts\python.exe`（下文命令仍写 `python`，按你的环境替换）。
->
-> 约定：每个阶段按 **目的 / 命令 / 验收判据 / 踩过的坑** 四段写。正文不维护实体数、召回率、警告数等易变数字；要看基线去 `eval/runs/`、`merge_log.json` 与 `validate.py` 的当次输出。
+> **按需执行**：用户只要拆书就走主路径到出页面；问书/复核/对比/导出/地图是书拆好之后各自的后续流程，不必全跑。每一步的可选动作标了「可选」，其余是那一步的必要动作。
 
-## 机制一览（本次落地）
+## 六个流程的关系
 
-| 层 | 位置 | 作用 |
-| --- | --- | --- |
-| 抽取 | `lint_batch.py` 的 `entity_alias_generic` 警告 | 实体别名是职务/泛称时当场提示改写，不等 merge |
-| 归并 | `na_names.py` 的 `GENERIC_ALIAS_EXTRA` | 职务/称谓/外貌/姓氏描述不进别名索引，共用一个称呼也不并簇 |
-| 去重 | `na_merge_entities.py` 的 `cooccurrence_blocks` | 同一批次里同时出现的两个 id 是两个人，别名不把他们连起来 |
-| 排障 | `na_merge_entities.py` 的 `split_ineffective` | `merge_overrides.json` 的 `split` 没拆开时明确报错并说明原因 |
-| 校验 | `na_merge_entities.py` 的 `realm_conflicts` | 一个并簇里并存两个修为值时报告，区分「跨批次进阶」与「两人误并」 |
-| 口径 | `references/schema.md` / `references/analyze.md` | `aliases` 只装专称；补「两人被并成一条」的排查步骤 |
-
-## 阶段 0 · 定性：先分清「视图不显示」与「数据被并错」
-
-**目的**
-
-角色在百科/图谱正常、在境界界面不显示，是前端只画 `power_history`、而百科读 `attrs.修为`；两条本该独立的人物变成一条，则是归并错误——常见表现是百科正文写着一个人的境界，境界界面却显示另一个人的。两者的修法完全不同，先定性再动代码。
-
-**命令**
-
-```bash
-python "<SKILL_DIR>/scripts/validate.py" --book "output/<书名>"
+```text
+小说原文
+   │
+   ▼  【主路径 analyze】分章 → 定境界 → 分批抽取+自检 → merge → 提及 → validate → build
+   │
+   └──► output/{书名}/atlas/   ← 唯一数据源，六个流程共用
+            │
+            ├─【ask】   结构化查人/境界/伏笔/关系，查不到才回原文 seek
+            ├─【audit】 疑点索引 → 复核标记 →（可选）联网核对
+            ├─【compare】两本已拆的书并排比指标
+            ├─【export】 设定集 md/csv/html、静态站、按 N 章截断副本
+            └─【map】    spatial.json + map_layout → 审计 → 出图 → 浏览器验收
 ```
 
-```bash
-python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.json
-```
-
-没有对应 gold 时，直接查 `atlas/entities.json`：按正名与别名各搜一遍，看目标人物是否只剩一条、`aliases` 里是否混进了别人的称呼。
-
-**验收判据**
-
-- 能说出症状属于哪一类：视图缺省（前端回退）还是数据误并（归并层）。
-- 数据侧能定位到具体实体：`attrs.修为` 与 `power_history` 末节点矛盾，或一条记录里混着两个人的身份。
-- 评分基线已记录（实体/关系召回、地点、伏笔），供改完对比。
-
-**踩过的坑**
-
-- 只看页面容易误判成渲染 bug；先确认 `atlas/entities.json` 里有几条目标人物。
-- `validate.py` 的「`attrs.修为` 与 `power_history` 末节点不一致」是数据侧信号，不要先改前端。
-- `score.py` 与 gold 只在仓库 `eval/`，不进 skill 包；skill 用户没有这套基线。
-
-## 阶段 1 · 定位：merge 的三条归并路径与 split 的边界
-
-**目的**
-
-搞清楚是谁把两条并成一条：正名归并（构建阶段）、别名 union-find，还是 `merge_overrides.json` 的白名单；同时确认 `split` 能拦住哪一层。
-
-**仓库形态（必读）**
-
-- 仓库根 `scripts/` 是源码；`skills/novel-atlas/scripts/` 是分发副本，由 `scripts/sync_skills.py` 生成。
-- `tests/` 把仓库 `scripts/` 加入 `sys.path`，经 `_bootstrap.py` 把 `novel_atlas.*` 映射到同目录 `na_*.py` / `na_pkg_*.py`；改 `scripts/` 就是改源码。
-
-**命令**
+前置自检（装完先跑一次，能列出资产即安装正常）：
 
 ```bash
-python scripts/sync_skills.py --check
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 ```
+
+书目录长这样，后续脚本都只认 `--book "output/{书名}"` 这一层：
+
+```text
+output/{书名}/
+├── meta.json            书身份（书名/作者/题材/平台/状态）
+├── atlas/               按域切片 + manifest（唯一数据目录，merge 产出）
+├── chapters/ch-*.txt    分章原文
+├── out/batch-*.json     抽取批次
+├── chunk-meta.json / realms.json / anomalies.json
+└── index.html           单页地图集（build 产出）
+```
+
+> **旧书迁移**（前置，仅老书）：只有 `data.json`、没有 `out/batch-*.json` 的目录先跑 `slices.py --book "…" migrate` 转 atlas；已有批次时 migrate 会拒绝（data.json 只是旧快照），必须重跑 `merge.py`。
+
+---
+
+# 主路径 · analyze：把小说编译成设定地图集
+
+## 阶段 0 · 前置检查（必做）
+
+确认三件事，任一不满足就停下问用户：Python 3.9+（只用标准库，无需 API key）、目标文件存在且是文本（.txt/.md/.epub）、分析范围明确（全书还是前 N 章；长书先确认）。先跑分章拿真实章数与字数，按每批约 10 章报告批次数，**不估算金额、不伪造耗时**。
+
+## 阶段 1 · 分章（必做）
 
 ```bash
-python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>"
+python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
-读三处：`output/<书名>/atlas/entities.json` 的目标记录、`merge-log.json` 的 `summary` 与 `clusters`、`merge_overrides.json` 的 `split`。
+纯字符处理，产出 `chapters/ch-0001.txt`… 与 `chunk-meta.json`。7 种章节模式自动探测，全不中按字数兜底；输入自动探测编码。
 
-**验收判据**
+**验收**：章节数、写出数、字数与原文相符。整本只切出 1 章、写出 0 章时停下问用户章节格式或 `--min-chars`，不要猜。
 
-- 能判定路径：**正名相同**（构建阶段已合并，`split` 拆不开）还是**共享别名**（union-find，`split` 可拦）。
-- 定位到 `na_merge_entities.py` 的 `name_to_idx` / `alias_owner` / `union` / `split` 检查。
+**三种正常边界**（如实说明，不是故障）：不足 3 章或无章节标题走字数兜底；低于 `--min-chars`（默认 300）的章被直接丢弃（章号可能跳号，`chapters_found` 与 `chapters_written` 不等，退出码仍 0，短章样书加 `--min-chars 0`）。
 
-**踩过的坑**
+**可选**：`--limit N`（前 N 章）/ `--range ch1-chN`（两者不能同时用）、`--min-chars`、`--mode <模式名>` 强制章节模式。
 
-- `split` 只对别名 union 生效；同名记录在 pool 构建阶段就合并了，写 `split` 没有任何效果。
-- 共享别名的场景要先从一侧删掉那条别名，`split` 才可能生效；只改 overrides 不改数据会静默失败（2.6.2 起会报 `split_ineffective`）。
-- 别急着改批次数据：根因可能在归并语义，数据侧裁剪会误伤同一人在不同批次的不同称呼。
-
-## 阶段 2 · 改代码：抽取、归并、排障三道闸
-
-**目的**
-
-抽取端不写职务别名；归并端不拿职务别名并簇；`split` 没生效时必须报出来，而不是让人以为改完 overrides 就拆开了。
-
-**源码改动**
-
-`scripts/na_names.py`：
-
-- `GENERIC_ALIAS_EXTRA` 补入组织职务与泛称称谓（大长老、太上长老、门主、族长、家主、堂主、护法、城主、国主等）。
-- 已在 `GENERIC_ALIASES` 里的（掌门、宗主、师兄/师姐、道友、前辈）不重复列，避免同一集合里两套口径。
-
-`scripts/lint_batch.py`：
-
-- 实体别名命中 `is_generic_alias` 时报 `entity_alias_generic` 警告，提示只保留原文专称。
-
-`scripts/na_merge_entities.py`：
-
-- 别名 union-find 结束后，按最终分簇复查每条 `split`；仍在一起就记 `split_failures`，并区分 `same_name`（只能改名/加限定）与 `indirect_merge`（先删共享别名）。
-- `union` 增加共现守卫：两个簇的 `_sources` 有交集（同一批次同时出现）时拒绝并簇，除非 `merge_overrides.json` 的 `merge` 白名单强制；`merge_log` 记 `cooccurrence_blocks`。
-- 同样在并簇阶段收集各成员的 `attrs.修为`：一个簇里出现两个不同值就记 `realm_conflicts`，终端提示可能是跨批次进阶，也可能是两人误并。
-- `merge_log` 增写 `summary.split_ineffective`、`summary.realm_conflicts` 与顶层清单；终端打印前几条原因。
-
-**命令**
+## 阶段 2 · 定境界体系（必做，整本只做一次，抽取之前）
 
 ```bash
-python -m unittest tests.test_merge tests.test_lint_evidence -v
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 ```
 
-**验收判据**
+**必须在分批抽取之前**：10 章一批看不到全书体系，各批各自编号必然错乱。`write` 产出可用的 `realms.json`（`order` 按常见境界序列排，不按首现章；`id` 为 `r_01`…；同义写法合并，`stages`/`desc`/`power_history` 留空），以及 `realms.candidate.json` 扫描统计。已存在 `realms.json` 不覆盖（人工改过的不能被盖掉），按本次扫描重建加 `--force`。
 
-- 共用职务别名的两个角色保持两条，`summary.alias_merges` 不因它增加。
-- 同名 `split` 报 `same_name`；生效的 `split` 不报。
-- 职务别名报 `entity_alias_generic`，专称别名不报。
+**验收**：对照 `realms.candidate.json` 的权重与命中句核对排序；总述点名的境界都留下（不要因前 N 章没人具名就删级）；`order` 从 1 连续递增。没命中境界词的书（都市/悬疑/短篇）**不产出文件**，直接往下抽，`realms` 留空。
 
-**踩过的坑**
+**可选**：不带子命令 = `scan` 只看报告不写文件；`check realms.json` 校验结构与 order。
 
-- 只扩 `GENERIC_ALIAS_EXTRA` 不加测试，合并与检测两处口径迟早漂移；`is_generic_alias` 此前没有直接用例，要补正反例。
-- 带姓氏的写法（某师兄、某长老）是专称，不能被泛称正则误伤；改完用「姓氏+称谓」的反例锁住。
-- 注释与测试数据不要写具体书的角色名（`AGENTS.md` 规则），用「甲长老/乙」这类占位。
+## 阶段 3 · 分批抽取 + 逐批自检（必做，最耗时）
 
-## 阶段 3 · 测试：正反例 + 全量
+由执行 agent 直接抽取，不调外部 API。每批约 10 章，循环：
 
-**目的**
+1. **取权威目录**（每批写之前）：
 
-用单元测试固定「职务别名不并簇」与「split 未生效要报」两条新语义，同时确认既有别名桶/白名单语义不变。
+   ```bash
+   python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md
+   ```
 
-**命令**
+   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id。
+
+2. **写批次**：只读当前批次的 `chapters/ch-XXXX.txt`，按 `scripts/batch_template.md` 写成 `out/batch-XX.json`。要点：
+
+   - 证据是 `{coordinate, quote}`，`quote` 逐字摘录该段原文、≤120 字、不含换行；有段落写 `chN:pM`，只有章级写 `chN`，`pM` 必须落在该章非空段范围内。
+   - `places` 必带 `level`(1–4) 与 `branch`(continent/ocean/realm)，判定口径见 `references/place-taxonomy.md`；merge 不会生成这两个字段。
+   - 关系按无向去重：同一对实体 + 同一 type 不管 s/t 顺序都并一条，抽取时不必纠结方向，补证据就再写一条同 type。
+   - 写完该批就丢弃原文，**不把整本书塞进上下文**；已有且章号对得上的批次直接跳过（断点续跑）。
+
+3. **逐批自检**：
+
+   ```bash
+   python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX
+   ```
+
+   错误必须当场修（退出码 1 = 不可用）；证据坐标与 quote 在这里就查（与 validate 同规则），不用等合并。失败自动记入 `out/failures.jsonl`。所有批次写完后用 `--all` 一次复查全部。
+
+**全部批次写完**：
 
 ```bash
-python -m unittest tests.test_merge -v
+python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
+python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 ```
+
+**验收**：章号齐全、无 lint error；同一错误码反复出现在多批说明该改模板而非逐批手修。
+
+**可选 · 长书并行抽批（需用户明确同意，主 agent 不得自行委派）**：100 章/20 批以上可把批次分给 4–8 个子 agent；每批只有一个写者、prompt 自包含（SKILL_DIR 绝对路径/批次号与章节范围/模板路径/输出路径/自检要求）、只读本批章节、不调外部 API；父 agent 只做分派→逐批验收→重跑失败批→**单点**执行阶段 4 merge。没有子 agent 能力就串行，产物一致。
+
+**可选**：`failures.py list|export` 看错误明细/导出 markdown 清单；`lint_batch.py --no-log` 关闭失败台账。
+
+## 阶段 4 · 合并（必做，一次就够）
 
 ```bash
-python -m unittest discover -s tests -q
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 ```
 
-**验收判据**
-
-- 定向用例覆盖：职务词为真、姓氏+称谓为假、共用职务别名不并、同名 `split` 报 `same_name`、生效 `split` 不报、lint 警告正反例。
-- 全量通过（允许既有 skip）；既有「别名撞他人正名」「白名单放行」「别名桶自动并簇」语义不变。
-
-**踩过的坑**
-
-- 先 `sync_skills.py` 再跑全量：vendor 一致性用例会因副本漂移失败，别误判成逻辑回归。
-- 系统 `python` 过旧会让一批用例失败在 3.10+ 参数上，先换 `.venv` 再判断是不是真回归。
-
-## 阶段 4 · 重跑与验证：顺序不能反
-
-**目的**
-
-用修好的归并逻辑重建 `atlas/`，再补地点层级、提及轨迹，跑校验与评分，确认修好误并的同时没有掉召回。
-
-**命令**
+做四件事：正名+别名归并、关系重映射与无向去重、伏笔去重与 id 唯一化、`status` 重算。合并前逐批复查 lint，有 error 直接拒绝。**只写 `atlas/`**（按域切片 + manifest），不再生成 `data.json`。合并后抽数据只读切片：
 
 ```bash
-python "<SKILL_DIR>/scripts/merge.py" --book "output/<书名>"
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --names "某角色" --fields id,name,first_ch
 ```
+
+**验收**：输出打印「境界体系 N 级（来自 realms.json）」、章节覆盖率 100%（只拆部分章时按范围）；无「拒绝合并」。
+
+**可选**：
+
+- 误并/漏并写 `merge_overrides.json`（`merge` / `split` / `canonical` 三组）后重跑。
+- 书身份第一次 merge 传 `--genre/--platform/--status`（默认完结，连载中传 `--status 连载中`），之后读 `meta.json` 不再重置。
+- 有 `spatial.json`（地点/空间关系/map_layout）时 merge 会一并并入 atlas；没有则 spatial 切片为空、地图回退拓扑。
+- `--allow-lint-errors` 强行合并（不推荐）。
+
+## 阶段 5 · 提及追踪（必做，决定超期判得准不准）
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" write
+python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 ```
+
+回全文找每条伏笔指纹词最后出现的章，补 `last_mention_ch`、覆盖写回 `keywords`、重算 `status`。**只按埋设跨度判超期会大面积误报**（长期主线被误报、真断线被漏掉），加沉默时长后才准。描述里没有实体名/地名时这条追不到，`last_mention_ch` 留空、判定退回埋设章（偏保守）。`apply` 直接写回 atlas，不用再 merge。
+
+**可选**：`report` 只看统计（`--min-silent` 默认 50）、`places` 反查地点首现章、`scan` 只读。
+
+## 阶段 6 · 校验（必做）
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/<书名>" audit --report "output/<书名>/place-audit.md"
+python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 ```
+
+**验收**：最后一行必须是「结果：通过」（有 warning 时「通过 · 警告 N」）。校验失败只报告哪条不合法，**不要自行改字段绕过**；回阶段 3 改批次或阶段 7 改地理，再按 `merge → place_levels write → mentions apply → validate` 重跑。证据类错误（坐标格式/章号越界/段落越界/quote 不在所标段落）必须回原文修。
+
+**可选**：`--first-ch` 用 chapters 原文反查地点首现章（与标注不符进「首现」警告，逐条核对回写，不整批替换）；`--json` 给程序读。
+
+## 阶段 7 · 地点层级审计（必做，agent 主导）
 
 ```bash
-python "<SKILL_DIR>/scripts/mentions.py" --book "output/<书名>" apply
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
+python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 ```
+
+validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊开根节点、结构问题、简介线索（「X 内/中/上、位于 X」可能是父级；「附近/交界/相邻」是邻居），由 agent 回原文判断。**level 是地理类型不是深度，允许跨级**（L3 城池直挂 L1 大陆合法），不要为「补级」虚构容器。
+
+**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后改**批次 JSON** 的 parent/level/branch（不是只改 atlas，merge 会从批次重建），按 `merge → place_levels write → audit → validate` 重跑。
+
+**可选**：`write` 把结构上无争议的层级推导写回 atlas（拿不准的留空列清单，别为过校验硬凑深度）；`check --report` 导出逐条清单。
+
+## 阶段 8 · 构建视图（必做，出页面）
 
 ```bash
-python "<SKILL_DIR>/scripts/validate.py" --book "output/<书名>"
+python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
+
+把 atlas 内嵌进模板产出单文件 `index.html`（名字固定，不传 `--name`）。构建前自动跑 validate，有错误拒绝出图。**页面只由走完的流程产出**：atlas 不存在、或比批次旧（补了批次没重跑 merge）时直接拒绝、不写文件；确要看半成品才加 `--allow-stale`。
+
+**验收**：打印「输出 …（… KB，单文件内嵌）」，双击 `index.html` 能打开、九个视图都有内容。
+
+**可选**：`--delivery assets`（数据内嵌、素材走 assets/）或 `link`（数据切 `atlas-web/*.js`，站点部署）；`--with-anomalies` 注入疑点索引；`--strict`。
+
+## 阶段 9 · 疑点索引与截断副本（可选，为后续流程准备）
 
 ```bash
-python eval/score.py --book "output/<书名>" --gold eval/gold/<书名>-1-800.json
+python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 ```
 
-**验收判据**
+`anomalies.json` 只产疑点、不改稿，每条必带证据。`project.py --cutoff N` 产出只看前 N 章的冻结副本 `project-N/`（文本安全投影 + 祖先闭包 + coverage 重算 + validate），可直接喂给 build/validate/export。
 
-- 目标人物仍是两条，身份、所属、`power_history` 不再互相串；`validate.py` 结果仍为「通过」。
-- 评分与阶段 0 的基线逐项对比：实体召回/精确、关系召回、地点、伏笔、境界没有因过滤变严而下降。
-- `merge_log.json` 的 `summary.split_ineffective` 为 0，或每条失败都能解释。
+**页面进度条只是浏览器内投影，完整数据仍在文件里；要真正只发布前 N 章必须发 `project-N/`。**
 
-**踩过的坑**
+**可选**：`anomalies.py --list`；`project.py --text strict`（隐藏无安全版的简介）/ `--name`（另存单文件 JSON）。
 
-- **`merge.py` 会从批次重建 `atlas/`**，`place_levels.py write` 与 `mentions.py apply` 写进 `atlas/` 的内容会被覆盖；顺序必须是 merge → place_levels write → place_levels audit → mentions。
-- `eval/runs/` 里的 `generated_at` 与 `candidate_sha256` 每次重跑都会变，指标不变属正常，别当成回归。
-- 只去掉别名、不删批次里的那条，下次重跑还会回来；要根治就改批次（或让 lint 在抽取时拦住）。
+---
 
-## 阶段 5 · 文档与版本
+# 后续流程 · 书拆好之后按需执行
 
-**目的**
+## 流程 A · ask：书内问答
 
-把别名口径、排查步骤与行为变更写进 skill 文档和版本记录，并同步分发副本。
+前置：`atlas/manifest.json` 存在。**先查结构，再回原文，不要一上来 RAG**。
 
-**改动位置**
+1. **实体匹配**：用户提的名字依次过 `entities[].name` → `aliases[]` → `places[]/concepts[]`；命中拿 desc/attrs/first_ch/power_history。
+2. **境界**：取 `power_history` 里 ch ≤ 指定章的最后一条；**realm 是 id，必须查 realms.json 换名再输出**，带章号（「第 N 章 · 金丹初期」）。
+3. **伏笔**：`foreshadows[].content` 关键词匹配，状态用 plant_ch/payoff_ch/阈值现算，不照抄存储值。
+4. **关系**：查 relations 的 (s,t) 与 (t,s)，多条全列，标注 type 与起始章。
+5. **回原文**（结构化查不到才做）：
 
-- `skills/novel-atlas/references/schema.md`：`aliases` 只装专称，职务/泛称会让两人并成一条。
-- `skills/novel-atlas/references/analyze.md`：失败处理表补「两个角色被并成一条」的排查步骤。
-- `CHANGELOG.md`（仓库根，安装包不附带）：新增对应版本条目，写清根因、三道闸与测试。
-- 版本号三处：`skills/novel-atlas/SKILL.md` frontmatter、`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`（顶层与 skill 条目两处）。
-- `skills/novel-atlas/_VENDORED.md` 由 `sync_skills.py` 生成，**勿手改**。
+   ```bash
+   python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹玉佩" --context 2
+   ```
 
-**命令**
+   只返回前后各 2 段带 `chN:pM` 坐标；无命中退出码 1 是正常结果。
+
+**约束**：答案必须能追溯到 atlas 字段或原文坐标，否则说「数据里没有」；不用模型常识补；不确定时列候选让用户选。
+
+## 流程 B · audit：疑点复核
+
+前置：atlas + `anomalies.json`。
+
+1. **生成/刷新**（数据变化后才需要）：
+
+   ```bash
+   python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
+   ```
+
+2. **看统计与清单**：
+
+   ```bash
+   python "<SKILL_DIR>/scripts/audit.py" --book "output/{书名}" stats
+   python "<SKILL_DIR>/scripts/audit.py" --book "output/{书名}" list --severity warning
+   ```
+
+3. **回原文核对**：读 `evidence[].coordinate`，到 `atlas/chapters.json` 的 summary/hook/battles 或 entities 的 power_history 找对应记录；区分 `chN:pM`（段落级）与 `chN`（章级，别伪装段落级）。
+4. **标记复核**（写 `anomalies-verdicts.json`，不改 anomalies.json）：
+
+   ```bash
+   python "<SKILL_DIR>/scripts/audit.py" --book "output/{书名}" mark --id an_xxx --status verified --note "第 73 章确有回收，误报"
+   ```
+
+5. **输出考据摘要**：总数+按 kind 数、高优先/待复核数、每条「标题+坐标+可能解释」，声明「数据候选，不是对作者的判决」，不给改稿建议。
+
+**可选 · 联网核对**（默认关闭，只产外部线索、不写 atlas）：`web-plan --limit 24` 生成问题清单 → agent 用 WebSearch/WebFetch 只查白名单字段（aliases/type/parent/terminology/spelling，**不查剧情**）写 `review/web-leads.json` → `web-report` 汇总并隔离无效线索。适合称号多、疑似同一人、术语归类；地图/结局/伏笔回收**不要**用外部资料补。
+
+## 流程 C · compare：跨书对比
+
+前置：至少两本已拆的书，schema 版本一致（不一致用同版流程重跑 merge，不硬比）。
 
 ```bash
-python scripts/sync_skills.py --prune
+python "<SKILL_DIR>/scripts/compare.py" --book-a output/{书名A} --book-b output/{书名B} --out output/_compare/
 ```
+
+产出 `metrics.md`（指标对照）、`compare.html`（并排视图）、`diff.json`。核心指标：伏笔回收率/超期率、章末钩子率、爽点间隔、境界层数、关系密度等。**覆盖不足全书时标注「抽样数据，只能看趋势」**；2 本书不足以归纳题材规律；指标给绝对值+相对值、标明超期阈值。
+
+## 流程 D · export：导出设定集
+
+前置：atlas 已生成且比批次新（否则拒绝，同 build）。
 
 ```bash
-python scripts/sync_skills.py --check
+python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 ```
 
-**验收判据**
+五种格式：`single`（轻量静态 HTML，无地图/交互）、`md`（设定集贴笔记）、`csv`（角色表）、`fs`（伏笔清单，考据回收率）、`site`（多页静态站，每人一页可搜索）。`--out` 改输出目录（默认 `<book>/export/`）。
 
-- `--check` 报「与源码一致」且退出码 0。
-- skill 文档里不出现 `python scripts/...`（装完没有仓库根，有测试守着）；`git diff --numstat` 无整篇重排噪声。
+**主产物是 `build.py` 的 `index.html`**（九视图+地图+进度条），不是 export single。伏笔状态现算；CSV 处理逗号引号、UTF-8 BOM；每个导出物带 meta（书名/作者/题材/平台/章数/时间）。**不导出章节原文**（只留坐标和 ≤120 字证据片段）。
 
-**踩过的坑**
+## 流程 E · map：地图编排与渲染
 
-- 文档保存钩子可能把整篇 Markdown 重排（标点、引用块、空格），改动行数异常时先还原再用唯一锚点插入。
-- `sync_skills.py` 不带 `--prune` 时，删过的文件会留在副本里，`--check` 报「余」。
+前置：`atlas/places.json` 与 `atlas/spatial.json`。所有 `atlas_map.py` 命令带 `--project-root "<SKILL_DIR>"`（或先 cd 到 skill 目录 / 设 `NOVEL_ATLAS_ROOT`）。**不要用图片生成模型画地图**——改的是 `atlas/spatial.json` 的 `map_layout`，由渲染器画。
 
-## 阶段 6 · 新用户重装自检
+1. **读世界数据**：places 是节点来源；`spatial_relations` 只记原文有证据的方向/距离（没有就留空，不反推经纬度）；map_layout 是示意 2D，只按 parent 包含关系摆放。
+2. **写 map_layout**（骨架见 `references/map.md`）：`mode/canvas/note/regions/nodes/terrain/routes/atlas`。至少 1 个区域、主要地点各一条 node。`terrain.islets` 必须是 `{x,y,r}` 对象不能是数组。
+3. **可选 · 补节点**：
 
-**目的**
+   ```bash
+   python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --book "<书目录>" --levels 2
+   ```
 
-以新用户视角确认分发副本自包含：脚本能跑、入口参数齐、真实数据能端到端合并。
+   默认预览，确认加 `--apply`；只补不覆盖手工坐标。
+4. **可选 · 势力面**：`political_regions` 叠政治面，`org` 是实体 id、`layer` 挂已有层（不新增层）；写完回扫 L1/L2 地点 attrs 的归属线索是否都有覆盖。
+5. **看成熟度**：
 
-**步骤**
+   ```bash
+   python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book "<书目录>"
+   ```
 
-1. 把 `skills/novel-atlas` 整目录复制到仓库外或 `.tmp/` 下的临时目录，模拟安装后的路径。
-2. 入口逐个 `--help` 冒烟（merge、lint_batch、validate、place_levels、mentions、score 除外——评分不在包内）。
-3. 用副本对真实书目录跑一次 `merge.py`，确认真实批次能端到端走通。
+   M0 无坐标 → M1 拓扑/示意 → M2 ≥3 条方向/距离证据 → M3 多层 → M4 时态。**不为「看起来高级」硬造证据**。
+6. **审计**（有 x 错误先修数据，不急着构建）：
 
-**验收判据**
+   ```bash
+   python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --book "<书目录>"
+   python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
+   ```
 
-- 各入口 `--help` 退出码 0、参数齐全。
-- 副本跑 merge 的输出与源码侧一致（实体数、冲突数对得上）；之后按阶段 4 的顺序补跑 place_levels 与 mentions。
+7. **构建页面**：
 
-**踩过的坑**
+   ```bash
+   python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "<书目录>"
+   ```
 
-- 在副本里跑 merge 会重写 `atlas/`，之前写入的层级与提及轨迹会被覆盖：跑完要按顺序补 `place_levels.py write`、`mentions.py apply`，再跑校验与评分。
-- 安装副本路径随宿主不同，自检时不要写死旧安装目录；临时目录用完即删。
+   自动审计+调 build.py 内联页面；产物固定 `index.html`，大书用 `--delivery link`。
+8. **浏览器验收**：1440/1920/390 三种视口 + 每个 layer 单层；检查缩放复位、标签避让、题签/印章不压内容、控制台无 JS 报错、主图只留 L3 根地标楼、局部图抽屉下钻/返回/定位可用。
 
-## 阶段 7 · 提交：单主题，不推送
+**发布边界**：地图 PNG/SVG 是传播物，`map_layout` 是唯一可编辑源，不要把导出图 OCR 回数据。字段细则见 `references/schema-spatial.md` / `web-contract.md` / `style-and-qa.md`。
 
-**目的**
+---
 
-把代码、测试、文档、版本作为一次可回滚的提交落到本地。
+# 收尾 · 提交（仓库开发时）
 
-**命令**
+改完代码按 `AGENTS.md`：先 `python scripts/sync_skills.py` 同步分发副本、跑全量测试 `.\.venv\Scripts\python.exe -m pytest tests -q`，再 `git status`/`git diff --numstat` 核对范围后单主题提交。**禁止未经明确同意 git push**。bug 修复不升版本、不写 CHANGELOG（版本变更才写），用 commit message 记录即可。
 
-```bash
-git status --short
-```
+新用户视角自检：把 `skills/novel-atlas` 复制到仓库外临时目录 → 各入口 `--help` 冒烟 → 用真实书跑一次 merge → 按阶段 5→6→7→8 补跑后处理与出图 → 清理临时目录。
 
-```bash
-git diff --numstat
-```
+# 全流程验收清单
 
-核对范围后暂存并提交：
-
-```bash
-git commit -m "fix(merge): 职务/称谓别名不再参与并簇（2.6.2）"
-```
-
-**验收判据**
-
-- 单一主题：抽取提示、归并过滤、`split` 报告、文档、测试、版本号一起进；提交信息写清根因与验证。
-- 提交后 `git status` 只剩用户自己的未暂存改动（如 `AGENTS.md` 的规则补充），不被顺带提交。
-
-**约束（AGENTS.md）**
-
-- 禁止未经用户明确同意执行 `git push`（含 `--force` / `--force-with-lease` / `--tags` 等任意变体）；本次只提交到本地。
-
-## 失败模式表
-
-| # | 现象（原始报错/输出） | 根因 | 正确做法 |
-| --- | --- | --- | --- |
-| 1 | `merge_overrides.json` 里写了 `split`，重跑后两条仍在一条记录里 | 同名记录在 pool 构建阶段已合并，`split` 只拦别名 union | 改名或用限定名区分；2.6.2 起看 `summary.split_ineffective` 的 `same_name` 提示 |
-| 2 | 删了一条共享别名后 `split` 仍无效 | 别名只是其中一条边，同名或第三方记录仍把两组连在一起 | 先看 `split_failures` 的 `reason`：同名只能改名，`indirect_merge` 要找共享别名/白名单 |
-| 3 | 校验通过但角色境界仍显示成别人的 | 只修了声明的字段，没查 `aliases` 里是否混入别人的称呼 | 按阶段 0 查 `atlas/entities.json`：一条记录里出现两个人的身份就是误并；`merge-log.json` 的 `realm_conflicts` 会列出同一簇里的两套修为值，回到阶段 1 |
-| 4 | 重跑 merge 后地点层级又缺、提及轨迹消失 | `merge.py` 从批次重建 `atlas/`，覆盖了后处理写入 | 固定顺序：merge → place_levels write → mentions apply → validate → score |
-| 5 | 系统 `python` 跑测试批量失败，报 `unexpected keyword argument 'newline'` 一类 | 系统解释器低于 3.10，源码用了较新的标准库参数 | 用仓库 `.\.venv\Scripts\python.exe` 重跑再判断 |
-| 6 | PowerShell 里多行/带引号的临时脚本报语法错 | shell 解析与 Python 字符串互相干扰 | 用 Write 把脚本写到 `.tmp/*.py`，再 `python .tmp/x.py` 执行 |
-| 7 | `sync_skills.py` 跑完仍报副本漂移 | 只同步未校验；或有手工改动残留 | 同步后再跑 `--check`，退出码 0 且报「与源码一致」才算数 |
-| 8 | 全量单测 vendor 用例失败 | 改了 `scripts/` 但副本未同步 | 先 `sync_skills.py --prune` 再跑全量 |
-| 9 | `merge.py --book "output/<书名>/data.json"` 报 `--book 要传书目录` | `--book` 只认书目录 | 传 `output/<书名>`，具体文件由脚本自己找 |
-| 10 | `place_levels.py --check .` 报缺 `--book` | 统一寻址后位置参数与 `--check` 开关都改过 | `place_levels.py --book "output/<书名>" check`（写回用 `write`） |
-| 11 | skill 文档里写 `python scripts/merge.py` 被测试拦下 | 安装后的 skill 没有仓库根 | 文档命令一律用 `<SKILL_DIR>/scripts/...`；仓库根命令只写在 `WORKFLOW.md` 这类仓内文档 |
-| 12 | 重跑评分后 `eval/runs/` 两个文件总在变 | `generated_at` 与 `candidate_sha256` 每次都变 | 只对比指标字段；指标不变就照常提交记录 |
-
-## 下次照着做的 checklist
-
-- [ ] 定性：查 `atlas/entities.json` 有几人、`validate` 是否报境界与轨迹矛盾；记下评分基线
-- [ ] 定位：判断同名还是共享别名；确认 `split` 属于哪一层，别对同名写 `split`
-- [ ] 代码：`na_names.py` 职务/泛称词 → `lint_batch.py` 警告 → `na_merge_entities.py` split 复查与 `realm_conflicts`
-- [ ] 测试：职务/专称正反例、共用别名不并、split 报告、lint 正反例；先同步副本再跑全量
-- [ ] 重跑：merge → place_levels write → place_levels audit → mentions apply → validate → score；逐项对比基线
-- [ ] 文档版本：schema / analyze / CHANGELOG / 三处版本号；`sync_skills.py --prune` 后 `--check`
-- [ ] 重装：复制副本到临时目录 → 入口 `--help` → 真实书 merge 端到端 → 补跑后处理 → 清理
-- [ ] 提交：`git status` / `git diff --numstat` 核对，单主题提交，不 push，不混入用户自己的改动
+- [ ] 前置：python 3.9+、原文可读、范围明确；`atlas_map.py info` 自检通过
+- [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → merge 无拒绝 → mentions apply → validate 通过 → place_levels check 退出 0 → build 出 index.html
+- [ ] 按用户需要执行后续流程：ask 带出处 / audit 疑点有证据且状态标注 / compare 同 schema 且标注覆盖 / export 带 meta 不导原文 / map 审计通过且浏览器验收
+- [ ] 只发前 N 章时用 `project.py --cutoff N` 生成冻结副本，不靠页面进度条
+- [ ] 仓库开发：sync_skills → 全量测试 → 单主题提交，不 push，不混入用户自己的改动
