@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 未发布 — 遗留审查问题修正（同版本，不升号）
+
+审查发现但此前未修的 8 项，均已复现后修正：
+
+- `mentions.py`：`entity_names()` 只扫 `entities`，伏笔描述里写地名（如「南溪镇」）被判「无稀有专名」、永远追不到。现在并入真实地点名/别名，跳过 `virtual` 容器。
+- `atlas_map.py`：`audit` 只校验 `terrain.islets`，`ridges/rivers/lakes` 全放过，出现「audit 通过、build 却因 `terrain.ridges[0].region 不存在` 拒绝」的假通过。现在补齐与 `validate.py` 同口径的结构、坐标、region 引用检查。
+- `na_cutoff.py` + `validate.py`：投影截断后实体 `parent`（势力归属）指向被排除的实体，报「parent 不存在」使 `project.py --cutoff` 失败。现在给实体做与地点同构的祖先闭包（`_structure_only` 桩、走文本安全策略），validate 对该标记豁免字段完整性。真书 `--cutoff 100` 从 1 错变 0 错。
+- `lint_batch.py`：地点层级警告用裸子串「山」匹配，「寒山门」（宗门 L4）被误报应为 L3。改为复用 `place_levels.type_level()` 的长词优先判定。
+- `validate.py`：境界全书总述句让多个境界共享 `first_ch`，逐个告警刷屏。≥3 个共享时改为一条汇总；2 个共享仍逐条报。
+- 文档：`ask.md` 补「`power_history[].realm` 是 id，必须查表换名」；`export.md` 的伏笔 CSV 表头改成实际的 11 列；`docs/功能文档.md` 去掉易变的版本数字。
+- 测试：新增 `tests/test_audit_fixes.py`（8 例：地名关键词、层级误判、terrain 的 region/结构/polygon/合法用例、实体祖先闭包、境界首现汇总）。全量 447 passed。
+
 ## 3.3.12 — 2026-12-08
 
 **流程走完才给页面：缺 atlas 的提示按批次分流，`migrate` 不再拿旧快照覆盖有批次的书。**

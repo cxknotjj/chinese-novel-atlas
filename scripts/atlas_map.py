@@ -507,11 +507,58 @@ def audit_data(data: dict, root: Path) -> dict:
                 f"层「{p.get('name')}」({lid}) 只有 1 个节点且没有区域："
                 "确认它真的是独立地图层，还是应并入上一层")
 
+    # terrain 校验口径与 validate.py 的地图规则一致：audit 通过不应出现
+    # build 却因 terrain.ridges/lakes 结构错误而拒绝出图。
     terrain = ml.get("terrain")
     if terrain is not None and not isinstance(terrain, dict):
         errors.append("map_layout.terrain 必须是对象")
     if isinstance(terrain, dict):
-        for i, islet in enumerate(terrain.get("islets", []) or []):
+        # 与 validate.py 的 TERRAIN_KEYS 保持一致
+        unknown_terrain = set(terrain) - {"ridges", "rivers", "lakes", "islets"}
+        if unknown_terrain:
+            errors.append(f"terrain 含未知子键：{sorted(unknown_terrain)}")
+
+        def check_points(pts, where, n):
+            if not isinstance(pts, list) or len(pts) < n:
+                errors.append(f"{where} 至少需要 {n} 个点")
+                return
+            for pt in pts:
+                if (not isinstance(pt, (list, tuple)) or len(pt) != 2
+                        or not in_pct(pt[0]) or not in_pct(pt[1])):
+                    errors.append(f"{where} 的坐标必须是 [0–100, 0–100]")
+                    break
+
+        for coll, poly_key, poly_n in (("ridges", "points", 2), ("rivers", "points", 2),
+                                       ("lakes", "polygon", 3)):
+            items = terrain.get(coll)
+            if items is None:
+                continue
+            if not isinstance(items, list):
+                errors.append(f"terrain.{coll} 必须是 list")
+                continue
+            for i, item in enumerate(items):
+                where = f"terrain.{coll}[{i}]"
+                if not isinstance(item, dict):
+                    errors.append(f"{where} 条目必须是对象")
+                    continue
+                check_points(item.get(poly_key), f"{where} {poly_key}", poly_n)
+                w = item.get("width")
+                if w is not None and not (is_num(w) and 0 < w <= 6):
+                    errors.append(f"{where} width 越界：{w}")
+                ref = item.get("region")
+                if ref is not None and ref not in region_ids:
+                    errors.append(f"{where} region 不存在：{ref}")
+                name = item.get("name")
+                if name is not None and (not isinstance(name, str) or len(name) > 20):
+                    errors.append(f"{where} name 超过 20 字或类型错误：{name}")
+
+        islets = terrain.get("islets")
+        if islets is not None and not isinstance(islets, list):
+            errors.append("terrain.islets 必须是 list")
+            islets = []
+        else:
+            islets = islets or []
+        for i, islet in enumerate(islets):
             if not isinstance(islet, dict) or not in_pct(islet.get("x")) or not in_pct(islet.get("y")):
                 errors.append(f"terrain.islets[{i}] 必须是 {{x,y,r}} 对象且坐标 0–100")
             elif not is_num(islet.get("r")) or islet["r"] <= 0:

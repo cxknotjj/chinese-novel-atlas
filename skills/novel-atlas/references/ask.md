@@ -32,6 +32,7 @@ Get-ChildItem output\*\atlas\manifest.json   # Windows PowerShell
 问"XX 现在什么境界"时：
 
 - 取 `power_history` 里 `ch <= 问题指定章` 的最后一条；未指定章时用已分析到的最后一章（完结书即全书末章）
+- `power_history[].realm` 存的是 `realms.json` 里的 **id**（如 `r_lianqi`）：必须查 `realms.json` 换成对应的 `name` 再输出，**直接说 id 是错的**
 - 输出"第 N 章 · 金丹中期"，**不要只给一个境界名**
 - 如果用户问"什么时候突破的"，列出整条时间线
 

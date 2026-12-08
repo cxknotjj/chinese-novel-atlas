@@ -87,10 +87,20 @@ def chapters_of(corpus, spans, needle):
 
 
 def entity_names(data):
-    """收集所有实体名与别名。"""
+    """收集所有实体名与别名，外加真实地点名/别名（不含虚拟容器）。
+
+    地名也是专名：伏笔描述里写「南溪镇」应当能被追踪，不能因为只扫
+    entities 就判「无稀有专名」。virtual 容器是挂载用的伪地名，排除。
+    """
     names = set()
     for e in data.get("entities") or []:
         for n in [e.get("name")] + list(e.get("aliases") or []):
+            if n and len(n) >= MIN_KW_LEN:
+                names.add(n)
+    for p in data.get("places") or []:
+        if p.get("virtual"):
+            continue
+        for n in [p.get("name")] + list(p.get("aliases") or []):
             if n and len(n) >= MIN_KW_LEN:
                 names.add(n)
     return names

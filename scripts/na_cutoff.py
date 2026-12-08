@@ -145,6 +145,37 @@ def _close_place_ancestors(source: list[dict], visible: list[dict]) -> list[dict
     return out
 
 
+def _close_entity_ancestors(source: list[dict], visible: list[dict], cutoff: int,
+                            redact_text: Any) -> list[dict]:
+    """补全可见实体的 parent 链（势力归属），避免投影后 parent 悬空。
+
+    与地点闭包同构：祖先本身还在读者进度之外，只保留结构性字段并打
+    `_structure_only` 标记，走同样的文本安全策略，不提前泄露未来设定。
+    """
+    by_id = {e.get("id"): e for e in source}
+    out = list(visible)
+    ids = {e.get("id") for e in out}
+    for ent in list(visible):
+        cur = ent
+        seen = {ent.get("id")}
+        while cur.get("parent") and cur["parent"] not in ids:
+            parent_id = cur["parent"]
+            if parent_id in seen:
+                break
+            seen.add(parent_id)
+            anc = by_id.get(parent_id)
+            if anc is None:
+                break
+            stub = _apply_text_policy({**anc, "_structure_only": True}, cutoff, redact_text)
+            stub["power_history"] = [p for p in (stub.get("power_history") or [])
+                                     if (_int(p.get("ch"), 0) or 0) <= cutoff]
+            stub["last_ch"] = None
+            out.append(stub)
+            ids.add(parent_id)
+            cur = stub
+    return out
+
+
 def _evidence_ch(ev: Any) -> int | None:
     if not isinstance(ev, dict):
         return None
@@ -322,7 +353,11 @@ def filter_data(data: dict, cutoff: int | None = None, *,
             e["last_ch"] = None
         entities.append(e)
         entity_ids.add(e.get("id"))
-    out["entities"] = entities
+    # 实体 parent（势力归属）也要做祖先闭包：否则被保留实体的 parent
+    # 指向已截断的实体时，validate 规则1 报「parent 不存在」，投影失败。
+    out["entities"] = _close_entity_ancestors(
+        out.get("entities") or [], entities, c, redact_text)
+    # 闭包补进来的祖先不是可见实体，不能进 entity_ids（relations 仍按可见集合过滤）
 
     relations = (_cut_relation(r, c) for r in out.get("relations") or [])
     out["relations"] = [

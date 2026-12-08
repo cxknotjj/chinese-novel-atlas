@@ -230,16 +230,23 @@ def validate(data, report, chunk_meta=None, book=None):
         if pf in (None, 0) and isinstance(cf, int) and cf > 0:
             report.warn("字段", f"地点 {p.get('id')} 的父级 {parent.get('id')} 没有 first_ch，"
                                 "检查是否在原文尚未提及时挂接了上级区域")
-    realm_first = {}
+    # 同一章里出现 ≥3 个境界共享 first_ch，通常是「本界共分炼气/筑基/…」
+    # 这类体系总述句，不是覆盖错误；逐个告警只会刷屏。汇总成一条即可。
+    realm_groups = {}
     for r in data.get("realms") or []:
         fc = r.get("first_ch")
         if not isinstance(fc, int):
             continue
-        if fc in realm_first:
-            report.warn("字段", f"境界 {r.get('name')} 与 {realm_first[fc]} "
-                                f"同为 first_ch={fc}，检查首现章是否被后期信息覆盖")
+        realm_groups.setdefault(fc, []).append(str(r.get("name") or r.get("id") or ""))
+    for fc, names in sorted(realm_groups.items()):
+        if len(names) < 2:
+            continue
+        if len(names) >= 3:
+            report.warn("字段", f"{len(names)} 个境界同为 first_ch={fc}（{('、'.join(names[:4]))}…），"
+                                "多半是境界体系总述句；若为误填请逐个核对")
         else:
-            realm_first[fc] = r.get("name")
+            report.warn("字段", f"境界 {names[1]} 与 {names[0]} "
+                                f"同为 first_ch={fc}，检查首现章是否被后期信息覆盖")
 
     for e in data.get("entities") or []:
         if e.get("parent") and e["parent"] not in ent:
@@ -395,6 +402,10 @@ def validate(data, report, chunk_meta=None, book=None):
 
     # ---------- 枚举 / 长度 / 字段形态 ----------
     for e in data.get("entities") or []:
+        # _structure_only：投影时为悬空 parent 补的祖先桩，只撑结构，
+        # 不要求完整字段（与地点的同款豁免一致）。
+        if e.get("_structure_only"):
+            continue
         if e.get("type") not in ENTITY_TYPES:
             report.err("枚举", f"实体 {e.get('id')} type 越界：{e.get('type')}")
         if not e.get("group"):

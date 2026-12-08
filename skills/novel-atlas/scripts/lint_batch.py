@@ -35,6 +35,7 @@ from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
 from novel_atlas.names import is_generic_alias  # noqa: E402
+from place_levels import type_level as place_type_level  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
@@ -183,13 +184,14 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
 
     # 名称类型能收窄层级：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
     # 地点志和地图层往深里推一级。只查「判高」这一侧，避免把谷中宗门误判。
-    L3_HINTS = ("坊市", "集市", "山脉", "山", "峰", "岭", "谷", "岛", "湖", "河")
+    # 词表复用 place_levels.type_level（长词优先），不再用裸子串「山」——
+    # 否则「寒山门」（宗门 L4）被「山」命中，误报应为 L3。
     for p in batch.get("places") or []:
         if not isinstance(p, dict):
             continue
         lv, name = p.get("level"), str(p.get("name") or "")
-        if isinstance(lv, int) and not isinstance(lv, bool) and lv > 3 \
-                and any(w in name for w in L3_HINTS):
+        inferred = place_type_level(name)
+        if inferred == 3 and isinstance(lv, int) and not isinstance(lv, bool) and lv > 3:
             warn("place_level_conflict",
                  f"地点 {name} 判为 L{lv}，但名称类型（山/谷/坊市等）按 "
                  "references/place-taxonomy.md 应为 L3；确认后改成 L3 或补原文依据")
