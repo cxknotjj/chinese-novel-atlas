@@ -331,6 +331,27 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(out[0]["level"], 3)
         self.assertEqual(out[0]["branch"], "continent")
 
+    def test_duplicate_name_new_id_remaps_child_parent(self):
+        """下一批用新 id 重抽同名地点时，子地点的 parent 要重映射到保留的 id。
+
+        以前只按名字归并、丢掉新 id，子地点 parent 指向被丢的 id，merge 后
+        变成 None，直到 build 才报悬空 parent。
+        """
+        batches = [
+            ("batch-01.json", {"places": [
+                {"id": "p_sect", "name": "青岩宗", "level": 4, "branch": "continent"},
+            ]}),
+            ("batch-02.json", {"places": [
+                {"id": "p_sect2", "name": "青岩宗", "level": 4, "branch": "continent"},
+                {"id": "p_hall", "name": "青岩大殿", "parent": "p_sect2",
+                 "level": 4, "branch": "continent"},
+            ]}),
+        ]
+        out = merge_places(batches)
+        by_name = {p["name"]: p for p in out}
+        self.assertEqual(by_name["青岩宗"]["id"], "p_sect")
+        self.assertEqual(by_name["青岩大殿"]["parent"], "p_sect")
+
 
 class MergeRelationsTest(unittest.TestCase):
     """关系是无向边：批次各自抽取，同一件事换个语序就会写反。"""

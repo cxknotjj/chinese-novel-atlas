@@ -12,11 +12,17 @@ def merge_places(batches, taken_ids=None, entity_names=None):
     地点 id，不写实体 id。
     """
     pool, order = {}, []
+    # 同名地点在不同批次换了 id 时，被丢弃的那个 id 仍可能被子地点写成 parent
+    # （下一批用新 id 重抽同名地点，子地点自然指向新 id）。按名字归并后要
+    # 把这些引用重映射到保留的 id，否则 merge 会把 parent 静默置空。
+    id_to_key = {}
     for _, b in batches:
         for p in b.get("places") or []:
             key = norm(p.get("name", ""))
             if not key:
                 continue
+            if p.get("id"):
+                id_to_key[str(p["id"])] = key
             if key in pool:
                 cur = pool[key]
                 if len(p.get("desc") or "") > len(cur.get("desc") or ""):
@@ -52,11 +58,12 @@ def merge_places(batches, taken_ids=None, entity_names=None):
         name_to_id[key] = final
 
     place_ids = set(ids.values())
+    id_alias = {rid: ids[key] for rid, key in id_to_key.items()}
     for key in order:
         p = pool[key]
         parent = p.get("parent")
         if parent and parent not in place_ids:
-            resolved = name_to_id.get(norm(parent))
+            resolved = id_alias.get(parent) or name_to_id.get(norm(parent))
             if resolved:
                 p["parent"] = resolved
             elif entity_names and parent in entity_names:

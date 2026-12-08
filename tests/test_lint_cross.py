@@ -66,6 +66,35 @@ class CrossBatchTest(unittest.TestCase):
         self.assertTrue(any("跨表重名" in e and "x_shared" in e for e in errors))
 
 
+class SingleBatchKnownIdsTest(unittest.TestCase):
+    """单批校验也要认前面批次建立的实体，否则第二批起跨批引用全报假错。"""
+
+    def _book(self, root: Path):
+        out = root / "out"
+        out.mkdir(parents=True)
+        (root / "chunk-meta.json").write_text(
+            json.dumps({"chapters": []}, ensure_ascii=False), encoding="utf-8")
+        (out / "batch-01.json").write_text(json.dumps({
+            "entities": [{"id": "e_shenyan", "name": "沈炎", "type": "character"}],
+        }, ensure_ascii=False), encoding="utf-8")
+        (out / "batch-02.json").write_text(json.dumps({
+            "entities": [{"id": "e_su", "name": "苏某", "type": "character"}],
+            "relations": [{"s": "e_su", "t": "e_shenyan", "type": "social",
+                           "evidence": [{"coordinate": "ch1", "quote": "苏某拜入沈炎门下。"}]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        return root
+
+    def test_batch_accepts_entity_from_other_batch(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "lint_batch.py"),
+                 "--book", str(book), "--batch", "batch-02", "--no-log"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("不在本批实体中", r.stdout)
+
+
 class MergeGateTest(unittest.TestCase):
     """合并前门禁：跨批错误必须拦住，且不能用 --allow-lint-errors 绕过。"""
 

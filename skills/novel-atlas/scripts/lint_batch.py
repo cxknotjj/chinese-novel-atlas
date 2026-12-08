@@ -285,7 +285,7 @@ def check_cross_batch(pairs):
                 place_names.setdefault(str(pid), set()).add(str(name))
                 name_ids.setdefault(norm(str(name)), set()).add(str(pid))
 
-    # 1) 一个 id 对应多个地名：引用键有歧义，merge 只能按出现顺序改名。
+    # 1) 一个 id 对应多个地名：引用键有歧义，merge 会直接拒绝合并。
     for pid, names in sorted(place_names.items()):
         if len(names) > 1:
             shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
@@ -328,11 +328,14 @@ def check_cross_batch(pairs):
         errors.append(f"另有 {len(unresolved) - 8} 个地点的 parent 解析不到")
 
     # 4) 一个地名对应多个 id：合并保留先出现的，换批次顺序就换 id。
+    # 被丢弃 id 的子地点 parent 引用会被 merge 重映射到保留的 id，不会再悬空；
+    # 但 id 本身会随批次顺序漂移，仍建议后续批次沿用首次的 id。
     for name, ids in sorted(name_ids.items()):
         if len(ids) > 1:
             warnings.append(
                 f"地名「{name}」在不同批次用了 {len(ids)} 个 id"
-                f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个，建议统一")
+                f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个（子地点引用会自动重映射），"
+                "建议统一成首次的 id")
     return errors, warnings
 
 
@@ -470,8 +473,16 @@ def main():
 
     path = batch_file(book, args.batch)
     batch = load_json(path)
+    # 单批也要认前面批次建立的实体：关系端点允许引用目录里的 id（batch_template
+    # 的口径）。只拿本批 ids 会把跨批引用全判成假错，第二批起就没法自检。
+    known = set()
+    for _, other in load_batches(book / "out", allow_empty=True):
+        for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
+            for item in other.get(key) or []:
+                if isinstance(item, dict) and item.get("id"):
+                    known.add(str(item["id"]))
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records)
+    errors, warnings = check(batch, meta, chapters_dir, records, known_ids=known)
     code = 1 if errors else 0
 
     if args.json:
