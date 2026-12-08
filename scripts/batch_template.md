@@ -1,6 +1,6 @@
 这是执行 agent 在本地分批抽取时使用的批次模板。输入是同一本书连续的若干章原文，任务是把它们变成可校验的 JSON。
 
-写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的三节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
+写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的四节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
 
 写 `out/batch-XX.json` 时只写一个 JSON 对象，不要解释、不要 Markdown 代码块、不要前后缀。
 
@@ -26,6 +26,10 @@
 ## 已登场实体目录（id｜正名｜类型｜别名）
 
 {{CATALOG}}
+
+## 已登场地点目录（id｜名称｜层级）
+
+{{PLACES}}
 
 ## 尚未回收的伏笔（id｜内容｜埋设章）
 

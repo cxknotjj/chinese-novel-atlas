@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """catalog.py — 从已写批次生成权威目录，填进 batch_template.md 的占位符。
 
-为什么需要它：batch_template.md 留了 {{REALMS}} / {{CATALOG}} /
+为什么需要它：batch_template.md 留了 {{REALMS}} / {{CATALOG}} / {{PLACES}} /
 {{OPEN_FORESHADOWS}}，但只有 realms 被 realms.py 自动化。长书每批 10 章、
-子 agent 并行时彼此不共享上下文，同名实体各起 id、伏笔漏填 payoff 是主要
-误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到 merge 将会采用的
-规范 id 与未回收伏笔，输出可直接粘贴的紧凑块。
+子 agent 并行时彼此不共享上下文，同名实体各起 id、地点换名另起 id、伏笔漏填
+payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到 merge
+将会采用的规范 id（实体与地点）与未回收伏笔，输出可直接粘贴的紧凑块。
 
 不写 data.json，不改任何批次；只读 out/batch-*.json、realms.json 与
 merge_overrides.json。
@@ -28,10 +28,12 @@ from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
+from novel_atlas.merge.places import merge_places  # noqa: E402
 
 MAX_ENTITIES = 200
 MAX_ALIASES = 3
 MAX_FORESHADOWS = 120
+MAX_PLACES = 200
 MAX_CONTENT = 50
 
 
@@ -64,6 +66,8 @@ def build(book: Path, before: str = ""):
     with contextlib.redirect_stdout(buf):
         ents, _id_map, _log = merge_entities(pairs, overrides)
         fores = merge_foreshadows(pairs, taken_ids={e["id"] for e in ents})
+        places = merge_places(pairs, taken_ids={e["id"] for e in ents},
+                              entity_names={e.get("id"): e.get("name") for e in ents})
     notes = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
 
     open_fores = [f for f in fores
@@ -88,6 +92,16 @@ def build(book: Path, before: str = ""):
         lines.append("（暂无已登场实体）")
     lines.append("")
 
+    lines.append("## 已登场地点目录（id｜名称｜层级）")
+    for p in places[:MAX_PLACES]:
+        lv = f"L{p['level']}" if isinstance(p.get("level"), int) else "L?"
+        lines.append(f"{p.get('id')}｜{p.get('name')}｜{lv}")
+    if len(places) > MAX_PLACES:
+        lines.append(f"…其余 {len(places) - MAX_PLACES} 条略；地点 id 必须沿用，不要另起新 id")
+    if not places:
+        lines.append("（暂无已登场地点）")
+    lines.append("")
+
     lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
     for f in open_fores[:MAX_FORESHADOWS]:
         content = str(f.get("content") or "")[:MAX_CONTENT]
@@ -101,10 +115,11 @@ def build(book: Path, before: str = ""):
     body = "\n".join(lines)
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
     header = (f"catalog-hash: {digest} · 读入批次 {len(pairs)} · "
-              f"实体 {len(ents)} · 未回收伏笔 {len(open_fores)}\n\n")
+              f"实体 {len(ents)} · 地点 {len(places)} · 未回收伏笔 {len(open_fores)}\n\n")
     counts = {
         "batches": len(pairs),
         "entities": len(ents),
+        "places": len(places),
         "open_foreshadows": len(open_fores),
         "realms": len(realms),
         "hash": digest,

@@ -28,6 +28,9 @@ def make_book(tmp):
         "entities": [{"id": "e_han", "name": "甲", "type": "character",
                       "aliases": ["甲老魔"], "first_ch": 1}],
         "relations": [], "chapters": [],
+        "places": [
+            {"id": "p_valley", "name": "甲谷", "level": 2, "branch": "continent"},
+        ],
         "foreshadows": [
             {"id": "f_pill", "content": "神秘小瓶尚未解开", "plant_ch": 1},
             {"id": "f_other", "content": "木牌上刻着一个砚字", "plant_ch": 2},
@@ -37,6 +40,11 @@ def make_book(tmp):
         "entities": [{"id": "e_han2", "name": "甲", "type": "character",
                       "aliases": ["甲跑跑"], "first_ch": 1}],
         "relations": [], "chapters": [],
+        "places": [
+            {"id": "p_valley2", "name": "甲谷", "level": 2, "branch": "continent"},
+            {"id": "p_cave", "name": "甲洞", "parent": "p_valley2",
+             "level": 4, "branch": "continent"},
+        ],
         "foreshadows": [
             {"id": "f_pill", "content": "神秘小瓶尚未解开", "plant_ch": 1,
              "payoff_ch": 10},
@@ -57,9 +65,13 @@ class CatalogTest(unittest.TestCase):
             self.assertNotIn("e_han2｜", text, "重复批次里的别名 id 不该进目录")
             self.assertIn("f_other", text)
             self.assertNotIn("f_pill", text, "已回收的伏笔不该列为未回收")
+            self.assertIn("p_valley｜甲谷｜L2", text, "地点目录要给后续批次复用 id")
+            self.assertNotIn("p_valley2", text, "同名地点的新 id 不该进目录")
+            self.assertIn("p_cave｜甲洞｜L4", text)
             self.assertIn("catalog-hash:", text)
             self.assertEqual(counts["batches"], 2)
             self.assertEqual(counts["entities"], 1)
+            self.assertEqual(counts["places"], 2)
             self.assertEqual(counts["open_foreshadows"], 1)
             self.assertFalse((root / "data.json").exists(), "dry-run 不能写 data.json")
 
