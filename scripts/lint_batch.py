@@ -9,6 +9,11 @@
 章节目录与 chunk-meta.json 由书目录自动找到，不用再一个个传。
 证据坐标与 quote 的规则和 validate.py 共用 novel_atlas.evidence。
 
+`--all` 除了逐批校验，还跑**跨批一致性**（单批看不见的关系）：
+一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到 → error；
+一个地名用了多个 id → warning。merge 合并前会强制跑这一层，且不允许
+`--allow-lint-errors` 跳过——id 撞车靠改名「绕过」会让 id 随批次顺序漂移。
+
 失败会追加一条运行记录到 `<书>/out/failures.jsonl`（`--no-log` 关闭）：
 每次失败一行，带批次名、内容 sha、同一份内容被拒的次数，以及每条错误的
 稳定错误码。这份台账不是日志，是**样本**——错误分布决定下一步该加哪条规则，
@@ -34,7 +39,7 @@ from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  
                               book_of, chunk_meta, emit_json)
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
-from novel_atlas.names import is_generic_alias  # noqa: E402
+from novel_atlas.names import is_generic_alias, norm  # noqa: E402
 from place_levels import type_level as place_type_level  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
@@ -222,6 +227,87 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
     return errors, warnings
 
 
+def check_cross_batch(pairs):
+    """跨批次一致性：批内各自合法、合起来才暴露的问题。
+
+    单批校验看不见「同一个 id 在两批里指向不同地名」——每批都自洽，merge
+    才撞车；也看不见「parent 写的 id/地名在整本书里都不存在」，merge 会把它
+    静默置空。这些规则只能看全部批次，所以挂在 `--all` 上，merge 也调这里。
+
+    返回 (errors, warnings)；错误码口径与 `check()` 一致，便于 failures 归类。
+    """
+    errors, warnings = [], []
+    id_collections = {}   # id -> {entities, places, concepts, foreshadows, volumes}
+    place_names = {}      # 地点 id -> 地名集合
+    name_ids = {}         # 归一化地名 -> 地点 id 集合
+    entity_ids = set()
+
+    for _, batch in pairs:
+        if not isinstance(batch, dict):
+            continue
+        for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
+            for item in batch.get(key) or []:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                ident = str(item["id"])
+                id_collections.setdefault(ident, set()).add(key)
+                if key == "entities":
+                    entity_ids.add(ident)
+        for p in batch.get("places") or []:
+            if not isinstance(p, dict):
+                continue
+            pid, name = p.get("id"), p.get("name")
+            if pid and name:
+                place_names.setdefault(str(pid), set()).add(str(name))
+                name_ids.setdefault(norm(str(name)), set()).add(str(pid))
+
+    # 1) 一个 id 对应多个地名：引用键有歧义，merge 只能按出现顺序改名。
+    for pid, names in sorted(place_names.items()):
+        if len(names) > 1:
+            shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
+            errors.append(
+                f"地点 id 冲突：{pid} 被 {len(names)} 个地名共用（{shown}）；"
+                "一个 id 只能对应一个地名，改批次里重复的 id 再合并")
+
+    # 2) 跨表重名：id 要跨 entities / places / concepts / foreshadows / volumes 唯一。
+    for ident, colls in sorted(id_collections.items()):
+        if len(colls) > 1:
+            errors.append(
+                f"id 跨表重名：{ident} 同时出现在 {'、'.join(sorted(colls))}；"
+                "id 必须全局唯一")
+
+    # 3) parent 解析不到：merge 会静默置空，地点悄悄变成无根。
+    unresolved, seen = [], set()
+    for fname, batch in pairs:
+        for p in batch.get("places") or []:
+            parent = p.get("parent")
+            if not isinstance(parent, str) or not parent:
+                continue
+            if parent in place_names or norm(parent) in name_ids:
+                continue
+            if parent in entity_ids:
+                continue        # merge 会转成 attrs.所属势力，是约定行为
+            key = (str(p.get("name") or p.get("id")), parent)
+            if key in seen:
+                continue
+            seen.add(key)
+            unresolved.append((fname, key[0], parent))
+    for fname, name, parent in unresolved[:8]:
+        errors.append(
+            f"地点 {name} 的 parent={parent} 在全部批次里找不到（{fname}）；"
+            "merge 会把它置空，请改成地点 id 或地名")
+    if len(unresolved) > 8:
+        errors.append(f"另有 {len(unresolved) - 8} 个地点的 parent 解析不到")
+
+    # 4) 一个地名对应多个 id：合并保留先出现的，换批次顺序就换 id。
+    for name, ids in sorted(name_ids.items()):
+        if len(ids) > 1:
+            warnings.append(
+                f"地名「{name}」在不同批次用了 {len(ids)} 个 id"
+                f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个，建议统一")
+    return errors, warnings
+
+
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
 
@@ -287,7 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
     group = ap.add_mutually_exclusive_group(required=True)
     group.add_argument("--batch", help="批次名（batch-08）或批次文件路径")
     group.add_argument("--all", action="store_true",
-                       help="校验书目录 out/ 下所有 batch-*.json（逐批汇总）")
+                       help="校验书目录 out/ 下所有 batch-*.json（逐批 + 跨批一致性）")
     ap.add_argument("--no-log", action="store_true",
                     help="不往 out/failures.jsonl 追加失败记录（调试用）")
     add_json(ap)
@@ -324,17 +410,26 @@ def main():
             all_errors.extend(f"{name}: {e}" for e in errs)
             all_warnings.extend(f"{name}: {w}" for w in warns)
             rows.append({"batch": name, "errors": len(errs), "warnings": len(warns)})
+
+        # 跨批一致性：单批都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
+        cross_errors, cross_warnings = check_cross_batch(pairs)
+        all_errors.extend(cross_errors)
+        all_warnings.extend(cross_warnings)
         code = 1 if all_errors else 0
 
         if args.json:
             emit_json("lint_batch", book, code, mode="all", batches=rows,
                       summary={"batches": len(rows), "errors": len(all_errors),
-                               "warnings": len(all_warnings)},
+                               "warnings": len(all_warnings),
+                               "cross_errors": len(cross_errors),
+                               "cross_warnings": len(cross_warnings)},
+                      cross={"errors": cross_errors, "warnings": cross_warnings},
                       errors=all_errors, warnings=all_warnings)
             return code
 
         for row in rows:
             print(f"  {row['batch']}: 错误 {row['errors']} · 警告 {row['warnings']}")
+        print(f"跨批检查：错误 {len(cross_errors)} · 警告 {len(cross_warnings)}")
         for msg in all_warnings:
             print(f"  ! [warning] {msg}")
         for msg in all_errors:

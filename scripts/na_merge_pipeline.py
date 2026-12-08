@@ -81,8 +81,24 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 只报 error，warning 不拦。
     try:
         from lint_batch import check as _lint_check
+        from lint_batch import check_cross_batch as _cross_check
     except ImportError:                      # 包内路径异常时退回不做门禁
-        _lint_check = None
+        _lint_check = _cross_check = None
+    # 跨批一致性：批内都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
+    # 这些不写进批次就修不好，merge 也不能靠改名“绕过”，所以强制、不随
+    # --allow-lint-errors 放行。
+    if _cross_check:
+        cross_errs, cross_warns = _cross_check(batches)
+        if cross_warns:
+            print(f"跨批检查：{len(cross_warns)} 条提示")
+            for w in cross_warns[:5]:
+                print(f"  ! {w}")
+        if cross_errs:
+            print(f"跨批检查未通过：{len(cross_errs)} 条错误")
+            for e in cross_errs[:10]:
+                print(f"  ✗ {e}")
+            print("  按提示改批次后重跑；这些错误不能用 --allow-lint-errors 跳过。")
+            raise SystemExit(1)
     if _lint_check:
         chapters_dir = root / "chapters"
         # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先收全集。

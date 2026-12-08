@@ -1,0 +1,110 @@
+"""跨批次校验：批内合法、合起来冲突的规则（lint_batch --all / merge 门禁）。"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+from lint_batch import check_cross_batch  # noqa: E402
+
+
+def place(pid, name, parent=None):
+    return {"id": pid, "name": name, "parent": parent, "level": 3, "branch": "continent"}
+
+
+class CrossBatchTest(unittest.TestCase):
+    def test_same_id_on_two_names_is_error(self):
+        pairs = [("b1", {"places": [place("p_same", "甲山")]}),
+                 ("b2", {"places": [place("p_same", "乙山")]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertTrue(any("地点 id 冲突" in e and "p_same" in e for e in errors))
+
+    def test_same_id_same_name_is_fine(self):
+        """同一地点在多批各写一次是正常抽取结果，不能误报。"""
+        pairs = [("b1", {"places": [place("p_a", "甲山")]}),
+                 ("b2", {"places": [place("p_a", "甲山")]})]
+        errors, warnings = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+
+    def test_name_with_two_ids_warns(self):
+        pairs = [("b1", {"places": [place("p_a", "甲山")]}),
+                 ("b2", {"places": [place("p_b", "甲山")]})]
+        errors, warnings = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("甲山" in w and "p_a" in w and "p_b" in w for w in warnings))
+
+    def test_unresolvable_parent_is_error(self):
+        """merge 对解析不到的 parent 会静默置空，必须在合并前拦下。"""
+        pairs = [("b1", {"places": [place("p_a", "甲山", parent="p_missing")]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertTrue(any("parent=p_missing" in e for e in errors))
+
+    def test_parent_by_id_or_name_is_fine(self):
+        pairs = [("b1", {"places": [place("p_a", "甲山")]}),
+                 ("b2", {"places": [place("p_b", "乙山", parent="p_a"),
+                                    place("p_c", "丙山", parent="甲山")]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+
+    def test_parent_by_entity_id_is_fine(self):
+        """父级写实体 id 时 merge 会转成 attrs.所属势力，属约定行为。"""
+        pairs = [("b1", {"entities": [{"id": "e_sect", "name": "某宗"}],
+                         "places": [place("p_a", "甲山", parent="e_sect")]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+
+    def test_id_reused_across_collections_is_error(self):
+        pairs = [("b1", {"entities": [{"id": "x_shared", "name": "某人"}],
+                         "places": [place("x_shared", "甲山")]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertTrue(any("跨表重名" in e and "x_shared" in e for e in errors))
+
+
+class MergeGateTest(unittest.TestCase):
+    """合并前门禁：跨批错误必须拦住，且不能用 --allow-lint-errors 绕过。"""
+
+    def _book(self, root: Path):
+        out = root / "out"
+        out.mkdir(parents=True)
+        (root / "chunk-meta.json").write_text(
+            json.dumps({"chapters": [{"ch": 1, "title": "第一章", "chars": 10}]},
+                       ensure_ascii=False), encoding="utf-8")
+        for name, data in (
+            ("batch-01.json", {"places": [place("p_same", "甲大陆")]}),
+            ("batch-02.json", {"places": [place("p_same", "乙大陆")]}),
+        ):
+            (out / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return root
+
+    def test_merge_refuses_and_cannot_bypass(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "merge.py"),
+                 "--book", str(book), "--allow-lint-errors"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("跨批检查未通过", r.stdout)
+            self.assertIn("p_same", r.stdout)
+
+    def test_lint_all_reports_cross_and_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "lint_batch.py"),
+                 "--book", str(book), "--all", "--json", "--no-log"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(r.returncode, 0)
+            doc = json.loads(r.stdout)
+            self.assertEqual(doc["summary"]["cross_errors"], 1)
+            self.assertTrue(any("p_same" in e for e in doc["cross"]["errors"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
