@@ -13,6 +13,7 @@ from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import apply_power_history  # noqa: E402
+from novel_atlas.merge.relations import merge_relations  # noqa: E402
 from novel_atlas.names import is_generic_alias  # noqa: E402
 
 
@@ -292,6 +293,95 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(by_name["山谷"]["parent"], "p_cave")
         self.assertIsNone(by_name["宗门"]["parent"])
         self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "某谷")
+
+
+class MergeRelationsTest(unittest.TestCase):
+    """关系是无向边：批次各自抽取，同一件事换个语序就会写反。"""
+
+    @staticmethod
+    def one(s, t, **kw):
+        rec = {"s": s, "t": t, "type": kw.pop("type", "social"),
+               "evidence": [{"coordinate": kw.pop("coord"), "quote": kw.pop("quote")}]}
+        rec.update(kw)
+        return rec
+
+    def test_reverse_declaration_merges_into_one(self):
+        """A→B 与 B→A 是同一个关系，不能留两条（否则度数虚高、面板重复）。"""
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", label="同门", weight=0.9,
+                                          first_ch=8, coord="ch8:p2", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a", label="同门", weight=0.6,
+                                          first_ch=12, coord="ch12:p1", quote="乙")]}),
+        ], {})
+        self.assertEqual(len(got), 1)
+        # 保留 weight 大的那份，s/t 原样留着（书写顺序不表示方向）
+        self.assertEqual((got[0]["s"], got[0]["t"]), ("e_a", "e_b"))
+        self.assertEqual(got[0]["weight"], 0.9)
+        self.assertEqual(got[0]["label"], "同门")
+
+    def test_reverse_declaration_unions_evidence(self):
+        """合并不能丢证据：两条记录各自的坐标都要留下。"""
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", weight=0.9, first_ch=8,
+                                          coord="ch8:p2", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a", weight=0.6, first_ch=12,
+                                          coord="ch12:p1", quote="乙")]}),
+        ], {})
+        self.assertEqual([e["coordinate"] for e in got[0]["evidence"]],
+                         ["ch8:p2", "ch12:p1"])
+
+    def test_same_direction_evidence_is_unioned(self):
+        """同向重复是「后续批次补证据」，不是重复行：证据并集，不是二选一。"""
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", type="conflict", weight=0.7,
+                                          first_ch=1, coord="ch1:p1", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_a", "e_b", type="conflict", weight=0.7,
+                                          first_ch=3, coord="ch3:p1", quote="乙")]}),
+        ], {})
+        self.assertEqual(len(got), 1)
+        self.assertEqual([e["coordinate"] for e in got[0]["evidence"]],
+                         ["ch1:p1", "ch3:p1"])
+
+    def test_duplicate_evidence_is_deduped(self):
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", weight=0.5, first_ch=2,
+                                          coord="ch2:p1", quote="同一句")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a", weight=0.5, first_ch=2,
+                                          coord="ch2:p1", quote="同一句")]}),
+        ], {})
+        self.assertEqual(len(got), 1)
+        self.assertEqual(len(got[0]["evidence"]), 1)
+
+    def test_first_ch_takes_earliest(self):
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", weight=0.4, first_ch=9,
+                                          coord="ch9:p1", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a", weight=0.9, first_ch=4,
+                                          coord="ch4:p1", quote="乙")]}),
+        ], {})
+        # 首现章与 weight 胜出者无关：取文本首次出现的那一章
+        self.assertEqual(got[0]["first_ch"], 4)
+
+    def test_different_type_stays_separate(self):
+        """同一对实体可以同时是「同门」和「敌对」，只合并同 type 的。"""
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", type="social", weight=0.6,
+                                          first_ch=2, coord="ch2:p1", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a", type="conflict", weight=0.8,
+                                          first_ch=5, coord="ch5:p1", quote="乙")]}),
+        ], {})
+        self.assertEqual(len(got), 2)
+        self.assertEqual({r["type"] for r in got}, {"social", "conflict"})
+
+    def test_id_map_applies_before_keying(self):
+        """别名归并后同一实体换了 id，仍要按新 id 去重。"""
+        got = merge_relations([
+            ("b1", {"relations": [self.one("e_a", "e_b", weight=0.9, first_ch=1,
+                                          coord="ch1:p1", quote="甲")]}),
+            ("b2", {"relations": [self.one("e_b", "e_a2", weight=0.9, first_ch=6,
+                                          coord="ch6:p1", quote="乙")]}),
+        ], {"e_a2": "e_a"})
+        self.assertEqual(len(got), 1)
 
 
 class ChaptersTest(unittest.TestCase):

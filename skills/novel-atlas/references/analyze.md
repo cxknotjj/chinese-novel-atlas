@@ -141,7 +141,9 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 **一次就够。** `merge.py` 会自己读第 2 步写的 `<book>/realms.json`，把体系注入并把 `power_history` 应用到实体上。
 
-`merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
+`merge.py` 做四件事：正名 + 别名归并（别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`）、关系重映射与去重、伏笔去重与 id 唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
+
+**关系按无向去重。** 同一对实体 + 同一 `type`，不管谁写在 `s`、谁写在 `t`，都并成一条：`weight` 取最大、`confidence` 取最差、`first_ch` 取最小、`evidence` 取并集。批次各自独立抽取，同一件事换个语序写、或后续批次补一条新证据，都不会多出一条关系——所以抽取时不必纠结 `s` / `t` 的先后，把新证据挂上去就行。
 
 只写 `atlas/`，不再写全量 `data.json`；`validate.py` 直接从 atlas 加载全部域做校验。
 

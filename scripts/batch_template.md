@@ -93,6 +93,7 @@
 - 地点先找**地理上级**（原文的山、谷、城、宗门驻地），`parent` 只写地点 id 或地名，不写 `e_` 实体 id。同一个势力可以同时是 `entities` 里的组织与 `places` 里的驻地节点，子地点挂驻地；不要因为只写了 `attrs.所属` 就留 `parent:null`，否则会被兜底成 L1。
 - `relations[].confidence` / `foreshadows[].confidence`：可选，取 `high` / `medium` / `low`，缺省按 `medium`。它**不影响校验通过与否**，只决定这条断言进不进人工复核队列：证据只能间接推出（如两人称呼推断关系）、或原文只提了一句就下的结论，就标 `low`。标低了不会被拒，标错了枚举会被 `lint_batch.py` 打 error。合并时同一断言取**最差**一档。
 - `relations[].evidence` 必填且不能是空数组，每条为 `{"coordinate":"chN[:pM]","quote":"…"}`；`quote` 逐字摘录该段原文（≤120 字、不含换行），不要只写坐标，也不要概括。
+- **关系是无向的**：`s` / `t` 谁在前都不影响结果，merge 按「无序实体对 + `type`」去重。前面批次已经写过的关系不必重写；要补证据就再写一条同 `type` 的记录（合并时证据取并集），写反了也不会多出一条。
 - **关系类型按语义选，不要一律 `service` / `alliance`**：`kinship` 血缘宗族；`marriage` 已成的夫妻/道侣；`romance` 明确爱慕或追求；`service` 主仆、雇佣、效忠；`mentorship` 师徒、传功；`alliance` 结盟、共同目标；`conflict` 敌对、仇杀、争斗；`social` 同门、相识、一般往来。有上下关系时优先 `service` / `mentorship`，不要用 `social` 兜底；单次交易不算 `alliance`，已明确敌意就不算 `social`。拿不准标 `confidence: low`，不要凭印象套一个。
 - **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了但没说用途的东西、某人「似有所图」，都算伏笔。每批收尾回看一遍：本章有没有「说了但没做」「提到但没解释」的句子；漏一条，整条线索就不会进台账。
 - `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
