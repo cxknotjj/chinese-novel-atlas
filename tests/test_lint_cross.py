@@ -52,12 +52,12 @@ class CrossBatchTest(unittest.TestCase):
         errors, _ = check_cross_batch(pairs)
         self.assertEqual(errors, [])
 
-    def test_parent_by_entity_id_is_fine(self):
-        """父级写实体 id 时 merge 会转成 attrs.所属势力，属约定行为。"""
+    def test_parent_by_entity_id_is_error(self):
+        """parent 只表达地理包含；势力归属写 attrs.所属势力，不能写实体 id。"""
         pairs = [("b1", {"entities": [{"id": "e_sect", "name": "某宗"}],
                          "places": [place("p_a", "甲山", parent="e_sect")]})]
         errors, _ = check_cross_batch(pairs)
-        self.assertEqual(errors, [])
+        self.assertTrue(any("parent=e_sect" in e and "实体 id" in e for e in errors))
 
     def test_id_reused_across_collections_is_error(self):
         pairs = [("b1", {"entities": [{"id": "x_shared", "name": "某人"}],

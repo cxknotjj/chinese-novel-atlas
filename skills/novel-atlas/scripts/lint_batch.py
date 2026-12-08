@@ -14,6 +14,10 @@
 一个地名用了多个 id → warning。merge 合并前会强制跑这一层，且不允许
 `--allow-lint-errors` 跳过——id 撞车靠改名「绕过」会让 id 随批次顺序漂移。
 
+`places[].parent` 只表达地理包含，写 `e_` 开头的实体 id 直接报 error
+（势力归属属于 `attrs`，不是父级）；单批校验按前缀就能拦住，跨批再按
+实体目录兜一层，merge 之前必然暴露。
+
 失败会追加一条运行记录到 `<书>/out/failures.jsonl`（`--no-log` 关闭）：
 每次失败一行，带批次名、内容 sha、同一份内容被拒的次数，以及每条错误的
 稳定错误码。这份台账不是日志，是**样本**——错误分布决定下一步该加哪条规则，
@@ -43,6 +47,12 @@ from novel_atlas.names import is_generic_alias, norm  # noqa: E402
 from place_levels import type_level as place_type_level  # noqa: E402
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
+
+
+def _entity_parent_msg(name, parent):
+    """parent 写实体 id 的统一文案：单批/跨批共用，--all 好去重。"""
+    return (f"地点 {name} 的 parent={parent} 是实体 id；parent 只表达地理包含，"
+            "必须写地点 id 或地名。势力归属放 attrs.所属势力（势力有驻地地点时挂驻地）")
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 CH_RE = re.compile(r"ch(\d+)")
@@ -87,6 +97,7 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
         return errors, warnings
 
     ids = set()
+    entity_ids = set()
     for key in ("entities", "foreshadows", "places", "concepts", "volumes"):
         for item in batch.get(key) or []:
             if not isinstance(item, dict):
@@ -100,6 +111,7 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
             else:
                 ids.add(ident)
             if key == "entities":
+                entity_ids.add(str(ident))
                 if item.get("type") not in ENTITY_TYPES:
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
@@ -186,6 +198,18 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
             err("place_parent_missing",
                 f"地点 {p.get('name') or p.get('id')} 是 L{p['level']} 但没有 parent"
                 "（L1 才能为空），按 references/place-taxonomy.md 补")
+
+    # parent 是地理包含，不是势力归属。写 e_ 实体 id 时 merge 会把 parent 清空、
+    # 改塞 attrs.所属势力，最后 validate 规则9 才报「L4 没有 parent」；批次阶段
+    # 就按前缀拦住（实体 id 可能在本批，也可能在别的批次）。
+    for p in batch.get("places") or []:
+        if not isinstance(p, dict):
+            continue
+        parent = p.get("parent")
+        if (isinstance(parent, str) and parent
+                and (parent in entity_ids or parent.startswith("e_"))):
+            err("place_parent_entity_id",
+                _entity_parent_msg(p.get("name") or p.get("id"), parent))
 
     # 名称类型能收窄层级：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
     # 地点志和地图层往深里推一级。只查「判高」这一侧，避免把谷中宗门误判。
@@ -283,10 +307,14 @@ def check_cross_batch(pairs):
             parent = p.get("parent")
             if not isinstance(parent, str) or not parent:
                 continue
+            if parent in entity_ids:
+                # parent 写实体 id：merge 会清空父级、改塞 attrs.所属势力，
+                # 地点随即变成无根。这不是「可接受的归属写法」，直接报错。
+                errors.append(_entity_parent_msg(
+                    str(p.get("name") or p.get("id")), parent))
+                continue
             if parent in place_names or norm(parent) in name_ids:
                 continue
-            if parent in entity_ids:
-                continue        # merge 会转成 attrs.所属势力，是约定行为
             key = (str(p.get("name") or p.get("id")), parent)
             if key in seen:
                 continue
@@ -413,6 +441,9 @@ def main():
 
         # 跨批一致性：单批都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
         cross_errors, cross_warnings = check_cross_batch(pairs)
+        # parent 写实体 id 单批 check 已经报过同一条文案，总表里不再重复。
+        cross_errors = [e for e in cross_errors
+                        if not any(x.endswith(e) for x in all_errors)]
         all_errors.extend(cross_errors)
         all_warnings.extend(cross_warnings)
         code = 1 if all_errors else 0

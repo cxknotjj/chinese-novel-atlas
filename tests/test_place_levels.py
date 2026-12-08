@@ -266,6 +266,17 @@ class LintPlaceTaxonomyTest(unittest.TestCase):
         errors, _ = lint_batch.check(batch, {}, None)
         self.assertTrue(any("没有 parent" in e for e in errors), errors)
 
+    def test_parent_entity_id_is_error(self):
+        """单批就能按 e_ 前缀拦住：实体 id 不能当父级，势力归属进 attrs。"""
+        batch = {"entities": [{"id": "e_sect", "name": "某宗", "type": "org"}],
+                 "relations": [], "chapters": [],
+                 "places": [{"id": "p_x", "name": "山门", "level": 3,
+                             "branch": "continent", "parent": "e_sect"},
+                            {"id": "p_y", "name": "别院", "level": 4,
+                             "branch": "continent", "parent": "e_sect"}]}
+        errors, _ = lint_batch.check(batch, {}, None)
+        self.assertEqual(sum("实体 id" in e for e in errors), 2, errors)
+
 
 if __name__ == "__main__":
     unittest.main()
