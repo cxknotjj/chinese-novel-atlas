@@ -190,12 +190,13 @@ def validate(data, report, chunk_meta=None, book=None):
         if parent:
             plv = parent.get("level")
             if isinstance(lv, int) and isinstance(plv, int):
-                if lv > plv + 1:
-                    report.err("规则9",
-                               f"地点 {p.get('id')} 从 L{plv} 跳到 L{lv}：{parent.get('id')}")
+                # level 是地理类型（城池/山脉/宗门），不是 parent 深度，允许跨级：
+                # 原文只给出 L1 大陆与 L3 城池时，城池直接挂 L1 是真实关系，
+                # 不该逼着虚构一层 L2 容器。只把「子级类型低于父级」当提示。
                 if lv < plv:
-                    report.err("规则9",
-                               f"地点 {p.get('id')} 的 L{lv} 低于父级 {parent.get('id')} 的 L{plv}")
+                    report.warn("规则9",
+                                f"地点 {p.get('id')} 的 L{lv} 低于父级 {parent.get('id')} 的 L{plv}"
+                                "，检查是否把类型标反（不阻断出图）")
             if branch and parent.get("branch") and branch != parent.get("branch"):
                 report.err("规则9",
                            f"地点 {p.get('id')} 的 branch={branch} 与父级 {parent.get('id')} 不一致")

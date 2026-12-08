@@ -26,10 +26,7 @@ def check_places(testcase: unittest.TestCase, data: dict, label: str) -> None:
         else:
             testcase.assertIn(p.get("parent"), places, f"{label}: {pid} 缺少 parent")
             parent = places[p["parent"]]
-            testcase.assertLessEqual(
-                lv, parent["level"] + 1,
-                f"{label}: {pid} 从 L{parent['level']} 跳到 L{lv}",
-            )
+            # level 是地理类型不是 parent 深度，允许跨级（L3 直挂 L1 合法）
             testcase.assertEqual(
                 p["branch"], parent["branch"],
                 f"{label}: {pid} branch 与父级不一致",
@@ -58,8 +55,33 @@ class PlaceTaxonomyTest(unittest.TestCase):
 
     def test_taxonomy_doc_exists(self):
         doc = (ROOT / "skills" / "novel-atlas" / "references" / "place-taxonomy.md").read_text(encoding="utf-8")
-        for token in ("L1 不能空", "不跨级", "virtual", "map_layer"):
+        for token in ("L1 不能空", "level 是类型，不是深度", "virtual", "map_layer"):
             self.assertIn(token, doc)
+        self.assertNotIn("不跨级", doc)
+
+    def test_l1_to_l3_allowed(self):
+        """level 是类型：L3 城池直接挂 L1 大陆是合法关系，validate 不该报错。"""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import _bootstrap  # noqa: E402,F401
+        from validate import Report, validate  # noqa: E402
+        data = {
+            "meta": {"schema_version": "2.0", "title": "跨级测试", "author": "测试",
+                     "genre": "测试", "analyzed_at": "2026-01-01", "model": "test",
+                     "chapters": 1, "chars": 100,
+                     "coverage": {"chapters_done": 1, "chapters_skipped": 0}},
+            "volumes": [], "realms": [], "entities": [], "relations": [],
+            "chapters": [], "foreshadows": [], "knowledge": [], "concepts": [],
+            "places": [
+                {"id": "p_dalu", "name": "大陆", "level": 1, "branch": "continent",
+                 "desc": "大陆", "first_ch": 1},
+                {"id": "p_cheng", "name": "青牛镇", "level": 3, "branch": "continent",
+                 "parent": "p_dalu", "desc": "城池", "first_ch": 1},
+            ],
+        }
+        rep = Report()
+        validate(data, rep)
+        self.assertFalse(rep.errors, rep.errors)
+        self.assertFalse(any("跳到" in str(e) for e in rep.warnings), rep.warnings)
 
 
 if __name__ == "__main__":

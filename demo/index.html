@@ -1159,6 +1159,13 @@
     transform: translateY(-50%);
   }
   .rail .tab.on .dot { background: #F6E3BE; }
+  /* Star 与「反馈」都指向仓库；栏宽只有 96px，桌面端竖排、移动端并排 */
+  .rail-links {
+    flex: none; align-self: stretch;
+    display: flex; flex-direction: column; gap: 6px;
+    margin: 14px 10px 4px;
+  }
+  .rail-links .rail-gh { margin: 0; }
   .rail-gh {
     flex: none; margin: 14px 10px 4px; align-self: stretch;
     display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -1177,6 +1184,15 @@
     background: #E0B56A; border-color: #E0B56A; color: #241E14;
     box-shadow: 0 0 0 4px rgba(224,181,106,.18);
   }
+  .rail-fb {
+    flex: none; display: flex; align-items: center; justify-content: center;
+    height: 28px; padding: 0 6px;
+    border: 1px solid rgba(224,181,106,.62); border-radius: 3px;
+    background: transparent; color: #F7E8C6; text-decoration: none;
+    font-family: var(--sans); font-size: 14px; letter-spacing: .14em;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .rail-fb:hover { background: #E0B56A; border-color: #E0B56A; color: #241E14; }
 
   /* ---------- 顶栏 ---------- */
   header {
@@ -1883,7 +1899,12 @@
       position: static; display: inline-block; margin-left: 4px;
       transform: none; vertical-align: 3px;
     }
-    /* 手机端 Star 收成常驻金色药丸，不再隐藏 */
+    /* 手机端 Star / 反馈并排成两枚常驻金色药丸 */
+    .rail-links {
+      flex-direction: row; align-items: center; gap: 5px;
+      align-self: center; margin: 0 0 0 6px; order: 2;
+    }
+    .rail-links .rail-gh { margin: 0; order: 0; }
     .rail-gh {
       display: flex; width: auto; height: 28px; margin: 0 0 0 6px; padding: 0 10px;
       align-self: center;
@@ -1896,6 +1917,11 @@
     .rail-gh .gh-star-text b { font-weight: 700; }
     .rail-gh:hover { background: #F0D196; color: #241E14; }
     .rail-gh svg { width: 14px; height: 14px; }
+    .rail-fb {
+      height: 28px; padding: 0 9px; font-size: 14px; letter-spacing: .02em;
+      border-radius: 999px; border-color: rgba(224,181,106,.66); color: #F3E4C2;
+    }
+    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
 
     /* ---------- 顶栏 ---------- */
     header {
@@ -2148,6 +2174,7 @@
   .rail .tab.on:before { display: none; }
   .rail-gh { background: transparent; border-radius: 0; }
   .rail-gh:hover { background: #E0B56A; }
+  .rail-fb { border-radius: 0; }
 
   header { background: var(--paper-2); backdrop-filter: none; }
   #readerBar { background: transparent; }
@@ -2457,6 +2484,24 @@
     #readerBar #cutoffLabel { grid-area: 2 / 1 / 3 / 3; }
     #readerBar #cutoffAll { grid-area: 2 / 3; justify-self: end; }
   }
+
+  /* ================================================================
+     侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
+     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px，留一枚就够。
+     ================================================================ */
+  @media (max-width: 900px) {
+    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
+    .rail-links .rail-gh { display: none; }
+    .rail-fb {
+      height: 28px; padding: 0 12px;
+      border: 1px solid transparent; border-radius: 999px;
+      color: #241E14; background: #D9AE62;
+      font-size: 14px; letter-spacing: .02em;
+      box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
+    }
+    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
+  }
+  @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
 </style>
 </head>
 <body>
@@ -2528,12 +2573,15 @@
     <button class="tab" data-view="realms"><svg class="ic" aria-hidden="true"><use href="#i-realms"/></svg><span>境界</span></button>
     <button class="tab" data-view="foreshadow"><svg class="ic" aria-hidden="true"><use href="#i-foreshadow"/></svg><span>伏笔</span><span class="dot" id="fsDot" hidden></span></button>
   </nav>
-  <a class="rail-gh" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="觉得好用的话，就给个 Star 吧：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
-    <svg class="gh-star-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/>
-    </svg>
-    <span class="gh-star-text"><b>Star</b></span>
-  </a>
+  <div class="rail-links">
+    <a class="rail-gh" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="觉得好用的话，就给个 Star 吧：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
+      <svg class="gh-star-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/>
+      </svg>
+      <span class="gh-star-text"><b>Star</b></span>
+    </a>
+    <a class="rail-fb" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="反馈：在 GitHub 打开 cxknotjj/chinese-novel-atlas">反馈</a>
+  </div>
 </div>
 
 <header>

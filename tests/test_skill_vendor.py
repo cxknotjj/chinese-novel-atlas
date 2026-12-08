@@ -97,7 +97,11 @@ class SkillVendorTest(unittest.TestCase):
             self.fail(f"{path} 没有 version 字段")
 
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        heading = next(line for line in changelog.splitlines() if line.startswith("## "))
+        # 「未发布 / 追加」段不升版本号，取第一个形如 `## x.y.z` 的标题
+        heading = next(line for line in changelog.splitlines()
+                       if line.startswith("## ")
+                       and len(line.split()[1].split(".")) == 3
+                       and all(part.isdigit() for part in line.split()[1].split(".")))
         plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         versions = {
