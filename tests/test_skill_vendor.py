@@ -98,10 +98,7 @@ class SkillVendorTest(unittest.TestCase):
 
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         # 「未发布 / 追加」段不升版本号，取第一个形如 `## x.y.z` 的标题
-        heading = next(line for line in changelog.splitlines()
-                       if line.startswith("## ")
-                       and len(line.split()[1].split(".")) == 3
-                       and all(part.isdigit() for part in line.split()[1].split(".")))
+        heading = next(line for line in changelog.splitlines() if line.startswith("## "))
         plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         versions = {

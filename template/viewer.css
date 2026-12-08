@@ -1179,13 +1179,15 @@
     box-shadow: 0 0 0 4px rgba(224,181,106,.18);
   }
   .rail-fb {
-    flex: none; display: flex; align-items: center; justify-content: center;
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 5px;
     height: 28px; padding: 0 6px;
     border: 1px solid rgba(224,181,106,.62); border-radius: 3px;
     background: transparent; color: #F7E8C6; text-decoration: none;
     font-family: var(--sans); font-size: 14px; letter-spacing: .14em;
     transition: background .15s, border-color .15s, color .15s;
   }
+  /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
+  .rail-fb .fb-gh-icon { display: none; width: 14px; height: 14px; flex: none; color: currentColor; }
   .rail-fb:hover { background: #E0B56A; border-color: #E0B56A; color: #241E14; }
 
   /* ---------- 顶栏 ---------- */
@@ -2481,18 +2483,20 @@
 
   /* ================================================================
      侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
-     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px，留一枚就够。
+     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
+     原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
      ================================================================ */
   @media (max-width: 900px) {
     .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {
-      height: 28px; padding: 0 12px;
+      gap: 5px; height: 28px; padding: 0 11px;
       border: 1px solid transparent; border-radius: 999px;
-      color: #241E14; background: #D9AE62;
+      color: #241E14; background: linear-gradient(180deg, #EAC884, #D2A355);
       font-size: 14px; letter-spacing: .02em;
       box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
     }
+    .rail-fb .fb-gh-icon { display: block; }
     .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
   }
   @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
