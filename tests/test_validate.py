@@ -557,13 +557,49 @@ class EvidenceCheckTest(unittest.TestCase):
         self.assertTrue(any("原文中找不到" in msg for _, msg in report.warnings),
                         f"没有提示关系 quote 与原文不符：{report.warnings[:5]}")
 
-    def test_paragraph_out_of_range_warns(self):
+    def test_paragraph_out_of_range_is_error(self):
+        """坐标指向不存在的段落 = 溯源点不存在，必须挡住，不是提醒。"""
         data = copy.deepcopy(self.sample)
         data["relations"][0]["evidence"] = [{"coordinate": "ch01:p9", "quote": "某段原文"}]
         with tempfile.TemporaryDirectory() as tmp:
             report = self.check(data, self._book(tmp, {1: "第一段。\n\n第二段。\n"}))
-        self.assertTrue(any("越界" in msg for _, msg in report.warnings),
-                        f"没有提示段落号越界：{report.warnings[:5]}")
+        self.assertTrue(any("越界" in msg for _, msg in report.errors),
+                        f"没有把段落号越界判错：{report.errors[:5]}")
+
+    def test_quote_must_sit_in_the_declared_paragraph(self):
+        """quote 在章里能找到、但不在标的那一段：坐标指错，报 error。"""
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [
+            {"coordinate": "ch01:p1", "quote": "第三段才出现的话。"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(
+                tmp, {1: "第一段。\n第二段。\n第三段才出现的话。\n"}))
+        self.assertTrue(any("指错段落" in msg and "第 3 段" in msg
+                            for _, msg in report.errors),
+                        f"没有发现坐标指错段落：{report.errors[:5]}")
+
+    def test_quote_in_the_right_paragraph_passes(self):
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [
+            {"coordinate": "ch01:p2", "quote": "第二段的话。"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(
+                tmp, {1: "第一段。\n第二段的话。\n第三段。\n"}))
+        self.assertFalse([msg for _, msg in report.errors if "证据" in msg],
+                         f"段落号正确时不应报错：{report.errors[:5]}")
+
+    def test_quote_spanning_adjacent_paragraphs_warns(self):
+        """跨两段能拼出来的，多半是原文硬换行，提示人工确认而不是判错。"""
+        data = copy.deepcopy(self.sample)
+        data["relations"][0]["evidence"] = [
+            {"coordinate": "ch01:p1", "quote": "上半句在半句在下"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = self.check(data, self._book(
+                tmp, {1: "上半句在\n半句在下\n"}))
+        self.assertTrue(any("跨了" in msg for _, msg in report.warnings),
+                        f"没有提示跨段：{report.warnings[:5]}")
+        self.assertFalse([msg for _, msg in report.errors if "指错段落" in msg],
+                         f"跨段不应判错：{report.errors[:5]}")
 
     def test_foreshadow_evidence_ch_mismatch_warns(self):
         data = copy.deepcopy(self.sample)
