@@ -1,6 +1,6 @@
 # Novel Atlas · 完整执行流程
 
-> 本文是从拿到一本小说到产出全部交付物的**完整执行手册**：一条主路径（拆书 analyze）+ 五条后续流程（问书 ask / 疑点复核 audit / 跨书对比 compare / 导出 export / 地图 map），并标出每步的**可选动作**。
+> 本文是**仓库根**的开发执行手册，不随 skill 安装包分发；装好的 skill 以 `references/analyze.md` 为准。两者步骤应保持一致，改流程时同步改这两处。本文是从拿到一本小说到产出全部交付物的完整路径：一条主路径（拆书 analyze）+ 五条后续流程（问书 ask / 疑点复核 audit / 跨书对比 compare / 导出 export / 地图 map），并标出每步的**可选动作**。
 >
 > 命令里的 `<SKILL_DIR>` 是当前加载到的 skill 目录（装完即可用，**不需要 clone 仓库**），产出路径 `output/{书名}/` 相对当前工作目录。**先 cd 到工作目录再跑**，所有路径加双引号（书名常带空格）。约定见 `SKILL.md`，字段语义见 `references/schema.md`，空间/地图字段见 `references/schema-spatial.md`。本文不写易变数字（实体数、警告数、耗时），以当次脚本输出为准。
 >
@@ -48,7 +48,7 @@ output/{书名}/
 
 ## 阶段 0 · 前置检查（必做）
 
-确认三件事，任一不满足就停下问用户：Python 3.9+（只用标准库，无需 API key）、目标文件存在且是文本（.txt/.md/.epub）、分析范围明确（全书还是前 N 章；长书先确认）。先跑分章拿真实章数与字数，按每批约 10 章报告批次数，**不估算金额、不伪造耗时**。
+确认三件事，任一不满足就停下问用户：Python 3.10+（只用标准库，无需 API key）、目标文件存在且是文本（.txt/.md/.epub）、分析范围明确（全书还是前 N 章；长书先确认）。先跑分章拿真实章数与字数，按每批约 10 章报告批次数，**不估算金额、不伪造耗时**。
 
 ## 阶段 1 · 分章（必做）
 
@@ -86,12 +86,12 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
    python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md
    ```
 
-   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id。
+   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。
 
 2. **写批次**：只读当前批次的 `chapters/ch-XXXX.txt`，按 `scripts/batch_template.md` 写成 `out/batch-XX.json`。要点：
 
    - 证据是 `{coordinate, quote}`，`quote` 逐字摘录该段原文、≤120 字、不含换行；有段落写 `chN:pM`，只有章级写 `chN`，`pM` 必须落在该章非空段范围内。
-   - `places` 必带 `level`(1–4) 与 `branch`(continent/ocean/realm)，判定口径见 `references/place-taxonomy.md`；merge 不会生成这两个字段。
+   - `places` 必带 `level`(1–4) 与 `branch`(continent/ocean/realm)，判定口径见 `references/place-taxonomy.md`；merge 不会生成这两个字段。地点 id 必须跨批唯一并沿用 `{{PLACES}}` 里的首次 id；`parent` 只写地点 id，势力归属写 `attrs.所属势力`，写 `e_` 实体 id 会被单批 lint 直接拒绝。
    - 关系按无向去重：同一对实体 + 同一 type 不管 s/t 顺序都并一条，抽取时不必纠结方向，补证据就再写一条同 type。
    - 写完该批就丢弃原文，**不把整本书塞进上下文**；已有且章号对得上的批次直接跳过（断点续跑）。
 
@@ -101,7 +101,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
    python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX
    ```
 
-   错误必须当场修（退出码 1 = 不可用）；证据坐标与 quote 在这里就查（与 validate 同规则），不用等合并。失败自动记入 `out/failures.jsonl`。所有批次写完后用 `--all` 一次复查全部。
+   错误必须当场修（退出码 1 = 不可用）；证据坐标与 quote 在这里就查（与 validate 同规则），不用等合并。单批校验会把 `out/` 里其他批次建立的 id 一起当作已知实体，所以第二批起引用前批的实体不会误报。失败自动记入 `out/failures.jsonl`。所有批次写完后用 `--all` 一次复查全部：跨批规则（地点 id 冲突、悬空 `parent`、一个地名多个 id）在这一步检查，`parent` 写成 `e_` 实体 id 在单批就会被拒。
 
 **全部批次写完**：
 
@@ -110,7 +110,7 @@ python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
 python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 ```
 
-**验收**：章号齐全、无 lint error；同一错误码反复出现在多批说明该改模板而非逐批手修。
+**验收**：章号齐全、无 lint error、跨批无 id 冲突/悬空 `parent`；同一错误码反复出现在多批说明该改模板而非逐批手修。
 
 **可选 · 长书并行抽批（需用户明确同意，主 agent 不得自行委派）**：100 章/20 批以上可把批次分给 4–8 个子 agent；每批只有一个写者、prompt 自包含（SKILL_DIR 绝对路径/批次号与章节范围/模板路径/输出路径/自检要求）、只读本批章节、不调外部 API；父 agent 只做分派→逐批验收→重跑失败批→**单点**执行阶段 4 merge。没有子 agent 能力就串行，产物一致。
 
@@ -137,7 +137,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 - 误并/漏并写 `merge_overrides.json`（`merge` / `split` / `canonical` 三组）后重跑。
 - 书身份第一次 merge 传 `--genre/--platform/--status`（默认完结，连载中传 `--status 连载中`），之后读 `meta.json` 不再重置。
 - 有 `spatial.json`（地点/空间关系/map_layout）时 merge 会一并并入 atlas；没有则 spatial 切片为空、地图回退拓扑。
-- `--allow-lint-errors` 强行合并（不推荐）。
+- `--allow-lint-errors` 只跳过单批历史 error；跨批冲突（一个 id 多个地名、悬空 `parent`、`parent` 写实体 id）不可绕过。
 
 ## 阶段 5 · 提及追踪（必做，决定超期判得准不准）
 
@@ -319,7 +319,7 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 # 全流程验收清单
 
 - [ ] 前置：python 3.9+、原文可读、范围明确；`atlas_map.py info` 自检通过
-- [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → merge 无拒绝 → mentions apply → validate 通过 → place_levels check 退出 0 → build 出 index.html
+- [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → `--all` 跨批零冲突 → merge 无拒绝 → mentions apply → validate 通过 → place_levels check 退出 0 → build 出 index.html
 - [ ] 按用户需要执行后续流程：ask 带出处 / audit 疑点有证据且状态标注 / compare 同 schema 且标注覆盖 / export 带 meta 不导原文 / map 审计通过且浏览器验收
 - [ ] 只发前 N 章时用 `project.py --cutoff N` 生成冻结副本，不靠页面进度条
 - [ ] 仓库开发：sync_skills → 全量测试 → 单主题提交，不 push，不混入用户自己的改动
