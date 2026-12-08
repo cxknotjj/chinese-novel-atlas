@@ -34,6 +34,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 - 九个视图共用一份数据：总览、人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；顶部进度条按章截断。
 - 站点形态用 `--delivery link`（`index.html` + `atlas-web/*.js` + `assets/`）；要改素材走 `--delivery assets`。
 - 想只发前 N 章：先 `project.py --cutoff N` 生成投影副本，再对副本跑 `build.py`。
+- **流程走完才出页面**：`atlas/` 不存在、或比 `out/batch-*.json` 旧时，`build.py` / `export.py` 都直接拒绝并提示先 `merge.py`；只有确实要看半成品才加 `--allow-stale`。
 
 **截断边界**：页面里的进度条是浏览器内投影，完整数据仍在文件里；要真正不发布未来内容，必须用 `project.py --cutoff N` 生成冻结副本再分发。UI 截断不是服务端鉴权。
 

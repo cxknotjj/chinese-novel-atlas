@@ -133,6 +133,61 @@ def load_atlas(book: Path, needs=()):
 ALL_DOMAINS = tuple(SLICES)
 
 
+def batch_files(book: Path) -> list[Path]:
+    """书目录下的抽取批次。批次是 atlas 的真相源，决定「下一步该 merge 还是 migrate」。"""
+    out = book / "out"
+    return sorted(out.glob("batch-*.json")) if out.is_dir() else []
+
+
+def missing_atlas_message(book: Path) -> str:
+    """缺 atlas/ 时的下一步提示。
+
+    三种状态分开说，别一律叫去 migrate：migrate 只适用于「批次出现之前的老书」，
+    有批次的书用它会把 data.json 这份旧快照当成结果重建，跑完还能出图，
+    看不出拿到的是几天前的数据。
+    """
+    mp = manifest_path(book)
+    batches = batch_files(book)
+    if batches:
+        return (f"缺少 {mp}\n"
+                f"  这本书有 {len(batches)} 个批次但还没合并：先跑\n"
+                f"  python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\"\n"
+                "  atlas/ 只由 merge.py 生成；目录里的 data.json 是上一次合并的旧快照，"
+                "不要用它重建")
+    if (book / "data.json").is_file():
+        return (f"这本书只有 data.json，还没有 atlas/\n"
+                f"  先运行：python \"<SKILL_DIR>/scripts/slices.py\" --book \"{book}\" migrate\n"
+                "  迁移会生成 atlas/ 并删除旧 data.json；之后所有命令只认 atlas。")
+    return (f"缺少 {mp}\n"
+            f"  这本书还没有可合并的批次：先按 references/analyze.md 用 chunk.py 分章、"
+            f"写 out/batch-*.json，再跑\n"
+            f"  python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\"\n"
+            "  流程跑完之前不会生成页面")
+
+
+def atlas_stale_reason(book: Path, slack: float = 1.0) -> str:
+    """批次是否比 atlas 新。返回空串表示不旧。
+
+    merge.py 写完 atlas 才算「流程走完」；之后有人补批次却没重跑 merge，
+    atlas 就是半成品。这里给 build / export 一个统一判据。
+    """
+    mp = manifest_path(book)
+    batches = batch_files(book)
+    if not mp.is_file() or not batches:
+        return ""
+    try:
+        newest = max(p.stat().st_mtime for p in batches)
+        made = mp.stat().st_mtime
+    except OSError:
+        return ""
+    if newest <= made + slack:
+        return ""
+    newest_name = max(batches, key=lambda p: p.stat().st_mtime).name
+    return (f"atlas 比批次旧：{newest_name} 在上一次 merge 之后又被改过\n"
+            f"  先重跑 python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\""
+            "（数据要重新合并才和批次一致）")
+
+
 class AtlasStore:
     """按域懒加载的读取层。脚本声明 needs，避免整份档案进上下文。"""
 
@@ -145,11 +200,7 @@ class AtlasStore:
     def data(self) -> dict:
         if self._data is None:
             if not manifest_path(self.book).is_file():
-                raise SystemExit(
-                    f"缺少 {manifest_path(self.book)}\n"
-                    f"  这是旧格式书目录；先运行：\n"
-                    f"  python \"<SKILL_DIR>/scripts/slices.py\" --book \"{self.book}\" migrate\n"
-                    "  迁移会生成 atlas/ 并删除旧 data.json。")
+                raise SystemExit(missing_atlas_message(self.book))
             self._data = load_atlas(self.book, self.needs)
         return self._data
 

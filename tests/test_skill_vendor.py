@@ -170,7 +170,12 @@ class MentionsScopeTest(unittest.TestCase):
     """只分析了前 5 章时，第 8 章的提及不能算数。"""
 
     def test_missing_data_gets_friendly_error(self):
-        """缺 atlas 时给迁移提示，不把 traceback 甩给新用户。"""
+        """缺 atlas 时给下一步提示，不把 traceback 甩给新用户。
+
+        这个目录里只有 chapters/、没有 data.json：不是旧格式书，提示必须指向
+        merge.py。以前这里断言的是 migrate，等于把「新书被叫去迁移」的 bug
+        锁成了预期行为。
+        """
         with tempfile.TemporaryDirectory() as tmp:
             book = Path(tmp) / "book"
             book.mkdir()
@@ -180,8 +185,8 @@ class MentionsScopeTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8",
             )
             self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("slices.py", proc.stderr)
-            self.assertIn("migrate", proc.stderr)
+            self.assertIn("merge.py", proc.stderr)
+            self.assertNotIn("migrate", proc.stderr)
             self.assertNotIn("Traceback", proc.stderr)
 
     def _make_book(self, tmp: str) -> Path:

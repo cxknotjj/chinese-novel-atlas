@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 3.3.12 — 2026-12-08
+
+**流程走完才给页面：缺 atlas 的提示按批次分流，`migrate` 不再拿旧快照覆盖有批次的书。**
+
+- 缺 `atlas/` 时的提示以前一律说「这是旧格式书目录，去 migrate」，只有 `validate.py` 说的是对的。真书上这是两种错：新书照着跑会撞「data.json 不存在」；留着 `data.json` 的书会拿几天前的快照重建 atlas（实测旧快照 808 关系 / 820 证据，按当前批次应为 780 / 961），迁完照样能出图，看不出区别，`data.json` 还被删掉。现在 `na_store.missing_atlas_message()` 按状态分三档：有 `out/batch-*.json` → `merge.py`；只有 `data.json` → `migrate`；两者都没有 → 回 analyze 先分章写批次。
+- `slices.py migrate` 加护栏：目录里已经有批次时默认拒绝（exit 1，指向 `merge.py`，不产出 atlas、不删 `data.json`），`--force` 才按快照覆盖；没有 `data.json` 时区分「已经是 atlas 形态」与「连 atlas 也没有」。
+- `build.py` / `export.py` 新增新鲜度门禁：`atlas/` 比 `out/batch-*.json` 旧（补了批次却没重跑 merge）直接拒绝、不写任何文件，提示先 `merge.py`；确需预览半成品用新增的 `--allow-stale`。
+- 文档：`SKILL.md` 的旧书迁移段、`analyze.md` 第 8 步与参数表、`export.md` 的主产物段写明这三条门禁。
+- 测试：新增 `tests/test_flow_guard.py`（三档提示、migrate 护栏与 `--force`、陈旧 atlas 的 build/export 拒绝与 `--allow-stale` 放行、正常状态照常出图）；`tests/test_skill_vendor.py` 里原本断言「新书应提示 migrate」的用例改为断言提示 `merge.py`——那条断言把 bug 锁成了预期行为。
+- 版本同步到 3.3.12。
+
 ## 3.3.11 — 2026-12-08
 
 **关系去重改为无向：同一件事写反了不再变成两条，后补的证据也不再被吃掉。**

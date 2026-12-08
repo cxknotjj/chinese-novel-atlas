@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.store import (  # noqa: E402
-    SLICES, check_atlas, load_manifest, read_slice,
+    SLICES, batch_files, check_atlas, load_manifest, manifest_path,
+    missing_atlas_message, read_slice,
 )
 
 DEFAULT_FIELDS = {
@@ -52,6 +53,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_migrate = sub.add_parser("migrate", help="把旧 data.json 转成 atlas/ 并删除该文件")
     p_migrate.add_argument("--keep-legacy", action="store_true",
                            help="迁移后保留 data.json（默认删除）")
+    p_migrate.add_argument("--force", action="store_true",
+                           help="书目录已有 out/batch-*.json 时仍按 data.json 重建 atlas（不推荐）")
     add_json(p_migrate, hidden=True)
 
     p_read = sub.add_parser("read", help="读取一个切片，支持过滤与字段裁剪")
@@ -130,7 +133,20 @@ def main():
     if mode == "migrate":
         raw = book / "data.json"
         if not raw.is_file():
-            raise SystemExit(f"{raw} 不存在；已经是 atlas 形态就不需要迁移")
+            if manifest_path(book).is_file():
+                raise SystemExit(
+                    f"{raw} 不存在；这本书已经是 atlas 形态，不需要迁移")
+            raise SystemExit(f"{raw} 不存在。\n" + missing_atlas_message(book))
+        # 有批次的书不能用 data.json 重建：那是上一次合并的快照，迁完照样能出图，
+        # 用户看不出自己拿到的是几天前的数据。按批次重建才是对的。
+        batches = batch_files(book)
+        if batches and not args.force:
+            newest = max(batches, key=lambda p: p.stat().st_mtime)
+            raise SystemExit(
+                f"这本书有 {len(batches)} 个批次（最新 {newest.name}），不能用 data.json 重建 atlas：\n"
+                f"  data.json 是上一次合并的旧快照，迁移会把它当成结果，之后照样能出图\n"
+                f"  按批次重建：python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\"\n"
+                "  migrate 只用于批次出现之前的老书；确要用 data.json 覆盖，加 --force")
         data = json.loads(raw.read_text(encoding="utf-8"))
         from novel_atlas.store import write_atlas
         target = write_atlas(book, data)

@@ -252,6 +252,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 把 `atlas/` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
 构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
+**页面只由走完的流程产出。** 两个前置条件不满足时 `build.py` / `export.py` 都直接拒绝、不写文件：`atlas/` 不存在（还没 merge，提示里按「有批次 → merge」「只有 data.json → migrate」「都没有 → 回第 1 步」分三档），或 `atlas/` 比 `out/batch-*.json` 旧（补了批次却没重跑 merge，提示先 merge）。确实要看半成品才加 `--allow-stale`，别拿它当默认。
 默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据切成 `atlas-web/*.js` 按域加载）；link 形态会在首屏后空闲时预取全部切片，当前视图优先，切栏目通常不再等网络。
 同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。
 `merge.py` 会同时生成 `merge-log.json`，记录实体归并簇、别名依据、输入/输出数量，便于回查。
@@ -284,7 +285,8 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
 - `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`，不能是书目录本身）、`--text safe|strict|raw`（默认 safe）、`--name <文件>`（另存一份单文件 JSON，默认只出 `atlas/`）、`--skip-validate`。
-- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。
+- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--allow-stale`（atlas 比批次旧时仍构建）。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。
+- `export.py --book "<书目录>" --format fs|md|csv|single|site|all`：`--out <目录>`、`--allow-stale`（同上）。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 

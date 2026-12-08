@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
-from novel_atlas.store import SLICES  # noqa: E402
+from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_TAG = '<script src="./data.js"></script>'
@@ -182,6 +182,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
                     help="跳过构建前的 atlas 契约校验（仅用于临时预览）")
+    ap.add_argument("--allow-stale", action="store_true",
+                    help="atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致）")
     add_json(ap)
     return ap
 
@@ -268,6 +270,13 @@ def main():
 
     book = book_of(args.book)
     data = AtlasStore(book, needs=ALL_DOMAINS).data
+    # 流程要走完才出页面：atlas 必须由 merge 生成（缺了就由 AtlasStore 报错），
+    # 且不能比批次旧——补了批次却没重跑 merge，页面就是半成品。
+    if not args.allow_stale:
+        stale = atlas_stale_reason(book)
+        if stale:
+            raise SystemExit(f"{stale}\n  （确实要预览半成品加 --allow-stale）")
+
     # 交付形态只在一个开关上表达，内部再拆成「数据是否外链」与「素材是否内联」两个维度
     asset_mode = "inline" if args.delivery == "single" else "link"
     external = args.delivery == "link"

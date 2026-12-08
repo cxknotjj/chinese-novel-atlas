@@ -27,6 +27,7 @@ from novel_atlas.export.csv import export_csv, export_fs  # noqa: E402
 from novel_atlas.export.html import export_single  # noqa: E402
 from novel_atlas.export.markdown import export_md  # noqa: E402
 from novel_atlas.export.site import export_site  # noqa: E402
+from novel_atlas.store import atlas_stale_reason  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,6 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="导出格式：fs 原始分文件 / md / csv / single 单页 / site 站点 / "
                          "all 全导")
     ap.add_argument("--out", default="", help="输出目录（默认 <book>/export）")
+    ap.add_argument("--allow-stale", action="store_true",
+                    help="atlas 比 out/batch-*.json 旧时仍导出（不推荐：导出物会与批次不一致）")
     return ap
 
 
@@ -46,6 +49,10 @@ def main():
     args = ap.parse_args()
 
     book = book_of(args.book)
+    if not args.allow_stale:
+        stale = atlas_stale_reason(book)
+        if stale:
+            raise SystemExit(f"{stale}\n  （确实要导出半成品加 --allow-stale）")
     d = load(book)
     out_dir = out_path(book, args.out, "export")
     out_dir.mkdir(parents=True, exist_ok=True)
