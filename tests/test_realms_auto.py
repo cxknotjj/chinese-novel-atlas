@@ -127,6 +127,17 @@ class ScanPhraseNoiseTest(unittest.TestCase):
         self.assertIn("引气", words)
         self.assertEqual(words["引气"]["count"], 1)
 
+    def test_pill_suffix_is_not_a_realm(self):
+        """「凝气丹」是丹药名，不能把「凝气」扫成一境。"""
+        words, _, _ = realms_mod.scan(
+            [(1, "青萝草是炼制凝气丹的主药。他盘膝运转，进入凝气期。")])
+        self.assertEqual(words["凝气"]["count"], 1)
+
+    def test_object_suffix_only_has_no_realm(self):
+        words, _, _ = realms_mod.scan([(1, "筑基丹与凝气丸各一枚，炼气散三包。")])
+        for name in ("筑基", "凝气", "炼气"):
+            self.assertNotIn(name, words)
+
 
 class WriteCommandTest(unittest.TestCase):
     def setUp(self):

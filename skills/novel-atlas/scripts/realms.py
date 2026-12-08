@@ -62,7 +62,22 @@ NOISE_WEIGHT = 0.2
 PHRASE_NOISE_RE = {
     "引气": re.compile(r"引气(?!入体|入气|入脉|入丹田)"),
 }
+# 丹药/丸散是物品名：「凝气丹」「筑基丹」里的前两个字不是境界。
+# 只在词后面紧跟这些后缀时排除，「凝气期」「凝气三层」照常计入。
+OBJECT_SUFFIX = "丹丸散"
 QUOTE_RE = re.compile(r"ch\d+(?::p\d+)?")
+
+
+def count_realm(text: str, word: str) -> int:
+    """数一个境界词的有效出现次数，跳过动作短语与丹药/丸散名。"""
+    count = 0
+    for m in re.finditer(re.escape(word), text):
+        if text[m.end():m.end() + 1] in OBJECT_SUFFIX:
+            continue
+        if word in PHRASE_NOISE_RE and not PHRASE_NOISE_RE[word].match(text, m.start()):
+            continue
+        count += 1
+    return count
 
 # 同一境界的两种写法。全书同时出现时**必须**只留一条：否则「炼气 / 练气」
 # 会被排成相邻两级，战力表凭空多出一档。只收几乎必然同义的几组，其余
@@ -128,8 +143,7 @@ def scan(chapters):
 
     for ch, text in chapters:
         for w in REALM_WORDS:
-            c = (len(PHRASE_NOISE_RE[w].findall(text))
-                 if w in PHRASE_NOISE_RE else text.count(w))
+            c = count_realm(text, w)
             if c:
                 r = words[w]
                 r["count"] += c
