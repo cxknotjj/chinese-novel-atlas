@@ -1522,8 +1522,6 @@ skill 包运行时内容未变，版本同步只为发布记录一致。
 
 - `SKILL.md` 的「模式是子命令」补 `audit` 的 6 个子命令与「每个子命令只接受自己那几个参数」；`audit.md` 全部命令改为 `--book` 前置；`analyze.md` 把 `--limit` 说明从「等价于」改成「简写」。
 
-
-
 ## 1.5.0 — 2026-12-01
 
 **破坏性变更：书身份移入 `meta.json`，模式开关改成子命令。** 照抄 1.4.0 的 `--check` / `--write` / `--apply` / `--report` / `--check-places` 会报 `unrecognized arguments`。
