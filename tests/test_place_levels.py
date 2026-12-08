@@ -46,12 +46,14 @@ class DeriveTest(unittest.TestCase):
         self.assertEqual(got["branch"], "continent")
         self.assertIn("无父级", why)
 
-    def test_child_is_parent_plus_one(self):
+    def test_name_type_is_respected(self):
+        # 山是 L3：挂在 L1 大陆下属于合法跨级，不虚构中间 L2。
         places = [P("p_a", "东域", level=1, branch="continent"),
                   P("p_b", "青云山", parent="p_a")]
-        got, _ = place_levels.derive(places[1], self._by_id(places))
-        self.assertEqual(got["level"], 2)
+        got, why = place_levels.derive(places[1], self._by_id(places))
+        self.assertEqual(got["level"], 3)
         self.assertEqual(got["branch"], "continent")
+        self.assertIn("跨级", why)
 
     def test_same_level_nesting_kept(self):
         # 国下挂州：两者都是 L2，靠名称类型判定同级嵌套
@@ -61,12 +63,19 @@ class DeriveTest(unittest.TestCase):
         got, _ = place_levels.derive(places[2], self._by_id(places))
         self.assertEqual(got["level"], 2, "州挂在国下应保持 L2，不跨到 L3")
 
-    def test_never_jumps_more_than_one(self):
+    def test_cross_level_is_allowed(self):
         places = [P("p_a", "某洲", level=1, branch="continent"),
                   P("p_c", "某镇", parent="p_a")]
         got, why = place_levels.derive(places[1], self._by_id(places))
-        self.assertEqual(got["level"], 2, "名称像 L3 也不能从 L1 一跳两级")
-        self.assertIn("复核", why)
+        self.assertEqual(got["level"], 3, "镇是 L3，可以从 L1 跨级挂")
+        self.assertIn("跨级", why)
+
+    def test_unknown_name_falls_back_to_parent_plus_one(self):
+        places = [P("p_a", "某洲", level=1, branch="continent"),
+                  P("p_c", "某地", parent="p_a")]
+        got, why = place_levels.derive(places[1], self._by_id(places))
+        self.assertEqual(got["level"], 2)
+        self.assertIn("按结构取", why)
 
     def test_existing_level_not_overwritten(self):
         places = [P("p_a", "某洲", level=1, branch="continent"),
@@ -119,6 +128,17 @@ class DeriveTest(unittest.TestCase):
 
 
 class AuditTest(unittest.TestCase):
+    def test_audit_allows_cross_level(self):
+        """L4 直接挂 L1 是合法跨级，audit 不能判结构问题。"""
+        data = {"places": [
+            {"id": "p_continent", "name": "北渊大陆", "level": 1, "branch": "continent"},
+            {"id": "p_temple", "name": "玄都观", "parent": "p_continent", "level": 4,
+             "branch": "continent"},
+        ]}
+        result = place_levels.audit_places(data)
+        self.assertEqual([x for x in result["issues"] if x["code"] == "跳级"], [])
+        self.assertEqual(result["issues"], [])
+
     def test_neighbor_mention_is_not_a_parent_hint(self):
         data = {"places": [
             {"id": "p_a", "name": "大陆A", "level": 1, "branch": "continent"},
@@ -172,7 +192,7 @@ class CliTest(unittest.TestCase):
             p = self._write(tmp, [P("p_x", "山门", level=2, branch="continent")])
             r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            self.assertIn("待补 0", r.stdout)
+            self.assertIn("待补 1", r.stdout)
             self.assertIn("层级结构错误", r.stdout)
             self.assertIn("没有 parent", r.stdout)
 
@@ -187,13 +207,31 @@ class CliTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             places = {x["id"]: x for x in self._places(p)}
             self.assertEqual(places["p_a"]["level"], 1)
-            self.assertEqual(places["p_b"]["level"], 2)
+            self.assertEqual(places["p_b"]["level"], 3, "山是 L3，允许跨级挂在 L1 下")
             self.assertEqual(places["p_c"]["level"], 3, "已有 level 不该被改写")
 
             before = self._places_text(p)
             r2 = self._run("--book", str(p), "write")
             self.assertEqual(r2.returncode, 0)
             self.assertEqual(before, self._places_text(p), "再跑一次不应产生变化")
+
+    def test_write_fills_parent_for_classified_place(self):
+        """L4、branch 齐全、只缺 parent：仍要按所属势力驻地回挂。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            entities = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org",
+                         "attrs": {"驻地": "甲山"}}]
+            p = self._write(tmp, [
+                P("p_tiannan", "大陆A", level=1, branch="continent"),
+                P("p_caixiashan", "甲山", parent="p_tiannan", level=3, branch="continent"),
+                {"id": "p_tingxueya", "name": "听雪崖", "level": 4,
+                 "branch": "continent", "attrs": {"所属": "甲宗"}},
+            ], entities)
+            r = self._run("--book", str(p), "write")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            places = {x["id"]: x for x in self._places(p)}
+            self.assertEqual(places["p_tingxueya"]["parent"], "p_caixiashan")
+            r2 = self._run("--book", str(p), "check")
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
 
     def test_write_persists_owner_seat_parent(self):
         with tempfile.TemporaryDirectory() as tmp:

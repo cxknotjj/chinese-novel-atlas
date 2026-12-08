@@ -120,10 +120,9 @@ def derive(place: dict, by_id: dict[str, dict],
            entities: list[dict] | None = None) -> tuple[dict, str]:
     """返回 ({level, branch}, 依据)。拿不准的字段不放进结果。
 
-    `level` 表示地理类型，但结构上必须满足「除 L1 外都有 parent、且不跨级」，
-    所以以父级为锚：默认取 `父级 + 1`，只有名称类型恰好等于父级时按同级嵌套
-    （国下挂州都是 L2）。名称类型与结构冲突时按结构取，并在依据里标「复核」——
-    宁可层级保守，也不要造出一个校验过不去的假深度。
+    `level` 表示地理类型，不是 parent 深度：名称能看出类型时直接用名称类型，
+    允许跨级（城池 L3 直接挂大陆 L1，不虚构中间的 L2）；名称没有类型词时才
+    退回「父级 + 1」做保守推导。同级嵌套（国下挂州）同样由名称类型自然得出。
 
     没有 `parent` 时先看 `attrs` 的所属势力：势力在 `places` 里有驻地地点，
     就用驻地当父级（结果里带 `parent`）；否则仍按根节点处理并标复核。
@@ -166,11 +165,14 @@ def derive(place: dict, by_id: dict[str, dict],
     else:
         pl = parent.get("level")
         if isinstance(pl, int):
-            cand = pl if (hint is not None and hint == pl) else min(pl + 1, 4)
-            out["level"] = cand
-            why.append("父级 L%d→L%d" % (pl, cand) + (
-                "（名称像 L%d，按结构取，复核）" % hint
-                if hint is not None and hint != cand else ""))
+            if hint is not None:
+                # 名称类型优先：level 是地理类型，父子可以跨级。
+                out["level"] = hint
+                why.append("名称类型 L%d" % hint + (
+                    "（跨级挂在 L%d 下，属合法关系）" % pl if hint != pl + 1 else ""))
+            else:
+                out["level"] = min(pl + 1, 4)
+                why.append("父级 L%d→L%d（名称无类型词，按结构取）" % (pl, out["level"]))
         else:
             why.append("父级 %s 自己也缺层级" % parent.get("id"))
 
@@ -296,13 +298,11 @@ def audit_places(data: dict) -> dict:
                            "detail": "宗门/洞府/殿阁不能当地理根节点"})
         if parent:
             plv = parent.get("level")
-            if isinstance(plv, int):
-                if lv > plv + 1:
-                    issues.append({"code": "跳级", "place": p.get("name"),
-                                   "detail": f"L{lv} 挂在 L{plv} 的 {parent.get('name')} 下"})
-                if lv < plv:
-                    issues.append({"code": "层级倒挂", "place": p.get("name"),
-                                   "detail": f"L{lv} 低于父级 {parent.get('name')} L{plv}"})
+            if isinstance(plv, int) and lv < plv:
+                # 子级类型低于父级：多半是类型标反，但不阻断（taxonomy 允许跨级）。
+                hints.append({"code": "层级倒挂", "place": p.get("name"),
+                              "detail": f"L{lv} 低于父级 {parent.get('name')} L{plv}，"
+                                        "检查是否标反（不阻断）"})
             if branch and parent.get("branch") and branch != parent["branch"]:
                 issues.append({"code": "分支不一致", "place": p.get("name"),
                                "detail": f"{branch} / 父级 {parent.get('branch')}"})
@@ -462,16 +462,26 @@ def main() -> int:
                       neighbor_items=result["neighbors"])
         return code
 
-    todo = [p for p in places if not (isinstance(p.get("level"), int) and p.get("branch"))]
+    def needs_parent(p):
+        """字段齐全但 L2+ 没有 parent：也要补，不能只补缺 level/branch 的。"""
+        lv = p.get("level")
+        return (isinstance(lv, int) and not isinstance(lv, bool)
+                and lv > 1 and not p.get("parent"))
+
+    todo = [p for p in places
+            if not (isinstance(p.get("level"), int) and p.get("branch"))
+            or needs_parent(p)]
     rows = []
     # 父级可能自己也在待补列表里，所以按「能定几个定几个」反复扫，直到不再前进。
     while True:
         progressed = False
         for p in todo:
-            if isinstance(p.get("level"), int) and p.get("branch"):
+            if isinstance(p.get("level"), int) and p.get("branch") and not needs_parent(p):
                 continue
             got, why = derive(p, by_id, entities)
             if "level" not in got or not got.get("branch"):
+                continue
+            if needs_parent(p) and not got.get("parent"):
                 continue
             if not isinstance(p.get("level"), int):
                 p["level"] = got["level"]
@@ -485,7 +495,7 @@ def main() -> int:
 
     unknown = []
     for p in todo:
-        if isinstance(p.get("level"), int) and p.get("branch"):
+        if isinstance(p.get("level"), int) and p.get("branch") and not needs_parent(p):
             continue
         got, why = derive(p, by_id, entities)
         rows.append((p, got, why, False))
@@ -493,7 +503,7 @@ def main() -> int:
     filled = [r for r in rows if r[3]]
 
     # 字段齐全也可能结构非法：L2+ 必须有 parent，否则 validate.py 规则9 会拒绝
-    # 整个 data.json。这里提前拦住，避免 check 报「待补 0」却让后续流程卡死。
+    # 整个 data.json。这里提前拦住，避免结构错误拖到 build 才暴露。
     broken = [p for p in places
               if isinstance(p.get("level"), int) and not isinstance(p.get("level"), bool)
               and p["level"] > 1 and not p.get("parent")]

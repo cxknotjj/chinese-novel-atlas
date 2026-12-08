@@ -109,10 +109,10 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
-- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、未回收伏笔与境界体系；把输出的三节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔与境界体系；把输出的四节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
-- 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id 不一样**：merge 只按地名归并、不会重映射地点 id，所以 `places[].id` 必须跨批唯一，别用 `p_new_001` 这种每批从头编的流水号（详见 `batch_template.md`）
+- 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id 不一样**：merge 只按地名归并，同名地点用了新 id 时，子地点的 `parent` 引用会被重映射到保留的 id，但 id 本身会随批次顺序漂移。所以 `places[].id` 必须跨批唯一，别用 `p_new_001` 这种每批从头编的流水号，后续批次沿用 `{{PLACES}}` 里的首次 id（详见 `batch_template.md`）
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
@@ -227,15 +227,15 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
 `audit` 给三样东西：
 
-- **根节点**：只有大陆 / 海域 / 界面 / 独立异空间可以当 L1。国家、岛屿、坊市、宗门、洞府、石室出现在根上，基本就是缺父级。
-- **结构问题**：断链、缺层级、跳级、层级倒挂、分支不一致、L4 结构当根。
+- **根节点**：只有大陆 / 海域 / 界面 / 独立异空间可以当 L1。国家、岛屿、坊市、宗门、洞府、石室出现在根上，基本就是缺父级。单一场景作品（短篇、都市单城、悬疑一镇）可以把唯一场景作为全书地理范围根，按 L1 处理，不必虚构上位大陆。
+- **结构问题**：断链、缺层级、L1 有父级、L2+ 缺父级、L4 结构当根。跨级（L3 直接挂 L1）是合法关系，不再算结构问题；子级类型低于父级只作提示，不阻断。
 - **简介线索**：脚本扫 `desc`，把提到的其他地点、语气（包含 / 邻近）和当前父级一起列出来。「包含」语气是较可能线索，「邻接 / 方向参考」通常不是父级。脚本不判定、不写回。
 
 逐条判断要回原文，不要只信简介：
 
 1. 简介写「X 内 / X 中 / X 上 / 位于 X / 属于 X」→ X 可能是地理父级。
 2. 简介写「X 附近 / 与 X 交界 / 相邻 / 隔 X / 通往 X」→ 邻居、方向或连接关系，不是父级。
-3. 父级 `level` 必须 ≤ 子级，且最多差 1；同级嵌套要有明确包含关系（宗门下堂口、岛上城池、秘境分区）。
+3. `level` 是地理类型，不是 parent 深度：父级 `level` 可以跨级（L1 下直接挂 L3 城池），不要为了「补级」虚构中间层；同级嵌套要有明确包含关系（宗门下堂口、岛上城池、秘境分区）。
 4. `attrs.所属` 是政治 / 势力归属，不是地理父级；势力有驻地地点时挂驻地，不挂实体 id。
 5. 简介里提到但原文没写的，以原文为准；简介可能只是在说邻国、邻接或势力范围。
 6. 首现倒挂（父级 `first_ch` 晚于子级）多数是父级地名出现得晚，回原文确认，不要为了让顺序好看改错章。
