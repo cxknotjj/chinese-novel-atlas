@@ -26,6 +26,11 @@ def merge_places(batches, taken_ids=None, entity_names=None):
                     cur["first_ch"] = fc
                 if p.get("parent") and not cur.get("parent"):
                     cur["parent"] = p["parent"]
+                # 层级不是每批都写：先出现的重复行没标 level/branch 时，后出现的
+                # 能补就补，否则整片标注会随「哪批先出现」随机丢失。已有值不覆盖。
+                for k in ("level", "branch"):
+                    if cur.get(k) in (None, "") and p.get(k) not in (None, ""):
+                        cur[k] = p[k]
                 if p.get("attrs"):
                     cur.setdefault("attrs", {}).update(p["attrs"])
             else:

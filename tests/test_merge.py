@@ -294,6 +294,43 @@ class PlacesTest(unittest.TestCase):
         self.assertIsNone(by_name["宗门"]["parent"])
         self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "某谷")
 
+    def test_duplicate_row_fills_missing_taxonomy(self):
+        """同名重复行：先出现的那条没标层级时，后一条能补上。
+
+        批次是按章抽的，同一个地点在前后批次里各写一次很常见。层级只在其中
+        一条上标注时，若按「第一条说了算」就会整片丢失（真书踩过：一次重建
+        掉了 172 个 branch）。
+        """
+        batches = [
+            ("batch-01.json", {"places": [
+                {"id": "p_peak", "name": "某峰", "parent": "p_sect"},
+            ]}),
+            ("batch-02.json", {"places": [
+                {"id": "p_peak2", "name": "某峰", "parent": "p_sect",
+                 "level": 3, "branch": "continent"},
+            ]}),
+        ]
+        out = merge_places(batches)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["level"], 3)
+        self.assertEqual(out[0]["branch"], "continent")
+
+    def test_duplicate_row_does_not_override_existing_taxonomy(self):
+        """先出现的那条已经标好层级时，后一条不覆盖。"""
+        batches = [
+            ("batch-01.json", {"places": [
+                {"id": "p_peak", "name": "某峰", "parent": "p_sect",
+                 "level": 3, "branch": "continent"},
+            ]}),
+            ("batch-02.json", {"places": [
+                {"id": "p_peak2", "name": "某峰", "parent": "p_sect",
+                 "level": 4, "branch": "realm"},
+            ]}),
+        ]
+        out = merge_places(batches)
+        self.assertEqual(out[0]["level"], 3)
+        self.assertEqual(out[0]["branch"], "continent")
+
 
 class MergeRelationsTest(unittest.TestCase):
     """关系是无向边：批次各自抽取，同一件事换个语序就会写反。"""
