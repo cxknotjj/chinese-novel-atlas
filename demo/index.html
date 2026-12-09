@@ -4246,6 +4246,7 @@
   const adj = new Map();
   let isolatedCount = 0;
   let coreCount = 0;
+  let dataVersion = 0;      // 图数据重建时自增，用于失效布局子集缓存
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
   /** 确定性伪随机：[0,1)，由字符串 id 决定。
@@ -4349,6 +4350,7 @@
     });
 
     coreCount = nodes.filter(n => n.ref.type === 'org' || n.d >= 3).length;
+    dataVersion++;
   }
   buildGraphData(false);
 
@@ -4361,6 +4363,21 @@
     return true;
   }
   function visibleLink(l) { return visibleNode(l.s) && visibleNode(l.t); }
+
+  // 布局只模拟当前可见的子图：不可见节点保持原位冻结，
+  // 只看单个势力时不再为整本书的节点空转。
+  let simNodes = [];
+  let simLinks = [];
+  let simKey = null;
+
+  function refreshSimSet() {
+    const key = graphScope + '|' + groupFilter + '|' + dataVersion + '|' + nodes.length;
+    if (key === simKey) return;
+    simKey = key;
+    simNodes = nodes.filter(visibleNode);
+    const keep = new Set(simNodes);
+    simLinks = links.filter(l => keep.has(l.s) && keep.has(l.t));
+  }
 
   function ensureNodeVisible(id) {
     const n = nodeById.get(id);
@@ -4403,16 +4420,15 @@
           updateGraphTools();
           hoverId = hoverLink = null;
           fitView();
-          alpha = Math.max(alpha, 0.22);
         });
       }
     }
     sel.value = groupFilter;
     document.getElementById('scopeCore').onclick = () => {
-      graphScope = 'core'; groupFilter = ''; updateGraphTools(); fitView(); alpha = Math.max(alpha, 0.22);
+      graphScope = 'core'; groupFilter = ''; updateGraphTools(); fitView();
     };
     document.getElementById('scopeAll').onclick = () => {
-      graphScope = 'all'; groupFilter = ''; updateGraphTools(); fitView(); alpha = Math.max(alpha, 0.22);
+      graphScope = 'all'; groupFilter = ''; updateGraphTools(); fitView();
     };
   }
 
@@ -4745,10 +4761,10 @@
     }
   }
 
-  function bhBuild() {
+  function bhBuild(list) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
       if (n.x < minX) minX = n.x;
       if (n.x > maxX) maxX = n.x;
       if (n.y < minY) minY = n.y;
@@ -4756,7 +4772,7 @@
     }
     const span = Math.max(maxX - minX, maxY - minY, 1) * 1.02 + 2;
     const root = bhAlloc(minX - 1, minY - 1, span);
-    for (let i = 0; i < nodes.length; i++) bhInsert(root, nodes[i], 0);
+    for (let i = 0; i < list.length; i++) bhInsert(root, list[i], 0);
     bhAggregate(root);
     return root;
   }
@@ -4767,12 +4783,18 @@
     const cy = (H / 2 - view.y) / view.k;
     const k = 0.0009 * alpha;
 
-    if (nodes.length > 1) {
-      const root = bhBuild();
-      for (let i = 0; i < nodes.length; i++) bhApplyForce(root, nodes[i], alpha);
+    // 预热阶段整图一起收敛；预热完成后只模拟当前可见子图
+    let simN = nodes, simL = links;
+    if (warmLeft === 0) {
+      refreshSimSet();
+      simN = simNodes; simL = simLinks;
+    }
+    if (simN.length > 1) {
+      const root = bhBuild(simN);
+      for (let i = 0; i < simN.length; i++) bhApplyForce(root, simN[i], alpha);
       bhRelease(root);
     }
-    links.forEach(l => {
+    simL.forEach(l => {
       const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
       const target = 104 + (1 - l.w) * 52;
@@ -4781,7 +4803,7 @@
       l.s.vx += fx; l.s.vy += fy;
       l.t.vx -= fx; l.t.vy -= fy;
     });
-    nodes.forEach(n => {
+    simN.forEach(n => {
       if (n.fixed) { n.vx = n.vy = 0; return; }
       const anchor = groupAnchors.get(n.ref.group);
       if (anchor) {
