@@ -318,7 +318,7 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 
 # 全流程验收清单
 
-- [ ] 前置：python 3.9+、原文可读、范围明确；`atlas_map.py info` 自检通过
+- [ ] 前置：python 3.10+、原文可读、范围明确；`atlas_map.py info` 自检通过
 - [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → `--all` 跨批零冲突 → merge 无拒绝 → mentions apply → validate 通过 → place_levels check 退出 0 → build 出 index.html
 - [ ] 按用户需要执行后续流程：ask 带出处 / audit 疑点有证据且状态标注 / compare 同 schema 且标注覆盖 / export 带 meta 不导原文 / map 审计通过且浏览器验收
 - [ ] 只发前 N 章时用 `project.py --cutoff N` 生成冻结副本，不靠页面进度条

@@ -12,7 +12,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 > 下文命令里的 `<SKILL_DIR>` 指当前 `SKILL.md` 所在目录；不同宿主安装位置不同，
 > 以你实际加载到的路径为准，不要猜固定目录。产出路径（如 `output/{书名}/`）相对**当前工作目录**。
 >
-> **运行前提**：Python 3.9+，只用标准库，不需要任何 API key；Windows 上若没有 `python` 命令，把下文所有 `python` 换成 `py`。装完先自检一次：
+> **运行前提**：Python 3.10+，只用标准库，不需要任何 API key；Windows 上若没有 `python` 命令，把下文所有 `python` 换成 `py`。装完先自检一次：
 > `python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info` —— 能列出 atlas-kit 的 web 资产即安装正常（数量以 manifest 为准）。
 >
 > **命令都是单行**，bash / PowerShell 可直接粘贴（不再用行尾 `\` 续行）。
