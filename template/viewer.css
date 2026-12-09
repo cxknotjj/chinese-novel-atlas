@@ -992,7 +992,7 @@
     #readerBar input[type=range] { width: 120px; }
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     #searchPanel { top: 152px; right: 10px; width: calc(100vw - 20px); max-height: 56vh; }
-    #wiki .wiki-tabs { flex-wrap: wrap; gap: 0 17px; padding-top: 9px; overflow: visible; }
+    #wiki .wiki-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
     #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) { aside { width: 100%; } input[type=search] { width: 110px; } }
@@ -1542,10 +1542,13 @@
   /* 分类切换条：吸顶，横向可滚动，移动端与桌面共用 */
   #wiki .wiki-tabs {
     position: sticky; top: 0; z-index: 6;
-    display: flex; align-items: flex-end; gap: 26px;
+    display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 26px;
     margin: 0 0 2px; padding: 12px 0 0;
     background: linear-gradient(var(--paper) 80%, rgba(250,249,245,0));
-    overflow-x: auto; scrollbar-width: none;
+    overflow-x: auto; overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
   #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
   #wiki .wiki-tab {
