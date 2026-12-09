@@ -826,11 +826,6 @@
   }
   .power-table td { padding: 10px 11px; border-bottom: 1px solid #F2EFE7; vertical-align: top; line-height: 1.6; }
   .power-table tr:last-child td { border-bottom: none; }
-  .power-table tr.power-gap-row td { padding-top: 6px; padding-bottom: 6px; background: #FFFDF9; }
-  .power-table tr.power-gap-row .power-status {
-    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
-    overflow: hidden; color: var(--ink-3);
-  }
   .power-table th:nth-child(1) { width: 170px; }
   .power-table th:nth-child(2) { width: 38%; }
   .power-table th:nth-child(3) { width: 72px; }
@@ -2087,7 +2082,6 @@
       border-bottom: 1px solid var(--line-2);
     }
     #power .power-table tr:last-child { border-bottom: 0; }
-    #power .power-table tr.power-gap-row { background: rgba(197, 92, 74, .04); }
     #power .power-table td {
       display: block; border: 0; padding: 0; text-align: left;
       white-space: normal; overflow: visible;
@@ -11222,7 +11216,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const tbody = views.power.querySelector('tbody');
     pageRows.forEach(r => {
       const tr = tplEl('tpl-power-row');
-      if (!r.places.length) tr.classList.add('power-gap-row');
       const orgBtn = tr.querySelector('.power-org');
       orgBtn.dataset.powerOrg = r.org.id;
       orgBtn.textContent = r.org.name;

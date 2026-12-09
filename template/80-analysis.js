@@ -98,7 +98,6 @@
     const tbody = views.power.querySelector('tbody');
     pageRows.forEach(r => {
       const tr = tplEl('tpl-power-row');
-      if (!r.places.length) tr.classList.add('power-gap-row');
       const orgBtn = tr.querySelector('.power-org');
       orgBtn.dataset.powerOrg = r.org.id;
       orgBtn.textContent = r.org.name;
