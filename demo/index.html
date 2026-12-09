@@ -4433,10 +4433,6 @@
      warmLeft > 0 表示布局预热还没跑完，需要持续出帧。 */
   let needsDraw = true;
   let animUntil = 0;
-  // 大图交互期降级绘制：拖动/缩放时先保帧率，停手后再补全图标与标签
-  let quickUntil = 0;
-  let quickDirty = false;
-  const lastCam = { x: NaN, y: NaN, k: NaN };
   let userTouched = false;      // 用户动过相机后，预热结束不再自动 fit，避免抢镜头
   let warmLeft = 0;
   let layoutWarmed = false;
@@ -4929,12 +4925,6 @@
   function draw() {
     if (W <= 0) return;
     const now = performance.now();
-    const camMoved = lastCam.x !== view.x || lastCam.y !== view.y || lastCam.k !== view.k;
-    const firstDraw = Number.isNaN(lastCam.x);
-    lastCam.x = view.x; lastCam.y = view.y; lastCam.k = view.k;
-    if (!firstDraw && camMoved && nodes.length > 380) quickUntil = now + 180;
-    const quick = now < quickUntil;
-    quickDirty = quick;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     ctx.translate(view.x, view.y);
@@ -5023,7 +5013,7 @@
       }
 
       // character / org / item / creature 四类一律绘制类型图标，不再按度数分两套阈值
-      if (!quick) drawNodeTypeIcon(type, n.x, n.y, Math.max(rr * 0.96, 6.4));
+      drawNodeTypeIcon(type, n.x, n.y, Math.max(rr * 0.96, 6.4));
 
       if (n.selT > 0.05) {
         nodePath(n, rr);
@@ -5037,7 +5027,7 @@
         ctx.stroke();
       }
 
-      if (!quick && !targetDim && (n.selT > 0.2 || view.k > 1.45 ||
+      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
         (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
         labelQueue.push({
           n, rr,
@@ -5095,7 +5085,7 @@
     ctx.restore();
 
     ctx.save();
-    if (!quick) drawRelationLabels(focus, hot);
+    drawRelationLabels(focus, hot);
     drawLinkTooltip();
     ctx.restore();
   }
@@ -5120,7 +5110,7 @@
     // 只有布局在动、交互动画未结束、或状态刚变化时才重绘
     const settling = warmLeft > 0 || alpha >= 0.008;
     const animating = !!camAnim || ripples.length > 0 || selectId != null || now < animUntil;
-    if (settling || animating || needsDraw || quickDirty || now < quickUntil) {
+    if (settling || animating || needsDraw) {
       draw();
       needsDraw = false;
     }
