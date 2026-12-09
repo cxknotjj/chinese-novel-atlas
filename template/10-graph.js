@@ -198,9 +198,16 @@
      warmLeft > 0 表示布局预热还没跑完，需要持续出帧。 */
   let needsDraw = true;
   let animUntil = 0;
+  // 大图交互期降级绘制：拖动/缩放时先保帧率，停手后再补全图标与标签
+  let quickUntil = 0;
+  let quickDirty = false;
+  const lastCam = { x: NaN, y: NaN, k: NaN };
   let userTouched = false;      // 用户动过相机后，预热结束不再自动 fit，避免抢镜头
   let warmLeft = 0;
   let layoutWarmed = false;
+  // 绘制期高频调用的小缓存：颜色混合结果、标签文字宽度
+  const mixCache = new Map();
+  const labelWidthCache = new Map();
 
   const graphStage = document.getElementById('stage');
   function graphVisible() {
@@ -240,13 +247,20 @@
   });
 
   function mixHex(a, b, t) {
+    // t 量化到 1/50，避免动画每帧产生新字符串拖垮缓存
+    t = Math.round(t * 50) / 50;
+    const key = a + '|' + b + '|' + t;
+    const hit = mixCache.get(key);
+    if (hit) return hit;
     const parse = c => {
       c = (c || '#999').replace('#', '');
       if (c.length === 3) c = c.split('').map(x => x + x).join('');
       return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
     };
     const A = parse(a), B = parse(b);
-    return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+    const out = `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+    mixCache.set(key, out);
+    return out;
   }
 
   // 把某个节点平滑移到可视区中心；右侧详情面板展开时，中心左移，避免被面板挡住
@@ -384,37 +398,153 @@
     needsDraw = true;
   }
 
+  /* ---- Barnes-Hut 四叉树：把斥力从 O(n²) 降到 O(n log n) ----
+     远场用质心近似，近场仍逐对精确计算，保持原有的贴靠排斥手感。 */
+  const BH_THETA2 = 0.81;       // theta = 0.9
+  const BH_MAX_DEPTH = 16;
+  const bhPool = [];
+  const bhStack = [];
+
+  function bhAlloc(x, y, size) {
+    const q = bhPool.pop();
+    if (q) {
+      q.x = x; q.y = y; q.size = size;
+      q.cx = 0; q.cy = 0; q.mass = 0;
+      q.body = null; q.bodies = null;
+      q.a = q.b = q.c = q.d = null;
+      return q;
+    }
+    return { x, y, size, cx: 0, cy: 0, mass: 0, body: null, bodies: null,
+      a: null, b: null, c: null, d: null };
+  }
+
+  function bhRelease(q) {
+    if (!q) return;
+    bhRelease(q.a); bhRelease(q.b); bhRelease(q.c); bhRelease(q.d);
+    q.body = null; q.bodies = null; q.a = q.b = q.c = q.d = null;
+    bhPool.push(q);
+  }
+
+  function bhChild(q, n) {
+    const h = q.size / 2;
+    const right = n.x >= q.x + h, bottom = n.y >= q.y + h;
+    return bottom ? (right ? q.d : q.c) : (right ? q.b : q.a);
+  }
+
+  function bhInsert(q, n, depth) {
+    if (q.bodies) { q.bodies.push(n); return; }
+    if (q.body) {
+      if (depth >= BH_MAX_DEPTH) { q.bodies = [q.body, n]; q.body = null; return; }
+      const old = q.body;
+      q.body = null;
+      const h = q.size / 2;
+      q.a = bhAlloc(q.x, q.y, h);
+      q.b = bhAlloc(q.x + h, q.y, h);
+      q.c = bhAlloc(q.x, q.y + h, h);
+      q.d = bhAlloc(q.x + h, q.y + h, h);
+      bhInsert(bhChild(q, old), old, depth + 1);
+      bhInsert(bhChild(q, n), n, depth + 1);
+      return;
+    }
+    if (!q.a) { q.body = n; return; }
+    bhInsert(bhChild(q, n), n, depth + 1);
+  }
+
+  function bhAggregate(q) {
+    if (q.body) { q.mass = 1; q.cx = q.body.x; q.cy = q.body.y; return; }
+    let m = 0, sx = 0, sy = 0;
+    if (q.bodies) {
+      for (let i = 0; i < q.bodies.length; i++) {
+        const b = q.bodies[i];
+        m++; sx += b.x; sy += b.y;
+      }
+    } else if (q.a) {
+      for (let i = 0; i < 4; i++) {
+        const c = i === 0 ? q.a : i === 1 ? q.b : i === 2 ? q.c : q.d;
+        if (!c) continue;
+        bhAggregate(c);
+        if (c.mass) { m += c.mass; sx += c.cx * c.mass; sy += c.cy * c.mass; }
+      }
+    }
+    q.mass = m;
+    if (m) { q.cx = sx / m; q.cy = sy / m; }
+  }
+
+  // 近场一对节点的精确斥力（只结算到 a 自己，b 会在自己的遍历里结算）
+  function bhPairForce(a, b, alpha) {
+    let dx = b.x - a.x, dy = b.y - a.y;
+    let d2 = dx * dx + dy * dy;
+    if (d2 < 1) {
+      const ang = hash01(a.id + '|' + b.id) * Math.PI * 2;
+      dx = Math.cos(ang); dy = Math.sin(ang); d2 = 1;
+    }
+    const d = Math.sqrt(d2);
+    const f = (3400 * alpha) / d2;
+    const fx = (dx / d) * f, fy = (dy / d) * f;
+    const minD = a.r + b.r + 16;
+    if (d < minD) {
+      const push = (minD - d) * 0.42 * alpha;
+      a.vx -= (dx / d) * push; a.vy -= (dy / d) * push;
+    }
+    a.vx -= fx; a.vy -= fy;
+  }
+
+  function bhApplyForce(root, a, alpha) {
+    bhStack.length = 0;
+    bhStack.push(root);
+    while (bhStack.length) {
+      const q = bhStack.pop();
+      if (!q || !q.mass) continue;
+      if (q.bodies) {
+        for (let i = 0; i < q.bodies.length; i++) {
+          const b = q.bodies[i];
+          if (b !== a) bhPairForce(a, b, alpha);
+        }
+        continue;
+      }
+      if (q.body) {
+        if (q.body !== a) bhPairForce(a, q.body, alpha);
+        continue;
+      }
+      let dx = q.cx - a.x, dy = q.cy - a.y;
+      const d2 = dx * dx + dy * dy;
+      if (q.size * q.size < BH_THETA2 * d2) {
+        if (d2 < 1) continue;
+        const d = Math.sqrt(d2);
+        const f = (3400 * alpha * q.mass) / d2;
+        a.vx -= (dx / d) * f; a.vy -= (dy / d) * f;
+      } else if (q.a) {
+        bhStack.push(q.a, q.b, q.c, q.d);
+      }
+    }
+  }
+
+  function bhBuild() {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.x < minX) minX = n.x;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.y > maxY) maxY = n.y;
+    }
+    const span = Math.max(maxX - minX, maxY - minY, 1) * 1.02 + 2;
+    const root = bhAlloc(minX - 1, minY - 1, span);
+    for (let i = 0; i < nodes.length; i++) bhInsert(root, nodes[i], 0);
+    bhAggregate(root);
+    return root;
+  }
+
   function tick() {
     if (alpha < 0.008) return;
     const cx = (W / 2 - view.x) / view.k;
     const cy = (H / 2 - view.y) / view.k;
     const k = 0.0009 * alpha;
 
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        let dx = b.x - a.x, dy = b.y - a.y;
-        let d2 = dx * dx + dy * dy;
-        if (d2 < 1) {
-          // 两点完全重合：按这对 id 的哈希取一个固定方向推开。
-          // 用 Math.random 会让同一份数据每次抖动出不同形状。
-          const ang = hash01(a.id + '|' + b.id) * Math.PI * 2;
-          dx = Math.cos(ang); dy = Math.sin(ang); d2 = 1;
-        }
-        const d = Math.sqrt(d2);
-        const f = (3400 * alpha) / d2;
-        const fx = (dx / d) * f, fy = (dy / d) * f;
-        // 近距离额外排斥，避免节点叠在一起
-        const minD = a.r + b.r + 16;
-        if (d < minD) {
-          const push = (minD - d) * 0.42 * alpha;
-          a.vx -= (dx / d) * push; a.vy -= (dy / d) * push;
-          b.vx += (dx / d) * push; b.vy += (dy / d) * push;
-        }
-        a.vx -= fx; a.vy -= fy;
-        b.vx += fx; b.vy += fy;
-      }
+    if (nodes.length > 1) {
+      const root = bhBuild();
+      for (let i = 0; i < nodes.length; i++) bhApplyForce(root, nodes[i], alpha);
+      bhRelease(root);
     }
     links.forEach(l => {
       const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y;
@@ -564,6 +694,12 @@
   function draw() {
     if (W <= 0) return;
     const now = performance.now();
+    const camMoved = lastCam.x !== view.x || lastCam.y !== view.y || lastCam.k !== view.k;
+    const firstDraw = Number.isNaN(lastCam.x);
+    lastCam.x = view.x; lastCam.y = view.y; lastCam.k = view.k;
+    if (!firstDraw && camMoved && nodes.length > 380) quickUntil = now + 180;
+    const quick = now < quickUntil;
+    quickDirty = quick;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     ctx.translate(view.x, view.y);
@@ -652,7 +788,7 @@
       }
 
       // character / org / item / creature 四类一律绘制类型图标，不再按度数分两套阈值
-      drawNodeTypeIcon(type, n.x, n.y, Math.max(rr * 0.96, 6.4));
+      if (!quick) drawNodeTypeIcon(type, n.x, n.y, Math.max(rr * 0.96, 6.4));
 
       if (n.selT > 0.05) {
         nodePath(n, rr);
@@ -666,7 +802,7 @@
         ctx.stroke();
       }
 
-      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
+      if (!quick && !targetDim && (n.selT > 0.2 || view.k > 1.45 ||
         (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
         labelQueue.push({
           n, rr,
@@ -688,7 +824,12 @@
       ctx.textAlign = 'center';
       const sx = view.x + n.x * view.k;
       const sy = view.y + (n.y + rr + 11 / Math.max(view.k, 0.5)) * view.k;
-      const tw = ctx.measureText(n.name).width;
+      const wKey = (bold ? 'b' : 'n') + n.name;
+      let tw = labelWidthCache.get(wKey);
+      if (tw === undefined) {
+        tw = ctx.measureText(n.name).width;
+        labelWidthCache.set(wKey, tw);
+      }
       const box = { x1: sx - tw / 2 - 2, y1: sy - 13, x2: sx + tw / 2 + 2, y2: sy + 3 };
       const overlaps = labelBoxes.some(b =>
         box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1);
@@ -719,7 +860,7 @@
     ctx.restore();
 
     ctx.save();
-    drawRelationLabels(focus, hot);
+    if (!quick) drawRelationLabels(focus, hot);
     drawLinkTooltip();
     ctx.restore();
   }
@@ -744,7 +885,7 @@
     // 只有布局在动、交互动画未结束、或状态刚变化时才重绘
     const settling = warmLeft > 0 || alpha >= 0.008;
     const animating = !!camAnim || ripples.length > 0 || selectId != null || now < animUntil;
-    if (settling || animating || needsDraw) {
+    if (settling || animating || needsDraw || quickDirty || now < quickUntil) {
       draw();
       needsDraw = false;
     }
