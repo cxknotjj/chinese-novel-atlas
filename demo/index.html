@@ -998,6 +998,8 @@
     #readerBar input[type=range] { width: 120px; }
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     #searchPanel { top: 152px; right: 10px; width: calc(100vw - 20px); max-height: 56vh; }
+    #wiki .wiki-tabs { flex-wrap: wrap; gap: 0 17px; padding-top: 9px; overflow: visible; }
+    #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) { aside { width: 100%; } input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
@@ -1543,6 +1545,31 @@
   canvas { background: transparent; }
 
   /* ---------- 百科 ---------- */
+  /* 分类切换条：吸顶，横向可滚动，移动端与桌面共用 */
+  #wiki .wiki-tabs {
+    position: sticky; top: 0; z-index: 6;
+    display: flex; align-items: flex-end; gap: 26px;
+    margin: 0 0 2px; padding: 12px 0 0;
+    background: linear-gradient(var(--paper) 80%, rgba(250,249,245,0));
+    overflow-x: auto; scrollbar-width: none;
+  }
+  #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
+  #wiki .wiki-tab {
+    flex: none; position: relative;
+    border: 0; border-bottom: 1px solid transparent; background: none;
+    padding: 0 0 9px; cursor: pointer; white-space: nowrap;
+    font-family: var(--serif); font-size: 15px; letter-spacing: .12em;
+    color: var(--ink-3);
+    transition: color .18s, border-color .18s;
+  }
+  #wiki .wiki-tab .n {
+    font-family: inherit; font-size: 12px; letter-spacing: .04em;
+    margin-left: 6px; color: var(--ink-3);
+  }
+  #wiki .wiki-tab:hover:not(:disabled) { color: var(--ink); }
+  #wiki .wiki-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
+  #wiki .wiki-tab.on .n { color: var(--crimson); }
+  #wiki .wiki-tab:disabled { opacity: .32; cursor: default; }
   #wiki .grid {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 0 46px;
@@ -5753,7 +5780,8 @@
    职责：百科分页 / 地点树 / 地点详情 */
   /* ================= 百科 ================= */
   const WIKI_PAGE_SIZE = 24;
-  let wikiCharPage = 0, wikiOtherPage = 0, wikiPlacePage = 0, wikiConceptPage = 0;
+  const wikiPages = { wchar: 0, wother: 0, wplace: 0, wconcept: 0 };
+  let wikiTab = 'character';
 
   // 分页片段：百科 / 节奏 / 伏笔三处复用，放在模块作用域
   function pagerEl(total, page, size, attr) {
@@ -5796,104 +5824,106 @@
   }
 
   function renderWiki() {
-
-  const WIKI_PAGE_SIZE = 24;
     const scrollTop = views.wiki.scrollTop;
     const chars = D.entities.filter(e => e.type === 'character');
     const others = D.entities.filter(e => e.type !== 'character');
-    const charPages = Math.max(1, Math.ceil(chars.length / WIKI_PAGE_SIZE));
-    const otherPages = Math.max(1, Math.ceil(others.length / WIKI_PAGE_SIZE));
-    const placePages = Math.max(1, Math.ceil(D.places.length / WIKI_PAGE_SIZE));
-    const conceptPages = Math.max(1, Math.ceil(D.concepts.length / WIKI_PAGE_SIZE));
-    wikiCharPage = Math.min(wikiCharPage, charPages - 1);
-    wikiOtherPage = Math.min(wikiOtherPage, otherPages - 1);
-    wikiPlacePage = Math.min(wikiPlacePage, placePages - 1);
-    wikiConceptPage = Math.min(wikiConceptPage, conceptPages - 1);
-
     const secs = [
+      { key: 'character', title: '角色', items: chars, total: chars.length, attr: 'wchar', showType: false },
+      { key: 'other', title: '势力 / 器物 / 妖兽', items: others, total: others.length, attr: 'wother', showType: true },
       {
-        title: '角色', items: chars.slice(wikiCharPage * WIKI_PAGE_SIZE, (wikiCharPage + 1) * WIKI_PAGE_SIZE),
-        total: chars.length, page: wikiCharPage, attr: 'wchar', showType: false
+        key: 'realm', title: '境界体系', total: REALMS.length, showType: false,
+        items: REALMS.map(r => ({ id: r.id,
+          name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
+          desc: r.desc }))
       },
-      {
-        title: '势力 / 器物 / 妖兽', items: others.slice(wikiOtherPage * WIKI_PAGE_SIZE, (wikiOtherPage + 1) * WIKI_PAGE_SIZE),
-        total: others.length, page: wikiOtherPage, attr: 'wother', showType: true
-      },
-      { title: '境界体系', items: REALMS.map(r => ({ id: r.id,
-        name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
-        desc: r.desc })), total: REALMS.length, showType: false },
-      {
-        title: '地点', items: D.places.slice(wikiPlacePage * WIKI_PAGE_SIZE, (wikiPlacePage + 1) * WIKI_PAGE_SIZE),
-        total: D.places.length, page: wikiPlacePage, attr: 'wplace', showType: false
-      },
-      {
-        title: '设定', items: D.concepts.slice(wikiConceptPage * WIKI_PAGE_SIZE, (wikiConceptPage + 1) * WIKI_PAGE_SIZE),
-        total: D.concepts.length, page: wikiConceptPage, attr: 'wconcept', showType: false
-      }
-    ].filter(s => s.items.length);
-
-    views.wiki.replaceChildren();
+      { key: 'place', title: '地点', items: D.places, total: D.places.length, attr: 'wplace', showType: false },
+      { key: 'concept', title: '设定', items: D.concepts, total: D.concepts.length, attr: 'wconcept', showType: false }
+    ];
+    // 页码按当前数据量夹紧；切换进度后不会停在超出范围的页
     secs.forEach(s => {
-      const frag = cloneTpl('tpl-wiki-section');
-      frag.querySelector('.wt').textContent = s.title;
-      frag.querySelector('h2 .n').textContent = `${s.total} 条` + (s.attr
-        ? ` · 第 ${s.page + 1} / ${Math.max(1, Math.ceil(s.total / WIKI_PAGE_SIZE))} 页` : '');
-      const grid = frag.querySelector('.grid');
-      s.items.forEach(it => {
-        const card = tplEl('tpl-wiki-card');
-        card.dataset.id = it.id;
-        const typeEl = card.querySelector('.card-type');
-        if (s.showType && it.type) {
-          typeEl.querySelector('.card-type-name').textContent = TYPE_NAME[it.type] || it.type;
-          typeEl.prepend(entityIcon(it.type));
-        } else typeEl.remove();
-        const nameEl = card.querySelector('.n');
-        nameEl.textContent = it.name;
-        if (!s.showType && it.type) {
-          const ic = entityIcon(it.type, 'entity-icon-sm');
-          if (ic) nameEl.prepend(ic);
-        }
-        const descEl = card.querySelector('.d');
-        descEl.textContent = (it.desc || '').slice(0, 64);
-        const badge = textSafetyBadge(it);
-        if (badge) descEl.append(badge);
-        grid.append(card);
-      });
-      if (s.attr) {
-        const pager = pagerEl(s.total, s.page, WIKI_PAGE_SIZE, s.attr);
-        if (pager) frag.querySelector('.pager-host').append(pager);
-      }
-      views.wiki.append(frag);
+      if (!s.attr) return;
+      s.page = Math.min(wikiPages[s.attr],
+        Math.max(1, Math.ceil(s.total / WIKI_PAGE_SIZE)) - 1);
+      wikiPages[s.attr] = s.page;
     });
 
-    views.wiki.querySelectorAll('[data-wchar]').forEach(b => b.addEventListener('click', () => {
-      if (b.disabled) return;
-      wikiCharPage = +b.dataset.wchar;
-      renderWiki();
-      const h = views.wiki.querySelectorAll('h2')[0];
-      if (h) h.scrollIntoView({ block: 'start' });
-    }));
-    views.wiki.querySelectorAll('[data-wother]').forEach(b => b.addEventListener('click', () => {
-      if (b.disabled) return;
-      wikiOtherPage = +b.dataset.wother;
-      renderWiki();
-      const h = views.wiki.querySelectorAll('h2')[1];
-      if (h) h.scrollIntoView({ block: 'start' });
-    }));
-    views.wiki.querySelectorAll('[data-wplace]').forEach(b => b.addEventListener('click', () => {
-      if (b.disabled) return;
-      wikiPlacePage = +b.dataset.wplace;
-      renderWiki();
-      const h = [...views.wiki.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('地点'));
-      if (h) h.scrollIntoView({ block: 'start' });
-    }));
-    views.wiki.querySelectorAll('[data-wconcept]').forEach(b => b.addEventListener('click', () => {
-      if (b.disabled) return;
-      wikiConceptPage = +b.dataset.wconcept;
-      renderWiki();
-      const h = [...views.wiki.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('设定'));
-      if (h) h.scrollIntoView({ block: 'start' });
-    }));
+    // 当前分类还没有内容时（如实体尚未载入）临时落到第一个有内容的分类；
+    // 不覆盖 wikiTab，数据到位后仍回到用户/默认选择的分类
+    const active = secs.find(s => s.key === wikiTab && s.total)
+      || secs.find(s => s.total) || secs[0];
+
+    views.wiki.replaceChildren();
+
+    // 分类切换条：贴在页顶，滚动时保持可见
+    const tabs = document.createElement('div');
+    tabs.className = 'wiki-tabs';
+    secs.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wiki-tab' + (s.key === active.key ? ' on' : '');
+      b.dataset.wikiTab = s.key;
+      b.disabled = !s.total;
+      b.append(s.title);
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = s.total;
+      b.append(n);
+      tabs.append(b);
+    });
+    views.wiki.append(tabs);
+
+    const frag = cloneTpl('tpl-wiki-section');
+    frag.querySelector('.wt').textContent = active.title;
+    frag.querySelector('h2 .n').textContent = `${active.total} 条` + (active.attr
+      ? ` · 第 ${active.page + 1} / ${Math.max(1, Math.ceil(active.total / WIKI_PAGE_SIZE))} 页` : '');
+    const grid = frag.querySelector('.grid');
+    const items = active.attr
+      ? active.items.slice(active.page * WIKI_PAGE_SIZE, (active.page + 1) * WIKI_PAGE_SIZE)
+      : active.items;
+    items.forEach(it => {
+      const card = tplEl('tpl-wiki-card');
+      card.dataset.id = it.id;
+      const typeEl = card.querySelector('.card-type');
+      if (active.showType && it.type) {
+        typeEl.querySelector('.card-type-name').textContent = TYPE_NAME[it.type] || it.type;
+        typeEl.prepend(entityIcon(it.type));
+      } else typeEl.remove();
+      const nameEl = card.querySelector('.n');
+      nameEl.textContent = it.name;
+      if (!active.showType && it.type) {
+        const ic = entityIcon(it.type, 'entity-icon-sm');
+        if (ic) nameEl.prepend(ic);
+      }
+      const descEl = card.querySelector('.d');
+      descEl.textContent = (it.desc || '').slice(0, 64);
+      const badge = textSafetyBadge(it);
+      if (badge) descEl.append(badge);
+      grid.append(card);
+    });
+    if (active.attr) {
+      const pager = pagerEl(active.total, active.page, WIKI_PAGE_SIZE, active.attr);
+      if (pager) frag.querySelector('.pager-host').append(pager);
+    }
+    views.wiki.append(frag);
+
+    tabs.querySelectorAll('[data-wiki-tab]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (b.disabled || b.dataset.wikiTab === wikiTab) return;
+        wikiTab = b.dataset.wikiTab;
+        renderWiki();
+        views.wiki.scrollTop = 0;
+      });
+    });
+    if (active.attr) {
+      views.wiki.querySelectorAll(`[data-${active.attr}]`).forEach(b => {
+        if (b.disabled) return;
+        b.addEventListener('click', () => {
+          wikiPages[active.attr] = +b.dataset[active.attr];
+          renderWiki();
+          views.wiki.scrollTop = 0;
+        });
+      });
+    }
     views.wiki.querySelectorAll('[data-id]').forEach(c => {
       c.addEventListener('click', () => {
         const id = c.dataset.id;

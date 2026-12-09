@@ -992,6 +992,8 @@
     #readerBar input[type=range] { width: 120px; }
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     #searchPanel { top: 152px; right: 10px; width: calc(100vw - 20px); max-height: 56vh; }
+    #wiki .wiki-tabs { flex-wrap: wrap; gap: 0 17px; padding-top: 9px; overflow: visible; }
+    #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) { aside { width: 100%; } input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
@@ -1537,6 +1539,31 @@
   canvas { background: transparent; }
 
   /* ---------- 百科 ---------- */
+  /* 分类切换条：吸顶，横向可滚动，移动端与桌面共用 */
+  #wiki .wiki-tabs {
+    position: sticky; top: 0; z-index: 6;
+    display: flex; align-items: flex-end; gap: 26px;
+    margin: 0 0 2px; padding: 12px 0 0;
+    background: linear-gradient(var(--paper) 80%, rgba(250,249,245,0));
+    overflow-x: auto; scrollbar-width: none;
+  }
+  #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
+  #wiki .wiki-tab {
+    flex: none; position: relative;
+    border: 0; border-bottom: 1px solid transparent; background: none;
+    padding: 0 0 9px; cursor: pointer; white-space: nowrap;
+    font-family: var(--serif); font-size: 15px; letter-spacing: .12em;
+    color: var(--ink-3);
+    transition: color .18s, border-color .18s;
+  }
+  #wiki .wiki-tab .n {
+    font-family: inherit; font-size: 12px; letter-spacing: .04em;
+    margin-left: 6px; color: var(--ink-3);
+  }
+  #wiki .wiki-tab:hover:not(:disabled) { color: var(--ink); }
+  #wiki .wiki-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
+  #wiki .wiki-tab.on .n { color: var(--crimson); }
+  #wiki .wiki-tab:disabled { opacity: .32; cursor: default; }
   #wiki .grid {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 0 46px;
