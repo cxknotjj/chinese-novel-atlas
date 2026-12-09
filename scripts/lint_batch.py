@@ -2,8 +2,8 @@
 """lint_batch.py — 写完一批立刻校验，不等到 merge 才发现格式/引用/证据错误。
 
 用法：
-    python scripts/lint_batch.py --book output/某书 --batch batch-08
-    python scripts/lint_batch.py --book output/某书 --all
+    python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/我的书" --batch batch-08
+    python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/我的书" --all
 
 `--batch` 给批次名（batch-08）或现成路径；`--all` 一次查 out/ 下所有批次。
 章节目录与 chunk-meta.json 由书目录自动找到，不用再一个个传。

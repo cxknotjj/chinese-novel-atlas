@@ -5,8 +5,8 @@ schema 是契约，这个脚本是契约的执行者。校验不通过时**不�
 先判断是抽取错了还是契约该改。
 
 用法：
-    python scripts/validate.py --book output/青云签到三十年
-    python scripts/validate.py --book output/青云签到三十年 --strict   # 警告也算失败
+    python "<SKILL_DIR>/scripts/validate.py" --book "output/我的书"
+    python "<SKILL_DIR>/scripts/validate.py" --book "output/我的书" --strict   # 警告也算失败
 
 退出码：0 通过（可能有警告） / 1 有错误
 """

@@ -72,7 +72,7 @@
   ],
   "realms": [],
   "places": [
-    {"id":"p_xxx","name":"青云宗","parent":null,"level":1,"branch":"continent",
+    {"id":"p_xxx","name":"示例宗","parent":null,"level":1,"branch":"continent",
      "desc":"全书视角","first_ch":1,
      "desc_safe":"到第1章为止可知的描述","attrs":{"所属":"东域"},
      "attrs_safe":{"所属":"此刻已知"}}
@@ -88,7 +88,7 @@
 补充要求：
 
 - `realms` 的权威体系由 `realms.py write` 在抽取前全局生成（`<书目录>/realms.json`）；每条境界同样可带 `desc_safe` / `desc_by_ch`，避免「练气之后还有三个境界」提前剧透。
-- `foreshadows.keywords`：可选。取 1–3 个只在少数章节出现的**稀有专名**（物名、地名、独门术语），排除主角名和「韩立」这类满篇都有的名字。注意 `mentions.py` 会按「描述里出现的实体名」重算并**覆盖**这个字段，手填值只作参考；想让某条伏笔被追踪到，`content` 里至少要写进一个实体名（人名/地名/物名）。
+- `foreshadows.keywords`：可选。取 1–3 个只在少数章节出现的**稀有专名**（物名、地名、独门术语），排除主角名这类满篇都有的名字。注意 `mentions.py` 会按「描述里出现的实体名」重算并**覆盖**这个字段，手填值只作参考；想让某条伏笔被追踪到，`content` 里至少要写进一个实体名（人名/地名/物名）。
 - `foreshadows.content`：只写 `plant_ch` 当时读者看得见的东西（如「令牌上刻着一个丙字」）。「后来 / 后被 / 最终 / 结局」这类回收期口吻会被 `validate.py` 报「剧透」——页面按 `plant_ch` 截断整条记录、不会改写文本，写了等于提前泄底。回收期的真相写 `note`（不渲染）。
 - `foreshadows.evergreen`：长期作为世界设定反复出现、不宜按「沉默多久」判超期的伏笔填 `true`（如主线随身物），页面单列「常驻设定」。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 不要泛滥，只收推动剧情的关键器物（功法、技能归 `concepts`，不要当 item）。

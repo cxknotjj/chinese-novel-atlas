@@ -13,10 +13,10 @@
 编码自动探测（utf-8 / gb18030 / gbk / big5 / utf-16），epub 按 OPF spine 顺序读正文。
 
 用法：
-    python scripts/chunk.py --book output/某书 --src novals/某书.txt
-    python scripts/chunk.py --book output/某书 --src novals/某书.txt --limit 100
-    python scripts/chunk.py --book output/某书 --src novals/某书.txt --range ch1-ch50
-    python scripts/chunk.py --book output/某书 --src 某书.epub
+    python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "<文件路径>"
+    python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "<文件路径>" --limit 100
+    python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "<文件路径>" --range ch1-ch50
+    python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "我的书.epub"
 """
 
 import argparse

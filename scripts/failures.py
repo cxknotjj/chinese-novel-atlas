@@ -2,9 +2,9 @@
 """failures.py — 消费 lint_batch 写下的失败台账，回答「错在哪、要不要改规则」。
 
 用法：
-    python scripts/failures.py --book output/某书 stats
-    python scripts/failures.py --book output/某书 list --code evidence_coord_format
-    python scripts/failures.py --book output/某书 export --out output/某书/out/failures.md
+    python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" stats
+    python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" list --code evidence_coord_format
+    python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" export --out "output/我的书/out/failures.md"
 
 `out/failures.jsonl` 由 `lint_batch.py` 在失败时追加，一次失败一行。这里只读不写
 （除 `export` 的目标文件），也不参与任何门禁。

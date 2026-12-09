@@ -4612,7 +4612,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
     // 岛礁必须用岛屿底件：没有这条规则时，未显式配图的海岛只能画成一个空心圆点
     if (/岛|屿|礁/.test(name)) return n.rank === 3 ? ATLAS_AUTO_STAMP.reef : ATLAS_AUTO_STAMP.island;
-    // 海上的山（如青云山）按「海上孤峰」处理，同样不再留空点
+    // 海上的山/峰/崖按「海上孤峰」处理，同样不再留空点
     if (n.ref && n.ref.branch === 'ocean' && /山|峰|崖|岭/.test(name)) return ATLAS_AUTO_STAMP.seaPeak;
     const type = atlasMarkerTypeOf(n);
     if (type === 'city') {

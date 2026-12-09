@@ -18,9 +18,9 @@ build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和�
     link    atlas-web/*.js 按域外链 + 素材 assets/（数据大、要反复重建视图时用）
 
 用法：
-    python scripts/build.py --book output/青云签到三十年
-    python scripts/build.py --book output/fictional --out demo/
-    python scripts/build.py --book output/example-book --delivery link
+    python "<SKILL_DIR>/scripts/build.py" --book "output/我的书"
+    python "<SKILL_DIR>/scripts/build.py" --book "output/我的书" --out demo/
+    python "<SKILL_DIR>/scripts/build.py" --book "output/我的书" --delivery link
 """
 
 import argparse

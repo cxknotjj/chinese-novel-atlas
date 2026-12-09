@@ -2,8 +2,8 @@
 """snapshot.py — 世界模型版本快照 / 重跑对比。
 
 用法：
-    python scripts/snapshot.py --book output/example-book --label 500章
-    python scripts/snapshot.py --diff output/example-book/versions/v1.json output/example-book/versions/v2.json
+    python "<SKILL_DIR>/scripts/snapshot.py" --book "output/我的书" --label 500章
+    python "<SKILL_DIR>/scripts/snapshot.py" --diff "output/我的书/versions/v1.json" "output/我的书/versions/v2.json"
 """
 
 import argparse

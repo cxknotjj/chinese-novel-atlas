@@ -2,8 +2,8 @@
 """anomalies.py — 生成读者向疑点索引。
 
 用法：
-    python scripts/anomalies.py --book output/example-book
-    python scripts/anomalies.py --book output/fictional --out output/fictional/review
+    python "<SKILL_DIR>/scripts/anomalies.py" --book "output/我的书"
+    python "<SKILL_DIR>/scripts/anomalies.py" --book "output/我的书" --out "output/我的书/review"
 """
 
 import argparse

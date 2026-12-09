@@ -2,10 +2,10 @@
 """slices.py — 按域查看 atlas 切片，不把整份档案读进上下文。
 
 用法：
-    python scripts/slices.py --book output/示例书 list
-    python scripts/slices.py --book output/示例书 read entities --names 某角色 --fields id,name,first_ch
-    python scripts/slices.py --book output/示例书 read chapters --range 1-50 --fields ch,title,hook
-    python scripts/slices.py --book output/示例书 check
+    python "<SKILL_DIR>/scripts/slices.py" --book "output/我的书" list
+    python "<SKILL_DIR>/scripts/slices.py" --book "output/我的书" read entities --names 某角色 --fields id,name,first_ch
+    python "<SKILL_DIR>/scripts/slices.py" --book "output/我的书" read chapters --range 1-50 --fields ch,title,hook
+    python "<SKILL_DIR>/scripts/slices.py" --book "output/我的书" check
 
 默认精简字段、默认 limit 20；agent 查数据优先用这里，不要再整本读档案。
 """

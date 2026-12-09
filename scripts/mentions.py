@@ -18,10 +18,10 @@
     （"主角名"每章都有，不能当指纹；"某专有词"只在 7 章出现，才是好指纹）。
 
 用法：
-    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book            # 生成 mentions.json（scan）
-    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book report     # 顺带打印统计
-    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book apply      # 写回 last_mention_ch
-    python "<SKILL_DIR>/scripts/mentions.py" --book output/example-book places
+    python "<SKILL_DIR>/scripts/mentions.py" --book "output/我的书"            # 生成 mentions.json（scan）
+    python "<SKILL_DIR>/scripts/mentions.py" --book "output/我的书" report     # 顺带打印统计
+    python "<SKILL_DIR>/scripts/mentions.py" --book "output/我的书" apply      # 写回 last_mention_ch
+    python "<SKILL_DIR>/scripts/mentions.py" --book "output/我的书" places
         # 反查地点名/别名的首现章，交叉校验 atlas/places.json 里的 first_ch
 """
 

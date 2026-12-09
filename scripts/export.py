@@ -8,9 +8,9 @@
     site    多页静态站（可挂 GitHub Pages）
 
 用法：
-    python scripts/export.py --book output/青云签到三十年 --format fs
-    python scripts/export.py --book output/青云签到三十年 --format all
-    python scripts/export.py --book output/青云签到三十年 --format md --out /tmp/导出
+    python "<SKILL_DIR>/scripts/export.py" --book "output/我的书" --format fs
+    python "<SKILL_DIR>/scripts/export.py" --book "output/我的书" --format all
+    python "<SKILL_DIR>/scripts/export.py" --book "output/我的书" --format md --out "导出"
 
 实现已拆到 `novel_atlas.export` 包；本文件只保留命令行入口。
 """

@@ -6,8 +6,8 @@
 `build.py` / `validate.py` / `export.py`（它们只认 atlas）。
 
 用法：
-    python scripts/project.py --book output/example-book --cutoff 50
-    python scripts/project.py --book output/example-book --cutoff 200 --text strict
+    python "<SKILL_DIR>/scripts/project.py" --book "output/我的书" --cutoff 50
+    python "<SKILL_DIR>/scripts/project.py" --book "output/我的书" --cutoff 200 --text strict
 """
 
 from __future__ import annotations

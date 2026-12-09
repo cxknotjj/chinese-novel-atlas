@@ -7,8 +7,8 @@
     compare.html  并排条形图，双击可看
 
 用法：
-    python scripts/compare.py --book-a output/青云签到三十年 \
-                              --book-b output/万古剑尊 --out output/_compare/
+    python "<SKILL_DIR>/scripts/compare.py" --book-a "output/我的书" \
+                              --book-b "output/另一本书" --out "output/_compare/"
 """
 
 import argparse

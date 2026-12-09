@@ -4,17 +4,17 @@
 不重新分析小说；只读 anomalies.json，复核结果写到 anomalies-verdicts.json。
 
 用法：
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book stats
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book list --severity warning
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book show --id an_fs_xxx
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book mark --id an_fs_xxx --status verified --note "第73章已回收"
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" stats
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" list --severity warning
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" show --id an_fs_xxx
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" mark --id an_fs_xxx --status verified --note "第73章已回收"
 
 联网核对模式（可选，默认关闭）：
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book web-plan
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" web-plan
         生成 review/web-questions.json/.md（已有线索文件时也可先看清单）
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book web-report
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" web-report
         校验 review/web-leads.json 并汇总成 review/web-leads.md
-    python <SKILL_DIR>/scripts/audit.py --book output/example-book web-report --leads review/web-leads.json
+    python "<SKILL_DIR>/scripts/audit.py" --book "output/我的书" web-report --leads review/web-leads.json
 
 --book 写在子命令前面；每个子命令只接受自己那几个参数（看 <子命令> --help）。
 --json 时 stdout 只有一个 JSON（外壳 ok/status/command/book），人读输出改走 stderr。
