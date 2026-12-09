@@ -226,12 +226,12 @@ class InlineAssetTest(unittest.TestCase):
 
     # 快速核验真实资产：base-clean.webp 内联后能解回原始字节（不写入仓库）。
     def test_real_asset_roundtrip(self):
-        real = ROOT / "atlas-kit" / "resource_l1_continent_ink.webp"
+        real = ROOT / "atlas-kit" / "resource_geo_l1_continent_ink_01.webp"
         if not real.exists():
             self.skipTest("atlas-kit 素材未就位")
         tpl = ROOT / "template" / "viewer.html"
         raw = real.read_bytes()
-        out = build.inline_images("__ASSET__:resource_l1_continent_ink.webp", tpl)
+        out = build.inline_images("__ASSET__:resource_geo_l1_continent_ink_01.webp", tpl)
 
         self.assertIn("data:image/webp;base64,", out)
         payload = out.split("data:image/webp;base64,", 1)[1]

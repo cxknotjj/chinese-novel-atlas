@@ -154,6 +154,7 @@ python scripts\build.py --book output\fictional --out demo\ --name index.html
 ```
 
 - `viewer.js` 的资产表来自 `manifest.json`（`web: true` 的平铺 `resource_*.webp`）；路线、标记、题签、印章、罗盘全部用 Canvas 代码绘制。
+- 平铺素材文件名固定为 `resource_<asset id>.webp`（例如 id `geo_l3_market_01` → `resource_geo_l3_market_01.webp`），新增素材按此规则命名，id 与文件一一对应。
 - `build.py` 构建单文件时按 `__ASSET__:resource_*` 内联清单里的 web 底件（数量以 `manifest.json` 为准）；网页地图数据来自 `map_layout` 的 `regions / nodes / terrain / routes / atlas`。
 - 网页裁剪/摆放与 Python 渲染器共用同一套 `asset id`、pivot 和 21+9 分工。
 

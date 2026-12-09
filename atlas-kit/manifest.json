@@ -19,7 +19,7 @@
     {
       "id": "terrain_far_02",
       "name": "远山 B",
-      "file": "resource_terrain_terrain_far_02.webp",
+      "file": "resource_terrain_far_02.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -45,7 +45,7 @@
     {
       "id": "terrain_peak_01",
       "name": "主峰 A",
-      "file": "resource_terrain_terrain_peak_01.webp",
+      "file": "resource_terrain_peak_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -70,7 +70,7 @@
     {
       "id": "terrain_peak_02",
       "name": "主峰 B",
-      "file": "resource_terrain_terrain_peak_02.webp",
+      "file": "resource_terrain_peak_02.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -95,7 +95,7 @@
     {
       "id": "terrain_ridge_01",
       "name": "山脊 A",
-      "file": "resource_terrain_terrain_ridge_01.webp",
+      "file": "resource_terrain_ridge_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -120,7 +120,7 @@
     {
       "id": "terrain_slope_01",
       "name": "坡脚",
-      "file": "resource_terrain_terrain_slope_01.webp",
+      "file": "resource_terrain_slope_01.webp",
       "type": "terrain",
       "tags": [
         "terrain",
@@ -145,7 +145,7 @@
     {
       "id": "water_cloud_01",
       "name": "云雾 A",
-      "file": "resource_water_water_cloud_01.webp",
+      "file": "resource_water_cloud_01.webp",
       "type": "water",
       "tags": [
         "water",
@@ -170,7 +170,7 @@
     {
       "id": "water_bank_02",
       "name": "水岸 B",
-      "file": "resource_water_water_bank_02.webp",
+      "file": "resource_water_bank_02.webp",
       "type": "water",
       "tags": [
         "water",
@@ -195,7 +195,7 @@
     {
       "id": "arch_sect_gate_01",
       "name": "山门",
-      "file": "resource_architecture_arch_sect_gate_01.webp",
+      "file": "resource_arch_sect_gate_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -220,7 +220,7 @@
     {
       "id": "arch_city_wall_01",
       "name": "城郭",
-      "file": "resource_architecture_arch_city_wall_01.webp",
+      "file": "resource_arch_city_wall_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -245,7 +245,7 @@
     {
       "id": "arch_pass_01",
       "name": "关隘",
-      "file": "resource_architecture_arch_pass_01.webp",
+      "file": "resource_arch_pass_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -270,7 +270,7 @@
     {
       "id": "arch_cave_01",
       "name": "洞府",
-      "file": "resource_architecture_arch_cave_01.webp",
+      "file": "resource_arch_cave_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -295,7 +295,7 @@
     {
       "id": "arch_village_01",
       "name": "村落",
-      "file": "resource_architecture_arch_village_01.webp",
+      "file": "resource_arch_village_01.webp",
       "type": "architecture",
       "tags": [
         "architecture",
@@ -319,7 +319,7 @@
     {
       "id": "veg_dead_tree_01",
       "name": "枯树",
-      "file": "resource_vegetation_veg_dead_tree_01.webp",
+      "file": "resource_veg_dead_tree_01.webp",
       "type": "vegetation",
       "tags": [
         "vegetation",
@@ -343,7 +343,7 @@
     {
       "id": "geo_l1_continent_ink_01",
       "name": "大陆底形",
-      "file": "resource_l1_continent_ink.webp",
+      "file": "resource_geo_l1_continent_ink_01.webp",
       "type": "base",
       "pivot": [
         0.5,
@@ -365,7 +365,7 @@
     {
       "id": "geo_l1_continent_arid_01",
       "name": "荒原底形",
-      "file": "resource_l1_continent_arid.webp",
+      "file": "resource_geo_l1_continent_arid_01.webp",
       "type": "base",
       "pivot": [
         0.5,
@@ -387,7 +387,7 @@
     {
       "id": "geo_l1_ocean_field_01",
       "name": "海面底形",
-      "file": "resource_l1_ocean_field.webp",
+      "file": "resource_geo_l1_ocean_field_01.webp",
       "type": "base",
       "pivot": [
         0.5,
@@ -409,7 +409,7 @@
     {
       "id": "geo_l1_realm_void_01",
       "name": "异界底形",
-      "file": "resource_l1_realm_void.webp",
+      "file": "resource_geo_l1_realm_void_01.webp",
       "type": "base",
       "pivot": [
         0.5,
@@ -431,7 +431,7 @@
     {
       "id": "geo_l3_market_01",
       "name": "集市",
-      "file": "resource_l3_market.webp",
+      "file": "resource_geo_l3_market_01.webp",
       "type": "stamp",
       "pivot": [
         0.5,
@@ -452,7 +452,7 @@
     {
       "id": "geo_l3_island_rock_01",
       "name": "岩岛",
-      "file": "resource_l3_island_rock.webp",
+      "file": "resource_geo_l3_island_rock_01.webp",
       "type": "stamp",
       "pivot": [
         0.5,
@@ -473,7 +473,7 @@
     {
       "id": "geo_l3_island_reef_01",
       "name": "礁岛",
-      "file": "resource_l3_island_reef.webp",
+      "file": "resource_geo_l3_island_reef_01.webp",
       "type": "stamp",
       "pivot": [
         0.5,
@@ -494,7 +494,7 @@
     {
       "id": "geo_l4_grand_hall_01",
       "name": "大型殿宇",
-      "file": "resource_l4_grand_hall.webp",
+      "file": "resource_geo_l4_grand_hall_01.webp",
       "type": "stamp",
       "pivot": [
         0.5,
@@ -515,7 +515,7 @@
     {
       "id": "geo_l4_family_compound_01",
       "name": "家族院落",
-      "file": "resource_l4_family_compound.webp",
+      "file": "resource_geo_l4_family_compound_01.webp",
       "type": "stamp",
       "pivot": [
         0.5,
@@ -538,7 +538,7 @@
     {
       "id": "ui_paper_ornate",
       "name": "空白 ornate 纸底",
-      "file": "resource_support_ui_paper_ornate.webp",
+      "file": "resource_ui_paper_ornate.webp",
       "type": "support",
       "tags": [
         "paper",
@@ -556,7 +556,7 @@
     {
       "id": "water_sea_01",
       "name": "海面纹理（可选）",
-      "file": "resource_water_water_sea_01.webp",
+      "file": "resource_water_sea_01.webp",
       "type": "support",
       "tags": [
         "water",
@@ -574,7 +574,7 @@
     {
       "id": "geo_l2_wash_stain_tile",
       "name": "水墨洗染",
-      "file": "resource_l2_wash_stain_tile.webp",
+      "file": "resource_geo_l2_wash_stain_tile.webp",
       "type": "support",
       "role": "wash",
       "tags": [
@@ -590,7 +590,7 @@
     {
       "id": "geo_l3_town_01",
       "name": "市镇 A",
-      "file": "resource_l3_town_01.webp",
+      "file": "resource_geo_l3_town_01.webp",
       "type": "architecture",
       "tags": [
         "town",
@@ -605,7 +605,7 @@
     {
       "id": "geo_l3_town_02",
       "name": "市镇 B",
-      "file": "resource_l3_town_02.webp",
+      "file": "resource_geo_l3_town_02.webp",
       "type": "architecture",
       "tags": [
         "town",
@@ -620,7 +620,7 @@
     {
       "id": "geo_l4_plinth_01",
       "name": "殿前石阶",
-      "file": "resource_l4_plinth_01.webp",
+      "file": "resource_geo_l4_plinth_01.webp",
       "type": "architecture",
       "tags": [
         "plinth",

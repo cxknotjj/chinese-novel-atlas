@@ -347,6 +347,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 示意 2D 的网页素材平铺在 atlas-kit 目录下（`resource_*.webp`），直接消费 webp，不再经过构建转换：
 
 - 素材集合以 `atlas-kit/manifest.json` 的 `web` 标记为准；
+- 素材文件名固定为 `resource_<asset id>.webp`（例如 id `geo_l3_market_01` → `resource_geo_l3_market_01.webp`），新增素材按此规则命名；
 - 仓库里的 60-map-surface 模块（安装包中已合并进 `template/viewer.js`）按类别引用这些 webp；缺图时构建失败；
 - `atlas-kit/manifest.json` 是素材路径与 id 的唯一来源：`web: true` 的条目随包分发；构建时解析成 `_assets` 注入页面，代码不写死路径或 asset id。
 
