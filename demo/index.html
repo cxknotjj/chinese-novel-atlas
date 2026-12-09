@@ -4456,6 +4456,56 @@
     return !!graphStage && !graphStage.hidden && !document.hidden;
   }
 
+  /* 布局缓存：按「书名 + 进度 + 节点集合」存最终坐标。
+     刷新时若命中，直接落位并取景，既省掉预热也不再抖动。 */
+  const LAYOUT_CACHE_PREFIX = 'novel-atlas.layout.v1.';
+
+  function layoutCacheKey() {
+    let h = 5381;
+    for (let i = 0; i < nodes.length; i++) {
+      const s = nodes[i].id;
+      for (let j = 0; j < s.length; j++) h = ((h << 5) + h + s.charCodeAt(j)) | 0;
+    }
+    return LAYOUT_CACHE_PREFIX + (document.title || 'atlas') + '#' + cutoff + '#' + nodes.length + '#' + h;
+  }
+
+  function loadLayoutCache() {
+    if (!nodes.length) return false;
+    let raw = null;
+    try { raw = localStorage.getItem(layoutCacheKey()); } catch (e) { return false; }
+    if (!raw) return false;
+    let arr;
+    try { arr = JSON.parse(raw); } catch (e) { return false; }
+    if (!Array.isArray(arr) || arr.length !== nodes.length) return false;
+    // 每条是 [id, x, y]，不能直接 new Map(arr)（那会把 x 当成键值）
+    const pos = new Map();
+    for (let i = 0; i < arr.length; i++) {
+      const it = arr[i];
+      if (!Array.isArray(it) || it.length < 3) return false;
+      pos.set(it[0], { x: +it[1], y: +it[2] });
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const p = pos.get(nodes[i].id);
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+      nodes[i].x = p.x; nodes[i].y = p.y;
+      nodes[i].vx = nodes[i].vy = 0;
+    }
+    return true;
+  }
+
+  function saveLayoutCache() {
+    if (!nodes.length) return;
+    const pos = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) return;   // 坐标异常时宁可不写
+      pos.push([n.id, Math.round(n.x * 10) / 10, Math.round(n.y * 10) / 10]);
+    }
+    try {
+      localStorage.setItem(layoutCacheKey(), JSON.stringify(pos));
+    } catch (e) { /* 隐私模式或空间不足时忽略 */ }
+  }
+
   /** 布局预热：迭代次数随节点规模收缩，避免同步跑满 900 次把主线程卡死。
       小图仍能跑满，大图先粗收敛，剩余交给动画帧渐进完成。 */
   function beginWarmLayout() {
@@ -4473,6 +4523,7 @@
       fitView();
     }
     alpha = Math.min(alpha, 0.12);   // 剩余收敛保持短促，避免长时间缓慢漂移
+    saveLayoutCache();
     needsDraw = true;
   }
 
@@ -5111,8 +5162,17 @@
     const now = performance.now();
     if (!graphVisible()) { requestAnimationFrame(loop); return; }
 
-    // 首次拿到实体数据后再启动预热：link 形态下数据是异步载入的
-    if (!layoutWarmed && nodes.length) beginWarmLayout();
+    // 首次拿到实体数据后：优先复用上次的布局坐标，没有缓存才启动预热
+    if (!layoutWarmed && nodes.length) {
+      if (loadLayoutCache()) {
+        layoutWarmed = true;
+        alpha = 0;
+        fitView();
+        needsDraw = true;
+      } else {
+        beginWarmLayout();
+      }
+    }
 
     stepCamera(now);
     if (warmLeft > 0) {
