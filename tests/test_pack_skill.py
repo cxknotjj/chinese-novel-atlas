@@ -3,7 +3,7 @@
 平台（配置技能 → 上传压缩包）只接受「根目录 / 二级目录 / 文件」，
 超过就会拒绝解析；而 novel_atlas 包在安装包里是 scripts/na_*.py 扁平模块，
 必须真的能被 _bootstrap 的 MetaPathFinder 加载，且包内不能再套任何归档。
-两个约定都在这条测试里守住。
+两个约定都在这条测试里守住；另守住压缩前的内容体积不超过 3 MiB。
 """
 
 import json
@@ -17,9 +17,34 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FICTIONAL = ROOT / "output" / "fictional"
+SKILL = ROOT / "skills" / "novel-atlas"
+SIZE_LIMIT = 3 * 1024 * 1024
+TEXT_SUFFIXES = {
+    ".py", ".md", ".js", ".css", ".html", ".json", ".jsonl",
+    ".txt", ".yml", ".yaml", ".toml", ".svg", ".webmanifest",
+}
+
+
+def _logical_size(path: Path) -> int:
+    """按 LF 归一化后的内容体积；Windows 检出的 CRLF 不应算成内容增长。"""
+    data = path.read_bytes()
+    if path.suffix.lower() in TEXT_SUFFIXES:
+        return len(data.replace(b"\r\n", b"\n"))
+    return len(data)
 
 
 class PackSkillTest(unittest.TestCase):
+    def test_unpacked_skill_under_3_mib(self):
+        """压缩前的 skill 内容必须小于 3 MiB，超了就在打包前拦下。"""
+        files = [p for p in SKILL.rglob("*")
+                 if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"]
+        total = sum(_logical_size(p) for p in files)
+        self.assertLess(
+            total, SIZE_LIMIT,
+            f"skill 压缩前 {total / 1024 / 1024:.2f} MiB（{total} B），超过 3 MiB；"
+            "先压缩素材或删掉不再引用的文件",
+        )
+
     def test_upload_package_is_two_levels_and_runnable(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "novel-atlas.zip"
