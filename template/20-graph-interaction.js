@@ -164,7 +164,8 @@
       const n = dragNode;
       const dist = Math.hypot(e.clientX - n._px, e.clientY - n._py);
       const tapSlop = e.pointerType === 'mouse' ? 6 : 12;
-      if (dist < tapSlop) select(n.id); else n.fixed = false;
+      if (dist < tapSlop) select(n.id);
+      else { n.fixed = false; saveLayoutCache(); }   // 手动拖过节点，记住这次布局
     } else if (pressNode && !moved) {
       select(pressNode.id);                    // 触屏轻点节点
     } else if (clickedEmpty && !moved) {

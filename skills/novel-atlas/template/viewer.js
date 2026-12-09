@@ -1144,6 +1144,7 @@
   let userTouched = false;      // 用户动过相机后，预热结束不再自动 fit，避免抢镜头
   let warmLeft = 0;
   let layoutWarmed = false;
+  let wasSettling = false;      // 用于在布局停下的那一刻刷新缓存
   // 绘制期高频调用的小缓存：颜色混合结果、标签文字宽度
   const mixCache = new Map();
   const labelWidthCache = new Map();
@@ -1883,6 +1884,8 @@
 
     // 只有布局在动、交互动画未结束、或状态刚变化时才重绘
     const settling = warmLeft > 0 || alpha >= 0.008;
+    if (wasSettling && !settling) saveLayoutCache();   // 布局刚停下：把最新坐标写回缓存
+    wasSettling = settling;
     const animating = !!camAnim || ripples.length > 0 || selectId != null || now < animUntil;
     if (settling || animating || needsDraw) {
       draw();
@@ -2059,7 +2062,8 @@
       const n = dragNode;
       const dist = Math.hypot(e.clientX - n._px, e.clientY - n._py);
       const tapSlop = e.pointerType === 'mouse' ? 6 : 12;
-      if (dist < tapSlop) select(n.id); else n.fixed = false;
+      if (dist < tapSlop) select(n.id);
+      else { n.fixed = false; saveLayoutCache(); }   // 手动拖过节点，记住这次布局
     } else if (pressNode && !moved) {
       select(pressNode.id);                    // 触屏轻点节点
     } else if (clickedEmpty && !moved) {
