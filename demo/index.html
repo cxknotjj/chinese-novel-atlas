@@ -1545,12 +1545,10 @@
   canvas { background: transparent; }
 
   /* ---------- 百科 ---------- */
-  /* 分类切换条：吸顶，横向可滚动，移动端与桌面共用 */
+  /* 分类切换条：随内容正常排布，横向可滚动，移动端与桌面共用 */
   #wiki .wiki-tabs {
-    position: sticky; top: 0; z-index: 6;
     display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 26px;
     margin: 0 0 2px; padding: 12px 0 0;
-    background: linear-gradient(var(--paper) 80%, rgba(250,249,245,0));
     overflow-x: auto; overflow-y: hidden;
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
