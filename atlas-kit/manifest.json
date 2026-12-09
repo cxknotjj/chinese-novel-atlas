@@ -511,27 +511,6 @@
       ],
       "bytes": 133862,
       "web": true
-    },
-    {
-      "id": "geo_l4_family_compound_01",
-      "name": "家族院落",
-      "file": "resource_geo_l4_family_compound_01.webp",
-      "type": "stamp",
-      "pivot": [
-        0.5,
-        0.875
-      ],
-      "size": [
-        768,
-        768
-      ],
-      "media": "webp",
-      "tags": [
-        "stamp",
-        "architecture"
-      ],
-      "bytes": 121120,
-      "web": true
     }
   ],
   "support_assets": [
@@ -570,22 +549,6 @@
       "note": "可选纹理；world.water_bodies[].texture 指向它时启用，默认仍用代码水色、海岸边带与波纹。",
       "web": true,
       "role": "seaTexture"
-    },
-    {
-      "id": "geo_l2_wash_stain_tile",
-      "name": "水墨洗染",
-      "file": "resource_geo_l2_wash_stain_tile.webp",
-      "type": "support",
-      "role": "wash",
-      "tags": [
-        "wash",
-        "paper"
-      ],
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "web": true
     },
     {
       "id": "geo_l3_town_01",
@@ -638,6 +601,6 @@
     "worlds/test-novel/world.json"
   ],
   "renderer": "render_map.py",
-  "raster_count": 28,
-  "web_asset_count": 28
+  "raster_count": 26,
+  "web_asset_count": 26
 }

@@ -39,7 +39,7 @@
       {"asset": "geo_l3_island_reef_01", "x": 0.86, "y": 0.38, "w": 0.060, "opacity": 0.85}
     ],
     "architecture": [
-      {"asset": "geo_l4_family_compound_01", "x": 0.33, "y": 0.55, "w": 0.034},
+      {"asset": "geo_l3_town_01", "x": 0.33, "y": 0.55, "w": 0.034},
       {"asset": "geo_l4_grand_hall_01", "x": 0.45, "y": 0.43, "w": 0.038},
       {"asset": "geo_l3_market_01", "x": 0.55, "y": 0.64, "w": 0.034},
       {"asset": "arch_dock_01", "x": 0.78, "y": 0.66, "w": 0.070}
