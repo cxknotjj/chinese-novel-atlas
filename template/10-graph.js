@@ -193,6 +193,52 @@
   const ripples = [];
   let pointer = { x: 0, y: 0 };
 
+  /* 渲染调度：静止时不再逐帧重绘。
+     needsDraw 由交互/数据变化置位；animUntil 覆盖 hover、选中过渡等短动画；
+     warmLeft > 0 表示布局预热还没跑完，需要持续出帧。 */
+  let needsDraw = true;
+  let animUntil = 0;
+  let userTouched = false;      // 用户动过相机后，预热结束不再自动 fit，避免抢镜头
+  let warmLeft = 0;
+  let layoutWarmed = false;
+
+  const graphStage = document.getElementById('stage');
+  function graphVisible() {
+    return !!graphStage && !graphStage.hidden && !document.hidden;
+  }
+
+  /** 布局预热：迭代次数随节点规模收缩，避免同步跑满 900 次把主线程卡死。
+      小图仍能跑满，大图先粗收敛，剩余交给动画帧渐进完成。 */
+  function beginWarmLayout() {
+    if (!nodes.length) return;
+    layoutWarmed = true;
+    warmLeft = Math.max(120, Math.min(900, Math.round(100000 / nodes.length)));
+    alpha = 1;
+    needsDraw = true;
+  }
+
+  function finishWarmLayout() {
+    if (!userTouched) {
+      spreadLayoutAspect();
+      normalizeLayoutScale();
+      fitView();
+    }
+    alpha = Math.min(alpha, 0.12);   // 剩余收敛保持短促，避免长时间缓慢漂移
+    needsDraw = true;
+  }
+
+  window.addEventListener('pointermove', () => {
+    animUntil = performance.now() + 380;
+    needsDraw = true;
+  }, { passive: true, capture: true });
+  ['pointerdown', 'wheel', 'keydown'].forEach(ev => {
+    window.addEventListener(ev, () => {
+      userTouched = true;
+      animUntil = performance.now() + 380;
+      needsDraw = true;
+    }, { passive: true, capture: true });
+  });
+
   function mixHex(a, b, t) {
     const parse = c => {
       c = (c || '#999').replace('#', '');
@@ -291,6 +337,9 @@
 
     candidates.forEach(l => {
       const a = toScreen(l.s), b = toScreen(l.t);
+      // 两端都远在视口外时不必测宽排版
+      if (Math.max(a.x, b.x) < -80 || Math.min(a.x, b.x) > W + 80 ||
+          Math.max(a.y, b.y) < -80 || Math.min(a.y, b.y) > H + 80) return;
       const dx = b.x - a.x, dy = b.y - a.y;
       const len = Math.hypot(dx, dy) || 1;
       if (len < 54) return;
@@ -332,6 +381,7 @@
     canvas.width = W * DPR; canvas.height = H * DPR;
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    needsDraw = true;
   }
 
   function tick() {
@@ -522,9 +572,17 @@
     const focus = hoverId || selectId;
     const hot = focus ? new Set([focus, ...(adj.get(focus) || [])]) : null;
 
+    // 视口裁剪：屏幕外（含少量余量）的节点与连线不参与绘制
+    const cullPad = 32 / Math.max(view.k, 0.05);
+    const vx0 = -view.x / view.k - cullPad;
+    const vy0 = -view.y / view.k - cullPad;
+    const vx1 = (W - view.x) / view.k + cullPad;
+    const vy1 = (H - view.y) / view.k + cullPad;
 
     links.forEach(l => {
       if (!visibleLink(l)) return;
+      if (Math.max(l.s.x, l.t.x) < vx0 || Math.min(l.s.x, l.t.x) > vx1 ||
+          Math.max(l.s.y, l.t.y) < vy0 || Math.min(l.s.y, l.t.y) > vy1) return;
       const st = REL_STYLE[l.type] || REL_STYLE.social;
       const sameGroup = l.s.ref.group === l.t.ref.group;
       const isHover = l === hoverLink;
@@ -545,6 +603,9 @@
     const labelQueue = [];
     nodes.forEach(n => {
       if (!visibleNode(n)) return;
+      // 节点半径外扩 1.4 倍，覆盖选中呼吸环与描边后再判断是否在视口内
+      if (n.x + n.r * 1.4 < vx0 || n.x - n.r * 1.4 > vx1 ||
+          n.y + n.r * 1.4 < vy0 || n.y - n.r * 1.4 > vy1) return;
       const targetDim = (focus && !hot.has(n.id)) ? 1 : 0;
       n.dimT += (targetDim - n.dimT) * 0.16;
       const targetSel = n.id === selectId ? 1 : 0;
@@ -664,9 +725,29 @@
   }
 
   function loop() {
-    stepCamera(performance.now());
-    tick();
-    draw();
+    const now = performance.now();
+    if (!graphVisible()) { requestAnimationFrame(loop); return; }
+
+    // 首次拿到实体数据后再启动预热：link 形态下数据是异步载入的
+    if (!layoutWarmed && nodes.length) beginWarmLayout();
+
+    stepCamera(now);
+    if (warmLeft > 0) {
+      const chunk = Math.min(warmLeft, 12);
+      for (let i = 0; i < chunk; i++) tick();
+      warmLeft -= chunk;
+      if (warmLeft === 0) finishWarmLayout();
+    } else {
+      tick();
+    }
+
+    // 只有布局在动、交互动画未结束、或状态刚变化时才重绘
+    const settling = warmLeft > 0 || alpha >= 0.008;
+    const animating = !!camAnim || ripples.length > 0 || selectId != null || now < animUntil;
+    if (settling || animating || needsDraw) {
+      draw();
+      needsDraw = false;
+    }
     requestAnimationFrame(loop);
   }
 

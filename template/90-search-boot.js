@@ -244,8 +244,4 @@
   if (bootQuery.get('slice')) mapSlice = bootQuery.get('slice');
   setView(readViewParam()).then(prefetchAllSlices, prefetchAllSlices);
   requestAnimationFrame(loop);
-  for (let i = 0; i < 900; i++) tick();
-  spreadLayoutAspect();
-  normalizeLayoutScale();
-  fitView();
-  alpha = 0.03;
+  // 布局预热不在这里同步跑：loop 首次拿到实体后分帧执行，避免大图卡住首屏
