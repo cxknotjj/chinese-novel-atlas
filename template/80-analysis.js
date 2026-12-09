@@ -2,6 +2,8 @@
    职责：势力版图 / 章节节奏 / 境界表 / 伏笔 */
   /* ================= 势力版图 ================= */
   let powerOnlyOwned = false;
+  const POWER_PAGE_SIZE = 10;
+  let powerPage = 0;
 
   function powerRowsData() {
     const tops = orgEntities.filter(o => {
@@ -48,6 +50,9 @@
       relPairs.push({ type: r.type, a: so.name, b: to.name });
     });
     const visibleRows = powerOnlyOwned ? rows.filter(r => r.places.length) : rows;
+    const powerPages = Math.max(1, Math.ceil(visibleRows.length / POWER_PAGE_SIZE));
+    powerPage = Math.min(powerPage, powerPages - 1);
+    const pageRows = visibleRows.slice(powerPage * POWER_PAGE_SIZE, (powerPage + 1) * POWER_PAGE_SIZE);
 
     const placeChip = p => {
       const info = placeOwnerInfo(p);
@@ -91,7 +96,7 @@
     scopeBtns[powerOnlyOwned ? 1 : 0].classList.add('on');
 
     const tbody = views.power.querySelector('tbody');
-    visibleRows.forEach(r => {
+    pageRows.forEach(r => {
       const tr = tplEl('tpl-power-row');
       if (!r.places.length) tr.classList.add('power-gap-row');
       const orgBtn = tr.querySelector('.power-org');
@@ -124,6 +129,9 @@
       tbody.append(tr);
     });
 
+    const pager = pagerEl(visibleRows.length, powerPage, POWER_PAGE_SIZE, 'powerpage');
+    if (pager) views.power.querySelector('.power-pager').append(pager);
+
     const extras = views.power.querySelectorAll('.power-extra-card');
     const disputeHost = extras[0].querySelector('.chips');
     if (disputed.length + special.length) {
@@ -147,7 +155,15 @@
 
     views.power.querySelectorAll('[data-power-scope]').forEach(b => b.addEventListener('click', () => {
       powerOnlyOwned = b.dataset.powerScope === 'owned';
+      powerPage = 0;
       renderPower();
+    }));
+    views.power.querySelectorAll('[data-powerpage]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled) return;
+      powerPage = +b.dataset.powerpage;
+      renderPower();
+      const wrap = views.power.querySelector('.power-wrap');
+      if (wrap) wrap.scrollIntoView({ block: 'start' });
     }));
     views.power.querySelectorAll('[data-power-org]').forEach(b => b.addEventListener('click', () => select(b.dataset.powerOrg)));
     views.power.querySelectorAll('[data-power-place]').forEach(b => b.addEventListener('click', () => openPlace(b.dataset.powerPlace)));
