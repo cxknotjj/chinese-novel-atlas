@@ -7892,7 +7892,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
     // 岛礁必须用岛屿底件：没有这条规则时，未显式配图的海岛只能画成一个空心圆点
     if (/岛|屿|礁/.test(name)) return n.rank === 3 ? ATLAS_AUTO_STAMP.reef : ATLAS_AUTO_STAMP.island;
-    // 海上的山（如青云山）按「海上孤峰」处理，同样不再留空点
+    // 海上的山/峰/崖按「海上孤峰」处理，同样不再留空点
     if (n.ref && n.ref.branch === 'ocean' && /山|峰|崖|岭/.test(name)) return ATLAS_AUTO_STAMP.seaPeak;
     const type = atlasMarkerTypeOf(n);
     if (type === 'city') {
@@ -7907,6 +7907,47 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
   const FEATHER_CACHE = new Map();
   let ATLAS_WASH_PATTERN = null;
+  // 程序化 wash 砖：替代原来的水墨洗染 webp，避免资源文件依赖
+  function atlasWashTile() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, S, S);
+    // 分层随机椭圆：深褐 + 浅米，模拟水墨洇开
+    const blobs = [
+      [0.25, 0.30, 0.22, 0.18, 0.050, 'rgba(120,96,64,'],
+      [0.70, 0.42, 0.28, 0.22, 0.040, 'rgba(150,120,80,'],
+      [0.48, 0.72, 0.20, 0.16, 0.045, 'rgba(130,100,70,'],
+      [0.15, 0.75, 0.16, 0.12, 0.035, 'rgba(110,88,58,'],
+      [0.82, 0.78, 0.18, 0.14, 0.030, 'rgba(140,112,76,'],
+      [0.55, 0.18, 0.14, 0.10, 0.030, 'rgba(160,132,92,']
+    ];
+    blobs.forEach(([fx, fy, rw, rh, a, col]) => {
+      g.save();
+      g.translate(S * fx, S * fy);
+      g.scale(rw * 2, rh * 2);
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      rg.addColorStop(0, col + a + ')');
+      rg.addColorStop(0.7, col + (a * 0.4) + ')');
+      rg.addColorStop(1, col + '0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(0, 0, 1, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+    // 噪点细点，让拼缝处不那么「块」
+    for (let i = 0; i < 220; i++) {
+      const x = (i * 37 % S), y = (i * 67 % S);
+      g.fillStyle = (i % 3) ? 'rgba(110,88,60,0.05)' : 'rgba(180,155,115,0.05)';
+      g.fillRect(x, y, 1, 1);
+    }
+    c.complete = true;
+    c.naturalWidth = S;
+    c.naturalHeight = S;
+    return c;
+  }
   // 给素材四周做透明度渐隐，避免贴图硬边；结果按图片 + 羽化比例缓存。
   function featheredImage(img, feather = 0.08) {
     if (!img || !img.complete || !img.naturalWidth) return img;
@@ -7948,7 +7989,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   const ATLAS_SUPPORT = {
     paper: (assetByRole('paper') || {}).src || EMPTY_SRC,
     sea: (assetByRole('seaTexture') || {}).src || EMPTY_SRC,
-    wash: (assetByRole('wash') || {}).src || EMPTY_SRC
+    // wash 不再依赖素材文件：没有对应 role 时退化为程序化生成
+    wash: (assetByRole('wash') || {}).src || null
   };
   // L1 底形：按区域 shape 自动选用；regions[].base 可显式覆盖（id 同样来自清单）。
   const ATLAS_BASES = {
@@ -8234,15 +8276,19 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       ctx.stroke();
     });
     // 3) 水渍纹理：正片叠底压进纸里，避免整片纯色
-    const wash = mapAsset(ATLAS_SUPPORT.wash);
-    const hasWash = wash.complete && !!wash.naturalWidth;
-    if (hasWash && !ATLAS_WASH_PATTERN) ATLAS_WASH_PATTERN = ctx.createPattern(wash, 'repeat');
+    //    优先素材 wash；没有素材时用程序化 canvas 砖兜底，不再依赖 webp。
+    if (!ATLAS_WASH_PATTERN) {
+      const washImg = ATLAS_SUPPORT.wash ? mapAsset(ATLAS_SUPPORT.wash) : atlasWashTile();
+      if (washImg.complete && washImg.naturalWidth) {
+        ATLAS_WASH_PATTERN = ctx.createPattern(washImg, 'repeat');
+      }
+    }
     // 纹理锚在世界坐标：缩放/平移时跟着地图走，不会在纸面上「游」
-    if (hasWash && ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
+    if (ATLAS_WASH_PATTERN && ATLAS_WASH_PATTERN.setTransform && typeof DOMMatrix === 'function') {
       const kx = mapView.kx || mapView.k || 1, ky = mapView.ky || kx;
       ATLAS_WASH_PATTERN.setTransform(new DOMMatrix([25 * kx / 1024, 0, 0, 25 * ky / 1024, mapView.x, mapView.y]));
     }
-    if (hasWash && ATLAS_WASH_PATTERN) {
+    if (ATLAS_WASH_PATTERN) {
       traceAll();
       ctx.globalCompositeOperation = 'multiply';
       ctx.globalAlpha = sea ? 0.18 : 0.26;
