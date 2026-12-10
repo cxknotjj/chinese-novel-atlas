@@ -63,14 +63,6 @@
 | 产出 | 一份 `atlas/` 档案：按域切片的实体、关系、地点、伏笔、境界与概念，数量以实际抽取为准 |
 | 抽取方式 | 80 批 × 10 章，8 并发 → 合并校验 |
 
-跑完得到三个结论：
-
-**一、伏笔台账会区分「已回收」与「到第 800 章仍未回收」。** 具体条数以 demo 首页为准；判据不是「埋了多久」，而是**多久没被再提过**——第 7 章埋、第 196 章还在提的主线不该报警；第 20 章埋、第 73 章后再没出现的才该报。这一条否掉了两种常见做法，理由见[判定规则](skills/novel-atlas/references/schema.md#status-判定规则)。
-
-**二、沉默最久的一条从第 7 章起就没再出现，跨 793 章。** 它是韩立修行的起点（一丝与正阳劲截然不同的凉气），此后再未被文本提及。工具标「超期」是对的——对读者来说，这个来历确实悬了 793 章。
-
-**三、境界名成体系出现得晚，必须全局定义。** 这本书早期主要用功法层数标修为，标准境界名到第 127 章的体系总述才成序列出现；逐批抽取时各批各自编号，10 个批次里有 9 个的 `realms` 是空的，剩下那个把「筑基」排成了 `order: 1`。所以境界必须在抽取前全局扫描（`realms.py write` → 人工核对 → `merge.py` 注入），不能由批次各自建立。这正是 [境界全局定义](skills/novel-atlas/references/schema.md) 那条硬约束的来历。
-
 | 人物图谱：362 个角色按关系聚簇，点节点看档案 | 设定百科：306 条设定速查 |
 |---|---|
 | ![人物图谱：按关系网络聚簇，点节点看档案](docs/screenshots/graph-fanren.png) | ![设定百科：人物、势力、地点、概念、境界速查](docs/screenshots/wiki-fanren.png) |
@@ -90,10 +82,6 @@
 | 手机端总览（390px） | 手机端地图（390px） |
 |---|---|
 | ![手机端总览：KPI 2 列，入口单列，阅读进度条两行](docs/screenshots/reader-home-mobile.png) | ![手机端地图：工具栏换行，画布单指拖拽平移](docs/screenshots/map-mobile.png) |
-
-> **「未回收」不等于「作者忘了」。** 只分析了前 800 章，全书 2443 章，大量线索在第 800 章后才收。准确表述是「到第 800 章为止仍未回收」——这是读者视角的事实记录，不是对作品的判断。原文与分析档案不随仓库分发（`novals/`、`output/` 均已忽略）。
-
-地图集与地图从 390px 起可用；桌面端最小字号 12px，地图桌面端右键拖拽平移、移动端单指拖拽平移，缩放百分比实时显示。
 
 每个视图都有独立地址：`?view=graph`、`?view=map`、`?view=foreshadow`……刷新或分享都停在同一页；再带上 `?cutoff=349` 就能连同阅读进度一起分享。
 
@@ -124,9 +112,7 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 `-g` 全局安装，所有目录可用；去掉 `-g` 只装到当前目录。更新时重跑同一条命令即可。
 
-**skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。资源由 `scripts/sync_skills.py` 同步；素材路径与数量以 `atlas-kit/manifest.json` 为准。**改代码改仓库根的 `scripts/` 与 `template/`**，再跑 `python scripts/sync_skills.py`；直接改 Skill 安装目录里的脚本副本，下次同步会被根目录版本覆盖。
-
-**参数只有一处真源**：每个脚本都有 `build_parser()`，`main()` 只是 `build_parser().parse_args()`。`scripts/na_schema.py`（导入名 `novel_atlas.schema`）把它反射成 JSON Schema——`all_tools()` 给出按动作拆开的 tool 定义（有子命令的 `audit` / `realms` / `mentions` / `place_levels` / `atlas_map` 会拆成多个）。所以加参数只改 argparse，CLI 与 schema 自动同步；`tests/test_parser_reflection.py` 用「子进程 `--help` 必须等于 `build_parser().format_help()`」守住这条。schema 本身可以直接拿去做 MCP tool 定义，但 MCP server 没有实现——`--json` 加上这套反射，前置条件已经齐了。
+**skill 是自包含的**：`scripts/`、`template/`、`references/` 与地图素材都随它一起装进去（六个流程共用同一套脚本与模板），装完即可运行，**不需要 clone 仓库**。
 
 装完后在你正在用的 Agent（Claude Code / Codex / 任何能读 `SKILL.md` 的工具）里直接说：
 
@@ -302,17 +288,6 @@ python -m unittest discover -s tests -v
 覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色，以及按域加载的域表与 atlas 迁移。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
 
 准确率用 gold set 量，不靠手感：`eval/gold/` 放人工标注（章节标题、实体、地点、关系、伏笔、境界），`scripts/accuracy.py` 拿它给一次拆书打分——召回、精确（扣过并/欠并/标注错误）、首现章偏差、证据有效率。改 prompt 或改规则前后各跑一次，指标掉了就是回归。`tests/test_accuracy.py` 守的是指标口径，不是分数。每次重跑数据后跑 `python eval/score.py`：它把 gold 与 `output/` 自动配对，复用同一套口径，把完整报告写进 `eval/runs/<书名>-<章数>.json`、摘要写进 `eval/runs/latest.json`（带候选文件 sha256），重跑前后 `git diff` 就是指标变化。这套是**仓库侧**的开发工具，不随 skill 包分发（gold 带原文内容、只对一本书有效；脚本单独进包只会让人撞上「找不到 gold set」）。
-
----
-
-## 不做什么
-
-- 不写小说、不续写、不改文风。
-- 不做作者工作台、连载提醒、改稿清单、编辑审稿流。
-- 不做通用 RAG 聊天；先查结构，再回原文，答案必须带坐标。
-- 不做精确 GIS；示意地图不承担经纬度、比例尺、真实海岸线。
-- 不做 SaaS 书库；默认本地，稿件不上传、不训练。
-- 不继续加 tabs；九个视图够多，下一步是收口成小说设定地图集。
 
 ---
 
