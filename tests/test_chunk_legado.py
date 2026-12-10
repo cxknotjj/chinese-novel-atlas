@@ -1,0 +1,110 @@
+"""chunk.py 的 legado 式分章改造回归。
+
+覆盖三类问题：
+1. 卷间章号重新编号曾被「递增过滤」静默清章；
+2. 标题变体（方括号 / 圆括号 / 长水印 / 廿 / 大写数字）曾整本 fallback；
+3. 顺序号 / source_ch 契约：ch 连续、原文章号可追溯、重号不覆盖文件。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CHUNK = ROOT / "scripts" / "chunk.py"
+BODY = "这是本章的正文内容，字数足够长。" * 30
+
+
+def book(tmp, titles, min_chars="0", extra=()):
+    """按给定标题序列造一本书，返回 (src, out)。"""
+    src = Path(tmp) / "book.txt"
+    lines = []
+    for title in titles:
+        lines.append(title)
+        lines.append(BODY)
+    src.write_text("\n".join(lines), encoding="utf-8")
+    out = Path(tmp) / "out"
+    proc = subprocess.run(
+        [sys.executable, str(CHUNK), "--book", str(out), "--src", str(src),
+         "--min-chars", min_chars, *extra],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    return out, proc
+
+
+def meta_of(out):
+    return json.loads((out / "chunk-meta.json").read_text(encoding="utf-8"))
+
+
+class LegadoChunkTest(unittest.TestCase):
+    def test_volume_renumbering_keeps_all_chapters(self):
+        """第九卷止于 4、第十卷从 3 重启：旧版递增过滤会丢掉后 2 章。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}章 前卷{i}" for i in range(1, 5)] + \
+                     [f"第十卷 新卷 第{i}章 后卷{i}" for i in range(3, 6)]
+            out, proc = book(tmp, titles)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            meta = meta_of(out)
+            self.assertEqual(meta["chapters_found"], 7)
+            self.assertEqual(meta["chapters_written"], 7)
+            titles_got = [c["title"] for c in meta["chapters"]]
+            self.assertIn("后卷3", titles_got)
+            self.assertIn("后卷5", titles_got)
+
+    def test_sequential_ch_and_source_ch(self):
+        """ch 是连续的 1..N；source_ch 保留原文章号供追溯。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}章 章{i}" for i in range(1, 4)] + \
+                     [f"第十卷 新卷 第{i}章 重启{i}" for i in range(2, 5)]
+            out, _ = book(tmp, titles)
+            meta = meta_of(out)
+            self.assertEqual([c["ch"] for c in meta["chapters"]], [1, 2, 3, 4, 5, 6])
+            self.assertEqual([c["source_ch"] for c in meta["chapters"]],
+                             [1, 2, 3, 2, 3, 4])
+            self.assertTrue(all((out / "chapters" / f"ch-{c['ch']:04d}.txt").exists()
+                                for c in meta["chapters"]))
+            self.assertTrue(meta["renumbered_chapters"])
+
+    def test_bracket_and_watermark_titles(self):
+        """【】/〈〉/（）包裹、长水印标题、廿式章号都要能识别。"""
+        variants = [
+            lambda i: f"【第{i}章】括号标题{i}",
+            lambda i: f"〈第{i}章〉尖括号标题{i}",
+            lambda i: f"（第{i}章）圆括号标题{i}",
+            lambda i: f"第{i}章 水印标题{i}" + " 最新网址www.example.com免费阅读" * 5,
+            lambda i: f"第廿{i}章 廿式标题{i}",
+        ]
+        for fmt in variants:
+            with self.subTest(title=fmt(1)):
+                with tempfile.TemporaryDirectory() as tmp:
+                    out, proc = book(tmp, [fmt(i) for i in range(1, 6)])
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    meta = meta_of(out)
+                    self.assertFalse(meta["used_fallback"],
+                                     f"不应走兜底：{fmt(1)} / {meta['detected_mode']}")
+                    self.assertEqual(meta["chapters_written"], 5)
+
+    def test_missing_chapter_number_in_source(self):
+        """原文缺号不应生成空洞：ch 连续，source_ch 跳过缺号。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}章 章{i}" for i in (1, 2, 4, 5, 6)]
+            out, _ = book(tmp, titles)
+            meta = meta_of(out)
+            self.assertEqual([c["ch"] for c in meta["chapters"]], [1, 2, 3, 4, 5])
+            self.assertEqual([c["source_ch"] for c in meta["chapters"]],
+                             [1, 2, 4, 5, 6])
+
+    def test_candidates_still_present(self):
+        """candidates 字段保留，便于诊断模式投票。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out, _ = book(tmp, [f"第{i}章 章{i}" for i in range(1, 5)])
+            meta = meta_of(out)
+            self.assertTrue(meta["candidates"])
+            self.assertTrue(any(c["mode"] == "chapter_zh" for c in meta["candidates"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
