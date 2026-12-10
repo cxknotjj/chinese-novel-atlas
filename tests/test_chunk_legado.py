@@ -97,6 +97,28 @@ class LegadoChunkTest(unittest.TestCase):
             self.assertEqual([c["source_ch"] for c in meta["chapters"]],
                              [1, 2, 4, 5, 6])
 
+    def test_body_sentences_are_not_chapter_titles(self):
+        """正文里的「一场激斗。」「第二场便由…。」不能被当成节标题。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}节 真标题{i}" for i in range(1, 6)]
+            src = Path(tmp) / "book.txt"
+            lines = []
+            for i, t in enumerate(titles, 1):
+                lines.extend([t, BODY])
+                if i == 2:
+                    lines.extend(["一场激斗展开，花酒行者迅速掌控场面，很快家老们全部瘫倒在地上。",
+                                  BODY])
+                    lines.extend(["第二场便由方源下场，鉴于方源是七转战力，蛊仙不敢托大。", BODY])
+            src.write_text("\n".join(lines), encoding="utf-8")
+            out = Path(tmp) / "out"
+            subprocess.run(
+                [sys.executable, str(CHUNK), "--book", str(out), "--src", str(src),
+                 "--min-chars", "0", "--quiet"],
+                capture_output=True, text=True, encoding="utf-8")
+            meta = meta_of(out)
+            self.assertEqual(meta["chapters_written"], 5)
+            self.assertFalse(any("。" in c["title"] for c in meta["chapters"]))
+
     def test_candidates_still_present(self):
         """candidates 字段保留，便于诊断模式投票。"""
         with tempfile.TemporaryDirectory() as tmp:

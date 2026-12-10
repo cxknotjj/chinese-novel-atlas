@@ -80,9 +80,10 @@ MODES = [
      re.compile(rf"^\s*第?(?P<num>{NUM_LOOSE})[章回]\s*[：:·]?\s*(?P<title>.*)$"),
      "第X章 章名"),
 
-    # 第X节 / 第X集 / 第X篇 —— 负向断言排除「节课」「集合」「篇张」正文
+    # 第X节 / 第X集 / 第X篇 —— 必须带「第」，负向断言排除「节课」「集合」等正文
+    # 原版允许省略「第」且含「场/幕」，会把「一场激斗」「第二场便由…」当标题
     ("section_zh",
-     re.compile(rf"^\s*第?(?P<num>{NUM_LOOSE})(?:节(?!课)|集(?![合和])|篇(?!张)|幕|场)"
+     re.compile(rf"^\s*第(?P<num>{NUM_LOOSE})(?:节(?!课)|集(?![合和])|篇(?!张))"
                 rf"\s*[：:]?\s*(?P<title>.*)$"),
      "第X节 标题"),
 
@@ -290,10 +291,16 @@ def scan_mode(lines, pat):
         num = cn2int(gd.get("num") or "")
         if num is None:
             continue
+        title = (gd.get("title") or "").strip()
+        # 正文里的「第二场便由方源下场。」这种完整句子不是标题：
+        # 长标题以句末标点收尾就当作正文噪音丢掉。短标题（「古月方源！」）
+        # 保留——网文里这种情绪化短章名很常见。
+        if len(title) > 15 and title.endswith(("。", "！", "？", "；", "…")):
+            continue
         hits.append({
             "line": i,
             "num": num,
-            "title": (gd.get("title") or "").strip(),
+            "title": title,
             "vol": cn2int(gd["vol"]) if gd.get("vol") else None,
             "volname": (gd.get("volname") or "").strip() or None,
         })
