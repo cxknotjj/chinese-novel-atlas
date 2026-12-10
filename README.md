@@ -16,7 +16,7 @@
 [功能文档](docs/功能文档.md) ·
 [English](README_EN.md)
 
-## ⚡ 3 分钟看懂
+## ⚡ 3 分钟看懂           
 
 - **先看效果（不用安装）**：打开[在线 Demo](https://deerfect.me/chinese-novel-atlas/demo/)，拖动顶部阅读进度条——人物、地点、关系、伏笔和地图会一起截断到第 N 章。
 - **拆自己的书**：按下方「安装」一节装好 skill，在 Agent 里说“拆《我的书》”；完整流程见 [analyze](skills/novel-atlas/references/analyze.md)。
