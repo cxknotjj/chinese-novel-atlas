@@ -98,18 +98,15 @@ class ChunkFormatTest(unittest.TestCase):
 
             meta = json.loads((out / "chunk-meta.json").read_text(encoding="utf-8"))
             titles = [r["title"] for r in meta["chapters"]]
-            self.assertEqual(titles, ["测试章1", "测试章2", "测试章3", "番外 后日谈"],
-                             f"真章 1-3 必须原位保留，结尾番外顺延为 ch4：{titles}")
-            self.assertEqual(meta["chapters_written"], 4)
-            # 没占到空号的两个特殊标题要说明去向
-            self.assertEqual(meta["absorbed_specials"], ["楔子", "番外 小店日常"])
-            self.assertIn("楔子", log)
-            # 楔子进前言，章间番外并入第 2 章正文，正文都不丢
-            front = (out / "front-matter.txt").read_text(encoding="utf-8")
-            self.assertIn("楔子", front)
-            ch2 = (out / "chapters" / "ch-0002.txt").read_text(encoding="utf-8")
-            self.assertIn("番外 小店日常", ch2)
-            self.assertIn("番外里的日常正文", ch2)
+            # legado 式：楔子/番外由目录规则直接命中，作为独立章（整行标题）；
+            # 真章保留原文号，按 ch 顺序连续编号，一个都不丢。
+            self.assertEqual(titles, ["楔子", "第1章 测试章1", "第2章 测试章2",
+                                      "番外 小店日常", "第3章 测试章3", "番外 后日谈"],
+                             f"真章 1-3 与楔子/番外都保留：{titles}")
+            self.assertEqual(meta["chapters_written"], 6)
+            self.assertEqual(meta["absorbed_specials"], [])
+            ch1 = (out / "chapters" / "ch-0001.txt").read_text(encoding="utf-8")
+            self.assertIn("上古年间的一段引子", ch1)
 
     def test_special_between_numbering_gaps_takes_the_free_number(self):
         """章号本身有断档时，断档里的番外占空号立条，不打乱真章。"""
@@ -125,7 +122,7 @@ class ChunkFormatTest(unittest.TestCase):
             log = run(src, out)
             meta = json.loads((out / "chunk-meta.json").read_text(encoding="utf-8"))
             self.assertEqual([(r["ch"], r["title"]) for r in meta["chapters"]][:3],
-                             [(1, "开端"), (2, "番外 插曲"), (3, "转折")], log)
+                             [(1, "第1章 开端"), (2, "番外 插曲"), (3, "第3章 转折")], log)
             self.assertEqual(meta["absorbed_specials"], [])
 
 

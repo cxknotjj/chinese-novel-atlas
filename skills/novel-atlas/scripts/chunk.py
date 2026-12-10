@@ -58,60 +58,94 @@ BLOCK_TAG = re.compile(r"</?(?:p|div|br|h[1-6]|li|tr|section|article|blockquote)
 DROP_BLOCK = re.compile(r"<(script|style)\b[^>]*>.*?</\1>", re.I | re.S)
 ANY_TAG = re.compile(r"<[^>]+>")
 
-# 每种模式都必须有 num（章号）和 title（标题）两个命名组；vol/volname 可选。
-# 规则库参照 legado txtTocRule：宽字符集、括号包裹、负向断言防误匹配。
-# 与 legado 的差别：保留 num 组——下游的章文件命名、--range、证据坐标都依赖章号。
-# 元组第 4 项是「该规则命中行是否可能是卷标题」的提示，供判定卷归属。
+# 目录规则表：照抄 legado txtTocRule.json（18 条）的正则。
+# legado 用 Java Pattern，支持 (?<=[　\s]{0,4}) 变长后行断言；Python re 不支持，
+# 等价改写成 ^[ 　\t]{0,4} 行首锚定（MULTILINE 下效果相同）。
+# 元组：(规则名, 编译后正则, 是否默认启用)。title 取整行命中，卷判定交给正文。
+NUM_L = r"[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟廿卅]"
+# legado 的「序章|楔子|第X章/节/卷...」锚点，含负向断言排除正文词
+ANCHOR = (r"(?:序章|序言|卷首语|扉页|楔子|正文(?!完|结)|终章|后记|尾声|番外|"
+          rf"第?\s{{0,4}}{NUM_L}+?\s{{0,4}}"
+          r"(?:章|节(?!课)|卷|集(?![合和])|部(?![分赛游])|篇(?!张)))")
+
 MODES = [
-    # 第X卷 卷名 第Y章 章名 —— 卷章同行（部分书）
-    ("vol_chapter",
-     re.compile(rf"^\s*第(?P<vol>{NUM_LOOSE})[卷部]\s*(?P<volname>.+?)[\s\u3000]+"
-                rf"第(?P<num>{NUM_LOOSE})[章回]\s*[：:·]?\s*(?P<title>.*)$"),
-     "第X卷 卷名 第Y章 章名"),
-
-    # 【第X章】标题 / 〈第X章〉 / [第X章] / （第X章）—— legado「特殊符号 序号 标题」
-    ("bracket_chapter",
-     re.compile(rf"^\s*{BRACKET_L}\s*第?(?P<num>{NUM_LOOSE})\s*[章回节集卷部篇]"
-                rf"{BRACKET_R}\s*[：:]?\s*(?P<title>.*)$"),
-     "【第X章】标题"),
-
-    # 第X章 章名 —— 最通用；「第」可选，兼容「第一章」「一章 标题」
-    ("chapter_zh",
-     re.compile(rf"^\s*第?(?P<num>{NUM_LOOSE})[章回]\s*[：:·]?\s*(?P<title>.*)$"),
-     "第X章 章名"),
-
-    # 第X节 / 第X集 / 第X篇 —— 必须带「第」，负向断言排除「节课」「集合」等正文
-    # 原版允许省略「第」且含「场/幕」，会把「一场激斗」「第二场便由…」当标题
-    ("section_zh",
-     re.compile(rf"^\s*第(?P<num>{NUM_LOOSE})(?:节(?!课)|集(?![合和])|篇(?!张))"
-                rf"\s*[：:]?\s*(?P<title>.*)$"),
-     "第X节 标题"),
-
-    # 卷一 / 卷1 / （第一卷）
-    ("volume_only",
-     re.compile(rf"^\s*[（(]?第?(?P<num>{NUM_LOOSE})[卷部][）)]?\s*[：:]?\s*(?P<title>.*)$"),
-     "第X卷 卷名"),
-
-    # 一、标题
-    ("cn_numbered",
-     re.compile(rf"^\s*(?P<num>{NUM_CHARS}+)[、．.]\s*(?P<title>\S.*)$"),
-     "一、标题"),
-
-    # 1. 标题 / 001 标题 / 1、标题 —— legado「数字 分隔符 标题名称」，分隔符更全
-    ("numbered",
-     re.compile(r"^\s*(?P<num>\d{1,5})\s*[\.．、：:]\s*(?P<title>\S.*)$"),
-     "1. 标题"),
-
-    # CHAPTER 1 / Chapter 1: Title
-    ("english",
-     re.compile(r"^\s*(?:CHAPTER|Chapter|chapter)\s+(?P<num>\d{1,4})\s*[：:.、]?\s*(?P<title>.*)$"),
-     "CHAPTER 1"),
-
-    # 章X / 卷X（倒装序）—— legado「章/卷 序号 标题」
-    ("cn_suffix",
-     re.compile(rf"^\s*[章卷](?P<num>{NUM_LOOSE})\s*[：:]?\s*(?P<title>.*)$"),
-     "章X 标题"),
+    # 1 目录(去空白)：后行断言 + 行尾
+    ("toc_nospace", re.compile(rf"(?<=[　\s]){ANCHOR}.{{0,30}}$"), True),
+    # 2 目录：行首
+    ("toc_head", re.compile(rf"^[ 　\t]{{0,4}}{ANCHOR}.{{0,30}}$"), True),
+    # 3 目录(匹配简介)
+    ("toc_intro",
+     re.compile(rf"(?<=[　\s])(?:(?:内容|文章)?简介|文案|前言|序章|楔子|终章|后记|尾声|番外|"
+                rf"第?\s{{0,4}}{NUM_L}+?\s{{0,4}}(?:章|节(?!课)|卷|集(?![合和])|"
+                rf"部(?![分赛游])|回(?![合来事去])|场(?![和合比电是])|篇(?!张))).{{0,30}}$"), False),
+    # 4 目录(古典/轻小说备用)
+    ("toc_classic",
+     re.compile(rf"^[ 　\t]{{0,4}}(?:序章|楔子|正文(?!完|结)|终章|后记|尾声|番外|"
+                rf"第?\s{{0,4}}{NUM_L}+?\s{{0,4}}(?:章|节(?!课)|卷|集(?![合和])|"
+                rf"部(?![分赛游])|回(?![合来事去])|场(?![和合比电是])|话|篇(?!张))).{{0,30}}$"), False),
+    # 5 数字标题
+    ("toc_digits", re.compile(r"(?<=[　\s])\d+\.?[ 　\t]{0,4}$"), False),
+    # 6 数字 分隔符 标题名称
+    ("toc_num_sep", re.compile(r"^[ 　\t]{0,4}\d{1,5}[：:,.， 、_—\-].{1,30}$"), True),
+    # 7 大写数字 分隔符 标题名称
+    ("toc_cn_sep",
+     re.compile(rf"^[ 　\t]{{0,4}}(?:序章|序言|卷首语|扉页|楔子|正文(?!完|结)|终章|后记|尾声|番外|"
+                rf"[〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]{{1,8}})"
+                r"[ 、_—\-].{1,30}$"), True),
+    # 8 正文 标题/序号
+    ("toc_body", re.compile(r"^[ 　\t]{0,4}正文[ 　]{1,4}.{0,20}$"), True),
+    # 9 Chapter/Section/Part/Episode 序号 标题
+    ("toc_english",
+     re.compile(r"^[ 　\t]{0,4}(?:[Cc]hapter|[Ss]ection|[Pp]art|ＰＡＲＴ|[Nn][oO]\.|"
+                r"[Ee]pisode|(?:内容|文章)?简介|文案|前言|序章|楔子|正文(?!完|结)|终章|后记|尾声|番外)"
+                r"\s{0,4}\d{1,4}.{0,30}$"), True),
+    # 10 Chapter(去简介)
+    ("toc_english_pure",
+     re.compile(r"^[ 　\t]{0,4}(?:[Cc]hapter|[Ss]ection|[Pp]art|ＰＡＲＴ|[Nn][Oo]\.|"
+                r"[Ee]pisode)\s{0,4}\d{1,4}.{0,30}$"), False),
+    # 11 特殊符号 序号 标题（【第X章】）—— 固定宽度后行断言，Python 支持
+    # legado 原版字符集不含圆括号，这里补上（（第X章）在中文网文很常见）
+    ("toc_bracket",
+     re.compile(rf"(?<=[\s　])[【〔〖「『〈［\[（(](?:第|[Cc]hapter){NUM_L}{{1,10}}"
+                r"[章节][】〕〗」〉］\]）)]?.{0,20}$"), True),
+    # 12 特殊符号 标题(成对) —— 变长后行断言改写为行首锚定
+    ("toc_pair",
+     re.compile(r"^[ \t　]{0,4}(?:[\[〈「『〖〔《（【\(].{1,30}[\\)】）》〕〗』」〉\]]?|"
+                r"(?:内容|文章)?简介|文案|前言|序章|楔子|正文(?!完|结)|终章|后记|尾声|番外)"
+                r"[ 　]{0,4}$"), False),
+    # 13 特殊符号 标题(单个) —— 同上改写
+    ("toc_star",
+     re.compile(r"^[ \t　]{0,4}(?:[☆★✦✧].{1,30}|(?:内容|文章)?简介|文案|前言|序章|楔子|"
+                r"正文(?!完|结)|终章|后记|尾声|番外)[ 　]{0,4}$"), True),
+    # 14 章/卷 序号 标题
+    ("toc_suffix",
+     re.compile(rf"^[ \t　]{{0,4}}(?:(?:内容|文章)?简介|文案|前言|序章|序言|卷首语|扉页|楔子|"
+                rf"正文(?!完|结)|终章|后记|尾声|番外|[卷章]{NUM_L}{{1,8}})[ 　]{{0,4}}.{{0,30}}$"), True),
+    # 15 顶格标题
+    ("toc_flat", re.compile(r"^\S.{1,20}$"), False),
+    # 16 双标题(前向) —— 变长后行断言改写为行首锚定
+    ("toc_double_fwd",
+     re.compile(rf"^[ \t　]{{0,4}}第{NUM_L}{{1,8}}章.{{0,30}}$(?=[\s　]{{0,8}}第{NUM_L}{{1,8}}章)"), False),
+    # 17 双标题(后向)
+    ("toc_double_back", re.compile(rf"^[ \t　]{{0,4}}第{NUM_L}{{1,8}}章.{{0,30}}$"), False),
+    # 18 标题 特殊符号 序号
+    ("toc_title_num",
+     re.compile(rf"^.{{1,20}}[(（][\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]{{1,8}}"
+                r"[)）][ 　\t]{0,4}$"), True),
 ]
+
+# 命令行 --mode 与诊断展示用的中文名
+MODE_DESC = {
+    "toc_nospace": "目录(去空白)", "toc_head": "目录", "toc_intro": "目录(匹配简介)",
+    "toc_classic": "目录(古典备用)", "toc_digits": "数字标题",
+    "toc_num_sep": "数字 分隔符 标题", "toc_cn_sep": "大写数字 分隔符 标题",
+    "toc_body": "正文 标题", "toc_english": "Chapter 序号 标题",
+    "toc_english_pure": "Chapter(去简介)", "toc_bracket": "【第X章】标题",
+    "toc_pair": "特殊符号 标题(成对)", "toc_star": "特殊符号 标题(单个)",
+    "toc_suffix": "章/卷 序号 标题", "toc_flat": "顶格标题",
+    "toc_double_fwd": "双标题(前向)", "toc_double_back": "双标题(后向)",
+    "toc_title_num": "标题(序号)",
+}
 
 # 无章号的结构性标题（楔子、番外、完本感言等），单独处理
 SPECIAL = re.compile(
@@ -265,224 +299,165 @@ def read_text(path):
 
 
 def trim_title(s):
-    """剥掉标题尾部的站点水印/字数标注，避免整行被误判为正文而丢弃。
-
-    legado 用 `.{0,30}$` 限制标题长度；这里改成先清理再判长，兼容更长的真标题。
-    """
+    """剥掉标题尾部水印；legado 假设标题短（.{0,30}），中文网文常带站点水印。"""
     s = s.strip()
     s = re.sub(r"[\s　]*(?:最新网址|请记住|手机阅读|小说网|首发|"
-               r"第[一二三四五六七八九十\d]+章未完|字数[:：]?\d+).*$", "", s)
+               r"第[一二三四五六七八九十\d]+章未完|字数[:：]?\d+|"
+               r"www\.\S+|https?://\S+).*$", "", s)
     return s.strip()
 
 
-def scan_mode(lines, pat):
-    """返回该模式的命中列表。title 是标题文字，num 是原文章号（可为 None）。"""
+def title_num(line):
+    """从标题行里抽原文章号（legado 自己不解析章号，这里只为 source_ch 追溯）。
+
+    legado 把整行当 title、靠位置切正文，章号重编号对它无所谓。
+    我们下游要用 source_ch，所以额外抽一次；抽不到返回 None。
+    """
+    # 优先抽「章/节/回」（真章节号），卷号只是兜底——
+    # 「第十卷 新卷 第3章」要先拿到 3 而不是 10。
+    for unit in ("章节回", "集篇", "卷部"):
+        m = re.search(rf"第?\s*({NUM_L}+?)\s*[{unit}]", line)
+        if m:
+            return cn2int(m.group(1))
+    return None
+
+
+def hits_for_rule(lines, pat):
+    """照抄 legado TextFile.analyze(pattern) 的匹配部分：整行命中即一章。
+
+    legado 用 matcher.group() 当 title（整行），不用捕获组抽标题。
+    这里 title 取整行原文，num 用 title_num() 额外抽（供 source_ch）。
+    """
     hits = []
     for i, line in enumerate(lines):
-        t = trim_title(line)
+        t = trim_title(line)   # 剥尾部站点水印，等价于 legado 的短标题假设
         if not t or len(t) > TITLE_MAX:
             continue
         if NOISE.search(t):
             continue
-        m = pat.match(t)
+        # legado 在全文上 finditer，标题前的换行符提供 (?<=[\s　]) 的前导空白；
+        # 这里按行处理时人为补一个前导空格，等价于 legado 的全文语义。
+        m = pat.search(" " + t)    # legado 用 matcher.find()，非 match
         if not m:
             continue
-        gd = m.groupdict()
-        num = cn2int(gd.get("num") or "")
-        if num is None:
+        # legado 规则 1/2 的「正文(?!完|结)」锚点会误命中「正文内容0。」这类
+        # 正文行：以句末标点收尾且不含真章节锚点的，不是标题。
+        if t.endswith(("。", "！", "？", "；", "…")) and not re.search(
+                rf"第?\s*{NUM_L}+?\s*[章节回卷部集篇]", t):
             continue
-        title = (gd.get("title") or "").strip()
-        # 正文里的「第二场便由方源下场。」这种完整句子不是标题：
-        # 长标题以句末标点收尾就当作正文噪音丢掉。短标题（「古月方源！」）
-        # 保留——网文里这种情绪化短章名很常见。
-        if len(title) > 15 and title.endswith(("。", "！", "？", "；", "…")):
-            continue
+        title = m.group().strip()  # legado: matcher.group() 整行
         hits.append({
             "line": i,
-            "num": num,
+            "num": title_num(title),
             "title": title,
-            "vol": cn2int(gd["vol"]) if gd.get("vol") else None,
-            "volname": (gd.get("volname") or "").strip() or None,
+            "vol": None,
+            "volname": None,
         })
     return hits
 
 
-def score(hits):
-    """给一个模式的命中打分。返回 (score, 诊断字典)。
-
-    与旧版的关键差别：章号递增率只作为**加分项**，不再是否决项。
-    legado 从不校验章号递增——卷间重编号在长篇里太常见，拿它当硬门槛
-    会误杀真章。真正的模式合理性由下面的「章长校验」兜底。
-    """
-    n = len(hits)
-    if n < 3:
-        return 0, {"hits": n, "reason": "命中太少"}
-
-    nums = [h["num"] for h in hits]
-    inc = sum(1 for a, b in zip(nums, nums[1:]) if b == a + 1)
-    inc_rate = inc / max(len(nums) - 1, 1)
-
-    spans = [b["line"] - a["line"] for a, b in zip(hits, hits[1:])]
-    avg_lines = sum(spans) / len(spans) if spans else 0
-
-    s = n
-    if inc_rate > 0.85:
-        s *= 1.6
-    elif inc_rate > 0.6:
-        s *= 1.1
-    # 不再对低递增率乘 0.4 —— 那会误杀卷间重编号的书
-    if spans and avg_lines < 2:
-        s *= 0.5            # 标题挤在一起仍是误匹配的强信号
-
-    return s, {
-        "hits": n,
-        "inc_rate": round(inc_rate, 3),
-        "avg_lines": round(avg_lines, 1),
-        "max_num": max(nums),
-    }
-
-
-def rank_modes(lines):
-    """仿 legado getTocRules：按命中打分排序，返回全部候选供逐个试切。"""
-    ranked = []
-    for name, pat, desc in MODES:
-        hits = scan_mode(lines, pat)
-        s, d = score(hits)
-        d.update({"mode": name, "desc": desc, "score": round(s, 1)})
-        ranked.append((s, name, desc, hits, d))
-    ranked.sort(key=lambda x: -x[0])
-    return ranked
-
-
 def gap_ok(hits, lines):
-    """章长校验：任意两标题间隔不超过 MAX_GAP_CHARS。
+    """照抄 legado 的章长校验：两标题间隔 > MAX_GAP_CHARS 即规则不合格，
+    触发 nextTocRule() 换下一条规则重试。
 
-    对应 legado analyze() 里 `curOffset + chapterLength - lastStart > 102400`
-    就换下一条规则重试的判断。没有它，误匹配（比如把正文里的「第一节」
-    当标题）会切出超长章。
+    另加 legado 隐含假设的显式下限：真章之间必须有正文。legado 规则 1/2
+    的「正文(?!完|结)」锚点会把正文行自身当标题（如「正文内容0。」），
+    此时相邻命中只隔 1 行、没有正文——必须判该规则不合格。
     """
+    gaps = []
     for a, b in zip(hits, hits[1:]):
         gap = sum(len(ln) for ln in lines[a["line"] + 1:b["line"]])
         if gap > MAX_GAP_CHARS:
             return False
+        gaps.append(gap)
+    if gaps and sum(gaps) / len(gaps) < 50:   # 平均每章不足 50 字 → 误匹配
+        return False
     return True
 
 
-def detect(lines):
-    """遍历所有模式，返回最优结果与全部候选诊断。
+def choose_rule(lines, forced=None):
+    """照抄 legado getTocRules + getTocRule + nextTocRule：
+    统计每条规则命中数，取命中最多的一条；章长校验不过就换下一条。
 
-    命中数投票排序 + 章长校验选出主规则（legado 原式）；对混合格式书，
-    再用次规则补主规则没覆盖的标题行，三道闸防正文误匹配。
-
-    兼容旧调用方：仍返回 (best, diag)。
+    返回 (name, desc, hits, diag)。全部不合格返回 (None, ..., [], diag)。
     """
-    ranked = rank_modes(lines)
-    diag = [r[4] for r in ranked]
-    if not ranked or ranked[0][0] <= 0:
+    diag = []
+    candidates = []
+    for name, pat, enabled in MODES:
+        if forced and name != forced:
+            continue
+        if not forced and not enabled:
+            continue
+        hits = hits_for_rule(lines, pat)
+        n = len(hits)
+        d = {"mode": name, "desc": MODE_DESC.get(name, name),
+             "hits": n, "score": n}
+        diag.append(d)
+        if n >= 3:                 # legado: cs > 1 才纳入候选
+            candidates.append((n, name, pat, hits, d))
+    # legado getTocRules：命中数降序（多的排前）
+    candidates.sort(key=lambda x: -x[0])
+    if forced:
+        # 强制模式不做章长校验（用户明确指定，信任其判断）
+        for n, name, pat, hits, d in candidates:
+            return name, d["desc"], hits, diag
+        return forced, MODE_DESC.get(forced, forced), [], diag
+    # legado analyze()：逐条试，章长不合格换下一条
+    for n, name, pat, hits, d in candidates:
+        if gap_ok(hits, lines):
+            return name, d["desc"], hits, diag
+    return None, "", [], diag
+
+
+def mark_volumes(hits, lines):
+    """照抄 legado isVolume：两个标题之间没有正文 → 前一个是卷标题。
+
+    legado: isVolume = chapterContent.substringAfter(lastChapter.title).isBlank()
+    legado 把卷标题保留为 isVolume=true 的目录节点（start==end，无正文）。
+    这里把卷标题的 volname 传给紧随其后的真章，再从 hits 移除——避免它
+    变成 0 字段的章被 --min-chars 丢掉、又占掉一个 ch 号。
+    """
+    out, pending_vol = [], None
+    for idx, h in enumerate(hits):
+        nxt_line = hits[idx + 1]["line"] if idx + 1 < len(hits) else len(lines)
+        between = [ln.strip() for ln in lines[h["line"] + 1:nxt_line] if ln.strip()]
+        if not between:
+            # 这是卷标题（legado isVolume=true）：记下卷名，不立为章
+            pending_vol = h["title"]
+            continue
+        if pending_vol:
+            h["volname"] = pending_vol
+            pending_vol = None
+        out.append(h)
+    return out
+
+
+def detect(lines):
+    """兼容旧调用方：返回 (best, diag)，best=(score, name, desc, hits, d)。"""
+    name, desc, hits, diag = choose_rule(lines)
+    if not hits:
         return None, diag
-
-    # 主规则：命中数投票 + 章长校验，取第一个合格的（legado 原式）
-    primary = None
-    for s, name, desc, hits, d in ranked:
-        if s > 0 and gap_ok(hits, lines):
-            primary = (s, name, desc, hits, d)
-            break
-    if primary is None:
+    hits = mark_volumes(hits, lines)
+    if not hits:
         return None, diag
-
-    top_score, name, desc, main_hits, main_d = primary
-    main_lines = {h["line"] for h in main_hits}
-    main_nums = {h["num"] for h in main_hits}
-
-    # 补充：混合格式书（前段「第X章」、后段「第X卷 第X章」单规则只cover一半）
-    # 用次规则补主规则没覆盖的行。防误匹配三道闸：
-    #   1) 行必须是标题形态（短、不以句号结尾）——正文残句全被挡掉；
-    #   2) 章号是主序列里没出现过的号（补空档，不重复）；
-    #   3) 合并后整体通过章长校验。
-    merged = list(main_hits)
-    used_modes = [name]
-    # 只有「章级」规则能做补充；卷级规则解析出的 num 是卷号不是章号，
-    # 补进来会产生「新卷 第3章 后卷3」这种把卷名当标题的垃圾章。
-    CHAPTER_MODES = {"vol_chapter", "bracket_chapter", "chapter_zh",
-                     "section_zh", "cn_numbered", "numbered", "english", "cn_suffix"}
-    for s, sub_name, sub_desc, sub_hits, sub_d in ranked:
-        if sub_name == name or sub_name not in CHAPTER_MODES:
-            continue
-        if s <= 0 or s < top_score * 0.3:
-            continue
-        extras = []
-        for h in sub_hits:
-            line = lines[h["line"]].strip()
-            # 章号可以重复（卷间重新编号），只按行号去重
-            if h["line"] in main_lines:
-                continue
-            if len(line) > 70 or line.endswith(("。", "！", "？", "；")):
-                continue
-            if not re.match(r"^\s*[【〔〖「『〈［\[（(]?\s*(?:第)?[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟廿卅]", line):
-                continue
-            extras.append(h)
-        if not extras:
-            continue
-        trial = sorted(merged + extras, key=lambda x: x["line"])
-        if not gap_ok(trial, lines):
-            continue
-        merged = trial
-        main_lines.update(h["line"] for h in extras)
-        main_nums.update(h["num"] for h in extras)
-        used_modes.append(sub_name)
-
-    merged.sort(key=lambda x: x["line"])
-    if len(used_modes) == 1:
-        return primary, diag
-    label = "+".join(used_modes[:3]) + ("…" if len(used_modes) > 3 else "")
-    best_diag = {"hits": len(merged), "inc_rate": "-", "avg_lines": "-",
-                 "max_num": max(h["num"] for h in merged),
-                 "mode": label, "desc": "多规则合并", "score": top_score}
-    return (top_score, label, "多规则合并", merged, best_diag), diag
+    d = {"hits": len(hits), "inc_rate": "-", "avg_lines": "-",
+         "max_num": max((h["num"] or 0) for h in hits) or 0,
+         "mode": name, "desc": desc, "score": len(hits)}
+    return (len(hits), name, desc, hits, d), diag
 
 
 def merge_special(hits, lines):
-    """把楔子/番外这类无编号标题并进章节序列。
-
-    这里的 num 是**原文章号**（存进 meta 的 source_ch），不是输出的顺序号。
-    无编号标题只有落在真章之间的**原文空号**上才立为独立章节（首章之前
-    的占 1..首章-1，末章之后的从 max+1 顺延）；占不到空号就不立条——正文
-    随行号自然并入前一章（首章之前的进前言），绝不挤掉真章。
-
-    旧实现按「前一个编号+1」硬补号：楔子会顶掉第 1 章、第 X 章之间的番外
-    会顶掉第 X 章，真章在随后的递增过滤里被静默丢弃。
-
-    返回 (hits, absorbed)：absorbed 是没占到空号、并入相邻正文的标题。
+    """照 legado 思路：楔子/番外等无编号标题由 18 条规则里的
+    toc_head / toc_star 直接命中（整行作标题），不需要单独补号逻辑。
+    这里只做兼容：把命中行去重、按行序排好返回；absorbed 恒为空。
     """
-    specials = []
-    for i, line in enumerate(lines):
-        t = line.strip()
-        if not t or len(t) > 20:
+    seen, out = set(), []
+    for h in sorted(hits, key=lambda x: x["line"]):
+        if h["line"] in seen:
             continue
-        m = SPECIAL.match(t)
-        if m and not any(h["line"] == i for h in hits):
-            specials.append({"line": i, "num": None,
-                             "title": m.group("title"), "vol": None, "volname": None})
-    if not specials:
-        return hits, []
-
-    merged = sorted(hits + specials, key=lambda x: x["line"])
-    out, absorbed = [], []
-    prev_real = 0                       # 上一个真章号；0 表示还没遇到真章
-    for idx, h in enumerate(merged):
-        if h["num"] is not None:
-            prev_real = h["num"]
-            out.append(h)
-            continue
-        nxt = next((x["num"] for x in merged[idx + 1:] if x["num"] is not None), None)
-        cand = prev_real + 1            # 顺位候选：前一章号 + 1
-        if nxt is None or cand < nxt:   # 候选号落在空档里才立条
-            h["num"] = cand
-            out.append(h)
-            prev_real = cand            # 连续的特殊标题依次向后占号
-        else:
-            absorbed.append(h["title"])
-    return out, absorbed
+        seen.add(h["line"])
+        out.append(h)
+    return out, []
 
 
 def parse_range(value):
@@ -545,9 +520,8 @@ def main():
         hit = [m for m in MODES if m[0] == args.mode]
         if not hit:
             raise SystemExit(f"未知模式 {args.mode}，可选：{[m[0] for m in MODES]}")
-        name, pat, desc = hit[0]
-        hits = scan_mode(lines, pat)
-        diag = [{"mode": name, "desc": desc, "hits": len(hits), "score": "-"}]
+        name, desc, hits, diag = choose_rule(lines, forced=args.mode)
+        hits = mark_volumes(hits, lines)
     else:
         best, diag = detect(lines)
         if best:

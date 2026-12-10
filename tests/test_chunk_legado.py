@@ -51,8 +51,8 @@ class LegadoChunkTest(unittest.TestCase):
             self.assertEqual(meta["chapters_found"], 7)
             self.assertEqual(meta["chapters_written"], 7)
             titles_got = [c["title"] for c in meta["chapters"]]
-            self.assertIn("后卷3", titles_got)
-            self.assertIn("后卷5", titles_got)
+            self.assertTrue(any("后卷3" in t for t in titles_got))
+            self.assertTrue(any("后卷5" in t for t in titles_got))
 
     def test_sequential_ch_and_source_ch(self):
         """ch 是连续的 1..N；source_ch 保留原文章号供追溯。"""
@@ -108,7 +108,7 @@ class LegadoChunkTest(unittest.TestCase):
                 if i == 2:
                     lines.extend(["一场激斗展开，花酒行者迅速掌控场面，很快家老们全部瘫倒在地上。",
                                   BODY])
-                    lines.extend(["第二场便由方源下场，鉴于方源是七转战力，蛊仙不敢托大。", BODY])
+                    lines.extend(["第二场便由主角下场，鉴于主角是高阶战力，对手不敢托大。", BODY])
             src.write_text("\n".join(lines), encoding="utf-8")
             out = Path(tmp) / "out"
             subprocess.run(
@@ -125,7 +125,7 @@ class LegadoChunkTest(unittest.TestCase):
             out, _ = book(tmp, [f"第{i}章 章{i}" for i in range(1, 5)])
             meta = meta_of(out)
             self.assertTrue(meta["candidates"])
-            self.assertTrue(any(c["mode"] == "chapter_zh" for c in meta["candidates"]))
+            self.assertTrue(any(c["mode"].startswith("toc_") for c in meta["candidates"]))
 
 
 if __name__ == "__main__":
