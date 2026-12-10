@@ -1386,6 +1386,8 @@
     canvas.width = W * DPR; canvas.height = H * DPR;
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    // 尺寸变化后重新取景，避免缓存的布局在新画布上偏离中心
+    if (layoutWarmed && nodes.length && !userTouched) fitView();
     needsDraw = true;
   }
 
@@ -1571,7 +1573,17 @@
     if (!nodes.length || W <= 0) return;
     pad = pad || (W < 520 ? 22 : 46);
     const shown = nodes.filter(visibleNode);
-    const scope = shown.length ? shown : nodes;
+    let scope = shown.length ? shown : nodes;
+    // 少数游离节点会把包围盒撑大，导致主体缩在中间；按到中心的距离裁掉最远的一小撮
+    if (scope.length > 24) {
+      let cx = 0, cy = 0;
+      scope.forEach(n => { cx += n.x; cy += n.y; });
+      cx /= scope.length; cy /= scope.length;
+      const ds = scope.map(n => Math.hypot(n.x - cx, n.y - cy)).sort((a, b) => a - b);
+      const cut = ds[Math.min(ds.length - 1, Math.floor(ds.length * 0.94))];
+      const core = scope.filter(n => Math.hypot(n.x - cx, n.y - cy) <= cut);
+      if (core.length >= Math.ceil(scope.length * 0.6)) scope = core;
+    }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     scope.forEach(n => {
       minX = Math.min(minX, n.x - n.r); maxX = Math.max(maxX, n.x + n.r);
@@ -1580,7 +1592,7 @@
 
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
     const kMin = W < 520 ? 0.18 : 0.42;
-    const k = Math.max(kMin, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.4));
+    const k = Math.max(kMin, Math.min((W - pad * 2) / w, (H - pad * 2) / h, 1.8));
     view.k = k;
     view.fitK = k;      // 缩放倍数以此为基准，见 20-graph-interaction 的 wheel
     view.x = W / 2 - (minX + maxX) / 2 * k;
@@ -1741,7 +1753,9 @@
       const color = GROUP_COLOR[n.ref.group] || '#999';
       const type = n.ref.type;
       const breathe = 1 + n.selT * (0.055 + 0.022 * Math.sin(now / 320));
-      const rr = n.r * breathe * (type === 'org' ? 1.02 : type === 'item' ? 0.88 : type === 'creature' ? 0.98 : 1);
+      const shape = type === 'org' ? 1.02 : type === 'item' ? 0.88 : type === 'creature' ? 0.98 : 1;
+      // 整图缩得很远时给节点保底屏幕尺寸，避免 471 个节点缩成一片小点
+      const rr = Math.max(n.r * shape, 5.2 / Math.max(view.k, 0.1)) * breathe;
       ctx.globalAlpha = 1 - n.dimT * 0.72;
 
       // 选中节点外圈呼吸环
@@ -1922,7 +1936,9 @@
     nodes.forEach(n => {
       if (!visibleNode(n)) return;
       const d = Math.hypot(n.x - p.x, n.y - p.y);
-      if (d < n.r + 6 && d < bestD) { bestD = d; best = n; }
+      // 与绘制保持一致的保底半径，缩得很远时也能点中
+      const hitR = Math.max(n.r, 5.2 / Math.max(view.k, 0.1)) + 6;
+      if (d < hitR && d < bestD) { bestD = d; best = n; }
     });
     return best;
   }

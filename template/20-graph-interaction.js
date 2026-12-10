@@ -24,7 +24,9 @@
     nodes.forEach(n => {
       if (!visibleNode(n)) return;
       const d = Math.hypot(n.x - p.x, n.y - p.y);
-      if (d < n.r + 6 && d < bestD) { bestD = d; best = n; }
+      // 与绘制保持一致的保底半径，缩得很远时也能点中
+      const hitR = Math.max(n.r, 5.2 / Math.max(view.k, 0.1)) + 6;
+      if (d < hitR && d < bestD) { bestD = d; best = n; }
     });
     return best;
   }
