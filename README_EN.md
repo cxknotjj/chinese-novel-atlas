@@ -92,6 +92,10 @@ Extracting in batches of 10 chapters means each batch numbers realms independent
 - Alias resolution degrades past ~500 characters.
 - ~20% of plot threads lack a usable keyword, so their staleness falls back to plant-chapter distance (conservative).
 
+## Acknowledgments
+
+Chapter splitting rules and the parsing flow are adapted from the open-source reader [legado](https://github.com/gedoor/legado) (`txtTocRule` rule table and the parse logic in `TextFile.kt`).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

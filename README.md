@@ -315,5 +315,7 @@ tests/                单元测试与契约回归
 
 ---
 
+分章规则与解析流程借鉴开源阅读器 [legado](https://github.com/gedoor/legado) 的实现（`txtTocRule` 规则表与 `TextFile.kt` 的解析逻辑）。
+
 如果这套流程帮你把一本网文拆明白了，欢迎点一个 ⭐ Star。
 
