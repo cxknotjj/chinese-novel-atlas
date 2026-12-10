@@ -123,7 +123,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].layer`       | 可空；若有必须是已有 `places` id（用来做层筛选归属）                                               |
 | `regions[].polygon`     | ≥3 个 `[x,y]`，每点 0–100                                                          |
 | `regions[].label_at`    | 可选 `[x,y]`，0–100；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
-| `regions[].level`       | 可选 `1`/`2`；未填时按 `places[layer].level` 推断。L1 画底形，L2 画子区域水洗（约 0.1–0.22 透明度，边缘羽化）；L2 的面默认由可见 L3 根地标推导，手写 `polygon` 只当上限与兜底（见下「主图双尺度」） |
+| `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 的面默认由可见 L3 根地标推导，手写 `polygon` 只当上限与兜底（见下「主图双尺度」） |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
 | `regions[].baseOpacity` | 可选 0–1；L1 底形透明度，默认 land 0.42、sea/void 0.5                                      |
 | `nodes[].place`         | 必填，必须是已有 `places` id；同一 place 只能出现一次                                           |

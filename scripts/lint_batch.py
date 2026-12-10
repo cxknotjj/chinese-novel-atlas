@@ -45,6 +45,8 @@ from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
 from novel_atlas.names import is_generic_alias, norm  # noqa: E402
 from place_levels import type_level as place_type_level  # noqa: E402
+from validate import (CONCEPT_KINDS, EMOTIONS, GEO_BRANCHES,  # noqa: E402
+                      HOOK_TYPES, RELATION_TYPES)
 
 ENTITY_TYPES = {"character", "org", "item", "creature"}
 
@@ -69,12 +71,14 @@ def _chapter_of(msg: str):
     return int(m.group(1)) if m else None
 
 
-def check(batch, meta, chapters_dir, records=None, known_ids=None):
+def check(batch, meta, chapters_dir, records=None, known_ids=None,
+          known_entity_types=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known_ids 是「目录里已有的实体 id」：关系端点允许引用前面批次建立的实体，
     与 batch_template 的「本批 entities 或目录里的 id」一致。单批校验时可以不传，
-    此时只认本批 id。
+    此时只认本批 id。known_entity_types 是 id→type 的全集，用来在批次阶段
+    校验 battles 双方是否真的是人物；不传时只查本批能确定的类型。
     """
     errors, warnings = [], []
 
@@ -98,6 +102,7 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
 
     ids = set()
     entity_ids = set()
+    entity_types = dict(known_entity_types or {})
     for key in ("entities", "foreshadows", "places", "concepts", "volumes"):
         for item in batch.get(key) or []:
             if not isinstance(item, dict):
@@ -112,6 +117,8 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
                 ids.add(ident)
             if key == "entities":
                 entity_ids.add(str(ident))
+                if ident:
+                    entity_types[str(ident)] = item.get("type")
                 if item.get("type") not in ENTITY_TYPES:
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
@@ -124,6 +131,28 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
                              f"实体 {ident} 的别名「{alias}」是职务/泛称，不指向具体的人："
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
+
+    # power_history 同章重复 / 章号回退，merge 后会在 validate.py 规则6 集中爆；
+    # 批次阶段就按严格递增判，免得十几条错误留到最后返工。
+    for e in batch.get("entities") or []:
+        if not isinstance(e, dict):
+            continue
+        prev = None
+        for item in e.get("power_history") or []:
+            if not isinstance(item, dict):
+                err("power_history_not_object",
+                    f"实体 {e.get('id')} 的 power_history 含非对象条目")
+                continue
+            ch = item.get("ch")
+            if not isinstance(ch, int) or isinstance(ch, bool):
+                err("power_history_ch_invalid",
+                    f"实体 {e.get('id')} 的 power_history 章号不是整数：{ch}")
+                continue
+            if prev is not None and ch <= prev:
+                err("power_history_order",
+                    f"实体 {e.get('id')} 的 power_history 章号未严格递增："
+                    f"ch{ch} 出现在 ch{prev} 之后（同章多条请合并）")
+            prev = ch
 
     known = ids | {str(i) for i in (known_ids or ())}
     for r in batch.get("relations") or []:
@@ -143,6 +172,15 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
             err("relation_confidence_invalid",
                 f"关系 {r.get('s')}→{r.get('t')} 的 confidence 越界：{r['confidence']}"
                 "（只允许 high / medium / low）")
+        # 枚举与 validate.py 规则3 共用同一份定义：批次阶段放过，merge 后必报。
+        if r.get("type") not in RELATION_TYPES:
+            err("relation_type_invalid",
+                f"关系 {r.get('s')}→{r.get('t')} 的 type 越界：{r.get('type')}")
+
+    for c in batch.get("concepts") or []:
+        if isinstance(c, dict) and c.get("kind") not in CONCEPT_KINDS:
+            err("concept_kind_invalid",
+                f"概念 {c.get('id') or c.get('name')} 的 kind 越界：{c.get('kind')}")
 
     expected = {int(c["ch"]): c for c in (meta.get("chapters") or [])
                 if str(c.get("ch", "")).isdigit()}
@@ -169,14 +207,29 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
             err("chapter_hook_too_long", f"ch{num} hook 超过 30 字")
         if ch.get("tension") is not None and not 0 <= ch["tension"] <= 1:
             err("chapter_tension_range", f"ch{num} tension 越界：{ch['tension']}")
+        if ch.get("hook_type") is not None and ch["hook_type"] not in HOOK_TYPES:
+            err("chapter_hook_type_invalid", f"ch{num} hook_type 越界：{ch['hook_type']}")
+        if ch.get("emotion") is not None and ch["emotion"] not in EMOTIONS:
+            err("chapter_emotion_invalid", f"ch{num} emotion 越界：{ch['emotion']}")
         for ref_id in (ch.get("new_entities") or []) + (ch.get("new_foreshadows") or []):
             if str(ref_id) not in ids:
                 err("chapter_ref_unknown", f"ch{num} 引用了本批不存在的 id：{ref_id}")
         for b in ch.get("battles") or []:
             for side in ("a", "b"):
-                if b.get(side) and str(b[side]) not in ids:
+                if not b.get(side):
+                    continue
+                eid = str(b[side])
+                if eid not in ids:
                     err("chapter_battle_unknown",
                         f"ch{num} battles 引用了本批不存在的实体：{b[side]}")
+                    continue
+                # battles 双方必须是人物。类型只在本批或 known_entity_types 里查得到；
+                # 有全集时连跨批引用一起判，不再等 validate.py 规则4。
+                etype = entity_types.get(eid)
+                if (etype is not None or known_entity_types is not None) \
+                        and etype != "character":
+                    err("chapter_battle_not_character",
+                        f"ch{num} battles 的 {b[side]} 不是人物（type={etype or '非实体'}）")
 
     # level / branch 不是剧情，但也不是随便能补的：缺了会让地点志退化成平铺、
     # 地图分层掉到骨架（1.2.9 的 800 章重跑就这么丢过一次）。批次里就提醒。
@@ -188,6 +241,29 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
              f"{len(no_tax)} 个地点缺 level / branch（{names}"
              + ("…" if len(no_tax) > 6 else "")
              + "）：地点志 L1–L4 与地图分层会退化，按 references/place-taxonomy.md 补")
+
+    # branch 枚举与 validate.py 规则9 共用：写错时地点志会把它当成未知分支，
+    # 子地点还会因为「与父级不一致」在 merge 后集中报错。
+    for p in batch.get("places") or []:
+        if (isinstance(p, dict) and p.get("branch")
+                and p["branch"] not in GEO_BRANCHES):
+            err("place_branch_invalid",
+                f"地点 {p.get('name') or p.get('id')} 的 branch 越界：{p['branch']}")
+    # 批内父级也在时，顺手把「子 branch == 父 branch」判掉；父级在别的批次时
+    # 由 check_cross_batch 统一判。
+    places = [p for p in batch.get("places") or [] if isinstance(p, dict)]
+    by_place_id = {str(p["id"]): p for p in places if p.get("id")}
+    by_place_name = {norm(str(p["name"])): p for p in places if p.get("name")}
+    for p in places:
+        parent = p.get("parent")
+        if not p.get("branch") or not isinstance(parent, str) or not parent:
+            continue
+        parent_p = by_place_id.get(parent) or by_place_name.get(norm(parent))
+        parent_branch = parent_p.get("branch") if parent_p else None
+        if parent_branch and parent_branch != p["branch"]:
+            err("place_branch_parent_mismatch",
+                f"地点 {p.get('name') or p.get('id')} 的 branch={p['branch']} "
+                f"与父级 {parent_p.get('name') or parent} 的 branch={parent_branch} 不一致")
 
     # 只查「缺字段」不够：L2+ 没有 parent 是结构错误，merge 不会修，
     # 到 validate.py 规则9 才报错就太晚了（批次阶段就该拦住）。
@@ -229,6 +305,9 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None):
         if f.get("importance") is not None and not 0 <= f["importance"] <= 1:
             err("foreshadow_importance_range",
                 f"伏笔 {f.get('id')} importance 越界：{f['importance']}")
+        if len(f.get("content") or "") > 50:
+            warn("foreshadow_content_too_long",
+                f"伏笔 {f.get('id')} 的 content 超过 50 字，页面台账会截断")
         if f.get("confidence") is not None and f["confidence"] not in CONFIDENCE_LEVELS:
             err("foreshadow_confidence_invalid",
                 f"伏笔 {f.get('id')} 的 confidence 越界：{f['confidence']}"
@@ -265,6 +344,11 @@ def check_cross_batch(pairs):
     place_names = {}      # 地点 id -> 地名集合
     name_ids = {}         # 归一化地名 -> 地点 id 集合
     entity_ids = set()
+    entity_names = {}     # 实体 id -> 正名集合
+    entity_name_ids = {}  # (归一化正名, type) -> 实体 id 集合
+    entity_name_display = {}
+    place_by_id = {}
+    place_name_to_id = {}
 
     for _, batch in pairs:
         if not isinstance(batch, dict):
@@ -277,13 +361,23 @@ def check_cross_batch(pairs):
                 id_collections.setdefault(ident, set()).add(key)
                 if key == "entities":
                     entity_ids.add(ident)
+                    name = item.get("name")
+                    if name:
+                        shown = str(name)
+                        typ = str(item.get("type") or "")
+                        entity_names.setdefault(ident, set()).add(shown)
+                        entity_name_ids.setdefault((norm(shown), typ), set()).add(ident)
+                        entity_name_display.setdefault((norm(shown), typ), shown)
         for p in batch.get("places") or []:
             if not isinstance(p, dict):
                 continue
             pid, name = p.get("id"), p.get("name")
+            if pid:
+                place_by_id[str(pid)] = p
             if pid and name:
                 place_names.setdefault(str(pid), set()).add(str(name))
                 name_ids.setdefault(norm(str(name)), set()).add(str(pid))
+                place_name_to_id.setdefault(norm(str(name)), []).append(str(pid))
 
     # 1) 一个 id 对应多个地名：引用键有歧义，merge 会直接拒绝合并。
     for pid, names in sorted(place_names.items()):
@@ -336,6 +430,41 @@ def check_cross_batch(pairs):
                 f"地名「{name}」在不同批次用了 {len(ids)} 个 id"
                 f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个（子地点引用会自动重映射），"
                 "建议统一成首次的 id")
+
+    # 5) 实体 id 与正名要一一对应。单批看不出来：同一 id 在 A 批叫「方源」、
+    # 在 B 批叫「方正」，两批都自洽，merge 后属性会张冠李戴。
+    for eid, names in sorted(entity_names.items()):
+        if len(names) > 1:
+            shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
+            errors.append(
+                f"实体 id 冲突：{eid} 被 {len(names)} 个正名共用（{shown}）；"
+                "一个 id 只能对应一个实体，改批次里重复的 id 再合并")
+    for key, ids in sorted(entity_name_ids.items()):
+        if len(ids) > 1:
+            shown = entity_name_display.get(key, key[0])
+            kind = f"（{key[1]}）" if key[1] else ""
+            warnings.append(
+                f"实体「{shown}」{kind}在不同批次用了 {len(ids)} 个 id"
+                f"（{'、'.join(sorted(ids))}）；merge 会按名字并簇，"
+                "建议统一成首次的 id，避免成员随批次顺序漂移")
+
+    # 6) 子地点的 branch 必须与父级一致。跨批时父级可能在另一批，单批查不到；
+    # 不一致会让地点志的层级分支在 merge 后错位（validate.py 规则9）。
+    for pid, p in sorted(place_by_id.items()):
+        branch = p.get("branch")
+        parent = p.get("parent")
+        if not branch or not isinstance(parent, str) or not parent:
+            continue
+        parent_p = place_by_id.get(parent)
+        if parent_p is None:
+            candidates = place_name_to_id.get(norm(parent)) or []
+            parent_p = place_by_id.get(candidates[0]) if candidates else None
+        parent_branch = parent_p.get("branch") if isinstance(parent_p, dict) else None
+        if parent_branch and parent_branch != branch:
+            errors.append(
+                f"地点 {p.get('name') or pid} 的 branch={branch} 与父级 "
+                f"{parent_p.get('name') or parent_p.get('id')} 的 branch={parent_branch} "
+                "不一致；branch 必须与父级相同，按 references/place-taxonomy.md 改")
     return errors, warnings
 
 
@@ -424,16 +553,21 @@ def main():
         pairs = load_batches(book / "out")
         # 关系端点可以引用前面批次建立的实体：先收集全部 id，再逐批校验。
         known = set()
+        known_types = {}
         for _, b in pairs:
             for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
                 for item in b.get(key) or []:
                     if isinstance(item, dict) and item.get("id"):
-                        known.add(str(item["id"]))
+                        ident = str(item["id"])
+                        known.add(ident)
+                        if key == "entities":
+                            known_types[ident] = item.get("type")
         log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
             records = []
-            errs, warns = check(batch, meta, chapters_dir, records, known_ids=known)
+            errs, warns = check(batch, meta, chapters_dir, records, known_ids=known,
+                                known_entity_types=known_types)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -476,13 +610,18 @@ def main():
     # 单批也要认前面批次建立的实体：关系端点允许引用目录里的 id（batch_template
     # 的口径）。只拿本批 ids 会把跨批引用全判成假错，第二批起就没法自检。
     known = set()
+    known_types = {}
     for _, other in load_batches(book / "out", allow_empty=True):
         for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
             for item in other.get(key) or []:
                 if isinstance(item, dict) and item.get("id"):
-                    known.add(str(item["id"]))
+                    ident = str(item["id"])
+                    known.add(ident)
+                    if key == "entities":
+                        known_types[ident] = item.get("type")
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records, known_ids=known)
+    errors, warnings = check(batch, meta, chapters_dir, records, known_ids=known,
+                             known_entity_types=known_types)
     code = 1 if errors else 0
 
     if args.json:

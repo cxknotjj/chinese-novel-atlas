@@ -4411,11 +4411,33 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
     if (mapModel.map2d) {
-      // 2D 示意：map_layout 的 0–100 直接映射到底图矩形，全出血、不留内边距（内边距只作用于 UI 控件）
-      mapView.kx = rect.width / 100;
-      mapView.ky = rect.height / 100;
-      mapView.k = Math.min(mapView.kx, mapView.ky);
-      mapView.x = 0; mapView.y = 0;
+      // 2D 示意：默认把 map_layout 的 0–100 直接映射到底图矩形，全出血。
+      // 单层视图则按该层节点包围盒取景，否则 55 个节点缩在画布角落像没加载。
+      const baseKx = rect.width / 100, baseKy = rect.height / 100;
+      let nMinX = 1e9, nMinY = 1e9, nMaxX = -1e9, nMaxY = -1e9;
+      mapModel.nodes.forEach(n => {
+        if (n.unknown) return;
+        nMinX = Math.min(nMinX, n.x); nMaxX = Math.max(nMaxX, n.x);
+        nMinY = Math.min(nMinY, n.y); nMaxY = Math.max(nMaxY, n.y);
+      });
+      const hasNodes = Number.isFinite(nMinX) && Number.isFinite(nMaxX);
+      if (map2dLayer !== 'all' && hasNodes) {
+        const bw = Math.max(nMaxX - nMinX, 1), bh = Math.max(nMaxY - nMinY, 1);
+        // x/y 乘同一个缩放倍数，保留 0–100 画布原有的横纵映射比例，不拉变形。
+        const z = Math.max(0.25, Math.min(
+          (rect.width - pad * 2) / (bw * baseKx),
+          (rect.height - pad * 2) / (bh * baseKy)));
+        mapView.kx = baseKx * z;
+        mapView.ky = baseKy * z;
+        mapView.k = Math.min(mapView.kx, mapView.ky);
+        mapView.x = rect.width / 2 - (nMinX + nMaxX) / 2 * mapView.kx;
+        mapView.y = rect.height / 2 - (nMinY + nMaxY) / 2 * mapView.ky;
+      } else {
+        mapView.kx = baseKx;
+        mapView.ky = baseKy;
+        mapView.k = Math.min(mapView.kx, mapView.ky);
+        mapView.x = 0; mapView.y = 0;
+      }
       mapView.fitKx = mapView.kx; mapView.fitKy = mapView.ky;
     } else {
       const maxK = 1.6;
@@ -7029,12 +7051,8 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       else if (act === 'out') zoomBy(0.8);
       else if (act === 'reset') { mapFit(); drawMap(); }
       else {
-        if (mapModel && mapModel.map2d) {
-          mapView.kx = mapView.fitKx || mapView.kx;
-          mapView.ky = mapView.fitKy || mapView.ky;
-          mapView.k = Math.min(mapView.kx, mapView.ky);
-          mapView.x = 0; mapView.y = 0;
-        } else { mapView.k = 1; mapFit(); }
+        // 100% = 当前视图的适配比例；单层视图的适配点不是 (0,0)，必须走 mapFit。
+        mapFit();
         drawMap();
       }
     }));

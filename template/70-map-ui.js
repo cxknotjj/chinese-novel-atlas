@@ -418,12 +418,8 @@
       else if (act === 'out') zoomBy(0.8);
       else if (act === 'reset') { mapFit(); drawMap(); }
       else {
-        if (mapModel && mapModel.map2d) {
-          mapView.kx = mapView.fitKx || mapView.kx;
-          mapView.ky = mapView.fitKy || mapView.ky;
-          mapView.k = Math.min(mapView.kx, mapView.ky);
-          mapView.x = 0; mapView.y = 0;
-        } else { mapView.k = 1; mapFit(); }
+        // 100% = 当前视图的适配比例；单层视图的适配点不是 (0,0)，必须走 mapFit。
+        mapFit();
         drawMap();
       }
     }));

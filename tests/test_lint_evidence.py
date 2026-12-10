@@ -27,7 +27,8 @@ def run(*args):
 def batch(evidence):
     return {"entities": [{"id": "e_a", "name": "甲", "type": "character"},
                          {"id": "e_b", "name": "乙", "type": "character"}],
-            "relations": [{"s": "e_a", "t": "e_b", "evidence": evidence}],
+            "relations": [{"s": "e_a", "t": "e_b", "type": "social",
+                           "evidence": evidence}],
             "chapters": [], "foreshadows": []}
 
 

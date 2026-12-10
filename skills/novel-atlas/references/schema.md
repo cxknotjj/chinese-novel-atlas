@@ -104,7 +104,7 @@
 坐标口径：源数据有段落坐标时用 `chN[:pM]`；当前 `chapters` 只有摘要、没有段落表，
 规则引擎会退化为 `chN` 章节级证据。**不允许伪造** **`pM`。** 无证据的条目不会进入索引，`rule_error`（规则自身报错）除外——它本来就没有原文证据。
 
-**写法只有两种**：`chN` 或 `chN:pM`，不写 `chN:M`（缺 `p`）。`pM` 指该章第 M 个非空段落，口径与 `seek.py` 一致；书目录下有 `chapters/` 时，`validate.py` 会核对段落号是否越界，并把 `quote` 与该章原文逐字比对（去空白后包含即可），对不上给「证据」警告。
+**写法只有两种**：`chN` 或 `chN:pM`，不写 `chN:M`（缺 `p`）。`pM` 指该章第 M 个非空段落，空行不计；`chunk.py` 写章节文件时已剥掉标题行，因此 **p1 是正文第一个非空段落，标题行不参与计数**。口径与 `seek.py` 一致；书目录下有 `chapters/` 时，`validate.py` 会核对段落号是否越界，并把 `quote` 与该章原文逐字比对（去空白后包含即可），对不上给「证据」警告。用 `preview.py --ch 1-10` 可以直接打印带段号的正文。
 
 原文证据统一是对象 `{"coordinate": "chN[:pM]", "quote": "原文片段"}`：`quote` 逐字摘录同一段原文，≤120 字、不含换行。**`pM` 必须是这句话所在的那一段**：越界（该章没有第 M 段）或指到别的段都是错误，会挡住 `merge` 与出图；`quote` 在整章里都找不到是警告。关系（`relations[].evidence`）必填数组；伏笔的 `plant_evidence` / `payoff_evidence` 是单个对象或 `null`；空间关系仍用 `{ "ch": 12, "quote": "…" }`（见 `references/schema-spatial.md`）。没有 `chapters/` 原文时，段落与 `quote` 的核对自动跳过。
 

@@ -5,6 +5,7 @@
 但**不要把整章塞进上下文**。
 
 坐标格式与 schema 一致：ch12:p8 = 第 12 章第 8 段（段 = 非空行，空行不计）。
+章文件由 chunk.py 写入时已剥掉标题行，因此 p1 是正文第一个非空段落。
 
 用法：
     python "<SKILL_DIR>/scripts/seek.py" --book "output/我的书" --keyword "信物" --context 2

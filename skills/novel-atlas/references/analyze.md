@@ -54,6 +54,13 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
 
+写证据坐标前先预览带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
+
+```bash
+python "<SKILL_DIR>/scripts/preview.py" --book "output/{书名}" --ch 1-10
+python "<SKILL_DIR>/scripts/preview.py" --book "output/{书名}" --ch 7 --chars 0   # 打印整章
+```
+
 **一本书只有一个目录。** 章节、批次、`atlas/`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book "output/{书名}"`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
 
 ```

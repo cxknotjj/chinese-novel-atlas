@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
-from lint_batch import check_cross_batch  # noqa: E402
+from lint_batch import check, check_cross_batch  # noqa: E402
 
 
 def place(pid, name, parent=None):
@@ -133,6 +133,64 @@ class MergeGateTest(unittest.TestCase):
             doc = json.loads(r.stdout)
             self.assertEqual(doc["summary"]["cross_errors"], 1)
             self.assertTrue(any("p_same" in e for e in doc["cross"]["errors"]))
+
+
+class EntityCrossBatchTest(unittest.TestCase):
+    def test_entity_id_with_two_names_is_error(self):
+        pairs = [("b1", {"entities": [{"id": "e_shared", "name": "甲", "type": "character"}]}),
+                 ("b2", {"entities": [{"id": "e_shared", "name": "乙", "type": "character"}]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertTrue(any("实体 id 冲突" in e and "e_shared" in e for e in errors))
+
+    def test_entity_name_with_two_ids_warns(self):
+        pairs = [("b1", {"entities": [{"id": "e_a", "name": "甲", "type": "character"}]}),
+                 ("b2", {"entities": [{"id": "e_b", "name": "甲", "type": "character"}]})]
+        errors, warnings = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("甲" in w and "e_a" in w and "e_b" in w for w in warnings))
+
+    def test_branch_mismatch_with_parent_is_error(self):
+        parent = place("p_a", "甲大陆")
+        child = dict(place("p_b", "乙海", parent="p_a"), branch="ocean")
+        pairs = [("b1", {"places": [parent]}), ("b2", {"places": [child]})]
+        errors, _ = check_cross_batch(pairs)
+        self.assertTrue(any("branch=ocean" in e and "甲大陆" in e for e in errors))
+
+
+class BatchRuleParityTest(unittest.TestCase):
+    """lint_batch 与 validate.py 的枚举/长度规则保持一致。"""
+
+    def test_relation_type_invalid(self):
+        errors, _ = check({"relations": [{"s": "e_a", "t": "e_b", "type": "bogus"}]},
+                          {}, None)
+        self.assertTrue(any("type 越界" in e for e in errors), errors)
+
+    def test_concept_kind_invalid(self):
+        errors, _ = check({"concepts": [{"id": "c_a", "name": "甲", "kind": "bogus"}]},
+                          {}, None)
+        self.assertTrue(any("kind 越界" in e for e in errors), errors)
+
+    def test_battle_participant_must_be_character(self):
+        b = {"entities": [{"id": "e_org", "name": "某宗", "type": "org"}],
+             "chapters": [{"ch": 1, "battles": [{"a": "e_org", "b": "e_org"}]}]}
+        errors, _ = check(b, {}, None)
+        self.assertTrue(any("不是人物" in e for e in errors), errors)
+
+    def test_power_history_must_be_strictly_increasing(self):
+        b = {"entities": [{"id": "e_a", "name": "甲", "type": "character",
+                           "power_history": [{"ch": 5}, {"ch": 5}]}]}
+        errors, _ = check(b, {}, None)
+        self.assertTrue(any("未严格递增" in e for e in errors), errors)
+
+    def test_foreshadow_content_too_long_is_warning(self):
+        b = {"foreshadows": [{"id": "f_a", "content": "很" * 51}]}
+        _, warnings = check(b, {}, None)
+        self.assertTrue(any("超过 50 字" in w for w in warnings), warnings)
+
+    def test_place_branch_invalid(self):
+        b = {"places": [{"id": "p_a", "name": "甲", "level": 1, "branch": "planet"}]}
+        errors, _ = check(b, {}, None)
+        self.assertTrue(any("branch 越界" in e for e in errors), errors)
 
 
 if __name__ == "__main__":
