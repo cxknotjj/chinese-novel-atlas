@@ -56,7 +56,7 @@ output/{书名}/
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
-纯字符处理，产出 `chapters/ch-0001.txt`… 与 `chunk-meta.json`。7 种章节模式自动探测，全不中按字数兜底；输入自动探测编码。
+纯字符处理，产出 `chapters/ch-0001.txt`… 与 `chunk-meta.json`。目录规则按命中数排序并逐条做章长校验，选一条最像的（章 / 节 / 卷 / 集 / 部 / 篇、Chapter N、数字标题等），全不中按字数兜底；输入自动探测编码。
 
 **验收**：章节数、写出数、字数与原文相符。整本只切出 1 章、写出 0 章时停下问用户章节格式或 `--min-chars`，不要猜。
 

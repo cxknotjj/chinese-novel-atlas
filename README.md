@@ -246,7 +246,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "o
 页面入口：
 
 ```text
-index.html           单文件地图集（固定名，不再产出 atlas.html）
+index.html           单文件地图集（固定名）
 anomalies.json       疑点索引
 ```
 

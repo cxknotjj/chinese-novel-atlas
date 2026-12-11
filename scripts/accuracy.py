@@ -555,17 +555,22 @@ def check_evidence(data, chapters, limit):
             "examples": bad[:20]}
 
 
-def evaluate(book, gold_path, data_path, limit=None):
+def evaluate(book, gold_path, data, limit=None):
     """算一次完整评分，返回 (gold, report)。
 
-    只读、不打印；CLI 与仓库侧的 `eval/score.py` 共用这一份口径，
-    避免「终端看到的指标」和「落盘的记录」各算一套。
+    `data` 可以是候选 JSON 的路径，也可以是已经组装好的字典（atlas 形态由调用方
+    用 AtlasStore 读好传入）。只读、不打印；CLI 与仓库侧的 `eval/score.py`
+    共用这一份口径，避免「终端看到的指标」和「落盘的记录」各算一套。
     """
     book = Path(book)
     gold_path = Path(gold_path)
-    data_path = Path(data_path)
+    if isinstance(data, dict):
+        data_label = str(book / "atlas")
+    else:
+        data_path = Path(data)
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data_label = str(data_path)
     gold = Gold(json.loads(gold_path.read_text(encoding="utf-8")))
-    data = json.loads(data_path.read_text(encoding="utf-8"))
     limit = limit or (gold.doc.get("range") or [1, 200])[-1]
 
     chapters = load_chapters(book, limit)
@@ -584,7 +589,7 @@ def evaluate(book, gold_path, data_path, limit=None):
     gaudit = gold_audit(gold, chapters, limit) if chapters else []
 
     report = {
-        "gold": str(gold_path), "data": str(data_path), "limit": limit,
+        "gold": str(gold_path), "data": data_label, "limit": limit,
         "chapters": chapter_report, "entities": ent, "places": plc,
         "place_hierarchy": plc_hier,
         "relations": rel, "foreshadows": fore, "realms": realm,
@@ -595,20 +600,21 @@ def evaluate(book, gold_path, data_path, limit=None):
 
 def run(args):
     book = book_of(args.book)
-    data_path = Path(args.data) if args.data else book / "data.json"
-    if not data_path.is_file():
-        from novel_atlas.store import ALL_DOMAINS, AtlasStore
-        data_path = book / "atlas" / "manifest.json"
+    if args.data:
+        data_path = Path(args.data)
         if not data_path.is_file():
-            raise SystemExit("找不到候选数据：既没有 data.json，也没有 atlas/manifest.json\n"
-                             "  先跑 merge.py，或用 --data 指到别的文件")
-        # evaluate 接受 path，这里用临时包装让下面的读取走 AtlasStore
-        import tempfile
-        store = AtlasStore(book, needs=ALL_DOMAINS)
-        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
-        json.dump(store.data, f, ensure_ascii=False)
-        f.close()
-        data_path = Path(f.name)
+            raise SystemExit(f"找不到候选数据 {data_path}")
+        candidate, label = json.loads(data_path.read_text(encoding="utf-8")), data_path
+    elif (book / "atlas" / "manifest.json").is_file():
+        from novel_atlas.store import ALL_DOMAINS, AtlasStore
+        label = book / "atlas" / "manifest.json"
+        candidate = AtlasStore(book, needs=ALL_DOMAINS).data
+    elif (book / "data.json").is_file():
+        label = book / "data.json"
+        candidate = json.loads(label.read_text(encoding="utf-8"))
+    else:
+        raise SystemExit("找不到候选数据：既没有 atlas/manifest.json，也没有 data.json\n"
+                         "  先跑 merge.py，或用 --data 指到别的文件")
     gold_path = Path(args.gold)
     if not gold_path.is_file():
         raise SystemExit(
@@ -616,12 +622,12 @@ def run(args):
             "  用 --gold 指到标注文件；最小字段：chapters[] / entities[] / relations[] /\n"
             "  foreshadows[] / realms[]（口径见 SKILL.md「评测」一节）")
 
-    gold, report = evaluate(book, gold_path, data_path, args.limit)
+    gold, report = evaluate(book, gold_path, candidate, args.limit)
     code = 0
     if args.json:
         emit_json("accuracy", book, code, **report)
         return code
-    print_text(gold, data_path, report, verbose=args.verbose)
+    print_text(gold, label, report, verbose=args.verbose)
     return code
 
 

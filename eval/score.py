@@ -4,7 +4,7 @@
 为什么要有这个脚本：`scripts/accuracy.py` 只把分数打到终端，重跑一次数据，
 上一次的分数就没了。这里补上「记录」这一环：
 
-1. 自动配对：`eval/gold/*.json` 的 `book` 字段 → `output/{书名}/data.json`；
+1. 自动配对：`eval/gold/*.json` 的 `book` 字段 → `output/{书名}/atlas/`（旧书回退 `data.json`）；
 2. 复用 `accuracy.evaluate()` 算分，口径与 CLI 完全一致；
 3. 落盘到 `eval/runs/{书名}-{章数}.json`（按书覆盖，git diff 就是历史），
    另写一份 `eval/runs/latest.json`，一眼看到全部书的最新状态。
@@ -19,7 +19,7 @@
     python eval/score.py --book output/某书 --gold eval/gold/某书-1-800.json
     python eval/score.py --out .tmp/runs     # 记录写到别处
 
-只读候选数据，不改 data.json、不改批次。
+只读候选数据，不改 atlas / data.json、不改批次。
 """
 
 from __future__ import annotations
@@ -50,6 +50,16 @@ def digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
 
 
+def candidate_source(book: Path, data_arg: str = "") -> Path:
+    """候选数据位置：显式 --data > atlas/manifest.json > 旧 data.json。"""
+    if data_arg:
+        return Path(data_arg).expanduser()
+    manifest = book / "atlas" / "manifest.json"
+    if manifest.is_file():
+        return manifest
+    return book / "data.json"
+
+
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -73,7 +83,7 @@ def pairs(args):
     """返回 (待评清单, 跳过清单)，元素均为 (gold, book_dir, data)。"""
     if args.book:
         book = Path(args.book).expanduser()
-        data = Path(args.data).expanduser() if args.data else book / "data.json"
+        data = candidate_source(book, args.data)
         gold = Path(args.gold).expanduser() if args.gold else find_gold(book.resolve().name)
         if gold is None:
             raise SystemExit(
@@ -84,7 +94,7 @@ def pairs(args):
     for gold in sorted(GOLD_DIR.glob("*.json")):
         name = gold_book(gold)
         book = ROOT / "output" / name
-        data = book / "data.json"
+        data = candidate_source(book)
         (todo if data.is_file() else skipped).append((gold, book, data))
     return todo, skipped
 
@@ -158,7 +168,12 @@ def score(args) -> int:
             failed += 1
             continue
         try:
-            g, report = accuracy.evaluate(book, gold, data, args.limit)
+            if data.name == "manifest.json" and data.parent.name == "atlas":
+                from novel_atlas.store import ALL_DOMAINS, AtlasStore
+                candidate = AtlasStore(book, needs=ALL_DOMAINS).data
+            else:
+                candidate = json.loads(data.read_text(encoding="utf-8"))
+            g, report = accuracy.evaluate(book, gold, candidate, args.limit)
         except (OSError, ValueError) as exc:
             print(f"失败 {rel(gold)}：{exc}", file=sys.stderr)
             failed += 1
@@ -199,7 +214,8 @@ def build_parser():
                     help="只评这本书；默认扫 eval/gold 与 output/ 自动配对")
     ap.add_argument("--gold", metavar="FILE",
                     help="gold set，配合 --book；默认按书名在 eval/gold 里找")
-    ap.add_argument("--data", metavar="FILE", help="候选 data.json，默认 <book>/data.json")
+    ap.add_argument("--data", metavar="FILE",
+                    help="候选 JSON；默认读 <book>/atlas/，旧书回退 <book>/data.json")
     ap.add_argument("--limit", type=int, metavar="N",
                     help="只评前 N 章，默认取 gold.range 的末章")
     ap.add_argument("--out", metavar="DIR", help="记录目录，默认 eval/runs")

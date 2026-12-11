@@ -17,10 +17,10 @@
 
 标注对象是 `novals/《凡人修仙传》【精校全本】作者：忘语.txt`（GB18030）。
 
-候选数据两种都能评，但结论不一样：
+候选数据默认读 `output/凡人修仙传/atlas/`（merge 产物）；旧快照也能评，但结论不一样：
 
-- `output/凡人修仙传/data.json --limit 200`：全流程产物，证据带 `{coordinate, quote}`，
-  能查幻觉。**默认用这份。**
+- `output/凡人修仙传/atlas/`：全流程产物，证据带 `{coordinate, quote}`，能查幻觉。**默认用这份。**
+- `output/凡人修仙传/data.json`：旧版全流程快照，字段与 atlas 等价；没有 atlas 时自动回退，也可用 `--data` 显式指定。
 - `output/凡人修仙传/data-200.json`：早期只跑到 200 章的副本，证据只存坐标，
   结构指标可用，证据一栏会显示「无可核验证据」。
 
@@ -31,7 +31,7 @@
   "schema": "atlas-gold/1",
   "book": "凡人修仙传",
   "range": [1, 200],
-  "chapters": [{"ch": 1, "title": "山边小村"}],   // 原文标题，不取自 data.json
+  "chapters": [{"ch": 1, "title": "山边小村"}],   // 原文标题，不取自候选数据
   "entities": [{"name": "韩立", "type": "character",
                 "aliases": ["二愣子"], "first_ch": 1, "required": true}],
   "places":   [{"name": "神手谷", "aliases": [], "first_ch": 5,
@@ -87,7 +87,7 @@ python eval/audit_gold.py \
 
 ## 标注口径
 
-1. **章节标题**：直接从原文的 `第X卷 … 第Y章 标题` 行解析，不用 `data.json`，
+1. **章节标题**：直接从原文的 `第X卷 … 第Y章 标题` 行解析，不用候选数据，
    否则标题错了也会自证通过。
 2. **实体/地点**：只收前 200 章内「有名有实」的条目。纯背景提及（如「某个修仙者」）
    不收；路人只出现一次、没有名字的不收。
@@ -107,7 +107,7 @@ python eval/audit_gold.py \
 
 `张铁` 与 `铁奴` 标成同一实体（`aliases: ["张哥", "铁奴", "曲魂"]`）。原文
 第 63–64 章明确写铁奴是张铁被抽去魂魄后的躯壳，按「一个角色一个实体」应合并。
-`data-200.json` 把它们拆成两个，`data.json` 合并了——这正是 gold 要暴露的
+`data-200.json` 把它们拆成两个，当前 `atlas/` 合并了——这正是 gold 要暴露的
 「欠并/过并」差异来源。
 
 ## 跑分
@@ -116,8 +116,10 @@ python eval/audit_gold.py \
 python "<SKILL_DIR>/scripts/accuracy.py" \
   --book output/凡人修仙传 \
   --gold eval/gold/凡人修仙传-1-800.json \
-  --data output/凡人修仙传/data.json --limit 200
+  --limit 200
 ```
+
+默认读 `<book>/atlas/`；旧书没有 atlas 时自动回退 `data.json`，也可以用 `--data` 指到别的候选文件。
 
 `--json` 给机器读，`--verbose` 打印全部问题条目，`--limit N` 只看前 N 章。
 
@@ -131,7 +133,7 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
 - **证据幻觉率**：候选的 `chN[:pM]` + `quote` 能否落到真实段落。只对带 `quote`
   的证据可判；只有坐标的算「无法核验」，不算幻觉。
 - **地点层级**：`level` / `branch` / `parent` 三项分别给命中率和三项全对率。候选
-  `parent` 是 id，按 `data.json` 还原成名字再比。gold 标 `undetermined` 的地点不进
+  `parent` 是 id，按候选数据还原成名字再比。gold 标 `undetermined` 的地点不进
   分母，但候选硬填了值要记 **臆造**。gold 的 `parent` 留空（原文无线索）时，parent
   项不判定、不进分母，三项全对也不要求它；候选为了结构挂 `virtual` 容器同样不算
   推断——容器 `first_ch=0`，不是剧情地点。
@@ -159,7 +161,7 @@ gold 是骨干集，只出场几章的次要人物本来就不收。报告会列
 
 ## 只保留标注与打分
 
-gold 的字段比 `data.json` 少（没有 id、简介、关系证据、章节摘要）。要把它塞进 atlas
+gold 的字段比正常产物少（没有 id、简介、关系证据、章节摘要）。要把它塞进 atlas
 视图，就得补一堆结构占位：`tension` 统一 0.5、地点没有坐标、简介只能是「首现第 N
 章」。渲染出来必然比正常产物空（地图页无布局、节奏页一条直线），那是 gold 的数据
 边界，不是产品缺陷，留在仓库里容易被误当成交付物。
@@ -168,7 +170,7 @@ gold 的字段比 `data.json` 少（没有 id、简介、关系证据、章节�
 `scripts/accuracy.py`（打分）、`score.py`（把分数落盘成记录）。
 
 `score.py` 是「每次重跑数据后」的入口：把 `eval/gold/*.json` 的 `book` 字段配对到
-`output/{书名}/data.json`，复用 `accuracy.evaluate()` 的同一套口径，写
+`output/{书名}/atlas/`（旧书回退 `data.json`），复用 `accuracy.evaluate()` 的同一套口径，写
 `eval/runs/{书名}-{章数}.json`（完整报告 + 候选 sha256）与 `eval/runs/latest.json`
 （全部书的最新摘要）。在仓库根跑 `python eval/score.py`；缺候选数据时打印跳过原因，
 不算失败。
@@ -223,7 +225,7 @@ README。它们依赖 `NOVEL_ATLAS_REPO` 指向本仓库根，不再按 `eval/` 
 4. **规范名用称呼。** `厉飞雨` 被并进 `厉师兄`——第 21 章已给出本名，规范名
    应当取本名。这类不扣精确率（`naming` 只是警告），但会影响检索与地图标注。
 
-## 当前基线（2026-12-03，`data.json --limit 200`）
+## 历史基线（2026-12-03，当时用 `data.json --limit 200`）
 
 ```
 章节标题   200/200 (100%)   实体召回 124/126 (98.4%，含概念 100%)
@@ -259,7 +261,7 @@ gold 修严之后旧指标比第一版低（实体召回 96.0% vs 96.8%、关系
 这是**对的**：多出来的实体（王绝楚、秦叶岭叶家）候选确实漏了，关系方向与类型也
 不再放过。指标降了不等于变差，是因为尺子准了。
 
-## 当前基线（2026-12-03，`data.json --limit 800`）
+## 历史基线（2026-12-03，当时用 `data.json --limit 800`）
 
 ```
 章节标题   800/800 (100%)   实体召回 301/325 (92.6%，含概念 100%)
