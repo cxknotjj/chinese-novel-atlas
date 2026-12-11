@@ -23,8 +23,6 @@ class OptionalMapTest(unittest.TestCase):
             from novel_atlas.store import ALL_DOMAINS, AtlasStore
             data = AtlasStore(FICTIONAL, needs=ALL_DOMAINS).data
             data.pop("map_layout", None)
-            p = Path(td) / "data.json"
-            p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             write_atlas(Path(td), data)
 
             r = subprocess.run(
@@ -61,8 +59,8 @@ class CompareCliTest(unittest.TestCase):
 class ProjectCliTest(unittest.TestCase):
     """文档里的流程是「project.py 出投影副本，再对副本跑 build.py」。
 
-    3.1.0 之后下游只认 atlas/，而 project.py 还只写 data.json：照文档走，
-    第二步必然报「缺少 atlas/manifest.json」。这里把两步连起来跑通。
+    回归：project.py 曾只写 data.json，而下游只认 atlas/，照文档走第二步会报
+    「缺少 atlas/manifest.json」。投影副本必须是 atlas 形态，两步要能直接跑通。
     """
 
     def _need_sample(self):

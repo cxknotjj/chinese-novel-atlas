@@ -203,7 +203,6 @@ class MentionsScopeTest(unittest.TestCase):
             "entities": [{"id": "e1", "name": "某专有词", "type": "concept"}],
             "foreshadows": [{"id": "f1", "content": "某专有词的下落", "plant_ch": 1}],
         }
-        (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         write_atlas(book, data)
         return book
 

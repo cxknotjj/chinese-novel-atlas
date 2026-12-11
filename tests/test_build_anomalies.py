@@ -21,14 +21,12 @@ TPL = '<!doctype html><html><body><script src="./data.js"></script></body></html
 
 
 def _run(tmp: Path, *extra: str) -> subprocess.CompletedProcess:
-    data = tmp / "data.json"
-    data.write_text(json.dumps({
+    write_atlas(tmp, {
         "meta": {"title": "测试书", "chapters": 10},
         "entities": [], "places": [], "relations": [],
         "foreshadows": [], "chapters": [],
         "map_layout": {"mode": "schematic", "nodes": [], "regions": []},
-    }, ensure_ascii=False), encoding="utf-8")
-    write_atlas(tmp, json.loads(data.read_text(encoding="utf-8")))
+    })
     tpl = tmp / "viewer.html"
     tpl.write_text(TPL, encoding="utf-8")
     return subprocess.run(

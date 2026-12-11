@@ -158,7 +158,6 @@ class CliTest(unittest.TestCase):
     def _write(self, tmp, places, entities=None):
         book = Path(tmp)
         data = {"meta": {"title": "t"}, "places": places, "entities": entities or []}
-        (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         write_atlas(book, data)
         return book
 

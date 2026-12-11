@@ -32,7 +32,7 @@ def run(script, *args):
 
 
 def make_book(tmp: Path, chapters: int = 2) -> Path:
-    """造一本最小可跑的书：data.json + chapters/，够 realms / mentions 用。"""
+    """造一本最小可跑的书：atlas/ + chapters/，够 realms / mentions 用。"""
     book = tmp / "book"
     (book / "chapters").mkdir(parents=True)
     for i in range(1, chapters + 1):
@@ -48,13 +48,12 @@ def make_book(tmp: Path, chapters: int = 2) -> Path:
         "chapters": [{"ch": i, "summary": "测试"} for i in range(1, chapters + 1)],
         "foreshadows": [], "knowledge": [], "places": [], "concepts": [],
     }
-    (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     write_atlas(book, data)
     return book
 
 
 def make_audit_book(tmp: Path) -> Path:
-    """复制样例书的 data.json / anomalies.json。
+    """复制样例书的 atlas/ 与 anomalies.json。
 
     audit 的 mark / web-plan / web-report 会往书目录里写东西，直接在 SAMPLE 上跑
     会把复核记录和 review/ 留在仓库里，所以先复制一份到临时目录。

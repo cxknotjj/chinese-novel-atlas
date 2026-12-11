@@ -22,8 +22,8 @@ class PowerHistoryMergeTest(unittest.TestCase):
         """realms.json 只覆盖早期章段时，批次里的后期节点不能丢。"""
         ents = [{"id": "e_a", "name": "甲",
                  "power_history": [{"ch": 100, "realm": "r_2"}]}]
-        realms = [{"id": "r_1", "name": "炼气", "order": 1, "stages": []},
-                  {"id": "r_2", "name": "筑基", "order": 2, "stages": []}]
+        realms = [{"id": "r_1", "name": "炼气", "family": "fam_01", "rank": 1, "stages": []},
+                  {"id": "r_2", "name": "筑基", "family": "fam_01", "rank": 2, "stages": []}]
         apply_power_history(ents, {}, realms, {"e_a": [{"ch": 10, "realm": "r_1"}]})
         self.assertEqual([p["ch"] for p in ents[0]["power_history"]], [10, 100])
 

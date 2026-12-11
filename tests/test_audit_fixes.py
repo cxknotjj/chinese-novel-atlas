@@ -136,10 +136,13 @@ class RealmFirstChapterTest(unittest.TestCase):
         data = {
             "meta": {"title": "测试", "chapters": 10, "chars": 1000,
                      "coverage": {"chapters_done": 10}},
+            "families": [
+                {"id": "fam_01", "name": "默认", "power_kind": "realm", "first_ch": 1},
+            ],
             "realms": [
-                {"id": "r1", "name": "炼气", "order": 1, "first_ch": 1},
-                {"id": "r2", "name": "筑基", "order": 2, "first_ch": 1},
-                {"id": "r3", "name": "金丹", "order": 3, "first_ch": 1},
+                {"id": "r1", "name": "炼气", "family": "fam_01", "rank": 1, "first_ch": 1},
+                {"id": "r2", "name": "筑基", "family": "fam_01", "rank": 2, "first_ch": 1},
+                {"id": "r3", "name": "金丹", "family": "fam_01", "rank": 3, "first_ch": 1},
             ],
             "entities": [], "relations": [], "chapters": [], "foreshadows": [],
             "places": [], "spatial_relations": [], "concepts": [], "anomalies": [],

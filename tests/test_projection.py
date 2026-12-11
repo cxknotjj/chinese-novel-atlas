@@ -25,10 +25,13 @@ def base_data():
             "chapters": 30, "chars": 300000, "status": "完结",
             "coverage": {"chapters_done": 20},
         },
+        "families": [
+            {"id": "fam_01", "name": "默认", "power_kind": "realm", "first_ch": 1},
+        ],
         "realms": [
-            {"id": "r1", "name": "炼气", "order": 1},
-            {"id": "r2", "name": "筑基", "order": 2},
-            {"id": "r3", "name": "金丹", "order": 3},
+            {"id": "r1", "name": "炼气", "family": "fam_01", "rank": 1, "first_ch": 1},
+            {"id": "r2", "name": "筑基", "family": "fam_01", "rank": 2, "first_ch": 1},
+            {"id": "r3", "name": "金丹", "family": "fam_01", "rank": 3, "first_ch": 1},
         ],
         "entities": [
             {"id": "e1", "name": "甲", "type": "character", "first_ch": 1,
@@ -241,7 +244,7 @@ class AnomalyTest(unittest.TestCase):
             self.assertTrue(a["evidence"])
 
     def test_report_is_reproducible(self):
-        """同一份 data.json 必须得到逐字节相同的报告。
+        """同一份 atlas 数据必须得到逐字节相同的报告。
 
         generated_at 取 meta.analyzed_at 而不是构建时刻，否则每次重跑
         都会在页面数据里写进一个新时间戳，产生几百 KB 的假 diff。

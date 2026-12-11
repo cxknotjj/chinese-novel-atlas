@@ -109,10 +109,12 @@ def test_battles_character_only_and_gap_null():
                 {"id": "e_b", "type": "org", "name": "乙", "aliases": []},
                 {"id": "e_c", "type": "character", "name": "丙", "aliases": []},
             ],
+            "families": [{"id": "fam_01", "name": "默认", "power_kind": "realm"}],
             "chapters": [{"ch": 5, "summary": "", "battles": [
                 {"a": "e_a", "b": "e_b", "gap": 5},
                 {"a": "e_a", "b": "e_c", "gap": 5},
-            ]}], "foreshadows": [], "realms": [{"id": "r1", "name": "一", "order": 1}],
+            ]}], "foreshadows": [],
+            "realms": [{"id": "r1", "name": "一", "family": "fam_01", "rank": 1}],
             "places": [], "concepts": [], "relations": [], "volumes": []}
     rep = Report()
     validate(data, rep)

@@ -63,7 +63,7 @@ class SubcommandIsolation(unittest.TestCase):
         self.assertIn("invalid choice", proc.stderr)
 
     def test_default_mode_is_read_only(self):
-        """不带子命令一律落在只读档，不会写 data.json。"""
+        """不带子命令一律落在只读档，不会写 atlas/。"""
         for script, expected in (("place_levels.py", "check"),
                                  ("realms.py", "scan"),
                                  ("mentions.py", "scan"),

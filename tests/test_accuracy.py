@@ -297,16 +297,17 @@ class Accuracy(unittest.TestCase):
             book, gold = make_book(Path(tmp))
             gd = json.loads(gold.read_text(encoding="utf-8"))
             gd["realms"] = [
-                {"name": "炼气", "order": 1, "first_ch": 1, "stages": ["一层", "二层"]},
-                {"name": "筑基", "order": 2, "first_ch": 1,
+                {"name": "炼气", "family": "fam_01", "rank": 1, "first_ch": 1,
+                 "stages": ["一层", "二层"]},
+                {"name": "筑基", "family": "fam_01", "rank": 2, "first_ch": 1,
                  "stages": [], "stages_undetermined": "前200章无分层写法"},
-                {"name": "化神", "order": 3, "first_ch": 1},
+                {"name": "化神", "family": "fam_01", "rank": 3, "first_ch": 1},
             ]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
             dd = load_data(book)
             dd["realms"] = [
-                {"name": "炼气", "order": 1, "stages": ["一层", "二层"]},
-                {"name": "筑基", "order": 2, "stages": ["初期"]},
+                {"name": "炼气", "family": "fam_01", "rank": 1, "stages": ["一层", "二层"]},
+                {"name": "筑基", "family": "fam_01", "rank": 2, "stages": ["初期"]},
             ]
             save_data(book, dd)
             realm = json.loads(run(book, gold, "--json").stdout)["realms"]

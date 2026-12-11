@@ -74,7 +74,7 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(counts["entities"], 1)
             self.assertEqual(counts["places"], 2)
             self.assertEqual(counts["open_foreshadows"], 1)
-            self.assertFalse((root / "data.json").exists(), "dry-run 不能写 data.json")
+            self.assertFalse((root / "atlas").exists(), "dry-run 不能写 atlas")
 
     def test_before_filters_batches(self):
         with tempfile.TemporaryDirectory() as tmp:

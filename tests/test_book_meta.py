@@ -5,7 +5,7 @@
 「未标注」、`platform` 变空，而且不报错。这比报错危险，所以挪进 meta.json。
 
 锁四件事：
-1. 第一次 merge 传的标注写进 meta.json 和 data.json.meta；
+1. 第一次 merge 传的标注写进 meta.json 和 atlas/meta.json；
 2. 第二次 merge 不传任何标注，值保持不变（不再被默认值冲掉）；
 3. 命令行显式传值可以覆盖，并同步写回 meta.json；
 4. 旧的模式开关已删除，传了必须报错（不让「写了没生效」悄悄发生）。
@@ -25,6 +25,7 @@ import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.book import resolve_profile, write_meta  # noqa: E402
 from novel_atlas.sources import parse_front_matter  # noqa: E402
+from novel_atlas.store import write_atlas  # noqa: E402
 
 
 def _book(tmp) -> Path:
@@ -195,16 +196,16 @@ class ModeSubcommandTest(unittest.TestCase):
         """不带子命令时 place_levels 默认 check，有定不了级的地点就退出码 1。"""
         with tempfile.TemporaryDirectory() as tmp:
             book = Path(tmp)
-            (book / "data.json").write_text(json.dumps({
+            write_atlas(book, {
                 "meta": {"title": "t"},
                 "places": [{"id": "p_x", "name": "某地", "parent": "p_ghost"}],
-            }, ensure_ascii=False), encoding="utf-8")
+            })
             r = subprocess.run(
                 [sys.executable, str(SCRIPTS / "place_levels.py"), "--book", str(book)],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-            saved = json.loads((book / "data.json").read_text(encoding="utf-8"))
-            self.assertNotIn("level", saved["places"][0], "默认模式不能写盘")
+            saved = json.loads((book / "atlas" / "places.json").read_text(encoding="utf-8"))
+            self.assertNotIn("level", saved[0], "默认模式不能写盘")
 
 
 if __name__ == "__main__":

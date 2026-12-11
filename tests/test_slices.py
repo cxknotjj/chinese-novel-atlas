@@ -1,6 +1,6 @@
-"""atlas 切片写入与按域读取的阶段 1 测试。
+"""atlas 切片写入与按域读取的测试。
 
-迁移期 data.json 仍是权威：这里验证 merge 的写入侧能生成一致的 atlas/，
+atlas/ 是唯一数据目录：这里验证 merge 的写入侧能生成一致的 atlas/，
 以及 agent 侧只读需要的域，不把整份档案拖进上下文。
 """
 
@@ -41,7 +41,11 @@ def sample_data():
                     "parent": None, "first_ch": 1}],
         "concepts": [],
         "foreshadows": [{"id": "f_a", "content": "线索", "plant_ch": 1}],
-        "realms": [{"id": "r_01", "name": "练气", "order": 1, "stages": []}],
+        "realms": [{"id": "r_01", "name": "练气", "family": "fam_01", "rank": 1,
+                    "stages": [], "first_ch": 1}],
+        "families": [{"id": "fam_01", "name": "默认", "power_kind": "realm",
+                      "first_ch": 1}],
+        "excluded": [], "view_index": [],
         "knowledge": [],
         "spatial_relations": [],
         "map_layout": None,
@@ -54,8 +58,6 @@ class AtlasStoreTest(unittest.TestCase):
         self.book = Path(self.tmp.name) / "book"
         self.book.mkdir()
         self.data = sample_data()
-        (self.book / "data.json").write_text(
-            json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -114,8 +116,6 @@ class SlicesCliTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.book = Path(self.tmp.name) / "book"
         self.book.mkdir()
-        (self.book / "data.json").write_text(
-            json.dumps(sample_data(), ensure_ascii=False), encoding="utf-8")
         write_atlas(self.book, sample_data())
 
     def tearDown(self):

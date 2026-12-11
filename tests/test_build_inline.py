@@ -127,7 +127,7 @@ class InlineAssetTest(unittest.TestCase):
             tpl, _ = self._make_template(tmp, js_body="window.PLAIN = true;")
             self.assertEqual(build.load_viewer_source(tpl), "window.PLAIN = true;")
 
-    # 9. 完整主流程冒烟：mini 模板 + mini data.json → 单文件 HTML，
+    # 9. 完整主流程冒烟：mini 模板 + mini atlas → 单文件 HTML，
     #    无残留占位、无 data.js 外链。
     def test_build_smoke_single_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,12 +138,10 @@ class InlineAssetTest(unittest.TestCase):
 
             data_dir = Path(tmp) / "data"
             data_dir.mkdir()
-            data_json = data_dir / "data.json"
-            data_json.write_text(json.dumps({
+            write_atlas(data_dir, {
                 "meta": {"title": "测试书"},
                 "entities": [], "chapters": [], "foreshadows": [],
-            }, ensure_ascii=False), encoding="utf-8")
-            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
+            })
             out_dir = Path(tmp) / "out"
 
             proc = subprocess.run(
@@ -169,11 +167,9 @@ class InlineAssetTest(unittest.TestCase):
             self._write_asset(assets, "foo.webp", WEBP_BYTES)
             data_dir = Path(tmp) / "data"
             data_dir.mkdir()
-            data_json = data_dir / "data.json"
-            data_json.write_text(json.dumps(
-                {"meta": {"title": "测试书"}, "entities": [], "chapters": [],
-                 "foreshadows": []}, ensure_ascii=False), encoding="utf-8")
-            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
+            write_atlas(data_dir, {
+                "meta": {"title": "测试书"}, "entities": [], "chapters": [],
+                "foreshadows": []})
             out_dir = Path(tmp) / "out"
             out_dir.mkdir()
             legacy = out_dir / "atlas.html"
@@ -205,11 +201,7 @@ class InlineAssetTest(unittest.TestCase):
                 self._write_asset(assets, "foo.webp", WEBP_BYTES)
                 data_dir = Path(tmp) / "data"
                 data_dir.mkdir()
-                data_json = data_dir / "data.json"
-                data_json.write_text(json.dumps(
-                    {"meta": {"title": "测试书"}}, ensure_ascii=False),
-                    encoding="utf-8")
-                write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
+                write_atlas(data_dir, {"meta": {"title": "测试书"}})
                 out_dir = Path(tmp) / "out"
 
                 proc = subprocess.run(
@@ -263,15 +255,14 @@ class InlineAssetTest(unittest.TestCase):
             self._write_asset(assets, "foo.webp", WEBP_BYTES)
             data_dir = Path(tmp) / "data"
             data_dir.mkdir()
-            (data_dir / "data.json").write_text(json.dumps({
+            write_atlas(data_dir, {
                 "meta": {"title": "测试书", "chapters": 1},
                 "chapters": [{"ch": 1, "title": "第一章"}],
                 "entities": [{"id": "e_a", "name": "甲", "first_ch": 1}],
                 "relations": [], "places": [], "concepts": [],
                 "foreshadows": [], "realms": [], "volumes": [], "knowledge": [],
                 "spatial_relations": [], "map_layout": None,
-            }, ensure_ascii=False), encoding="utf-8")
-            write_atlas(data_dir, json.loads((data_dir / "data.json").read_text(encoding="utf-8")))
+            })
             out_dir = Path(tmp) / "out"
             proc = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "build.py"),
@@ -296,11 +287,9 @@ class InlineAssetTest(unittest.TestCase):
             self._write_asset(assets, "foo.webp", WEBP_BYTES)
             data_dir = Path(tmp) / "data"
             data_dir.mkdir()
-            data_json = data_dir / "data.json"
-            data_json.write_text(json.dumps(
-                {"meta": {"title": "测试书"}, "entities": [], "chapters": [],
-                 "foreshadows": []}, ensure_ascii=False), encoding="utf-8")
-            write_atlas(data_dir, json.loads(data_json.read_text(encoding="utf-8")))
+            write_atlas(data_dir, {
+                "meta": {"title": "测试书"}, "entities": [], "chapters": [],
+                "foreshadows": []})
             out_dir = Path(tmp) / "out"
 
             proc = subprocess.run(
