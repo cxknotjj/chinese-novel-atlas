@@ -1,0 +1,22 @@
+{
+ "r_qi": {
+  "order": 1,
+  "family_seq": 1,
+  "path_seq": 0
+ },
+ "r_zhuji": {
+  "order": 2,
+  "family_seq": 1,
+  "path_seq": 0
+ },
+ "r_jindan": {
+  "order": 3,
+  "family_seq": 1,
+  "path_seq": 0
+ },
+ "r_yuanying": {
+  "order": 4,
+  "family_seq": 1,
+  "path_seq": 0
+ }
+}

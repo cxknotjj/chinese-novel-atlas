@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-境界体系扫描器 —— 从分章文本中反推修为体系，产出候选表供人工/模型确认。
+"""境界体系扫描器（v3）—— 从分章文本反推可比域与族内层次，产出可被逐条反驳的初稿。
 
-为什么需要它：
-    境界体系是「全局」概念，不能由逐批抽取各自建立。
-    10 章一批的抽取视角看不到全貌，各批次独立编号 order 必然冲突，
-    结果是「筑基」被排成 order=1，练气丢失，power_history 全空。
+为什么长这样：
 
-    正确流程：chunk 之后、分批抽取之前就全文扫描 → ``write`` 直接写出可用的
-             realms.json → 抽取时每批都按同一套 id 填 power_history
-             → merge.py 以此为权威，批次内联的 realms 只作补充。
-             这样只需要 merge 一次；先抽后建会让各批各自编号，再改就得重跑。
+    v2 的写法是一张通用境界词表 + 一条全局 order 链。词表注定只覆盖见过的书；
+    order 链无法表达「两套体系不可比」。v3 换成三条：
 
-用法：
-    python "<SKILL_DIR>/scripts/realms.py" --book "output/我的书"                # 扫描并打印报告（scan）
-    python "<SKILL_DIR>/scripts/realms.py" --book "output/我的书" write          # 写出 realms.json + 候选统计
-    python "<SKILL_DIR>/scripts/realms.py" --book "output/我的书" check realms.json  # 校验数据是否符合体系
+    1. 词从语料来：代码只认「等级」这个概念的元词汇与等级单位量词，不认任何具体境界名。
+    2. 顺序从关系来：枚举句、上下位句、数词族给边；边给不出的先后就并列，不编。
+    3. 产物分层：机器只写 ``realms.scan.json``，人工结论在 ``realms.overrides.json``，
+       权威 ``realms.json`` 是两者合成 —— 重扫永远不会冲掉人工结论。
+
+数据形状见 references/schema.md 的 realms 章。用法：
+
+    realms.py --book <书>                  # scan：只打印报告
+    realms.py --book <书> write            # 扫描 → scan.json → 合成 realms.json
+    realms.py --book <书> synthesize       # 只按 scan + overrides 重新合成
+    realms.py --book <书> review           # 待确认清单（按可疑度排序）
+    realms.py --book <书> check realms.json
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,85 +34,183 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
 from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
 
-# 通用境界词表（按从低到高的常见序列，仅作候选提示，不预设某本书的顺序）
-REALM_WORDS = [
-    "炼气", "练气", "引气", "聚气", "凝气",
-    "筑基", "开光", "融合", "心动", "灵寂",
-    "结丹", "金丹", "元婴", "化神", "炼虚",
-    "合体", "大乘", "渡劫", "仙人", "真仙",
-    "斗者", "斗师", "大斗师", "斗灵", "斗王", "斗皇", "斗宗", "斗尊", "斗圣", "斗帝",
-    "武徒", "武者", "武师", "大武师", "武灵", "武宗", "武尊", "武皇", "武圣", "武帝",
-    "凝元", "开元", "通灵", "通神", "先天", "后天",
-]
+SCHEMA_VERSION = 3
+OVERRIDES_SCHEMA = "realms-overrides/1"
+SCAN_FILE = "realms.scan.json"
+OVERRIDES_FILE = "realms.overrides.json"
+REALMS_FILE = "realms.json"
+BACKUP_FILE = "realms.v1.json"
 
-# 层级表述：第一层 / 第三重 / 第五品 / 第七阶
-LAYER_RE = re.compile(r"第\s*([一二三四五六七八九十百零〇\d]+)\s*([层重品阶段])")
-# 功法名候选：以 功/诀/经/法/术/典/篇 结尾的 2-5 字词
-TECH_NAME_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|法|术|典|篇)")
-# 虚词前缀，出现在功法名前说明是误切
-STOP_PREFIX = ("这是", "那是", "你能", "我能", "他把", "她把", "并", "但", "则", "而",
-               "的", "了", "在", "把", "将", "被", "从", "向", "对", "与", "和")
+# 表示「等级」这个概念的元词汇，不是具体境界名。
+META = r"(?:境界|修为|实力|等级|阶位|品级|层次|道行)"
+# 汉语里表示等级单位的量词，不是具体境界名。
+UNIT = r"(?:转|品|阶|重|层|星|段|级|劫|境|期)"
+
+# 数字（含中文数字、阿拉伯数字、廿卅这类合写）
+NUM = r"[一二三四五六七八九十百千零〇两\d廿卅]{1,4}"
+
+FRAMES = {
+    # 定义框架：一句话把整条链列出来
+    "count": re.compile(rf"({NUM})\s*(?:大|个|种|重)?\s*{META}"),
+    "enum": re.compile(
+        r"(?:分为|划分为|依次是|分别是|从低到高|由低到高|从高到低|由高到低)"
+        r"[：:]?\s*([^。；]{4,200})"),
+    "stage": re.compile(r"每一?\s*[^，。]{0,12}?\s*(?:又|还)?\s*分(?:为)?\s*([^。；]{2,100})"),
+    "direction": re.compile(r"(由低到高|从低到高|由高到低|从高到低)"),
+    # 关系框架：给出两两先后
+    "above": re.compile(
+        r"([\u4e00-\u9fa5A-Za-z0-9]{1,8})\s*(?:之上|以上)\s*(?:是|便是|为|就是)\s*"
+        r"([\u4e00-\u9fa5A-Za-z0-9]{1,8})"),
+    "below": re.compile(
+        r"([\u4e00-\u9fa5A-Za-z0-9]{1,8})\s*(?:之下|以下)\s*(?:是|便是|为|就是)\s*"
+        r"([\u4e00-\u9fa5A-Za-z0-9]{1,8})"),
+    "fromto": re.compile(
+        r"从\s*([\u4e00-\u9fa5A-Za-z0-9]{1,8})\s*(?:一路|修炼|突破|晋升)?\s*"
+        r"(?:到|至)\s*([\u4e00-\u9fa5A-Za-z0-9]{1,8})"),
+    "break": re.compile(
+        r"(?:突破|晋升|进阶|踏入|迈入|升至|升入|达到)\s*(?:到|至|入|了)?\s*"
+        r"([\u4e00-\u9fa5A-Za-z0-9]{1,8})"),
+    "reach": re.compile(
+        rf"{META}\s*(?:已|已经)?\s*(?:达到|达|是|为)\s*([\u4e00-\u9fa5A-Za-z0-9]{{1,8}})"),
+    # 形态框架
+    "cardinal": re.compile(rf"(?:第\s*)?({NUM})\s*({UNIT})"),      # 三转 / 第九阶
+    "prefix_seq": re.compile(r"(序列)\s*([0-9一二三四五六七八九十百零〇]{1,3})"),  # 序列9
+    "suffix": re.compile(rf"([\u4e00-\u9fa5]{{1,6}})(?:{UNIT})"),  # 仅用于校验已知名字
+}
+
+STRONG_FRAMES = {"count", "enum", "stage", "above", "below", "fromto",
+                 "prefix_seq"}
+# R 语境只收强语义词。「修炼」「战力」在书里几乎每页都有，算进来等于没有筛选。
+REALM_CONTEXT_RE = re.compile(rf"{META}|突破|晋升|进阶|踏入|迈入|跌落|瓶颈")
+
+# 「只剩 X 这一层」——枚举链的尾巴常这么写，补一条单点召回。
+ONLY_RE = re.compile(
+    r"(?:只剩|只剩下|只有|仅有|仅|只)\s*(?:下|剩下)?\s*"
+    r"([\u4e00-\u9fa5]{2,6}?)(?:这一|一)?(?:层|级|阶|境|重|道)?")
+# 枚举段落的前缀动词：截掉动词之前的主语，避免把「下境界包括了炼气」整段当一个条目。
+LIST_VERB_RE = re.compile(r"(?:包括|包含|分为|划分为|共分|依次为|分别是|有|是|为)")
+
+# 功法名：以 功/诀/经/法/术/典/篇 结尾的 2-4 字词。只用于把「第X层」判成功法层级，
+# 不用于境界召回。
+TECH_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|法|术|典|篇)")
+# 功法名紧贴在层级数字前，才算「这是功法层」。放宽到整句会把「宗门典籍记载」
+# 这种普通用词也算成功法，进而把整条修为链判成功法层级。
+TECH_ADJ_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|篇|术|典|法)\s*的?\s*第?\s*$")
+TECH_MORPHEME = ("功", "诀", "经", "法", "术", "体", "篇", "典")
+
+# 候选清洗用的通用汉语虚词，不是境界词表。
+LEAD_NOISE = ("到", "至", "入", "了", "的", "是", "为", "在", "从", "向", "于",
+              "把", "将", "被", "便", "就", "已", "又", "再", "才", "都", "也",
+              "和", "与", "及", "或", "这", "那", "其", "之", "所", "以", "而",
+              "但", "却", "则", "若", "如", "此", "某", "个", "位", "名", "种",
+              "股", "道", "丝", "缕")
+TAIL_NOISE = ("的", "了", "着", "过", "之", "者", "们", "等", "罢", "吧", "呢",
+              "啊", "呀", "么", "后", "前", "时", "处", "上", "下", "中", "里",
+              "内", "外", "间", "地", "得")
+PUNCT = "，。；：、！？“”‘’《》〈〉【】（）()「」『』…—·,.;:!?\"' \t\u3000"
 
 CN_NUM = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
-          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "百": 100}
+          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "廿": 20, "卅": 30,
+          "百": 100, "千": 1000}
 
-# 常见误词：出现频繁但多半不是境界（"后天加染""怦然心动""融合到一起"）。
-# 默认降权，命中句一并打印，由执行 agent 决定是否真正建条目。
-NOISE_WORDS = {"后天", "心动", "融合", "通灵", "练气打坐", "先天"}
-NOISE_WEIGHT = 0.2
-# 「引气入体」「引气入丹田」是动作，不是境界名。只在后面不接这些宾语时计数，
-# 这样「引气期」「引气三层」仍会被当成境界词收进来。
-PHRASE_NOISE_RE = {
-    "引气": re.compile(r"引气(?!入体|入气|入脉|入丹田)"),
-}
-# 丹药/丸散是物品名：「凝气丹」「筑基丹」里的前两个字不是境界。
-# 只在词后面紧跟这些后缀时排除，「凝气期」「凝气三层」照常计入。
-OBJECT_SUFFIX = "丹丸散"
-QUOTE_RE = re.compile(r"ch\d+(?::p\d+)?")
-
-
-def count_realm(text: str, word: str) -> int:
-    """数一个境界词的有效出现次数，跳过动作短语与丹药/丸散名。"""
-    count = 0
-    for m in re.finditer(re.escape(word), text):
-        if text[m.end():m.end() + 1] in OBJECT_SUFFIX:
-            continue
-        if word in PHRASE_NOISE_RE and not PHRASE_NOISE_RE[word].match(text, m.start()):
-            continue
-        count += 1
-    return count
-
-# 同一境界的两种写法。全书同时出现时**必须**只留一条：否则「炼气 / 练气」
-# 会被排成相邻两级，战力表凭空多出一档。只收几乎必然同义的几组，其余
-# （引气 / 聚气 / 凝气、开光 / 融合 ……）可能是不同书的独立叫法，不合并。
-SYNONYM_GROUPS = (("炼气", "练气"), ("结丹", "金丹"))
+SENT_FIND = re.compile(r"[^。！？\n]+")
+NUM_UNIT_RE = re.compile(rf"^({NUM})({UNIT})$")
+QUOTE_RE = re.compile(r"^ch(\d+)(?::p(\d+))?$")
 
 
 def cn2int(s):
-    """中文数字转整数，支持 1-99 与百位。失败返回 None。"""
-    s = s.strip()
+    """中文数字转整数，支持 1-9999 与廿/卅。失败返回 None。"""
+    s = (s or "").strip()
     if not s:
         return None
     if s.isdigit():
         return int(s)
+    if s in ("廿", "卅"):
+        return CN_NUM[s]
     if s == "十":
         return 10
-    total, section, last = 0, 0, 0
+    total, section = 0, 0
     for ch in s:
-        if ch in CN_NUM:
-            v = CN_NUM[ch]
-            if v == 100:
-                section = (section or 1) * 100
-                total += section
-                section = 0
-            elif v == 10:
-                section = (section or 1) * 10
-            else:
-                section += v
-                last = v
-        else:
+        if ch not in CN_NUM:
             return None
-    return total + section
+        v = CN_NUM[ch]
+        if v in (100, 1000):
+            section = (section or 1) * v
+            total += section
+            section = 0
+        elif v == 10:
+            section = (section or 1) * 10
+        else:
+            section += v
+    return (total + section) or None
+
+
+def int2cn(n):
+    """整数转中文数字，覆盖 0-99（境界数够用）。"""
+    digits = "零一二三四五六七八九"
+    if n < 10:
+        return digits[n]
+    if n < 20:
+        return "十" + (digits[n % 10] if n % 10 else "")
+    if n < 100:
+        return digits[n // 10] + "十" + (digits[n % 10] if n % 10 else "")
+    return str(n)
+
+
+def iter_sentences(text):
+    """按句切分并给出句首偏移；换行也算断句。"""
+    for m in SENT_FIND.finditer(text):
+        s = m.group(0).strip()
+        if s:
+            yield m.start() + m.group(0).find(s), s
+
+
+def coord(text, pos, ch):
+    """句首偏移 → chN:pM。优先按空行计段，无空行退回按换行计段。"""
+    head = text[:max(pos, 0)]
+    blank = head.count("\n\n")
+    p = blank + 1 if blank else head.count("\n") + 1
+    return f"ch{ch}:p{p}"
+
+
+def split_items(s):
+    """枚举/小境界列表切分。"""
+    s = re.sub(r"[（(][^）)]*[）)]", "", s or "")
+    parts = re.split(r"[、，,；;/]", s)
+    return [p.strip(" 　\t：:") for p in parts if p.strip(" 　\t：:")]
+
+
+def clean_candidate(s):
+    """候选清洗：去虚词、去标点、限长。
+
+    不做语义黑名单：「某宗」是境界还是宗门，靠框架、边和人的判断区分，不靠词表。
+    """
+    if not s:
+        return ""
+    s = s.strip(PUNCT)
+    changed = True
+    while changed and s:
+        changed = False
+        for w in LEAD_NOISE:
+            if s.startswith(w) and len(s) > len(w):
+                s = s[len(w):]
+                changed = True
+                break
+        for w in TAIL_NOISE:
+            if s.endswith(w) and len(s) > len(w):
+                s = s[:-len(w)]
+                changed = True
+                break
+    s = s.strip(PUNCT)
+    if not (2 <= len(s) <= 6):
+        return ""
+    if re.search(META, s):
+        return ""
+    if s.isdigit():
+        return ""
+    if all(ch in PUNCT for ch in s):
+        return ""
+    return s
 
 
 def load_chapters(root):
@@ -125,234 +226,979 @@ def load_chapters(root):
     return out
 
 
-def scan(chapters):
-    """返回 {realm_word: {count, first_ch, chapters:set}} 与功法层级候选。"""
-    words = defaultdict(lambda: {"count": 0, "weight": 0.0, "first_ch": None,
-                                 "chapters": set(), "sample": ""})
-    layers = defaultdict(lambda: {"count": 0, "first_ch": None, "chapters": set(), "max": 0})
-    techs = defaultdict(lambda: {"count": 0, "first_ch": None, "max_layer": 0, "chapters": set()})
-
-    # 第一遍：全书功法名候选（按出现频次，用于第二遍就近匹配）
-    name_freq = Counter()
-    for _, text in chapters:
-        for m in TECH_NAME_RE.finditer(text):
-            n = m.group(0)
-            if not any(n.startswith(p) for p in STOP_PREFIX):
-                name_freq[n] += 1
-    known_techs = {n for n, c in name_freq.items() if c >= 3}
-
-    for ch, text in chapters:
-        for w in REALM_WORDS:
-            c = count_realm(text, w)
-            if c:
-                r = words[w]
-                r["count"] += c
-                r["weight"] += c * (NOISE_WEIGHT if w in NOISE_WORDS else 1.0)
-                r["chapters"].add(ch)
-                if r["first_ch"] is None:
-                    r["first_ch"] = ch
-                    i = text.find(w)
-                    r["sample"] = re.sub(r"\s+", " ", text[max(0, i - 12):i + len(w) + 12])
-
-        for m in LAYER_RE.finditer(text):
-            n = cn2int(m.group(1))
-            if not n:
-                continue
-            key = m.group(2)
-            r = layers[key]
-            r["count"] += 1
-            r["chapters"].add(ch)
-            r["max"] = max(r["max"], n)
-            if r["first_ch"] is None:
-                r["first_ch"] = ch
-
-            # 层数左侧 14 字内找最近的已知功法名
-            left = text[max(0, m.start() - 14):m.start()]
-            hit = None
-            for name in known_techs:
-                if name in left and (hit is None or left.rfind(name) > left.rfind(hit)):
-                    hit = name
-            t = techs[hit or "(未标注功法)"]
-            t["count"] += 1
-            t["chapters"].add(ch)
-            t["max_layer"] = max(t["max_layer"], n)
-            if t["first_ch"] is None:
-                t["first_ch"] = ch
-
-    return words, layers, techs
+def new_stat(name):
+    return {"name": name, "count": 0, "r": 0, "o": 0,
+            "chapters": set(), "frames": set(), "first_ch": None,
+            "first_coord": None, "samples": [], "cardinal": None, "path": None,
+            "unit_hits": 0, "mentions": 0, "mention_chs": set()}
 
 
-def compose_realms(words):
-    """扫描结果 → 结构合法的 ``realms[]``（order 从 1 连续递增，id 带 ``r_``）。
+def bump(stats, name, ch, frame, sent, coordinate):
+    """记一次候选命中。"""
+    if not name:
+        return
+    s = stats.get(name)
+    if s is None:
+        s = stats[name] = new_stat(name)
+    s["count"] += 1
+    s["chapters"].add(ch)
+    if frame:
+        s["frames"].add(frame)
+    if REALM_CONTEXT_RE.search(sent):
+        s["r"] += 1
+    else:
+        s["o"] += 1
+    if s["first_ch"] is None:
+        s["first_ch"] = ch
+        s["first_coord"] = coordinate
+    if len(s["samples"]) < 3 and sent not in s["samples"]:
+        s["samples"].append(sent.strip()[:120])
 
-    排序依据是 :data:`REALM_WORDS` 的**表内次序**，不是首现章：多数书的境界词
-    第 1 章就全出现了（「传说中化神期的老怪」），按首现排会把化神排到第一位，
-    正是 schema 里记的那个坑（把筑基排成 order=1）。
 
-    刻意留空的三处，避免给出看似权威的错误：
-    ``stages``（不同书的分层方式不同，见 candidate 的 ``layer_max``）、
-    ``desc``（全书视角说明得读原文写）、``power_history``（要回原文核）。
+def add_edge(edges, a, b, weight, sent, coordinate, kind):
+    """加一条 a→b（a 低 b 高）。同一条边多次命中取最高权重。"""
+    if not a or not b or a == b:
+        return
+    old = edges.get((a, b))
+    hit = {"weight": weight, "quote": (sent or "").strip()[:120],
+           "coordinate": coordinate or "", "kind": kind}
+    if old is None or old["weight"] < weight:
+        edges[(a, b)] = hit
 
-    同义写法只留权重最高的一条，其余并进来（``first_ch`` 取更早的那个）。
+
+def family_subject(sent, end):
+    """从定义句里取主语作可比域名。取不到返回空串，由分族逻辑兜底命名。"""
+    head = sent[:end]
+    head = re.split(r"[，,：:；;、]", head)[-1]
+    head = re.sub(r"(一共|共有|总共|合计|分为|划分|依次|分别|从低到高|由低到高|"
+                  r"从高到低|由高到低|有|是|为|了|的|其|在|中|内|共|下|上)", "", head)
+    head = re.sub(r"(境界|修为|体系|等级|实力|阶位|品级|层次|道行)$", "", head)
+    head = head.strip(PUNCT)
+    return head[-8:] if 2 <= len(head) <= 8 else ""
+
+
+def looks_like_technique(items, subject=""):
+    """一个可比域是不是功法层级：看条目/族名本身带功法语素，不看句子里有没有
+    「典籍」这类普通词。"""
+    if subject and subject.endswith(TECH_MORPHEME):
+        return True
+    return any(x.endswith(TECH_MORPHEME) for x in items)
+
+
+STRONG_ENUM_VERB_RE = re.compile(
+    r"分为|划分为|分别是|依次是|依次为|从低到高|由低到高|从高到低|由高到低|包括|包含|共分")
+# 「三阶又分初期、中期、后期三个小境界」——不是「每一…」句式，靠尾巴认。
+STAGE_TAIL_RE = re.compile(r"(?:个|种)\s*(?:小)?(?:境界|阶段|层次|等级)")
+STAGE_ANY_RE = re.compile(r"分(?:为)?\s*([^。；]{2,60})")
+UNIT_CHARS = "转品阶重层星段级劫境期"
+# 枚举条目里出现这些虚词说明它不是名词，而是半句话（「三阶又分初期」）。
+# 这是通用汉语功能词，不是境界词表。
+ITEM_NOISE_RE = re.compile(r"(分|是|为|有|包括|包含|依次|分别|共|又|还|等|则|并|但|而且)")
+
+
+def enum_items(sent):
+    """从一句里取有序枚举。
+
+    真实文本几乎不写「境界分为 A、B、C」这种教科书句式，更多是
+    「下境界包括了 A、B、C 等五层，中境界有 D、E、F 三层」。所以按小句切，
+    只处理「本小句含元词汇」或「整句含元词汇且本小句带枚举动词」的小句——
+    否则一句话里的帮派名、物品名只要同句出现「境界」二字就会被当成等级链。
     """
-    if not words:
-        return []
-    idx = {w: i for i, w in enumerate(REALM_WORDS)}
-    alias_of = {}
-    for group in SYNONYM_GROUPS:
-        hit = [w for w in group if w in words]
-        if len(hit) > 1:
-            keep = max(hit, key=lambda w: (words[w]["weight"], -idx[w]))
-            for w in hit:
-                if w != keep:
-                    alias_of[w] = keep
+    items = []
+    has_meta = bool(re.search(META, sent))
+    if not has_meta:
+        return items
+    for clause in re.split(r"[，。；：]", sent):
+        if not clause:
+            continue
+        if not (re.search(META, clause) or STRONG_ENUM_VERB_RE.search(clause)):
+            continue
+        # 等级列表后面几乎总跟等级量词（三层 / 五品 / 九转 / 三大阶段）；
+        # 门派、帮会、宝物列表后面跟的是「七大派」「三件宝物」这类。
+        # 只有量词才算定义句：否则「包括 A、B 等人都只有 X 修为」这类句子
+        # 会把一串人名当成等级链。
+        if not re.search(rf"[一二三四五六七八九十百零〇\d]+\s*(?:大|个|种|名)?\s*(?:{UNIT})",
+                         clause):
+            continue
+        parts = clause.split("、")
+        if len(parts) < 2:
+            continue
+        for i, seg in enumerate(parts):
+            if i == 0:
+                # 第一段带着主语和动词（「中境界有炼虚」），先剥掉再当条目
+                seg = LIST_VERB_RE.split(seg)[-1]
+            for piece in re.split(r"直至|直到|以至|一直到", seg):
+                piece = re.sub(r"等.*$", "", piece)
+                # 去掉「大乘三层」这种尾巴，但保「一阶」：只有前面还有 ≥2 个
+                # 汉字时才剥，否则会把数词族本身剥成空串。
+                m_tail = re.match(
+                    rf"^([\u4e00-\u9fa5]{{2,}}?)[一二三四五六七八九十百零〇\d]+"
+                    rf"(?:层|级|阶|重|品|境|道)$", piece)
+                if m_tail:
+                    piece = m_tail.group(1)
+                cand = clean_candidate(piece)
+                if cand and cand not in items and not ITEM_NOISE_RE.search(cand):
+                    items.append(cand)
+    for m in ONLY_RE.finditer(sent):
+        cand = clean_candidate(m.group(1))
+        if cand and cand not in items:
+            items.append(cand)
+    # 「序列 9 … 序列 0」这类前缀族不含等级量词，单独认：同一句里 ≥3 个才算链。
+    if len(items) < 2:
+        seqs = [(cn2int(m.group(2)), f"序列{cn2int(m.group(2))}")
+                for m in FRAMES["prefix_seq"].finditer(sent)]
+        seqs = [(v, n) for v, n in seqs if v is not None]
+        if len(seqs) >= 3:
+            seqs.sort(key=lambda x: -x[0])          # 数字越大越弱
+            items = [n for _, n in seqs]
+    return [x for x in items if not x.startswith("第")]
 
-    kept = sorted((w for w in words if w not in alias_of), key=lambda w: idx[w])
+
+def harvest_a(chapters):
+    """阶段 A：只扫含境界语境的句子，产出候选、边、定义句、小境界句。
+
+    定义句必须与元词汇同句。「灵根分为金木水火土」这类不含「境界/修为」的句子
+    不进：它是属性分类，不是等级链。
+    """
+    stats, edges, defs, stages = {}, {}, [], []
+    for ch, text in chapters:
+        for pos, sent in iter_sentences(text):
+            if not REALM_CONTEXT_RE.search(sent):
+                continue
+            coordinate = coord(text, pos, ch)
+            if re.search(META, sent):
+                items = enum_items(sent)
+                if len(items) >= 2:
+                    m_count = FRAMES["count"].search(sent)
+                    n = cn2int(m_count.group(1)) if m_count else None
+                    if n is None:
+                        # 「共九阶」「一共九转」—— 数量声明常这么写，不带「境界」二字
+                        m_qty = re.search(
+                            rf"(?:共|共有|一共|合计|总共)\s*({NUM})\s*(?:{UNIT})", sent)
+                        if m_qty:
+                            n = cn2int(m_qty.group(1))
+                    m_enum = FRAMES["enum"].search(sent)
+                    head = m_enum.start() if m_enum else re.search(META, sent).start()
+                    subject = family_subject(sent, head)
+                    defs.append({"names": items, "count": n,
+                                 "family_name": subject,
+                                 "ch": ch, "coordinate": coordinate,
+                                 "quote": sent.strip()[:160],
+                                 "technique": looks_like_technique(items, subject)})
+                    for x in items:
+                        bump(stats, x, ch, "enum", sent, coordinate)
+                    for a, b in zip(items, items[1:]):
+                        add_edge(edges, a, b, 3, sent, coordinate, "enum")
+            sm = FRAMES["stage"].search(sent)
+            if sm is None and STAGE_TAIL_RE.search(sent) and re.search(META, sent):
+                sm = STAGE_ANY_RE.search(sent)
+            if sm:
+                # 先去掉「三个小境界」这类尾巴，否则最后一项会变成「后期三个小境界」
+                raw = re.sub(rf"[一二三四五六七八九十百零〇\d]+(?:个|种)?(?:小)?"
+                             r"(?:境界|阶段|层次|等级)$", "", sm.group(1))
+                st = [c for c in map(clean_candidate, split_items(raw)) if c]
+                st = [x for x in st if not re.match(rf"^{NUM}", x)]
+                if 2 <= len(st) <= 8:
+                    stages.append({"items": st, "ch": ch, "coordinate": coordinate,
+                                   "quote": sent.strip()[:160], "sentence": sent})
+            for key in ("above", "below", "fromto"):
+                for m in FRAMES[key].finditer(sent):
+                    a, b = clean_candidate(m.group(1)), clean_candidate(m.group(2))
+                    if key == "below":
+                        a, b = b, a
+                    if a and b:
+                        bump(stats, a, ch, key, sent, coordinate)
+                        bump(stats, b, ch, key, sent, coordinate)
+                        add_edge(edges, a, b, 1, sent, coordinate, key)
+            for key in ("break", "reach"):
+                for m in FRAMES[key].finditer(sent):
+                    x = clean_candidate(m.group(1))
+                    if x and not NUM_UNIT_RE.match(x):
+                        bump(stats, x, ch, key, sent, coordinate)
+    return stats, edges, defs, stages
+
+
+def harvest_b(chapters, stats):
+    """阶段 B：全句跑形态框架。数词族是这一阶段唯一的新名字来源。
+
+    ``suffix``（任意汉字 + 单位）只用于核对已知名字，不召回新名字：中文没有词边界，
+    6 字窗口会把「修为已至甲阶」切成「修为已至甲」。数词族以数字开头、边界清楚，
+    所以放开；其余名字靠定义句与关系边。
+    """
+    cardinals = defaultdict(dict)      # unit -> {value: name}
+    for ch, text in chapters:
+        for pos, sent in iter_sentences(text):
+            coordinate = coord(text, pos, ch)
+            for m in FRAMES["cardinal"].finditer(sent):
+                v = cn2int(m.group(1))
+                unit = m.group(2)
+                if not v:
+                    continue
+                name = f"{int2cn(v)}{unit}"
+                s = stats.get(name) or stats.setdefault(name, new_stat(name))
+                s["cardinal"] = (unit, v)
+                cardinals[unit][v] = name
+                if s["first_ch"] is None:
+                    s["first_ch"] = ch
+                    s["first_coord"] = coordinate
+                if len(s["samples"]) < 3 and sent not in s["samples"]:
+                    s["samples"].append(sent.strip()[:120])
+                left = sent[max(0, m.start() - 8):m.start()]
+                if TECH_ADJ_RE.search(left):
+                    s["frames"].add("technique")
+            for m in FRAMES["prefix_seq"].finditer(sent):
+                v = cn2int(m.group(2))
+                if v is None:
+                    continue
+                name = f"{m.group(1)}{v}"
+                s = stats.get(name) or stats.setdefault(name, new_stat(name))
+                s["cardinal"] = ("序列", v)
+                if s["first_ch"] is None:
+                    s["first_ch"] = ch
+                    s["first_coord"] = coordinate
+                if len(s["samples"]) < 3 and sent not in s["samples"]:
+                    s["samples"].append(sent.strip()[:120])
+    # 全书提及统计：定义句只给「谁在链里」，反复出现与「名字 + 单位」才是
+    # 「它确实是这本书的境界」的证据。专名几乎从不接等级单位。
+    names = sorted(stats, key=len, reverse=True)
+    if names:
+        pat = re.compile("|".join(map(re.escape, names)))
+        for ch, text in chapters:
+            for m in pat.finditer(text):
+                s = stats.get(m.group(0))
+                if s is None:
+                    continue
+                s["mentions"] += 1
+                s["mention_chs"].add(ch)
+                nxt = text[m.end():m.end() + 1]
+                if nxt and nxt in UNIT_CHARS:
+                    s["unit_hits"] += 1
+    return cardinals
+
+
+def cardinal_edges(cardinals, edges, quote_of):
+    """数词族按数值加边：相邻数值成边，避免 N 条全连成网格。
+
+    序列族是反序（数字越大越弱），所以边要反过来。
+    """
+    for unit, by_value in cardinals.items():
+        values = sorted(by_value)
+        seq = list(reversed(values)) if unit == "序列" else values
+        for lo, hi in zip(seq, seq[1:]):
+            a, b = by_value[lo], by_value[hi]
+            add_edge(edges, a, b, 3, quote_of.get(a, ""), "", "cardinal")
+
+
+def components(nodes, edges):
+    """无向连通分量。"""
+    adj = defaultdict(set)
+    for (a, b) in edges:
+        if a in nodes and b in nodes:
+            adj[a].add(b)
+            adj[b].add(a)
+    seen, out = set(), []
+    for n in sorted(nodes):
+        if n in seen:
+            continue
+        stack, group = [n], []
+        seen.add(n)
+        while stack:
+            cur = stack.pop()
+            group.append(cur)
+            for nb in adj[cur]:
+                if nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        out.append(group)
+    return out
+
+
+def rank_levels(nodes, edges):
+    """DAG 分层：最长路径定层，同层并列。返回 (level, cyclic)。
+
+    与拓扑排序的区别：不强行排出 1..M 的全序。证据只够说明「A 低于 B」时，其余
+    节点并列；check 只要求边方向与 rank 单调一致。
+    """
+    nodes = set(nodes)
+    preds = defaultdict(set)
+    for (a, b) in edges:
+        if a in nodes and b in nodes and a != b:
+            preds[b].add(a)
+    level = {n: 1 for n in nodes}
+    for _ in range(len(nodes) + 1):
+        changed = False
+        for n in nodes:
+            lvl = 1 if not preds[n] else max(level[p] for p in preds[n]) + 1
+            if lvl != level[n]:
+                level[n] = lvl
+                changed = True
+        if not changed:
+            return level, set()
+    # 没收敛 = 有环。环内节点标出来交人，不删边、不丢条目。
+    cyclic = set()
+    for n in nodes:
+        lvl = 1 if not preds[n] else max(level[p] for p in preds[n]) + 1
+        if lvl != level[n]:
+            cyclic.add(n)
+    return level, cyclic
+
+
+def confidence_for(stat, deg, defs_by_name):
+    """来源等级映射，不是加权分数。只用于排序注意力，不作准入。"""
+    if "migrated" in stat["frames"]:
+        return 1.0
+    name = stat["name"]
+    if name in defs_by_name:
+        return 0.9
+    if stat["cardinal"]:
+        return 0.9
+    if deg.get(name, 0) >= 2:
+        return 0.7
+    total = stat["r"] + stat["o"]
+    ratio = stat["r"] / total if total else 0
+    return 0.5 if ratio >= 0.5 else 0.3
+
+
+def origin_for(stat, defs_by_name):
+    if stat["name"] in defs_by_name or "enum" in stat["frames"]:
+        return "enum"
+    if stat["cardinal"]:
+        return "cardinal"
+    return "suffix"
+
+
+def build_families(stats, edges, defs, cardinals):
+    """把候选聚类成可比域，并给出每族的 power_kind。"""
+    comps = components(set(stats), edges)
+    defs_by_name = {}
+    for d in defs:
+        for x in d["names"]:
+            defs_by_name.setdefault(x, d)
+    deg = defaultdict(int)
+    for (a, b) in edges:
+        deg[a] += 1
+        deg[b] += 1
+
+    families, fam_of = [], {}
+    for group in comps:
+        best, best_hit = None, 0
+        for d in defs:
+            hit = len(set(d["names"]) & set(group))
+            if hit > best_hit:
+                best, best_hit = d, hit
+        first_ch = min((stats[x]["first_ch"] for x in group
+                        if stats[x]["first_ch"]), default=None)
+        if best and best_hit >= 2:
+            name = best.get("family_name") or ""
+            kind = "technique_tier" if best.get("technique") else "realm"
+            evidence = {"coordinate": best["coordinate"], "quote": best["quote"]}
+            first_ch = first_ch or best["ch"]
+        else:
+            units = {stats[x]["cardinal"][0] for x in group if stats[x].get("cardinal")}
+            if len(units) == 1 and len(group) >= 2:
+                name, kind = f"{next(iter(units))}体系", "realm"
+            else:
+                name, kind = "", "realm"
+            evidence = None
+        if not name:
+            name = f"体系{len(families) + 1}"
+        merged = next((f for f in families if f["name"] == name), None)
+        if merged:
+            merged["_nodes"].update(group)
+            merged["first_ch"] = min([c for c in (merged["first_ch"], first_ch) if c],
+                                     default=None)
+            if not merged["evidence"] and evidence:
+                merged["evidence"] = evidence
+            for x in group:
+                fam_of[x] = merged["id"]
+        else:
+            fam_id = f"fam_{len(families) + 1:02d}"
+            families.append({"id": fam_id, "name": name, "power_kind": kind,
+                             "first_ch": first_ch, "desc": "",
+                             "verified": False, "evidence": evidence,
+                             "_nodes": set(group)})
+            for x in group:
+                fam_of[x] = fam_id
+    for f in families:
+        f.pop("_nodes", None)
+    return families, fam_of, defs_by_name, deg
+
+
+def attach_stages(stages, realms):
+    """把小境界句挂到具体境界：句中出现哪个名字就挂给谁，挂不上就丢。
+
+    不做族级默认 —— 同一体系内各级的分层常常不同（十层 / 初中后 / 大圆满 / 无）。
+    """
+    by_name = {r["name"]: r for r in realms}
+    for st in stages:
+        sent = st.get("sentence") or ""
+        targets = sorted([n for n in by_name if n in sent], key=len, reverse=True)
+        if not targets:
+            continue
+        r = by_name[targets[0]]
+        if not r["stages"]:
+            r["stages"] = list(st["items"])
+
+
+def filter_defs(defs, stats):
+    """只留可信的定义句。
+
+    判据：列表里至少 3 个条目在全书「反复出现」或「后面接等级单位」。一本书里
+    带顿号、带量词、又恰好提到「境界」的句子很多（「包括 A、B 等人都只有筑基修为」
+    「一到达第四层…不可思议的境界」），它们的列表是人物或随机短语，不是等级链。
+    整条不可信就整条丢，不做逐项修补。
+    """
+    out = []
+    for d in defs:
+        names = d["names"]
+        if len(names) >= 3 and all(re.match(r"^序列\d+$", x) for x in names):
+            out.append(d)
+            continue
+        if d.get("count") and d["count"] == len(names):
+            out.append(d)
+            continue
+        ok = 0
+        for n in names:
+            s = stats.get(n) or {}
+            if s.get("unit_hits", 0) > 0 or s.get("mentions", 0) >= 3:
+                ok += 1
+        if ok >= 3:
+            out.append(d)
+    return out
+
+
+def build_scan(chapters):
+    """两阶段召回 → 分族 → 定序 → 组装 scan 层。"""
+    stats, edges, defs, stages = harvest_a(chapters)
+    cardinals = harvest_b(chapters, stats)
+    defs = filter_defs(defs, stats)
+
+    defs_by_name = {}
+    for d in defs:
+        for x in d["names"]:
+            defs_by_name.setdefault(x, d)
+
+    # 数词族只在「定义句已覆盖 ≥2 个条目」时才采纳。
+    # 否则「第X层」这类功法层、器物序号会凭空造出几十个体系（实测一本书能刷出上百个）。
+    # 「序列」是专名结构，不会满地跑，单独放行。
+    adopted = {u for u, by_v in cardinals.items()
+               if u == "序列" or sum(1 for n in by_v.values() if n in defs_by_name) >= 2}
+    for unit in list(cardinals):
+        if unit in adopted:
+            continue
+        for name in cardinals[unit].values():
+            stats.pop(name, None)
+        cardinals.pop(unit)
+
+    quote_of = {n: (s["samples"][0] if s["samples"] else "") for n, s in stats.items()}
+    cardinal_edges(cardinals, edges, quote_of)
+
+    families, fam_of, defs_by_name, deg = build_families(stats, edges, defs, cardinals)
+
+    # 单点候选（无边、无定义句、非数词族、族内仅它自己）不构成体系 → excluded
+    kept, dropped = {}, {}
+    for n, s in stats.items():
+        # 留下需要硬证据：接等级单位 / 是数词族 / 出自可信定义句。
+        # 专名（帮派、地名、物品）通常一条都不满足。
+        strong = (s["unit_hits"] > 0 or bool(s["cardinal"]) or n in defs_by_name)
+        if strong:
+            kept[n] = s
+        else:
+            dropped[n] = s
+
+    # 单级族不成立：境界体系至少两级。只剩一个节点的族多半是误召，
+    # 真需要保留时由人在 overrides 里 add。
+    fam_sizes = defaultdict(int)
+    for n in kept:
+        fam_sizes[fam_of[n]] += 1
+    for n in list(kept):
+        if fam_sizes[fam_of[n]] < 2:
+            dropped[n] = kept.pop(n)
+
+    # 功法层级：同句出现功法名 + 数字单位的，不当修为
+    for n in list(kept):
+        if "technique" in kept[n]["frames"]:
+            dropped[n] = kept.pop(n)
+
+    # 空族不写：某个分量全被筛掉时，它的 family 也不该留在结果里
+    used = {fam_of[n] for n in kept}
+    remap = {f["id"]: f"fam_{i:02d}" for i, f in enumerate(
+        [f for f in families if f["id"] in used], 1)}
+    families = [f for f in families if f["id"] in used]
+    for f in families:
+        f["id"] = remap[f["id"]]
+    for n in kept:
+        fam_of[n] = remap[fam_of[n]]
+
+    # 定序：族内分层；数词族用数值当 rank（序列反序）
+    by_family = defaultdict(list)
+    for n in kept:
+        by_family[fam_of[n]].append(n)
+    rank_of, cyclic_all = {}, set()
+    for nodes in by_family.values():
+        level, cyclic = rank_levels(nodes, edges)
+        cyclic_all |= cyclic
+        card_units = {stats[x]["cardinal"][0] for x in nodes if stats[x].get("cardinal")}
+        uniform = len(card_units) == 1 and all(stats[x].get("cardinal") for x in nodes)
+        for n in nodes:
+            card = stats[n]["cardinal"]
+            if card and uniform and card[0] == "序列":
+                values = [stats[x]["cardinal"][1] for x in nodes]
+                rank_of[n] = max(values) + 1 - card[1]
+            elif card and uniform:
+                rank_of[n] = card[1]
+            else:
+                rank_of[n] = level[n]
+
+    # 冲突：边方向与 rank 矛盾（只记录，不决议）
+    conflicts = defaultdict(list)
+    for (a, b), e in edges.items():
+        if a in rank_of and b in rank_of and rank_of[a] >= rank_of[b]:
+            conflicts[b].append({"with": a, "quote_a": e["quote"], "quote_b": "",
+                                 "note": "边方向与层次矛盾"})
+
     realms = []
-    for n, w in enumerate(kept, 1):
-        first = words[w]["first_ch"]
-        for a, k in alias_of.items():
-            if k == w:
-                first = min(first, words[a]["first_ch"])
-        realms.append({"id": f"r_{n:02d}", "name": w, "order": n,
-                       "stages": [], "first_ch": first})
-    return realms
+    for n, s in kept.items():
+        fam = next(f for f in families if f["id"] == fam_of[n])
+        realms.append({
+            "family_name": fam["name"],
+            "power_kind": fam["power_kind"],
+            "name": n,
+            "rank": rank_of[n],
+            "path": s.get("path"),
+            "stages": [],
+            "first_ch": s["first_ch"],
+            "desc": "",
+            "aliases": [],
+            "origin": origin_for(s, defs_by_name),
+            "confidence": confidence_for(s, deg, defs_by_name),
+            "verified": False,
+            "conflicts": conflicts.get(n, []),
+            "evidence": {"coordinate": s["first_coord"] or "",
+                         "quote": quote_of.get(n, "")},
+        })
+    realms.sort(key=lambda r: (r["family_name"], r["rank"], r["name"]))
+    attach_stages(stages, realms)
+
+    excluded = [{"name": n, "kind": "noise",
+                 "reason": "孤立候选：无定义句、无关系边、非数词族",
+                 "origin": origin_for(s, defs_by_name),
+                 "evidence": {"coordinate": s["first_coord"] or "",
+                              "quote": quote_of.get(n, "")}}
+                for n, s in dropped.items()]
+
+    warnings = []
+    if cyclic_all:
+        warnings.append(f"{len(cyclic_all)} 个候选处在关系环上，层次待人工确认"
+                        f"（{'、'.join(sorted(cyclic_all)[:6])} 等）")
+    if dropped:
+        warnings.append(f"{len(dropped)} 个孤立候选已列入 excluded")
+    if not realms:
+        warnings.append("未识别出任何境界体系：这本书可能没有修为设定")
+
+    return {
+        "schema": "realms-scan/1",
+        "note": "机器扫描结果，可整份重写；人工结论请写 realms.overrides.json",
+        "chapters": len(chapters),
+        "families": families,
+        "realms": realms,
+        "excluded": excluded,
+        "definitions": defs,
+        "stages": [{"items": st["items"], "coordinate": st["coordinate"],
+                    "quote": st["quote"]} for st in stages],
+        "edges": [{"from": a, "to": b, "weight": e["weight"], "kind": e["kind"],
+                   "coordinate": e["coordinate"], "quote": e["quote"]}
+                  for (a, b), e in sorted(edges.items(),
+                                          key=lambda x: (-x[1]["weight"], x[0]))][:400],
+        "candidates": sorted(
+            [{"name": s["name"], "count": s["count"], "r": s["r"], "o": s["o"],
+              "chapters": len(s["chapters"]), "frames": sorted(s["frames"]),
+              "first_ch": s["first_ch"], "origin": origin_for(s, defs_by_name),
+              "confidence": confidence_for(s, deg, defs_by_name),
+              "samples": s["samples"][:1]}
+             for s in list(kept.values()) + list(dropped.values())],
+            key=lambda x: (x["confidence"], x["name"])),
+        "warnings": warnings,
+    }
 
 
-def report(words, layers, techs, chapters):
-    print(f"扫描 {len(chapters)} 章，共 {sum(len(t) for _, t in chapters):,} 字\n")
-
-    if words:
-        print("=== 境界词（按首次出现章排序；噪声词已降权）===")
-        print(f"  {'境界':<6} {'次数':>5} {'权重':>6}  {'首现':>5}  {'覆盖章数':>6}  命中句")
-        for w, r in sorted(words.items(), key=lambda x: (x[1]["first_ch"], -x[1]["weight"])):
-            flag = " ⚠噪声" if w in NOISE_WORDS else ""
-            print(f"  {w:<6} {r['count']:>5} {r['weight']:>6.1f}  {r['first_ch']:>5}  "
-                  f"{len(r['chapters']):>6}  {r['sample'][:40]}{flag}")
-    else:
-        print("=== 境界词 ===\n  未命中任何常见境界词")
-
-    print()
-    if layers:
-        print("=== 层级表述（第X层/重/品）===")
-        for k, r in sorted(layers.items(), key=lambda x: -x[1]["count"]):
-            print(f"  「{k}」 出现 {r['count']} 次，最大层数 {r['max']}，首现 ch{r['first_ch']}")
-    else:
-        print("=== 层级表述 ===\n  未命中")
-
-    print()
-    if techs:
-        print("=== 功法层级（功法名 + 第X层）===")
-        for k, r in sorted(techs.items(), key=lambda x: -x[1]["count"])[:15]:
-            print(f"  {k:<10} 出现 {r['count']:>4} 次，最高第 {r['max_layer']} 层，首现 ch{r['first_ch']}")
-    else:
-        print("=== 功法层级 ===\n  未命中")
-
-    print("\n--- 提示 ---")
-    if not words and not layers:
-        print("境界词与层级表述都没命中：这本书可能没有境界体系（都市/悬疑/短篇常见）。")
-        print("此时不必生成 realms.json，直接分批抽取 + merge 一次即可；不要为凑结构硬造境界。")
-    elif layers and not words:
-        print("本书用「第X层」表述修为，未出现标准境界词。")
-        print("推论：层级序列本身就是境界骨架，realm.order 应按层数排。")
-    elif words and layers:
-        print("同时出现境界词与层级词，可能是「境界 + 小阶段」结构：")
-        print("  realms[].stages 装层数，realm.order 装境界高低。")
+# ---------------------------------------------------------------- 合成
 
 
-def check(root, spec_path, as_json: bool = False):
-    """校验体系文件；书目录里有 atlas 时再校验 power_history。"""
+def realm_id(name):
+    """id 不透明、与 rank 解耦；改名即新条目（改名请改用 aliases）。"""
+    return "r_" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:6]
+
+
+def load_json(p, default=None):
+    p = Path(p)
+    if not p.is_file():
+        return default
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def index_overrides(ov):
+    """overrides 以 name 为键；aliases 也建索引。"""
+    idx, fam_idx = {}, {}
+    for item in (ov or {}).get("realms") or []:
+        for key in [item.get("name"), *(item.get("aliases") or [])]:
+            if key:
+                idx.setdefault(key, item)
+    for item in (ov or {}).get("families") or []:
+        if item.get("name"):
+            fam_idx[item["name"]] = item
+    return idx, fam_idx
+
+
+def synthesize(scan, ov):
+    """权威 = scan 全量 − exclude + overrides 新增 + overrides 覆盖 + overrides 的记忆线。"""
+    ov = ov or {}
+    idx, fam_idx = index_overrides(ov)
+    out_fams, fam_by_name = [], {}
+
+    def ensure_family(name, patch=None, first_ch=None, evidence=None, kind=None):
+        fam = fam_by_name.get(name)
+        if fam is None:
+            fam = {"id": f"fam_{len(out_fams) + 1:02d}", "name": name,
+                   "power_kind": (patch or {}).get("power_kind") or kind or "realm",
+                   "first_ch": first_ch,
+                   "desc": (patch or {}).get("desc", ""),
+                   "verified": bool((patch or {}).get("verified", False)),
+                   "evidence": evidence}
+            out_fams.append(fam)
+            fam_by_name[name] = fam
+        return fam
+
+    for f in scan.get("families") or []:
+        patch = fam_idx.get(f["name"])
+        fam = ensure_family(f["name"], patch, f.get("first_ch"), f.get("evidence"),
+                            f.get("power_kind"))
+        if patch:
+            if patch.get("power_kind"):
+                fam["power_kind"] = patch["power_kind"]
+            if patch.get("desc"):
+                fam["desc"] = patch["desc"]
+            if "verified" in patch:
+                fam["verified"] = bool(patch["verified"])
+    for name, patch in fam_idx.items():
+        if patch.get("action") == "add" and name not in fam_by_name:
+            ensure_family(name, patch)
+
+    out_realms, seen = [], set()
+    for r in scan.get("realms") or []:
+        patch = idx.get(r["name"])
+        if patch and patch.get("action") == "exclude":
+            continue
+        fam_name = (patch or {}).get("family") or r["family_name"]
+        fam = ensure_family(fam_name, fam_idx.get(fam_name))
+        item = {
+            "id": (patch or {}).get("id") or realm_id(r["name"]),
+            "family": fam["id"],
+            "path": (patch or {}).get("path", r.get("path")),
+            "name": r["name"],
+            "rank": int((patch or {}).get("rank", r["rank"])),
+            "stages": list((patch or {}).get("stages", r.get("stages") or [])),
+            "first_ch": r.get("first_ch"),
+            "desc": (patch or {}).get("desc", r.get("desc", "")),
+            "aliases": list((patch or {}).get("aliases", r.get("aliases") or [])),
+            "origin": r["origin"],
+            "confidence": r["confidence"],
+            "verified": bool((patch or {}).get("verified", r.get("verified", False))),
+            "conflicts": r.get("conflicts") or [],
+            "evidence": r.get("evidence") or {},
+        }
+        out_realms.append(item)
+        seen.add(item["name"])
+
+    # overrides 新增：scan 没提到、但人已确认存在的境界（迁移的 accept 也走这条路，
+    # 否则重扫一次就会把迁移结论抹掉）
+    for name, patch in idx.items():
+        if patch.get("action") not in ("add", "accept") or name in seen:
+            continue
+        fam_name = patch.get("family") or "默认"
+        fam = ensure_family(fam_name, fam_idx.get(fam_name))
+        out_realms.append({
+            "id": patch.get("id") or realm_id(name), "family": fam["id"],
+            "path": patch.get("path"), "name": patch.get("name") or name,
+            "rank": int(patch.get("rank", 1)),
+            "stages": list(patch.get("stages") or []),
+            "first_ch": patch.get("first_ch"), "desc": patch.get("desc", ""),
+            "aliases": list(patch.get("aliases") or []),
+            "origin": patch.get("origin") or ("migrated" if patch["action"] == "accept"
+                                              else "manual"),
+            "confidence": 1.0,
+            "verified": bool(patch.get("verified", True)),
+            "conflicts": [], "evidence": patch.get("evidence") or {},
+        })
+        seen.add(name)
+
+    excluded, seen_ex = [], set()
+    for e in (scan.get("excluded") or []) + (ov.get("excluded") or []):
+        patch = idx.get(e["name"])
+        if patch and patch.get("action") == "accept":
+            continue
+        if e["name"] in seen_ex:
+            continue
+        seen_ex.add(e["name"])
+        excluded.append({"name": e["name"], "kind": e.get("kind", "noise"),
+                         "reason": e.get("reason", ""),
+                         "origin": e.get("origin", "suffix"),
+                         "evidence": e.get("evidence") or {}})
+
+    # 空族不写；族 id 重排保持 fam_01 起连续
+    used = {r["family"] for r in out_realms}
+    out_fams = [f for f in out_fams if f["id"] in used]
+    remap = {f["id"]: f"fam_{i:02d}" for i, f in enumerate(out_fams, 1)}
+    for f in out_fams:
+        f["id"] = remap[f["id"]]
+    for r in out_realms:
+        r["family"] = remap[r["family"]]
+    out_realms.sort(key=lambda r: (r["family"], r["rank"], r["name"]))
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "meta": scan.get("meta") or {},
+        "families": out_fams,
+        "realms": out_realms,
+        "excluded": excluded,
+        "power_history": ov.get("power_history") or {},
+    }
+
+
+# ---------------------------------------------------------------- 校验
+
+
+def chapters_text(book):
+    root = Path(book)
+    if not (root / "chapters").is_dir():
+        return None
+    return "\n".join(text for _, text in load_chapters(root))
+
+
+def check(book, spec_path, as_json=False):
+    """分级体检：error 只留「下游会崩」，语义问题一律 warning。"""
     spec_path = Path(spec_path)
     if not spec_path.is_file():
-        # 没命中境界词的书本来就不写 realms.json（都市/悬疑/短篇常见）。
-        # 照文档执行 check 不能甩一个 FileNotFoundError 给新用户。
         msg = (f"找不到体系文件：{spec_path}\n"
                "  这本书可能没有境界体系（都市 / 悬疑 / 短篇常见）；"
-               "先跑 realms.py --book <书目录> write。\n"
-               "  没命中境界词时 write 不生成 realms.json，也就不需要 check。")
+               "先跑 realms.py --book <书目录> write。")
         if as_json:
-            emit_json("realms check", root, 1, spec=str(spec_path),
-                      realms=0, checked_data=False, errors=[msg], warnings=[])
+            emit_json("realms check", book, 1, spec=str(spec_path), realms=0,
+                      checked_data=False, errors=[msg], warnings=[])
             return 1
         raise SystemExit(msg)
+
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
-    errs, warns = [], []
-    realm_list = spec.get("realms") or []
-    orders = [r.get("order") for r in realm_list]
-    if orders != list(range(1, len(realm_list) + 1)):
-        errs.append(f"realms[].order 必须从 1 连续递增：{orders}")
-    ids = [r.get("id") for r in realm_list]
-    if len(ids) != len(set(ids)):
-        errs.append("realms[].id 有重复")
-    for r in realm_list:
-        stages = r.get("stages") or []
-        if len(stages) != len(set(stages)):
-            errs.append(f"{r.get('name')} 的 stages 有重复")
-        for key in ("quote", "evidence", "first_quote"):
-            val = r.get(key)
-            if isinstance(val, str) and not QUOTE_RE.search(val):
-                errs.append(f"{r.get('name')} 的 {key} 格式应为 chN:pM：{val}")
-
-    # 战力时间线在 atlas 的 entities 切片里。以前这里只读 data.json：纯 atlas 的书
-    # 永远走「只校验体系文件」那条分支，power_history 的检查形同虚设。
-    if not manifest_path(root).is_file():
-        code = 0 if not errs else 1
+    if spec.get("schema_version") != SCHEMA_VERSION:
+        msg = (f"{spec_path} 是旧格式（schema_version={spec.get('schema_version')}）\n"
+               "  v3 不再读旧结构，先跑迁移：\n"
+               f"  python \"<SKILL_DIR>/scripts/migrate_realms.py\" --book \"{book}\"")
         if as_json:
-            emit_json("realms check", root, code, spec=str(spec_path),
-                      realms=len(realm_list), checked_data=False,
-                      errors=errs, warnings=[])
-            return code
-        print(f"校验体系 {spec_path}: {len(realm_list)} 个境界")
-        print("\n".join(errs) if errs else
-              "无错误（书目录里还没有 atlas/，只校验体系文件；"
-              "跑 merge.py 之后再 check 会一并核对 power_history）")
-        return code
+            emit_json("realms check", book, 1, spec=str(spec_path), realms=0,
+                      checked_data=False, errors=[msg], warnings=[])
+            return 1
+        raise SystemExit(msg)
 
-    order = {r["id"]: r.get("order", 99) for r in realm_list}
-    stages = {r["id"]: set(r.get("stages") or []) for r in realm_list}
+    errs, warns = [], []
+    families = spec.get("families") or []
+    realms = spec.get("realms") or []
+    fam_ids = [f.get("id") for f in families]
+    if len(fam_ids) != len(set(fam_ids)) or not all(fam_ids):
+        errs.append({"rule": "family.id", "msg": "families[].id 有重复或缺失"})
+    fam_set = set(fam_ids)
 
-    entities = AtlasStore(root, needs=("entities",)).data.get("entities") or []
+    ids, seen_name, seen_pos = set(), set(), {}
+    for r in realms:
+        rid = r.get("id")
+        if not rid:
+            errs.append({"rule": "realm.id.missing", "name": r.get("name")})
+            continue
+        if rid in ids:
+            errs.append({"rule": "realm.id.dup", "realm": rid})
+        ids.add(rid)
+        if r.get("family") not in fam_set:
+            errs.append({"rule": "realm.family.dangling", "realm": rid,
+                         "family": r.get("family")})
+        key = (r.get("family"), r.get("path") or "", r.get("rank"))
+        if key in seen_pos:
+            errs.append({"rule": "realm.rank.dup", "realm": rid,
+                         "msg": f"{key} 已被 {seen_pos[key]} 占用"})
+        seen_pos.setdefault(key, rid)
+        nm = (r.get("family"), r.get("name"))
+        if nm in seen_name:
+            errs.append({"rule": "realm.name.dup", "realm": rid,
+                         "msg": f"同族同名：{r.get('name')}"})
+        seen_name.add(nm)
+        if not isinstance(r.get("rank"), int):
+            errs.append({"rule": "realm.rank.invalid", "realm": rid,
+                         "msg": f"rank 必须是整数：{r.get('rank')!r}"})
+        ev = r.get("evidence") or {}
+        c = (ev.get("coordinate") or "") if isinstance(ev, dict) else str(ev or "")
+        if c and not QUOTE_RE.match(c):
+            errs.append({"rule": "evidence.coordinate", "realm": rid,
+                         "coordinate": c, "expected": "chN 或 chN:pM"})
+        for cf in r.get("conflicts") or []:
+            warns.append({"rule": "conflict.open", "realm": rid,
+                          "msg": f"与 {cf.get('with')} 的证据冲突未解"})
 
-    for e in entities:
-        ph = e.get("power_history") or []
-        for i, p in enumerate(ph):
-            if p.get("realm") not in order:
-                errs.append(f"{e['name']}: 境界 {p.get('realm')} 不在体系中")
-            elif p.get("stage") and stages[p["realm"]] and p["stage"] not in stages[p["realm"]]:
-                errs.append(f"{e['name']}: 小阶段 {p['stage']} 不属于 {p['realm']}")
-            if i and p["ch"] <= ph[i - 1]["ch"]:
-                errs.append(f"{e['name']}: ch{p['ch']} 章号未递增")
-            if i and order.get(p["realm"], 99) < order.get(ph[i - 1]["realm"], 99):
-                warns.append(f"{e['name']}: ch{p['ch']} 由 {ph[i-1]['realm']} 降到 {p['realm']}（跌境？）")
+    # 引文必须真的能在原文搜到 —— 这是「错误可反驳」的地基
+    text = chapters_text(book)
+    if text is not None:
+        compact = re.sub(r"\s+", "", text)
+        for r in realms:
+            ev = r.get("evidence") or {}
+            q = (ev.get("quote") or "").strip() if isinstance(ev, dict) else ""
+            if q and re.sub(r"\s+", "", q)[:40] not in compact:
+                errs.append({"rule": "evidence.not_found", "realm": r.get("id"),
+                             "name": r.get("name"), "quote": q[:40],
+                             "expected": "引文可在原文检索到", "actual": "未命中"})
+            if r.get("name") and r["name"] not in text:
+                warns.append({"rule": "realm.name.absent", "realm": r.get("id"),
+                              "msg": f"名字未在原文出现：{r['name']}"})
 
+    # power_history：引用存在、小阶段匹配、章号递增、同族跌境。
+    # 有 atlas 时以数据里的时间线为准（那才是下游真正会读到的）；否则退回
+    # realms.json 里那份（迁移完、还没 merge 的中间态）。
+    idx = {r["id"]: r for r in realms if r.get("id")}
+    checked_data = manifest_path(book).is_file()
+    if checked_data:
+        entities = AtlasStore(book, needs=("entities",)).data.get("entities") or []
+        timelines = {e["id"]: (e.get("power_history") or []) for e in entities}
+    else:
+        timelines = spec.get("power_history") or {}
+    for eid, timeline in timelines.items():
+        prev = None
+        for p in timeline or []:
+            rid = p.get("realm")
+            r = idx.get(rid)
+            if r is None:
+                errs.append({"rule": "power_history.realm", "entity": eid,
+                             "msg": f"境界 {rid} 不在体系中"})
+                continue
+            st = r.get("stages") or []
+            if p.get("stage") and st and p["stage"] not in st:
+                errs.append({"rule": "power_history.stage", "entity": eid,
+                             "msg": f"小阶段 {p['stage']} 不属于 {rid}"})
+            if not r.get("verified"):
+                warns.append({"rule": "power_history.provisional", "entity": eid,
+                              "msg": f"引用了未核实的境界 {rid}"})
+            if prev is not None:
+                a = idx.get(prev.get("realm"))
+                if isinstance(p.get("ch"), int) and isinstance(prev.get("ch"), int) \
+                        and p["ch"] <= prev["ch"]:
+                    errs.append({"rule": "power_history.order", "entity": eid,
+                                 "msg": f"ch{p['ch']} 章号未严格递增"})
+                if a and r.get("family") == a.get("family") \
+                        and r.get("rank", 0) < a.get("rank", 0):
+                    warns.append({"rule": "power_history.regress", "entity": eid,
+                                  "msg": f"由 {a['name']} 降到 {r['name']}（跌境？）"})
+            prev = p
+
+    pending = sum(1 for r in realms if not r.get("verified"))
+    info = {"realms": len(realms), "families": len(families),
+            "excluded": len(spec.get("excluded") or []),
+            "pending": pending,
+            "conflicts": sum(len(r.get("conflicts") or []) for r in realms)}
     code = 0 if not errs else 1
+
     if as_json:
-        emit_json("realms check", root, code, spec=str(spec_path),
-                  realms=len(realm_list), checked_data=True,
-                  entities=len(entities), errors=errs, warnings=warns)
+        emit_json("realms check", book, code, spec=str(spec_path),
+                  checked_data=checked_data, errors=errs, warnings=warns, **info)
         return code
-    print(f"校验体系 {spec_path}: {len(realm_list)} 个境界 · {len(entities)} 个实体的战力时间线")
-    print("\n".join(errs) if errs else "无错误")
+    print(f"校验体系 {spec_path}：{info['families']} 个可比域 · {info['realms']} 级"
+          f" · {pending} 条待确认 · {info['conflicts']} 条冲突"
+          + ("" if checked_data else "（书目录里还没有 atlas/，只校验体系文件）"))
+    if errs:
+        print(f"\n错误（{len(errs)} 条，会阻塞 build）：")
+        for e in errs[:20]:
+            print("  ✗ " + json.dumps(e, ensure_ascii=False))
     if warns:
-        print("\n降境警告：")
-        print("\n".join(warns))
+        print(f"\n警告（{len(warns)} 条，不阻塞）：")
+        for w in warns[:10]:
+            print("  ! " + json.dumps(w, ensure_ascii=False))
+    if not errs and not warns:
+        print("无问题")
     return code
 
 
-def build_parser() -> argparse.ArgumentParser:
+# ---------------------------------------------------------------- CLI
+
+
+def read_scan(book):
+    p = Path(book) / SCAN_FILE
+    if not p.is_file():
+        raise SystemExit(f"缺少 {p}\n  先跑 realms.py --book <书目录> write")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def read_overrides(book):
+    return load_json(Path(book) / OVERRIDES_FILE, {}) or {}
+
+
+def write_synthesized(book, scan, ov):
+    out = synthesize(scan, ov)
+    if not out["realms"]:
+        return out, None
+    path = Path(book) / REALMS_FILE
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+    return out, path
+
+
+def report(scan):
+    fams = scan.get("families") or []
+    realms = scan.get("realms") or []
+    print(f"扫描 {scan.get('chapters', 0)} 章 → {len(fams)} 个可比域 · "
+          f"{len(realms)} 级 · {len(scan.get('excluded') or [])} 条排除 · "
+          f"{len(scan.get('definitions') or [])} 句定义")
+    for f in fams:
+        rows = [r for r in realms if r["family_name"] == f["name"]]
+        print(f"\n[{f['name']}] {f['power_kind']} · {len(rows)} 级"
+              + (f" · 首现 ch{f['first_ch']}" if f.get("first_ch") else ""))
+        for r in sorted(rows, key=lambda x: (x["rank"], x["name"])):
+            st = "、".join(r["stages"]) if r["stages"] else "-"
+            print(f"  {r['rank']:>3}  {r['name']:<6} {r['origin']:<8} "
+                  f"conf={r['confidence']:<4} 小境：{st}")
+    if scan.get("excluded"):
+        names = "、".join(e["name"] for e in scan["excluded"][:12])
+        print(f"\n排除 {len(scan['excluded'])} 条：{names}")
+    for w in scan.get("warnings") or []:
+        print(f"\n! {w}")
+
+
+def review(book):
+    scan = read_scan(book)
+    realms = scan.get("realms") or []
+    print(f"待确认 {len(realms)} 条（按可疑度排序，先看最上面的）\n")
+    for i, r in enumerate(sorted(realms, key=lambda x: (x["confidence"], x["name"]))[:40], 1):
+        c = (r.get("evidence") or {}).get("coordinate", "")
+        print(f"{i:>2}. {r['name']:<8} origin={r['origin']:<8} conf={r['confidence']:<4} "
+              f"{c:<10} {r['family_name']} rank={r['rank']}")
+        for cf in r.get("conflicts") or []:
+            print(f"    → 与 {cf['with']} 冲突：{cf.get('note', '')}")
+        if not r.get("verified"):
+            print(f"    → 确认：{{\"name\": \"{r['name']}\", \"action\": \"accept\"}}")
+    low = [c for c in (scan.get("candidates") or [])
+           if c["confidence"] <= 0.5 and c["name"] not in {r["name"] for r in realms}]
+    if low:
+        print(f"\n低置信候选 {len(low)} 条（多为形态误召，可批量 exclude）：")
+        for c in low[:15]:
+            print(f"  - {c['name']:<8} conf={c['confidence']} first=ch{c.get('first_ch')}")
+    print("\n改完 overrides（realms.overrides.json）后跑：realms.py --book <书目录> synthesize")
+
+
+def build_parser():
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(
-        description="扫描境界体系：产出候选 / 校验体系文件",
+        description="扫描境界体系：产出 scan 层 / 合成权威 / 校验",
         epilog="不带子命令时等同 scan（只打印，不写文件）。")
     add_book(ap)
-    sub = ap.add_subparsers(dest="mode", metavar="{scan,write,check}")
-
-    sub.add_parser("scan", help="只扫描并打印境界词与图层上限（默认，不写文件）")
-    p_write = sub.add_parser(
-        "write", help="扫描并写出 realms.json（顺序已排好，可直接用）+ 候选统计")
-    p_write.add_argument("--force", action="store_true",
-                         help="realms.json 已存在时按扫描结果重建（会覆盖手写的）")
-    p_check = sub.add_parser("check", help="校验 realms.json 的结构、order 与 power_history")
+    sub = ap.add_subparsers(dest="mode", metavar="{scan,write,synthesize,review,check}")
+    sub.add_parser("scan", help="只扫描并打印报告（默认，不写文件）")
+    sub.add_parser("write", help="扫描 → realms.scan.json → 合成 realms.json")
+    sub.add_parser("synthesize", help="只按 scan + overrides 重新合成 realms.json")
+    sub.add_parser("review", help="按可疑度列出待确认项与低置信候选")
+    p_check = sub.add_parser("check", help="分级校验 realms.json")
     p_check.add_argument("spec", nargs="?", default="",
                          help="体系文件路径（相对书目录或绝对路径）")
     add_json(ap)
@@ -366,91 +1212,69 @@ def main():
     args = ap.parse_args()
     if not args.mode:
         args.mode = "scan"
-
     book = book_of(args.book)
+
     if args.mode == "check":
-        if not args.spec:
-            raise SystemExit("check 需要体系文件：realms.py --book <书目录> check realms.json")
-        spec = Path(args.spec)
-        # 相对路径先在书目录里找，再退回当前目录——realm 体系本来就放在书目录下。
-        # 两边都没有时也指向书目录，让「找不到」的提示给出可操作的路径。
+        spec = Path(args.spec or REALMS_FILE)
         if not spec.is_absolute() and not spec.is_file():
             spec = book / spec
-        raise SystemExit(check(book, spec, as_json=args.json))
+        return check(book, spec, as_json=args.json)
 
-    chapters = load_chapters(book)
-    words, layers, techs = scan(chapters)
-
-    out = None
-    cand = None
-    realms, spec_out, spec_state = [], None, ""
-    if args.mode == "write":
-        # 候选统计：给「体系长什么样」留证，order 排错时是回查依据
-        cand = {
-            "note": ("扫描统计，供核对；realms.json 已按 REALM_WORDS 的序列自动排好，"
-                     "两者不一致时以 realms.json 为准"),
-            "realm_words": [
-                {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
-                 "first_ch": r["first_ch"], "sample": r["sample"]}
-                for w, r in sorted(words.items(), key=lambda x: -(x[1]["weight"]))
-            ],
-            "layer_max": {k: v["max"] for k, v in layers.items()},
-            "techniques": [
-                {"name": k, "max_layer": v["max_layer"], "first_ch": v["first_ch"]}
-                for k, v in sorted(techs.items(), key=lambda x: -x[1]["count"])[:30]
-            ],
-        }
-        out = Path(book) / "realms.candidate.json"
-        out.write_text(json.dumps(cand, ensure_ascii=False, indent=2), encoding="utf-8")
-
-        # 体系本体：结构已合法（order 从 1 连续、id 带 r_ 前缀），merge 可直接读
-        realms = compose_realms(words)
-        spec_path = Path(book) / "realms.json"
-        if not realms:
-            spec_state = "empty"
-        elif spec_path.exists() and not args.force:
-            spec_state = "exists"      # 人工改过的不能被扫描结果盖掉
-        else:
-            spec_path.write_text(
-                json.dumps({"realms": realms, "power_history": {}},
-                           ensure_ascii=False, indent=2), encoding="utf-8")
-            spec_out, spec_state = spec_path, "written"
-
-    if args.json:
-        emit_json(f"realms {args.mode}", book, 0,
-                  chapters=len(chapters),
-                  realms=realms,
-                  realms_file=str(spec_out) if spec_out else None,
-                  realms_state=spec_state or None,
-                  realm_words=(cand or {}).get("realm_words") or [
-                      {"name": w, "count": r["count"], "weight": round(r["weight"], 1),
-                       "first_ch": r["first_ch"]}
-                      for w, r in sorted(words.items(), key=lambda x: -(x[1]["weight"]))],
-                  layer_max={k: v["max"] for k, v in layers.items()},
-                  techniques=(cand or {}).get("techniques") or [
-                      {"name": k, "max_layer": v["max_layer"], "first_ch": v["first_ch"]}
-                      for k, v in sorted(techs.items(), key=lambda x: -x[1]["count"])[:30]],
-                  candidate_file=str(out) if out else None)
+    if args.mode == "review":
+        review(book)
         return 0
 
-    report(words, layers, techs, chapters)
-    if out:
-        print(f"\n扫描统计  {out}")
-    if spec_state == "written":
-        print(f"境界体系  {spec_out}（{len(realms)} 级，order 1–{len(realms)}）")
-        for r in realms:
-            print(f"  {r['order']}. {r['name']:<4} 首现 ch{r['first_ch']}  id {r['id']}")
-        print("  下一步：分批抽取直接用上面的 id 作 power_history.realm，"
-              "之后跑一次 merge.py（不需要再扫一遍）")
-        if layers and not any(r["stages"] for r in realms):
-            print(f"  stages 留空。要分层就按 candidate 的 layer_max "
-                  f"（{', '.join(f'{k}最多{v}' for k, v in layers.items())}）补 realms[].stages")
-    elif spec_state == "exists":
-        print(f"\n境界体系  {book / 'realms.json'} 已存在，未覆盖"
-              "（要按本次扫描重建加 --force）")
-    elif spec_state == "empty":
-        print("\n境界体系  未生成 realms.json（本次扫描没命中境界词或层级表述）")
+    if args.mode == "synthesize":
+        out, path = write_synthesized(book, read_scan(book), read_overrides(book))
+        if args.json:
+            emit_json("realms synthesize", book, 0, realms=len(out["realms"]),
+                      families=len(out["families"]), file=str(path) if path else None)
+            return 0
+        if path:
+            print(f"权威文件  {path}（{len(out['families'])} 个可比域 · "
+                  f"{len(out['realms'])} 级）")
+        else:
+            print("权威文件  未生成（没有任何境界条目）")
+        return 0
+
+    chapters = load_chapters(book)
+    scan = build_scan(chapters)
+    scan["meta"] = {"comment": "", "book": str(book),
+                    "chapters_analyzed": len(chapters), "notes": [], "evidence": []}
+
+    if args.mode == "write":
+        scan_path = Path(book) / SCAN_FILE
+        scan_path.write_text(json.dumps(scan, ensure_ascii=False, indent=2) + "\n",
+                             encoding="utf-8")
+        out, spec_path = write_synthesized(book, scan, read_overrides(book))
+        if args.json:
+            emit_json("realms write", book, 0, chapters=len(chapters),
+                      families=len(scan["families"]), realms=len(scan["realms"]),
+                      excluded=len(scan["excluded"]), scan_file=str(scan_path),
+                      realms_file=str(spec_path) if spec_path else None,
+                      realms_state="written" if spec_path else "empty",
+                      warnings=scan.get("warnings") or [])
+            return 0
+        report(scan)
+        print(f"\n扫描层  {scan_path}")
+        if spec_path:
+            print(f"权威文件  {spec_path}（{len(out['families'])} 个可比域 · "
+                  f"{len(out['realms'])} 级）")
+            pend = sum(1 for r in out["realms"] if not r.get("verified"))
+            if pend:
+                print(f"  其中 {pend} 条未核实：realms.py --book \"{book}\" review")
+        else:
+            print("权威文件  未生成（本次没有识别出境界）")
+        return 0
+
+    if args.json:
+        emit_json("realms scan", book, 0, chapters=len(chapters),
+                  families=scan["families"], realms=scan["realms"],
+                  excluded=scan["excluded"], warnings=scan["warnings"])
+        return 0
+    report(scan)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

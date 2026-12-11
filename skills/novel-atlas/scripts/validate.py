@@ -303,19 +303,30 @@ def validate(data, report, chunk_meta=None, book=None):
         if not num(f.get("importance")) or not 0 <= f["importance"] <= 1:
             report.err("规则4", f"伏笔 {f.get('id')} importance 应在 0-1：{f.get('importance')}")
 
-    # ---------- 规则5 境界序数 ----------
-    orders = [r.get("order") for r in data.get("realms") or []]
-    if orders:
-        if orders != list(range(1, len(orders) + 1)):
-            report.err("规则5", f"realms.order 应从 1 连续递增，当前 {orders}")
-        if len(set(orders)) != len(orders):
-            report.err("规则5", "realms.order 有重复")
+    # ---------- 规则5 境界结构与可比域 ----------
+    families = data.get("families") or []
+    fam_ids = [f.get("id") for f in families]
+    if len(fam_ids) != len(set(fam_ids)) or not all(fam_ids):
+        report.err("规则5", "families[].id 有重复或缺失")
+    fam_set = set(fam_ids)
+    seen_pos = {}
     for r in data.get("realms") or []:
-        kind = r.get("kind", "realm")
-        if kind not in ("realm", "technique_tier"):
-            report.err("规则5", f"境界 {r.get('name')} 的 kind 越界：{kind}")
-        if r.get("parallel") is not None and not isinstance(r.get("parallel"), list):
-            report.err("规则5", f"境界 {r.get('name')} 的 parallel 必须是数组")
+        fam = r.get("family")
+        if fam and fam not in fam_set:
+            report.err("规则5", f"境界 {r.get('name')} 的 family {fam} 不存在")
+        if not isinstance(r.get("rank"), int):
+            report.err("规则5", f"境界 {r.get('name')} 的 rank 必须是整数：{r.get('rank')!r}")
+            continue
+        # (family, path, rank) 唯一；rank 不要求连续 —— 边定不出的先后就是并列。
+        key = (fam, r.get("path") or "", r["rank"])
+        if key in seen_pos:
+            report.err("规则5", f"{key} 被 {seen_pos[key]} 与 {r.get('id')} 同时占用")
+        seen_pos.setdefault(key, r.get("id"))
+        if r.get("kind", "realm") not in ("realm", "technique_tier"):
+            report.err("规则5", f"境界 {r.get('name')} 的 kind 越界：{r.get('kind')}")
+    for f in families:
+        if f.get("power_kind") and f["power_kind"] not in ("realm", "external", "technique_tier"):
+            report.err("规则5", f"可比域 {f.get('name')} 的 power_kind 越界：{f['power_kind']}")
 
     # ---------- 规则6 战力时间线 ----------
     stages = {rid: set(r.get("stages") or []) for rid, r in realm.items()}
@@ -333,9 +344,11 @@ def validate(data, report, chunk_meta=None, book=None):
             if i and isinstance(ph[i - 1].get("ch"), int) and p["ch"] <= ph[i - 1]["ch"]:
                 report.err("规则6", f"{e.get('name')} power_history 章号未严格递增（ch{p['ch']}）")
             if i and p.get("realm") in realm and ph[i - 1].get("realm") in realm:
-                if realm[p["realm"]]["order"] < realm[ph[i - 1]["realm"]]["order"]:
+                a, b = realm[ph[i - 1]["realm"]], realm[p["realm"]]
+                # 只有同一可比域内才谈得上「跌境」；跨族不可比，比了就是错。
+                if a.get("family") == b.get("family") and b.get("rank", 0) < a.get("rank", 0):
                     report.warn("跌境", f"{e.get('name')} 在 ch{p['ch']} 由 "
-                                        f"{ph[i - 1]['realm']} 降到 {p['realm']}")
+                                        f"{a.get('name')} 降到 {b.get('name')}")
 
     # ---------- 规则7 parent 成环 ----------
     for coll, mapping in (("地点", place), ("实体", ent)):

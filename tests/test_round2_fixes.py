@@ -125,10 +125,17 @@ def test_realms_check_without_data():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         spec = root / "realms.json"
-        spec.write_text(json.dumps({"realms": [
-            {"id": "r1", "name": "一", "order": 1, "stages": ["初"]},
-            {"id": "r2", "name": "二", "order": 2, "stages": []},
-        ]}), encoding="utf-8")
+        spec.write_text(json.dumps({
+            "schema_version": 3, "meta": {"notes": [], "evidence": []},
+            "families": [{"id": "fam_01", "name": "甲", "power_kind": "realm",
+                          "first_ch": 1, "verified": True, "evidence": None}],
+            "realms": [
+                {"id": "r1", "family": "fam_01", "name": "一", "rank": 1,
+                 "stages": ["初"], "verified": True, "conflicts": [], "evidence": {}},
+                {"id": "r2", "family": "fam_01", "name": "二", "rank": 2,
+                 "stages": [], "verified": True, "conflicts": [], "evidence": {}},
+            ], "excluded": [], "power_history": {},
+        }), encoding="utf-8")
         proc = subprocess.run([sys.executable, str(SCRIPTS / "realms.py"),
                                "--book", str(root), "check", str(spec)],
                               capture_output=True, text=True, encoding="utf-8")

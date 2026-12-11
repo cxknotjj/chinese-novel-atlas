@@ -39,7 +39,22 @@
     "realms": {
       "file": "realms.json",
       "count": 4,
-      "sha256": "f6e0eecd0b1f97fd382e5a06c7a08bf25976248a2cd6d41e5f985933ca604862"
+      "sha256": "e353b096356ef705e9c507f2c85f9d67d4f944d2f8f688d61a481f66e327eec8"
+    },
+    "families": {
+      "file": "families.json",
+      "count": 1,
+      "sha256": "2999df134af1a05381316d8e2e468b0a40c35b428842a72ed60579e12aa5101e"
+    },
+    "excluded": {
+      "file": "excluded.json",
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "view_index": {
+      "file": "view_index.json",
+      "count": 4,
+      "sha256": "81f9386c3faac95a7bdad0c7da4849d08751ac1e03c9cba7824437271e1c9c3d"
     },
     "knowledge": {
       "file": "knowledge.json",

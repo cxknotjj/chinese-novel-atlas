@@ -15,7 +15,7 @@
 7. **`first_ch` 一律取文本首次出现章**：名字或别名第一次在原文里出现的章，不是「条目建立章」「详细描写章」「首次建立势力关系的章」。后期才出现的信息只写进 `desc` / `attrs` / `lore`，**不得**用来抬高 `first_ch`。例：某地第 2 章只被顺口提到、第 660 章才详写，`first_ch` 必须写 2；父级地点 `first_ch` 不得晚于子级。
 8. **简介必须分安全层**：`desc` / `attrs` 可以写全书视角，但凡能按进度展示的条目，必须同时给 `desc_safe` / `attrs_safe`（只含到 `first_ch` 为止、读者此刻已知的信息）或 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。没有安全版的老数据会在页面被标「简介含全书信息」；`lore` 只放后期补充，配合 `lore_by_ch` 按章裁掉。
 
-## 本书已确认的境界体系（权威，不要改动 order）
+## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，不得新建或修改境界）
 
 {{REALMS}}
 
@@ -101,5 +101,5 @@
 - **关系是无向的**：`s` / `t` 谁在前都不影响结果，merge 按「无序实体对 + `type`」去重。前面批次已经写过的关系不必重写；要补证据就再写一条同 `type` 的记录（合并时证据取并集），写反了也不会多出一条。
 - **关系类型按语义选，不要一律 `service` / `alliance`**：`kinship` 血缘宗族；`marriage` 已成的夫妻/道侣；`romance` 明确爱慕或追求；`service` 主仆、雇佣、效忠；`mentorship` 师徒、传功；`alliance` 结盟、共同目标；`conflict` 敌对、仇杀、争斗；`social` 同门、相识、一般往来。有上下关系时优先 `service` / `mentorship`，不要用 `social` 兜底；单次交易不算 `alliance`，已明确敌意就不算 `social`。拿不准标 `confidence: low`，不要凭印象套一个。
 - **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了但没说用途的东西、某人「似有所图」，都算伏笔。每批收尾回看一遍：本章有没有「说了但没做」「提到但没解释」的句子；漏一条，整条线索就不会进台账。
-- `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方 `power_history` 都能对到同一章境界时填 `a` 减 `b` 的 `order` 差（a 更强为正），任一端无 `power_history` 时填 `null`，不要猜。
+- `battles` 只允许 `character↔character`（`a`/`b` 都必须是人物 id）；`gap` 仅在双方境界**属于同一体系**（同一 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差（a 更强为正）；跨体系、或任一端无 `power_history` 时填 `null`，并在 `note` 写「不可比」，不要猜。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted` 或 `paid`，最终由合并脚本重算。

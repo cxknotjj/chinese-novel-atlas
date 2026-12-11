@@ -220,6 +220,8 @@ def _lazy_stats(data):
         "places": sum(1 for p in places if not p.get("virtual") and not p.get("_structure_only")),
         "chapters": len(data.get("chapters") or []),
         "realms": len(data.get("realms") or []),
+        "families": len(data.get("families") or []),
+        "pending_realms": sum(1 for r in data.get("realms") or [] if not r.get("verified")),
         "foreshadows": len(fores),
         "paid": sum(1 for f in fores if f.get("payoff_ch")),
         "open": sum(1 for f in fores if not f.get("payoff_ch")),
@@ -251,7 +253,8 @@ def _write_lazy_web(out_dir, data, payload_data):
         encoding="utf-8", newline="\n")
 
     core = {k: (dict(data.get(k)) if isinstance(data.get(k), dict) else data.get(k))
-            for k in ("meta", "volumes", "realms", "knowledge")}
+            for k in ("meta", "volumes", "realms", "families", "excluded",
+                      "view_index", "knowledge")}
     core["meta"]["stats"] = _lazy_stats(data)
     for key in ("entities", "relations", "places", "concepts", "foreshadows"):
         core[key] = []

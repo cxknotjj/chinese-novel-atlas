@@ -147,75 +147,159 @@
 
 ## realms（境界体系）· 网文核心
 
-```json
-[
-  { "id": "r_qi", "name": "练气", "order": 1,
-    "stages": ["一层","二层","三层","四层","五层","六层","七层","八层","九层"],
-    "first_ch": 1, "desc": "引气入体，共九层" },
-  { "id": "r_zhuji", "name": "筑基", "order": 2,
-    "stages": ["初期","中期","后期"], "first_ch": 45, "desc": "筑就道基" }
-]
-```
-
-| 字段                           | 类型              | 必填     | 说明                                             |
-| ---------------------------- | --------------- | ------ | ---------------------------------------------- |
-| `id`                         | string          | ✓      | `r_` 前缀                                        |
-| `name`                       | string          | ✓      | 境界名                                            |
-| `order`                      | int             | ✓      | **严格递增的序数**，从 1 开始，决定强弱                        |
-| `stages`                     | string\[]       | ✓      | 小阶段，可为空数组                                      |
-| `first_ch`                   | int             | — | 名字首次出现的章号；不是「体系建立章」，也不能晚于下一境界                  |
-| `desc`                       | string          | — | 全书视角说明；投影时优先用 `desc_safe` / `desc_by_ch`       |
-| `desc_safe` / `attrs_safe`   | string / object | — | 到 `first_ch` 为止读者可知的说明                         |
-| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本，投影时取 ≤ cutoff 的最大章                 |
-| `kind`                       | enum            | — | `realm`（默认）/ `technique_tier`（功法层级，甘特图换色并显示标注） |
-| `parallel`                   | string\[]       | — | `kind=technique_tier` 时并列的功法名（如 `象甲功`）         |
-
-**为什么必须是独立表**：`order` 是「有序链」。放进无序的 `concepts` 里，后面每次比较都要写特例。境界是网文战力的唯一标尺，必须一等公民。
-
-**都市/悬疑类**：`realms: []`，此时 `power_history` 也留空，战力对比退化为"势力对比"。
-
-### ⚠ 境界体系必须全局定义，禁止逐批各自建立
-
-这是用真实文本踩出来的坑，写进规范：
-
-**逐批抽取会系统性毁掉境界数据。** 每批只看 10 章，看不到体系全貌；各批 `order` 独立编号，合并后必然错乱。实测《凡人修仙传》前 100 章，10 个批次里 9 个 `realms` 为空，剩下 1 个建了「筑基 order:1」——**把筑基排成了最低境界**，且 105 个实体`power_history` 全空，境界甘特图完全空白。
-
-正确做法是两步，**而且第一步要在分批抽取之前**：
-
-| 步骤          | 工具                                              | 产出                                                         |
-| ----------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| 1. 全文扫描并定序   | `scripts/realms.py --book "<书目录>" write`       | `realms.json`：`order` 已按常见体系排好，merge 可直接读；另有 `realms.candidate.json` 存扫描统计（境界词次数 / 首现章 / 命中句）供核对 |
-| 2. merge 注入 | `scripts/merge.py`                              | 权威定义覆盖批次数据，`power_history` 由实在原文的节点注入                        |
-
-扫描早于抽取，是为了让每批的 `power_history.realm` 从一开始就用同一套 id——批次各自建表正是上一条说的那个坑。
-
-`realms.json` 由扫描器自动排出，所以有三处**必须自己判断**：
-
-- `order` 取的是「常见境界序列」（炼气 → 筑基 → 结丹 → 元婴…）的位次，**不是首现章**——多数书的境界词第 1 章就全出现了，按首现排会把化神排第一。书里若有表外叫法，对着 `realms.candidate.json` 的权重和命中句核一遍再改。
-- `stages` 一律留空。不同书的分层方式不同（九层 / 初中后 / 不分），自动填等于给出看似权威的错误。要分层就看候选里的 `layer_max` 手补。
-- `desc` 与 `power_history` 也留空：前者得读原文写，后者要逐节点核原文。
-
-`realms.json` 已存在时 `write` 不覆盖（人工改过的不能被扫描结果盖掉），要按本次扫描重建加 `--force`；没命中境界词则**不产出文件**，`realms` 保持 `[]`。
-
-`realms.json` 结构：
+境界不是一个数组，而是**三个问题**：这本书有几套互不可比的体系（`families`）、
+每套体系里谁比谁高（`realms[].rank`）、哪些东西看着像等级但根本不是修为（`excluded`）。
 
 ```json
 {
-  "realms": [ /* 与上文 realms 同结构 */ ],
-  "power_history": {
-    "e_hanli": [
-      { "ch": 9,  "realm": "r_lianqi", "stage": "一层", "note": "练成第一层", "quote": "ch09" },
-      { "ch": 96, "realm": "r_lianqi", "stage": "八层", "note": "可连发火弹术上百次", "quote": "ch96" }
-    ]
-  }
+  "id": "r_3f2a91",
+  "family": "fam_01",
+  "path": null,
+  "name": "一阶",
+  "rank": 1,
+  "stages": ["初期", "中期", "后期"],
+  "first_ch": 4,
+  "desc": "",
+  "aliases": [],
+  "origin": "enum",
+  "confidence": 0.9,
+  "verified": false,
+  "conflicts": [],
+  "evidence": { "coordinate": "ch7:p9", "quote": "……" }
 }
 ```
 
-**`power_history`** **的每一条都必须能对回原文**，`quote` 记章号；推断出的节点（如"第七层突破未明写，按 ch96 已到八层"）要在 `note` 里说清楚。这是这份数据能否被作者信任的分界线。
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | ✓ | 不透明字符串，**任何代码不许解析它的结构**；改名请用 `aliases` |
+| `family` | string | ✓ | 指向 `families[].id`；跨族不可比 |
+| `path` | string \| null | — | 族内并行命名空间（多途径、多分支流派）；非 null 时 `(family, path, rank)` 唯一 |
+| `name` | string | ✓ | 境界名 |
+| `rank` | int | ✓ | **族内层次**。不要求连续：边给不出先后时就是并列 |
+| `stages` | string\[] | ✓ | 小境界；每级自己定，**没有族级默认** |
+| `first_ch` | int | — | 名字首次出现的章号 |
+| `origin` | enum | ✓ | `enum` / `cardinal` / `suffix` / `manual` / `migrated`，说明这条是谁说的 |
+| `confidence` | float | — | 按 `origin` 映射（0.3–1.0），**只用于排序注意力，不是准入门槛** |
+| `verified` | bool | ✓ | 人核过为 `true`；`false` 即「机器猜的初稿」 |
+| `conflicts` | object\[] | — | `{with, quote_a, quote_b, note}`；证据互相矛盾时记录，**不决议** |
+| `evidence` | object | ✓ | `{coordinate, quote}`；`check` 会验证引文真的能在原文搜到 |
+| `desc_safe` / `desc_by_ch` / `attrs_by_ch` | — | — | 读者向投影用的按章安全文本，与 v3 并存 |
 
-**扫描器的判定逻辑**：境界词命中经常是假阳性（"后天""心动""融合"在中文里都是普通词），层级表述（第 X 层 / 重 / 品）才是强信号。若全书只出现层级、不出现标准境界词，说明作者用「功法层数」代替境界名，此时 `realms.name` 用功法对应的通用境界，`stages` 直接装层数，并在 `mapping` 字段写明换算依据。
+### families（可比域）
 
-校验：`python "<SKILL_DIR>/scripts/realms.py" --book "output/<书名>" check realms.json`（相对路径先在书目录里找；`check` 只认 `realms.json`，不要传 `realms.candidate.json`——那是扫描报告，没有 `realms` 键）
+```json
+{ "id": "fam_01", "name": "甲体系", "power_kind": "realm",
+  "first_ch": 7, "desc": "", "verified": true,
+  "evidence": { "coordinate": "ch7:p9", "quote": "……" } }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | ✓ | `fam_` 前缀，一旦生成永不变 |
+| `name` | string | ✓ | 体系名；无定义句时由脚本兜底命名 |
+| `power_kind` | enum | ✓ | `realm` / `external` / `technique_tier` |
+| `first_ch` | int | — | 该体系首次出现章；**展示顺序由它派生**，不另存 order |
+| `verified` / `evidence` | | — | 同上 |
+
+`power_kind` 决定这一族在页面上算什么：
+
+- `realm`：修为阶梯，进主战力视图，参与 `battles.gap`；
+- `external`：外功、护体功法这类**有层级但不与修为同源**的东西。它有自己完整的 rank，
+  所以**建 family，不排除**——排除等于丢数据；
+- `technique_tier`：功法层级，甘特图换色并标注。
+
+### excluded（看着像等级、其实不是）
+
+```json
+{ "name": "渡劫失败", "kind": "event", "reason": "动作短语，非境界名",
+  "origin": "suffix", "evidence": { "coordinate": "ch88:p3", "quote": "……" } }
+```
+
+`kind`：`noise`（误召回）/ `event`（事件）/ `item`（物品、丹药）/ `place`（地名、宗门）/
+`technique`（功法层级）。
+
+**分岔判据**：有等级序列 → 建 family（必要时 `power_kind=external`）；
+没有等级序列 → 进 `excluded`。这条判据是判定时的第一道分岔。
+
+### rank 为什么不连续
+
+`rank` 只表达「谁比谁高」，不表达「隔几级」。书里只写了 A 低于 B、没写 A 与 C 的关系时，
+A 和 C 就是并列的同一个 rank —— 编一个连续序号等于替作者决定设定。`check` 因此只校验
+「边方向与 rank 单调一致」，不校验连续性。**展示序号**另有其人（见下）。
+
+### 三个文件：机器 / 人工 / 权威
+
+| 文件 | 谁写 | 能不能覆盖 | 作用 |
+| --- | --- | --- | --- |
+| `realms.scan.json` | `realms.py write` | 可整份重写 | 机器这一轮看到的结果；也是 diff 基线 |
+| `realms.overrides.json` | agent / 人 | **不能** | 人工结论：接受、排除、改 rank、拆族、补 stages |
+| `realms.json` | `realms.py synthesize` | 由合成结果覆盖 | 权威文件，下游只认它 |
+
+合成规则：`scan` 全量 − `overrides` 里 exclude 的 + overrides 新增的
++ overrides 覆盖同名字段（`family` / `path` / `rank` / `stages` / `desc` / `aliases` / `verified`）
++ overrides 的 `power_history`。匹配键是 **name（含 aliases）**，不是 id ——
+所以重扫换 id、迁移换 id，都不会打掉人工补丁。
+
+`overrides` 只写差异，不写全量：
+
+```json
+{
+  "schema": "realms-overrides/1",
+  "families": [{ "name": "乙体系", "power_kind": "external", "action": "add" }],
+  "realms": [
+    { "name": "一阶", "action": "accept" },
+    { "name": "九阶", "action": "set_rank", "family": "甲体系", "rank": 9 },
+    { "name": "结合体", "action": "exclude" }
+  ],
+  "excluded": [{ "name": "渡劫失败", "kind": "event", "reason": "动作短语" }],
+  "power_history": {}
+}
+```
+
+`action`：`accept` / `exclude` / `set_rank` / `set_stages` / `set_family` / `set_path` /
+`add` / `set_desc` / `add_alias`。
+
+### ⚠ 境界体系必须全局定义，禁止逐批各自建立
+
+**逐批抽取会系统性毁掉境界数据。** 每批只看 10 章，看不到体系全貌；各批各自编号，
+合并后必然错乱。实测某本书前 100 章，10 个批次里 9 个 `realms` 为空，剩下 1 个把
+「筑基」排成了最低一级，且 105 个实体的 `power_history` 全空。
+
+正确做法两步，**第一步要在分批抽取之前**：
+
+| 步骤 | 工具 | 产出 |
+| --- | --- | --- |
+| 1. 全文扫描并分族定序 | `scripts/realms.py --book "<书目录>" write` | `realms.scan.json` + `realms.json`（可直接 merge） |
+| 2. 人工确认（可选但推荐） | `realms.py review` → 改 `realms.overrides.json` → `realms.py synthesize` | 权威文件按人工结论更新 |
+
+扫描早于抽取，是为了让每批的 `power_history.realm` 从一开始就用同一套 id。
+
+### 初稿、待确认、订正
+
+`write` 默认就写权威文件，不设「审核通过才落盘」的闸门：分批抽取必须立刻有 id 表可用，
+否则退回各批自创 id 的老坑。质量靠三件事控制，而不是靠拦住不写：
+
+- **可核实**：每条都带坐标 + 引文，`check` 验证引文真的在原文里；编不出来。
+- **可排序**：`confidence` 升序就是「先看哪条」；`review` 直接给待确认清单。
+- **可增量**：订正只写 `overrides`，不用重扫 800 章；重扫也不会冲掉订正。
+
+`verified=false` 的条目在页面上以虚线、半透明显示，并标注来源（`enum` / `suffix` …），
+入口处显示「N 条待确认」——错误必须出现在用户会看的界面上，否则「等人指出」是空话。
+
+### 校验
+
+```bash
+python "<SKILL_DIR>/scripts/realms.py" --book "output/<书名>" check realms.json
+```
+
+`check` 分三级：`error` 只留会让下游崩的（结构悬空、坐标格式错、引文查不到、章号未递增），
+其余一律 `warning`，**不阻塞 build**。「某词算不算境界」不该由脚本拦，该由页面呈现、
+人一句话推翻。
+
+### 战斗力差 `battles.gap`
+
+`gap` 只在**同一 `family` 且 `power_kind == realm`** 时填 `rank[a] - rank[b]`，
+跨族或跨类别填 `null` 并注明「不可比」。旧口径是「order 差」，v3 起不再有全局 order。
 
 ***
 
@@ -367,7 +451,7 @@
    "gap": 2, "note": "越两个小境界取胜" }]
 ```
 
-`a` / `b` 必须是 `entities` 里已有的 id，不能是同一个人；旧字段 `s` / `t` 已废弃，校验器会直接拒绝。`gap` = 双方境界 `order` 差（正数表示 a 更强）。**这是检测"战力崩坏"的原始数据**：主角越 5 个境界打赢，要么是爽点设计，要么是崩了，需要作者自己判断。
+`a` / `b` 必须是 `entities` 里已有的 id，不能是同一个人；旧字段 `s` / `t` 已废弃，校验器会直接拒绝。`gap` = 双方境界的 `rank` 差（正数表示 a 更强）；**只在同一 `family` 且 `power_kind=realm` 时填数值，跨族填 `null`**。**这是检测"战力崩坏"的原始数据**：主角越 5 个境界打赢，要么是爽点设计，要么是崩了，需要作者自己判断。
 
 ### 派生指标（不存储，由 viewer / compare 现算）
 
@@ -566,7 +650,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 2. `id` 全局唯一，跨 entities / places / concepts / realms / foreshadows 不重复
 3. `relations.type` 必须在 8 类内
 4. `weight` / `tension` / `importance` 在 0–1
-5. `realms.order` 唯一且从 1 连续递增
+5. `realms[].family` 存在、`(family, path, rank)` 唯一、同族 `name` 唯一；`rank` 不要求连续
 6. `power_history[].ch` 严格递增，`stage` 必须在对应 `realms.stages` 内
 7. `places.parent` 与 `entities.parent` 各自不能成环
 8. `chapters[].ch` 唯一且都落在 1..chapters；全量分析时须覆盖 1..已分析章数，摘要摘录时允许断档（校验器给警告）

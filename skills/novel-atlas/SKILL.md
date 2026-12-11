@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 3.3.22
+version: 4.0.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -58,7 +58,9 @@ output/{书名}/             ← --book 就是这一层
 ├── out/batch-*.json       抽取批次
 ├── chunk-meta.json        分章元信息
 ├── anomalies.json         疑点索引
-├── realms.json            境界体系
+├── realms.json            境界体系（权威，v3）
+├── realms.scan.json       境界扫描层（机器，可重写）
+├── realms.overrides.json  境界人工层（不会被重扫覆盖）
 └── index.html             单页地图集（build 产出）
 ```
 
@@ -78,7 +80,7 @@ output/{书名}/             ← --book 就是这一层
 
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
-**模式是子命令，不是开关。** `place_levels.py … check|write|audit`、`realms.py … scan|write|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
+**模式是子命令，不是开关。** `place_levels.py … check|write|audit`、`realms.py … scan|write|synthesize|review|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
 
 ## `--json`：给程序读的输出
 
@@ -102,6 +104,7 @@ output/{书名}/             ← --book 就是这一层
 ```bash
 # 1 分章 · 2 定境界 · 3 抽取并逐批自检 · 4 合并与校验 · 5 出页面
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
+python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"   # 仅旧书：旧 format → v3
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md
 python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all

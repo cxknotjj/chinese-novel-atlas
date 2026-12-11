@@ -2,7 +2,6 @@
  {
   "id": "r_qi",
   "name": "练气",
-  "order": 1,
   "stages": [
    "一层",
    "二层",
@@ -15,42 +14,75 @@
    "九层"
   ],
   "first_ch": 1,
-  "desc": "引气入体，共九层。宗门杂役大多停在一两层。"
+  "desc": "引气入体，共九层。宗门杂役大多停在一两层。",
+  "rank": 1,
+  "family": "fam_01",
+  "path": null,
+  "aliases": [],
+  "origin": "migrated",
+  "confidence": 1.0,
+  "verified": true,
+  "conflicts": [],
+  "evidence": {}
  },
  {
   "id": "r_zhuji",
   "name": "筑基",
-  "order": 2,
   "stages": [
    "初期",
    "中期",
    "后期"
   ],
   "first_ch": 45,
-  "desc": "筑就道基，可御器飞行，内门弟子的门槛。"
+  "desc": "筑就道基，可御器飞行，内门弟子的门槛。",
+  "rank": 2,
+  "family": "fam_01",
+  "path": null,
+  "aliases": [],
+  "origin": "migrated",
+  "confidence": 1.0,
+  "verified": true,
+  "conflicts": [],
+  "evidence": {}
  },
  {
   "id": "r_jindan",
   "name": "金丹",
-  "order": 3,
   "stages": [
    "初期",
    "中期",
    "后期"
   ],
   "first_ch": 98,
-  "desc": "结成金丹，寿元三百，可为一峰之主。"
+  "desc": "结成金丹，寿元三百，可为一峰之主。",
+  "rank": 3,
+  "family": "fam_01",
+  "path": null,
+  "aliases": [],
+  "origin": "migrated",
+  "confidence": 1.0,
+  "verified": true,
+  "conflicts": [],
+  "evidence": {}
  },
  {
   "id": "r_yuanying",
   "name": "元婴",
-  "order": 4,
   "stages": [
    "初期",
    "中期",
    "后期"
   ],
   "first_ch": 260,
-  "desc": "元婴出窍，宗门宗主级战力。"
+  "desc": "元婴出窍，宗门宗主级战力。",
+  "rank": 4,
+  "family": "fam_01",
+  "path": null,
+  "aliases": [],
+  "origin": "migrated",
+  "confidence": 1.0,
+  "verified": true,
+  "conflicts": [],
+  "evidence": {}
  }
 ]

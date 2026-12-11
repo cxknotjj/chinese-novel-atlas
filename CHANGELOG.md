@@ -2,6 +2,25 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.0.0 — 2026-12-11
+
+**境界体系改为可比域 + 族内层次（v3 数据，不兼容旧结构）。**
+
+- 删掉代码里的境界词表：只认「等级」元词汇与等级单位量词，顺序来自枚举句 / 上下位句 / 数词族。
+  表外体系（数字 + 单位、前缀序列、任意命名链）不改代码即可识别。
+- 数据从「一条全局 order 链」改为 `families[]`（可比域，带 `power_kind`）+ `realms[].rank`（族内层次，
+  允许并列、允许不连续）+ `path`（族内并行命名空间）。跨族不可比，`battles.gap` 跨族填 `null`。
+- 产物分三层：`realms.scan.json`（机器，可重写）/ `realms.overrides.json`（人工，只写差异）/
+  `realms.json`（合成权威）。重扫不再冲掉人工结论，`--force` 随之取消。
+- 不再有「低置信只写 proposal」的闸门：默认落盘可用初稿，质量靠证据（坐标 + 引文，check 校验）、
+  可疑度排序（`review`）、增量订正（overrides）控制。`verified=false` 的条目在页面上虚线与角标标出。
+- `check` 改为分级体检：`error` 只留会让下游崩的，语义问题一律 warning，不阻塞 build。
+- 展示序号改由 `view_index` 提供（构建期生成）：裁剪只重排它，`rank` 永不改写。
+- 新增 `scripts/migrate_realms.py`：旧 `realms.json` 一次性迁移，id 与 `power_history` 原样保留，
+  `_` 前缀人工键进 `meta` / `excluded`。
+- 新增 `families` / `excluded` / `view_index` 三个 atlas 切片；`slices.py`、`catalog.py`、导出、投影、
+  疑点规则、`accuracy.py` 与 gold set 同步改口径。
+
 ## 3.3.22 — 2026-12-10
 
 **分章引擎照抄 legado：完整规则表 + 命中投票 + 失败重试 + 卷判定。**

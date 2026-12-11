@@ -73,7 +73,11 @@ def test_realms_and_ancestors():
     for r in out["realms"]:
         if r.get("_structure_only"):
             assert not r.get("desc")
-    assert [r["order"] for r in out["realms"]] == list(range(1, len(out["realms"]) + 1))
+    # 裁剪只重排展示序号；rank 是原文事实，不许被裁剪改写
+    vi = out.get("view_index") or {}
+    assert sorted(v["order"] for v in vi.values()) == list(range(1, len(out["realms"]) + 1))
+    ranks = {r["id"]: r["rank"] for r in data["realms"]}
+    assert all(ranks[r["id"]] == r["rank"] for r in out["realms"]), "rank 被裁剪改写了"
 
     rep = Report()
     validate(out, rep)

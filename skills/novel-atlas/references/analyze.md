@@ -92,25 +92,54 @@ output/{书名}/
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 ```
 
-**必须在分批抽取之前跑。** 10 章一批的视角看不到全书体系，各批各自编号，合并后必然错乱：实测某本书的前 100 章时，10 个批次里 9 个 `realms` 为空，剩下 1 个把「筑基」排成 `order:1`——把筑基排成了最低境界。这是一次个案，不是每本书的预期表现，但它说明逐批编号不可靠。先有权威表，每批的 `power_history` 才有同一个 `realm` id 可用。
+**必须在分批抽取之前跑。** 10 章一批的视角看不到全书体系，各批各自编号，合并后必然错乱：实测某本书的前 100 章时，10 个批次里 9 个 `realms` 为空，剩下 1 个把某一级排成了最低境界。先有权威表，每批的 `power_history` 才有同一个 `realm` id 可用。
 
-`write` 直接写出可用的 `realms.json`（不是需要人再转一手的候选）：
+`write` 一次产出三层：
 
-- `order` 按**常见境界序列**排（炼气 → 筑基 → 结丹 → 元婴…），**不按首现章**：多数书的境界词第 1 章就全出现了（「传说中化神期的老怪」），按首现排会把化神排到第一位。
-- `id` 自动生成 `r_01` … `r_NN`，抽取时 `power_history.realm` 直接用这些 id。
-- 同义写法合并：`炼气`/`练气`、`结丹`/`金丹` 同时出现时只留权重高的一条，不会凭空多出一级。
-- `stages` 留空——不同书的分层方式不同，强行填等于给出看似权威的错误。要分层就看 `realms.candidate.json` 的 `layer_max` 手补。扫描会排除「引气入体」「引气入丹田」这类动作短语；如果本书确实把「引气」当境界用（「引气期」「引气三层」），它仍会被收进来。
-- `desc` 与 `power_history` 也留空：前者得读原文写，后者要回原文核。
+| 文件 | 谁写 | 说明 |
+| --- | --- | --- |
+| `realms.scan.json` | 机器 | 本轮扫描结果，可整份重写；也是下一轮的 diff 基线 |
+| `realms.overrides.json` | agent / 人 | 人工结论，**不会被重扫覆盖**；不存在时按空处理 |
+| `realms.json` | 合成 | 权威文件，merge 只读它 |
 
-两个文件的分工：`realms.json` 是 merge 读的权威体系；`realms.candidate.json` 是扫描统计（每个境界词的出现次数、首现章、命中句、功法层数上限），用来核对自动排序对不对。
+扫描给的是**可用初稿**，不是需要人再转一手的候选：
 
-**总述点名的境界都要留下。** `realms.py write` 会把扫描到的境界词全部写进 `realms.json`；人工核对时不要因为「前 N 章没有具名修士」删掉其中几级——境界体系是世界设定，`power_history` 里暂时没人引用不代表它不存在。只有同义写法（炼气/练气、结丹/金丹）才合并。`write` 写出的 `stages` 为空；人工核对时只在原文写出分层时填，没写就留空：给元婴硬填「初期 / 中期 / 后期」，评测会记成臆造。
+- 顺序来自**关系**（枚举句、上下位句、数词族），不来自内置境界序列。代码里没有境界词表。
+- 体系分族：一套修为一个 `family`；外功、护体功法另建 `family`（`power_kind=external`），不混进主阶梯。
+- `rank` 只是族内层次，**允许并列**（原文没写谁高谁低的，就不替作者决定），也允许不连续。
+- `stages` 只从「每一 X 又分 A、B、C」这类句式抽，挂到具体那一级；抽不到就留空，不猜。
+- 每条都带 `evidence`（坐标 + 引文），`check` 会验证引文真的能在原文里搜到。
 
-**已存在 `realms.json` 时不覆盖**（人工改过的不能被扫描结果盖掉），要按本次扫描重建加 `--force`。
+然后是**人工确认**（推荐，不是闸门）：
 
-**没命中境界词的书写「未生成」，不产出文件**——都市 / 悬疑 / 短篇常见，直接往下抽，不要为凑结构硬造境界，`realms` 保持空数组即可。
+```bash
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" review
+```
 
-只想看扫描结果不写文件用 `scan`（不带子命令等同 `scan`）；写好之后要校验结构与 order 用 `check realms.json`（相对路径先在书目录里找）。
+`review` 按可疑度列出待确认项，每条给一句可执行建议。看到不对的就写 `realms.overrides.json`：
+
+```json
+{ "realms": [{ "name": "某名", "action": "exclude" },
+             { "name": "某级", "action": "set_rank", "rank": 3 },
+             { "name": "某级", "action": "set_stages", "stages": ["初","中","后"] }] }
+```
+
+改完跑 `realms.py --book "output/{书名}" synthesize` 重新合成，不需要重扫全文。确认过的条目写 `"action": "accept", "verified": true`。
+
+**不要因为「前 N 章没有具名修士」删掉某几级。** 境界体系是世界设定，`power_history` 里暂时没人引用不代表它不存在。只有同义写法（同一境界的两种叫法）才合并。
+
+**没命中境界词的书写「未生成」，不产出权威文件**——都市 / 悬疑 / 短篇常见，直接往下抽，不要为凑结构硬造境界，`realms` 保持空数组即可。
+
+只想看扫描结果不写文件用 `scan`（不带子命令等同 `scan`）；校验用 `check realms.json`（相对路径先在书目录里找）。
+
+**旧书先迁移**：v3 不读旧结构。`realms.json` 没有 `schema_version: 3` 时，先跑
+
+```bash
+python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
+```
+
+迁移只搬结构：旧 `order` → `rank`、id 原样保留（`power_history` 零断链）、旧的 `_` 前缀人工键
+进 `meta` 与 `excluded`，产出上面三个文件（`overrides` 里全部是 accept，所以重扫也改不掉迁移结论）。
 
 ### 第 3 步 · 原生分批抽取
 
@@ -287,7 +316,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。
 - `failures.py --book "<书目录>" stats|list|export`：读失败台账，按错误码给出「记录数 / 不同问题数」，并列出低置信断言（`export` 产出按码分组的 markdown 清单）。
 - `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
-- `realms.py --book "<书目录>" [scan|write|check]`：不写子命令 = `scan` 只打印报告；`write` 写出可用的 `realms.json`（已存在则跳过，`--force` 按本次扫描重建）与 `realms.candidate.json` 扫描统计；`check <体系文件>` 校验结构与 order（缺 atlas 时只校验体系文件）。
+- `realms.py --book "<书目录>" [scan|write|synthesize|review|check]`：不带子命令 = `scan` 只打印；`write` 扫描并写出 `realms.scan.json` + 权威 `realms.json`；`synthesize` 只按 scan + overrides 重新合成；`review` 列待确认项；`check <体系文件>` 分级校验（缺 atlas 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
@@ -318,7 +347,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 | 单批 JSON 不合法 | 重写该批；连续失败则标记未完成，最后报告"共 N 批失败" |
 | 别名消解召回率低    | 报告给用户，人工补 aliases 后重跑 merge   |
 | 两个角色被并成一条   | 查两侧是否共用职务/外貌/姓氏描述别名（大长老、老怪物、冷艳女子、文姓青年等）：这类别名已不参与并簇；同批次共现的记录也不会被别名连起来。若仍被并，多为正名完全相同，`split` 拆不开，需改名或用限定名区分。重跑后看 `merge-log.json` 的 `realm_conflicts` 是否还剩两套修为值 |
-| 境界顺序不对      | 对照 `realms.candidate.json` 的权重与命中句改 `realms.json` 的 order（必须从 1 连续递增），改完重跑 merge |
+| 境界顺序不对      | `realms.py review` 找可疑项，在 `realms.overrides.json` 写 `set_rank`，再 `realms.py synthesize`；不要手改 `realms.json`（下次合成就没了） |
 | 中途中断        | 已完成批次保留，重跑只补缺失/未完成批次          |
 | 校验失败        | 报告具体字段，不自行修改                  |
 

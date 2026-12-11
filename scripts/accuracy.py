@@ -421,6 +421,19 @@ def compare_foreshadows(gold: Gold, data, limit):
     }
 
 
+def _realm_pos(r):
+    """境界在体系里的位置：v3 用 (family, rank)，旧 gold 用 order。
+
+    跨族不可比，比较前必须先确认同族 —— 否则只凭数字大小会得出「A 强于 B」
+    这种在原文里不成立的结论。
+    """
+    if r.get("family") is not None and r.get("rank") is not None:
+        return (r.get("family") or "", r.get("rank"))
+    if r.get("order") is not None:
+        return ("", r.get("order"))
+    return None
+
+
 def compare_realms(gold: Gold, data, limit):
     cand = data.get("realms", [])
     idx = {}
@@ -441,7 +454,7 @@ def compare_realms(gold: Gold, data, limit):
             misses.append({"gold": g["name"], "first_ch": g.get("first_ch")})
             continue
         hits.append({"gold": g["name"], "candidate": c.get("name")})
-        orders.append((g.get("order"), c.get("order")))
+        orders.append((_realm_pos(g), _realm_pos(c)))
         gs, cs = set(g.get("stages") or []), set(c.get("stages") or [])
         if g.get("stages_undetermined") or not gs:
             # gold 在评测窗口内没有分层写法：这一项不评分，也不判候选「臆造」。
@@ -455,9 +468,12 @@ def compare_realms(gold: Gold, data, limit):
             "missed": sorted(gs - cs), "extra": sorted(cs - gs),
         })
     for (go, co), (go2, co2) in zip(orders, orders[1:]):
-        if go is not None and co is not None and go2 is not None and co2 is not None:
-            if (go2 > go) != (co2 > co):
-                order_bad.append({"gold": (go, go2), "candidate": (co, co2)})
+        if None in (go, co, go2, co2):
+            continue
+        if go[0] != go2[0] or co[0] != co2[0]:
+            continue      # 跨族不比：不可比的条目不该算「序错」
+        if (go2[1] > go[1]) != (co2[1] > co[1]):
+            order_bad.append({"gold": (go[1], go2[1]), "candidate": (co[1], co2[1])})
     exact = sum(1 for r in stage_rows if r["exact"])
     partial = sum(1 for r in stage_rows if not r["exact"] and r["overlap"])
     return {"gold": len(gold.realms), "hits": len(hits),

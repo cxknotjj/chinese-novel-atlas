@@ -64,6 +64,32 @@
     }
     return x;
   }
+  /* 展示序号：族按 first_ch，族内按 rank → path → name。
+     只决定「排在页面上第几格」，与语义无关；rank 才是原文事实，任何投影都不改它。 */
+  function buildViewIndex(realms, families) {
+    const famSeq = {};
+    (families || []).slice()
+      .sort((a, b) => (((a.first_ch ?? 1e9) - (b.first_ch ?? 1e9))
+        || String(a.id || '').localeCompare(String(b.id || ''))))
+      .forEach((f, i) => { famSeq[f.id] = i + 1; });
+    const ordered = (realms || []).slice().sort((a, b) =>
+      (((famSeq[a.family] ?? 99) - (famSeq[b.family] ?? 99))
+        || ((a.rank ?? 0) - (b.rank ?? 0))
+        || String(a.path || '').localeCompare(String(b.path || ''))
+        || String(a.name || '').localeCompare(String(b.name || ''))));
+    const out = {};
+    ordered.forEach((r, i) => {
+      out[r.id] = { order: i + 1, family_seq: famSeq[r.family] || 0, path_seq: 0 };
+    });
+    return out;
+  }
+
+  function realmOrderOf(r, index) {
+    const vi = index || {};
+    if (vi[r.id]) return vi[r.id].order;
+    return typeof r.rank === 'number' ? r.rank : 0;
+  }
+
   function cutForReader(full, cutoff) {
     const copy = JSON.parse(JSON.stringify(full));
     const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
@@ -160,9 +186,10 @@
           x._text_safety = { desc: 'hidden', attrs: 'hidden' };
         }
         return x;
-      })
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    copy.realms.forEach((r, i) => { r.order = i + 1; });
+      });
+    // 裁剪后重新算展示序号：rank 是原文事实，投影不许改它，
+    // 能动的只有「排在页面上第几格」。
+    copy.view_index = buildViewIndex(copy.realms, full.families || []);
     copy.volumes = (full.volumes || []).filter(v =>
       (typeof v.first_ch === 'number' ? v.first_ch : 1) <= c);
 
@@ -233,7 +260,8 @@
 
   /* ================= 数据适配 ================= */
   let CHAPTERS = D.chapters || [];
-  let REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+  let REALMS = (D.realms || []).slice()
+    .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
   let FORESHADOWS = D.foreshadows || [];
   let CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
     ...CHAPTERS.map(c => c.ch),
@@ -577,8 +605,10 @@
   }
 
   function realmIndex(id) {
+    const vi = (D.view_index || {})[id];
+    if (vi) return vi.order;
     const r = realmById.get(id);
-    return r ? r.order : 0;
+    return r ? (typeof r.rank === 'number' ? r.rank : 0) : 0;
   }
   function powerAt(id) {
     const e = byId.get(id);
@@ -607,7 +637,8 @@
     const r = realmById.get(p.realm);
     const st = (r && r.stages) || [];
     const i = st.indexOf(p.stage);
-    return (r ? r.order : 0) * 100 + (i >= 0 ? i : 0);
+    // 展示序号当刻度：同族内与 rank 一致；跨族只做粗略排序，不代表强弱可比
+    return realmIndex(p.realm) * 100 + (i >= 0 ? i : 0);
   }
   /** 把等级差换算成可读文案：同境界内说「X 层」，跨境界说「X 级」 */
   function fbLayer(diff) {
@@ -763,7 +794,8 @@
     D = cutForReader(FULL_D, next);
     window.ATLAS_DATA = D;
     CHAPTERS = D.chapters || [];
-    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    REALMS = (D.realms || []).slice()
+      .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
     FORESHADOWS = D.foreshadows || [];
     CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
       ...CHAPTERS.map(c => c.ch),
@@ -835,7 +867,8 @@
     D = cutForReader(FULL_D, CUTOFF);
     window.ATLAS_DATA = D;
     CHAPTERS = D.chapters || [];
-    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    REALMS = (D.realms || []).slice()
+      .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
     FORESHADOWS = D.foreshadows || [];
     CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
       ...CHAPTERS.map(c => c.ch),
@@ -2358,7 +2391,8 @@
       graph: [`${num(stats.entities)} 个实体`, '关系数据'],
       power: [`${num(stats.organizations)} 个势力`, '势力档案'],
       rhythm: [`${num(stats.chapters)} 章`, '章节节奏'],
-      realms: [`${num(stats.realms)} 个境界`, '境界数据'],
+      realms: [`${num(stats.realms)} 个境界`
+        + (stats.pending_realms ? `（${stats.pending_realms} 待确认）` : ''), '境界数据'],
       foreshadow: [`${num(stats.foreshadows)} 条伏笔`, '伏笔档案'],
       map: [`${num(stats.places)} 个地点`, '地图数据'],
       anomalies: [`${num(stats.entities)} 个实体`, '疑点数据']
@@ -2535,6 +2569,9 @@
     const meta = FULL_D.meta || {};
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
     const total = meta.chapters || maxChapter(FULL_D);
+    // 待确认条数：机器给了初稿但没人核过。它必须出现在入口上，
+    // 否则「错误等用户指出」这条靠的就是用户根本看不到的数字。
+    const pendingRealmCount = (D.realms || []).filter(r => r.verified === false).length;
     const entries = [
       ['graph', '人物图谱', `${st && !loaded('entities') ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
       ['wiki', '设定百科', `${st && !loaded('concepts') ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
@@ -2542,7 +2579,10 @@
       ['map', `世界地图`, `${mapLevel} 证据等级`, '按阅读进度显示地点与路线，不剧透'],
       ['power', '势力版图', `${st && !loaded('entities') ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
       ['rhythm', '节奏曲线', `${st && !loaded('chapters') ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
-      ['realms', '境界轨迹', `${D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
+      ['realms', '境界轨迹',
+        `${D.realms.length} 级` + ((D.families || []).length > 1 ? ` · ${D.families.length} 个体系` : '')
+        + (pendingRealmCount ? ` · ${pendingRealmCount} 待确认` : ''),
+        '每个角色的突破章与越级战斗'],
       ['foreshadow', '伏笔台账', `${st && !loaded('foreshadows') ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));
@@ -8308,9 +8348,24 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       step.style.background = `linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)})`;
       step.style.borderColor = shade(base, 66);
       step.style.borderLeft = `3px solid ${shade(base, 48)}`;
+      if (r.verified === false) {
+        // 机器猜的、还没人核过的：视觉上弱一档，并在角上标来源。
+        // 任务页要能一眼看出「这条不是定论」，否则错误永远没人指出。
+        step.style.borderStyle = 'dashed';
+        step.style.opacity = '0.82';
+        step.dataset.unverified = '1';
+      }
+      if (r.conflicts && r.conflicts.length) {
+        step.dataset.conflict = '1';
+        step.title = (r.conflicts || []).map(c => `与 ${c.with} 冲突：${c.note || ''}`).join('\n');
+      }
       const rn = step.querySelector('.rn');
       rn.style.color = shade(base, 32);
-      rn.textContent = r.name + (r.kind === 'technique_tier' ? ' · 功法层级' : '');
+      const fam = (D.families || []).find(f => f.id === r.family);
+      const tags = [];
+      if (fam && (D.families || []).length > 1) tags.push(fam.name);
+      if (r.verified === false) tags.push(`待确认${r.origin ? ' · ' + r.origin : ''}`);
+      rn.textContent = r.name + (tags.length ? `（${tags.join(' · ')}）` : '');
       step.querySelector('.rs').innerHTML =
         `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? `<br>${seen} 条记录` : ''}`;
       const barHost = step.querySelector('.rbar');

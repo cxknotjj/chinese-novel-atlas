@@ -61,7 +61,8 @@
       graph: [`${num(stats.entities)} 个实体`, '关系数据'],
       power: [`${num(stats.organizations)} 个势力`, '势力档案'],
       rhythm: [`${num(stats.chapters)} 章`, '章节节奏'],
-      realms: [`${num(stats.realms)} 个境界`, '境界数据'],
+      realms: [`${num(stats.realms)} 个境界`
+        + (stats.pending_realms ? `（${stats.pending_realms} 待确认）` : ''), '境界数据'],
       foreshadow: [`${num(stats.foreshadows)} 条伏笔`, '伏笔档案'],
       map: [`${num(stats.places)} 个地点`, '地图数据'],
       anomalies: [`${num(stats.entities)} 个实体`, '疑点数据']
@@ -238,6 +239,9 @@
     const meta = FULL_D.meta || {};
     const done = (meta.coverage && meta.coverage.chapters_done) || maxChapter(FULL_D);
     const total = meta.chapters || maxChapter(FULL_D);
+    // 待确认条数：机器给了初稿但没人核过。它必须出现在入口上，
+    // 否则「错误等用户指出」这条靠的就是用户根本看不到的数字。
+    const pendingRealmCount = (D.realms || []).filter(r => r.verified === false).length;
     const entries = [
       ['graph', '人物图谱', `${st && !loaded('entities') ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
       ['wiki', '设定百科', `${st && !loaded('concepts') ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
@@ -245,7 +249,10 @@
       ['map', `世界地图`, `${mapLevel} 证据等级`, '按阅读进度显示地点与路线，不剧透'],
       ['power', '势力版图', `${st && !loaded('entities') ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
       ['rhythm', '节奏曲线', `${st && !loaded('chapters') ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
-      ['realms', '境界轨迹', `${D.realms.length} 级体系`, '每个角色的突破章与越级战斗'],
+      ['realms', '境界轨迹',
+        `${D.realms.length} 级` + ((D.families || []).length > 1 ? ` · ${D.families.length} 个体系` : '')
+        + (pendingRealmCount ? ` · ${pendingRealmCount} 待确认` : ''),
+        '每个角色的突破章与越级战斗'],
       ['foreshadow', '伏笔台账', `${st && !loaded('foreshadows') ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));

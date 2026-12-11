@@ -11,6 +11,8 @@ import copy
 import re
 from typing import Any
 
+from .merge.realms import view_index
+
 
 def _int(v: Any, default: int | None = None) -> int | None:
     if isinstance(v, bool):
@@ -435,7 +437,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
 
     out["concepts"] = [_apply_text_policy(x, c, redact_text)
                        for x in out.get("concepts") or [] if _visible_ch(x, c)]
-    # 境界同样是全书视角：练气之后还有三个大境界，不能贴在第 20 章首页。
+    # 境界同样是全书视角：某级之后还有几个大境界，不能贴在早期章首页。
     # 但已读章节的 power_history 可能引用标注 first_ch 偏晚的境界，
     # 这类境界只作为结构性定义保留（无说明文字），避免校验器报悬空引用。
     used_realms = {p.get("realm") for e in entities for p in (e.get("power_history") or [])
@@ -447,11 +449,11 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         if _first(r) > c:
             r = {**r, "_structure_only": True}
         realms.append(_apply_text_policy(r, c, redact_text))
-    # 只留可见境界后 order 会出现空洞（如 1,2,4），校验规则5要求连续。
-    realms.sort(key=lambda r: r.get("order") or 0)
-    for idx, r in enumerate(realms, 1):
-        r["order"] = idx
+    # rank 是原文事实，裁剪不许改它；能重排的只有展示序号。
+    # 旧版在这里把 order 重编号 1..N 来满足「连续」校验，等于让展示顺序反向
+    # 决定语义顺序 —— 这正是 v3 拆成 rank + view_index 的原因。
     out["realms"] = realms
+    out["view_index"] = view_index(out.get("families") or [], realms)
     out["volumes"] = [v for v in out.get("volumes") or []
                       if (_int(v.get("first_ch"), 0) or 1) <= c]
 

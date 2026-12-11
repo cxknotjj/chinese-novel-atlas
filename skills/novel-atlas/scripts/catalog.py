@@ -74,10 +74,15 @@ def build(book: Path, before: str = ""):
                   if f.get("payoff_ch") is None and f.get("status") != "dropped"]
 
     lines = []
-    lines.append("## 本书已确认的境界体系（权威，不要改动 order）")
+    lines.append("## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，"
+                 "不得新建或修改境界）")
     if realms:
-        for r in realms:
-            lines.append(f"{r.get('id')}｜{r.get('name')}｜order {r.get('order')}")
+        fam_name = {f.get("id"): f.get("name") for f in realms_spec.get("families") or []}
+        for r in sorted(realms, key=lambda x: (x.get("family") or "", x.get("rank") or 0,
+                                               str(x.get("name")))):
+            mark = "" if r.get("verified") else "?"
+            lines.append(f"{r.get('id')}｜{r.get('name')}{mark}｜"
+                         f"{fam_name.get(r.get('family'), '—')} rank {r.get('rank')}")
     else:
         lines.append("（未生成：这本书没命中境界词；抽取时 realms 留空，不要自创等级）")
     lines.append("")

@@ -62,6 +62,32 @@
     }
     return x;
   }
+  /* 展示序号：族按 first_ch，族内按 rank → path → name。
+     只决定「排在页面上第几格」，与语义无关；rank 才是原文事实，任何投影都不改它。 */
+  function buildViewIndex(realms, families) {
+    const famSeq = {};
+    (families || []).slice()
+      .sort((a, b) => (((a.first_ch ?? 1e9) - (b.first_ch ?? 1e9))
+        || String(a.id || '').localeCompare(String(b.id || ''))))
+      .forEach((f, i) => { famSeq[f.id] = i + 1; });
+    const ordered = (realms || []).slice().sort((a, b) =>
+      (((famSeq[a.family] ?? 99) - (famSeq[b.family] ?? 99))
+        || ((a.rank ?? 0) - (b.rank ?? 0))
+        || String(a.path || '').localeCompare(String(b.path || ''))
+        || String(a.name || '').localeCompare(String(b.name || ''))));
+    const out = {};
+    ordered.forEach((r, i) => {
+      out[r.id] = { order: i + 1, family_seq: famSeq[r.family] || 0, path_seq: 0 };
+    });
+    return out;
+  }
+
+  function realmOrderOf(r, index) {
+    const vi = index || {};
+    if (vi[r.id]) return vi[r.id].order;
+    return typeof r.rank === 'number' ? r.rank : 0;
+  }
+
   function cutForReader(full, cutoff) {
     const copy = JSON.parse(JSON.stringify(full));
     const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
@@ -158,9 +184,10 @@
           x._text_safety = { desc: 'hidden', attrs: 'hidden' };
         }
         return x;
-      })
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    copy.realms.forEach((r, i) => { r.order = i + 1; });
+      });
+    // 裁剪后重新算展示序号：rank 是原文事实，投影不许改它，
+    // 能动的只有「排在页面上第几格」。
+    copy.view_index = buildViewIndex(copy.realms, full.families || []);
     copy.volumes = (full.volumes || []).filter(v =>
       (typeof v.first_ch === 'number' ? v.first_ch : 1) <= c);
 
@@ -231,7 +258,8 @@
 
   /* ================= 数据适配 ================= */
   let CHAPTERS = D.chapters || [];
-  let REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+  let REALMS = (D.realms || []).slice()
+    .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
   let FORESHADOWS = D.foreshadows || [];
   let CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
     ...CHAPTERS.map(c => c.ch),
@@ -575,8 +603,10 @@
   }
 
   function realmIndex(id) {
+    const vi = (D.view_index || {})[id];
+    if (vi) return vi.order;
     const r = realmById.get(id);
-    return r ? r.order : 0;
+    return r ? (typeof r.rank === 'number' ? r.rank : 0) : 0;
   }
   function powerAt(id) {
     const e = byId.get(id);
@@ -605,7 +635,8 @@
     const r = realmById.get(p.realm);
     const st = (r && r.stages) || [];
     const i = st.indexOf(p.stage);
-    return (r ? r.order : 0) * 100 + (i >= 0 ? i : 0);
+    // 展示序号当刻度：同族内与 rank 一致；跨族只做粗略排序，不代表强弱可比
+    return realmIndex(p.realm) * 100 + (i >= 0 ? i : 0);
   }
   /** 把等级差换算成可读文案：同境界内说「X 层」，跨境界说「X 级」 */
   function fbLayer(diff) {
@@ -761,7 +792,8 @@
     D = cutForReader(FULL_D, next);
     window.ATLAS_DATA = D;
     CHAPTERS = D.chapters || [];
-    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    REALMS = (D.realms || []).slice()
+      .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
     FORESHADOWS = D.foreshadows || [];
     CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
       ...CHAPTERS.map(c => c.ch),
@@ -833,7 +865,8 @@
     D = cutForReader(FULL_D, CUTOFF);
     window.ATLAS_DATA = D;
     CHAPTERS = D.chapters || [];
-    REALMS = (D.realms || []).slice().sort((a, b) => a.order - b.order);
+    REALMS = (D.realms || []).slice()
+      .sort((a, b) => realmOrderOf(a, D.view_index) - realmOrderOf(b, D.view_index));
     FORESHADOWS = D.foreshadows || [];
     CURRENT_CH = (D._reader && D._reader.cutoff_ch) || Math.max(
       ...CHAPTERS.map(c => c.ch),

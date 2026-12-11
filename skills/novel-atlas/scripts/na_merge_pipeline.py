@@ -16,7 +16,7 @@ from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
 from .foreshadows import apply_status, attach_mentions, merge_foreshadows
 from .places import merge_places
-from .realms import apply_power_history, load_realms
+from .realms import apply_power_history, load_realms, view_index
 from .relations import merge_relations
 from .spatial import load_spatial
 
@@ -175,7 +175,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     merge_log["summary"]["entity_merge_output"] = merge_log["summary"]["output_entities"]
     merge_log["summary"]["pruned_item_concepts"] = pruned
     merge_log["summary"]["output_entities"] = len(ents)
-    realms, realm_ph = load_realms(root, batches)
+    realms, families, excluded_realms, realm_ph = load_realms(root, batches)
     apply_power_history(ents, id_map, realms, realm_ph)
 
     alive = {e["id"] for e in ents}
@@ -217,6 +217,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         },
         "volumes": build_volumes(cm, chaps),
         "realms": realms,
+        "families": families,
+        "excluded": excluded_realms,
+        # 展示序号由合并期一次生成：下游谁都不许再自己算扁平化
+        "view_index": view_index(families, realms) if realms else {},
         "entities": ents,
         "relations": rels,
         "chapters": chaps,
@@ -255,6 +259,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         "foreshadows_out": len(fores),
         "threshold": thr,
         "realms": len(realms),
+        "families": len(families),
+        "excluded_realms": len(excluded_realms),
+        "pending_realms": sum(1 for r in realms if not r.get("verified")),
         "places": len(places),
         "concepts": len(concepts),
         "spatial": len(spatial_relations),

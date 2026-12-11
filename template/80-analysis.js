@@ -373,9 +373,24 @@
       step.style.background = `linear-gradient(135deg,${shade(base, 95)},${shade(base, 89)})`;
       step.style.borderColor = shade(base, 66);
       step.style.borderLeft = `3px solid ${shade(base, 48)}`;
+      if (r.verified === false) {
+        // 机器猜的、还没人核过的：视觉上弱一档，并在角上标来源。
+        // 任务页要能一眼看出「这条不是定论」，否则错误永远没人指出。
+        step.style.borderStyle = 'dashed';
+        step.style.opacity = '0.82';
+        step.dataset.unverified = '1';
+      }
+      if (r.conflicts && r.conflicts.length) {
+        step.dataset.conflict = '1';
+        step.title = (r.conflicts || []).map(c => `与 ${c.with} 冲突：${c.note || ''}`).join('\n');
+      }
       const rn = step.querySelector('.rn');
       rn.style.color = shade(base, 32);
-      rn.textContent = r.name + (r.kind === 'technique_tier' ? ' · 功法层级' : '');
+      const fam = (D.families || []).find(f => f.id === r.family);
+      const tags = [];
+      if (fam && (D.families || []).length > 1) tags.push(fam.name);
+      if (r.verified === false) tags.push(`待确认${r.origin ? ' · ' + r.origin : ''}`);
+      rn.textContent = r.name + (tags.length ? `（${tags.join(' · ')}）` : '');
       step.querySelector('.rs').innerHTML =
         `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? `<br>${seen} 条记录` : ''}`;
       const barHost = step.querySelector('.rbar');

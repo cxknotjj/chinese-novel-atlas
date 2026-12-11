@@ -29,6 +29,9 @@ SLICES = {
     "concepts": ("concepts",),
     "foreshadows": ("foreshadows",),
     "realms": ("realms",),
+    "families": ("families",),
+    "excluded": ("excluded",),
+    "view_index": ("view_index",),
     "knowledge": ("knowledge",),
     "volumes": ("volumes",),
     "spatial": ("spatial_relations", "map_layout"),
@@ -56,7 +59,8 @@ def _slice_value(data: dict, name: str):
     if len(keys) == 1:
         return data.get(keys[0], [] if keys[0] in (
             "chapters", "entities", "relations", "places", "concepts",
-            "foreshadows", "realms", "knowledge", "volumes") else {})
+            "foreshadows", "realms", "families", "excluded",
+            "knowledge", "volumes") else {})
     return {k: data.get(k) for k in keys}
 
 

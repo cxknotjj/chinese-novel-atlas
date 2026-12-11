@@ -70,13 +70,19 @@ def build_html(d):
     sections = []
 
     if d.get("realms"):
+        fam_name = {f.get("id"): f.get("name") for f in d.get("families") or []}
+        vindex = d.get("view_index") or {}
         rows = "".join(
-            f"<tr><td>{r.get('order')}</td><td><b>{esc(r.get('name'))}</b></td>"
+            f"<tr><td>{vindex.get(r.get('id'), {}).get('order', '')}</td>"
+            f"<td>{esc(fam_name.get(r.get('family'), '—'))}</td>"
+            f"<td>{esc(r.get('rank'))}</td><td><b>{esc(r.get('name'))}</b></td>"
             f"<td>{esc('、'.join(r.get('stages') or []) or '—')}</td>"
             f"<td>{esc(r.get('first_ch') or '—')}</td><td class='desc'>{esc(r.get('desc'))}</td></tr>"
-            for r in d["realms"])
-        sections.append(f"<h2>境界体系</h2><table><tr><th>序</th><th>境界</th><th>小阶段</th>"
-                        f"<th>首现</th><th>说明</th></tr>{rows}</table>")
+            for r in sorted(d["realms"],
+                            key=lambda x: (vindex.get(x.get("id"), {}).get("order", 999),
+                                           x.get("name") or "")))
+        sections.append(f"<h2>境界体系</h2><table><tr><th>序</th><th>体系</th><th>层次</th>"
+                        f"<th>境界</th><th>小阶段</th><th>首现</th><th>说明</th></tr>{rows}</table>")
 
     cards = []
     for e in sorted(chars, key=lambda x: (-deg[x["id"]], x.get("first_ch") or 0)):

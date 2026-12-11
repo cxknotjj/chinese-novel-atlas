@@ -133,11 +133,12 @@ def _first_evidence(rel: dict) -> dict:
     return ev[0] if ev and isinstance(ev[0], dict) else {}
 
 
-def _realm_order(data: dict) -> dict[str, int]:
+def _realm_order(data: dict) -> dict[str, tuple]:
+    """境界 → (family, rank)。跨族不可比，所以带上族一起比。"""
     out = {}
-    for i, r in enumerate(data.get("realms") or []):
+    for r in data.get("realms") or []:
         if r.get("id"):
-            out[r["id"]] = _ch(r.get("order"), i) or i
+            out[r["id"]] = (r.get("family") or "", r.get("rank"))
     return out
 
 
@@ -188,6 +189,7 @@ def rule_foreshadow(data: dict, live: int, thr: int) -> list[dict]:
 def rule_power_regression(data: dict) -> list[dict]:
     out = []
     order = _realm_order(data)
+    names = {r.get("id"): r.get("name") for r in data.get("realms") or []}
     for e in data.get("entities") or []:
         hist = [p for p in (e.get("power_history") or []) if _ch(p.get("ch")) is not None]
         hist.sort(key=lambda p: _ch(p.get("ch"), 0) or 0)
@@ -196,7 +198,9 @@ def rule_power_regression(data: dict) -> list[dict]:
             o = order.get(p.get("realm"))
             if o is None:
                 continue
-            if prev is not None and o < prev[0]:
+            # 只有同一可比域内才谈得上「低」；跨族比较是语义错误，直接跳过
+            if prev is not None and o[0] == prev[0][0] and o[1] is not None \
+                    and prev[0][1] is not None and o[1] < prev[0][1]:
                 ch = _ch(p.get("ch"), 0) or 0
                 evidence = [
                     _evidence(prev[1], None, f"{prev[2]} · {prev[3]}"),
@@ -204,11 +208,14 @@ def rule_power_regression(data: dict) -> list[dict]:
                 ]
                 _add(out, kind="power_regression",
                      title=f"{e.get('name')}：第 {ch} 章境界低于前一次记录",
-                     detail=f"从 {prev[2]} 降到 {p.get('realm')}；数据记录的境界 order 出现下降。",
+                     detail=f"从 {prev[2]} 降到 {names.get(p.get('realm')) or p.get('realm')}；"
+                            "同一体系内的层次出现下降。",
                      chapter_range=[prev[1], ch], entities=[e.get("id"), p.get("realm")],
                      evidence=evidence, confidence="high", severity="warning",
                      reader_note="可能是跌境/重修/伪装，也可能是数据抽取错位；需回原文核对。")
-            prev = (o, _ch(p.get("ch"), 0) or 0, p.get("realm"), p.get("note") or p.get("stage") or "")
+            prev = (o, _ch(p.get("ch"), 0) or 0,
+                    names.get(p.get("realm")) or p.get("realm"),
+                    p.get("note") or p.get("stage") or "")
     return out
 
 

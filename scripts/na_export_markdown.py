@@ -40,11 +40,18 @@ def build_markdown(d):
             f"- 已分析 {len(d.get('chapters') or [])} 章 · 伏笔 {len(d.get('foreshadows') or [])} 条", ""]
 
     if d.get("realms"):
+        fam_name = {f.get("id"): f.get("name") for f in d.get("families") or []}
+        vindex = d.get("view_index") or {}
+        ordered = sorted(d["realms"],
+                         key=lambda x: (vindex.get(x.get("id"), {}).get("order", 999),
+                                        x.get("name") or ""))
         out += ["## 境界体系", "",
-                md_table(["序", "境界", "小阶段", "首现", "说明"],
-                         [[r.get("order"), r.get("name"), "、".join(r.get("stages") or []) or "—",
+                md_table(["序", "体系", "层次", "境界", "小阶段", "首现", "说明"],
+                         [[vindex.get(r.get("id"), {}).get("order", ""),
+                           fam_name.get(r.get("family"), "—"), r.get("rank"),
+                           r.get("name"), "、".join(r.get("stages") or []) or "—",
                            r.get("first_ch") or "—", r.get("desc") or ""]
-                          for r in d["realms"]]), ""]
+                          for r in ordered]), ""]
 
     chars = [e for e in d.get("entities") or [] if e.get("type") == "character"]
     out += ["## 人物", ""]
