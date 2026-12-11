@@ -7,6 +7,7 @@ from ..names import (
     GENERIC_ALIASES,
     GENERIC_ALIAS_RE,
     GENERIC_NAME_RE,
+    entity_id,
     is_generic_alias,
     norm,
 )
@@ -109,6 +110,10 @@ def merge_entities(batches, overrides=None):
             if not name:
                 continue
             e = dict(e)
+            # 新实体可以不写 id：按 name + type 派生，同一实体在同一本书里
+            # 永远得到同一个 id，不必依赖抽取端的记忆或运气。
+            if not e.get("id"):
+                e["id"] = entity_id(e.get("name"), e.get("type"))
             e["_freq"] = summary_hits.get(e.get("id"), 0) + (1 if e.get("id") in hints else 0)
             key = (name, e.get("type") or "character")
             if key in index:

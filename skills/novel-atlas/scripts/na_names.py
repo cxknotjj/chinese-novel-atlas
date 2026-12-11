@@ -1,5 +1,6 @@
 """名称归一化、泛称过滤和粗粒度相似度。"""
 
+import hashlib
 import re
 
 # 这些别名指向的是"身份"而不是"某个人"，参与归并会误伤
@@ -142,3 +143,16 @@ def sim(a, b):
     if not ga or not gb:
         return 0.0
     return len(ga & gb) / len(ga | gb)
+
+
+def entity_id(name, type_="character"):
+    """新实体的确定性 id：由 name + type 派生，8 位。
+
+    为什么不是随机 / uuid：同一本书重跑一次、换一台机器、隔一年再合并，
+    都必须得到同一个 id —— 否则批次 diff 全红、页面锚点失效、merge-log 无法互证。
+    8 位 = 32 bit，单本两千条实体的碰撞概率约 0.05%；真撞了由 merge 加 `_2` 兜底。
+
+    只用于**缺 id** 的新实体；手写的可读 id 一律保留（存量批次经人工审过）。
+    """
+    key = f"{norm(name)}|{type_ or 'character'}"
+    return "e_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]

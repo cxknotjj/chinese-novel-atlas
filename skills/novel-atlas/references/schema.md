@@ -305,6 +305,15 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/<书名>" check realms.jso
 
 ## entities
 
+**id 怎么来**：新实体在批次里**可以不写 id**，merge 会按 `正名 + type` 派生
+（`e_` + 8 位 hex，同一实体每次合并都是同一个 id）。手写的可读 id 一律保留。
+只有「同名但确实是两个人」才需要人工区分（`e_bai_furen_a` / `e_bai_furen_b`）。
+**禁止 `e_new_001`、`e_001` 这类占位 id**——多个实体会共用它，merge 无从判断
+指谁，`lint_batch` 直接报错（真实事故：14 个实体共用 `e_new_001`，跨批检查拒绝合并）。
+
+id 是**不透明句柄**：改名不改 id（用 `aliases`），也从 id 反推名字之外的含义。
+合并时主记录的选取靠「提及频次 > 首现章 > 批次序」，与 id 字面无关。
+
 ```json
 {
   "id": "e_linyun",

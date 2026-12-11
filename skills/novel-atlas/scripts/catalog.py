@@ -81,18 +81,19 @@ def build(book: Path, before: str = ""):
         for r in sorted(realms, key=lambda x: (x.get("family") or "", x.get("rank") or 0,
                                                str(x.get("name")))):
             mark = "" if r.get("verified") else "?"
-            lines.append(f"{r.get('id')}｜{r.get('name')}{mark}｜"
-                         f"{fam_name.get(r.get('family'), '—')} rank {r.get('rank')}")
+            lines.append(f"{r.get('name')}{mark}｜{fam_name.get(r.get('family'), '—')}"
+                         f" rank {r.get('rank')}｜id {r.get('id')}")
     else:
         lines.append("（未生成：这本书没命中境界词；抽取时 realms 留空，不要自创等级）")
     lines.append("")
 
-    lines.append("## 已登场实体目录（id｜正名｜类型｜别名）")
+    # 正名在前、id 在后：名字才是抽取时认人的依据，id 只是要抄对的键。
+    lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
     for e in ents[:MAX_ENTITIES]:
         aliases = "、".join(list(e.get("aliases") or [])[:MAX_ALIASES]) or "-"
-        lines.append(f"{e.get('id')}｜{e.get('name')}｜{e.get('type')}｜{aliases}")
+        lines.append(f"{e.get('name')}｜{e.get('type')}｜{aliases}｜{e.get('id')}")
     if len(ents) > MAX_ENTITIES:
-        lines.append(f"…其余 {len(ents) - MAX_ENTITIES} 条略；沿用已有 id 规则，不要另起一套")
+        lines.append(f"…其余 {len(ents) - MAX_ENTITIES} 条略；沿用已有 id，新实体可不写 id")
     if not ents:
         lines.append("（暂无已登场实体）")
     lines.append("")

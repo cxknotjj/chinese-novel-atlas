@@ -60,7 +60,8 @@ class CatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_book(tmp)
             text, counts, _ = catalog.build(root, "batch-03")
-            self.assertIn("e_han｜甲｜character", text, text)
+            self.assertIn("甲｜character｜", text, text)
+            self.assertIn("e_han", text, text)
             self.assertIn("甲老魔", text)
             self.assertNotIn("e_han2｜", text, "重复批次里的别名 id 不该进目录")
             self.assertIn("f_other", text)
@@ -90,7 +91,8 @@ class CatalogTest(unittest.TestCase):
             doc = json.loads(proc.stdout)
             self.assertEqual(doc["command"], "catalog")
             self.assertEqual(doc["counts"]["entities"], 1)
-            self.assertIn("e_han｜甲", doc["catalog"])
+            self.assertIn("甲｜character｜", doc["catalog"])
+            self.assertIn("e_han", doc["catalog"])
 
             proc = run("--book", str(root), "--out", "catalog.md")
             self.assertEqual(proc.returncode, 0, proc.stderr)

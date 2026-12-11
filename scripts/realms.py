@@ -826,8 +826,12 @@ def build_scan(chapters):
 
 
 def realm_id(name):
-    """id 不透明、与 rank 解耦；改名即新条目（改名请改用 aliases）。"""
-    return "r_" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:6]
+    """id 不透明、与 rank 解耦；改名即新条目（改名请改用 aliases）。
+
+    8 位 = 32 bit：单本两千级境界的碰撞概率约 0.05%。真撞了由
+    ``synthesize`` 里的后缀兜底处理，不指望概率本身够小。
+    """
+    return "r_" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
 
 
 def load_json(p, default=None):
@@ -855,6 +859,17 @@ def synthesize(scan, ov):
     ov = ov or {}
     idx, fam_idx = index_overrides(ov)
     out_fams, fam_by_name = [], {}
+    id_owner = {}
+
+    def alloc_id(name, preferred=None):
+        """同一个名字永远得到同一个 id；两个不同名字算出同一 id 时加后缀。"""
+        base = preferred or realm_id(name)
+        rid, n = base, 2
+        while rid in id_owner and id_owner[rid] != name:
+            rid = f"{base}_{n}"
+            n += 1
+        id_owner[rid] = name
+        return rid
 
     def ensure_family(name, patch=None, first_ch=None, evidence=None, kind=None):
         fam = fam_by_name.get(name)
@@ -892,7 +907,7 @@ def synthesize(scan, ov):
         fam_name = (patch or {}).get("family") or r["family_name"]
         fam = ensure_family(fam_name, fam_idx.get(fam_name))
         item = {
-            "id": (patch or {}).get("id") or realm_id(r["name"]),
+            "id": alloc_id(r["name"], (patch or {}).get("id")),
             "family": fam["id"],
             "path": (patch or {}).get("path", r.get("path")),
             "name": r["name"],
@@ -918,7 +933,7 @@ def synthesize(scan, ov):
         fam_name = patch.get("family") or "默认"
         fam = ensure_family(fam_name, fam_idx.get(fam_name))
         out_realms.append({
-            "id": patch.get("id") or realm_id(name), "family": fam["id"],
+            "id": alloc_id(name, patch.get("id")), "family": fam["id"],
             "path": patch.get("path"), "name": patch.get("name") or name,
             "rank": int(patch.get("rank", 1)),
             "stages": list(patch.get("stages") or []),

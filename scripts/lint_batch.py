@@ -57,6 +57,11 @@ def _entity_parent_msg(name, parent):
             "必须写地点 id 或地名。势力归属放 attrs.所属势力（势力有驻地地点时挂驻地）")
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
+# 占位式 id：多个实体共用同一个，merge 无从判断它指谁。真实事故是
+# 14 个实体共用 e_new_001，导致跨批检查直接拒绝合并。
+# 只认「短数字」与明确的占位前缀：派生式 id 有 2% 概率是纯数字的 8 位，
+# 不能一刀切成占位。
+PLACEHOLDER_ID_RE = re.compile(r"^e_(?:(?:new|tmp|temp|null|none)_?\d{1,6}|\d{1,4})$")
 CH_RE = re.compile(r"ch(\d+)")
 FAILURE_LOG = "failures.jsonl"
 
@@ -109,8 +114,18 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                 err("item_not_object", f"{key} 有非对象条目")
                 continue
             ident = item.get("id")
-            if not ident or not ID_RE.fullmatch(str(ident)):
+            if not ident:
+                # 新实体允许不写 id：merge 会按 name + type 派生一个确定性的。
+                # 但已有 id 必须是合法形态，且不能是「占位 id」。
+                if key != "entities":
+                    err("id_missing", f"{key} 的条目必须有 id")
+            elif not ID_RE.fullmatch(str(ident)):
                 err("id_format", f"{key} 的 id 不符合 ^[a-z0-9_]+$：{ident}")
+            elif PLACEHOLDER_ID_RE.match(str(ident)):
+                # e_new_001 / e_001 / e_1 这类占位 id 会被多个实体共用，
+                # merge 无从判断它指谁（同名可并，同 id 多名是硬冲突）。
+                err("id_placeholder",
+                    f"{key} 的 id 是占位写法：{ident}；新实体请留空 id 让脚本派生，或用名字拼写")
             elif ident in ids:
                 err("id_duplicate", f"id 重复：{ident}")
             else:
