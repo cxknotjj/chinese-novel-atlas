@@ -5,7 +5,7 @@
 漏掉一整章的人物不会报错，名字归并错也不会。没有标注集，就不能把「加了校验」
 说成「准确率提升」。这里把「准不准」拆成几件可复算的事：
 
-1. **章节标题**：逐章比对原文标题行（gold 的标题不取自 data.json，避免自证）。
+1. **章节标题**：逐章比对原文标题行（gold 的标题不取自候选数据，避免自证）。
 2. **实体 / 地点召回**：gold 里的骨干条目，能否在候选里按规范名或别名找到。
 3. **实体 / 地点精确**：人工核对候选后标出的错误（重复、类型错、名字无原文依据）
    从总数里扣掉，得到可解释的精确率估计。
@@ -22,10 +22,10 @@ gold 是「骨干集」而不是穷举集：漏项统计可信，精确率只能
 
 用法：
     python "<SKILL_DIR>/scripts/accuracy.py" --book output/{书名} --gold eval/gold/{书名}-1-200.json
-    python "<SKILL_DIR>/scripts/accuracy.py" --book output/{书名} --gold ... --data output/{书名}/data-200.json --json
+    python "<SKILL_DIR>/scripts/accuracy.py" --book output/{书名} --gold ... --json
     python "<SKILL_DIR>/scripts/accuracy.py" --book output/{书名} --gold ... --limit 100 --verbose
 
-只读：不写 data.json，不改任何批次。
+只读：不写候选数据，不改任何批次。
 """
 
 from __future__ import annotations
@@ -231,7 +231,7 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
 
     gold 标 undetermined 的地点不进分母：那里没有可判的正确答案，但候选如果
     填了层级，要单独记为臆造——这是评估「agent 会不会在没有线索时编关系」。
-    候选的 parent 是 id，按 data.json 的 places 还原成名字再比。
+    候选的 parent 是 id，按候选数据的 places 还原成名字再比。
     """
     by_name = {}
     for c in candidates:
@@ -558,18 +558,13 @@ def check_evidence(data, chapters, limit):
 def evaluate(book, gold_path, data, limit=None):
     """算一次完整评分，返回 (gold, report)。
 
-    `data` 可以是候选 JSON 的路径，也可以是已经组装好的字典（atlas 形态由调用方
-    用 AtlasStore 读好传入）。只读、不打印；CLI 与仓库侧的 `eval/score.py`
-    共用这一份口径，避免「终端看到的指标」和「落盘的记录」各算一套。
+    `data` 是调用方用 AtlasStore 读好的 atlas 顶层字典。只读、不打印；
+    CLI 与仓库侧的 `eval/score.py` 共用这一份口径，避免「终端看到的指标」
+    和「落盘的记录」各算一套。
     """
     book = Path(book)
     gold_path = Path(gold_path)
-    if isinstance(data, dict):
-        data_label = str(book / "atlas")
-    else:
-        data_path = Path(data)
-        data = json.loads(data_path.read_text(encoding="utf-8"))
-        data_label = str(data_path)
+    data_label = str(book / "atlas")
     gold = Gold(json.loads(gold_path.read_text(encoding="utf-8")))
     limit = limit or (gold.doc.get("range") or [1, 200])[-1]
 
@@ -600,21 +595,12 @@ def evaluate(book, gold_path, data, limit=None):
 
 def run(args):
     book = book_of(args.book)
-    if args.data:
-        data_path = Path(args.data)
-        if not data_path.is_file():
-            raise SystemExit(f"找不到候选数据 {data_path}")
-        candidate, label = json.loads(data_path.read_text(encoding="utf-8")), data_path
-    elif (book / "atlas" / "manifest.json").is_file():
-        from novel_atlas.store import ALL_DOMAINS, AtlasStore
-        label = book / "atlas" / "manifest.json"
-        candidate = AtlasStore(book, needs=ALL_DOMAINS).data
-    elif (book / "data.json").is_file():
-        label = book / "data.json"
-        candidate = json.loads(label.read_text(encoding="utf-8"))
-    else:
-        raise SystemExit("找不到候选数据：既没有 atlas/manifest.json，也没有 data.json\n"
-                         "  先跑 merge.py，或用 --data 指到别的文件")
+    label = book / "atlas" / "manifest.json"
+    if not label.is_file():
+        raise SystemExit("找不到候选数据：没有 atlas/manifest.json\n"
+                         "  先跑 merge.py 生成 atlas 目录")
+    from novel_atlas.store import ALL_DOMAINS, AtlasStore
+    candidate = AtlasStore(book, needs=ALL_DOMAINS).data
     gold_path = Path(args.gold)
     if not gold_path.is_file():
         raise SystemExit(
@@ -738,8 +724,6 @@ def build_parser():
     add_book(ap)
     ap.add_argument("--gold", required=True, metavar="FILE",
                     help="gold set JSON（见 eval/gold/README.md）")
-    ap.add_argument("--data", metavar="FILE",
-                    help="候选 data.json，默认 <书>/data.json")
     ap.add_argument("--limit", type=int, metavar="N",
                     help="只评前 N 章，默认取 gold.range 的末章")
     ap.add_argument("--verbose", action="store_true", help="打印全部问题条目")

@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,9 +40,15 @@ class ScoreRecordTest(unittest.TestCase):
             "chapters": [{"ch": 1, "title": "山边小村"}],
             "entities": [{"id": "e_1", "name": "甲", "type": "character", "first_ch": 1}],
             "places": [], "relations": [], "foreshadows": [], "realms": [],
+            "concepts": [], "families": [], "excluded": [], "view_index": [],
+            "knowledge": {}, "volumes": [], "spatial": {},
         }
-        (self.book / "data.json").write_text(
-            json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        atlas = self.book / "atlas"
+        atlas.mkdir(parents=True)
+        (atlas / "manifest.json").write_text("{}", encoding="utf-8")
+        for name, value in data.items():
+            (atlas / f"{name}.json").write_text(
+                json.dumps(value, ensure_ascii=False), encoding="utf-8")
         self.out = self.dir / "runs"
         self.score = load_score()
 
@@ -67,7 +74,7 @@ class ScoreRecordTest(unittest.TestCase):
         self.assertEqual(latest["runs"]["测试书"]["entities"]["recall"], 100.0)
 
     def test_missing_candidate_fails(self):
-        (self.book / "data.json").unlink()
+        shutil.rmtree(self.book / "atlas")
         self.assertEqual(self.cli(), 1)
         self.assertFalse((self.out / "测试书-1.json").exists())
 

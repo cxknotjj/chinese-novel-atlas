@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 data.json 导出成作者/读者能直接用的格式。
+"""把 atlas/ 导出成作者/读者能直接用的格式。
 
     fs      伏笔清单 CSV（作者改稿对照，最重要）
     md      Markdown 设定集

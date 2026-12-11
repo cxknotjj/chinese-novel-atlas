@@ -7,7 +7,7 @@
 payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到 merge
 将会采用的规范 id（实体与地点）与未回收伏笔，输出可直接粘贴的紧凑块。
 
-不写 data.json，不改任何批次；只读 out/batch-*.json、realms.json 与
+不写 atlas/，不改任何批次；只读 out/batch-*.json、realms.json 与
 merge_overrides.json。
 """
 

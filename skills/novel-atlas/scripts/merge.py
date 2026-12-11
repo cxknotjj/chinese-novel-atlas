@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把抽取批次合并为 schema v2.0 的 data.json。
+"""把抽取批次合并为 atlas/ 分域切片。
 
 实现已拆到 `novel_atlas.merge` 包；本文件只保留命令行入口。
 """
@@ -81,7 +81,7 @@ def main():
     mpath = write_meta(book, {k: data["meta"].get(k) for k in
                               ("title", "author", "genre", "platform", "status")})
 
-    # 按域生成 atlas/ 切片：迁移期 data.json 仍是权威，但 agent 与前端只读切片。
+    # 按域生成 atlas/ 切片：agent 与前端都只读切片。
     atlas_path = write_atlas(book, data)
 
     # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志

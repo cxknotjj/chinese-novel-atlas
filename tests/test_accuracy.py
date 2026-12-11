@@ -26,6 +26,37 @@ PARAS = [
 ]
 
 
+SLICES = ("meta", "chapters", "entities", "relations", "places", "concepts",
+          "foreshadows", "realms", "families", "excluded", "view_index",
+          "knowledge", "volumes", "spatial")
+
+
+def load_data(book: Path) -> dict:
+    data = {}
+    for name in SLICES:
+        value = json.loads((book / "atlas" / f"{name}.json").read_text(encoding="utf-8"))
+        if name == "spatial":
+            if isinstance(value, dict):
+                data.update(value)
+        else:
+            data[name] = value
+    return data
+
+
+def save_data(book: Path, data: dict) -> None:
+    atlas = book / "atlas"
+    for name in SLICES:
+        if name == "spatial":
+            value = {"spatial_relations": data.get("spatial_relations", []),
+                     "map_layout": data.get("map_layout")}
+        elif name == "meta":
+            value = data.get("meta", {})
+        else:
+            value = data.get(name, [])
+        (atlas / f"{name}.json").write_text(
+            json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+
 def make_book(tmp: Path) -> Path:
     book = tmp / "book"
     (book / "chapters").mkdir(parents=True)
@@ -61,7 +92,10 @@ def make_book(tmp: Path) -> Path:
         "realms": [], "concepts": [], "volumes": [], "knowledge": [],
         "meta_extra": {},
     }
-    (book / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    atlas = book / "atlas"
+    atlas.mkdir()
+    (atlas / "manifest.json").write_text("{}", encoding="utf-8")
+    save_data(book, data)
 
     gold = {
         "book": "测试书", "range": [1, 3],
@@ -148,13 +182,12 @@ class Accuracy(unittest.TestCase):
         """产物只存坐标时，证据有效率必须是 None，不能显示成 0%。"""
         with tempfile.TemporaryDirectory() as tmp:
             book, gold = make_book(Path(tmp))
-            data = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            data = load_data(book)
             for r in data["relations"]:
                 r["evidence"] = [e["coordinate"] if isinstance(e, dict) else e
                                  for e in r["evidence"]]
             data["foreshadows"][0]["plant_evidence"] = {"coordinate": "ch1:p1"}
-            (book / "data.json").write_text(json.dumps(data, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, data)
             doc = json.loads(run(book, gold, "--json").stdout)
             self.assertIsNone(doc["evidence"]["rate"])
             self.assertEqual(doc["evidence"]["no_quote"], 4)
@@ -171,11 +204,10 @@ class Accuracy(unittest.TestCase):
             doc["entities"].append({"name": "陈氏大公子", "first_ch": 1,
                                     "surface": ["陈氏家族的大公子"]})
             gold.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-            data = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            data = load_data(book)
             data["entities"].append({"id": "e_chen", "name": "陈氏家族的大公子",
                                      "type": "character", "first_ch": 1})
-            (book / "data.json").write_text(json.dumps(data, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, data)
             rep = json.loads(run(book, gold, "--json").stdout)
             self.assertEqual(rep["entities"]["hits"], 3)
             self.assertEqual(rep["entities"]["over_merged"], [])
@@ -192,7 +224,7 @@ class Accuracy(unittest.TestCase):
                  "branch": "undetermined", "level_note": "无线索"},
             ]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
-            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd = load_data(book)
             dd["places"] = [
                 {"id": "p_jingzhou", "name": "某州", "first_ch": 1},
                 {"id": "p_qixuan", "name": "某宗", "first_ch": 1, "level": 3,
@@ -200,8 +232,7 @@ class Accuracy(unittest.TestCase):
                 {"id": "p_wu", "name": "无名谷", "first_ch": 1, "level": 2,
                  "branch": "continent"},
             ]
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             ph = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
             self.assertEqual(ph["compared"], 1)
             self.assertEqual((ph["level"]["ok"], ph["branch"]["ok"], ph["parent"]["ok"]),
@@ -221,8 +252,7 @@ class Accuracy(unittest.TestCase):
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
 
             dd["places"][1]["parent"] = "p_jingzhou2"
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             ph2 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
             self.assertEqual(ph2["parent"]["ok"], 0)
             self.assertEqual(ph2["all_ok"], 0)
@@ -233,8 +263,7 @@ class Accuracy(unittest.TestCase):
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
             dd["places"][1]["parent"] = "p_jingzhou"
             dd["places"][0]["name"] = "某州城"
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             ph3 = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
             self.assertEqual(ph3["parent"]["ok"], 1)
             self.assertEqual(ph3["all_ok"], 1)
@@ -247,15 +276,14 @@ class Accuracy(unittest.TestCase):
             gd["places"] = [{"name": "某宗", "first_ch": 1, "level": 3,
                              "branch": "continent"}]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
-            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd = load_data(book)
             dd["places"] = [
                 {"id": "p_root", "name": "某界", "level": 1, "branch": "continent",
                  "first_ch": 0, "virtual": True},
                 {"id": "p_sect", "name": "某宗", "first_ch": 1, "level": 3,
                  "branch": "continent", "parent": "p_root"},
             ]
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             ph = json.loads(run(book, gold, "--json").stdout)["place_hierarchy"]
             self.assertEqual(ph["compared"], 1)
             self.assertEqual(ph["parent_compared"], 0)
@@ -275,13 +303,12 @@ class Accuracy(unittest.TestCase):
                 {"name": "化神", "order": 3, "first_ch": 1},
             ]
             gold.write_text(json.dumps(gd, ensure_ascii=False), encoding="utf-8")
-            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd = load_data(book)
             dd["realms"] = [
                 {"name": "炼气", "order": 1, "stages": ["一层", "二层"]},
                 {"name": "筑基", "order": 2, "stages": ["初期"]},
             ]
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             realm = json.loads(run(book, gold, "--json").stdout)["realms"]
             self.assertEqual((realm["gold"], realm["hits"]), (3, 2))
             self.assertEqual([m["gold"] for m in realm["misses"]], ["化神"])
@@ -306,15 +333,14 @@ class Accuracy(unittest.TestCase):
         """未解端点要给出实体明细，才能区分 gold 未覆盖与名字写法对不上。"""
         with tempfile.TemporaryDirectory() as tmp:
             book, gold = make_book(Path(tmp))
-            dd = json.loads((book / "data.json").read_text(encoding="utf-8"))
+            dd = load_data(book)
             dd["entities"].append({"id": "e_extra", "name": "某配角",
                                    "type": "character", "first_ch": 1})
             dd["relations"].append({"s": "e_hanli", "t": "e_extra", "type": "social",
                                     "first_ch": 1,
                                     "evidence": [{"coordinate": "ch1:p1",
                                                   "quote": PARAS[0]}]})
-            (book / "data.json").write_text(json.dumps(dd, ensure_ascii=False),
-                                            encoding="utf-8")
+            save_data(book, dd)
             rel = json.loads(run(book, gold, "--json").stdout)["relations"]
             self.assertGreaterEqual(rel["unresolved"], 1)
             self.assertIn("某配角", [r["name"] for r in rel["unresolved_entities"]])

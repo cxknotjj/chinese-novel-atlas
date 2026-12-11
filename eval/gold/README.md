@@ -17,12 +17,9 @@
 
 标注对象是 `novals/《凡人修仙传》【精校全本】作者：忘语.txt`（GB18030）。
 
-候选数据默认读 `output/凡人修仙传/atlas/`（merge 产物）；旧快照也能评，但结论不一样：
+候选数据固定读 `output/凡人修仙传/atlas/`（merge 产物）：
 
-- `output/凡人修仙传/atlas/`：全流程产物，证据带 `{coordinate, quote}`，能查幻觉。**默认用这份。**
-- `output/凡人修仙传/data.json`：旧版全流程快照，字段与 atlas 等价；没有 atlas 时自动回退，也可用 `--data` 显式指定。
-- `output/凡人修仙传/data-200.json`：早期只跑到 200 章的副本，证据只存坐标，
-  结构指标可用，证据一栏会显示「无可核验证据」。
+- `output/凡人修仙传/atlas/`：全流程产物，证据带 `{coordinate, quote}`，能查幻觉。
 
 ## 字段
 
@@ -107,7 +104,7 @@ python eval/audit_gold.py \
 
 `张铁` 与 `铁奴` 标成同一实体（`aliases: ["张哥", "铁奴", "曲魂"]`）。原文
 第 63–64 章明确写铁奴是张铁被抽去魂魄后的躯壳，按「一个角色一个实体」应合并。
-`data-200.json` 把它们拆成两个，当前 `atlas/` 合并了——这正是 gold 要暴露的
+早期 200 章候选把它们拆成两个，当前 `atlas/` 合并了——这正是 gold 要暴露的
 「欠并/过并」差异来源。
 
 ## 跑分
@@ -119,7 +116,7 @@ python "<SKILL_DIR>/scripts/accuracy.py" \
   --limit 200
 ```
 
-默认读 `<book>/atlas/`；旧书没有 atlas 时自动回退 `data.json`，也可以用 `--data` 指到别的候选文件。
+默认读 `<book>/atlas/`。
 
 `--json` 给机器读，`--verbose` 打印全部问题条目，`--limit N` 只看前 N 章。
 
@@ -170,7 +167,7 @@ gold 的字段比正常产物少（没有 id、简介、关系证据、章节摘
 `scripts/accuracy.py`（打分）、`score.py`（把分数落盘成记录）。
 
 `score.py` 是「每次重跑数据后」的入口：把 `eval/gold/*.json` 的 `book` 字段配对到
-`output/{书名}/atlas/`（旧书回退 `data.json`），复用 `accuracy.evaluate()` 的同一套口径，写
+`output/{书名}/atlas/`，复用 `accuracy.evaluate()` 的同一套口径，写
 `eval/runs/{书名}-{章数}.json`（完整报告 + 候选 sha256）与 `eval/runs/latest.json`
 （全部书的最新摘要）。在仓库根跑 `python eval/score.py`；缺候选数据时打印跳过原因，
 不算失败。
