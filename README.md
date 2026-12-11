@@ -264,7 +264,7 @@ output/我的书/
   anomalies-verdicts.json 人工复核（可选，不修改 anomalies.json）
   index.html              地图集入口（固定名）
   project-50/             只看前 50 章的投影副本（project.py 按需生成）
-    data.json             投影快照，供 build 使用
+    atlas/                投影后的分域切片，可直接 build / validate
   versions/
     v1.json / latest.json 版本快照
 ```
