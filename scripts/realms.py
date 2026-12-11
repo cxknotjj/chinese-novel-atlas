@@ -56,6 +56,11 @@ FRAMES = {
         r"(?:分为|划分为|依次是|分别是|从低到高|由低到高|从高到低|由高到低)"
         r"[：:]?\s*([^。；]{4,200})"),
     "stage": re.compile(r"每一?\s*[^，。]{0,12}?\s*(?:又|还)?\s*分(?:为)?\s*([^。；]{2,100})"),
+    # 不带「每」的小境界句：「筑基期分为初期、中期、后期」。要求「分」前面的
+    # 那截本身是等级词（以单位收尾），否则「功法分为上中下三品」也会进来。
+    "stage_named": re.compile(
+        rf"([\u4e00-\u9fa5]{{2,6}}(?:{UNIT}))\s*(?:之?中)?\s*(?:又|还)?\s*分(?:为|作|成)"
+        r"\s*([^。；]{2,100})"),
     "direction": re.compile(r"(由低到高|从低到高|由高到低|从高到低)"),
     # 关系框架：给出两两先后
     "above": re.compile(
@@ -95,8 +100,11 @@ LIST_VERB_RE = re.compile(r"(?:包括|包含|分为|划分为|共分|依次为|�
 TECH_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|法|术|典|篇)")
 # 功法名紧贴在层级数字前，才算「这是功法层」。放宽到整句会把「宗门典籍记载」
 # 这种普通用词也算成功法，进而把整条修为链判成功法层级。
-TECH_ADJ_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|篇|术|典|法)\s*的?\s*第?\s*$")
-TECH_MORPHEME = ("功", "诀", "经", "法", "术", "体", "篇", "典")
+TECH_ADJ_RE = re.compile(
+    r"[\u4e00-\u9fa5]{2,4}(?<![已曾都就刚便也还正才])(?:功|诀|经|篇|术|典|法)\s*的?\s*第?\s*$")
+# 副词 + 功法语素 的假功法： 「我已经二转」「刚晋升三转」里的 经/升 都不是书名的一部分。
+# 只排除紧邻的少数高频副词，不做词表 —— 书名（《大衍经》三转）仍能命中。
+TECH_MORPHEME = ("功", "诀", "经", "法", "术", "篇", "典")
 
 # 候选清洗用的通用汉语虚词，不是境界词表。
 LEAD_NOISE = ("到", "至", "入", "了", "的", "是", "为", "在", "从", "向", "于",
@@ -176,8 +184,15 @@ def coord(text, pos, ch):
 def split_items(s):
     """枚举/小境界列表切分。"""
     s = re.sub(r"[（(][^）)]*[）)]", "", s or "")
-    parts = re.split(r"[、，,；;/]", s)
-    return [p.strip(" 　\t：:") for p in parts if p.strip(" 　\t：:")]
+    parts = re.split(r"[、，,；;/]|(?:和|与|及)(?=[\u4e00-\u9fa5]{1,4}$)", s)
+    out = []
+    for p in parts:
+        p = (p or "").strip(" 　\t：:")
+        # 「分别是初阶」「依次为甲」：条目自带的列举动词先剥掉
+        p = LIST_VERB_RE.split(p)[-1].strip(" 　\t：:")
+        if p:
+            out.append(p)
+    return out
 
 
 def clean_candidate(s):
@@ -364,9 +379,16 @@ def harvest_a(chapters):
     for ch, text in chapters:
         for pos, sent in iter_sentences(text):
             if not REALM_CONTEXT_RE.search(sent):
-                continue
+                # 小境界句常常不带元词汇（「三转期分为初期、中期、后期」）。
+                # 只放行「等级单位 + 分为」这类分句；它们解析出来后还要撞上已知
+                # 境界名才被采用，所以放宽这一步不会带回属性分类那类噪声。
+                if not (FRAMES["stage_named"].search(sent) or FRAMES["stage"].search(sent)):
+                    continue
             coordinate = coord(text, pos, ch)
-            if re.search(META, sent):
+            # 小境界句先认出来：它列的是「某一级内部的层级」，不是整条链。
+            # 让同一句再走定义句分支，就会把「初阶、中阶」当成两个大境界。
+            stage_m = FRAMES["stage"].search(sent) or FRAMES["stage_named"].search(sent)
+            if re.search(META, sent) and stage_m is None:
                 items = enum_items(sent)
                 if len(items) >= 2:
                     m_count = FRAMES["count"].search(sent)
@@ -392,15 +414,29 @@ def harvest_a(chapters):
             sm = FRAMES["stage"].search(sent)
             if sm is None and STAGE_TAIL_RE.search(sent) and re.search(META, sent):
                 sm = STAGE_ANY_RE.search(sent)
-            if sm:
+            raw_list, target = None, None
+            if sm is not None:
+                raw_list = sm.group(1)
+            else:
+                nm = FRAMES["stage_named"].search(sent)
+                if nm:
+                    target, raw_list = nm.group(1), nm.group(2)
+            if raw_list:
                 # 先去掉「三个小境界」这类尾巴，否则最后一项会变成「后期三个小境界」
                 raw = re.sub(rf"[一二三四五六七八九十百零〇\d]+(?:个|种)?(?:小)?"
-                             r"(?:境界|阶段|层次|等级)$", "", sm.group(1))
+                             r"(?:境界|阶段|层次|等级)$", "", raw_list)
                 st = [c for c in map(clean_candidate, split_items(raw)) if c]
                 st = [x for x in st if not re.match(rf"^{NUM}", x)]
                 if 2 <= len(st) <= 8:
+                    # 「每一转大境界中又分初阶…」是全称断言：这一族的每一级都长这样。
+                    # 记下来，才能挂给整族，而不是只挂给句子里碰巧提到的那一级。
+                    um = re.search(rf"每一?\s*({UNIT})", sent) or \
+                        re.search(r"每一(?:个|种|重)|每(?:个|种)(?:境界|层次)", sent)
                     stages.append({"items": st, "ch": ch, "coordinate": coordinate,
-                                   "quote": sent.strip()[:160], "sentence": sent})
+                                   "quote": sent.strip()[:160], "sentence": sent,
+                                   "target": target,
+                                   "universal": bool(um),
+                                   "unit": um.group(1) if um and um.groups() else None})
             for key in ("above", "below", "fromto"):
                 for m in FRAMES[key].finditer(sent):
                     a, b = clean_candidate(m.group(1)), clean_candidate(m.group(2))
@@ -434,10 +470,12 @@ def harvest_b(chapters, stats):
                 unit = m.group(2)
                 if not v:
                     continue
-                name = f"{int2cn(v)}{unit}"
+                # 名字取原文写法，不按数值重建：int2cn(100) 给不出「百」，
+                # 重建出的「100转」在正文里永远搜不到，后续统计全是 0。
+                name = re.sub(r"^\s*第\s*", "", m.group(0)).replace(" ", "")
                 s = stats.get(name) or stats.setdefault(name, new_stat(name))
                 s["cardinal"] = (unit, v)
-                cardinals[unit][v] = name
+                cardinals[unit].setdefault(v, name)
                 if s["first_ch"] is None:
                     s["first_ch"] = ch
                     s["first_coord"] = coordinate
@@ -487,6 +525,84 @@ def cardinal_edges(cardinals, edges, quote_of):
         for lo, hi in zip(seq, seq[1:]):
             a, b = by_value[lo], by_value[hi]
             add_edge(edges, a, b, 3, quote_of.get(a, ""), "", "cardinal")
+
+
+def expand_cardinal_range(cardinals, stats, defs):
+    """定义句声明了总数时，按数词族补齐 1..N。
+
+    「分别是一转、二转、三转直至九转，共九转」只逐字写了头几项，中间几级靠
+    这句话本身就能推出来（原文断言它们存在）。不补的话，连续性裁剪会把九转
+    当缺口后的一员丢掉，最后只剩三级。
+
+    只对**声明了总数、且有 ≥2 个成员出现在同一单位的数词族里**的定义句生效，
+    上限 20：再大就不是等级序列了（「共百层阶梯」）。
+    """
+    added = []
+    for unit, by_value in cardinals.items():
+        marks = [d for d in defs
+                 if isinstance(d.get("count"), int) and 2 <= d["count"] <= 20
+                 and sum(1 for x in d["names"]
+                         if (stats.get(x) or {}).get("cardinal", ("",))[0] == unit) >= 2]
+        if not marks:
+            continue
+        n = max(d["count"] for d in marks)
+        for v in range(1, n + 1):
+            if v in by_value:
+                continue
+            name = f"{int2cn(v)}{unit}"
+            s = stats.get(name) or stats.setdefault(name, new_stat(name))
+            s["cardinal"] = (unit, v)
+            s["frames"].add("cardinal")
+            if s["first_ch"] is None:
+                s["first_ch"] = marks[0].get("ch")
+                s["first_coord"] = marks[0].get("coordinate")
+                s["samples"].append((marks[0].get("quote") or "")[:120])
+            by_value[v] = name
+            added.append(name)
+    return added
+
+
+def trim_cardinals(cardinals, stats, defs_by_name):
+    """把数词族裁成「一条真实的等级序列」。
+
+    两条都不满足就不算等级体系：
+
+    - **从 1 起连续**。原文写「一转…九转」时，中间的数值缺一个就说明它不是
+      同一序列（「心思百转千回」的百转、功法里「第一百层」）。缺口之后的值全丢。
+    - **有支撑**。只出现一次、后面也不接等级单位的同形词，是修辞不是境界。
+
+    不做「保留最大值」：宁可少一级交人补，也不让一句成语把九级的链条拉成一百级。
+    """
+    dropped = []
+    for unit, by_value in list(cardinals.items()):
+        values = sorted(by_value)
+        run, expect = [], 1
+        for v in values:
+            if v == expect:
+                run.append(v)
+                expect += 1
+            elif v > expect:
+                break
+        keep = set(run)
+        for v in list(by_value):
+            name = by_value[v]
+            if v not in keep:
+                by_value.pop(v)
+                stats.pop(name, None)
+                dropped.append(name)
+                continue
+            s = stats.get(name) or {}
+            if (name not in defs_by_name and s.get("unit_hits", 0) == 0
+                    and s.get("mentions", 0) < 2):
+                by_value.pop(v)
+                stats.pop(name, None)
+                dropped.append(name)
+        if len(by_value) < 2:
+            for name in by_value.values():
+                stats.pop(name, None)
+                dropped.append(name)
+            cardinals.pop(unit, None)
+    return dropped
 
 
 def components(nodes, edges):
@@ -624,20 +740,48 @@ def build_families(stats, edges, defs, cardinals):
     return families, fam_of, defs_by_name, deg
 
 
-def attach_stages(stages, realms):
-    """把小境界句挂到具体境界：句中出现哪个名字就挂给谁，挂不上就丢。
+def attach_stages(stages, realms, fam_of=None):
+    """把小境界句挂到具体境界。
 
-    不做族级默认 —— 同一体系内各级的分层常常不同（十层 / 初中后 / 大圆满 / 无）。
+    两种挂法，都落到 ``realm.stages`` 上（族不存 stages）：
+
+    - 句中点了名（「元婴期又分初期、中期、后期」）→ 只挂给那一级；
+    - 全称句（「每一转大境界中又分初阶、中阶、高阶、巅峰」）→ 挂给该族每一级。
+      这是原文对整族的断言，不是我们替作者补默认值。
     """
     by_name = {r["name"]: r for r in realms}
+    by_fam = defaultdict(list)
+    for r in realms:
+        by_fam[(fam_of or {}).get(r["name"]) or r["family_name"]].append(r)
     for st in stages:
         sent = st.get("sentence") or ""
-        targets = sorted([n for n in by_name if n in sent], key=len, reverse=True)
-        if not targets:
+        universal = st.get("universal")
+        # 点名句：「筑基期分为初期、中期、后期」——「筑基期」以「筑基」开头
+        target = st.get("target")
+        if target:
+            cands = sorted([n for n in by_name if target.startswith(n)], key=len, reverse=True)
+            if cands and not by_name[cands[0]]["stages"]:
+                by_name[cands[0]]["stages"] = list(st["items"])
             continue
-        r = by_name[targets[0]]
-        if not r["stages"]:
-            r["stages"] = list(st["items"])
+        # 「每一转」这个短语里含有「一转」，直接当点名句会把它挂给最低一级。
+        masked = re.sub(rf"每(?:一|个|种)?\s*(?:{UNIT})?", "每□", sent) if universal else sent
+        targets = sorted([n for n in by_name if n in masked], key=len, reverse=True)
+        if targets:
+            r = by_name[targets[0]]
+            if not r["stages"]:
+                r["stages"] = list(st["items"])
+            continue
+        if not universal:
+            continue
+        unit = st.get("unit")
+        pool = [r for r in realms if unit and r["name"].endswith(unit)] or realms
+        # 全称句至少要覆盖两级才算「整族」；只剩一级说明句子说的是别的东西。
+        fams = {k for k, members in by_fam.items()
+                if len([r for r in members if r in pool]) >= 2}
+        for k in fams:
+            for r in by_fam[k]:
+                if r in pool and not r["stages"]:
+                    r["stages"] = list(st["items"])
 
 
 def filter_defs(defs, stats):
@@ -655,6 +799,19 @@ def filter_defs(defs, stats):
             out.append(d)
             continue
         if d.get("count") and d["count"] == len(names):
+            out.append(d)
+            continue
+        # 「分别是一转、二转、三转直至九转，共九转」：列表只写了头几项，其余由
+        # 数词族按总数补齐。总数对得上、条目本身又像等级名，就算可信定义句。
+        if (isinstance(d.get("count"), int) and len(names) >= 2
+                and d["count"] > len(names)
+                and sum(1 for x in names if x[-1:] in UNIT_CHARS) >= len(names) - 1):
+            out.append(d)
+            continue
+        # 条目本身是「数词 + 等级单位」（一转、二阶…）：形态已经说明它是等级名，
+        # 不必再等它反复出现。「分别是一转、二转、三转直至九转」这类句子常常
+        # 全书只出现一次，却是最可信的定义句。
+        if len(names) >= 2 and all(x[-1:] in UNIT_CHARS for x in names):
             out.append(d)
             continue
         ok = 0
@@ -690,6 +847,9 @@ def build_scan(chapters):
             stats.pop(name, None)
         cardinals.pop(unit)
 
+    expand_cardinal_range(cardinals, stats, defs)
+    trim_cardinals(cardinals, stats, defs_by_name)
+
     quote_of = {n: (s["samples"][0] if s["samples"] else "") for n, s in stats.items()}
     cardinal_edges(cardinals, edges, quote_of)
 
@@ -708,6 +868,12 @@ def build_scan(chapters):
 
     # 单级族不成立：境界体系至少两级。只剩一个节点的族多半是误召，
     # 真需要保留时由人在 overrides 里 add。
+    stage_vocab = {x for st in stages for x in st["items"]}
+    for n in list(kept):
+        # 小境界不是另一套境界：「初阶、中阶、高阶、巅峰」是同一条链内部的层级。
+        # 已由定义句或数词族确认过的名字不动（有些书里小境界名也被当大境界用）。
+        if n in stage_vocab and not kept[n].get("cardinal") and n not in defs_by_name:
+            dropped[n] = kept.pop(n)
     fam_sizes = defaultdict(int)
     for n in kept:
         fam_sizes[fam_of[n]] += 1
@@ -778,21 +944,39 @@ def build_scan(chapters):
                          "quote": quote_of.get(n, "")},
         })
     realms.sort(key=lambda r: (r["family_name"], r["rank"], r["name"]))
-    attach_stages(stages, realms)
+    attach_stages(stages, realms, fam_of)
+
+    # excluded 只收「形态上像等级、判完不是」的候选：它以审核清单的身份出现，
+    # 混进「空气」「可能性就越大」「中阶的晋升」这种短语会把清单报废。
+    stage_items = stage_vocab
+    realm_names = sorted(kept, key=len, reverse=True)
+
+    def audit_worthy(name, s):
+        if name in stage_items or not name:
+            return False
+        for rn in realm_names:
+            if rn != name and name.startswith(rn) and name[len(rn):] in stage_items:
+                return False            # 「三转初阶」= 境界 + 小境
+        if any(name.endswith(rn) and name != rn for rn in realm_names):
+            return False                # 「蛊师三转」= 主语 + 境界
+        # 只收「长得像境界」的：以等级单位收尾，或本来就被可信定义句点过名。
+        # 靠枚举句进来的短语（「岩蜥李强」「得坐」）不进来 —— 它们不是待判定的
+        # 候选，是坏句子里的碎片；放进审核清单只会让人失去看清单的意愿。
+        return name[-1] in UNIT_CHARS or name in defs_by_name
 
     excluded = [{"name": n, "kind": "noise",
-                 "reason": "孤立候选：无定义句、无关系边、非数词族",
+                 "reason": "形态像等级，但无定义句、无关系边、非数词族",
                  "origin": origin_for(s, defs_by_name),
                  "evidence": {"coordinate": s["first_coord"] or "",
                               "quote": quote_of.get(n, "")}}
-                for n, s in dropped.items()]
+                for n, s in dropped.items() if audit_worthy(n, s)]
 
     warnings = []
     if cyclic_all:
         warnings.append(f"{len(cyclic_all)} 个候选处在关系环上，层次待人工确认"
                         f"（{'、'.join(sorted(cyclic_all)[:6])} 等）")
-    if dropped:
-        warnings.append(f"{len(dropped)} 个孤立候选已列入 excluded")
+    if excluded:
+        warnings.append(f"{len(excluded)} 个形态可疑的候选已列入 excluded")
     if not realms:
         warnings.append("未识别出任何境界体系：这本书可能没有修为设定")
 

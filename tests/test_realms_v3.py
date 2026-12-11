@@ -107,6 +107,65 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(row["stages"], ["初期", "中期", "后期"])
 
 
+UNIVERSAL_STAGES = (
+    "修行境界共有九转，从一转至九转，分别是一转、二转、三转直至九转。\n"
+    "每一转大境界中又分初阶、中阶、高阶、巅峰四个小境界。\n"
+)
+PREFIX_STAGES = (
+    "修为分九转，分别是一转、二转、三转直至九转，共九转。\n"
+    "三转期分为初期、中期、后期三个小阶段。\n"
+)
+
+
+class StageSourceTest(unittest.TestCase):
+    """小境界的两种来源：全称句（整族）与点名句（某一级）。"""
+
+    def test_universal_sentence_feeds_every_level(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp, [UNIVERSAL_STAGES])
+            scan = R.build_scan(R.load_chapters(book))
+        # 「每一转」里的「一转」不能被当成点名句，只挂给最低一级
+        for r in scan["realms"]:
+            self.assertEqual(r["stages"], ["初阶", "中阶", "高阶", "巅峰"], r["name"])
+
+    def test_named_sentence_feeds_that_level_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp, [PREFIX_STAGES])
+            scan = R.build_scan(R.load_chapters(book))
+        row = next(r for r in scan["realms"] if r["name"] == "三转")
+        self.assertEqual(row["stages"], ["初期", "中期", "后期"])
+        others = [r["stages"] for r in scan["realms"] if r["name"] != "三转"]
+        self.assertTrue(all(not s for s in others), others)
+
+
+class CardinalTrimTest(unittest.TestCase):
+    """数词族要「从 1 起连续 + 有支撑」，否则一句成语就能把链条拉长。"""
+
+    def test_gap_after_run_is_dropped(self):
+        # 1..3 连续，后面出现「百转」（成语）与「十转」（孤例）
+        text = ("修为分九转，分别是一转、二转、三转直至九转。\n"
+                "他一转突破到二转，又晋三转。\n"
+                "心思百转千回，另有人号称十转。\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp, [text])
+            scan = R.build_scan(R.load_chapters(book))
+        names = sorted((r["name"] for r in scan["realms"]))
+        # 缺口之后的值不在同一序列里：百转必须掉，十转只有一次提及也必须掉
+        self.assertNotIn("百转", names)
+        self.assertNotIn("十转", names)
+        self.assertIn("三转", names)
+
+    def test_cardinal_name_is_the_text_form(self):
+        # 名字取原文写法：不能出现正文里搜不到的「100转」
+        text = ("修为分九转，分别是一转、二转直至九转。\n"
+                "百转之后又是一转。\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp, [text])
+            scan = R.build_scan(R.load_chapters(book))
+        for r in scan["realms"]:
+            self.assertNotRegex(r["name"], r"^\d")
+
+
 class OverridesTest(unittest.TestCase):
     def test_rescan_keeps_manual_conclusion(self):
         """重扫改不动人工结论：accept 用名字匹配，不靠 id。"""

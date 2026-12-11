@@ -66,6 +66,25 @@ def _absorb(cur, e, source=""):
     cur.setdefault("_sources", set()).update({source} - {""})
 
 
+def sort_history(hist):
+    """时间线去重 + 按章排序。
+
+    同一章在相邻批次里常被各记一次（同一实体、同一境界，只有备注详略不同）。
+    合并后 ``validate`` 的「章号严格递增」会把这些当错报出来，而它们不是数据
+    错误，是窗口重叠的产物。按 (ch, realm, stage) 合并，保留备注最长的那条 ——
+    备注长的信息多，且不改变境界事实。
+    """
+    out = {}
+    for p in hist:
+        if not isinstance(p, dict) or not isinstance(p.get("ch"), int):
+            continue
+        key = (p["ch"], p.get("realm"), p.get("stage"))
+        old = out.get(key)
+        if old is None or len(p.get("note") or "") > len(old.get("note") or ""):
+            out[key] = p
+    return sorted(out.values(), key=lambda x: x["ch"])
+
+
 def _looks_like_alias_bucket(rec, owner_name):
     """目标记录只是"别名桶"、还是另有独立记载的人物？
 
@@ -323,9 +342,7 @@ def merge_entities(batches, overrides=None):
         all_names += [a for m in members for a in (pool[m].get("aliases") or [])]
         head["aliases"] = [a for a in dict.fromkeys(
             x for x in all_names if x and norm(x) != norm(head["name"]))]
-        head["power_history"] = sorted(
-            [p for p in head.get("power_history", []) if isinstance(p.get("ch"), int)],
-            key=lambda x: x["ch"])
+        head["power_history"] = sort_history(head.get("power_history", []))
         ids = set(head.pop("_ids", set()))
         head.pop("_groups", None)
         head.pop("_freq", None)
