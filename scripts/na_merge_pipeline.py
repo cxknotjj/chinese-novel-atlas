@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..batches import load_batches
-from ..sources import count_chars, find_source_file, parse_source_name
+from ..sources import (count_chars, find_source_file, parse_front_matter,
+                       parse_source_name)
 from .chapters import build_volumes, merge_chapters
 from .cleanup import drop_dangling_relations, drop_unknown_chapter_refs, repair_entity_parents
 from .concepts import merge_concepts, prune_concept_duplicates
@@ -183,9 +184,12 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     drop_unknown_chapter_refs(chaps, alive, {f["id"] for f in fores})
     repair_entity_parents(ents, alive)
 
+    fm_title, fm_author = parse_front_matter(root)
     source_title, source_author = parse_source_name(cm.get("source", ""))
-    title = title or source_title
-    author = author or source_author or "未知"
+    # 书名页优先于源文件名：文件名常是处理后的代号（gzr_normalized），
+    # 那是给脚本看的，不是给读者看的。
+    title = title or fm_title or source_title
+    author = author or fm_author or source_author or "未知"
     source_file = cm.get("source", "")
     src_path = find_source_file(root, source_file)
     book_chars = count_chars(src_path) if src_path else None

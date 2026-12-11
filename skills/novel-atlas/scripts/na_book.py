@@ -197,6 +197,12 @@ def resolve_profile(book: Path, overrides: dict) -> tuple[dict, dict]:
     （cli / meta / default），供入口打印「这次用的是哪来的」。
     """
     meta = read_meta(book)
+    # 书名等于源文件名时视为「没填」：那是切章从文件名抄来的默认值。
+    # 文件名常是处理后的代号（gzr_normalized.txt），照它取名页面上会出现一个
+    # 没人认识的书名；真正的书名在书名页（front-matter 的「书名：…」）。
+    sf = str(meta.get("source_file") or "").strip()
+    if sf and meta.get("title") and meta["title"] == Path(sf).stem:
+        meta = {**meta, "title": ""}
     values, origins = {}, {}
     for k in PROFILE_FIELDS:
         raw = overrides.get(k) or ""

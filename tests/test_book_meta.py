@@ -24,6 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.book import resolve_profile, write_meta  # noqa: E402
+from novel_atlas.sources import parse_front_matter  # noqa: E402
 
 
 def _book(tmp) -> Path:
@@ -127,6 +128,30 @@ class ResolveProfileTest(unittest.TestCase):
             self.assertEqual(origins["platform"], "meta")
             self.assertEqual(values["status"], "完结")
             self.assertEqual(origins["status"], "default")
+
+    def test_title_equal_to_source_stem_falls_back_to_front_matter(self):
+        """书名等于源文件名时视为没填：那是从文件名抄的代号，不是书名。
+
+        真实事故：源文件叫 gzr_normalized.txt，页面上就出现了「gzr_normalized」，
+        而正文前的书名页写着「书名：蛊真人」。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp)
+            (book / "front-matter.txt").write_text(
+                "书名：蛊真人\n作者：某人\n\n内容简介：\n　　正文\n", encoding="utf-8")
+            write_meta(book, {"source_file": "gzr_normalized.txt",
+                              "title": "gzr_normalized"})
+            values, _ = resolve_profile(book, {})
+            self.assertEqual(values["title"], "", "应回落到书名页，而不是用文件名")
+            self.assertEqual(parse_front_matter(book), ("蛊真人", "某人"))
+
+    def test_title_kept_when_not_derived_from_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp)
+            write_meta(book, {"source_file": "x.txt", "title": "某某传"})
+            values, origins = resolve_profile(book, {})
+            self.assertEqual(values["title"], "某某传")
+            self.assertEqual(origins["title"], "meta")
 
     def test_write_meta_does_not_blank_existing(self):
         with tempfile.TemporaryDirectory() as tmp:

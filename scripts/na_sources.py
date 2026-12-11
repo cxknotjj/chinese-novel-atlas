@@ -4,6 +4,24 @@ import re
 from pathlib import Path
 
 
+def parse_front_matter(book_dir):
+    """从 book 目录的 front-matter.txt 取「书名：」「作者：」。
+
+    源文件名经常是规范化后的代号（gzr_normalized.txt），照它取名，页面上就会
+    出现一个没人认识的书名。正文前的书名页才是作者写的那个名字。
+    """
+    p = Path(book_dir) / "front-matter.txt"
+    if not p.is_file():
+        return "", ""
+    head = p.read_text(encoding="utf-8", errors="replace")[:800]
+
+    def grab(label):
+        m = re.search(rf"^\s*{label}\s*[：:]\s*(.+?)\s*$", head, re.M)
+        return m.group(1) if m else ""
+
+    return grab("书名"), grab("作者")
+
+
 def parse_source_name(source):
     """《书名》作者：作者.txt → (书名, 作者)"""
     stem = Path(source).stem
