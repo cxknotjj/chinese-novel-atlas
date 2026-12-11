@@ -270,13 +270,18 @@ def main():
         print(f"已写回 {target}：阈值 {thr} 章，{changed} 条状态被修正")
 
     if args.report:
-        rows = [v for v in out.values() if v["silent"] is not None]
-        rows.sort(key=lambda v: -v["silent"])
+        content_of = {f.get("id"): (f.get("content") or "")
+                      for f in data.get("foreshadows") or []}
+        rows = [(fid, v) for fid, v in out.items() if v["silent"] is not None]
+        rows.sort(key=lambda kv: -kv[1]["silent"])
         print(f"\n=== 沉默最久的 {min(12, len(rows))} 条 ===")
-        print(f"  {'沉默':>5}  {'最后提及':>8}  关键词")
-        for v in rows[:12]:
-            print(f"  {v['silent']:>5}  {v['last_mention_ch']:>8}  {'/'.join(v['keywords'])}")
-        active = [v for v in rows if v["silent"] <= args.min_silent]
+        print(f"  {'沉默':>5}  {'最后提及':>8}  伏笔  摘要")
+        for fid, v in rows[:12]:
+            # 只打关键词时，两条伏笔共用同一个关键词会输出两行一模一样的内容；
+            # 带上 id 与摘要前 12 字，才分得清是哪一条。
+            print(f"  {v['silent']:>5}  {v['last_mention_ch']:>8}  {fid}  "
+                  f"{content_of.get(fid, '')[:12]}  {'/'.join(v['keywords'])}")
+        active = [v for _, v in rows if v["silent"] <= args.min_silent]
         print(f"\n线索仍活跃（沉默 ≤{args.min_silent} 章）：{len(active)} 条")
         print(f"线索已断（沉默 >{args.min_silent} 章）：{len(rows) - len(active)} 条")
 

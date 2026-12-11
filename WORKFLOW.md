@@ -70,11 +70,13 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 ```
 
-**必须在分批抽取之前**：10 章一批看不到全书体系，各批各自编号必然错乱。`write` 产出可用的 `realms.json`（`order` 按常见境界序列排，不按首现章；`id` 为 `r_01`…；同义写法合并，`stages`/`desc`/`power_history` 留空），以及 `realms.candidate.json` 扫描统计。已存在 `realms.json` 不覆盖（人工改过的不能被盖掉），按本次扫描重建加 `--force`。
+**必须在分批抽取之前**：10 章一批看不到全书体系，各批各自编号必然错乱。`write` 一次产出三层：`realms.scan.json`（机器扫描结果，可整份重写）、`realms.overrides.json`（人工结论，重扫不覆盖，不存在时按空处理）、`realms.json`（两者合成的权威文件，merge 只读它）。
 
-**验收**：对照 `realms.candidate.json` 的权重与命中句核对排序；总述点名的境界都留下（不要因前 N 章没人具名就删级）；`order` 从 1 连续递增。没命中境界词的书（都市/悬疑/短篇）**不产出文件**，直接往下抽，`realms` 留空。
+扫描给的是可用初稿，不是待转手的候选：顺序来自枚举句、上下位句、数词族等文本关系，不来自内置境界序列；体系分族（`families[]`，一套修为一个 `family`），`rank` 只是族内层次、允许并列；`stages` 只从「每一 X 又分…」与「X 期分为…」两类句式抽，抽不到就留空；每条都带 `evidence`（坐标 + 引文）。
 
-**可选**：不带子命令 = `scan` 只看报告不写文件；`check realms.json` 校验结构与 order。
+**验收**：跑 `review` 看可疑项，对照 `realms.scan.json` 的证据核对；总述点名的境界都留下（不要因前 N 章没人具名就删级）。要调整就改 `realms.overrides.json` 再跑 `synthesize`，不要手改 `realms.json`（下次合成会被覆盖）。没命中境界句式的书（都市/悬疑/短篇）**不产出权威文件**，直接往下抽，`realms` 留空。
+
+**可选**：不带子命令 = `scan` 只看报告不写文件；`review` 列待确认清单；`synthesize` 按 scan + overrides 重新合成；`check realms.json` 校验结构与证据。
 
 ## 阶段 3 · 分批抽取 + 逐批自检（必做，最耗时）
 
