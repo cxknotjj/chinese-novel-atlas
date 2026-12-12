@@ -62,8 +62,8 @@
 ### 4.2 地点层级 overrides（#34）
 
 - 新文件：书目录 `place_levels.overrides.json`，格式仿 `realms.overrides.json`：稳定的 `schema` 标识 + 按地点 id 的结论条目（字段：`level` / `branch` / `parent` / 可选备注）。
-- `place_levels.py write`：仍只写 atlas，推导结果不进 overrides（理由见关键决策）；该文件完全由 agent 维护，只放人工结论。
-- merge：读回该文件，在 `merge_places()` 之后把结论套到 places 上（人工盖过批次值），其余流程不变。条目标 `source: "derived"` 时让位给同 id 的 `manual` 条目，不写 source 的按人工处理。
+- `place_levels.py write`：推导结果**同时写 atlas 与 overrides**——atlas 供本轮 validate/build，overrides 供下次 merge 重建。写 overrides 时只填空缺，已有条目（agent 结论）一律不动。
+- merge：读回该文件，在 `merge_places()` 之后把结论套到 places 上（覆盖批次值），其余流程不变。
 - `analyze.md` 第 7 步与 `WORKFLOW.md` 阶段 7 改为「结论写 `place_levels.overrides.json`」，不再要求改批次。
 
 ### 4.3 文档对照表与接口（#34、#36）
@@ -87,7 +87,7 @@
 |---|---|---|---|
 | 幂等的时间戳实现 | 内容哈希（用户决断） | 简单、同输入必然同值 | 输入未变就不重写：需比对输入，复杂；保留 now()：继续非幂等 |
 | `analyzed_at` 的 schema 与展示 | 字段保留，说明与页脚文案改为「内容哈希」 | 幂等要求值不能再是时间，改字段名会波及 validate 的必需字段清单 | 新加一个时间字段另存：多一个不稳定来源，与幂等目标冲突 |
-| 推导结果是否写 overrides | 不写；`place_levels write` 只写 atlas，`overrides` 只放人工结论 | agent 若改一条 derived 条目而漏改 source，下次 write 会当过期清掉，静默丢结论；只放人工条目规则最简单 | 推导也写入并标 source=derived：需要额外的版本/指纹判断，解决自身引入的问题 |
+| 推导结果是否写 overrides | 写：推导结果同时落 atlas 与 overrides，已有条目一律不动 | 只写 atlas 会让推导结论被下次 merge 冲掉，等于白写；「已有不动」让人工结论天然优先，无需 source 标记 | 标 source=derived 再按来源区分覆盖：agent 改条目漏改 source 会被静默清掉，引入自身要解决的问题 |
 | 对照表放哪 | `SKILL.md` 主，`WORKFLOW.md` 留一份（用户决断） | skill 用户与仓库开发者各看各的入口 | 只放 `schema.md`：拆书用户看不到 |
 | 新文件名与优先级 | `place_levels.overrides.json`，人工大过脚本（用户决断） | 与已有 overrides 同类；agent 判断优先级最高 | 复用批次文件：地点审计在 merge 之后，改批次要多一轮；脚本盖人工：会抹掉判断 |
 | 推导条目过期 | 不处理（用户纠正） | agent 在阶段 7 给结论后紧接着 merge，无过期场景 | 记批次摘要自动失效：解决不存在的问题 |
@@ -108,7 +108,7 @@
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
 | 单元：幂等 | `.venv/Scripts/python.exe -m pytest tests/test_merge_io_contract.py -q` | 两次 merge 字节一致、内容哈希为 16 位 hex | 通过：5 passed（含地点 overrides 用例） |
-| 单元：地点 overrides | 同上：人工盖 derived、无 source 按人工、merge 读回生效、write 不碰人工文件 | 人工优先、重跑不丢 | 通过 |
+| 单元：地点 overrides | 同上：add 只填空缺、按 id 套用、merge 读回生效、write 写两处且不碰已有条目、推导跨 merge 不丢 | 人工优先、重跑不丢 | 通过 |
 | 单元：原有回归 | `.venv/Scripts/python.exe -m pytest tests -q` | 全部通过 | 通过：566 passed、583 subtests passed |
 | 全量 / CI | 全量同上行；`.venv/Scripts/python.exe -m unittest discover -s tests` | 通过 / OK | 通过：Ran 552 tests，OK |
 | 真实书回归 | 凡人修仙传临时副本连续 merge 两次，对 atlas 全切片 + merge-log + progress 取 SHA256 | 两次逐字节一致 | 通过：17 个文件哈希全部一致 |

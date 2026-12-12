@@ -7,7 +7,7 @@
 **重复合并字节级一致；地点层级结论有专门的输入文件。**
 
 - `analyzed_at` 改为内容哈希（16 位 hex），`merge-log.json` 的 `generated_at` 与 `progress.json` 的 `at` 同步。同一输入连续 merge，`atlas/` 全切片、`manifest.json`、三份日志逐字节一致；`anomalies` 的 `generated_at`、导出页脚文案跟着改，不再是时间语义。
-- 新文件书目录 `place_levels.overrides.json`：地点 `level` / `branch` / `parent` 的人工结论写这里，优先级高于 `place_levels write` 的脚本推导；merge 每次读回套用，重跑不丢。`place_levels write` 仍只写 atlas，推导结果不进这个文件。
+- 新文件书目录 `place_levels.overrides.json`：地点 `level` / `branch` / `parent` 的结论写这里，merge 每次读回套用，重跑不丢。`place_levels write` 把推导结果同时写进 atlas 与这个文件（atlas 供本轮用、overrides 供下次 merge 重建）；文件里已有的条目一律不动，agent 结论不会被脚本覆盖。
 - `atlas/` 明确定位为 merge 生成的最终产物、不要手改（下次整体重建）。`SKILL.md` 与 `WORKFLOW.md` 补「数据错了改哪里」对照表：实体归并、境界、地点层级、地图、抽取内容、书身份各有唯一输入文件。`README.md`、`schema.md` 的「唯一事实源」措辞同步改。
 - `merge_book()` docstring 与输入面清单按实际代码改写；`--out` 只影响 `merge-log.json` 的父目录。
 

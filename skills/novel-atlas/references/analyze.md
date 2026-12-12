@@ -285,7 +285,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 5. 简介里提到但原文没写的，以原文为准；简介可能只是在说邻国、邻接或势力范围。
 6. 首现倒挂（父级 `first_ch` 晚于子级）多数是父级地名出现得晚，回原文确认，不要为了让顺序好看改错章。
 
-确认后把结论写进书目录的 `place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`），再按 `merge → place_levels write → audit → validate` 重跑。文件里只放人工结论，优先级高于 `place_levels write` 的脚本推导；`write` 的推导结果只写 atlas，不进这个文件。只改 `atlas/` 会被下次 merge 冲掉。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
+确认后把结论写进书目录的 `place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`），再按 `merge → place_levels write → audit → validate` 重跑。`place_levels write` 会把推导结果同时写进 atlas 和这个文件，供下次 merge 读回；**已有的条目一律不动**——所以 agent 改过的结论不会被脚本覆盖。只改 `atlas/` 会被下次 merge 冲掉。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
 
 `audit` 的退出码只反映结构问题；简介线索是给 agent 判断的，不会因为没改而失败。`place_levels.py ... check` 才是出图前的硬门槛：退出码 1 表示有地点定不了级（缺父级容器、父级自己也缺，或把宗门 / 洞府 / 殿阁写成了 L1 根）。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
 

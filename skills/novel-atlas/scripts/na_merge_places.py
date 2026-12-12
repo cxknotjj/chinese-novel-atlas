@@ -9,10 +9,6 @@ PLACE_OVERRIDES = "place_levels.overrides.json"
 PLACE_OVERRIDES_SCHEMA = "place-levels-overrides/1"
 # overrides 里可改的层级字段。人工条目盖过批次值；其余字段不在此文件里管。
 PLACE_FIELDS = ("level", "branch", "parent")
-# source=derived 的条目是脚本推导值，人工条目出现时让它让位。
-# 没写 source 的条目按人工处理（保护既有结论）。
-DERIVED = "derived"
-MANUAL = "manual"
 
 
 def read_place_overrides(root):
@@ -31,23 +27,12 @@ def read_place_overrides(root):
         raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑 merge")
 
 
-def is_manual(item):
-    """没写 source 的旧条目按人工处理，避免升级时把既有结论当成可覆盖的。"""
-    return (item or {}).get("source", MANUAL) != DERIVED
-
-
 def apply_place_overrides(places, items):
-    """把人工结论套到归并且的地点上：按 id 命中，只改已知字段，不新建地点。
-
-    同一 id 同时有 derived 与 manual 条目时只应用 manual，人工大过脚本。
-    """
+    """把 overrides 的结论套到归并且的地点上：按 id 命中，只改已知字段，不新建地点。"""
     by_id = {p.get("id"): p for p in places}
-    manual = {it.get("id"): it for it in items if is_manual(it)}
-    derived = {it.get("id"): it for it in items
-               if not is_manual(it) and it.get("id") not in manual}
     applied = 0
-    for pid, it in {**derived, **manual}.items():
-        target = by_id.get(pid)
+    for it in items:
+        target = by_id.get(it.get("id"))
         if target is None:
             continue
         for k in PLACE_FIELDS:
@@ -55,6 +40,27 @@ def apply_place_overrides(places, items):
                 target[k] = it[k]
         applied += 1
     return applied
+
+
+def add_place_overrides(items, additions):
+    """把推导结果补进 overrides：只填空缺，已有条目（人工结论）一律不动。"""
+    out = [dict(it) for it in items]
+    have = {it.get("id") for it in out}
+    for entry in additions:
+        pid = entry.get("id")
+        if pid in have:
+            continue
+        out.append(dict(entry))
+        have.add(pid)
+    return out
+
+
+def write_place_overrides(root, items):
+    """写 overrides 文件。没有条目且没有旧文件时不建文件。"""
+    p = Path(root) / PLACE_OVERRIDES
+    if items or p.exists():
+        p.write_text(json.dumps({"schema": PLACE_OVERRIDES_SCHEMA, "items": items},
+                                ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def merge_places(batches, taken_ids=None, entity_names=None):
