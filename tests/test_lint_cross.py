@@ -176,11 +176,22 @@ class BatchRuleParityTest(unittest.TestCase):
         errors, _ = check(b, {}, None)
         self.assertTrue(any("不是人物" in e for e in errors), errors)
 
-    def test_power_history_must_be_strictly_increasing(self):
-        b = {"entities": [{"id": "e_a", "name": "甲", "type": "character",
-                           "power_history": [{"ch": 5}, {"ch": 5}]}]}
-        errors, _ = check(b, {}, None)
-        self.assertTrue(any("未严格递增" in e for e in errors), errors)
+    def test_power_history_may_repeat_a_chapter_but_not_go_back_or_repeat_an_entry(self):
+        """去重键是 (章号, 境界, 小阶段)：同章换了境界或小阶段是两条事实，不算重复。"""
+        def errors_for(history):
+            b = {"entities": [{"id": "e_a", "name": "甲", "type": "character",
+                               "power_history": history}]}
+            return [e for e in check(b, {}, None)[0] if "power_history" in e]
+
+        same_chapter = [{"ch": 5, "realm": "r_a", "stage": "初期"},
+                        {"ch": 5, "realm": "r_a", "stage": "中期"},
+                        {"ch": 5, "realm": "r_b"}]
+        self.assertEqual(errors_for(same_chapter), [])
+        self.assertTrue(any("章号回退" in e for e in errors_for(
+            [{"ch": 6, "realm": "r_a"}, {"ch": 5, "realm": "r_b"}])))
+        self.assertTrue(any("重复了同一条" in e for e in errors_for(
+            [{"ch": 5, "realm": "r_a"}, {"ch": 5, "realm": "r_a"}])))
+        self.assertTrue(any("缺少境界" in e for e in errors_for([{"ch": 5}, {"ch": 5}])))
 
     def test_foreshadow_content_too_long_is_warning(self):
         b = {"foreshadows": [{"id": "f_a", "content": "很" * 51}]}

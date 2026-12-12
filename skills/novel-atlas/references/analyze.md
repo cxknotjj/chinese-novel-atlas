@@ -101,6 +101,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 | `realms.scan.json` | 机器 | 本轮扫描结果，可整份重写；也是下一轮的 diff 基线 |
 | `realms.overrides.json` | agent / 人 | 人工结论，**不会被重扫覆盖**；不存在时按空处理 |
 | `realms.json` | 合成 | 权威文件，merge 只读它 |
+| `realms.pending.json` | merge 收位置，agent 写结论 | 抽取时遇到的体系外境界名；见下方「抽取时的体系外境界」 |
 
 扫描给的是**可用初稿**，不是需要人再转一手的候选：
 
@@ -128,7 +129,15 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" review
 
 **不要因为「前 N 章没有具名修士」删掉某几级。** 境界体系是世界设定，`power_history` 里暂时没人引用不代表它不存在。只有同义写法（同一境界的两种叫法）才合并。
 
-**catalog 的境界段写「未生成」时，不产出权威文件**——可能是定义句的句式没命中（扫不到不代表没有），也可能是这本书确实没有修为设定（都市 / 悬疑 / 短篇常见）。对照原文确认过有的，先写 `realms.overrides.json` 再往下抽；确实没有的不要为凑结构硬造境界，`realms` 保持空数组即可。
+**catalog 的境界段写「未生成」时，不产出权威文件**——可能是定义句的句式没命中（扫不到不代表没有），也可能是这本书确实没有修为设定（都市 / 悬疑 / 短篇常见）。对照原文确认过有的，先写 `realms.overrides.json` 再往下抽；确实没有的不要为凑结构硬造境界，`realms` 保持空数组即可。缺失权威文件时境界体系为空，抽取照常进行，不要从批次里凑一个体系出来。
+
+**抽取时的体系外境界**：第 3 步才会读到"第 N 章某人到了某个境界"，这些境界未必在第 2 步的权威表里。遇到时照原文把名字写进 `power_history.realm`（不要编 id）；merge 会把认不出的名字收进 `realms.pending.json`（带实体、章号、备注、来源批次），并扣下相关条目不写进 `atlas/`。每批取目录时 `catalog.py` 的境界段也会列出还没结论的名字。对照原文复核后，在这个清单里给每个名字写 `status`：
+
+- `realm`：确实是境界——补齐 `family` / `rank` / `stages`，再跑 `realms.py synthesize` 让它进入 `realms.json`，之后重跑 merge 才生效；
+- `alias`：是已有境界的别名——写 `alias_of`（目标 id 或名字），重跑 merge 时相关条目改写到目标境界；
+- `ignore`：不是境界——重跑 merge 时丢弃相关条目。
+
+结论写在清单里不会丢：merge 重跑只刷新 `seen`，不动人工字段；条目也不删除，同一名字不会再当成新名字。脚本只负责召回，不替你判断一个名字是不是境界。
 
 只想看扫描结果不写文件用 `scan`（不带子命令等同 `scan`）；校验用 `check realms.json`（相对路径先在书目录里找）。
 
@@ -210,7 +219,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema-spatial.md`），merge 会把其中 atlas 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样写进 atlas 的 spatial 切片并校验引用的地点 id；没有该文件时，spatial 切片的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 
-境界体系在这里不需要再处理——第 2 步的 `realms.json` 已经生效。合并输出里会有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去，先看那一步的提示再重跑。
+境界体系以第 2 步的 `realms.json` 为准。合并输出里有一行 `境界体系 N 级（来自 realms.json）`，数字对不上就是体系没写进去。抽取时写进 `power_history.realm` 的体系外名字会在这一步收进 `realms.pending.json`、扣下不写进 `atlas/`，并在终端报出待处理数量；到清单里写结论后重跑 merge 即可生效（见第 2 步「抽取时的体系外境界」）。
 
 书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置。要改就在命令行传一次，值会写回 `meta.json`；`atlas/meta.json` 每次都按「命令行 > `meta.json` > 默认」重算。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
 

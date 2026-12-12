@@ -147,12 +147,15 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
 
-    # power_history 同章重复 / 章号回退，merge 后会在 validate.py 规则6 集中爆；
-    # 批次阶段就按严格递增判，免得十几条错误留到最后返工。
+    # power_history 的章号回退、同一条重复，merge 后会在 validate.py 规则6 集中爆；
+    # 批次阶段就报出来，免得十几条错误留到最后返工。重复的判法与 merge、validate
+    # 一致：(章号, 境界, 小阶段)。同章换了境界或小阶段是两条事实，不算重复。
+    # realm 是体系里没有的境界名时（agent 照原文写了名字）这里不判对错：lint 看不到
+    # realms.json，交给 merge 收进待处理清单。
     for e in batch.get("entities") or []:
         if not isinstance(e, dict):
             continue
-        prev = None
+        prev, keys = None, set()
         for item in e.get("power_history") or []:
             if not isinstance(item, dict):
                 err("power_history_not_object",
@@ -163,10 +166,20 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                 err("power_history_ch_invalid",
                     f"实体 {e.get('id')} 的 power_history 章号不是整数：{ch}")
                 continue
-            if prev is not None and ch <= prev:
+            if not isinstance(item.get("realm"), str) or not item["realm"].strip():
+                err("power_history_realm_missing",
+                    f"实体 {e.get('id')} 的 power_history 缺少境界（ch{ch}）："
+                    "体系里有就写它的 id，没有就写原文里的境界名")
+            if prev is not None and ch < prev:
                 err("power_history_order",
-                    f"实体 {e.get('id')} 的 power_history 章号未严格递增："
-                    f"ch{ch} 出现在 ch{prev} 之后（同章多条请合并）")
+                    f"实体 {e.get('id')} 的 power_history 章号回退："
+                    f"ch{ch} 出现在 ch{prev} 之后")
+            key = (ch, item.get("realm"), item.get("stage"))
+            if key in keys:
+                err("power_history_duplicate",
+                    f"实体 {e.get('id')} 的 power_history 在 ch{ch} 重复了同一条"
+                    f"（{item.get('realm')}·{item.get('stage') or '无小阶段'}）：合并成一条")
+            keys.add(key)
             prev = ch
 
     known = ids | {str(i) for i in (known_ids or ())}

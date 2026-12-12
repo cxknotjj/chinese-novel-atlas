@@ -16,7 +16,7 @@
 
     realms.py --book <书>                  # scan：只打印报告
     realms.py --book <书> write            # 扫描 → scan.json → 合成 realms.json
-    realms.py --book <书> synthesize       # 只按 scan + overrides 重新合成
+    realms.py --book <书> synthesize       # 只按 scan + overrides + 待处理清单重新合成
     realms.py --book <书> review           # 待确认清单（按可疑度排序）
     realms.py --book <书> check realms.json
 """
@@ -32,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.merge.realms import PENDING_FILE, pending_status, read_pending  # noqa: E402
 from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
 
 SCHEMA_VERSION = 3
@@ -1079,10 +1080,38 @@ def index_overrides(ov):
     return idx, fam_idx
 
 
-def synthesize(scan, ov):
-    """权威 = scan 全量 − exclude + overrides 新增 + overrides 覆盖 + overrides 的记忆线。"""
+def pending_adds(items):
+    """清单里标为「是境界」的条目，转成与 overrides 的 add 相同的形状。
+
+    分批抽取时才发现、扫描里没有的境界：agent 复核后在清单里写下族与层次，
+    这里把它们当成人已确认的条目并入。没写层次的没法定位，直接指出是哪一条。
+    """
+    out = []
+    for it in items or []:
+        if it.get("status") != "realm" or not it.get("name"):
+            continue
+        rank = it.get("rank")
+        if not isinstance(rank, int) or isinstance(rank, bool):
+            raise SystemExit(f"{PENDING_FILE}：「{it['name']}」标为 realm，但没写 rank"
+                             "（族内层次的整数）。补上后重跑 synthesize")
+        chs = [s.get("ch") for s in it.get("seen") or [] if isinstance(s.get("ch"), int)]
+        out.append({"name": it["name"], "action": "add",
+                    "family": it.get("family") or "默认", "rank": rank,
+                    "stages": list(it.get("stages") or []),
+                    "first_ch": min(chs) if chs else None,
+                    "evidence": {"coordinate": f"ch{min(chs)}"} if chs else {},
+                    "origin": "manual", "verified": False})
+    return out
+
+
+def synthesize(scan, ov, pending=None):
+    """权威 = scan 全量 − exclude + overrides 新增 + 清单里确认的境界 + overrides 覆盖
+    + overrides 的记忆线。"""
     ov = ov or {}
     idx, fam_idx = index_overrides(ov)
+    # 同名条目以 overrides 为准：它是更明确的结论（例如把它排除了）
+    for patch in pending_adds(pending):
+        idx.setdefault(patch["name"], patch)
     out_fams, fam_by_name = [], {}
     id_owner = {}
 
@@ -1296,7 +1325,7 @@ def check(book, spec_path, as_json=False):
                 warns.append({"rule": "realm.name.absent", "realm": r.get("id"),
                               "msg": f"名字未在原文出现：{r['name']}"})
 
-    # power_history：引用存在、小阶段匹配、章号递增、同族跌境。
+    # power_history：引用存在、小阶段匹配、章号不回退、同族跌境。
     # 有 atlas 时以数据里的时间线为准（那才是下游真正会读到的）；否则退回
     # realms.json 里那份（迁移完、还没 merge 的中间态）。
     idx = {r["id"]: r for r in realms if r.get("id")}
@@ -1325,10 +1354,11 @@ def check(book, spec_path, as_json=False):
             if prev is not None:
                 a = idx.get(prev.get("realm"))
                 if isinstance(p.get("ch"), int) and isinstance(prev.get("ch"), int) \
-                        and p["ch"] <= prev["ch"]:
+                        and p["ch"] < prev["ch"]:
                     errs.append({"rule": "power_history.order", "entity": eid,
-                                 "msg": f"ch{p['ch']} 章号未严格递增"})
-                if a and r.get("family") == a.get("family") \
+                                 "msg": f"ch{p['ch']} 章号回退（上一条是 ch{prev['ch']}）"})
+                # 同章的多条（换了境界或小阶段）没有先后，不比高低
+                if a and p["ch"] != prev.get("ch") and r.get("family") == a.get("family") \
                         and r.get("rank", 0) < a.get("rank", 0):
                     warns.append({"rule": "power_history.regress", "entity": eid,
                                   "msg": f"由 {a['name']} 降到 {r['name']}（跌境？）"})
@@ -1375,8 +1405,8 @@ def read_overrides(book):
     return load_json(Path(book) / OVERRIDES_FILE, {}) or {}
 
 
-def write_synthesized(book, scan, ov):
-    out = synthesize(scan, ov)
+def write_synthesized(book, scan, ov, pending=None):
+    out = synthesize(scan, ov, pending)
     if not out["realms"]:
         return out, None
     path = Path(book) / REALMS_FILE
@@ -1418,6 +1448,12 @@ def review(book):
             print(f"    → 与 {cf['with']} 冲突：{cf.get('note', '')}")
         if not r.get("verified"):
             print(f"    → 确认：{{\"name\": \"{r['name']}\", \"action\": \"accept\"}}")
+    todo = [it for it in read_pending(book)
+            if pending_status(it) == "pending" and it.get("seen")]
+    if todo:
+        names = "、".join(it["name"] for it in todo[:8])
+        print(f"\n抽取阶段发现 {len(todo)} 个体系里没有的境界名，还没处理：对照原文确认后，"
+              f"把结论写进 {PENDING_FILE}（{names}）")
     low = [c for c in (scan.get("candidates") or [])
            if c["confidence"] <= 0.5 and c["name"] not in {r["name"] for r in realms}]
     if low:
@@ -1465,7 +1501,8 @@ def main():
         return 0
 
     if args.mode == "synthesize":
-        out, path = write_synthesized(book, read_scan(book), read_overrides(book))
+        out, path = write_synthesized(book, read_scan(book), read_overrides(book),
+                                      read_pending(book))
         if args.json:
             emit_json("realms synthesize", book, 0, realms=len(out["realms"]),
                       families=len(out["families"]), file=str(path) if path else None)
@@ -1486,7 +1523,7 @@ def main():
         scan_path = Path(book) / SCAN_FILE
         scan_path.write_text(json.dumps(scan, ensure_ascii=False, indent=2) + "\n",
                              encoding="utf-8")
-        out, spec_path = write_synthesized(book, scan, read_overrides(book))
+        out, spec_path = write_synthesized(book, scan, read_overrides(book), read_pending(book))
         if args.json:
             emit_json("realms write", book, 0, chapters=len(chapters),
                       families=len(scan["families"]), realms=len(scan["realms"]),

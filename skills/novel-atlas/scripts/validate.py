@@ -329,6 +329,8 @@ def validate(data, report, chunk_meta=None, book=None):
             report.err("规则5", f"可比域 {f.get('name')} 的 power_kind 越界：{f['power_kind']}")
 
     # ---------- 规则6 战力时间线 ----------
+    # 时间线按 (章号, 境界, 小阶段) 去重（merge 里完成）：同章允许有多条，换了境界或
+    # 小阶段就是两条事实。这里只拦章号回退；同章的相邻两条没有先后，不比高低。
     stages = {rid: set(r.get("stages") or []) for rid, r in realm.items()}
     for e in data.get("entities") or []:
         ph = e.get("power_history") or []
@@ -337,14 +339,19 @@ def validate(data, report, chunk_meta=None, book=None):
                 report.err("规则6", f"{e.get('name')} power_history 缺少章号：{p}")
                 continue
             if p.get("realm") not in realm:
-                report.err("规则6", f"{e.get('name')} 的境界 {p.get('realm')} 不在体系中")
+                report.err("规则6", f"{e.get('name')} 的境界 {p.get('realm')} 不在体系中"
+                                    "（抽取时发现的体系外境界由 merge 收进 realms.pending.json，"
+                                    "重跑 merge 即可）")
             elif p.get("stage") and stages[p["realm"]] and p["stage"] not in stages[p["realm"]]:
                 report.err("规则6",
                            f"{e.get('name')} 的小阶段 {p['stage']} 不属于 {p['realm']}")
-            if i and isinstance(ph[i - 1].get("ch"), int) and p["ch"] <= ph[i - 1]["ch"]:
-                report.err("规则6", f"{e.get('name')} power_history 章号未严格递增（ch{p['ch']}）")
-            if i and p.get("realm") in realm and ph[i - 1].get("realm") in realm:
-                a, b = realm[ph[i - 1]["realm"]], realm[p["realm"]]
+            prev = ph[i - 1] if i else None
+            if prev and isinstance(prev.get("ch"), int) and p["ch"] < prev["ch"]:
+                report.err("规则6", f"{e.get('name')} power_history 章号回退"
+                                    f"（ch{p['ch']} 排在 ch{prev['ch']} 之后）")
+            if prev and p.get("realm") in realm and prev.get("realm") in realm \
+                    and p["ch"] != prev.get("ch"):
+                a, b = realm[prev["realm"]], realm[p["realm"]]
                 # 只有同一可比域内才谈得上「跌境」；跨族不可比，比了就是错。
                 if a.get("family") == b.get("family") and b.get("rank", 0) < a.get("rank", 0):
                     report.warn("跌境", f"{e.get('name')} 在 ch{p['ch']} 由 "

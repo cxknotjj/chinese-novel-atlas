@@ -17,7 +17,9 @@ from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
 from .foreshadows import apply_status, attach_mentions, merge_foreshadows
 from .places import merge_places
-from .realms import apply_power_history, load_realms, view_index
+from .realms import (PENDING_FILE, apply_pending, apply_power_history, collect_pending,
+                     load_realms, merge_pending, order_power_history, pending_status,
+                     read_pending, view_index, write_pending)
 from .relations import merge_relations
 from .spatial import load_spatial
 
@@ -177,7 +179,33 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     merge_log["summary"]["pruned_item_concepts"] = pruned
     merge_log["summary"]["output_entities"] = len(ents)
     realms, families, excluded_realms, realm_ph = load_realms(root, batches)
+    # 体系里没有的境界名先收进清单，再按清单里的结论处理时间线。没有结论的不进
+    # atlas/：否则要等 validate 到最后才报「境界不在体系中」，而那时已经没法补救。
+    found = collect_pending(batches, realms, excluded_realms)
+    pending = merge_pending(read_pending(root), found)
+    write_pending(root, pending)
+    dropped_ph, waiting = apply_pending(ents, pending["items"], realms)
     apply_power_history(ents, id_map, realms, realm_ph)
+    order_power_history(ents, realms)
+    status_of = {it["name"]: pending_status(it) for it in pending["items"]}
+    if not (root / "realms.json").exists():
+        print("  没有 realms.json：境界体系为空（先跑 realms.py --book <书目录> write）")
+    todo = [n for n in found if status_of.get(n) == "pending"]
+    # 写了结论却没生效的两种情况：确认的境界还没进 realms.json；别名的目标认不出
+    marked = [n for n in sorted(waiting) if status_of.get(n) == "realm"]
+    broken = [(it["name"], it.get("alias_of")) for it in pending["items"]
+              if pending_status(it) == "alias" and it["name"] in waiting]
+    if todo:
+        print(f"  待处理境界名 {len(todo)} 个（体系里没有，结论写在 {PENDING_FILE}）")
+    if marked:
+        print(f"  ⚠ {len(marked)} 个名字已标为境界、还没进 realms.json："
+              f"先跑 realms.py --book <书目录> synthesize（{'、'.join(marked[:5])}）")
+    if broken:
+        print(f"  ⚠ {len(broken)} 个名字标为别名、但 alias_of 认不出："
+              + "、".join(f"{n} → {t}" for n, t in broken[:5]))
+    if dropped_ph:
+        merge_log["summary"]["power_history_held"] = dropped_ph
+    merge_log["summary"]["realm_names_pending"] = len(todo)
 
     alive = {e["id"] for e in ents}
     rels = drop_dangling_relations(rels, alive)
@@ -266,6 +294,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         "families": len(families),
         "excluded_realms": len(excluded_realms),
         "pending_realms": sum(1 for r in realms if not r.get("verified")),
+        "realm_pending": len(todo),
         "places": len(places),
         "concepts": len(concepts),
         "spatial": len(spatial_relations),

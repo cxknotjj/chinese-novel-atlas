@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.2.0 — 2026-12-12
+
+**抽取时才发现的境界有出口：进待处理清单；战力时间线的口径四处统一。**
+
+- 分批抽取遇到权威 `realms.json` 里没有的境界时，`power_history.realm` 照原文写名字即可，不用编 id。merge 认不出就收进书目录的 `realms.pending.json`（带实体、章号、备注、来源批次），相关条目扣下不进 `atlas/`，不再拖到 `validate` 才报错。
+- 清单由 agent 复核后写结论：`realm`（补齐 `family`/`rank`/`stages` 后跑 `realms.py synthesize` 进权威文件）、`alias`（写 `alias_of`，merge 时改写到目标境界）、`ignore`（丢弃）。merge 重跑只刷新 `seen`，不覆盖结论、不删条目。每批 `catalog.py` 的境界段也能看到还没结论的名字。
+- 战力时间线统一按 `(章号, 境界, 小阶段)` 去重：同章允许有多条（换境界或换小阶段各算一条），`validate` 规则 6 只拦章号回退；人工时间线同键优先。以前同章换阶段会被压掉、同章不同境界会被误报成跌境。
+- 没有 `realms.json` 时不再从批次凑体系（各批只看十来章，凑出的顺序不可信）：体系为空，批次里的境界名走上面的清单。`batch_template.md` 与 `catalog.py` 的提示统一为「体系为空时 `realms` 留空」。
+- 已有书：重跑 `merge.py` 生成清单、写结论后再按上述流程重跑；确认的新境界要跑 `realms.py synthesize` 才进 `realms.json`。
+
 ## 4.1.1 — 2026-12-12
 
 **境界定义句认得更多句式；取不到主语的族改叫「默认」。**

@@ -7,8 +7,8 @@
 payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到 merge
 将会采用的规范 id（实体与地点）与未回收伏笔，输出可直接粘贴的紧凑块。
 
-不写 atlas/，不改任何批次；只读 out/batch-*.json、realms.json 与
-merge_overrides.json。
+不写 atlas/，不改任何批次；只读 out/batch-*.json、realms.json、realms.pending.json
+与 merge_overrides.json。
 """
 
 from __future__ import annotations
@@ -29,12 +29,16 @@ from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E40
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
+from novel_atlas.merge.realms import PENDING_FILE, collect_pending  # noqa: E402
 
 MAX_ENTITIES = 200
 MAX_ALIASES = 3
 MAX_FORESHADOWS = 120
 MAX_PLACES = 200
 MAX_CONTENT = 50
+# 清单里的结论在这里怎么称呼；没写结论的一律算待处理
+PENDING_LABEL = {"pending": "待处理", "realm": "已确认是境界（跑 synthesize 后生效）",
+                 "alias": "已归入已有境界", "ignore": "已标为不是境界"}
 
 
 def batch_index(name: str) -> int:
@@ -74,8 +78,8 @@ def build(book: Path, before: str = ""):
                   if f.get("payoff_ch") is None and f.get("status") != "dropped"]
 
     lines = []
-    lines.append("## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，"
-                 "不得新建或修改境界）")
+    lines.append("## 本书已确认的境界体系（权威；power_history 的 realm 用这里的 id，"
+                 "体系里还没有的境界直接写原文里的境界名）")
     if realms:
         fam_name = {f.get("id"): f.get("name") for f in realms_spec.get("families") or []}
         for r in sorted(realms, key=lambda x: (x.get("family") or "", x.get("rank") or 0,
@@ -87,6 +91,20 @@ def build(book: Path, before: str = ""):
         lines.append("（未生成：没有识别出境界体系——可能是定义句的句式没命中，也可能这本书没有"
                      "修为设定；确认有的话先写 realms.overrides.json。抽取时 realms 留空，不要自创等级）")
     lines.append("")
+
+    # 抽取时发现的、体系里还没有的境界名。只列出来：清单文件由 merge 写，这里不写。
+    found = collect_pending(pairs, realms, realms_spec.get("excluded") or [])
+    if found:
+        saved = load_json_if_exists(book / PENDING_FILE, {}) or {}
+        status = {it.get("name"): it.get("status") or "pending" for it in saved.get("items") or []}
+        lines.append(f"## 抽取阶段发现、体系里还没有的境界名（{len(found)} 个；"
+                     f"对照原文确认后把结论写进 {PENDING_FILE}）")
+        for name in sorted(found):
+            first = min(found[name], key=lambda s: (s.get("ch") is None, s.get("ch") or 0))
+            where = f"ch{first['ch']}" if isinstance(first.get("ch"), int) else "章号未写"
+            who = f" {first['entity']}" if first.get("entity") else ""
+            lines.append(f"{name}｜{where}{who}｜{PENDING_LABEL.get(status.get(name), status.get(name))}")
+        lines.append("")
 
     # 正名在前、id 在后：名字才是抽取时认人的依据，id 只是要抄对的键。
     lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
@@ -129,6 +147,7 @@ def build(book: Path, before: str = ""):
         "places": len(places),
         "open_foreshadows": len(open_fores),
         "realms": len(realms),
+        "realm_pending": len(found),
         "hash": digest,
     }
     return header + body, counts, notes

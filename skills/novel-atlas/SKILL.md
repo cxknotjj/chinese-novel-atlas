@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 4.1.1
+version: 4.2.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -61,6 +61,7 @@ output/{书名}/             ← --book 就是这一层
 ├── realms.json            境界体系（权威，v3）
 ├── realms.scan.json       境界扫描层（机器，可重写）
 ├── realms.overrides.json  境界人工层（不会被重扫覆盖）
+├── realms.pending.json    抽取时的体系外境界名（merge 收集，agent 写结论）
 └── index.html             单页地图集（build 产出）
 ```
 

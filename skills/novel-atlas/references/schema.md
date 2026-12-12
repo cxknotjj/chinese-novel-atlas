@@ -234,6 +234,7 @@ A 和 C 就是并列的同一个 rank —— 编一个连续序号等于替作�
 | `realms.scan.json` | `realms.py write` | 可整份重写 | 机器这一轮看到的结果；也是 diff 基线 |
 | `realms.overrides.json` | agent / 人 | **不能** | 人工结论：接受、排除、改 rank、拆族、补 stages |
 | `realms.json` | `realms.py synthesize` | 由合成结果覆盖 | 权威文件，下游只认它 |
+| `realms.pending.json` | merge 写 `seen`，agent 写结论 | `seen` 每次重算，其余字段保留 | 抽取时遇到的体系外境界名；`status` 取 `pending`/`realm`/`alias`/`ignore` |
 
 合成规则：`scan` 全量 − `overrides` 里 exclude 的 + overrides 新增的
 + overrides 覆盖同名字段（`family` / `path` / `rank` / `stages` / `desc` / `aliases` / `verified`）
@@ -362,10 +363,12 @@ id 是**不透明句柄**：改名不改 id（用 `aliases`），也从 id 反�
 
 | 字段      | 说明                            |
 | ------- | ----------------------------- |
-| `ch`    | 达到该境界的章号，**严格递增**             |
-| `realm` | 对应 `realms[].id`              |
+| `ch`    | 达到该境界的章号，**不能回退**；同章允许多条（换境界或换小阶段各算一条） |
+| `realm` | 对应 `realms[].id`；抽取批次里体系外的境界可写原文名字，merge 收进 `realms.pending.json` 并扣下不进 atlas |
 | `stage` | 小阶段名，须在对应 `realms[].stages` 内 |
 | `note`  | 突破契机（"服筑基丹"）                  |
+
+去重键是 `(ch, realm, stage)`：同章同境界同小阶段才算重复；小阶段不同是两条事实。人工时间线与批次条目同键时人工优先。
 
 **这个字段能回答三个问题**：
 
@@ -660,7 +663,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 3. `relations.type` 必须在 8 类内
 4. `weight` / `tension` / `importance` 在 0–1
 5. `realms[].family` 存在、`(family, path, rank)` 唯一、同族 `name` 唯一；`rank` 不要求连续
-6. `power_history[].ch` 严格递增，`stage` 必须在对应 `realms.stages` 内
+6. `power_history[].ch` 不能回退（同章允许多条），`realm` 必须在体系中，且 `stage` 属于对应 `realms.stages`；体系外名字由 merge 收进清单，不该出现在 atlas 里
 7. `places.parent` 与 `entities.parent` 各自不能成环
 8. `chapters[].ch` 唯一且都落在 1..chapters；全量分析时须覆盖 1..已分析章数，摘要摘录时允许断档（校验器给警告）
 9. `foreshadows.payoff_ch` 若存在必须 ≥ `plant_ch`

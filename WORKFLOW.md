@@ -88,13 +88,14 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
    python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md
    ```
 
-   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。
+   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。境界段还会列出体系外、尚未结论的名字——这是只读预演，不写 `atlas/`、不改批次。
 
 2. **写批次**：只读当前批次的 `chapters/ch-XXXX.txt`，按 `scripts/batch_template.md` 写成 `out/batch-XX.json`。要点：
 
    - 证据是 `{coordinate, quote}`，`quote` 逐字摘录该段原文、≤120 字、不含换行；有段落写 `chN:pM`，只有章级写 `chN`，`pM` 必须落在该章非空段范围内。
    - `places` 必带 `level`(1–4) 与 `branch`(continent/ocean/realm)，判定口径见 `references/place-taxonomy.md`；merge 不会生成这两个字段。地点 id 必须跨批唯一并沿用 `{{PLACES}}` 里的首次 id；`parent` 只写地点 id，势力归属写 `attrs.所属势力`，写 `e_` 实体 id 会被单批 lint 直接拒绝。
    - 关系按无向去重：同一对实体 + 同一 type 不管 s/t 顺序都并一条，抽取时不必纠结方向，补证据就再写一条同 type。
+   - 本批原文出现体系里没有的境界时，`power_history.realm` 照原文写名字，不要编 id；merge 会把它收进书目录的 `realms.pending.json`，等 agent 在清单里写结论。同章可以有多条时间线（换境界或换小阶段各算一条），章号不要回退。
    - 写完该批就丢弃原文，**不把整本书塞进上下文**；已有且章号对得上的批次直接跳过（断点续跑）。
 
 3. **逐批自检**：
@@ -132,7 +133,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --names "某角色" --fields id,name,first_ch
 ```
 
-**验收**：输出打印「境界体系 N 级（来自 realms.json）」、章节覆盖率 100%（只拆部分章时按范围）；无「拒绝合并」。
+**验收**：输出打印「境界体系 N 级（来自 realms.json）」、章节覆盖率 100%（只拆部分章时按范围）；无「拒绝合并」。抽取时遇到的体系外境界名会进书目录的 `realms.pending.json`、扣下不写进 `atlas/`；终端报出待处理数量时，到清单里写结论（`realm` 还要跑 `realms.py synthesize` 让它进 `realms.json`），再重跑 merge。清单重跑不丢结论。
 
 **可选**：
 
