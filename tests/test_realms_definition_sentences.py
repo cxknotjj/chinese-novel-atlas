@@ -1,0 +1,174 @@
+"""境界定义句的句式与族名（bug.md #23、#24）。
+
+扫描器是召回层：这些用例只守住「常见写法能取出完整的链、族名不出现残字」，
+不要求脚本判断出哪些列表真的不是等级体系——那一步交给复核。
+
+句子都用通用境界名，不取自任何一本书。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+import realms as R  # noqa: E402
+
+
+def scan(*chapters):
+    """把每段文字各写成一章，返回 build_scan 的结果。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        book = Path(tmp) / "book"
+        (book / "chapters").mkdir(parents=True)
+        for i, text in enumerate(chapters, 1):
+            (book / "chapters" / f"ch-{i:03d}.txt").write_text(text, encoding="utf-8")
+        return R.build_scan(R.load_chapters(book))
+
+
+def chains(result):
+    """{族名: 按层次排好的境界名}。"""
+    out = {}
+    for fam in result["families"]:
+        rows = sorted((r for r in result["realms"] if r["family_name"] == fam["name"]),
+                      key=lambda r: r["rank"])
+        out[fam["name"]] = [r["name"] for r in rows]
+    return out
+
+
+def thrice(sentence):
+    """同一段写三章：定义句里的数量对不上时，条目靠反复出现才被采信。"""
+    return [sentence] * 3
+
+
+class DefinitionSentencesTest(unittest.TestCase):
+    """同一条等级链的几种常见写法。"""
+
+    FORMS = {
+        "动词后带冒号": "修仙境界共分三层：炼气、筑基、结丹。",
+        "共分 N 层加冒号": "修仙境界共分三层：炼气、筑基、结丹。",
+        "共有 N 层加冒号": "修仙境界共有三层：炼气、筑基、结丹。",
+        "量词在上一小句": "修仙境界共分三层，分别是炼气、筑基、结丹。",
+        "分成": "修仙境界分成三层：炼气、筑基、结丹。",
+        "分作": "修仙境界分作三层：炼气、筑基、结丹。",
+        "以三个境界收尾": "修仙境界共分炼气、筑基、结丹三个境界。",
+        "以三个层次收尾": "修仙境界共分炼气、筑基、结丹三个层次。",
+        "合计在后一小句": "修仙境界分别是炼气、筑基、结丹，共三层。",
+    }
+
+    def test_every_form_yields_the_chain_in_order(self):
+        for form, sentence in self.FORMS.items():
+            with self.subTest(form=form):
+                got = chains(scan(*thrice(sentence)))
+                self.assertEqual(got, {"修仙": ["炼气", "筑基", "结丹"]})
+
+    def test_subject_before_a_direction_phrase_is_still_found(self):
+        got = chains(scan(*thrice("修仙境界共有三层，从低到高分别是炼气、筑基、结丹。")))
+        self.assertEqual(got, {"修仙": ["炼气", "筑基", "结丹"]})
+
+    def test_existing_multi_clause_style_still_works(self):
+        got = chains(scan(*thrice("下境界包括了炼气、筑基等五层，中境界有结丹、元婴三层。")))
+        self.assertEqual(got, {"默认": ["炼气", "筑基", "结丹", "元婴"]})
+
+
+class FamilyNameTest(unittest.TestCase):
+    def test_subject_ending_in_a_meta_word_keeps_whole_word(self):
+        for subject in ("修士", "本门", "修仙界"):
+            with self.subTest(subject=subject):
+                got = chains(scan(*thrice(f"{subject}修为共分三层：炼气、筑基、结丹。")))
+                self.assertEqual(list(got), [subject])
+
+    def test_subject_next_to_a_count_is_found(self):
+        for sentence, subject in (
+                ("修士的修为分作九阶，依次是一阶、二阶、三阶，共九阶。", "修士"),
+                ("武僧共有三层境界，由低到高，分别是铜身、铁骨、金身。", "武僧"),
+                ("武僧一共有九大境界，由低到高，分别是铜身、铁骨、金身。", "武僧")):
+            with self.subTest(sentence=sentence):
+                got = chains(scan(*thrice(sentence)))
+                self.assertEqual(list(got), [subject])
+
+    def test_missing_subject_is_named_default(self):
+        got = chains(scan(*thrice("术士一共有九大境界，从下到上，分别是一转、二转、三转。")))
+        self.assertEqual(got, {"默认": ["一转", "二转", "三转"]})
+
+    def test_direction_phrase_in_front_of_the_verb_is_not_the_subject(self):
+        got = chains(scan(*thrice("术士的修为从下到上分别是一转、二转、三转。")))
+        self.assertEqual(got, {"术士": ["一转", "二转", "三转"]})
+
+    def test_counted_named_chain_next_to_a_cardinal_chain_does_not_crash(self):
+        # 「共分三层：铜身、铁骨、金身」的条目没有数词形态（cardinal 为空值），
+        # 同一本书里又有「三转」这类数词形态。以前这种组合会让扫描直接崩掉。
+        got = chains(scan(
+            *thrice("术士一共有九大境界，从下到上，分别是一转、二转、三转。"),
+            *thrice("武僧共有三层境界，由低到高，分别是铜身、铁骨、金身。")))
+        self.assertIn(["铜身", "铁骨", "金身"], list(got.values()))
+
+    def test_two_subjectless_families_do_not_merge(self):
+        got = chains(scan(
+            *thrice("术士一共有九大境界，从下到上，分别是一转、二转、三转。"),
+            *thrice("武僧的修为一共有三层，境界由低到高，分别是铜身、铁骨、金身。")))
+        self.assertEqual(set(got), {"默认", "默认2"})
+        self.assertEqual(sorted(got.values()), [["一转", "二转", "三转"], ["铜身", "铁骨", "金身"]])
+
+    def test_two_named_families_keep_their_names(self):
+        got = chains(scan(
+            "武者的修为共分九品，依次是一品、二品、三品，共九品。\n",
+            "术士的修为共分七阶，依次是一阶、二阶、三阶，共七阶。\n"))
+        self.assertEqual(set(got), {"武者", "术士"})
+
+    def test_default_name_goes_to_a_subjectless_definition_only(self):
+        """取不到主语的定义句叫「默认」；没有定义句的族沿用「体系N」。"""
+        stats = {n: {"first_ch": 1, "cardinal": None} for n in ("甲境", "乙境", "丙境")}
+        edges = {("甲境", "乙境"): {}, ("乙境", "丙境"): {}}
+        named = [f["name"] for f in R.build_families(stats, edges, [], {})[0]]
+        self.assertEqual(named, ["体系1"])
+        defined = [{"names": ["甲境", "乙境", "丙境"], "family_name": "", "technique": False,
+                    "ch": 1, "coordinate": "", "quote": ""}]
+        named = [f["name"] for f in R.build_families(stats, edges, defined, {})[0]]
+        self.assertEqual(named, ["默认"])
+
+    def test_default_name_helper_counts_up(self):
+        fams = [{"name": n} for n in ("默认", "默认2", "术士")]
+        self.assertEqual(R.next_default_name(fams), "默认3")
+        self.assertEqual(R.next_default_name([]), "默认")
+
+
+class NoSystemHintTest(unittest.TestCase):
+    HINT_PARTS = ("句式没命中", "没有修为设定", "realms.overrides.json")
+
+    def test_hint_names_both_causes_and_points_to_overrides(self):
+        result = scan("他的境界很高，心境也沉稳。")
+        self.assertEqual(result["families"], [])
+        hint = " ".join(result["warnings"])
+        for part in self.HINT_PARTS:
+            self.assertIn(part, hint)
+
+    def test_catalog_says_the_same_when_no_realm_system_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "book"
+            (book / "out").mkdir(parents=True)
+            batch = {"entities": [], "relations": [], "chapters": [], "places": [],
+                     "foreshadows": []}
+            (book / "out" / "batch-01.json").write_text(
+                json.dumps(batch, ensure_ascii=False), encoding="utf-8")
+            done = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "catalog.py"), "--book", str(book)],
+                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for part in self.HINT_PARTS:
+            self.assertIn(part, done.stdout)
+
+
+class NoiseControlTest(unittest.TestCase):
+    """非等级列表可以进 definitions，但只出现一次时不会直接成为境界。"""
+
+    def test_list_mentioned_once_does_not_become_realms(self):
+        result = scan("门下弟子分为外门、内门、真传，各修三层功法，境界各有高低。")
+        self.assertEqual(result["realms"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

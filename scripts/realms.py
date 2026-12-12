@@ -52,8 +52,10 @@ NUM = r"[一二三四五六七八九十百千零〇两\d廿卅]{1,4}"
 FRAMES = {
     # 定义框架：一句话把整条链列出来
     "count": re.compile(rf"({NUM})\s*(?:大|个|种|重)?\s*{META}"),
+    # 定义框架：一句话把整条链列出来。只用来定位主语的起点，不参与取条目
+    # （取条目在 enum_items）；要有 分成 / 分作，「修为分成三层」才能定位到动词。
     "enum": re.compile(
-        r"(?:分为|划分为|依次是|分别是|从低到高|由低到高|从高到低|由高到低)"
+        r"(?:分为|划分为|分成|分作|依次是|分别是|从低到高|由低到高|从高到低|由高到低)"
         r"[：:]?\s*([^。；]{4,200})"),
     "stage": re.compile(r"每一?\s*[^，。]{0,12}?\s*(?:又|还)?\s*分(?:为)?\s*([^。；]{2,100})"),
     # 不带「每」的小境界句：「筑基期分为初期、中期、后期」。要求「分」前面的
@@ -93,7 +95,9 @@ ONLY_RE = re.compile(
     r"(?:只剩|只剩下|只有|仅有|仅|只)\s*(?:下|剩下)?\s*"
     r"([\u4e00-\u9fa5]{2,6}?)(?:这一|一)?(?:层|级|阶|境|重|道)?")
 # 枚举段落的前缀动词：截掉动词之前的主语，避免把「下境界包括了炼气」整段当一个条目。
-LIST_VERB_RE = re.compile(r"(?:包括|包含|分为|划分为|共分|依次为|分别是|有|是|为)")
+# 长词放前面：「划分为」要整词命中，不能被单字的「为」先截断。
+LIST_VERB_RE = re.compile(
+    r"(?:包括|包含|划分为|分为|分成|分作|共分|依次为|依次是|分别是|有|是|为)")
 
 # 功法名：以 功/诀/经/法/术/典/篇 结尾的 2-4 字词。只用于把「第X层」判成功法层级，
 # 不用于境界召回。
@@ -281,13 +285,25 @@ def add_edge(edges, a, b, weight, sent, coordinate, kind):
         edges[(a, b)] = hit
 
 
+# 定义句里的数量声明（「共分三层」「共有三层境界」「分作九阶」「九大境界」）和方位
+# 短语（「从下到上」）：它们跟在主语后面，或占着主语的位置，但不是可比域的名字。
+COUNT_PHRASE_RE = re.compile(
+    rf"(?:一共|共有|总共|合计|共)?有?(?:划分|分)?(?:为|成|作)?\s*{NUM}\s*(?:大|个|种)?"
+    rf"(?:{UNIT}(?:小)?(?:境界|层次|等级|阶段)?|境界|层次|等级|阶段)$")
+DIRECTION_PHRASE_RE = re.compile(
+    r"^(?:依次|分别)$|(?:从|由)(?:低|高|下|上)到(?:高|低|上|下)$")
+
+
 def family_subject(sent, end):
-    """从定义句里取主语作可比域名。取不到返回空串，由分族逻辑兜底命名。"""
-    head = sent[:end]
-    head = re.split(r"[，,：:；;、]", head)[-1]
+    """从定义句里取主语作可比域名。取不到返回空串，由分族逻辑命名为「默认」。"""
+    # 「…共分三层，分别是…」：动词前只剩一个逗号，主语就在逗号前的那个小句里
+    head = re.split(r"[，,：:；;、]", sent[:end].rstrip("，,：:；;、"))[-1]
+    head = COUNT_PHRASE_RE.sub("", head)
+    head = DIRECTION_PHRASE_RE.sub("", head)
+    # 先剥后缀再删虚词：「修为」里的「为」是词的一部分，先删虚词会留下「修」
+    head = re.sub(r"(境界|修为|体系|等级|实力|阶位|品级|层次|道行)$", "", head)
     head = re.sub(r"(一共|共有|总共|合计|分为|划分|依次|分别|从低到高|由低到高|"
                   r"从高到低|由高到低|有|是|为|了|的|其|在|中|内|共|下|上)", "", head)
-    head = re.sub(r"(境界|修为|体系|等级|实力|阶位|品级|层次|道行)$", "", head)
     head = head.strip(PUNCT)
     return head[-8:] if 2 <= len(head) <= 8 else ""
 
@@ -301,7 +317,11 @@ def looks_like_technique(items, subject=""):
 
 
 STRONG_ENUM_VERB_RE = re.compile(
-    r"分为|划分为|分别是|依次是|依次为|从低到高|由低到高|从高到低|由高到低|包括|包含|共分")
+    r"分为|划分为|分成|分作|分别是|依次是|依次为|从低到高|由低到高|从高到低|由高到低|包括|包含|共分")
+# 「数字 + 等级单位」：三层 / 五品 / 九转 / 三大阶段。等级列表后面几乎总跟着它；
+# 门派、帮会、宝物列表后面跟的是「七大派」「三件宝物」这类。
+LEVEL_QTY_RE = re.compile(
+    rf"[一二三四五六七八九十百零〇\d]+\s*(?:大|个|种|名)?\s*(?:{UNIT})")
 # 「三阶又分初期、中期、后期三个小境界」——不是「每一…」句式，靠尾巴认。
 STAGE_TAIL_RE = re.compile(r"(?:个|种)\s*(?:小)?(?:境界|阶段|层次|等级)")
 STAGE_ANY_RE = re.compile(r"分(?:为)?\s*([^。；]{2,60})")
@@ -318,37 +338,40 @@ def enum_items(sent):
     「下境界包括了 A、B、C 等五层，中境界有 D、E、F 三层」。所以按小句切，
     只处理「本小句含元词汇」或「整句含元词汇且本小句带枚举动词」的小句——
     否则一句话里的帮派名、物品名只要同句出现「境界」二字就会被当成等级链。
+
+    这里只管召回，不追求精确：拿不准的先收进来，等级链对不对交给后面的复核。
     """
     items = []
     has_meta = bool(re.search(META, sent))
     if not has_meta:
         return items
-    for clause in re.split(r"[，。；：]", sent):
+    # 冒号不分小句：「分为：A、B、C」「共分三层：A、B、C」的列表在冒号后面
+    for clause in re.split(r"[，。；]", sent):
         if not clause:
             continue
         if not (re.search(META, clause) or STRONG_ENUM_VERB_RE.search(clause)):
             continue
-        # 等级列表后面几乎总跟等级量词（三层 / 五品 / 九转 / 三大阶段）；
-        # 门派、帮会、宝物列表后面跟的是「七大派」「三件宝物」这类。
         # 只有量词才算定义句：否则「包括 A、B 等人都只有 X 修为」这类句子
-        # 会把一串人名当成等级链。
-        if not re.search(rf"[一二三四五六七八九十百零〇\d]+\s*(?:大|个|种|名)?\s*(?:{UNIT})",
-                         clause):
+        # 会把一串人名当成等级链。量词也常写在上一小句（「共分三层，分别是…」），
+        # 所以带强枚举动词的小句自己没有量词时，看整句有没有。
+        if not LEVEL_QTY_RE.search(clause) and not (
+                STRONG_ENUM_VERB_RE.search(clause) and LEVEL_QTY_RE.search(sent)):
             continue
         parts = clause.split("、")
         if len(parts) < 2:
             continue
         for i, seg in enumerate(parts):
             if i == 0:
-                # 第一段带着主语和动词（「中境界有炼虚」），先剥掉再当条目
-                seg = LIST_VERB_RE.split(seg)[-1]
+                # 第一段带着主语和动词（「中境界有炼虚」），先剥掉再当条目；
+                # 动词后面可能还有一个冒号（「分为：A」）
+                seg = re.split(r"[：:]", LIST_VERB_RE.split(seg)[-1])[-1]
             for piece in re.split(r"直至|直到|以至|一直到", seg):
                 piece = re.sub(r"等.*$", "", piece)
-                # 去掉「大乘三层」这种尾巴，但保「一阶」：只有前面还有 ≥2 个
-                # 汉字时才剥，否则会把数词族本身剥成空串。
+                # 去掉「大乘三层」「结丹三个境界」这种尾巴，但保「一阶」：只有前面
+                # 还有 ≥2 个汉字时才剥，否则会把数词族本身剥成空串。
                 m_tail = re.match(
                     rf"^([\u4e00-\u9fa5]{{2,}}?)[一二三四五六七八九十百零〇\d]+"
-                    rf"(?:层|级|阶|重|品|境|道)$", piece)
+                    rf"(?:大|个|种)?(?:层|级|阶|重|品|境|道|境界|阶段|层次|等级)$", piece)
                 if m_tail:
                     piece = m_tail.group(1)
                 cand = clean_candidate(piece)
@@ -539,10 +562,11 @@ def expand_cardinal_range(cardinals, stats, defs):
     """
     added = []
     for unit, by_value in cardinals.items():
+        # 候选的 cardinal 可能是 None（它只在数词框架里被赋值），不能用取默认值的写法
         marks = [d for d in defs
                  if isinstance(d.get("count"), int) and 2 <= d["count"] <= 20
                  and sum(1 for x in d["names"]
-                         if (stats.get(x) or {}).get("cardinal", ("",))[0] == unit) >= 2]
+                         if ((stats.get(x) or {}).get("cardinal") or ("",))[0] == unit) >= 2]
         if not marks:
             continue
         n = max(d["count"] for d in marks)
@@ -683,6 +707,20 @@ def origin_for(stat, defs_by_name):
     return "suffix"
 
 
+DEFAULT_FAMILY = "默认"
+
+
+def next_default_name(families):
+    """取不到主语的可比域叫「默认」；已有同名族时依次叫「默认2」「默认3」。"""
+    taken = {f["name"] for f in families}
+    if DEFAULT_FAMILY not in taken:
+        return DEFAULT_FAMILY
+    n = 2
+    while f"{DEFAULT_FAMILY}{n}" in taken:
+        n += 1
+    return f"{DEFAULT_FAMILY}{n}"
+
+
 def build_families(stats, edges, defs, cardinals):
     """把候选聚类成可比域，并给出每族的 power_kind。"""
     comps = components(set(stats), edges)
@@ -717,7 +755,9 @@ def build_families(stats, edges, defs, cardinals):
                 name, kind = "", "realm"
             evidence = None
         if not name:
-            name = f"体系{len(families) + 1}"
+            # 定义句里取不到主语：叫「默认」，和 merge 兜底、overrides 不写族时的名字一致
+            name = (next_default_name(families) if best and best_hit >= 2
+                    else f"体系{len(families) + 1}")
         merged = next((f for f in families if f["name"] == name), None)
         if merged:
             merged["_nodes"].update(group)
@@ -978,7 +1018,8 @@ def build_scan(chapters):
     if excluded:
         warnings.append(f"{len(excluded)} 个形态可疑的候选已列入 excluded")
     if not realms:
-        warnings.append("未识别出任何境界体系：这本书可能没有修为设定")
+        warnings.append("未识别出任何境界体系：可能是定义句的句式没命中，也可能这本书没有修为设定；"
+                        "确认有的话写 realms.overrides.json，再跑 synthesize")
 
     return {
         "schema": "realms-scan/1",

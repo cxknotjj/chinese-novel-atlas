@@ -84,7 +84,8 @@ def build(book: Path, before: str = ""):
             lines.append(f"{r.get('name')}{mark}｜{fam_name.get(r.get('family'), '—')}"
                          f" rank {r.get('rank')}｜id {r.get('id')}")
     else:
-        lines.append("（未生成：这本书没命中境界词；抽取时 realms 留空，不要自创等级）")
+        lines.append("（未生成：没有识别出境界体系——可能是定义句的句式没命中，也可能这本书没有"
+                     "修为设定；确认有的话先写 realms.overrides.json。抽取时 realms 留空，不要自创等级）")
     lines.append("")
 
     # 正名在前、id 在后：名字才是抽取时认人的依据，id 只是要抄对的键。

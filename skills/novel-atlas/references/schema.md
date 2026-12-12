@@ -196,7 +196,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `id` | string | ✓ | `fam_` 前缀，一旦生成永不变 |
-| `name` | string | ✓ | 体系名；无定义句时由脚本兜底命名 |
+| `name` | string | ✓ | 体系名，取自定义句里动词前的主语。定义句里取不到主语时叫「默认」（第二个起叫「默认2」），没有定义句的族叫「体系N」 |
 | `power_kind` | enum | ✓ | `realm` / `external` / `technique_tier` |
 | `first_ch` | int | — | 该体系首次出现章；**展示顺序由它派生**，不另存 order |
 | `verified` / `evidence` | | — | 同上 |
