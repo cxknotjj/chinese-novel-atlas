@@ -1,6 +1,60 @@
 """地点归并：同名合并，父节点支持名称/id/势力名解析。"""
 
+import json
+from pathlib import Path
+
 from ..names import norm
+
+PLACE_OVERRIDES = "place_levels.overrides.json"
+PLACE_OVERRIDES_SCHEMA = "place-levels-overrides/1"
+# overrides 里可改的层级字段。人工条目盖过批次值；其余字段不在此文件里管。
+PLACE_FIELDS = ("level", "branch", "parent")
+# source=derived 的条目是脚本推导值，人工条目出现时让它让位。
+# 没写 source 的条目按人工处理（保护既有结论）。
+DERIVED = "derived"
+MANUAL = "manual"
+
+
+def read_place_overrides(root):
+    """读书目录的地点层级人工结论。没有文件返回空列表，坏文件直接停。"""
+    p = Path(root) / PLACE_OVERRIDES
+    if not p.is_file():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        items = data.get("items")
+        if not isinstance(items, list) or not all(
+                isinstance(it, dict) and it.get("id") for it in items):
+            raise ValueError("items 应为数组，每条带 id")
+        return items
+    except (OSError, ValueError, AttributeError, TypeError) as e:
+        raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑 merge")
+
+
+def is_manual(item):
+    """没写 source 的旧条目按人工处理，避免升级时把既有结论当成可覆盖的。"""
+    return (item or {}).get("source", MANUAL) != DERIVED
+
+
+def apply_place_overrides(places, items):
+    """把人工结论套到归并且的地点上：按 id 命中，只改已知字段，不新建地点。
+
+    同一 id 同时有 derived 与 manual 条目时只应用 manual，人工大过脚本。
+    """
+    by_id = {p.get("id"): p for p in places}
+    manual = {it.get("id"): it for it in items if is_manual(it)}
+    derived = {it.get("id"): it for it in items
+               if not is_manual(it) and it.get("id") not in manual}
+    applied = 0
+    for pid, it in {**derived, **manual}.items():
+        target = by_id.get(pid)
+        if target is None:
+            continue
+        for k in PLACE_FIELDS:
+            if k in it:
+                target[k] = it[k]
+        applied += 1
+    return applied
 
 
 def merge_places(batches, taken_ids=None, entity_names=None):

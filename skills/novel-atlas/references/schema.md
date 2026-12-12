@@ -38,7 +38,7 @@
 
 ## 投影派生字段（可选）
 
-`atlas/` 仍是唯一事实源；下面四个字段由脚本在生成产物时注入，
+`atlas/` 是 merge 生成的最终产物、不要手改（下次 merge 会整体重建）；下面四个字段由脚本在生成产物时注入，
 **不是作者手写字段，也不进入** **`validate.py`** **的原始数据校验**。
 
 | 字段             | 生成者                                    | 说明                                                                                             |
@@ -124,7 +124,7 @@
 | `chars`          | int    | ✓      | **已分析部分**正文字数（= 已切章节字数）                 |
 | `chars_full`     | int    | — | 源文件全文去空白字数；找不到源文件时与 `chars` 相同          |
 | `chapters`       | int    | ✓      | 总章数                                     |
-| `analyzed_at`    | string | ✓      | ISO 8601 UTC                            |
+| `analyzed_at`    | string | ✓      | 内容哈希（16 位 hex），同输入重复 merge 不变；不再是时间 |
 | `model`          | string | ✓      | 抽取方式标记；当前由执行 agent 原生抽取，固定 `"manual"`   |
 | `cost_cny`       | number | — | 兼容字段；当前固定 `0`，不参与分析                     |
 | `elapsed_sec`    | int    | — | 耗时（秒）                                   |

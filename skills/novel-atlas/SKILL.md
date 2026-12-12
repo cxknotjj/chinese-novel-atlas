@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 4.2.0
+version: 4.3.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -53,7 +53,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 ```
 output/{书名}/             ← --book 就是这一层
 ├── meta.json              书身份（书名/作者/题材/平台/状态），写一次就够
-├── atlas/                 按域切片 + manifest（唯一数据目录）
+├── atlas/                 按域切片 + manifest（merge 生成的最终产物，不要手改）
 ├── chapters/ch-*.txt      分章原文
 ├── out/batch-*.json       抽取批次
 ├── chunk-meta.json        分章元信息
@@ -62,8 +62,20 @@ output/{书名}/             ← --book 就是这一层
 ├── realms.scan.json       境界扫描层（机器，可重写）
 ├── realms.overrides.json  境界人工层（不会被重扫覆盖）
 ├── realms.pending.json    抽取时的体系外境界名（merge 收集，agent 写结论）
+├── place_levels.overrides.json  地点层级的人工结论（优先级高于脚本推导）
 └── index.html             单页地图集（build 产出）
 ```
+
+**数据不对时改哪里**：`atlas/` 每次 merge 都整体重建，手改会被冲掉；按要改的内容找下面的输入文件，改完重跑 `merge.py`。
+
+| 要改什么 | 改哪个文件 |
+| --- | --- |
+| 人物/势力误并、漏并、主记录选错 | `merge_overrides.json` 的 `merge` / `split` / `canonical` |
+| 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
+| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
+| 地图布局、地点与空间关系 | 书目录 `spatial.json`（不是 `atlas/spatial.json`） |
+| 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
+| 书名、作者、题材、平台、状态 | `meta.json` |
 
 三个通用开关，含义固定：
 

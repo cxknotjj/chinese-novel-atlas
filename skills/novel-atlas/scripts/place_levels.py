@@ -39,6 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.merge.places import PLACE_OVERRIDES  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 # 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
@@ -543,12 +544,15 @@ def main() -> int:
               "、".join(f"{p.get('name')}({p.get('id')})" for p in root_suspects[:8]) +
               ("…" if len(root_suspects) > 8 else ""))
 
-    if args.write and filled:
-        from novel_atlas.store import write_atlas
-        target = write_atlas(book, data)
-        print(f"  写入 {target}")
-    elif args.write and not todo:
-        print("  无需改动")
+    if args.write:
+        if filled:
+            from novel_atlas.store import write_atlas
+            target = write_atlas(book, data)
+            print(f"  写入 {target}")
+            print("  推导结果只写 atlas；要让它跨 merge 保留，请把结论写进 "
+                  f"{PLACE_OVERRIDES}（source: manual）")
+        elif not todo:
+            print("  无需改动")
 
     if args.report:
         lines = ["# 地点层级推导报告", "",

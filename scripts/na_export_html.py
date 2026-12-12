@@ -153,7 +153,7 @@ def build_html(d):
 <header><div class="wrap"><h1>{esc(m.get('title'))}</h1>
 <div class="meta">{esc(meta_line(d))}</div>{stats}</div></header>
 <div class="wrap">{body}</div>
-<footer>由 Novel Atlas 生成 · schema {esc(m.get('schema_version'))} · {esc(m.get('analyzed_at'))}<br>
+<footer>由 Novel Atlas 生成 · schema {esc(m.get('schema_version'))} · 内容哈希 {esc(m.get('analyzed_at'))}<br>
 原文不在导出物中，引用只保留章号坐标。</footer>
 </body></html>"""
 

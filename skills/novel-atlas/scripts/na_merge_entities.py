@@ -101,8 +101,10 @@ def _looks_like_alias_bucket(rec, owner_name):
     return bool(own) and own in desc
 
 
-def merge_entities(batches, overrides=None):
+def merge_entities(batches, overrides=None, generated_at=""):
     """按 (正名, 类型) 归并，再按别名做第二级归并。返回 (entities, id_map, merge_log)。
+
+    `generated_at` 由调用方传入稳定值（内容哈希），保证同输入重复合并字节一致。
 
     `overrides` 来自 merge_overrides.json：
       merge     [[id, id], ...]      强制并簇
@@ -408,7 +410,7 @@ def merge_entities(batches, overrides=None):
             print(f"    {c['name']}：{vals}")
     merge_log = {
         "schema_version": "1.0",
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "batch_count": len(batches),
         "summary": {
             "input_entities": sum(len(b.get("entities", [])) for _, b in batches),

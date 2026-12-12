@@ -13,7 +13,7 @@
    │
    ▼  【主路径 analyze】分章 → 定境界 → 分批抽取+自检 → merge → 提及 → validate → build
    │
-   └──► output/{书名}/atlas/   ← 唯一数据源，六个流程共用
+   └──► output/{书名}/atlas/   ← 最终产物（merge 生成，不要手改），六个流程共用
             │
             ├─【ask】   结构化查人/境界/伏笔/关系，查不到才回原文 seek
             ├─【audit】 疑点索引 → 复核标记 →（可选）联网核对
@@ -33,12 +33,24 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 ```text
 output/{书名}/
 ├── meta.json            书身份（书名/作者/题材/平台/状态）
-├── atlas/               按域切片 + manifest（唯一数据目录，merge 产出）
+├── atlas/               按域切片 + manifest（merge 生成的最终产物，不要手改）
 ├── chapters/ch-*.txt    分章原文
 ├── out/batch-*.json     抽取批次
 ├── chunk-meta.json / realms.json / anomalies.json
+├── place_levels.overrides.json  地点层级的人工结论（优先级高于脚本推导）
 └── index.html           单页地图集（build 产出）
 ```
+
+**数据不对时改哪里**：`atlas/` 每次 merge 都整体重建，手改会被冲掉；按要改的内容找下面的输入文件，改完重跑 `merge.py`。
+
+| 要改什么 | 改哪个文件 |
+| --- | --- |
+| 人物/势力误并、漏并、主记录选错 | `merge_overrides.json` 的 `merge` / `split` / `canonical` |
+| 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
+| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
+| 地图布局、地点与空间关系 | 书目录 `spatial.json`（不是 `atlas/spatial.json`） |
+| 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
+| 书名、作者、题材、平台、状态 | `meta.json` |
 
 > **旧书迁移**（前置，仅老书）：只有 `data.json`、没有 `out/batch-*.json` 的目录先跑 `slices.py --book "…" migrate` 转 atlas；已有批次时 migrate 会拒绝（data.json 只是旧快照），必须重跑 `merge.py`。
 
@@ -171,7 +183,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 
 validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊开根节点、结构问题、简介线索（「X 内/中/上、位于 X」可能是父级；「附近/交界/相邻」是邻居），由 agent 回原文判断。**level 是地理类型不是深度，允许跨级**（L3 城池直挂 L1 大陆合法），不要为「补级」虚构容器。
 
-**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后改**批次 JSON** 的 parent/level/branch（不是只改 atlas，merge 会从批次重建），按 `merge → place_levels write → audit → validate` 重跑。
+**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后把结论写进书目录的 **`place_levels.overrides.json`**（按地点 id 写 `level` / `branch` / `parent`；人工条目盖过脚本推导），按 `merge → place_levels write → audit → validate` 重跑。只改 atlas 会被下次 merge 冲掉。
 
 **可选**：`write` 把结构上无争议的层级推导写回 atlas（拿不准的留空列清单，别为过校验硬凑深度）；`check --report` 导出逐条清单。
 

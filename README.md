@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.2.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.3.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)
@@ -220,7 +220,7 @@ python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "o
 
 ## 🗂️ 数据契约
 
-`atlas/` 是唯一事实源（`manifest.json` + 按域切片），字段以 `scripts/validate.py` 与 `skills/novel-atlas/references/schema.md` 为准。投影时注入的派生字段：
+`atlas/` 是 merge 生成的最终产物（`manifest.json` + 按域切片），不要手改（下次 merge 会整体重建）；要改数据请改书目录的输入文件，见 `SKILL.md` 的「数据不对时改哪里」。字段以 `scripts/validate.py` 与 `skills/novel-atlas/references/schema.md` 为准。投影时注入的派生字段：
 
 | 字段 | 说明 |
 |---|---|
@@ -256,7 +256,7 @@ anomalies.json       疑点索引
 
 ```text
 output/我的书/
-  atlas/                  唯一事实源（manifest + 按域 JSON 切片）
+  atlas/                  merge 生成的最终产物（manifest + 按域 JSON 切片，不要手改）
     manifest.json         版本、条数、sha256
     entities.json ...     按域切片
   atlas-web/              link 发布形态（按域 JS，点击标签才加载）

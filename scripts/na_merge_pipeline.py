@@ -1,9 +1,15 @@
-"""合并管线：把批次组装成 schema v2.0 的 data.json。
+"""合并管线：把书目录的输入组装成 atlas/ 切片（经 merge.py 调用）。
 
-这里只负责编排；实体、关系、章节、伏笔、地点、设定、境界各自的规则
-放在同目录下的独立模块，CLI 由 `scripts/merge.py` 负责。
+输入不只有批次：out/batch-*.json（实体/关系/章节/伏笔/地点/设定/境界）、
+chunk-meta.json（章号/字数/卷目）、realms.json（境界体系）、spatial.json
+（地点与地图）、mentions.json（最后提及章）、front-matter.txt / meta.json
+（书身份）、chapters/（合并前 lint）与源文件（chars_full）。任一变化都会
+改变输出。`atlas/` 是这些输入的派生物，每次整体重写，不读旧内容。
+
+这里只负责编排；各域规则放在同目录的独立模块，CLI 由 merge.py 负责。
 """
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,12 +22,18 @@ from .cleanup import drop_dangling_relations, drop_unknown_chapter_refs, repair_
 from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
 from .foreshadows import apply_status, attach_mentions, merge_foreshadows
-from .places import merge_places
+from .places import apply_place_overrides, merge_places, read_place_overrides
 from .realms import (PENDING_FILE, apply_pending, apply_power_history, collect_pending,
                      load_realms, merge_pending, order_power_history, pending_status,
                      read_pending, view_index, write_pending)
 from .relations import merge_relations
 from .spatial import load_spatial
+
+
+def content_stamp(data):
+    """按最终数据算稳定指纹（sha256 前 16 位），替代每次合并都变的时间戳。"""
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def _ch_range(batch):
@@ -30,9 +42,9 @@ def _ch_range(batch):
     return [min(chs), max(chs)] if chs else None
 
 
-def _write_progress(root, batch_dir, batches, cm):
+def _write_progress(root, batch_dir, batches, cm, stamp=""):
     """记录每批状态，供 agent 判断续跑点，不再靠 ls out/。"""
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = stamp or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     done = {name: _ch_range(b) for name, b in batches}
     rows = []
     for f in sorted(batch_dir.glob("batch-*.json")):
@@ -67,7 +79,10 @@ def _write_progress(root, batch_dir, batches, cm):
 
 def merge_book(root, *, out="", batches="", title="", author="", genre="未标注",
                platform="", status="完结", elapsed=0, allow_lint_errors=False):
-    """读取批次并写出 data.json / merge-log.json，返回 (data, log, out, stats)。"""
+    """读输入、写 atlas/ 与 merge-log.json，返回 (data, log, out, stats)。
+
+    `out` 只决定 merge-log.json 的父目录；atlas/ 与 progress.json 固定写在 root。
+    """
     root = Path(root)
     if batches:
         bd = Path(batches)
@@ -139,7 +154,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if overrides:
         print(f"读入归并覆盖 {ov_path.name}")
 
-    ents, id_map, merge_log = merge_entities(batches, overrides)
+    ents, id_map, merge_log = merge_entities(batches, overrides, generated_at="pending")
     ents = normalize_groups(ents)
     rels = merge_relations(batches, id_map)
     chaps = merge_chapters(batches, cm, id_map)
@@ -149,6 +164,11 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         taken_ids={e["id"] for e in ents} | {f["id"] for f in fores},
         entity_names={e["id"]: e["name"] for e in ents},
     )
+    # 地点层级审计的人工结论优先级最高（阶段 7 写，merge 每次读回）。
+    place_overrides = read_place_overrides(root)
+    overridden = apply_place_overrides(places, place_overrides)
+    if overridden:
+        print(f"  地点层级人工结论 {overridden} 条（来自 place_levels.overrides.json）")
 
     # 人工证据化空间数据：补充地点（id 已存在则跳过，不覆盖批次抽取结果），
     # 空间关系原样挂到顶层；无 spatial.json 时关系为空 list，字段保持存在。
@@ -236,7 +256,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             "chars": cm.get("total_chars", 0),
             "chars_full": book_chars if book_chars else cm.get("total_chars", 0),
             "chapters": total_chapters,
-            "analyzed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "analyzed_at": "",  # 数据组装完成后填内容哈希，见下方 stamp
             "model": "manual",
             "cost_cny": 0,
             "elapsed_sec": elapsed,
@@ -272,13 +292,18 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
 
     thr, changed = apply_status(data)
 
+    # 指纹在所有数据组装完成后算一次，三处输出共用：同输入重复合并字节一致。
+    stamp = content_stamp(data)
+    data["meta"]["analyzed_at"] = stamp
+    merge_log["generated_at"] = stamp
+
     out_path = Path(out) if out else root / "data.json"
     merge_log["summary"]["chapters_done"] = len(chaps)
     merge_log["summary"]["relations_out"] = len(rels)
     merge_log["summary"]["foreshadows_out"] = len(fores)
     (out_path.parent / "merge-log.json").write_text(
         json.dumps(merge_log, ensure_ascii=False, indent=2), encoding="utf-8")
-    _write_progress(root, batch_dir, batches, cm)
+    _write_progress(root, batch_dir, batches, cm, stamp)
 
     stats = {
         "entities_in": sum(len(b.get("entities", [])) for _, b in batches),

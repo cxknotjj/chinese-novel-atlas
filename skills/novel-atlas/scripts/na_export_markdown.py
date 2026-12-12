@@ -30,7 +30,7 @@ def build_markdown(d):
     deg = degree_map(d)
     out = [f"# {m.get('title', '?')} · 设定集", "",
            f"> {meta_line(d)}", "",
-           f"> 由 Novel Atlas 生成 · schema {m.get('schema_version')} · {m.get('analyzed_at', '')}", ""]
+           f"> 由 Novel Atlas 生成 · schema {m.get('schema_version')} · 内容哈希 {m.get('analyzed_at', '')}", ""]
 
     out += ["## 总览", "",
             f"- 实体 {len(d.get('entities') or [])}（人物 "
