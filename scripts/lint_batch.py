@@ -43,7 +43,7 @@ from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  
                               book_of, chunk_meta, emit_json)
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
-from novel_atlas.names import is_generic_alias, norm  # noqa: E402
+from novel_atlas.names import entity_id, is_generic_alias, norm  # noqa: E402
 from place_levels import type_level as place_type_level  # noqa: E402
 from validate import (CONCEPT_KINDS, EMOTIONS, GEO_BRANCHES,  # noqa: E402
                       HOOK_TYPES, RELATION_TYPES)
@@ -108,6 +108,9 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
     ids = set()
     entity_ids = set()
     entity_types = dict(known_entity_types or {})
+    # 留空 id 的实体：派生 id 与正名都算「本批可引用」。
+    derived_ids: set[str] = set()
+    name_index: dict[str, set[str]] = {}
     for key in ("entities", "foreshadows", "places", "concepts", "volumes"):
         for item in batch.get(key) or []:
             if not isinstance(item, dict):
@@ -131,9 +134,14 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
             else:
                 ids.add(ident)
             if key == "entities":
-                entity_ids.add(str(ident))
-                if ident:
-                    entity_types[str(ident)] = item.get("type")
+                eid = str(ident) if ident else entity_id(item.get("name"), item.get("type"))
+                if not ident:
+                    derived_ids.add(eid)
+                entity_ids.add(eid)
+                entity_types[eid] = item.get("type")
+                nkey = norm(item.get("name") or "")
+                if nkey:
+                    name_index.setdefault(nkey, set()).add(eid)
                 if item.get("type") not in ENTITY_TYPES:
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
@@ -146,6 +154,31 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                              f"实体 {ident} 的别名「{alias}」是职务/泛称，不指向具体的人："
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
+
+    # 同名**不同类型**才是歧义：引用写正名判断不了指谁。同名同类型会被 merge
+    # 按 (正名, type) 并成一条，写正名指向明确，不算歧义。
+    for nkey, hits in sorted(name_index.items()):
+        kinds = {str(entity_types.get(h)) for h in hits}
+        if len(kinds) > 1:
+            kinds_text = "、".join(sorted(kinds))
+            err("entity_name_ambiguous",
+                f"实体正名「{nkey}」在本批对应类型不同的实体（{kinds_text}）："
+                "引用写正名指不清，请写成更完整的正名；确属两个实体就按模板手写可区分的 id")
+
+    def known_ref(value) -> bool:
+        """引用是否可以解析：本批 id、留空 id 实体的派生 id、或本批实体的正名。"""
+        text = str(value)
+        if text in ids or text in derived_ids:
+            return True
+        return norm(text) in name_index
+
+    def ref_id(value) -> str:
+        """把引用换成实体 id（便于查类型）；名字解析不出唯一实体时原样返回。"""
+        text = str(value)
+        if text in entity_types or text in derived_ids:
+            return text
+        hits = name_index.get(norm(text))
+        return next(iter(hits)) if hits and len(hits) == 1 else text
 
     # power_history 的章号回退、同一条重复，merge 后会在 validate.py 规则6 集中爆；
     # 批次阶段就报出来，免得十几条错误留到最后返工。重复的判法与 merge、validate
@@ -187,10 +220,11 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
         for side in ("s", "t"):
             if not r.get(side):
                 err("relation_endpoint_missing", f"关系缺少 {side}")
-            elif str(r[side]) not in known:
-                msg = f"关系 {side}={r[side]} 不在本批实体中"
+            elif not known_ref(r[side]) and str(r[side]) not in known:
+                msg = (f"关系 {side}={r[side]} 不在本批实体中"
+                       "（端点写实体 id 或正名都可以）")
                 if known_ids is not None:
-                    msg += "（目录里也没有这个 id）"
+                    msg += "；目录里也没有这个 id"
                 err("relation_endpoint_unknown", msg)
         if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
             err("relation_weight_range",
@@ -239,18 +273,22 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
             err("chapter_hook_type_invalid", f"ch{num} hook_type 越界：{ch['hook_type']}")
         if ch.get("emotion") is not None and ch["emotion"] not in EMOTIONS:
             err("chapter_emotion_invalid", f"ch{num} emotion 越界：{ch['emotion']}")
-        for ref_id in (ch.get("new_entities") or []) + (ch.get("new_foreshadows") or []):
-            if str(ref_id) not in ids:
-                err("chapter_ref_unknown", f"ch{num} 引用了本批不存在的 id：{ref_id}")
+        for ref in ch.get("new_entities") or []:
+            if not known_ref(ref):
+                err("chapter_ref_unknown",
+                    f"ch{num} 的 new_entities 引用了本批不存在的实体：{ref}（写 id 或正名）")
+        for ref in ch.get("new_foreshadows") or []:
+            if str(ref) not in ids:
+                err("chapter_ref_unknown", f"ch{num} 引用了本批不存在的 id：{ref}")
         for b in ch.get("battles") or []:
             for side in ("a", "b"):
                 if not b.get(side):
                     continue
-                eid = str(b[side])
-                if eid not in ids:
+                if not known_ref(b[side]):
                     err("chapter_battle_unknown",
-                        f"ch{num} battles 引用了本批不存在的实体：{b[side]}")
+                        f"ch{num} battles 引用了本批不存在的实体：{b[side]}（写 id 或正名）")
                     continue
+                eid = ref_id(b[side])
                 # battles 双方必须是人物。类型只在本批或 known_entity_types 里查得到；
                 # 有全集时连跨批引用一起判，不再等 validate.py 规则4。
                 etype = entity_types.get(eid)

@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.5.0 — 2026-12-12
+
+**引用可以写正名，留空 id 的新实体不再需要手写 id；`id_map` 不再把基 id 让给 `_2`。**
+
+- 批次里引用实体（`relations[].s/t`、`chapters[].new_entities`、`battles[].a/b`）可以写**正名**，`lint_batch` 与 `merge` 都按「本批正名 → 派生 id」解析。原来只认显式 id，模板教的「留空 id」一旦被引用就必然报错、只能回头手写 id。
+- 别名不参与解析（写别名报「不在本批实体中」）；同一批里同名而 `type` 不同会报 `entity_name_ambiguous`，要求写全名或按模板手写可区分 id。
+- `id_map` 改两遍写入：每个最终 id 先自映射，再补旧 id。同名两条派生 id 相同时，基 id 归真正持有它的记录，不再被加 `_2` 的那条覆盖。
+- `chapters[].new_entities` 也走同一套解析：实体在合并中改了 id 的登记（如 `e_zhangtie` → `e_tienu`）不再被当断链删掉，真实书回归中 46 章的首现登记补回。
+- 文档：`schema.md` 补「为什么 id 是 hash 而不是名字」与「引用可写正名」的边界；`batch_template.md` 第 3 条同步。
+
 ## 4.4.0 — 2026-12-12
 
 **catalog 的 --out 与其它脚本对齐；地点布局开关不再被剧透截断抹掉。**

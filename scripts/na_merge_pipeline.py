@@ -154,10 +154,11 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if overrides:
         print(f"读入归并覆盖 {ov_path.name}")
 
-    ents, id_map, merge_log = merge_entities(batches, overrides, generated_at="pending")
+    ents, id_map, name_map, merge_log = merge_entities(
+        batches, overrides, generated_at="pending", with_names=True)
     ents = normalize_groups(ents)
-    rels = merge_relations(batches, id_map)
-    chaps = merge_chapters(batches, cm, id_map)
+    rels = merge_relations(batches, id_map, name_map)
+    chaps = merge_chapters(batches, cm, id_map, name_map)
     fores = merge_foreshadows(batches, taken_ids={e["id"] for e in ents})
     places = merge_places(
         batches,

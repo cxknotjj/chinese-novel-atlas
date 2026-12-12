@@ -319,6 +319,20 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/<书名>" check realms.jso
 id 是**不透明句柄**：改名不改 id（用 `aliases`），也从 id 反推名字之外的含义。
 合并时主记录的选取靠「提及频次 > 首现章 > 批次序」，与 id 字面无关。
 
+**为什么是 hash 而不是名字**：id 要满足 `^[a-z0-9_]+$`（`lint_batch` 直接校验），
+还要出现在 `merge_overrides.json` 的 merge/split 白名单和关系端点里当 join 键；
+中文名不能当键，拼音又会因多音字和拼写不统一让同一实体在不同批次拿到不同 id。
+hash 让「正名 + type」必然映射到同一个 id，不需要任何人记或约定。
+
+**引用可以写正名**：`relations[].s` / `.t`、`chapters[].new_entities`、
+`chapters[].battles[].a` / `.b` 既能写实体 id，也能写**正名**——留空 id 的新实体
+只有名字可写，merge 会按「正名 → 最终 id」解析后落盘。两点边界：
+
+- **别名不参与解析**。写别名会报「不在本批实体中」：别名不是身份键，认了会把引用
+  静默挂到别的实体上。改用正名或 id。
+- **同批同名不同类型**时正名指不清，`lint_batch` 报 `entity_name_ambiguous`；
+  把正名写全，确属两个不同实体就按上面「手写可区分 id」处理。
+
 ```json
 {
   "id": "e_linyun",

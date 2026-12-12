@@ -1,9 +1,12 @@
 """章节与卷：补全 chunk-meta 的字数/卷信息，只按已分析章节归卷。"""
 
+from ..names import resolve_ref
 
-def merge_chapters(batches, cm, id_map=None):
+
+def merge_chapters(batches, cm, id_map=None, name_map=None):
     """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。"""
     id_map = id_map or {}
+    name_map = name_map or {}
     meta_ch = {}
     for r in cm.get("chapters", []):
         if isinstance(r.get("ch"), int):
@@ -43,8 +46,12 @@ def merge_chapters(batches, cm, id_map=None):
             if b.get("b") is None and b.get("t") is not None:
                 b["b"] = b["t"]
             b.pop("s", None); b.pop("t", None)
-            b["a"] = id_map.get(b.get("a"), b.get("a"))
-            b["b"] = id_map.get(b.get("b"), b.get("b"))
+            b["a"] = resolve_ref(b.get("a"), id_map, name_map)
+            b["b"] = resolve_ref(b.get("b"), id_map, name_map)
+        # 首现登记同样允许写正名：留空 id 的新实体只有名字可写。
+        if c.get("new_entities"):
+            c["new_entities"] = [resolve_ref(x, id_map, name_map)
+                                 for x in c["new_entities"]]
         out.append(c)
     return out
 

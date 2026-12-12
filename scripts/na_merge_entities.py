@@ -101,8 +101,11 @@ def _looks_like_alias_bucket(rec, owner_name):
     return bool(own) and own in desc
 
 
-def merge_entities(batches, overrides=None, generated_at=""):
+def merge_entities(batches, overrides=None, generated_at="", with_names=False):
     """按 (正名, 类型) 归并，再按别名做第二级归并。返回 (entities, id_map, merge_log)。
+
+    `with_names=True` 时多返回 `name_map`（正名 → 最终 id，供引用解析用）。
+    值为 None 表示该正名同时对应多个实体，不猜。
 
     `generated_at` 由调用方传入稳定值（内容哈希），保证同输入重复合并字节一致。
 
@@ -294,6 +297,10 @@ def merge_entities(batches, overrides=None, generated_at=""):
 
     canonical_overrides = overrides.get("canonical") or {}
     out, id_map, clusters_log = [], {}, []
+    name_map: dict[str, str | None] = {}
+    # id_map 两遍写入：先让「final 就是本簇 id」的簇占位，其余 id 再补。
+    # 否则同名两条派生 id 相同时，后写的那条（加了 _2）会把基 id 覆盖成自己。
+    pending_ids: list[tuple[str, set[str]]] = []
     for root, members in sorted(clusters.items(), key=lambda kv: min(kv[1])):
         members = sorted(members)
         # 先记下各成员自己的修为值：_absorb 会就地改 head 的 attrs（浅拷贝），
@@ -356,9 +363,17 @@ def merge_entities(batches, overrides=None, generated_at=""):
             final = f"{base}_{n}"
             n += 1
         head["id"] = final
-        for old in ids:
-            id_map[old] = final
-        id_map.setdefault(base, final)
+        pending_ids.append((final, ids | {base}))
+        # 正名 → 最终 id：引用可以写正名（作者算不出 sha1）；同一正名落到两个
+        # 不同的簇时记为歧义（None），宁可解析不出来也不静默挑一个。
+        for m in members:
+            key = norm(pool[m].get("name") or "")
+            if not key:
+                continue
+            if key in name_map and name_map[key] != final:
+                name_map[key] = None
+            else:
+                name_map[key] = final
         if len(members) > 1:
             if len(realm_vals) > 1:
                 realm_conflicts.append({
@@ -408,6 +423,14 @@ def merge_entities(batches, overrides=None, generated_at=""):
             vals = " / ".join(f"{x['realm']}（{'、'.join(x['names'])}）"
                               for x in c["values"])
             print(f"    {c['name']}：{vals}")
+    # 两遍写 id_map：每个最终 id 先自映射（保证 _2 这类后缀也能查到），
+    # 再补旧 id。setdefault 让真正持有基 id 的簇占位，后缀记录不覆盖持有者。
+    for final, _ids in pending_ids:
+        id_map.setdefault(final, final)
+    for final, ids in pending_ids:
+        for old in ids:
+            id_map.setdefault(old, final)
+
     merge_log = {
         "schema_version": "1.0",
         "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -430,6 +453,8 @@ def merge_entities(batches, overrides=None, generated_at=""):
         "split_failures": split_failed,
         "realm_conflicts": realm_conflicts,
     }
+    if with_names:
+        return out, id_map, name_map, merge_log
     return out, id_map, merge_log
 
 
