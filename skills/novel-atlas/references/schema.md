@@ -65,6 +65,10 @@
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `desc_safe` / `attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
 （章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
+`attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
+（页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
+区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
+`LAYOUT_ATTR_KEYS` 白名单（`safeCopy` 就是按它回填的），否则会跟着 `attrs` 一起被替换掉。
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
 「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字，并去掉所有伏笔的 `note`。
 所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_safe`，读者从 `first_ch` 起就会读到

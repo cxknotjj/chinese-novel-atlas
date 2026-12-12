@@ -67,7 +67,7 @@
 
 ## 5. 影响范围、风险与回滚
 
-- 影响：`scripts/catalog.py`、`template/00-foundation.js`、`skills/novel-atlas/references/web-contract.md`、skill 副本、`CHANGELOG.md`、版本号、新增测试。
+- 影响：`scripts/catalog.py`、`template/00-foundation.js`、`skills/novel-atlas/references/web-contract.md`、skill 副本、`CHANGELOG.md`、版本号、新增测试；读者向文档 `SKILL.md`、`references/analyze.md`、`references/schema.md`、`WORKFLOW.md`（补 `--out` 解析口径与布局键保留，见 §7 末条）。
 - 保持不变：`attrs_safe` 的生成与截断规则；区域渲染逻辑；`atlas_map.py audit`。
 - 主要风险：
   - 同一次 build 里 `catalog --out` 落到 cwd，旧脚本若假设书目录相对会找不到文件 → 触发条件是外部脚本硬编码该路径；仓库内检索无此依赖。
@@ -87,3 +87,4 @@
 
 - 2026-12-12：用户要求核对 bug.md 并挑可修的；核对后确认 12 条都未修完，推荐 #30/#13/#14 这一组（决断已定或修法无分歧、不涉及跨模块契约），用户答「好，修吧」。
 - 2026-12-12：#30 按已有决断 A 改 catalog 为 cwd 相对；#13 只保留 `mainStamp` / `extent` 两个布局键；#14 只改 `web-contract.md`。
+- 2026-12-12（补漏）：用户指出「这次修复没写文档」。核对后确认原方案只列了 `web-contract.md`，漏了读者向的三处——`SKILL.md` 与 `analyze.md` 的「`--out` 相对路径按当前目录」口径（原来只写了 `--book` 按 cwd，catalog 示例 `--out catalog.md` 落点无说明）、`schema.md` 投影章节的「布局开关在 safe 替换后保留」契约。已补：`SKILL.md` 参数表与路径段、`analyze.md` 参数总述与第 3 步示例、`WORKFLOW.md` 阶段 3 示例、`schema.md` 文本投影段（并写明新增布局键要加进 `LAYOUT_ATTR_KEYS`）。属同一变动的文档收尾，不升版本。

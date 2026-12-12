@@ -82,12 +82,14 @@ output/{书名}/             ← --book 就是这一层
 | 参数 | 含义 | 默认 |
 | --- | --- | --- |
 | `--book DIR` | 书目录，必填 | — |
-| `--out DIR/PATH` | 输出位置；多数脚本是**目录**，`catalog.py` / `failures.py export` 是文件 | 由各脚本按书目录推导 |
+| `--out DIR/PATH` | 输出位置；多数脚本是**目录**，`catalog.py` / `failures.py export` 是文件 | 不给时用书目录下的默认位置；给了相对路径按**当前工作目录**解析 |
 | `--delivery single\|assets\|link` | 交付形态 | `single` |
 
 `--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据按域拆成 `atlas-web/*.js`（首屏只取 `manifest.js` + `core.js`）+ 素材 `assets/`（站点部署）。
 
 **路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同级已有的书。
+
+`--out` 的口径相同：给了相对路径就按**当前工作目录**解析，**不按书目录**；完全不传才是书目录下的默认位置。所以 `--out catalog.md` 在项目根运行会落成 `./catalog.md`，而不是 `output/{书名}/catalog.md`。要固定位置就写绝对路径，别假设它跟着 `--book` 走。
 
 **旧书迁移。** 只有 `data.json`、**没有** `out/batch-*.json` 的旧目录先跑 `python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" migrate`，转成 `atlas/` 并删除旧文件；之后所有命令只认 atlas。目录里已经有批次时不能迁移：`data.json` 只是上一次合并的快照，`migrate` 会拒绝并让你跑 `merge.py`（真要用快照覆盖加 `--force`）。`atlas/` 不存在时，`build.py` / `export.py` 不会出页面，而是按「有批次 → merge、只有 data.json → migrate、都没有 → 回第 1 步」告诉你下一步；`atlas/` 比批次旧时同样拒绝，先重跑 `merge.py`。
 

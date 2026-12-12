@@ -9,6 +9,7 @@
 - `catalog.py --out` 的相对路径改按当前工作目录解析（原来按书目录），与 `build.py` / `export.py` 一致；同一套命令里的 `--out` 语义不再分裂。
 - 页面投影的 `safeCopy` 在替换 `attrs` 时保留 `mainStamp` 与 `extent`：这两个是作者的地图布局开关，不是剧透文本。以前地点带 `attrs_safe` 时它们会被整块替换掉，强制上主图与区域 sizing 静默失效。剧透文本仍按 `attrs_safe` 截断。
 - `web-contract.md` 的区域名位置说明订正为与代码一致：取 `label_at`（仅 L1）或区域面视觉中心，放不下就隐藏、不换位。
+- 文档补齐：`SKILL.md` 与 `analyze.md` 写明 `--out` 相对路径按**当前工作目录**解析（原来只交代了 `--book`），`catalog --out catalog.md` 这类示例补了落点说明；`schema.md` 的文字投影章节写明 `attrs` 被 safe 值替换时 `mainStamp` / `extent` 会保留，以及新增布局键要加进 `LAYOUT_ATTR_KEYS`。
 
 ## 4.3.0 — 2026-12-12
 

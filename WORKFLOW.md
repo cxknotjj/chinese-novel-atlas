@@ -100,7 +100,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
    python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md
    ```
 
-   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。境界段还会列出体系外、尚未结论的名字——这是只读预演，不写 `atlas/`、不改批次。
+   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。境界段还会列出体系外、尚未结论的名字——这是只读预演，不写 `atlas/`、不改批次。上面的 `--out catalog.md` 落在**当前工作目录**：`--out` 的相对路径不跟 `--book` 走。
 
 2. **写批次**：只读当前批次的 `chapters/ch-XXXX.txt`，按 `scripts/batch_template.md` 写成 `out/batch-XX.json`。要点：
 

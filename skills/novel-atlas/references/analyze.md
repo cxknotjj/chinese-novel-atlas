@@ -154,7 +154,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 
 由当前执行 agent 直接抽取，不调用外部模型 API。
 
-- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔与境界体系；把输出的四节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔与境界体系；把输出的四节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id 不一样**：merge 只按地名归并，同名地点用了新 id 时，子地点的 `parent` 引用会被重映射到保留的 id，但 id 本身会随批次顺序漂移。所以 `places[].id` 必须跨批唯一，别用 `p_new_001` 这种每批从头编的流水号，后续批次沿用 `{{PLACES}}` 里的首次 id（详见 `batch_template.md`）
@@ -319,7 +319,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 
 ## 参数（以脚本实际支持为准）
 
-所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，默认由书目录推导；`catalog.py` 与 `failures.py export` 例外，写的是文件。
+所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，`catalog.py` 与 `failures.py export` 例外，写的是文件。`--out` 的解析口径全脚本统一：**给了相对路径按当前工作目录解析**，不按书目录；完全不传时才是书目录下的默认位置（`export` 的 `export/`、`project.py` 的 `project-N/` 等）。
 
 - `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
 - `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。
