@@ -310,6 +310,8 @@ docs/功能文档.md       产品定义与验收标准
 docs/screenshots/     README 效果截图（含《凡人修仙传》真实运行）
 output/fictional/     虚构样例（随仓库分发，CI 使用）
 tests/                单元测试与契约回归
+design/               内部方案：TEMPLATE.md 模板，design/<module>/ 下的方案文件
+.agents/skills/grill/ 开发流程用的 grill 技能，只在本仓库生效
 ```
 
 `output/` 除 `fictional/` 外的分析产物与 `atlas-kit/_source/` 的原始源图只在本机保留，已写入 `.gitignore`，不进仓库。
