@@ -2,6 +2,14 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.6.0 — 2026-12-12
+
+**区域 layer 指到 L3+ 由审计拦下；L4 / 1.4 / 3.03 三处文档按代码改正。**
+
+- `atlas_map.py audit` 对 `regions[].layer` 指向 L3+ 的地点报 **error**（带区域 id、名称、层级与改法），`atlas_map.py build` 因此在出图前中止。原来只校验 `layer` 存在，渲染侧却直接丢弃这类区域，页面少一块而全程无提示。区域只允许挂 L1/L2，`web-contract.md` 与 `map.md` 同步写明。
+- `map.md` 的 L4 表述与代码一致：L4 不配楼，但以几何符号留在主图；嵌套 L3 完全不出现（原来写「只进局部图」「不上主图」，与 `schema-spatial.md`、`web-contract.md` 相反）。
+- `w` 的换算口径写进 `web-contract.md` / `schema-spatial.md`：`attach` 到节点时实际宽度 = `w` × 1.4，自动配图再乘 rank/L4 系数；碰撞足迹固定按 `{w+0.3, w×3.03+0.9}` 估，与视口比例和素材宽高比无关。
+
 ## 4.5.0 — 2026-12-12
 
 **引用可以写正名，留空 id 的新实体不再需要手写 id；`id_map` 不再把基 id 让给 `_2`。**

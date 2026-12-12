@@ -318,6 +318,7 @@ def audit_data(data: dict, root: Path) -> dict:
 
     place_by_id = {p.get("id"): p for p in data.get("places", []) if p.get("id")}
     places = set(place_by_id)
+    levels = _place_levels(data)
     regions = ml.get("regions") if isinstance(ml.get("regions"), list) else []
     nodes = ml.get("nodes") if isinstance(ml.get("nodes"), list) else []
     routes = ml.get("routes") if isinstance(ml.get("routes"), list) else []
@@ -362,6 +363,14 @@ def audit_data(data: dict, root: Path) -> dict:
                 errors.append(f"{where}.layer 指向不存在的 place：{layer}")
             else:
                 region_layers.add(layer)
+                lv = levels.get(layer)
+                if lv is not None and lv not in (1, 2):
+                    # 渲染侧对非 L1/L2 的区域直接丢弃（template/50-map-model.js），
+                    # 必须在这里报出来：区域一定画不出来，属于数据建模错误。
+                    errors.append(
+                        f"{where}（{rid}「{r.get('name')}」）.layer 指向 {layer}（L{lv}）："
+                        "区域面只支持 L1/L2，这条区域不会渲染；"
+                        "要画这个区域请指向它的 L1/L2 祖先，或改用 nodes/stamp")
                 pname = place_by_id[layer].get("name")
                 if r.get("name") and pname and r["name"] != pname:
                     warnings.append(

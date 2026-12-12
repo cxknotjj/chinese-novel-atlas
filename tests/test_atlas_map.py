@@ -164,5 +164,27 @@ class MapLayerAuditTest(unittest.TestCase):
         self.assertIn("只有 1 个节点且没有区域", joined)
 
 
+    def test_region_layer_must_be_l1_or_l2(self):
+        """区域面只支持 L1/L2：layer 指到 L3 一定画不出来，审计应报 error 而不是静默丢弃。"""
+        data = {
+            "places": [
+                P("p_dalu", "大陆A", 1),
+                P("p_yueguo", "甲国", 2, "p_dalu"),
+                P("p_cheng", "某城", 3, "p_yueguo"),
+            ],
+            "map_layout": layout(
+                [R("r_cheng", "某城", "p_cheng"),
+                 R("r_yueguo", "甲国", "p_yueguo")],
+                [N("p_yueguo", "p_yueguo")]),
+        }
+        result = atlas_map.audit_data(data, ROOT)
+        joined = "\n".join(result["errors"])
+        self.assertIn("只支持 L1/L2", joined)
+        self.assertIn("r_cheng", joined)
+        self.assertIn("p_cheng", joined)
+        # L1/L2 的区域不应被牵连
+        self.assertEqual(len(result["errors"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
