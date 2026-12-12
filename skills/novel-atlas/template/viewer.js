@@ -48,6 +48,9 @@
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };
   }
+  /* 布局开关：不是剧透文本，替换 attrs 时要保留。
+     目前只有这两个键被地图模型当开关读，新增同类字段必须加到这里。 */
+  const LAYOUT_ATTR_KEYS = ['mainStamp', 'extent'];
   function safeCopy(item, c) {
     const x = JSON.parse(JSON.stringify(item));
     if (x._structure_only) return x;
@@ -57,6 +60,18 @@
       if (hit.value !== undefined) x[field] = hit.value;
       flags[field] = hit.state;
     });
+    if (item.attrs && typeof item.attrs === 'object') {
+      const kept = {};
+      let has = false;
+      LAYOUT_ATTR_KEYS.forEach(k => {
+        if (item.attrs[k] !== undefined) { kept[k] = item.attrs[k]; has = true; }
+      });
+      if (has) {
+        const base = (x.attrs && typeof x.attrs === 'object' && !Array.isArray(x.attrs))
+          ? x.attrs : {};
+        x.attrs = Object.assign({}, base, kept);
+      }
+    }
     x._text_safety = flags;
     if (x.lore_by_ch && typeof x.lore_by_ch === 'object') {
       x.lore_by_ch = Object.fromEntries(

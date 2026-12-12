@@ -173,9 +173,9 @@ def main():
     text, counts, notes = build(book, args.before)
 
     if args.out:
+        # 相对路径按当前工作目录解析，与 build.py / export.py 的 --out 一致；
+        # 不按书目录，避免同一套命令里两个 --out 语义不同。
         out = Path(args.out)
-        if not out.is_absolute():
-            out = book / out
         out.write_text(text + "\n", encoding="utf-8", newline="\n")
         print(f"目录已写入 {out}")
 

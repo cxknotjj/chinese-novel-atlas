@@ -94,10 +94,18 @@ class CatalogTest(unittest.TestCase):
             self.assertIn("甲｜character｜", doc["catalog"])
             self.assertIn("e_han", doc["catalog"])
 
-            proc = run("--book", str(root), "--out", "catalog.md")
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertIn("目录已写入", proc.stdout)
-            self.assertIn("甲", (root / "catalog.md").read_text(encoding="utf-8"))
+            # --out 的相对路径按当前工作目录解析，与 build.py / export.py 一致；
+            # 不能落到书目录（旧行为），否则同一套命令里两个 --out 语义不同。
+            with tempfile.TemporaryDirectory() as cwd:
+                proc = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "catalog.py"),
+                     "--book", str(root), "--out", "catalog.md"],
+                    capture_output=True, text=True, encoding="utf-8", cwd=cwd)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn("目录已写入", proc.stdout)
+                self.assertTrue((Path(cwd) / "catalog.md").is_file())
+                self.assertIn("甲", (Path(cwd) / "catalog.md").read_text(encoding="utf-8"))
+                self.assertFalse((root / "catalog.md").exists())
 
     def test_first_batch_before_any_batch_is_written(self):
         """写第 1 批之前取目录是一次真实调用：不能退出码 1、也不能不产文件。
@@ -109,10 +117,14 @@ class CatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "out").mkdir()
-            proc = run("--book", str(root), "--before", "batch-01",
-                       "--out", "catalog.md")
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            text = (root / "catalog.md").read_text(encoding="utf-8")
+            with tempfile.TemporaryDirectory() as cwd:
+                proc = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "catalog.py"),
+                     "--book", str(root), "--before", "batch-01",
+                     "--out", "catalog.md"],
+                    capture_output=True, text=True, encoding="utf-8", cwd=cwd)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                text = (Path(cwd) / "catalog.md").read_text(encoding="utf-8")
             self.assertIn("读入批次 0", text)
             self.assertIn("（暂无已登场实体）", text)
             self.assertIn("（暂无）", text)
