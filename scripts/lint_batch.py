@@ -40,8 +40,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: E402
                               chunk_meta, emit_json, read_json)
-from novel_atlas.batches import collect_known, load_batches  # noqa: E402
-from novel_atlas.lint import KnownRefs, check, check_cross_batch  # noqa: E402
+from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.lint import check, check_cross_batch  # noqa: E402
+from novel_atlas.refs import EntityIndex  # noqa: E402
 
 FAILURE_LOG = "failures.jsonl"
 
@@ -130,13 +131,12 @@ def main():
     if args.all:
         pairs = load_batches(book / "out")
         # 关系端点可以引用前面批次建立的实体：先汇总全部可引用 id/正名，再逐批校验。
-        known = collect_known(pairs)
+        known = EntityIndex.from_batches(pairs)
         log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
             records = []
-            errs, warns = check(batch, meta, chapters_dir, records,
-                                known=KnownRefs.from_dict(known))
+            errs, warns = check(batch, meta, chapters_dir, records, known=known)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -178,10 +178,9 @@ def main():
     batch = read_json(path)
     # 单批也要认目录里的实体：关系端点允许引用前面批次的 id 或正名
     # （batch_template 的口径）。只拿本批 ids 会把跨批引用全判成假错。
-    known = collect_known(load_batches(book / "out", allow_empty=True))
+    known = EntityIndex.from_batches(load_batches(book / "out", allow_empty=True))
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records,
-                             known=KnownRefs.from_dict(known))
+    errors, warnings = check(batch, meta, chapters_dir, records, known=known)
     code = 1 if errors else 0
 
     if args.json:

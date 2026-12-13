@@ -20,6 +20,7 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.book import CONFIDENCE_OF, CONFIDENCE_RANK  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
+from novel_atlas.refs import EntityIndex  # noqa: E402
 from novel_atlas.store import write_atlas  # noqa: E402
 
 
@@ -223,7 +224,7 @@ class ConfidenceMergeTest(unittest.TestCase):
             ("b2", {"relations": [
                 {"s": "e_a", "t": "e_b", "type": "social", "weight": 0.5,
                  "confidence": "low"}]})]
-        got = merge_relations(batches, {})
+        got = merge_relations(batches, EntityIndex())
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0]["confidence"], "low")
         # weight 仍按原规则取最大，confidence 不参与
@@ -231,7 +232,7 @@ class ConfidenceMergeTest(unittest.TestCase):
 
     def test_relation_without_confidence_stays_unmarked(self):
         got = merge_relations([("b1", {"relations": [
-            {"s": "e_a", "t": "e_b", "type": "social"}]})], {})
+            {"s": "e_a", "t": "e_b", "type": "social"}]})], EntityIndex())
         self.assertNotIn("confidence", got[0])
 
     def test_foreshadow_takes_worst_confidence(self):

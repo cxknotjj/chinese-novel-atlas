@@ -1,13 +1,15 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/chapters.py 生成，请勿手改。
 """章节与卷：补全 chunk-meta 的字数/卷信息，只按已分析章节归卷。"""
 
-from ..names import resolve_ref
+from ..refs import EntityIndex
 
 
-def merge_chapters(batches, cm, id_map=None, name_map=None):
-    """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。"""
-    id_map = id_map or {}
-    name_map = name_map or {}
+def merge_chapters(batches, cm, index=None):
+    """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。
+
+    `index` 是 `refs.EntityIndex`：battles 与 new_entities 允许写 id 或正名。
+    """
+    index = index or EntityIndex()
     meta_ch = {}
     for r in cm.get("chapters", []):
         if isinstance(r.get("ch"), int):
@@ -47,11 +49,11 @@ def merge_chapters(batches, cm, id_map=None, name_map=None):
             if b.get("b") is None and b.get("t") is not None:
                 b["b"] = b["t"]
             b.pop("s", None); b.pop("t", None)
-            b["a"] = resolve_ref(b.get("a"), id_map, name_map)
-            b["b"] = resolve_ref(b.get("b"), id_map, name_map)
+            b["a"] = index.resolve(b.get("a")) or b.get("a")
+            b["b"] = index.resolve(b.get("b")) or b.get("b")
         # 首现登记同样允许写正名：留空 id 的新实体只有名字可写。
         if c.get("new_entities"):
-            c["new_entities"] = [resolve_ref(x, id_map, name_map)
+            c["new_entities"] = [index.resolve(x) or x
                                  for x in c["new_entities"]]
         out.append(c)
     return out

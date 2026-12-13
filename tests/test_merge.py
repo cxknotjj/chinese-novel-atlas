@@ -15,6 +15,7 @@ from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import apply_power_history  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
 from novel_atlas.names import is_generic_alias  # noqa: E402
+from novel_atlas.refs import EntityIndex  # noqa: E402
 
 
 class PowerHistoryMergeTest(unittest.TestCase):
@@ -370,7 +371,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           first_ch=8, coord="ch8:p2", quote="甲")]}),
             ("b2", {"relations": [self.one("e_b", "e_a", label="同门", weight=0.6,
                                           first_ch=12, coord="ch12:p1", quote="乙")]}),
-        ], {})
+        ], EntityIndex())
         self.assertEqual(len(got), 1)
         # 保留 weight 大的那份，s/t 原样留着（书写顺序不表示方向）
         self.assertEqual((got[0]["s"], got[0]["t"]), ("e_a", "e_b"))
@@ -384,7 +385,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           coord="ch8:p2", quote="甲")]}),
             ("b2", {"relations": [self.one("e_b", "e_a", weight=0.6, first_ch=12,
                                           coord="ch12:p1", quote="乙")]}),
-        ], {})
+        ], EntityIndex())
         self.assertEqual([e["coordinate"] for e in got[0]["evidence"]],
                          ["ch8:p2", "ch12:p1"])
 
@@ -395,7 +396,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           first_ch=1, coord="ch1:p1", quote="甲")]}),
             ("b2", {"relations": [self.one("e_a", "e_b", type="conflict", weight=0.7,
                                           first_ch=3, coord="ch3:p1", quote="乙")]}),
-        ], {})
+        ], EntityIndex())
         self.assertEqual(len(got), 1)
         self.assertEqual([e["coordinate"] for e in got[0]["evidence"]],
                          ["ch1:p1", "ch3:p1"])
@@ -406,7 +407,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           coord="ch2:p1", quote="同一句")]}),
             ("b2", {"relations": [self.one("e_b", "e_a", weight=0.5, first_ch=2,
                                           coord="ch2:p1", quote="同一句")]}),
-        ], {})
+        ], EntityIndex())
         self.assertEqual(len(got), 1)
         self.assertEqual(len(got[0]["evidence"]), 1)
 
@@ -416,7 +417,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           coord="ch9:p1", quote="甲")]}),
             ("b2", {"relations": [self.one("e_b", "e_a", weight=0.9, first_ch=4,
                                           coord="ch4:p1", quote="乙")]}),
-        ], {})
+        ], EntityIndex())
         # 首现章与 weight 胜出者无关：取文本首次出现的那一章
         self.assertEqual(got[0]["first_ch"], 4)
 
@@ -427,7 +428,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           first_ch=2, coord="ch2:p1", quote="甲")]}),
             ("b2", {"relations": [self.one("e_b", "e_a", type="conflict", weight=0.8,
                                           first_ch=5, coord="ch5:p1", quote="乙")]}),
-        ], {})
+        ], EntityIndex())
         self.assertEqual(len(got), 2)
         self.assertEqual({r["type"] for r in got}, {"social", "conflict"})
 
@@ -438,7 +439,7 @@ class MergeRelationsTest(unittest.TestCase):
                                           coord="ch1:p1", quote="甲")]}),
             ("b2", {"relations": [self.one("e_b", "e_a2", weight=0.9, first_ch=6,
                                           coord="ch6:p1", quote="乙")]}),
-        ], {"e_a2": "e_a"})
+        ], EntityIndex(renames={"e_a2": "e_a"}))
         self.assertEqual(len(got), 1)
 
 

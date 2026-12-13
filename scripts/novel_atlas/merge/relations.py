@@ -10,7 +10,6 @@
 """
 
 from ..book import CONFIDENCE_OF, CONFIDENCE_RANK
-from ..names import resolve_ref
 
 
 def _evidence_key(ev):
@@ -20,8 +19,10 @@ def _evidence_key(ev):
     return ("", repr(ev))
 
 
-def merge_relations(batches, id_map, name_map=None):
+def merge_relations(batches, index):
     """重映射 id，按 `((s,t), type)` 无序去重。
+
+    `index` 是 `refs.EntityIndex`：端点写 id 或正名都按同一口径解析。
 
     取值口径：
 
@@ -46,8 +47,8 @@ def merge_relations(batches, id_map, name_map=None):
     for _, b in batches:
         for r in b.get("relations", []):
             # 端点可以写 id，也可以写正名（新实体在批次里没有 id）。
-            s = resolve_ref(r.get("s"), id_map, name_map or {})
-            t = resolve_ref(r.get("t"), id_map, name_map or {})
+            s = index.resolve(r.get("s")) or r.get("s")
+            t = index.resolve(r.get("t")) or r.get("t")
             if not s or not t or s == t:
                 continue
             key = (tuple(sorted((s, t))), r.get("type"))

@@ -164,7 +164,6 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
                           known=KnownRefs(
                               ids=known_ids,
                               types={"e_shenyan": "character", "e_su": "character"},
-                              names={norm("沈炎")},
                               name_ids={norm("沈炎"): "e_shenyan"}))
         self.assertEqual([e for e in errors if "battles" in e], [])
 

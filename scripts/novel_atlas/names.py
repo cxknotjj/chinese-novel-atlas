@@ -156,19 +156,3 @@ def entity_id(name, type_="character"):
     """
     key = f"{norm(name)}|{type_ or 'character'}"
     return "e_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
-
-
-def resolve_ref(value, id_map, name_map):
-    """把批次里的引用换算成最终 id：先当 id 查，再当正名查。
-
-    抽取端算不出派生 id（那是 sha1），所以引用允许直接写正名；能落成 id 的地方
-    由 merge 统一解析。别名不参与解析：别名不是身份键，认了会把引用静默挂到
-    别的实体上。`name_map` 值为 None 表示该正名对应多个实体（歧义），同样不猜。
-    """
-    if not isinstance(value, str) or not value:
-        return value
-    hit = id_map.get(value)
-    if hit:
-        return hit
-    hit = name_map.get(norm(value))
-    return hit or value

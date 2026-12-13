@@ -15,8 +15,9 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..batches import collect_known, load_batches
-from ..lint import KnownRefs, check as _lint_check, check_cross_batch as _cross_check
+from ..batches import load_batches
+from ..lint import check as _lint_check, check_cross_batch as _cross_check
+from ..refs import EntityIndex
 from ..sources import (count_chars, find_source_file, parse_front_matter,
                        parse_source_name)
 from .chapters import build_volumes, merge_chapters
@@ -117,13 +118,13 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     chapters_dir = root / "chapters"
     # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先汇总
     # 全部可引用 id/正名。留空 id 的派生 id 与唯一正名都要算进来，不能只收
-    # 字面 id，否则自检会比后面的 resolve_ref 更严。
-    known = collect_known(batches)
+    # 字面 id，否则自检会比后面的端点解析更严。
+    known = EntityIndex.from_batches(batches)
     problems = []
     for name, batch in batches:
         errs, _ = _lint_check(
             batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-            None, known=KnownRefs.from_dict(known))
+            None, known=known)
         if errs:
             problems.append((name, errs))
     if problems:
@@ -146,8 +147,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     ents, id_map, name_map, merge_log = merge_entities(
         batches, overrides, generated_at="pending", with_names=True)
     ents = normalize_groups(ents)
-    rels = merge_relations(batches, id_map, name_map)
-    chaps = merge_chapters(batches, cm, id_map, name_map)
+    # 合并阶段的引用索引：旧 id → 最终 id，正名 → 最终 id（歧义不猜）。
+    index = EntityIndex.from_name_map(id_map, name_map)
+    rels = merge_relations(batches, index)
+    chaps = merge_chapters(batches, cm, index)
     fores = merge_foreshadows(batches, taken_ids={e["id"] for e in ents})
     places = merge_places(
         batches,

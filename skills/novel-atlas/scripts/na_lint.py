@@ -9,8 +9,6 @@ CLI 只负责参数解析、台账与输出。merge 前复查直接 import 本�
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from pathlib import Path
 
 from .book import CONFIDENCE_RANK
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
@@ -18,6 +16,7 @@ from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
 from .evidence import EvidenceChecker
 from .names import entity_id, is_generic_alias, norm
 from .places_taxonomy import type_level as place_type_level
+from .refs import EntityIndex
 
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -38,44 +37,19 @@ def _chapter_of(msg: str):
     return int(m.group(1)) if m else None
 
 
-@dataclass
-class KnownRefs:
-    """目录里可跨批引用的实体引用集合。
-
-    单批校验传 None 表示没有目录：只认本批，且不在错误文案里追加目录提示。
-    """
-
-    ids: set[str] = field(default_factory=set)
-    types: dict[str, str] = field(default_factory=dict)
-    names: set[str] = field(default_factory=set)
-    name_ids: dict[str, str] = field(default_factory=dict)
-    ambiguous: set[str] = field(default_factory=set)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "KnownRefs":
-        return cls(
-            ids=set(data.get("ids") or ()),
-            types=dict(data.get("types") or {}),
-            names=set(data.get("names") or ()),
-            name_ids=dict(data.get("name_ids") or {}),
-            ambiguous=set(data.get("ambiguous") or ()),
-        )
+# 目录索引沿用旧名字：设计文档与既有调用方按 KnownRefs 称呼它，实现已收敛到
+# refs.EntityIndex（引用解析的唯一出处）。
+KnownRefs = EntityIndex
 
 
 def check(batch, meta, chapters_dir, records=None, known=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
-    known 是 KnownRefs：目录里已有的实体 id、类型、唯一正名与歧义正名。
+    known 是 EntityIndex：目录里已有的实体 id、类型、唯一正名与歧义正名。
     关系端点允许引用前面批次建立的实体，与 batch_template 的口径一致；
     new_entities 仍只认本批。known=None 表示只校验本批。
     """
     has_catalog = known is not None
-    refs = known or KnownRefs()
-    known_ids = refs.ids if has_catalog else None
-    known_entity_types = refs.types if has_catalog else None
-    known_names = refs.names
-    known_name_ids = refs.name_ids
-    known_ambiguous_names = refs.ambiguous
 
     errors, warnings = [], []
 
@@ -98,10 +72,6 @@ def check(batch, meta, chapters_dir, records=None, known=None):
         return errors, warnings
 
     ids = set()
-    entity_ids = set()
-    entity_types = dict(known_entity_types or {})
-    # 留空 id 的实体：派生 id 与正名都算「本批可引用」。
-    derived_ids: set[str] = set()
     name_index: dict[str, set[str]] = {}
     for key in ("entities", "foreshadows", "places", "concepts", "volumes"):
         for item in batch.get(key) or []:
@@ -126,11 +96,9 @@ def check(batch, meta, chapters_dir, records=None, known=None):
             else:
                 ids.add(ident)
             if key == "entities":
+                # 留空 id 的实体按 merge 的规则派生 id；这里只为收集正名与类型，
+                # 引用解析统一走 EntityIndex.from_batches。
                 eid = str(ident) if ident else entity_id(item.get("name"), item.get("type"))
-                if not ident:
-                    derived_ids.add(eid)
-                entity_ids.add(eid)
-                entity_types[eid] = item.get("type")
                 nkey = norm(item.get("name") or "")
                 if nkey:
                     name_index.setdefault(nkey, set()).add(eid)
@@ -147,10 +115,15 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
 
+    # 引用解析的唯一出处：本批索引 + 目录索引（本批优先）。
+    local = EntityIndex.from_batches([("", batch)])
+    index = local.merged(known) if has_catalog else local
+    local_names = set(name_index)
+
     # 同名**不同类型**才是歧义：引用写正名判断不了指谁。同名同类型会被 merge
     # 按 (正名, type) 并成一条，写正名指向明确，不算歧义。
     for nkey, hits in sorted(name_index.items()):
-        kinds = {str(entity_types.get(h)) for h in hits}
+        kinds = {str(local.types.get(h)) for h in hits}
         if len(kinds) > 1:
             kinds_text = "、".join(sorted(kinds))
             err("entity_name_ambiguous",
@@ -158,33 +131,20 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                 "引用写正名指不清，请写成更完整的正名；确属两个实体就按模板手写可区分的 id")
 
     def known_ref(value) -> bool:
-        """引用是否可以解析：本批/目录 id、留空实体的派生 id、本批或目录正名。"""
-        text = str(value)
-        if text in ids or text in derived_ids or text in (known_ids or ()):
-            return True
-        nk = norm(text)
-        return nk in name_index or nk in (known_names or ())
+        """引用是否可以解析：本批/目录 id、留空实体的派生 id、本批或目录正名。
+
+        本批同名多类型也算「出现过」：这类输入已由 entity_name_ambiguous 单独
+        报错，再补一条「端点不存在」只是重复噪音。
+        """
+        return index.resolve(value) is not None or norm(str(value)) in local_names
 
     def local_ref(value) -> bool:
         """只认本批：用于 new_entities 这类「本批新登场」语义的字段。"""
-        text = str(value)
-        return text in ids or text in derived_ids or norm(text) in name_index
-
-    def ambiguous_hint(value) -> str:
-        """目录里同名多类型时给一句可操作的提示，而不是笼统说「不存在」。"""
-        if norm(str(value)) in (known_ambiguous_names or ()):
-            return "；该正名在目录里对应多个类型不同的实体，请改写成实体 id"
-        return ""
+        return local.resolve(value) is not None or norm(str(value)) in local_names
 
     def ref_id(value) -> str:
         """把引用换成实体 id（便于查类型）；名字解析不出唯一实体时原样返回。"""
-        text = str(value)
-        if text in entity_types or text in derived_ids:
-            return text
-        hits = name_index.get(norm(text))
-        if hits and len(hits) == 1:
-            return next(iter(hits))
-        return (known_name_ids or {}).get(norm(text), text)
+        return index.resolve(value) or str(value)
 
 
     def _entities():
@@ -232,9 +192,9 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                 elif not known_ref(r[side]):
                     msg = (f"关系 {side}={r[side]} 不在本批实体中"
                            "（端点写实体 id 或正名都可以）")
-                    if known_ids is not None:
+                    if has_catalog:
                         msg += "；目录里也没有这个 id / 正名"
-                    err("relation_endpoint_unknown", msg + ambiguous_hint(r[side]))
+                    err("relation_endpoint_unknown", msg + index.hint(r[side]))
             if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
                 err("relation_weight_range",
                     f"关系 {r.get('s')}→{r.get('t')} 的 weight 越界：{r['weight']}")
@@ -299,14 +259,13 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                     if not known_ref(b[side]):
                         err("chapter_battle_unknown",
                             f"ch{num} battles 引用了本批不存在的实体：{b[side]}（写 id 或正名）"
-                            + ambiguous_hint(b[side]))
+                            + index.hint(b[side]))
                         continue
                     eid = ref_id(b[side])
-                    # battles 双方必须是人物。类型只在本批或 known_entity_types 里查得到；
+                    # battles 双方必须是人物。类型只在本批或目录里查得到；
                     # 有全集时连跨批引用一起判，不再等 validate.py 规则4。
-                    etype = entity_types.get(eid)
-                    if (etype is not None or known_entity_types is not None) \
-                            and etype != "character":
+                    etype = index.types.get(eid)
+                    if (etype is not None or has_catalog) and etype != "character":
                         err("chapter_battle_not_character",
                             f"ch{num} battles 的 {b[side]} 不是人物（type={etype or '非实体'}）")
 
@@ -364,7 +323,7 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                 continue
             parent = p.get("parent")
             if (isinstance(parent, str) and parent
-                    and (parent in entity_ids or parent.startswith("e_"))):
+                    and (parent in local.types or parent.startswith("e_"))):
                 err("place_parent_entity_id",
                     _entity_parent_msg(p.get("name") or p.get("id"), parent))
 

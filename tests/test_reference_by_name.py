@@ -1,4 +1,4 @@
-"""引用按正名解析（#25）与 id_map 冲突顺序（#39）。"""
+"""引用解析（#67 契约：四种写法）与 id_map 冲突顺序（#39）。"""
 
 import sys
 import unittest
@@ -11,21 +11,55 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
-from novel_atlas.names import entity_id, resolve_ref  # noqa: E402
+from novel_atlas.names import entity_id  # noqa: E402
 from novel_atlas.lint import check  # noqa: E402
+from novel_atlas.refs import EntityIndex  # noqa: E402
 
 
-class ResolveRefTest(unittest.TestCase):
-    def test_id_first_then_name_then_raw(self):
-        id_map = {"e_old": "e_new"}
-        name_map = {"雪见草": "e_abc12345"}
-        self.assertEqual(resolve_ref("e_old", id_map, name_map), "e_new")
-        self.assertEqual(resolve_ref("雪见草", id_map, name_map), "e_abc12345")
-        self.assertEqual(resolve_ref("查无此人", id_map, name_map), "查无此人")
+class EntityIndexContractTest(unittest.TestCase):
+    """四种引用写法：字面 id、派生 id、唯一正名、歧义正名。"""
+
+    def test_literal_id(self):
+        self.assertEqual(EntityIndex(ids={"e_su"}).resolve("e_su"), "e_su")
+
+    def test_derived_id_from_blank_id_entity(self):
+        index = EntityIndex.from_batches(
+            [("batch-01", {"entities": [{"name": "雪见草", "type": "item"}]})])
+        wanted = entity_id("雪见草", "item")
+        self.assertEqual(index.resolve(wanted), wanted)
+
+    def test_unique_name(self):
+        index = EntityIndex.from_batches(
+            [("batch-01", {"entities": [{"name": "雪见草", "type": "item"}]})])
+        self.assertEqual(index.resolve("雪见草"), entity_id("雪见草", "item"))
 
     def test_ambiguous_name_is_not_guessed(self):
-        """同一正名对应多个实体时值为 None，解析不出就原样返回，不挑一个。"""
-        self.assertEqual(resolve_ref("李氏", {}, {"李氏": None}), "李氏")
+        index = EntityIndex.from_batches([("batch-01", {"entities": [
+            {"name": "青云门", "type": "org"},
+            {"name": "青云门", "type": "item"},
+        ]})])
+        self.assertIsNone(index.resolve("青云门"))
+        self.assertIn("实体 id", index.hint("青云门"))
+
+    def test_unknown_and_empty_stay_unresolved(self):
+        index = EntityIndex.from_batches([("batch-01", {"entities": []})])
+        self.assertIsNone(index.resolve("查无此人"))
+        self.assertIsNone(index.resolve(""))
+        self.assertEqual(index.hint("查无此人"), "")
+
+    def test_merge_stage_renames_and_ambiguity(self):
+        index = EntityIndex.from_name_map(
+            {"e_old": "e_new"}, {"雪见草": "e_abc12345", "李氏": None})
+        self.assertEqual(index.resolve("e_old"), "e_new")
+        self.assertEqual(index.resolve("雪见草"), "e_abc12345")
+        self.assertIsNone(index.resolve("李氏"))
+
+    def test_local_batch_overrides_catalog_name(self):
+        catalog = EntityIndex.from_batches(
+            [("b1", {"entities": [{"id": "e_cat", "name": "甲", "type": "character"}]})])
+        local = EntityIndex.from_batches(
+            [("b2", {"entities": [{"id": "e_local", "name": "甲", "type": "character"}]})])
+        self.assertEqual(local.merged(catalog).resolve("甲"), "e_local")
 
 
 class ReferByNameMergeTest(unittest.TestCase):
@@ -49,13 +83,14 @@ class ReferByNameMergeTest(unittest.TestCase):
     def test_merge_resolves_names_to_derived_ids(self):
         batches = self._batches()
         ents, id_map, name_map, _log = merge_entities(batches, with_names=True)
+        index = EntityIndex.from_name_map(id_map, name_map)
         wanted = entity_id("雪见草", "item")
         self.assertEqual([e["id"] for e in ents if e["name"] == "雪见草"], [wanted])
 
-        rels = merge_relations(batches, id_map, name_map)
+        rels = merge_relations(batches, index)
         self.assertEqual([(r["s"], r["t"]) for r in rels], [(wanted, "e_owner")])
 
-        chaps = merge_chapters(batches, {"chapters": []}, id_map, name_map)
+        chaps = merge_chapters(batches, {"chapters": []}, index)
         by_ch = {c["ch"]: c for c in chaps}
         self.assertEqual(by_ch[5]["new_entities"], [wanted])
         self.assertEqual(by_ch[6]["battles"][0]["b"], wanted)
@@ -68,7 +103,7 @@ class ReferByNameMergeTest(unittest.TestCase):
             "relations": [{"s": "查无此人", "t": "e_a", "type": "service"}],
         })]
         ents, id_map, name_map, _log = merge_entities(batches, with_names=True)
-        rels = merge_relations(batches, id_map, name_map)
+        rels = merge_relations(batches, EntityIndex.from_name_map(id_map, name_map))
         self.assertEqual(rels[0]["s"], "查无此人")
 
 
