@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/batches.py 生成，请勿手改。
 """批次文件读取：只负责找到、解析 batch-*.json，并汇总可跨批引用的实体。"""
 
 import json

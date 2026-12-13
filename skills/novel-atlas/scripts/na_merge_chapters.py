@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/chapters.py 生成，请勿手改。
 """章节与卷：补全 chunk-meta 的字数/卷信息，只按已分析章节归卷。"""
 
 from ..names import resolve_ref

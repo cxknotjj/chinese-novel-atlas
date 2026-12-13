@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/map_levels.py 生成，请勿手改。
 """地图 M0–M4 成熟度分级。
 
 等级不是视觉样式，而是证据能力：

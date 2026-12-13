@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/sources.py 生成，请勿手改。
 """源文件定位、书名解析和全文字数统计。"""
 
 import re

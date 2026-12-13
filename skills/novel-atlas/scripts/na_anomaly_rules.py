@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/anomaly_rules.py 生成，请勿手改。
 """读者向疑点索引：把“作品内部可能矛盾/值得考据”的地方做成可复核对象。
 
 原则：

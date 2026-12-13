@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/foreshadows.py 生成，请勿手改。
 """伏笔：内容归并、mentions 轨迹并入、派生状态重算。"""
 
 import json

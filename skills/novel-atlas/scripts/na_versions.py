@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/versions.py 生成，请勿手改。
 """世界模型版本快照与重跑对比。"""
 
 from __future__ import annotations

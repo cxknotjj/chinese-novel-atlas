@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/cutoff.py 生成，请勿手改。
 """按读者阅读进度截断世界档案。
 
 这是读者向产品的核心：同一份 data.json 可以投影成任意章节的“当时世界”。

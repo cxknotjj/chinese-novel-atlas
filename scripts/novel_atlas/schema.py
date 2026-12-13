@@ -30,6 +30,9 @@ import sys
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
+# 仓库形态在 scripts/novel_atlas/，CLI 入口在上一级；skill 扁平形态的 na_schema.py
+# 直接躺在 scripts/ 下，入口就在同目录。
+_CLI_DIR = _HERE.parent if _HERE.name == "novel_atlas" else _HERE
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
@@ -50,7 +53,7 @@ def load_parser(script: str) -> argparse.ArgumentParser:
     不用 importlib.import_module(script)：``merge`` 这类通用模块名会和
     ``novel_atlas.merge`` 或安装目录里的同名模块撞车，测试顺序一变就拿到旧副本。
     """
-    path = _HERE / f"{script}.py"
+    path = _CLI_DIR / f"{script}.py"
     name = f"_atlas_cli_{script}"
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:

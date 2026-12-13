@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/entities.py 生成，请勿手改。
 """实体归并：正名归并、别名 union-find、阵营修正与归并审计。"""
 
 from collections import Counter

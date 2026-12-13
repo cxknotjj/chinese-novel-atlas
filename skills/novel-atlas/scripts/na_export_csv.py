@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/export/csv.py 生成，请勿手改。
 """CSV 导出：伏笔清单与角色表。"""
 
 import csv

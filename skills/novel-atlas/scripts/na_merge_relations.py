@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/relations.py 生成，请勿手改。
 """关系归并：重映射实体 id，按「无序实体对 + type」去重，证据取并集。
 
 关系在数据模型里是**无向边**：`s` / `t` 只表示两端是谁，不表示方向——

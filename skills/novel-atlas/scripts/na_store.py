@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/store.py 生成，请勿手改。
 """Atlas 目录读写层：把档案按域拆成 JSON 切片。
 
 本模块是内部实现，对外入口是 slices.py 与 AtlasStore。仓库与安装包两种分发形态

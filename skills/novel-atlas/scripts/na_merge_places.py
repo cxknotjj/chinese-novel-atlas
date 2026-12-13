@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/places.py 生成，请勿手改。
 """地点归并：同名合并，父节点支持名称/id/势力名解析。"""
 
 import json

@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/foreshadow_rules.py 生成，请勿手改。
 """伏笔超期规则：Python 侧所有入口共用同一套阈值和状态派生。
 
 `viewer.js` 是浏览器运行时，无法直接 import Python；它的同公式实现

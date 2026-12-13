@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/evidence.py 生成，请勿手改。
 """证据坐标与 quote 的共享校验。
 
 为什么单独放一层：validate.py 与 lint_batch.py 都要判断「这条证据能不能落到

@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/export/markdown.py 生成，请勿手改。
 """Markdown 设定集导出。"""
 
 from .common import (

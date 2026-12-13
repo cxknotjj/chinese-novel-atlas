@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/names.py 生成，请勿手改。
 """名称归一化、泛称过滤和粗粒度相似度。"""
 
 import hashlib

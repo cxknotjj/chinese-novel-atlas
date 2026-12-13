@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/realms.py 生成，请勿手改。
 """境界体系：读取权威 realms.json（v3）与人工核过的战力时间线。
 
 v3 起权威文件分三层：``realms.scan.json``（机器）/ ``realms.overrides.json``（人工）

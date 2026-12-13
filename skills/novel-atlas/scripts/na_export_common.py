@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/export/common.py 生成，请勿手改。
 """导出的共享视图模型：加载数据、计算伏笔状态/统计/关系索引。"""
 
 import json

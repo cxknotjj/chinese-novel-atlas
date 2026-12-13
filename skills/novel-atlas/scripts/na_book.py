@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/book.py 生成，请勿手改。
 """书的统一寻址：所有 CLI 只认一个位置参数 `--book <书目录>`。
 
 为什么要有这一层：

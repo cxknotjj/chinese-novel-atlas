@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/spatial.py 生成，请勿手改。
 """空间数据（spatial.json）加载：人工证据化地点、拓扑/方位关系与示意布局。
 
 - 每本书目录下可有 `spatial.json`：`{ meta, places, spatial_relations, map_layout }`；

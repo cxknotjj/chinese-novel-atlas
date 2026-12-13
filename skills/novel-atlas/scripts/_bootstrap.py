@@ -1,17 +1,18 @@
 """_bootstrap.py — 让入口脚本在两种分发形态下都能导入 novel_atlas。
 
-仓库里 novel_atlas 是普通的包目录；平台上传包受「两级目录」限制，
-会把包里的模块平铺成 scripts 下的扁平文件：
+仓库里是普通的包目录 `scripts/novel_atlas/`，本模块检测不到扁平模块时
+直接返回，不改变任何导入行为。
 
-    novel_atlas/__init__.py        → na_pkg_root.py   （包，带 __path__）
-    novel_atlas/merge/__init__.py  → na_pkg_merge.py  （包，带 __path__）
+平台上传包受「两级目录」限制，sync_skills.py 会把包里的模块生成成
+scripts 下的扁平文件，此时本模块安装 Finder 做映射：
+
+    novel_atlas/__init__.py        → na_pkg_root.py   （包）
+    novel_atlas/merge/__init__.py  → na_pkg_merge.py  （包）
     novel_atlas/merge/places.py    → na_merge_places.py（普通模块）
 
 包必须和普通模块区分开：只有包才允许被继续下钻，也只有包才带 __path__。
 如果把普通模块标成包，它内部 `from .x import y` 的相对基准会下移一层，
 导入到错误的名字（publish.py 曾因此把 build_anomalies 变成空模块）。
-
-仓库场景没有 na_ 文件，本模块不改变任何导入行为。
 """
 
 import importlib.abc

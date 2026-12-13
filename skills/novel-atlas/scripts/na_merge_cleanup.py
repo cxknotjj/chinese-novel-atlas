@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/cleanup.py 生成，请勿手改。
 """合并后的引用清理：断链关系、章节引用、势力树断链与成环。"""
 
 

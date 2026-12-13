@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/concepts.py 生成，请勿手改。
 """设定归并：按 (kind, name) 合并，并清理与设定重复的器物实体。"""
 
 from collections import Counter

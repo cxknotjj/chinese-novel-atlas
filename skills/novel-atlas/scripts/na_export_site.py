@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/export/site.py 生成，请勿手改。
 """多页静态站导出（可挂 GitHub Pages）。"""
 
 from .common import (

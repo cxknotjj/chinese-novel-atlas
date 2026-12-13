@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/pipeline.py 生成，请勿手改。
 """合并管线：把书目录的输入组装成 atlas/ 切片（经 merge.py 调用）。
 
 输入不只有批次：out/batch-*.json（实体/关系/章节/伏笔/地点/设定/境界）、

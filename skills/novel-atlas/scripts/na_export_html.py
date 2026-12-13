@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/export/html.py 生成，请勿手改。
 """单文件 HTML 设定集导出（独立样式、无外部依赖）。"""
 
 import html

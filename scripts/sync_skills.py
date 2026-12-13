@@ -40,7 +40,10 @@ EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 # 装上就撞「找不到 gold set」。需要评测的人从仓库取。
 NEVER_VENDOR = {"sync_skills.py", "pack_skill.py", "accuracy.py"}
 
-# 仓库与 skill 是同一套扁平结构，打包只是复制；流程文档只在 skill 内维护。
+# 仓库源码是真实包 scripts/novel_atlas/；skill 受两级目录限制，由本脚本生成
+# scripts/na_*.py 扁平副本。副本是生成产物，不能手改。
+PACKAGE = ROOT / "scripts" / "novel_atlas"
+
 VENDOR = {
     "novel-atlas": {
         "scripts": "all",
@@ -90,12 +93,32 @@ def digest(p: Path) -> str:
 
 
 
-def generated(skill: str) -> dict[str, bytes]:
-    """生成 skill 包里与仓库同构的文件（当前只有 manifest 与素材引用）。
+def flatten_package() -> dict[str, bytes]:
+    """把 scripts/novel_atlas/ 生成成 skill 需要的 scripts/na_*.py。
 
-    仓库与 skill 统一为：脚本扁平、viewer.js 单文件、素材平铺。
-    流程文档只存在于 skills/<name>/references/，不再从仓库根复制。
+    映射必须与 _bootstrap.py 的 Finder 一致：包 __init__ 生成 na_pkg_*.py，
+    普通模块把包内路径用下划线连接。生成文件带注释头，提醒不要手改。
     """
+    out: dict[str, bytes] = {}
+    for src in sorted(PACKAGE.rglob("*.py")):
+        if any(part in EXCLUDE_DIRS for part in src.parts):
+            continue
+        rel = src.relative_to(PACKAGE)
+        if rel.name == "__init__.py":
+            dotted = "_".join(rel.parent.parts)
+            name = "na_pkg_root.py" if not dotted else f"na_pkg_{dotted}.py"
+        else:
+            name = "na_" + "_".join(rel.with_suffix("").parts) + ".py"
+        header = (
+            f"# 由 scripts/sync_skills.py 从 scripts/novel_atlas/{rel.as_posix()} "
+            "生成，请勿手改。\n"
+        ).encode("utf-8")
+        out[f"scripts/{name}"] = header + src.read_bytes()
+    return out
+
+
+def generated(skill: str) -> dict[str, bytes]:
+    """生成 skill 包里不能原样复制的文件：viewer、素材引用与扁平模块。"""
     out: dict[str, bytes] = {}
     entry = (ROOT / "template" / "viewer.js").read_text(encoding="utf-8")
     tag = "// __VIEWER_MODULES__"
@@ -115,6 +138,7 @@ def generated(skill: str) -> dict[str, bytes]:
             src = ROOT / "atlas-kit" / rel
             if src.exists():
                 out["atlas-kit/" + rel] = src.read_bytes()
+    out.update(flatten_package())
     return out
 
 
@@ -147,6 +171,9 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
     if sc == "all":
         for f in sorted((ROOT / "scripts").iterdir()):
             if not f.is_file() or f.name in NEVER_VENDOR:
+                continue
+            # 包内实现由 flatten_package() 生成，这里只复制入口薄脚本。
+            if f.name.startswith("na_"):
                 continue
             if f.suffix in (".py", ".md"):
                 out.append((f, dst_root / "scripts" / f.name))
