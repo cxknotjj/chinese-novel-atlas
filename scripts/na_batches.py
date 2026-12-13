@@ -70,4 +70,6 @@ def collect_known(batches):
         "types": types,
         "names": names,
         "name_ids": {nk: sorted(name_ids[nk])[0] for nk in names},
+        # 同名不同类型：merge 的 name_map 也记 None，自检不猜，但要能给出专门提示。
+        "ambiguous": {nk for nk, kinds in name_types.items() if len(kinds) > 1},
     }

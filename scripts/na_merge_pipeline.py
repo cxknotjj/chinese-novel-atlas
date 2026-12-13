@@ -128,7 +128,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             errs, _ = _lint_check(
                 batch, cm, chapters_dir if chapters_dir.is_dir() else None,
                 None, known_ids=known["ids"], known_entity_types=known["types"],
-                known_names=known["names"], known_name_ids=known["name_ids"])
+                known_names=known["names"], known_name_ids=known["name_ids"],
+                known_ambiguous_names=known["ambiguous"])
             if errs:
                 problems.append((name, errs))
         if problems:

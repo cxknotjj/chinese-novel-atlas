@@ -77,7 +77,8 @@ def _chapter_of(msg: str):
 
 
 def check(batch, meta, chapters_dir, records=None, known_ids=None,
-          known_entity_types=None, known_names=None, known_name_ids=None):
+          known_entity_types=None, known_names=None, known_name_ids=None,
+          known_ambiguous_names=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known_ids 是「目录里已有的实体 id」：关系端点允许引用前面批次建立的实体，
@@ -175,6 +176,17 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
         nk = norm(text)
         return nk in name_index or nk in (known_names or ())
 
+    def local_ref(value) -> bool:
+        """只认本批：用于 new_entities 这类「本批新登场」语义的字段。"""
+        text = str(value)
+        return text in ids or text in derived_ids or norm(text) in name_index
+
+    def ambiguous_hint(value) -> str:
+        """目录里同名多类型时给一句可操作的提示，而不是笼统说「不存在」。"""
+        if norm(str(value)) in (known_ambiguous_names or ()):
+            return "；该正名在目录里对应多个类型不同的实体，请改写成实体 id"
+        return ""
+
     def ref_id(value) -> str:
         """把引用换成实体 id（便于查类型）；名字解析不出唯一实体时原样返回。"""
         text = str(value)
@@ -220,17 +232,16 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
             keys.add(key)
             prev = ch
 
-    known = ids | {str(i) for i in (known_ids or ())}
     for r in batch.get("relations") or []:
         for side in ("s", "t"):
             if not r.get(side):
                 err("relation_endpoint_missing", f"关系缺少 {side}")
-            elif not known_ref(r[side]) and str(r[side]) not in known:
+            elif not known_ref(r[side]):
                 msg = (f"关系 {side}={r[side]} 不在本批实体中"
                        "（端点写实体 id 或正名都可以）")
                 if known_ids is not None:
                     msg += "；目录里也没有这个 id / 正名"
-                err("relation_endpoint_unknown", msg)
+                err("relation_endpoint_unknown", msg + ambiguous_hint(r[side]))
         if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
             err("relation_weight_range",
                 f"关系 {r.get('s')}→{r.get('t')} 的 weight 越界：{r['weight']}")
@@ -279,7 +290,7 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
         if ch.get("emotion") is not None and ch["emotion"] not in EMOTIONS:
             err("chapter_emotion_invalid", f"ch{num} emotion 越界：{ch['emotion']}")
         for ref in ch.get("new_entities") or []:
-            if not known_ref(ref):
+            if not local_ref(ref):
                 err("chapter_ref_unknown",
                     f"ch{num} 的 new_entities 引用了本批不存在的实体：{ref}（写 id 或正名）")
         for ref in ch.get("new_foreshadows") or []:
@@ -291,7 +302,8 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                     continue
                 if not known_ref(b[side]):
                     err("chapter_battle_unknown",
-                        f"ch{num} battles 引用了本批不存在的实体：{b[side]}（写 id 或正名）")
+                        f"ch{num} battles 引用了本批不存在的实体：{b[side]}（写 id 或正名）"
+                        + ambiguous_hint(b[side]))
                     continue
                 eid = ref_id(b[side])
                 # battles 双方必须是人物。类型只在本批或 known_entity_types 里查得到；
@@ -632,7 +644,8 @@ def main():
                                 known_ids=known["ids"],
                                 known_entity_types=known["types"],
                                 known_names=known["names"],
-                                known_name_ids=known["name_ids"])
+                                known_name_ids=known["name_ids"],
+                                known_ambiguous_names=known["ambiguous"])
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -680,7 +693,8 @@ def main():
                              known_ids=known["ids"],
                              known_entity_types=known["types"],
                              known_names=known["names"],
-                             known_name_ids=known["name_ids"])
+                             known_name_ids=known["name_ids"],
+                             known_ambiguous_names=known["ambiguous"])
     code = 1 if errors else 0
 
     if args.json:

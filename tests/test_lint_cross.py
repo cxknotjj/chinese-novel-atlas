@@ -153,6 +153,7 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
             r = self._run_batch(root, "batch-03")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("t=沈炎 不在本批实体中", r.stdout)
+            self.assertIn("对应多个类型不同的实体", r.stdout)
 
     def test_battle_cross_batch_name_resolves_type(self):
         """battles 写跨批正名时要能换算成实体 id 查类型，不能误报非人物。"""
@@ -165,6 +166,64 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
                           known_names={norm("沈炎")},
                           known_name_ids={norm("沈炎"): "e_shenyan"})
         self.assertEqual([e for e in errors if "battles" in e], [])
+
+    def test_all_accepts_blank_id_entity_by_name(self):
+        """--all 与 --batch 同口径。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = self._blank_id_book(Path(td), "沈炎")
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "lint_batch.py"),
+                 "--book", str(book), "--all", "--no-log"],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_new_entities_must_be_batch_local(self):
+        """new_entities 是「本批新登场」，不能借跨批放宽写前面批次的实体。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            out = root / "out"
+            out.mkdir(parents=True)
+            (root / "chapters").mkdir()
+            (root / "chapters" / "ch-0001.txt").write_text("沈炎出场。", encoding="utf-8")
+            (root / "chunk-meta.json").write_text(json.dumps(
+                {"chapters": [{"ch": 1, "words": 4}]}, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-01.json").write_text(json.dumps({
+                "entities": [{"name": "沈炎", "type": "character"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-02.json").write_text(json.dumps({
+                "entities": [{"id": "e_su", "name": "苏某", "type": "character"}],
+                "chapters": [{"ch": 1, "words": 4, "new_entities": ["沈炎"]}],
+            }, ensure_ascii=False), encoding="utf-8")
+            r = self._run_batch(root, "batch-02")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("new_entities 引用了本批不存在的实体", r.stdout)
+
+    def test_merge_gate_accepts_cross_batch_blank_id_name(self):
+        """merge 前的批次复查看得懂留空实体的正名，不能把可合并的数据拒掉。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "book"
+            out, chapters = root / "out", root / "chapters"
+            out.mkdir(parents=True)
+            chapters.mkdir()
+            for i in (1, 2):
+                (chapters / f"ch-{i:04d}.txt").write_text("正文。" * 20, encoding="utf-8")
+            (root / "chunk-meta.json").write_text(json.dumps({
+                "chapters": [{"ch": 1, "words": 60}, {"ch": 2, "words": 60}],
+            }, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-01.json").write_text(json.dumps({
+                "entities": [{"name": "沈炎", "type": "character"}],
+                "chapters": [{"ch": 1, "title": "一", "summary": "沈炎出场。", "hook": ""},
+                             {"ch": 2, "title": "二", "summary": "苏某出场。", "hook": ""}],
+            }, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-02.json").write_text(json.dumps({
+                "entities": [{"id": "e_su", "name": "苏某", "type": "character"}],
+                "relations": [{"s": "e_su", "t": "沈炎", "type": "social",
+                               "evidence": [{"coordinate": "ch1", "quote": "苏某拜入沈炎门下。"}]}],
+            }, ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "merge.py"), "--book", str(root)],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class MergeGateTest(unittest.TestCase):
