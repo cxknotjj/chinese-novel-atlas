@@ -31,7 +31,6 @@ gold 是「骨干集」而不是穷举集：漏项统计可信，精确率只能
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
@@ -39,7 +38,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
+                              read_chapters, read_json)
 
 COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
 REL_TYPES = {"kinship", "marriage", "romance", "service", "mentorship",
@@ -63,18 +63,8 @@ def norm(s):
 def load_chapters(book: Path, limit: int):
     """返回 {ch: [段落文本]}；段落按非空行计，与证据坐标的 pM 口径一致。"""
     out = {}
-    d = book / "chapters"
-    if not d.is_dir():
-        return out
-    for f in sorted(d.glob("ch-*.txt")):
-        m = re.match(r"ch-(\d+)", f.name)
-        if not m:
-            continue
-        n = int(m.group(1))
-        if n > limit:
-            continue
-        lines = [ln.strip().lstrip("\u3000")
-                 for ln in f.read_text(encoding="utf-8", errors="replace").splitlines()]
+    for n, text in read_chapters(book, up_to=limit):
+        lines = [ln.strip().lstrip("\u3000") for ln in text.splitlines()]
         out[n] = [ln for ln in lines if ln]
     return out
 
@@ -565,7 +555,7 @@ def evaluate(book, gold_path, data, limit=None):
     book = Path(book)
     gold_path = Path(gold_path)
     data_label = str(book / "atlas")
-    gold = Gold(json.loads(gold_path.read_text(encoding="utf-8")))
+    gold = Gold(read_json(gold_path))
     limit = limit or (gold.doc.get("range") or [1, 200])[-1]
 
     chapters = load_chapters(book, limit)

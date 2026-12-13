@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
-from novel_atlas.book import add_book, book_of  # noqa: E402
+from novel_atlas.book import add_book, book_of, read_json  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
@@ -62,17 +62,8 @@ def find_project_root(explicit: str | None) -> Path:
     )
 
 
-def load_json(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise SystemExit(f"找不到文件：{path}")
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"JSON 解析失败：{path}: {exc}")
-
-
 def atlas_asset_ids(root: Path) -> tuple[set[str], set[str]]:
-    kit = load_json(root / "atlas-kit" / "manifest.json")
+    kit = read_json(root / "atlas-kit" / "manifest.json")
     web = [a for a in (kit.get("assets", []) + kit.get("support_assets", []))
            if a.get("web")]
     png_ids = {a["id"] for a in web}
@@ -925,7 +916,7 @@ def cmd_seed(args) -> None:
         target = write_atlas(book, data)
         spatial = book / "spatial.json"
         if spatial.is_file():
-            sdoc = load_json(spatial)
+            sdoc = read_json(spatial)
             sml = sdoc.get("map_layout")
             if isinstance(sml, dict):
                 sml.setdefault("nodes", []).extend(added)

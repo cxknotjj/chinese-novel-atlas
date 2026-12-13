@@ -38,7 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
-                              emit_json)
+                              emit_json, read_json)
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 VERDICT_FILE = "anomalies-verdicts.json"
@@ -49,13 +49,11 @@ def load_report(book: Path, anomalies_path: Path | None) -> tuple[dict, Path]:
     if not ap.exists():
         raise SystemExit(f"找不到疑点文件：{ap}\n先运行 scripts/anomalies.py --book {book}\n"
                          f"（anomalies.py 与本脚本同目录）")
-    return json.loads(ap.read_text(encoding="utf-8")), ap
+    return read_json(ap), ap
 
 
 def load_verdicts(path: Path) -> dict:
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
-    return {"version": "1.0", "updated_at": None, "verdicts": {}}
+    return read_json(path, {"version": "1.0", "updated_at": None, "verdicts": {}})
 
 
 def save_verdicts(path: Path, state: dict) -> None:
@@ -320,10 +318,7 @@ def validate_web_leads(data: dict, payload: dict) -> tuple[list[dict], list[dict
 def cmd_web_report(data: dict, leads_path: Path, review_dir: Path) -> tuple[int, dict]:
     if not leads_path.exists():
         raise SystemExit(f"找不到外部线索文件：{leads_path}\n先跑 web-plan 生成问题清单，再由 agent 联网补全。")
-    try:
-        payload = json.loads(leads_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise SystemExit(f"{leads_path} 不是合法 JSON：{e}")
+    payload = read_json(leads_path)
     accepted, rejected = validate_web_leads(data, payload)
     title = (data.get("meta") or {}).get("title") or payload.get("title") or "这本书"
     idx = _index_records(data)
@@ -553,7 +548,7 @@ def main() -> int:
         data = AtlasStore(book, needs=ALL_DOMAINS).data
         anomalies = []
         if anomalies_path.exists():
-            anomalies = json.loads(anomalies_path.read_text(encoding="utf-8")).get("anomalies") or []
+            anomalies = read_json(anomalies_path).get("anomalies") or []
         if args.command == "web-report":
             leads_path = Path(args.leads) if args.leads else review_dir / "web-leads.json"
             code, payload = cmd_web_report(data, leads_path, review_dir)

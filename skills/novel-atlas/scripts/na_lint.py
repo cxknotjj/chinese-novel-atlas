@@ -13,13 +13,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .book import CONFIDENCE_RANK
+from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
+                    HOOK_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
 from .names import entity_id, is_generic_alias, norm
-from place_levels import type_level as place_type_level
-from validate import (CONCEPT_KINDS, EMOTIONS, GEO_BRANCHES,  # noqa: E402
-                      HOOK_TYPES, RELATION_TYPES)
+from .places_taxonomy import type_level as place_type_level
 
-ENTITY_TYPES = {"character", "org", "item", "creature"}
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 # 占位式 id：多个实体共用同一个，merge 无从判断它指谁。

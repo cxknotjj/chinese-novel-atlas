@@ -1,0 +1,27 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/enums.py 生成，请勿手改。
+"""受控词表：跨脚本共用的枚举值。
+
+这些集合以前散在 `validate.py`（校验口径）与 `lint.py`（批次校验口径）里，
+两边各写一份 `ENTITY_TYPES`，改一边就分叉。它们描述的是**数据契约**，不是
+某个脚本的实现细节，所以放在包内一处，入口与规则模块都从这里取。
+
+只收「取值只能是这几个」的字段；层级推导这类规则不放这里（见
+`places_taxonomy.py`）。
+"""
+
+from __future__ import annotations
+
+ENTITY_TYPES = {"character", "org", "item", "creature"}
+
+RELATION_TYPES = {"kinship", "marriage", "romance", "service",
+                  "mentorship", "alliance", "conflict", "social"}
+
+CONCEPT_KINDS = {"worldview", "golden_finger", "technique",
+                 "item_grade", "organization_rule", "prophecy"}
+
+HOOK_TYPES = {"悬念", "反转", "冲突", "危机", "爽点", "无"}
+
+EMOTIONS = {"爽", "压抑", "紧张", "温情", "悲", "平"}
+
+# 地点的 branch 取值：陆地 / 海域 / 界域。缺省按 continent 处理。
+GEO_BRANCHES = {"continent", "ocean", "realm"}

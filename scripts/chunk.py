@@ -30,6 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, emit_json, write_meta  # noqa: E402
+from novel_atlas.textnum import cn2int  # noqa: E402
 
 ENCODINGS = ["utf-8-sig", "utf-8", "gb18030", "gbk", "big5", "utf-16"]
 # 高频汉字：用来给「同一串字节按不同编码解出来」的候选打分。
@@ -158,43 +159,6 @@ NOISE = re.compile(
     r"(声明|版权所有|仅供试读|请删除|文学社区|小说网|最新网址|"
     r"本章未完|点击下一页|手机用户请|求月票|求推荐票|求订阅|"
     r"章节错误|字数统计)")
-
-CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
-             "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
-             "壹": 1, "贰": 2, "叁": 3, "肆": 4, "伍": 5,
-             "陆": 6, "柒": 7, "捌": 8, "玖": 9}
-CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000,
-            "拾": 10, "佰": 100, "仟": 1000, "萬": 10000, "廿": 20, "卅": 30}
-
-
-def cn2int(s):
-    """'一千二百三十四' → 1234；'12' → 12；'廿1' → 21。
-
-    中文单位与阿拉伯数字混写（「十2章」「廿3回」）在网文里很常见，
-    先把阿拉伯数字段映射成单个汉字再走统一解析，避免整串返回 None。
-    """
-    s = s.strip()
-    if not s:
-        return None
-    if s.isdigit():
-        return int(s)
-    DIGIT_TO_CN = dict(zip("0123456789", "零一二三四五六七八九"))
-    s = re.sub(r"\d", lambda m: DIGIT_TO_CN[m.group()], s)
-    total = section = digit = 0
-    for ch in s:
-        if ch in CN_DIGITS:
-            digit = CN_DIGITS[ch]
-        elif ch in CN_UNITS:
-            unit = CN_UNITS[ch]
-            if unit == 10000:
-                total += (section + digit) * unit
-                section = digit = 0
-            else:
-                section += (digit if digit else 1) * unit
-                digit = 0
-        else:
-            return None
-    return total + section + digit
 
 
 def epub_order(zf):

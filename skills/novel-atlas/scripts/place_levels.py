@@ -33,7 +33,6 @@ agent 回原文判断——脚本不代替 agent 做地理判断。
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -43,39 +42,8 @@ from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E40
 from novel_atlas.merge.places import (PLACE_FIELDS, PLACE_OVERRIDES,  # noqa: E402
                                       add_place_overrides, read_place_overrides,
                                       write_place_overrides)
+from novel_atlas.places_taxonomy import type_branch, type_level  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
-
-# 名称类型词：用来把「父级 +1」的默认值收窄到具体类型。长词优先，避免
-# 「洞府」被「府」抢先匹配。
-LEVEL_HINTS = (
-    (4, ("洞府", "洞天", "石室", "密室", "宗门", "宗", "门", "派", "阁", "殿",
-         "堂", "院", "府", "宫", "塔", "祠", "居", "斋", "屋", "房", "庐", "舍")),
-    (3, ("坊市", "集市", "城池", "山脉", "山门", "平原", "沙漠", "战场",
-         "城", "镇", "村", "关", "寨", "山", "脉", "峰", "岭", "谷", "崖",
-         "岛", "礁", "渊", "渡", "港", "湖", "河")),
-    (2, ("内海", "外海", "王国", "帝国", "国", "州", "郡", "域", "秘境",
-         "禁地", "遗迹", "群岛", "海域")),
-    (1, ("大陆", "之地", "大界")),
-)
-BRANCH_HINTS = (
-    ("ocean", ("海", "洋", "岛", "礁", "渊", "港")),
-    ("realm", ("界", "秘境", "禁地", "仙界", "灵界")),
-)
-
-
-def type_level(name: str) -> int | None:
-    for level, words in LEVEL_HINTS:
-        if any(w in name for w in words):
-            return level
-    return None
-
-
-def type_branch(name: str) -> str | None:
-    for branch, words in BRANCH_HINTS:
-        if any(w in name for w in words):
-            return branch
-    return None
-
 
 # 地点的「归属势力」可能写在多个键里，和查看器的口径保持一致。
 OWNER_KEYS = ("所属势力", "门派", "势力", "所属")

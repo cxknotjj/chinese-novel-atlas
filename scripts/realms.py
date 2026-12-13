@@ -31,9 +31,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
+                              read_chapters, read_json)
 from novel_atlas.merge.realms import PENDING_FILE, pending_status, read_pending  # noqa: E402
 from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
+from novel_atlas.textnum import (LIST_VERB_RE, META, PUNCT, clean_candidate,  # noqa: E402
+                                 cn2int, coord, int2cn, iter_sentences, split_items)
 
 SCHEMA_VERSION = 3
 OVERRIDES_SCHEMA = "realms-overrides/1"
@@ -42,8 +45,6 @@ OVERRIDES_FILE = "realms.overrides.json"
 REALMS_FILE = "realms.json"
 BACKUP_FILE = "realms.v1.json"
 
-# 表示「等级」这个概念的元词汇，不是具体境界名。
-META = r"(?:境界|修为|实力|等级|阶位|品级|层次|道行)"
 # 汉语里表示等级单位的量词，不是具体境界名。
 UNIT = r"(?:转|品|阶|重|层|星|段|级|劫|境|期)"
 
@@ -95,11 +96,6 @@ REALM_CONTEXT_RE = re.compile(rf"{META}|突破|晋升|进阶|踏入|迈入|跌�
 ONLY_RE = re.compile(
     r"(?:只剩|只剩下|只有|仅有|仅|只)\s*(?:下|剩下)?\s*"
     r"([\u4e00-\u9fa5]{2,6}?)(?:这一|一)?(?:层|级|阶|境|重|道)?")
-# 枚举段落的前缀动词：截掉动词之前的主语，避免把「下境界包括了炼气」整段当一个条目。
-# 长词放前面：「划分为」要整词命中，不能被单字的「为」先截断。
-LIST_VERB_RE = re.compile(
-    r"(?:包括|包含|划分为|分为|分成|分作|共分|依次为|依次是|分别是|有|是|为)")
-
 # 功法名：以 功/诀/经/法/术/典/篇 结尾的 2-4 字词。只用于把「第X层」判成功法层级，
 # 不用于境界召回。
 TECH_RE = re.compile(r"[\u4e00-\u9fa5]{2,4}(?:功|诀|经|法|术|典|篇)")
@@ -111,139 +107,16 @@ TECH_ADJ_RE = re.compile(
 # 只排除紧邻的少数高频副词，不做词表 —— 书名（《大衍经》三转）仍能命中。
 TECH_MORPHEME = ("功", "诀", "经", "法", "术", "篇", "典")
 
-# 候选清洗用的通用汉语虚词，不是境界词表。
-LEAD_NOISE = ("到", "至", "入", "了", "的", "是", "为", "在", "从", "向", "于",
-              "把", "将", "被", "便", "就", "已", "又", "再", "才", "都", "也",
-              "和", "与", "及", "或", "这", "那", "其", "之", "所", "以", "而",
-              "但", "却", "则", "若", "如", "此", "某", "个", "位", "名", "种",
-              "股", "道", "丝", "缕")
-TAIL_NOISE = ("的", "了", "着", "过", "之", "者", "们", "等", "罢", "吧", "呢",
-              "啊", "呀", "么", "后", "前", "时", "处", "上", "下", "中", "里",
-              "内", "外", "间", "地", "得")
-PUNCT = "，。；：、！？“”‘’《》〈〉【】（）()「」『』…—·,.;:!?\"' \t\u3000"
-
-CN_NUM = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
-          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "廿": 20, "卅": 30,
-          "百": 100, "千": 1000}
-
-SENT_FIND = re.compile(r"[^。！？\n]+")
 NUM_UNIT_RE = re.compile(rf"^({NUM})({UNIT})$")
 QUOTE_RE = re.compile(r"^ch(\d+)(?::p(\d+))?$")
 
 
-def cn2int(s):
-    """中文数字转整数，支持 1-9999 与廿/卅。失败返回 None。"""
-    s = (s or "").strip()
-    if not s:
-        return None
-    if s.isdigit():
-        return int(s)
-    if s in ("廿", "卅"):
-        return CN_NUM[s]
-    if s == "十":
-        return 10
-    total, section = 0, 0
-    for ch in s:
-        if ch not in CN_NUM:
-            return None
-        v = CN_NUM[ch]
-        if v in (100, 1000):
-            section = (section or 1) * v
-            total += section
-            section = 0
-        elif v == 10:
-            section = (section or 1) * 10
-        else:
-            section += v
-    return (total + section) or None
-
-
-def int2cn(n):
-    """整数转中文数字，覆盖 0-99（境界数够用）。"""
-    digits = "零一二三四五六七八九"
-    if n < 10:
-        return digits[n]
-    if n < 20:
-        return "十" + (digits[n % 10] if n % 10 else "")
-    if n < 100:
-        return digits[n // 10] + "十" + (digits[n % 10] if n % 10 else "")
-    return str(n)
-
-
-def iter_sentences(text):
-    """按句切分并给出句首偏移；换行也算断句。"""
-    for m in SENT_FIND.finditer(text):
-        s = m.group(0).strip()
-        if s:
-            yield m.start() + m.group(0).find(s), s
-
-
-def coord(text, pos, ch):
-    """句首偏移 → chN:pM。优先按空行计段，无空行退回按换行计段。"""
-    head = text[:max(pos, 0)]
-    blank = head.count("\n\n")
-    p = blank + 1 if blank else head.count("\n") + 1
-    return f"ch{ch}:p{p}"
-
-
-def split_items(s):
-    """枚举/小境界列表切分。"""
-    s = re.sub(r"[（(][^）)]*[）)]", "", s or "")
-    parts = re.split(r"[、，,；;/]|(?:和|与|及)(?=[\u4e00-\u9fa5]{1,4}$)", s)
-    out = []
-    for p in parts:
-        p = (p or "").strip(" 　\t：:")
-        # 「分别是初阶」「依次为甲」：条目自带的列举动词先剥掉
-        p = LIST_VERB_RE.split(p)[-1].strip(" 　\t：:")
-        if p:
-            out.append(p)
-    return out
-
-
-def clean_candidate(s):
-    """候选清洗：去虚词、去标点、限长。
-
-    不做语义黑名单：「某宗」是境界还是宗门，靠框架、边和人的判断区分，不靠词表。
-    """
-    if not s:
-        return ""
-    s = s.strip(PUNCT)
-    changed = True
-    while changed and s:
-        changed = False
-        for w in LEAD_NOISE:
-            if s.startswith(w) and len(s) > len(w):
-                s = s[len(w):]
-                changed = True
-                break
-        for w in TAIL_NOISE:
-            if s.endswith(w) and len(s) > len(w):
-                s = s[:-len(w)]
-                changed = True
-                break
-    s = s.strip(PUNCT)
-    if not (2 <= len(s) <= 6):
-        return ""
-    if re.search(META, s):
-        return ""
-    if s.isdigit():
-        return ""
-    if all(ch in PUNCT for ch in s):
-        return ""
-    return s
-
-
 def load_chapters(root):
+    """按章号升序的 (章号, 原文)。薄壳保留：测试与既有调用都按这个名字取。"""
     ch_dir = Path(root) / "chapters"
-    if not ch_dir.exists():
+    if not ch_dir.is_dir():
         raise SystemExit(f"找不到 {ch_dir}，请先运行 chunk.py")
-    out = []
-    for p in sorted(ch_dir.glob("ch-*.txt")):
-        m = re.search(r"ch-(\d+)", p.name)
-        if not m:
-            continue
-        out.append((int(m.group(1)), p.read_text(encoding="utf-8", errors="replace")))
-    return out
+    return read_chapters(ch_dir)
 
 
 def new_stat(name):
@@ -1060,13 +933,6 @@ def realm_id(name):
     return "r_" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
 
 
-def load_json(p, default=None):
-    p = Path(p)
-    if not p.is_file():
-        return default
-    return json.loads(p.read_text(encoding="utf-8"))
-
-
 def index_overrides(ov):
     """overrides 以 name 为键；aliases 也建索引。"""
     idx, fam_idx = {}, {}
@@ -1402,7 +1268,7 @@ def read_scan(book):
 
 
 def read_overrides(book):
-    return load_json(Path(book) / OVERRIDES_FILE, {}) or {}
+    return read_json(Path(book) / OVERRIDES_FILE, {}) or {}
 
 
 def write_synthesized(book, scan, ov, pending=None):

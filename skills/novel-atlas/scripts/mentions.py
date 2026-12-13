@@ -28,13 +28,12 @@
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.book import add_book, add_json, book_of, emit_json, chapter_files  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 from bisect import bisect_right  # noqa: E402
@@ -52,17 +51,13 @@ def load_chapters(ch_dir, up_to=None):
     up_to: 只收章号不超过它的章节。分析只覆盖前 N 章时，必须传 N ——
     否则会把还没分析的后文算进「最后提及」，沉默时长全部失真。
     """
-    files = sorted(ch_dir.glob("ch-*.txt"))
+    files = chapter_files(ch_dir)
     if not files:
         raise SystemExit(f"{ch_dir} 里没有 ch-*.txt，请先跑 chunk.py")
 
     parts, spans = [], []
     pos = 0
-    for p in files:
-        m = re.search(r"ch-(\d+)", p.name)
-        if not m:
-            continue
-        ch = int(m.group(1))
+    for ch, p in files:
         if up_to is not None and ch > up_to:
             continue
         t = p.read_text(encoding="utf-8", errors="replace")

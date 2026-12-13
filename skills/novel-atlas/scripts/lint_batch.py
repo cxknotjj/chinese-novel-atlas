@@ -40,15 +40,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: E402
-                              chunk_meta, emit_json)
+                              chunk_meta, emit_json, read_json)
 from novel_atlas.batches import collect_known, load_batches  # noqa: E402
 from novel_atlas.lint import KnownRefs, check, check_cross_batch  # noqa: E402
 
 FAILURE_LOG = "failures.jsonl"
-
-
-def load_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _sha(path: Path) -> str:
@@ -129,7 +125,7 @@ def main():
 
     book = book_of(args.book)
     cm = chunk_meta(book)
-    meta = load_json(cm) if cm else {}
+    meta = read_json(cm) if cm else {}
     chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
 
     if args.all:
@@ -180,7 +176,7 @@ def main():
         return code
 
     path = batch_file(book, args.batch)
-    batch = load_json(path)
+    batch = read_json(path)
     # 单批也要认目录里的实体：关系端点允许引用前面批次的 id 或正名
     # （batch_template 的口径）。只拿本批 ids 会把跨批引用全判成假错。
     known = collect_known(load_batches(book / "out", allow_empty=True))

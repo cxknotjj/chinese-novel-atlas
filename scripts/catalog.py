@@ -17,7 +17,6 @@ import argparse
 import contextlib
 import hashlib
 import io
-import json
 import re
 import sys
 from pathlib import Path
@@ -25,7 +24,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.batches import load_batches  # noqa: E402
-from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
+                              read_json)
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
@@ -56,14 +56,10 @@ def load_pairs(book: Path, before: str):
     return pairs
 
 
-def load_json_if_exists(path: Path, default):
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else default
-
-
 def build(book: Path, before: str = ""):
     pairs = load_pairs(book, before)
-    overrides = load_json_if_exists(book / "merge_overrides.json", {})
-    realms_spec = load_json_if_exists(book / "realms.json", {})
+    overrides = read_json(book / "merge_overrides.json", {})
+    realms_spec = read_json(book / "realms.json", {})
     realms = realms_spec.get("realms") or []
 
     buf = io.StringIO()
@@ -95,7 +91,7 @@ def build(book: Path, before: str = ""):
     # 抽取时发现的、体系里还没有的境界名。只列出来：清单文件由 merge 写，这里不写。
     found = collect_pending(pairs, realms, realms_spec.get("excluded") or [])
     if found:
-        saved = load_json_if_exists(book / PENDING_FILE, {}) or {}
+        saved = read_json(book / PENDING_FILE, {}) or {}
         status = {it.get("name"): it.get("status") or "pending" for it in saved.get("items") or []}
         lines.append(f"## 抽取阶段发现、体系里还没有的境界名（{len(found)} 个；"
                      f"对照原文确认后把结论写进 {PENDING_FILE}）")

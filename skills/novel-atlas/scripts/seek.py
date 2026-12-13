@@ -21,17 +21,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, book_of, chapters_dir  # noqa: E402
+from novel_atlas.book import add_book, book_of, chapter_files, chapters_dir  # noqa: E402
 
 
 def load_chapters(book):
-    ch_dir = chapters_dir(book)
-    out = []
-    for f in ch_dir.glob("ch-*.txt"):
-        m = re.search(r"ch-(\d+)", f.name)
-        if m:
-            out.append((int(m.group(1)), f))
-    return sorted(out)
+    return chapter_files(chapters_dir(book))
 
 
 def paragraphs(path):

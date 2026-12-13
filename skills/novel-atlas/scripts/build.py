@@ -34,7 +34,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, anomalies_file, book_of, emit_json  # noqa: E402
+from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
+                              emit_json, read_json)
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
 
@@ -63,7 +64,7 @@ def load_asset_manifest(tpl_path: Path) -> dict:
     for p in (tpl_path.parent / "atlas-kit" / "manifest.json",
               ROOT / "atlas-kit" / "manifest.json"):
         if p.exists():
-            return json.loads(p.read_text(encoding="utf-8"))
+            return read_json(p)
     return {}
 
 
@@ -127,10 +128,6 @@ def inline_images(text, tpl_path, mode="inline", out_dir=None):
         return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
 
     return ASSET_RE.sub(repl, text)
-
-
-def load_json(p):
-    return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
 def load_viewer_source(tpl_path):
@@ -305,7 +302,7 @@ def main():
     # 可选：把 <book>/anomalies.json 注入为视图数据，让页面与疑点索引同源；
     # 不开则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。
     if args.with_anomalies:
-        report = load_json(anomalies_file(book, must=True))
+        report = read_json(anomalies_file(book, must=True))
         data["anomalies"] = report.get("anomalies") or []
         data["_anomalyMeta"] = {k: v for k, v in report.items() if k != "anomalies"}
     # 地图等级与疑点无关：始终按当前数据算，页面/层筛选才能显示正确的 M 级。

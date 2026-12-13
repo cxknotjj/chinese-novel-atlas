@@ -13,7 +13,6 @@ schema 是契约，这个脚本是契约的执行者。校验不通过时**不�
 """
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
@@ -21,17 +20,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
+                              read_json)
+from novel_atlas.enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES,  # noqa: E402
+                               GEO_BRANCHES, HOOK_TYPES, RELATION_TYPES)
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
 from novel_atlas.store import (  # noqa: E402
     ALL_DOMAINS, AtlasStore, check_atlas, manifest_path,
 )
 
-RELATION_TYPES = {"kinship", "marriage", "romance", "service",
-                  "mentorship", "alliance", "conflict", "social"}
-ENTITY_TYPES = {"character", "org", "item", "creature"}
-HOOK_TYPES = {"悬念", "反转", "冲突", "危机", "爽点", "无"}
-EMOTIONS = {"爽", "压抑", "紧张", "温情", "悲", "平"}
 FORESHADOW_STATUS = {"planted", "paid", "overdue", "dropped"}
 
 # 证据坐标的规范写法：chN 或 chN:pM。pM 对应章节文件里的第 M 个非空段落（与 seek.py 一致）。
@@ -39,8 +36,6 @@ COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
 
 # 回收期视角的措辞：出现在 desc / content 里，页面无法按章改写文本，等于剧透。
 SPOILER_MARKS = ("后来", "后被", "最终", "结局", "其实是", "真相是")
-CONCEPT_KINDS = {"worldview", "golden_finger", "technique",
-                 "item_grade", "organization_rule", "prophecy"}
 
 # 空间关系（spatial_relations，可选；契约见 output/<书名>/_contract/spatial-contract.md）
 SPATIAL_KINDS = {"direction", "distance", "contain", "adjacent",
@@ -61,7 +56,6 @@ MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
 ID_PREFIX = {"entities": "e_", "places": "p_", "concepts": "c_",
              "realms": "r_", "foreshadows": "f_", "knowledge": "k_",
              "volumes": "v"}
-GEO_BRANCHES = {"continent", "ocean", "realm"}
 
 
 class Report:
@@ -958,7 +952,7 @@ def main():
     for msg in check_atlas(book):
         rep.err("atlas", msg)
     cm_path = book / "chunk-meta.json"
-    cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else None
+    cm = read_json(cm_path, None)
     validate(data, rep, chunk_meta=cm, book=book)
 
     if args.first_ch:

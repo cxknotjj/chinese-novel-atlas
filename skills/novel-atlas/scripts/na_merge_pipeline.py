@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..batches import collect_known, load_batches
+from ..lint import KnownRefs, check as _lint_check, check_cross_batch as _cross_check
 from ..sources import (count_chars, find_source_file, parse_front_matter,
                        parse_source_name)
 from .chapters import build_volumes, merge_chapters
@@ -97,52 +98,46 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else {}
 
     # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
-    # 只报 error，warning 不拦。
-    try:
-        from ..lint import KnownRefs, check as _lint_check
-        from ..lint import check_cross_batch as _cross_check
-    except ImportError:                      # 包内路径异常时退回不做门禁
-        _lint_check = _cross_check = None
-    # 跨批一致性：批内都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
-    # 这些不写进批次就修不好，merge 也不能靠改名“绕过”，所以强制、不随
-    # --allow-lint-errors 放行。
-    if _cross_check:
-        cross_errs, cross_warns = _cross_check(batches)
-        if cross_warns:
-            print(f"跨批检查：{len(cross_warns)} 条提示")
-            for w in cross_warns[:5]:
-                print(f"  ! {w}")
-        if cross_errs:
-            print(f"跨批检查未通过：{len(cross_errs)} 条错误")
-            for e in cross_errs[:10]:
-                print(f"  ✗ {e}")
-            print("  按提示改批次后重跑；这些错误不能用 --allow-lint-errors 跳过。")
+    # 只报 error，warning 不拦。跨批检查不随 --allow-lint-errors 放行。
+    #
+    # 这里不做 try/except：以前包不在 sys.path 上时 import 失败，except 把两个
+    # 检查函数一起置空，整本书的批次复查与跨批检查就被静默跳过——用户看到的
+    # 只是「合并成功」，看不出门禁根本没跑。装坏了就该在启动时看到堆栈。
+    cross_errs, cross_warns = _cross_check(batches)
+    if cross_warns:
+        print(f"跨批检查：{len(cross_warns)} 条提示")
+        for w in cross_warns[:5]:
+            print(f"  ! {w}")
+    if cross_errs:
+        print(f"跨批检查未通过：{len(cross_errs)} 条错误")
+        for e in cross_errs[:10]:
+            print(f"  ✗ {e}")
+        print("  按提示改批次后重跑；这些错误不能用 --allow-lint-errors 跳过。")
+        raise SystemExit(1)
+    chapters_dir = root / "chapters"
+    # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先汇总
+    # 全部可引用 id/正名。留空 id 的派生 id 与唯一正名都要算进来，不能只收
+    # 字面 id，否则自检会比后面的 resolve_ref 更严。
+    known = collect_known(batches)
+    problems = []
+    for name, batch in batches:
+        errs, _ = _lint_check(
+            batch, cm, chapters_dir if chapters_dir.is_dir() else None,
+            None, known=KnownRefs.from_dict(known))
+        if errs:
+            problems.append((name, errs))
+    if problems:
+        if allow_lint_errors:
+            print(f"批次复查：{len(problems)} 个批次有 lint error，"
+                  "按 --allow-lint-errors 继续合并")
+        else:
+            print(f"合并前复查：{len(problems)} 个批次有 lint error，已拒绝合并")
+            for name, errs in problems:
+                print(f"  {name}")
+                for e in errs[:5]:
+                    print(f"    - {e}")
+            print("  修好批次后重跑；确需强行合并加 --allow-lint-errors")
             raise SystemExit(1)
-    if _lint_check:
-        chapters_dir = root / "chapters"
-        # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先汇总
-        # 全部可引用 id/正名。留空 id 的派生 id 与唯一正名都要算进来，不能只收
-        # 字面 id，否则自检会比后面的 resolve_ref 更严。
-        known = collect_known(batches)
-        problems = []
-        for name, batch in batches:
-            errs, _ = _lint_check(
-                batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-                None, known=KnownRefs.from_dict(known))
-            if errs:
-                problems.append((name, errs))
-        if problems:
-            if allow_lint_errors:
-                print(f"批次复查：{len(problems)} 个批次有 lint error，"
-                      "按 --allow-lint-errors 继续合并")
-            else:
-                print(f"合并前复查：{len(problems)} 个批次有 lint error，已拒绝合并")
-                for name, errs in problems:
-                    print(f"  {name}")
-                    for e in errs[:5]:
-                        print(f"    - {e}")
-                print("  修好批次后重跑；确需强行合并加 --allow-lint-errors")
-                raise SystemExit(1)
     ov_path = root / "merge_overrides.json"
     overrides = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
     if overrides:

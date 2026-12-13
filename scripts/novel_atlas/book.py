@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 #: 抽取置信度的三档。只用于分流人工复核，不参与任何门禁——写错枚举才是错误，
@@ -99,8 +100,31 @@ def data_file(book: Path, must: bool = True) -> Path:
     return p
 
 
+_MISSING = object()
+
+
+def read_json(path, default=_MISSING):
+    """读一份 JSON。缺文件时返回 default；没给 default 就报错。
+
+    报错统一走 SystemExit 并带路径与解析位置：调用方是写小说的人和上层 agent，
+    裸 traceback 只会让人去翻 Python 文档。
+
+    default 用哨兵而不是 None：`{}` 与 `None` 都是合法的缺省值，用 None 当
+    「没给」就分不出「缺文件时返回 None」和「缺文件时报错」。
+    """
+    p = Path(path)
+    if not p.is_file():
+        if default is not _MISSING:
+            return default
+        raise SystemExit(f"找不到文件：{p}")
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{p} 不是合法 JSON：{e}")
+
+
 def load_data(book: Path) -> dict:
-    return json.loads(data_file(book).read_text(encoding="utf-8"))
+    return read_json(data_file(book))
 
 
 def chapters_dir(book: Path) -> Path:
@@ -108,6 +132,36 @@ def chapters_dir(book: Path) -> Path:
     if not p.is_dir():
         raise SystemExit(f"缺少 {p}\n  先跑 chunk.py --book {book} --src <原文.txt>")
     return p
+
+
+def chapter_files(path) -> list[tuple[int, Path]]:
+    """按章号排序的 (章号, 文件)。path 可以是书目录，也可以是 chapters/ 本身。
+
+    章号从文件名 `ch-<N>.txt` 取，不按排序位置：补章后 `ch-0010` 会排在
+    `ch-0002` 前面。目录不存在时返回空列表，由调用方决定是报错还是当空书。
+    """
+    d = Path(path)
+    if d.name != "chapters" and (d / "chapters").is_dir():
+        d = d / "chapters"
+    out = []
+    for p in d.glob("ch-*.txt"):
+        m = re.search(r"ch-(\d+)", p.name)
+        if m:
+            out.append((int(m.group(1)), p))
+    return sorted(out)
+
+
+def read_chapters(path, up_to=None) -> list[tuple[int, str]]:
+    """按章号升序读出 (章号, 原文)。up_to 只收章号不超过它的章节。
+
+    `errors="replace"`：原文本地编码千奇百怪，半个坏字节不该让整本书读不出来。
+    """
+    out = []
+    for ch, p in chapter_files(path):
+        if up_to is not None and ch > up_to:
+            continue
+        out.append((ch, p.read_text(encoding="utf-8", errors="replace")))
+    return out
 
 
 def chunk_meta(book: Path):
