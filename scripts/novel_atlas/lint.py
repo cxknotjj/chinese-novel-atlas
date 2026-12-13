@@ -443,15 +443,15 @@ def check_cross_batch(pairs):
 
     # 1b) 同一个伏笔 id 在不同批次指了不同内容：merge 按内容归并，基 id 归先出现
     #     的那条，后一条加 `_2`；章节的 new_foreshadows 只会指到基 id，落错对象。
-    #     判 warning 而不是 error：真实书里这类输入要改抽取结果才能修，判 error
-    #     会让整本书无法合并（跨批 error 不能用 --allow-lint-errors 跳过）。
+    #     与「id 跨表重名」同级判 error——跨批 error 不能用 --allow-lint-errors 跳过，
+    #     必须先改数据（换新 id 或统一措辞），否则整本书不合并。
     for ident, contents in sorted(foreshadow_contents.items()):
         if len(contents) < 2:
             continue
         shown = "；".join(
             f"{src}:「{c if len(c) <= 12 else c[:12] + '…'}」"
             for c, src in list(contents.items())[:2])
-        report.warn("cross_batch",
+        report.err("cross_batch",
                     f"伏笔 id 冲突：{ident} 在 {len(contents)} 个批次里指了不同内容"
                     f"（{shown}）；merge 会按内容归并，基 id 归先出现的那条，"
                     "章节引用只会指到它。请给其中一条换一个 id")

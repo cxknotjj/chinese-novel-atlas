@@ -11,7 +11,7 @@
 证据坐标与 quote 的规则和 validate.py 共用 novel_atlas.evidence。
 
 `--all` 除了逐批校验，还跑**跨批一致性**（单批看不见的关系）：
-一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到 → error；
+一个地点 id 对应多个地名、id 跨表重名、同一个伏笔 id 指不同内容、`parent` 解析不到 → error；
 一个地名用了多个 id → warning。merge 合并前会强制跑这一层，且不允许
 `--allow-lint-errors` 跳过——id 撞车靠改名「绕过」会让 id 随批次顺序漂移。
 

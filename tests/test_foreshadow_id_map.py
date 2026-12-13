@@ -76,14 +76,14 @@ class ChapterRefRemapTest(unittest.TestCase):
 
 
 class CrossBatchConflictTest(unittest.TestCase):
-    def test_same_id_different_content_warns(self):
+    def test_same_id_different_content_is_an_error(self):
         pairs = [
             ("batch-01", {"foreshadows": [_f("f_x", "狼巢将满，来年必有狼潮")]}),
             ("batch-02", {"foreshadows": [_f("f_x", "落魄谷被封，入谷须五转开门")]}),
         ]
-        _errs, warns = check_cross_batch(pairs)
-        hit = [w for w in warns if "伏笔 id 冲突" in w and "f_x" in w]
-        self.assertEqual(len(hit), 1, warns)
+        errs, _warns = check_cross_batch(pairs)
+        hit = [e for e in errs if "伏笔 id 冲突" in e and "f_x" in e]
+        self.assertEqual(len(hit), 1, errs)
         self.assertIn("换一个 id", hit[0])
 
     def test_same_id_same_content_is_quiet(self):
@@ -91,8 +91,9 @@ class CrossBatchConflictTest(unittest.TestCase):
             ("batch-01", {"foreshadows": [_f("f_x", "同一条线索")]}),
             ("batch-02", {"foreshadows": [_f("f_x", "同一条线索")]}),
         ]
-        _errs, warns = check_cross_batch(pairs)
+        errs, warns = check_cross_batch(pairs)
         self.assertFalse([w for w in warns if "伏笔 id 冲突" in w])
+        self.assertFalse([e for e in errs if "伏笔 id 冲突" in e])
 
 
 if __name__ == "__main__":
