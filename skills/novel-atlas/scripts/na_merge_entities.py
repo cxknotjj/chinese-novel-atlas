@@ -1,105 +1,20 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/entities.py 生成，请勿手改。
-"""实体归并：正名归并、别名 union-find、阵营修正与归并审计。"""
+"""实体归并：阶段编排。分簇在 cluster、单条记录在 record、覆盖在 overrides。
+
+四个阶段：
+1. 按 (正名, 类型) 归并（含新实体的确定性 id 派生）；
+2. 按别名做 union-find 并簇（受 merge_overrides 的 merge / split 约束）；
+3. 每簇选主记录、合成输出记录、分配全局唯一 id；
+4. 建 id_map / name_map，写 merge-log。
+"""
 
 from collections import Counter
 from datetime import datetime, timezone
 
-from ..names import (
-    GENERIC_ALIASES,
-    GENERIC_ALIAS_RE,
-    GENERIC_NAME_RE,
-    entity_id,
-    is_generic_alias,
-    norm,
-)
-
-
-def _new_record(e, source=""):
-    rec = dict(e)
-    rec.setdefault("parent", None)
-    rec.setdefault("attrs", {})
-    rec.setdefault("power_history", [])
-    rec.setdefault("aliases", [])
-    rec.setdefault("_freq", 0)
-    rec["_groups"] = Counter([e.get("group") or "其他"])
-    rec["_last_group"] = (e.get("group") or "").strip() or None
-    if rec["_last_group"] == "其他":
-        rec["_last_group"] = None
-    rec["_ids"] = {e.get("id")} - {None}
-    rec["_sources"] = {source} - {""}
-    return rec
-
-
-def _absorb(cur, e, source=""):
-    """把 e 的信息补进 cur（保留更全的那份）。"""
-    if len(e.get("desc") or "") > len(cur.get("desc") or ""):
-        cur["desc"] = e["desc"]
-    cur["aliases"] = list(dict.fromkeys(
-        (cur.get("aliases") or []) + (e.get("aliases") or [])))
-    fc = e.get("first_ch")
-    if isinstance(fc, int) and (cur.get("first_ch") is None or fc < cur["first_ch"]):
-        cur["first_ch"] = fc
-    # last_ch：只要后续批次仍认为“未退场”（null），就清掉早批次的误判退场章
-    if e.get("last_ch") is None:
-        cur["last_ch"] = None
-    elif cur.get("last_ch") is not None:
-        cur["last_ch"] = max(cur["last_ch"], e["last_ch"])
-    else:
-        cur["last_ch"] = e["last_ch"]
-    lc = e.get("last_ch")
-    if isinstance(lc, int) and (cur.get("last_ch") is None or lc > cur["last_ch"]):
-        cur["last_ch"] = lc
-    if e.get("attrs"):
-        cur.setdefault("attrs", {}).update(e["attrs"])
-    for p in (e.get("power_history") or []):
-        if isinstance(p.get("ch"), int) and p not in cur.setdefault("power_history", []):
-            cur["power_history"].append(p)
-    if e.get("parent") and not cur.get("parent"):
-        cur["parent"] = e["parent"]
-    cur.setdefault("_groups", Counter())[e.get("group") or "其他"] += 1
-    _g = (e.get("group") or "").strip()
-    if _g and _g != "其他":
-        # 后出现的批次更接近「当前所属」；_absorb 按批次顺序调用。
-        cur["_last_group"] = _g
-    cur["_freq"] = cur.get("_freq", 0) + e.get("_freq", 0)
-    cur.setdefault("_ids", set()).update({e.get("id")} - {None})
-    cur.setdefault("_sources", set()).update(e.get("_sources") or set())
-    cur.setdefault("_sources", set()).update({source} - {""})
-
-
-def sort_history(hist):
-    """时间线去重 + 按章排序。
-
-    同一章在相邻批次里常被各记一次（同一实体、同一境界，只有备注详略不同）。
-    合并后 ``validate`` 的「章号严格递增」会把这些当错报出来，而它们不是数据
-    错误，是窗口重叠的产物。按 (ch, realm, stage) 合并，保留备注最长的那条 ——
-    备注长的信息多，且不改变境界事实。
-    """
-    out = {}
-    for p in hist:
-        if not isinstance(p, dict) or not isinstance(p.get("ch"), int):
-            continue
-        key = (p["ch"], p.get("realm"), p.get("stage"))
-        old = out.get(key)
-        if old is None or len(p.get("note") or "") > len(old.get("note") or ""):
-            out[key] = p
-    return sorted(out.values(), key=lambda x: x["ch"])
-
-
-def _looks_like_alias_bucket(rec, owner_name):
-    """目标记录只是"别名桶"、还是另有独立记载的人物？
-
-    别名恰好等于别人正名时，两种可能：同一人（主角绰号 = 外人眼中的主角），
-    或两个人（杜东、紫灵仙子）。宁可少并，不可错并，因此：
-    - 目标没有独立简介 → 视为别名桶，沿用旧的自动并簇；
-    - 目标简介里点名了 owner → "别人眼中的 X"这类，仍按别名桶处理；
-    - 其余一律当独立人物，交给 merge_overrides.json 的 merge 白名单裁决。
-    """
-    desc = norm(rec.get("desc") or "")
-    if not desc:
-        return True
-    own = norm(owner_name or "")
-    return bool(own) and own in desc
+from ..names import norm
+from .cluster import UnionFind, alias_stage, build_pool, split_failures
+from .overrides import canonical_map, merge_pairs, split_map
+from .record import build_head, collect_realm_vals, pick_head
 
 
 def merge_entities(batches, overrides=None, generated_at="", with_names=False):
@@ -116,187 +31,21 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
       canonical {cluster_id: id}     指定簇的主记录
     """
     overrides = overrides or {}
-    pool, index = [], {}
-    name_merges = []
-    for source, b in batches:
-        hints = set()
-        for r in b.get("relations", []):
-            hints.add(r.get("s"))
-            hints.add(r.get("t"))
-        summary_hits = Counter()
-        for ch in b.get("chapters", []):
-            text = ch.get("summary") or ""
-            for e in b.get("entities", []):
-                for n in [e.get("name")] + list(e.get("aliases") or []):
-                    if n and len(n) >= 2 and n in text:
-                        summary_hits[e.get("id")] += 1
-        for e in b.get("entities", []):
-            name = norm(e.get("name", ""))
-            if not name:
-                continue
-            e = dict(e)
-            # 新实体可以不写 id：按 name + type 派生，同一实体在同一本书里
-            # 永远得到同一个 id，不必依赖抽取端的记忆或运气。
-            if not e.get("id"):
-                e["id"] = entity_id(e.get("name"), e.get("type"))
-            e["_freq"] = summary_hits.get(e.get("id"), 0) + (1 if e.get("id") in hints else 0)
-            key = (name, e.get("type") or "character")
-            if key in index:
-                cur = pool[index[key]]
-                if GENERIC_NAME_RE.match(name) and (e.get("group") or "") != (cur.get("group") or ""):
-                    pool.append(_new_record(e, source))       # 同名的“李氏”分属两府，各留各的
-                    index[key] = len(pool) - 1
-                    continue
-                name_merges.append({
-                    "name": e.get("name"), "type": e.get("type"),
-                    "kept_id": cur.get("id"), "merged_id": e.get("id"),
-                    "source": source
-                })
-                _absorb(cur, e, source)
-            else:
-                index[key] = len(pool)
-                pool.append(_new_record(e, source))
+    pool, name_merges = build_pool(batches)
 
-    # ---- 第二级：别名归并（union-find）----
-    parent = list(range(len(pool)))
+    pairs = merge_pairs(overrides)
+    uf = UnionFind(pool, split_map(overrides))
+    uf.apply_merge_pairs(pairs)
+    merged_alias, alias_merges, alias_conflicts = alias_stage(uf, pairs)
 
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    split = {}
-    for one, others in (overrides.get("split") or {}).items():
-        split.setdefault(one, set()).update(others)
-        for other in others:
-            split.setdefault(other, set()).add(one)
-
-    id_to_idx = {}
-    for i, e in enumerate(pool):
-        for ident in (e.get("id"), *(e.get("_ids") or set())):
-            if ident:
-                id_to_idx[ident] = i
-
-    # 同一批次里同时出场的两个 id 一定是两个人：别名并簇若把这两个簇连起来，
-    # 说明这个别名在两人之间共用（父子同姓、同门同称谓……），宁可少并。
-    cluster_sources = [set(e.get("_sources") or set()) for e in pool]
-    cooccur_blocks = 0
-
-    def union(a, b, force=False, allow_cooccur=False):
-        nonlocal cooccur_blocks
-        ra, rb = find(a), find(b)
-        if ra == rb:
-            return False
-        ids_a = set(pool[ra].get("_ids") or set()) | {pool[ra].get("id")}
-        ids_b = set(pool[rb].get("_ids") or set()) | {pool[rb].get("id")}
-        if any(x in split.get(y, set()) or y in split.get(x, set())
-               for x in ids_a for y in ids_b):
-            return False
-        if not (force or allow_cooccur) and cluster_sources[ra] & cluster_sources[rb]:
-            cooccur_blocks += 1
-            return False
-        root = min(ra, rb)
-        parent[max(ra, rb)] = root
-        cluster_sources[root] = cluster_sources[ra] | cluster_sources[rb]
-        return True
-
-    for pair in overrides.get("merge") or []:
-        if len(pair) == 2 and pair[0] in id_to_idx and pair[1] in id_to_idx:
-            union(id_to_idx[pair[0]], id_to_idx[pair[1]], force=True)
-
-    name_to_idx = {}
-    for i, e in enumerate(pool):
-        name_to_idx.setdefault(norm(e.get("name", "")), i)
-
-    alias_owner = {}   # 别名 → {可能指向的实体下标}
-    for i, e in enumerate(pool):
-        for a in e.get("aliases") or []:
-            an = norm(a)
-            if is_generic_alias(an):
-                continue
-            alias_owner.setdefault(an, set()).add(i)
-
-    merged_alias = 0
-    alias_merges = []
-    alias_conflicts = []
-    for an, owners in alias_owner.items():
-        target = name_to_idx.get(an)
-        # 别名↔别名：共用一个（非通用）别名的实体直接并簇。
-        members = sorted(owners)
-        if len(members) > 1:
-            for other in members[1:]:
-                if union(members[0], other):
-                    alias_merges.append({
-                        "alias": an,
-                        "merged_name": pool[other].get("name"),
-                        "merged_id": pool[other].get("id"),
-                        "target_name": pool[members[0]].get("name"),
-                        "target_id": pool[members[0]].get("id"),
-                    })
-                    merged_alias += 1
-        if target is None or target in members:
-            continue
-        # 别名恰好是另一个实体的正名：可能是绰号桶（主角绰号=外人眼中的主角），
-        # 也可能是另一个人（杜东、紫灵仙子）。只有"对方没有独立记载"时才按
-        # 别名桶并簇；否则只记冲突，等 merge_overrides.json 的 merge 白名单确认。
-        owner_id = pool[members[0]].get("id")
-        target_id = pool[target].get("id")
-        if not _looks_like_alias_bucket(pool[target], pool[members[0]].get("name")):
-            allowed = any(
-                (pair[0] in (owner_id, target_id) and pair[1] in (owner_id, target_id))
-                for pair in (overrides.get("merge") or []) if len(pair) == 2
-            )
-            if not allowed:
-                alias_conflicts.append({
-                    "alias": an,
-                    "owner_id": owner_id,
-                    "owner_name": pool[members[0]].get("name"),
-                    "owner_first_ch": pool[members[0]].get("first_ch"),
-                    "target_id": target_id,
-                    "target_name": pool[target].get("name"),
-                    "target_first_ch": pool[target].get("first_ch"),
-                })
-                continue
-        if union(members[0], target, allow_cooccur=True):
-            alias_merges.append({
-                "alias": an,
-                "merged_name": pool[members[0]].get("name"),
-                "merged_id": pool[members[0]].get("id"),
-                "target_name": pool[target].get("name"),
-                "target_id": pool[target].get("id"),
-            })
-            merged_alias += 1
-
-    # ---- 按簇合并 ----
-    clusters = {}
-    for i in range(len(pool)):
-        clusters.setdefault(find(i), []).append(i)
-
-    # split 是「别把这两个并在一起」，但它拦不住构建阶段的同名合并，也可能被
-    # 间接路径绕开。这里按最终分簇复查一遍：还在一起就明确报出来，别让用户
-    # 以为改完 overrides 就生效了（同名只能改名/加限定，共享别名要先删一侧）。
-    split_failed = []
-    for one, others in (overrides.get("split") or {}).items():
-        i = id_to_idx.get(one)
-        if i is None:
-            continue
-        for other in others:
-            j = id_to_idx.get(other)
-            if j is None or find(i) != find(j):
-                continue
-            same_name = norm(pool[i].get("name")) == norm(pool[j].get("name"))
-            split_failed.append({
-                "pair": [one, other],
-                "name": pool[i].get("name"),
-                "reason": "same_name" if same_name else "indirect_merge",
-            })
+    clusters = uf.groups()
+    split_failed = split_failures(uf, overrides.get("split"))
+    canonical_overrides = canonical_map(overrides)
 
     # 一个实体只该有一套当前修为。别名并簇后同一个簇里出现两个不同修为值，
     # 要么是跨批次的正常进阶（以时间线为准），要么是把两个人并成了一条。
     realm_conflicts = []
 
-    canonical_overrides = overrides.get("canonical") or {}
     out, id_map, clusters_log = [], {}, []
     name_map: dict[str, str | None] = {}
     # id_map 两遍写入：先让「final 就是本簇 id」的簇占位，其余 id 再补。
@@ -304,55 +53,9 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
     pending_ids: list[tuple[str, set[str]]] = []
     for root, members in sorted(clusters.items(), key=lambda kv: min(kv[1])):
         members = sorted(members)
-        # 先记下各成员自己的修为值：_absorb 会就地改 head 的 attrs（浅拷贝），
-        # 之后再从 pool 读就拿不到原值了。
-        realm_vals = {}
-        if len(members) > 1:
-            for m in members:
-                rv = ((pool[m].get("attrs") or {}).get("修为") or "").strip()
-                if rv:
-                    realm_vals.setdefault(norm(rv), set()).add(pool[m].get("name"))
-        # 主记录：出现频次 > 首现章早 > 批次靠前；merge_overrides.json 可覆盖。
-        def rank(i):
-            rec = pool[i]
-            fc = rec.get("first_ch")
-            return (-rec.get("_freq", 0), fc if isinstance(fc, int) else 10 ** 9, i)
-        head_i = min(members, key=rank)
-        for cluster_id, wanted in canonical_overrides.items():
-            cluster_ids = {pool[m].get("id") for m in members}
-            cluster_ids |= {x for m in members for x in (pool[m].get("_ids") or set())}
-            if cluster_id in cluster_ids or wanted in cluster_ids:
-                hit = next((m for m in members if pool[m].get("id") == wanted), None)
-                if hit is not None:
-                    head_i = hit
-        head = dict(pool[head_i])
-        head["_freq"] = sum(pool[m].get("_freq", 0) for m in members)
-        head["_groups"] = Counter()
-        head["_ids"] = set()
-        head["_sources"] = set()
-        for i in members:
-            rec = pool[i]
-            head["_groups"].update(rec.get("_groups") or Counter())
-            head["_ids"].update(rec.get("_ids") or set())
-            head["_sources"].update(rec.get("_sources") or set())
-            if i != head_i:
-                # _absorb 只补字段，不覆盖主记录身份；频率在最后统一回写。
-                _absorb(head, rec, "")
-        # group 表示「当前所属」：后出现的批次更接近最新状态。只看正名相同的
-        # 主条，避免被并进来的别名实体（如「韩家老祖」的 group=韩家）带偏；
-        # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。
-        # group 表示「当前所属」：取主记录在构建阶段累计到的最后一次 group，
-        # 避免被并进来的别名实体（如「韩家老祖」的 group=韩家）覆盖；
-        # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。
-        head["group"] = pool[head_i].get("_last_group") \
-            or head["_groups"].most_common(1)[0][0]
-        head.pop("_last_group", None)
-        # 被合并掉的正名也要能搜到：全部成员正名 + 别名一起进 aliases。
-        all_names = [pool[m].get("name") for m in members]
-        all_names += [a for m in members for a in (pool[m].get("aliases") or [])]
-        head["aliases"] = [a for a in dict.fromkeys(
-            x for x in all_names if x and norm(x) != norm(head["name"]))]
-        head["power_history"] = sort_history(head.get("power_history", []))
+        realm_vals = collect_realm_vals(pool, members)
+        head_i = pick_head(pool, members, canonical_overrides)
+        head = build_head(pool, members, head_i)
         ids = set(head.pop("_ids", set()))
         head.pop("_groups", None)
         head.pop("_freq", None)
@@ -445,7 +148,7 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
             "alias_name_conflicts": len(alias_conflicts),
             "split_ineffective": len(split_failed),
             "realm_conflicts": len(realm_conflicts),
-            "cooccurrence_blocks": cooccur_blocks,
+            "cooccurrence_blocks": uf.cooccur_blocks,
         },
         "clusters": clusters_log,
         "name_merges": name_merges,
