@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
 from lint_batch import check, check_cross_batch  # noqa: E402
+from novel_atlas.names import entity_id, norm  # noqa: E402
 
 
 def place(pid, name, parent=None):
@@ -93,6 +94,77 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertNotIn("不在本批实体中", r.stdout)
+
+    def _blank_id_book(self, root: Path, target: str):
+        out = root / "out"
+        out.mkdir(parents=True)
+        (root / "chunk-meta.json").write_text(
+            json.dumps({"chapters": []}, ensure_ascii=False), encoding="utf-8")
+        (out / "batch-01.json").write_text(json.dumps({
+            "entities": [{"name": "沈炎", "type": "character"}],
+        }, ensure_ascii=False), encoding="utf-8")
+        (out / "batch-02.json").write_text(json.dumps({
+            "entities": [{"id": "e_su", "name": "苏某", "type": "character"}],
+            "relations": [{"s": "e_su", "t": target, "type": "social",
+                           "evidence": [{"coordinate": "ch1", "quote": "苏某拜入沈炎门下。"}]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        return root
+
+    def _run_batch(self, book: Path, batch: str):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "lint_batch.py"),
+             "--book", str(book), "--batch", batch, "--no-log"],
+            capture_output=True, text=True, encoding="utf-8")
+
+    def test_batch_accepts_blank_id_entity_by_name(self):
+        """第 1 批留空 id，第 2 批按模板直接写正名，不能判成引用不存在。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = self._blank_id_book(Path(td), "沈炎")
+            r = self._run_batch(book, "batch-02")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("relation_endpoint_unknown", r.stdout)
+
+    def test_batch_accepts_blank_id_entity_by_derived_id(self):
+        """catalog 打印的派生 id 也要能当跨批引用。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = self._blank_id_book(Path(td), entity_id("沈炎", "character"))
+            r = self._run_batch(book, "batch-02")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("relation_endpoint_unknown", r.stdout)
+
+    def test_ambiguous_cross_batch_name_still_errors(self):
+        """同名不同类型在 merge 里也是歧义，自检不能放行。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            out = root / "out"
+            out.mkdir(parents=True)
+            (root / "chunk-meta.json").write_text('{"chapters": []}', encoding="utf-8")
+            (out / "batch-01.json").write_text(json.dumps({
+                "entities": [{"name": "沈炎", "type": "character"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-02.json").write_text(json.dumps({
+                "entities": [{"name": "沈炎", "type": "org"}],
+            }, ensure_ascii=False), encoding="utf-8")
+            (out / "batch-03.json").write_text(json.dumps({
+                "entities": [{"id": "e_su", "name": "苏某", "type": "character"}],
+                "relations": [{"s": "e_su", "t": "沈炎", "type": "social",
+                               "evidence": [{"coordinate": "ch1", "quote": "苏某拜入沈炎门下。"}]}],
+            }, ensure_ascii=False), encoding="utf-8")
+            r = self._run_batch(root, "batch-03")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("t=沈炎 不在本批实体中", r.stdout)
+
+    def test_battle_cross_batch_name_resolves_type(self):
+        """battles 写跨批正名时要能换算成实体 id 查类型，不能误报非人物。"""
+        batch = {"entities": [], "relations": [],
+                 "chapters": [{"ch": 1, "battles": [{"a": "e_su", "b": "沈炎"}]}]}
+        known_ids = {"e_shenyan", "e_su"}
+        errors, _ = check(batch, {"chapters": [{"ch": 1}]}, None, None,
+                          known_ids=known_ids,
+                          known_entity_types={"e_shenyan": "character", "e_su": "character"},
+                          known_names={norm("沈炎")},
+                          known_name_ids={norm("沈炎"): "e_shenyan"})
+        self.assertEqual([e for e in errors if "battles" in e], [])
 
 
 class MergeGateTest(unittest.TestCase):

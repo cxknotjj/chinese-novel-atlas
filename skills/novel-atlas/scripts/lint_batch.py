@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (CONFIDENCE_RANK, add_book, add_json, batch_file,  # noqa: E402
                               book_of, chunk_meta, emit_json)
-from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.batches import collect_known, load_batches  # noqa: E402
 from novel_atlas.evidence import EvidenceChecker  # noqa: E402
 from novel_atlas.names import entity_id, is_generic_alias, norm  # noqa: E402
 from place_levels import type_level as place_type_level  # noqa: E402
@@ -77,13 +77,15 @@ def _chapter_of(msg: str):
 
 
 def check(batch, meta, chapters_dir, records=None, known_ids=None,
-          known_entity_types=None):
+          known_entity_types=None, known_names=None, known_name_ids=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known_ids 是「目录里已有的实体 id」：关系端点允许引用前面批次建立的实体，
     与 batch_template 的「本批 entities 或目录里的 id」一致。单批校验时可以不传，
-    此时只认本批 id。known_entity_types 是 id→type 的全集，用来在批次阶段
-    校验 battles 双方是否真的是人物；不传时只查本批能确定的类型。
+    此时只认本批 id。known_names / known_name_ids 是目录里跨批唯一正名及其
+    代表实体 id：新实体常留空 id，引用端按模板可以直接写正名，自检不能比
+    merge 的 resolve_ref 更严。known_entity_types 是 id→type 的全集，用来在
+    批次阶段校验 battles 双方是否真的是人物；不传时只查本批能确定的类型。
     """
     errors, warnings = [], []
 
@@ -166,11 +168,12 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                 "引用写正名指不清，请写成更完整的正名；确属两个实体就按模板手写可区分的 id")
 
     def known_ref(value) -> bool:
-        """引用是否可以解析：本批 id、留空 id 实体的派生 id、或本批实体的正名。"""
+        """引用是否可以解析：本批/目录 id、留空实体的派生 id、本批或目录正名。"""
         text = str(value)
-        if text in ids or text in derived_ids:
+        if text in ids or text in derived_ids or text in (known_ids or ()):
             return True
-        return norm(text) in name_index
+        nk = norm(text)
+        return nk in name_index or nk in (known_names or ())
 
     def ref_id(value) -> str:
         """把引用换成实体 id（便于查类型）；名字解析不出唯一实体时原样返回。"""
@@ -178,7 +181,9 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
         if text in entity_types or text in derived_ids:
             return text
         hits = name_index.get(norm(text))
-        return next(iter(hits)) if hits and len(hits) == 1 else text
+        if hits and len(hits) == 1:
+            return next(iter(hits))
+        return (known_name_ids or {}).get(norm(text), text)
 
     # power_history 的章号回退、同一条重复，merge 后会在 validate.py 规则6 集中爆；
     # 批次阶段就报出来，免得十几条错误留到最后返工。重复的判法与 merge、validate
@@ -224,7 +229,7 @@ def check(batch, meta, chapters_dir, records=None, known_ids=None,
                 msg = (f"关系 {side}={r[side]} 不在本批实体中"
                        "（端点写实体 id 或正名都可以）")
                 if known_ids is not None:
-                    msg += "；目录里也没有这个 id"
+                    msg += "；目录里也没有这个 id / 正名"
                 err("relation_endpoint_unknown", msg)
         if r.get("weight") is not None and not 0 <= r["weight"] <= 1:
             err("relation_weight_range",
@@ -617,23 +622,17 @@ def main():
 
     if args.all:
         pairs = load_batches(book / "out")
-        # 关系端点可以引用前面批次建立的实体：先收集全部 id，再逐批校验。
-        known = set()
-        known_types = {}
-        for _, b in pairs:
-            for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
-                for item in b.get(key) or []:
-                    if isinstance(item, dict) and item.get("id"):
-                        ident = str(item["id"])
-                        known.add(ident)
-                        if key == "entities":
-                            known_types[ident] = item.get("type")
+        # 关系端点可以引用前面批次建立的实体：先汇总全部可引用 id/正名，再逐批校验。
+        known = collect_known(pairs)
         log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
             records = []
-            errs, warns = check(batch, meta, chapters_dir, records, known_ids=known,
-                                known_entity_types=known_types)
+            errs, warns = check(batch, meta, chapters_dir, records,
+                                known_ids=known["ids"],
+                                known_entity_types=known["types"],
+                                known_names=known["names"],
+                                known_name_ids=known["name_ids"])
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -673,21 +672,15 @@ def main():
 
     path = batch_file(book, args.batch)
     batch = load_json(path)
-    # 单批也要认前面批次建立的实体：关系端点允许引用目录里的 id（batch_template
-    # 的口径）。只拿本批 ids 会把跨批引用全判成假错，第二批起就没法自检。
-    known = set()
-    known_types = {}
-    for _, other in load_batches(book / "out", allow_empty=True):
-        for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
-            for item in other.get(key) or []:
-                if isinstance(item, dict) and item.get("id"):
-                    ident = str(item["id"])
-                    known.add(ident)
-                    if key == "entities":
-                        known_types[ident] = item.get("type")
+    # 单批也要认目录里的实体：关系端点允许引用前面批次的 id 或正名
+    # （batch_template 的口径）。只拿本批 ids 会把跨批引用全判成假错。
+    known = collect_known(load_batches(book / "out", allow_empty=True))
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records, known_ids=known,
-                             known_entity_types=known_types)
+    errors, warnings = check(batch, meta, chapters_dir, records,
+                             known_ids=known["ids"],
+                             known_entity_types=known["types"],
+                             known_names=known["names"],
+                             known_name_ids=known["name_ids"])
     code = 1 if errors else 0
 
     if args.json:

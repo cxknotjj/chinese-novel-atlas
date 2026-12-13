@@ -14,7 +14,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..batches import load_batches
+from ..batches import collect_known, load_batches
 from ..sources import (count_chars, find_source_file, parse_front_matter,
                        parse_source_name)
 from .chapters import build_volumes, merge_chapters
@@ -119,22 +119,16 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             raise SystemExit(1)
     if _lint_check:
         chapters_dir = root / "chapters"
-        # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先收全集。
-        known_ids = set()
-        known_types = {}
-        for _, batch in batches:
-            for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
-                for item in batch.get(key) or []:
-                    if isinstance(item, dict) and item.get("id"):
-                        ident = str(item["id"])
-                        known_ids.add(ident)
-                        if key == "entities":
-                            known_types[ident] = item.get("type")
+        # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先汇总
+        # 全部可引用 id/正名。留空 id 的派生 id 与唯一正名都要算进来，不能只收
+        # 字面 id，否则自检会比后面的 resolve_ref 更严。
+        known = collect_known(batches)
         problems = []
         for name, batch in batches:
             errs, _ = _lint_check(
                 batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-                None, known_ids=known_ids, known_entity_types=known_types)
+                None, known_ids=known["ids"], known_entity_types=known["types"],
+                known_names=known["names"], known_name_ids=known["name_ids"])
             if errs:
                 problems.append((name, errs))
         if problems:
