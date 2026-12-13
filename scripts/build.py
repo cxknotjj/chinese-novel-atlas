@@ -24,10 +24,8 @@ build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和�
 """
 
 import argparse
-import base64
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -35,131 +33,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
                               emit_json, read_json)
+from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # noqa: E402
+                                       ROOT, _inline_stats, asset_source,
+                                       inline_assets, inline_images,
+                                       load_asset_manifest, load_viewer_source,
+                                       resolve_asset_manifest)
+from novel_atlas.export.web import _lazy_stats, _write_lazy_web  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
-
-ROOT = Path(__file__).resolve().parent.parent
-DATA_TAG = '<script src="./data.js"></script>'
-CSS_TAG = "/*__ATLAS_CSS__*/"
-JS_TAG = "/*__ATLAS_JS__*/"
-# 图片占位：模板里写 __ASSET__:resource/terrain/terrain_far_01.webp。
-# resource/ 前缀读 atlas-kit/resource/；其余路径相对 template/assets/。
-ASSET_RE = re.compile(r"__ASSET__:([A-Za-z0-9_./-]+)")
-VIEWER_MODULE_TAG = "// __VIEWER_MODULES__"
-MIME = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".gif": "image/gif"}
-_inline_stats = {"count": 0, "bytes": 0, "files": []}
-
-
-def asset_source(tpl_path: Path, rel: str) -> Path:
-    # 仓库与 skill 统一使用 atlas-kit 下平铺的 resource_*.webp；路径来自 manifest。
-    if rel.startswith("resource_"):
-        return ROOT / "atlas-kit" / rel
-    return tpl_path.parent / "assets" / rel
-
-
-def load_asset_manifest(tpl_path: Path) -> dict:
-    """素材清单是唯一来源；skill 包与仓库目录都支持。"""
-    for p in (tpl_path.parent / "atlas-kit" / "manifest.json",
-              ROOT / "atlas-kit" / "manifest.json"):
-        if p.exists():
-            return read_json(p)
-    return {}
-
-
-def resolve_asset_manifest(manifest: dict, tpl_path: Path, mode: str, out_dir: Path) -> dict:
-    """把清单里 web=true 的素材解析成 src；代码里不再出现路径或 id。"""
-    out = json.loads(json.dumps(manifest))
-    all_assets = (out.get("assets") or []) + (out.get("support_assets") or [])
-    for a in all_assets:
-        if not a.get("web"):
-            a.pop("src", None)
-            continue
-        rel = a.get("file") or ""
-        src = asset_source(tpl_path, rel)
-        if not src.exists():
-            raise SystemExit(f"清单素材不存在：{rel}（{src}）")
-        if mode == "link":
-            dst = out_dir / "assets" / rel
-            if not dst.exists():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-            a["src"] = "assets/" + rel
-        else:
-            mime = MIME.get(src.suffix.lower())
-            if not mime:
-                raise SystemExit(f"不认识的图片格式 {src.suffix}（{src}）")
-            raw = src.read_bytes()
-            _inline_stats["count"] += 1
-            _inline_stats["bytes"] += len(raw)
-            _inline_stats["files"].append((rel, len(raw)))
-            a["src"] = f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
-    return out
-
-
-def inline_images(text, tpl_path, mode="inline", out_dir=None):
-    """把 __ASSET__:<路径> 换成 base64 data URI。
-
-    `resource/` 前缀读 atlas-kit/resource/，其余相对 template/assets/。
-    mode="link" 时改成相对路径 assets/<rel>，并把文件拷到 out_dir/assets/。
-    单文件交付仍然默认 inline；站点 demo 用 link——素材不必跟着首屏一起下载。
-    """
-    def repl(m):
-        rel = m.group(1)
-        src = asset_source(tpl_path, rel)
-        if not src.exists():
-            raise SystemExit(f"找不到占位图片 {rel}（应在 atlas-kit/resource/ 或 {tpl_path.parent / 'assets'} 下）")
-        if mode == "link":
-            if out_dir is None:
-                raise SystemExit("link 模式必须提供 out_dir")
-            dst = out_dir / "assets" / rel
-            if not dst.exists():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-            return f"assets/{rel}"
-        mime = MIME.get(src.suffix.lower())
-        if not mime:
-            raise SystemExit(f"不认识的图片格式 {src.suffix}（{src}）")
-        raw = src.read_bytes()
-        _inline_stats["count"] += 1
-        _inline_stats["bytes"] += len(raw)
-        _inline_stats["files"].append((rel, len(raw)))
-        return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
-
-    return ASSET_RE.sub(repl, text)
-
-
-def load_viewer_source(tpl_path):
-    """template/viewer.js 是薄入口；模块平铺在 template/*.js，按文件名拼接。
-
-    skill 包只放合并后的 template/viewer.js，不再有模块目录。
-    """
-    js_path = tpl_path.parent / "viewer.js"
-    if not js_path.exists():
-        raise SystemExit(f"找不到交互源 {js_path}")
-    js = js_path.read_text(encoding="utf-8")
-    if VIEWER_MODULE_TAG not in js:
-        return js
-    modules = sorted(p for p in tpl_path.parent.glob("*.js") if p.name != "viewer.js")
-    if not modules:
-        raise SystemExit(f"入口含模块占位，但 {tpl_path.parent} 下没有模块 .js")
-    body = "\n\n".join(p.read_text(encoding="utf-8") for p in modules)
-    return js.replace(VIEWER_MODULE_TAG, body, 1)
-
-
-def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
-    """把模板目录里的 viewer.css / viewer.js 组装并内联回 HTML 骨架。"""
-    if CSS_TAG in tpl:
-        css_path = tpl_path.parent / "viewer.css"
-        if not css_path.exists():
-            raise SystemExit(f"找不到样式源 {css_path}")
-        css = css_path.read_text(encoding="utf-8")
-        tpl = tpl.replace(CSS_TAG, inline_images(css, tpl_path, mode, out_dir), 1)
-    if JS_TAG in tpl:
-        js = load_viewer_source(tpl_path)
-        tpl = tpl.replace(JS_TAG, inline_images(js, tpl_path, mode, out_dir), 1)
-    return inline_images(tpl, tpl_path, mode, out_dir)
-
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
@@ -183,86 +64,6 @@ def build_parser() -> argparse.ArgumentParser:
                     help="atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致）")
     add_json(ap)
     return ap
-
-
-
-def _lazy_stats(data):
-    """首屏用：只给计数与证据覆盖率，不加载整份档案。"""
-    ents = data.get("entities") or []
-    fores = data.get("foreshadows") or []
-    places = data.get("places") or []
-    rels = data.get("relations") or []
-    import re as _re
-    coord = lambda ev: (ev or {}).get("coordinate", "") if isinstance(ev, dict) else (ev or "")
-    pos = lambda n: isinstance(n, int) and n > 0
-    rows = [
-        {"key": "实体", "total": len(ents), "coord": sum(1 for e in ents if pos(e.get("first_ch"))), "para": None},
-        {"key": "关系", "total": len(rels),
-         "coord": sum(1 for r in rels if pos(r.get("first_ch")) or any(_re.match(r"^ch\d+", coord(x)) for x in (r.get("evidence") or []))),
-         "para": sum(1 for r in rels if any(_re.match(r"^ch\d+:p\d+$", coord(x)) for x in (r.get("evidence") or [])))},
-        {"key": "地点", "total": len(places), "coord": sum(1 for p in places if pos(p.get("first_ch"))), "para": None},
-        {"key": "伏笔", "total": len(fores),
-         "coord": sum(1 for f in fores if pos(f.get("plant_ch")) or _re.match(r"^ch\d+", coord(f.get("plant_evidence")))),
-         "para": sum(1 for f in fores if _re.match(r"^ch\d+:p\d+$", coord(f.get("plant_evidence"))))},
-    ]
-    total = sum(r["total"] for r in rows)
-    covered = sum(r["coord"] for r in rows)
-    para_total = sum(r["total"] for r in rows if r["para"] is not None)
-    para = sum(r["para"] or 0 for r in rows)
-    return {
-        "characters": sum(1 for e in ents if e.get("type") == "character"),
-        "entities": len(ents),
-        "organizations": sum(1 for e in ents if e.get("type") == "org"),
-        "concepts": len(data.get("concepts") or []),
-        "places": sum(1 for p in places if not p.get("virtual") and not p.get("_structure_only")),
-        "chapters": len(data.get("chapters") or []),
-        "realms": len(data.get("realms") or []),
-        "families": len(data.get("families") or []),
-        "pending_realms": sum(1 for r in data.get("realms") or [] if not r.get("verified")),
-        "foreshadows": len(fores),
-        "paid": sum(1 for f in fores if f.get("payoff_ch")),
-        "open": sum(1 for f in fores if not f.get("payoff_ch")),
-        "evidence": {"rows": rows, "total": total, "coord": covered, "para": para,
-                     "paraTotal": para_total,
-                     "pct": round(covered / total * 100) if total else 0},
-    }
-
-
-def _write_lazy_web(out_dir, data, payload_data):
-    """link 形态：从同一份数据生成按域 JS 包装，首屏只留核心字段。"""
-    web = out_dir / "atlas-web"
-    web.mkdir(parents=True, exist_ok=True)
-    counts = {}
-    for name, keys in SLICES.items():
-        if name == "spatial":
-            value = {k: data.get(k) for k in keys}
-        else:
-            value = data.get(keys[0])
-        counts[name] = len(value) if isinstance(value, (list, dict)) else 0
-        (web / f"{name}.js").write_text(
-            "/* 由 scripts/build.py 生成，勿手改 */\n"
-            "window.ATLAS_SLICES = window.ATLAS_SLICES || {};\n"
-            f"window.ATLAS_SLICES.{name} = {json.dumps(value, ensure_ascii=False, separators=(',', ':'))};\n",
-            encoding="utf-8", newline="\n")
-    (web / "manifest.js").write_text(
-        "/* 由 scripts/build.py 生成，勿手改 */\n"
-        f"window.ATLAS_MANIFEST = {json.dumps({'slices': counts}, ensure_ascii=False)};\n",
-        encoding="utf-8", newline="\n")
-
-    core = {k: (dict(data.get(k)) if isinstance(data.get(k), dict) else data.get(k))
-            for k in ("meta", "volumes", "realms", "families", "excluded",
-                      "view_index", "knowledge")}
-    core["meta"]["stats"] = _lazy_stats(data)
-    for key in ("entities", "relations", "places", "concepts", "foreshadows"):
-        core[key] = []
-    core["spatial_relations"] = []
-    core["map_layout"] = None
-    if payload_data.get("_assets"):
-        core["_assets"] = payload_data["_assets"]
-    for extra in ("anomalies", "_anomalyMeta", "_mapLevels"):
-        if extra in payload_data:
-            core[extra] = payload_data[extra]
-    return core
 
 def main():
     ap = build_parser()
