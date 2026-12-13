@@ -676,7 +676,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 ## 批次输入（`out/batch-*.json`）· 抽取阶段
 
-下面的 `atlas/` 契约是 merge 的**产物**；这一节是 merge 的**输入**，字段写给抽取 agent 看，引用字段的写法同时被 `lint_batch.py` 与 `merge` 执行。批次结构与写作要求另有 `scripts/batch_template.md`。
+上面的各节是 merge 的**产物**（`atlas/`）；这一节是 merge 的**输入**，字段写给抽取 agent 看，引用字段的写法同时被 `lint_batch.py` 与 `merge` 执行。批次结构与写作要求另有 `scripts/batch_template.md`。
 
 <!-- BEGIN batch-contract -->
 
