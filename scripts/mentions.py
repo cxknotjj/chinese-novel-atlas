@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="伏笔提及追踪（沉默时长 / 状态重算）",
         epilog="不带子命令时等同 scan（只生成 mentions.json，不改 atlas/）。")
-    add_book(ap, "书目录（含 atlas/ 与 chapters/）")
+    add_book(ap, required=False, help_text="书目录（含 atlas/ 与 chapters/）")
     sub = ap.add_subparsers(dest="mode", metavar="{scan,report,apply,places}")
 
     sub.add_parser("scan", help="生成 mentions.json（默认，不改 atlas/）")
@@ -160,12 +160,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+        add_book(_p, hidden=True)
+        _p.set_defaults(needs_book=True)
     return ap
 
 
 def main():
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     if not args.mode:
         args.mode = "scan"
     args.min_silent = getattr(args, "min_silent", 50)

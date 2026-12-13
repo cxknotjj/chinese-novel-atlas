@@ -45,13 +45,17 @@ DEFAULT_FIELDS = {
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="按域查看 atlas 切片")
-    add_book(ap, help_text="书目录（含 atlas/ 切片）")
+    add_book(ap, required=False, help_text="书目录（含 atlas/ 切片）")
     sub = ap.add_subparsers(dest="mode")
 
     p_list = sub.add_parser("list", help="列出切片及条数")
     add_json(p_list, hidden=True)
+    add_book(p_list, hidden=True)
+    p_list.set_defaults(needs_book=True)
     p_check = sub.add_parser("check", help="核对 manifest 与切片内容；有 data.json 时同时比对条数")
     add_json(p_check, hidden=True)
+    add_book(p_check, hidden=True)
+    p_check.set_defaults(needs_book=True)
 
     p_migrate = sub.add_parser("migrate", help="把旧 data.json 转成 atlas/ 并删除该文件")
     p_migrate.add_argument("--keep-legacy", action="store_true",
@@ -59,6 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_migrate.add_argument("--force", action="store_true",
                            help="书目录已有 out/batch-*.json 时仍按 data.json 重建 atlas（不推荐）")
     add_json(p_migrate, hidden=True)
+    add_book(p_migrate, hidden=True)
+    p_migrate.set_defaults(needs_book=True)
 
     p_read = sub.add_parser("read", help="读取一个切片，支持过滤与字段裁剪")
     p_read.add_argument("slice", choices=sorted(SLICES), help="要读取的切片名")
@@ -69,6 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_read.add_argument("--fields", default="", help="逗号分隔的字段；不传用该切片默认字段")
     p_read.add_argument("--limit", type=int, default=20, help="最多输出条数，0 表示不限")
     add_json(p_read, hidden=True)
+    add_book(p_read, hidden=True)
+    p_read.set_defaults(needs_book=True)
     add_json(ap)
     return ap
 
@@ -117,6 +125,8 @@ def _project(item, fields):
 def main():
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     book = book_of(args.book)
     mode = args.mode or "list"
     as_json = args.json

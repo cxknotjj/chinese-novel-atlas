@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
 from novel_atlas.book import add_book, book_of, read_json  # noqa: E402
 from novel_atlas.map import audit_data, seed_nodes  # noqa: E402,F401  (再导出给测试与其它脚本)
-from novel_atlas.map.context import find_project_root  # noqa: E402
+from novel_atlas.map.context import atlas_asset_ids, find_project_root  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 def print_audit(report: dict, as_json: bool) -> None:
@@ -158,43 +158,49 @@ def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="Novel Atlas 地图渲染 skill")
     ap.add_argument("--project-root", default=None, help="Novel Atlas 项目根（含 atlas-kit / scripts）")
+    # 顶层也收 --book：写成 `--book X audit` 和 `audit --book X` 都能用。
+    # 子 parser 用 hidden=True（SUPPRESS），不覆盖这里已解析的值；info 不需要书，
+    # 所以顶层不能 required=True，改由 main 按子命令标注的 needs_book 检查。
+    add_book(ap, required=False, help_text="书目录（含 atlas/）；info 子命令不需要")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p_info = sub.add_parser("info", help="检查项目根与底件状态")
     p_info.set_defaults(func=cmd_info)
 
     p_audit = sub.add_parser("audit", help="审计 map_layout / atlas")
-    add_book(p_audit)
+    add_book(p_audit, hidden=True)
     p_audit.add_argument("--json", action="store_true", help="输出 JSON")
-    p_audit.set_defaults(func=cmd_audit)
+    p_audit.set_defaults(func=cmd_audit, needs_book=True)
 
     p_seed = sub.add_parser("seed", help="从 places 给已有地图层补缺失节点（默认只预览）")
-    add_book(p_seed)
+    add_book(p_seed, hidden=True)
     p_seed.add_argument("--levels", default="2", help="要补的 level，逗号分隔，默认 2")
     p_seed.add_argument("--layer", default="", help="只补指定地图层 id；默认所有当前层")
     p_seed.add_argument("--apply", action="store_true", help="写入 atlas/spatial.json 与源 spatial.json（存在时）")
     p_seed.add_argument("--json", action="store_true", help="输出 JSON")
-    p_seed.set_defaults(func=cmd_seed)
+    p_seed.set_defaults(func=cmd_seed, needs_book=True)
 
     p_levels = sub.add_parser("levels", help="输出 M0–M4 地图证据等级")
-    add_book(p_levels)
+    add_book(p_levels, hidden=True)
     p_levels.add_argument("--cutoff", type=int, default=None, help="按第 N 章截断后再分级")
-    p_levels.set_defaults(func=cmd_levels)
+    p_levels.set_defaults(func=cmd_levels, needs_book=True)
 
     p_build = sub.add_parser("build", help="审计后构建单页页面")
-    add_book(p_build)
+    add_book(p_build, hidden=True)
     p_build.add_argument("--out", default="", help="输出目录（默认书目录）")
     p_build.add_argument("--name", default="index.html",
                          help="输出文件名，默认 index.html（单页档案固定这一个名字）")
     p_build.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                          help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
-    p_build.set_defaults(func=cmd_build)
+    p_build.set_defaults(func=cmd_build, needs_book=True)
     return ap
 
 
 def main() -> None:
     ap = build_parser()
     args = ap.parse_args()
+    if getattr(args, "needs_book", False) and not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书（info 子命令不需要）")
     args.func(args)
 
 

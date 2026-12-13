@@ -162,6 +162,11 @@ def tools_for(script: str) -> list[dict]:
         if base.get("required"):
             schema["required"] = sorted(
                 set(schema.get("required") or []) | set(base["required"]))
+        # --book 在顶层是 required=False（子 parser 的参数无法满足主 parser 的必填），
+        # 由子命令的 needs_book 标记恢复「对调用方必填」的语义。
+        if sub._defaults.get("needs_book") and "book" in schema["properties"]:  # noqa: SLF001
+            schema["required"] = sorted(
+                set(schema.get("required") or []) | {"book"})
         # tool 名里的连字符换成下划线：`audit_web-plan` 在各家客户端上都能用，
         # 但混着两种分隔符没必要
         tools.append({

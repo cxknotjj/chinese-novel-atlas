@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.7.0 — 2026-12-13
+
+**`--book` 写在子命令前后都能用。**
+
+- 原来只有部分入口能在子命令前写 `--book`：`atlas_map.py` 把 `--book` 只挂在子命令上，写在前面会被当成子命令名，报 argparse 的 `invalid choice`；其余带子命令的入口（`audit` / `realms` / `place_levels` / `slices` / `failures` / `mentions`）只挂顶层，写在后面报「缺少 `--book`」。
+- 现在顶层与每个子命令各挂一次（子命令用 `SUPPRESS`，不覆盖顶层值），7 个带子命令的入口两种写法都可用；缺 `--book` 由 `main` 检查并以用法错误退出（码 2），提示带示例。
+- `migrate_realms.py` 改用共享的 `add_book()`，与其它入口一致。
+- 顺带修复 `atlas_map.py info` 的 `NameError`：`atlas_asset_ids` 在此前拆分时漏了导入，`info` 子命令一跑就崩，此前没有测试覆盖。
+- 工具 schema 保持 `book` 必填：子命令统一标 `needs_book`，反射层据此恢复 `required`。
+
 ## 4.6.0 — 2026-12-12
 
 **区域 layer 指到 L3+ 由审计拦下；L4 / 1.4 / 3.03 三处文档按代码改正。**

@@ -27,6 +27,8 @@
 
 入口只做参数解析与输出分发；规则都在 `novel_atlas/` 包内。`_bootstrap.py` 是导入垫片，不是入口。类别按用途分：产出数据与页面的是 **skill 主流程**，查数据与预览原文的是 **查询与预览**，只在发版和维护时用的是 **维护与发布**。
 
+退出码约定：`0` 成功；`1` 校验有发现或需处理（`lint_batch` / `validate` / `audit` / `place_levels` 用）；`2` 用法错误（参数缺失或非法——`ap.error` 与 argparse 的缺必填参数都走这个）。
+
 | 入口 | 类别 | 委托给 | 读 | 写 |
 |---|---|---|---|---|
 | `chunk.py` | skill 主流程 | `novel_atlas/chunking/` | 原文 | `chapters/`、`chunk-meta.json`、`front-matter.txt` |
@@ -73,7 +75,8 @@
 2. `novel_atlas/book.py` 的 `add_book` / `add_json` —— 若属通用参数，加在这里才能被多个入口复用
 3. `skills/novel-atlas/references/<对应命令>.md` —— 命令示例同步
 
-`--book` 目前不统一：`atlas_map.py` 挂在多个子命令上，其余入口挂在顶层，写在子命令前会报 argparse 的 `invalid choice`（bug.md #44）。
+`--book` 由 `book.py` 的 `add_book` 统一挂载：顶层与每个子命令各挂一次（子命令用 `hidden=True`，底层是 `SUPPRESS`，不覆盖顶层已解析的值），所以写在子命令前后都可以。
+缺 `--book` 时由 `main` 检查并调用 `ap.error`，退出码 2。
 
 ### 加一个地图字段
 

@@ -44,7 +44,7 @@ def build_parser():
     ap = argparse.ArgumentParser(
         description="扫描境界体系：产出 scan 层 / 合成权威 / 校验",
         epilog="不带子命令时等同 scan（只打印，不写文件）。")
-    add_book(ap)
+    add_book(ap, required=False)
     sub = ap.add_subparsers(dest="mode", metavar="{scan,write,synthesize,review,check}")
     sub.add_parser("scan", help="只扫描并打印报告（默认，不写文件）")
     sub.add_parser("write", help="扫描 → realms.scan.json → 合成 realms.json")
@@ -56,12 +56,16 @@ def build_parser():
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+        add_book(_p, hidden=True)
+        _p.set_defaults(needs_book=True)
     return ap
 
 
 def main():
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     if not args.mode:
         args.mode = "scan"
     book = book_of(args.book)

@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="疑点复核：标记已核实 / 误报，可选联网核对",
         epilog="不带子命令时等同 stats（只读）。每个子命令只接受自己那几个参数，"
                "看 audit.py <子命令> --help。")
-    add_book(ap)
+    add_book(ap, required=False)
     sub = ap.add_subparsers(dest="command", metavar="{stats,list,show,mark,web-plan,web-report}")
 
     sub.add_parser("stats", help="按严重度 / 置信度 / 规则汇总（默认，只读）")
@@ -80,12 +80,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+        add_book(_p, hidden=True)
+        _p.set_defaults(needs_book=True)
     return ap
 
 
 def main() -> int:
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     if not args.command:
         args.command = "stats"
 

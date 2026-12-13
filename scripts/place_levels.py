@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="检查/推导/审计地点 L1–L4 与 branch",
         epilog="不带子命令时等同 check（只读，不改 atlas/）。")
-    add_book(ap)
+    add_book(ap, required=False)
     sub = ap.add_subparsers(dest="mode", metavar="{check,write,audit}")
 
     p_check = sub.add_parser("check", help="只体检，有地点定不了级退出码 1（默认）")
@@ -68,12 +68,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(ap)
     for _p in sub.choices.values():
         add_json(_p, hidden=True)
+        add_book(_p, hidden=True)
+        _p.set_defaults(needs_book=True)
     return ap
 
 
 def main() -> int:
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     if not args.mode:
         args.mode = "check"
     args.report = getattr(args, "report", "")

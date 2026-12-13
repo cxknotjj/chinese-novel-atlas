@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401
+from novel_atlas.book import add_book  # noqa: E402
 import realms as R  # noqa: E402
 
 META_KEYS = {
@@ -155,7 +156,7 @@ def backup(path, stamp):
 def build_parser():
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="旧版 realms.json → v3（只搬结构，不重扫）")
-    ap.add_argument("--book", required=True, help="书目录")
+    add_book(ap, "书目录（含旧版 realms.json）")
     ap.add_argument("--family-name", default="默认",
                     help="旧文件没有体系信息，先并成一个可比域；名字可在这里指定")
     ap.add_argument("--dry-run", action="store_true", help="只打印映射，不写文件")

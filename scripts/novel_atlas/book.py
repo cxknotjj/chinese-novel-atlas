@@ -43,8 +43,17 @@ CONFIDENCE_OF = {v: k for k, v in CONFIDENCE_RANK.items()}
 
 
 def add_book(ap, help_text: str = "书目录（含 atlas/ / chapters/ / out/）",
-             required: bool = True) -> None:
-    """给 argparse 加上统一的 --book。"""
+             required: bool = True, hidden: bool = False) -> None:
+    """给 argparse 加上统一的 --book。
+
+    有子命令的脚本要两边都加：主 parser 上一次（`--book X audit`），每个子 parser
+    上一次且 `hidden=True`（`audit --book X`）。子 parser 用 SUPPRESS 的默认值，
+    没传时不会把主 parser 已经设好的值覆盖成 None——与 `add_json` 同一个模式。
+    """
+    if hidden:
+        ap.add_argument("--book", default=argparse.SUPPRESS, metavar="DIR",
+                        help=argparse.SUPPRESS)
+        return
     ap.add_argument("--book", required=required, metavar="DIR", help=help_text)
 
 

@@ -225,17 +225,23 @@ def export(book: Path, args):
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="失败样本台账（lint 拒绝过什么、错在哪）")
-    add_book(ap)
+    add_book(ap, required=False)
     sub = ap.add_subparsers(dest="command", metavar="{stats,list,export}")
     p_stats = sub.add_parser("stats", help="按错误码/批次汇总失败分布")
     add_json(p_stats, hidden=True)
+    add_book(p_stats, hidden=True)
+    p_stats.set_defaults(needs_book=True)
     p_list = sub.add_parser("list", help="逐条列出失败记录")
     p_list.add_argument("--code", default="", help="只看某个错误码")
     p_list.add_argument("--batch", default="", help="只看某个批次")
     p_list.add_argument("--limit", type=int, default=20, help="最多显示多少条（默认 20，0 = 全部）")
     add_json(p_list, hidden=True)
+    add_book(p_list, hidden=True)
+    p_list.set_defaults(needs_book=True)
     p_exp = sub.add_parser("export", help="导出按错误码分组的 markdown 清单")
     p_exp.add_argument("--out", default="", help="输出路径（默认 <书>/out/failures.md）")
+    add_book(p_exp, hidden=True)
+    p_exp.set_defaults(needs_book=True)
     add_json(ap)
     return ap
 
@@ -243,6 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main():
     ap = build_parser()
     args = ap.parse_args()
+    if not getattr(args, "book", None):
+        ap.error("--book 需要书目录，例如 --book output/某书")
     if not getattr(args, "command", ""):
         ap.error("要指定子命令：stats / list / export")
     book = book_of(args.book)
