@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
-from lint_batch import PLACEHOLDER_ID_RE, check  # noqa: E402
+from novel_atlas.lint import PLACEHOLDER_ID_RE, check  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.names import entity_id  # noqa: E402
 import realms as R  # noqa: E402

@@ -99,8 +99,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
     # 只报 error，warning 不拦。
     try:
-        from lint_batch import check as _lint_check
-        from lint_batch import check_cross_batch as _cross_check
+        from ..lint import KnownRefs, check as _lint_check
+        from ..lint import check_cross_batch as _cross_check
     except ImportError:                      # 包内路径异常时退回不做门禁
         _lint_check = _cross_check = None
     # 跨批一致性：批内都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
@@ -128,9 +128,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         for name, batch in batches:
             errs, _ = _lint_check(
                 batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-                None, known_ids=known["ids"], known_entity_types=known["types"],
-                known_names=known["names"], known_name_ids=known["name_ids"],
-                known_ambiguous_names=known["ambiguous"])
+                None, known=KnownRefs.from_dict(known))
             if errs:
                 problems.append((name, errs))
         if problems:

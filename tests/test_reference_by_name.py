@@ -12,7 +12,7 @@ from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
 from novel_atlas.names import entity_id, resolve_ref  # noqa: E402
-from lint_batch import check  # noqa: E402
+from novel_atlas.lint import check  # noqa: E402
 
 
 class ResolveRefTest(unittest.TestCase):

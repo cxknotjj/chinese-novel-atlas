@@ -22,7 +22,7 @@ from validate import Report, validate  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status  # noqa: E402
 from novel_atlas.anomaly_rules import build_anomalies  # noqa: E402
-from lint_batch import check as lint_check  # noqa: E402
+from novel_atlas.lint import check as lint_check  # noqa: E402
 
 
 def test_alias_alias_and_names_in_aliases():

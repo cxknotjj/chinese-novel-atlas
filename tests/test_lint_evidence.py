@@ -16,7 +16,7 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import _bootstrap  # noqa: E402,F401
-from lint_batch import check  # noqa: E402
+from novel_atlas.lint import KnownRefs, check  # noqa: E402
 
 
 def run(*args):
@@ -88,7 +88,7 @@ class LintEndpointTest(unittest.TestCase):
              "relations": [{"s": "e_a", "t": "e_old", "type": "social",
                             "evidence": [{"coordinate": "ch1:p1", "quote": "甲和乙"}]}],
              "chapters": [], "foreshadows": []}
-        errors, _ = check(b, {}, None, None, known_ids={"e_old"})
+        errors, _ = check(b, {}, None, None, known=KnownRefs(ids={"e_old"}))
         self.assertEqual(errors, [], errors)
 
 

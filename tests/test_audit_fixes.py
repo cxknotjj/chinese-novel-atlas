@@ -48,11 +48,11 @@ class LintPlaceLevelTest(unittest.TestCase):
         from place_levels import type_level
         self.assertEqual(type_level("寒山门"), 4)
         # lint 复用同一函数，不再用裸子串
-        import lint_batch
-        src = (P / "lint_batch.py").read_text(encoding="utf-8")
+        from novel_atlas.lint import place_type_level
+        src = (P / "novel_atlas" / "lint.py").read_text(encoding="utf-8")
         self.assertNotIn('L3_HINTS = ', src)
         self.assertIn('place_type_level', src)
-        self.assertTrue(callable(lint_batch.place_type_level))
+        self.assertTrue(callable(place_type_level))
 
 
 class TerrainAuditTest(unittest.TestCase):

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
-from lint_batch import check, check_cross_batch  # noqa: E402
+from novel_atlas.lint import KnownRefs, check, check_cross_batch  # noqa: E402
 from novel_atlas.names import entity_id, norm  # noqa: E402
 
 
@@ -161,10 +161,11 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
                  "chapters": [{"ch": 1, "battles": [{"a": "e_su", "b": "沈炎"}]}]}
         known_ids = {"e_shenyan", "e_su"}
         errors, _ = check(batch, {"chapters": [{"ch": 1}]}, None, None,
-                          known_ids=known_ids,
-                          known_entity_types={"e_shenyan": "character", "e_su": "character"},
-                          known_names={norm("沈炎")},
-                          known_name_ids={norm("沈炎"): "e_shenyan"})
+                          known=KnownRefs(
+                              ids=known_ids,
+                              types={"e_shenyan": "character", "e_su": "character"},
+                              names={norm("沈炎")},
+                              name_ids={norm("沈炎"): "e_shenyan"}))
         self.assertEqual([e for e in errors if "battles" in e], [])
 
     def test_all_accepts_blank_id_entity_by_name(self):
