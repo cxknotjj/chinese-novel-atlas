@@ -11,10 +11,20 @@ def drop_dangling_relations(rels, alive):
 
 
 def drop_unknown_chapter_refs(chaps, entity_ids, foreshadow_ids):
-    """引用不到实体的 id 从章节里剔除，否则校验器直接报错。"""
+    """引用不到实体的 id 从章节里剔除，否则校验器直接报错。
+
+    剔除不是正常路径（lint 会先拦），所以打印条数：伏笔还没有 id 映射，
+    归并后被删掉的引用只能靠这行输出被发现，不能再静默。
+    """
+    dropped_entities = dropped_foreshadows = 0
     for c in chaps:
-        c["new_entities"] = [x for x in (c.get("new_entities") or []) if x in entity_ids]
-        c["new_foreshadows"] = [x for x in (c.get("new_foreshadows") or []) if x in foreshadow_ids]
+        ents = [x for x in (c.get("new_entities") or []) if x in entity_ids]
+        fores = [x for x in (c.get("new_foreshadows") or []) if x in foreshadow_ids]
+        dropped_entities += len(c.get("new_entities") or []) - len(ents)
+        dropped_foreshadows += len(c.get("new_foreshadows") or []) - len(fores)
+        c["new_entities"], c["new_foreshadows"] = ents, fores
+    if dropped_entities or dropped_foreshadows:
+        print(f"  清理断链章节引用：实体 {dropped_entities} 条 · 伏笔 {dropped_foreshadows} 条")
 
 
 def repair_entity_parents(ents, alive):

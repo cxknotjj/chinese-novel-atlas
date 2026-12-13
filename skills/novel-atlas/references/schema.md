@@ -7,7 +7,7 @@
 - 本文档只描述字段语义，不记录会漂移的资产数量
 - 表格「必填」列的 `✓` 为必填，`—` 为可选
 
-**章节索引**：顶层结构 → 读者向派生字段 → meta → volumes → realms（境界体系）→ entities（含 power_history）→ relations → chapters → foreshadows → knowledge → places → concepts → 校验规则。空间与地图（`spatial_relations` / `map_layout`）单独成文，见 `references/schema-spatial.md`。
+**章节索引**：顶层结构 → 读者向派生字段 → meta → volumes → realms（境界体系）→ entities（含 power_history）→ relations → chapters → foreshadows → knowledge → places → concepts → 校验规则。空间与地图（`spatial_relations` / `map_layout`）单独成文，见 `references/schema-spatial.md`。批次（merge 的输入）见文末「批次输入」。
 
 **题材差异**：玄幻/仙侠的 `realms` 必填；都市/悬疑可为空数组。但 `chapters` 和 `foreshadows` 对所有网文类型都必填——**没有伏笔的长篇网文不存在**，只是埋得深浅不同。
 
@@ -671,6 +671,134 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `prophecy`          | 预言/谶语 | 判词、天命         |
 
 `rules` / `limits` 只对 `golden_finger` 必填——**金手指必须有代价，否则剧情没张力**。这一条能帮作者自查。
+
+***
+
+## 批次输入（`out/batch-*.json`）· 抽取阶段
+
+下面的 `atlas/` 契约是 merge 的**产物**；这一节是 merge 的**输入**，字段写给抽取 agent 看，引用字段的写法同时被 `lint_batch.py` 与 `merge` 执行。批次结构与写作要求另有 `scripts/batch_template.md`。
+
+<!-- BEGIN batch-contract -->
+
+batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 `scripts/batch_template.md`。引用字段能写什么由 `novel_atlas/refs.py` 的 `REFERENCES` 声明，本表由 `novel_atlas/contracts.py` 生成，不要手改。
+
+### `entities` · 人物 / 势力 / 器物 / 异兽
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | str | — | 留空则按 name + type 派生；同名不同人才手写 |
+| `name` | str | ✓ | 正名 |
+| `type` | enum | ✓ | character / org / item / creature |
+| `group` | str | — | 阵营；空按「其他」 |
+| `parent` | str \| null | — | 势力树的上级实体 id |
+| `aliases` | list[str] | — | 专称；职务、泛称不要写 |
+| `desc` | str | — | 全书视角，≤100 字 |
+| `desc_safe` | str | — | 到 first_ch 为止可知的简介 |
+| `attrs` | object | — | 属性；同名安全版 attrs_safe |
+| `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
+| `lore_by_ch` | object | — | 章号 → 该章可知文本 |
+| `first_ch` | int | ✓ | 文本首次出现章，不是条目建立章 |
+| `last_ch` | int \| null | — | 最后一次出现章 |
+| `power_history` | list[object] | — | `{ch, realm, stage, note}` |
+| `ranks` | list | — | 同类排名等补充 |
+
+### `relations` · 实体之间的关系（无向）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `s` | ref | ✓ | 引用字段，见下方「引用字段」 |
+| `t` | ref | ✓ | 引用字段，见下方「引用字段」 |
+| `type` | enum | ✓ | kinship / marriage / romance / service / mentorship / alliance / conflict / social |
+| `label` | str | — | 展示用短标签 |
+| `weight` | number | — | 0–1；缺省 0.5 |
+| `first_ch` | int | — | 这条关系首次成立/被提到的章 |
+| `confidence` | enum | — | high / medium / low；缺省 medium |
+| `evidence` | list[object] | ✓ | `{coordinate, quote}`，逐字摘录 |
+
+### `chapters` · 逐章摘要（每章一条）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `ch` | int | ✓ | 全书章号，不是批内序号 |
+| `title` | str | — | 章名 |
+| `words` | int | ✓ | 本章字数 |
+| `volume` | str | — | `v1` 形式 |
+| `summary` | str | ✓ | ≤80 字 |
+| `hook` | str | — | 章末钩子，≤30 字 |
+| `hook_type` | enum | — | 悬念 / 反转 / 冲突 / 危机 / 爽点 / 无 |
+| `emotion` | enum | — | 爽 / 压抑 / 紧张 / 温情 / 悲 / 平 |
+| `tension` | number | — | 0–1 |
+| `new_entities` | list[ref] | — | 本批首次登场，见下方「引用字段」 |
+| `new_foreshadows` | list[ref] | — | 本批伏笔 id，见下方「引用字段」 |
+| `battles` | list[object] | — | `{a, b, result, gap, note}`；a/b 是人物，见下方「引用字段」 |
+
+### `foreshadows` · 伏笔台账
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | str | ✓ | 显式 id，不派生；首次出现后逐批复用 |
+| `content` | str | ✓ | 只写 plant_ch 当时读者看得见的东西，≤50 字 |
+| `plant_ch` | int | ✓ | 埋设章 |
+| `plant_evidence` | object | ✓ | `{coordinate, quote}` |
+| `payoff_ch` | int \| null | — | 回收章；未回收为 null |
+| `payoff_evidence` | object \| null | — | `{coordinate, quote}` |
+| `status` | enum | — | planted / paid / overdue / dropped；由 merge 重算 |
+| `thread` | str | — | 线索标签，内容相似度归并时用来区分 |
+| `importance` | number | — | 0–1 |
+| `confidence` | enum | — | high / medium / low |
+| `keywords` | list[str] | — | 稀有专名；mentions.py 会重算覆盖 |
+| `evergreen` | bool | — | 常驻设定，不计超期 |
+| `note` | str | — | 回收期真相，不渲染 |
+
+### `realms` · 境界体系（批次只写空数组）
+
+批次里固定写 `[]`；体系由 `realms.py` 生成，不在这里新建境界。
+
+### `places` · 地点（可复用）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | str | ✓ | `p_<地名 slug>`，跨批次唯一 |
+| `name` | str | ✓ | 地名 |
+| `parent` | str \| null | — | 地理上级的地点 id 或地名，不写实体 id |
+| `level` | int | ✓ | 1–4，口径见 references/place-taxonomy.md |
+| `branch` | enum | ✓ | continent / ocean / realm |
+| `desc` | str | — | 全书视角 |
+| `desc_safe` | str | — | 到 first_ch 为止可知的描述 |
+| `first_ch` | int | — | 地名首次出现章 |
+| `attrs` | object | — | `attrs.所属势力` 放势力归属 |
+| `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `aliases` | list[str] | — | 别名 |
+
+### `concepts` · 世界观 / 金手指 / 功法 / 品阶
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | str | ✓ | `c_<slug>` |
+| `kind` | enum | ✓ | worldview / golden_finger / technique / item_grade / organization_rule / prophecy |
+| `name` | str | ✓ | 概念名 |
+| `desc` | str | — | 全书视角 |
+| `desc_safe` | str | — | 到 first_ch 为止可知 |
+| `first_ch` | int | — | 首次出现章 |
+| `rules` | list[str] | — | 金手指必填 |
+| `limits` | list[str] | — | 金手指必填：代价 |
+| `aliases` | list[str] | — | 别名 |
+
+### 引用字段
+
+| 字段 | 范围 | 允许写法 | 说明 |
+| --- | --- | --- | --- |
+| `relations[].s` | 本批 + 目录 | id / 派生 id / 正名 | — |
+| `relations[].t` | 本批 + 目录 | id / 派生 id / 正名 | — |
+| `chapters[].battles[].a` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
+| `chapters[].battles[].b` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
+| `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
+| `chapters[].new_foreshadows` | 本批 | id | 本批伏笔，只认显式 id（伏笔 id 不派生） |
+
+别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
+
+<!-- END batch-contract -->
 
 ***
 

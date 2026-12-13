@@ -1,12 +1,17 @@
 """章节与卷：补全 chunk-meta 的字数/卷信息，只按已分析章节归卷。"""
 
-from ..refs import EntityIndex
+from ..refs import EntityIndex, resolve_value
 
 
 def merge_chapters(batches, cm, index=None):
     """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。
 
-    `index` 是 `refs.EntityIndex`：battles 与 new_entities 允许写 id 或正名。
+    `index` 是 `refs.EntityIndex`（合并后的最终口径，带旧 id → 最终 id 的重映射）：
+    battles 允许写 id 或正名。
+
+    `new_entities` 的契约是**本批首次登场**（`refs.REFERENCES`），所以先按批次建
+    局部索引解析，再经 `index` 落到最终 id。跨批写进来的登记解析不出，原样保留，
+    由 `cleanup` 剔除——这样 lint 与 merge 对同一字段的范围判断一致。
     """
     index = index or EntityIndex()
     meta_ch = {}
@@ -14,16 +19,19 @@ def merge_chapters(batches, cm, index=None):
         if isinstance(r.get("ch"), int):
             meta_ch[r["ch"]] = r
 
+    local = {}
     by_ch = {}
-    for _, b in batches:
+    for source, b in batches:
+        local[source] = EntityIndex.from_batches([(source, b)])
         for c in b.get("chapters", []):
             ch = c.get("ch")
             if isinstance(ch, int) and ch not in by_ch:
-                by_ch[ch] = c
+                by_ch[ch] = (source, c)
 
     out = []
     for ch in sorted(by_ch):
-        c = dict(by_ch[ch])
+        source, c = by_ch[ch]
+        c = dict(c)
         m = meta_ch.get(ch)
         if m:
             c["words"] = m.get("words") or c.get("words", 0)
@@ -48,12 +56,18 @@ def merge_chapters(batches, cm, index=None):
             if b.get("b") is None and b.get("t") is not None:
                 b["b"] = b["t"]
             b.pop("s", None); b.pop("t", None)
-            b["a"] = index.resolve(b.get("a")) or b.get("a")
-            b["b"] = index.resolve(b.get("b")) or b.get("b")
-        # 首现登记同样允许写正名：留空 id 的新实体只有名字可写。
+            b["a"] = resolve_value(index, "chapters.battles.a", b.get("a")) or b.get("a")
+            b["b"] = resolve_value(index, "chapters.battles.b", b.get("b")) or b.get("b")
+        # 首现登记只认本批：留空 id 的新实体在本批里能按正名查到；跨批的名字
+        # 不该出现在这个字段里（前面批次已经登记过）。解析不出的原样保留，
+        # 交给 cleanup 剔除，与 lint 报的 chapter_ref_unknown 同一口径。
         if c.get("new_entities"):
-            c["new_entities"] = [index.resolve(x) or x
-                                 for x in c["new_entities"]]
+            batch_index = local[source]
+            resolved = []
+            for x in c["new_entities"]:
+                hit = resolve_value(batch_index, "chapters.new_entities", x)
+                resolved.append((index.resolve(hit) if hit else None) or x)
+            c["new_entities"] = resolved
         out.append(c)
     return out
 

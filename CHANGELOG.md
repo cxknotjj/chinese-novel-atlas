@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.8.0 — 2026-12-13
+
+**引用字段的范围与写法收成一张表；批次字段清单有了唯一声明。**
+
+- `novel_atlas/refs.py` 新增 `REFERENCES`：`relations.s/t` 与 `chapters.battles.a/b` 认本批 + 目录的 id / 派生 id / 正名，`new_entities` 只认本批，`new_foreshadows` 只认本批显式 id。`lint_batch` 与 `merge` 读同一张表；别名在这六个字段里一律不可引用（此前只是「没进集合」，没有测试锁住）。
+- merge 的 `new_entities` 改为按批次局部解析，再经 `id_map` 落到最终 id。以前用合并后的全局索引，能解析 lint 判错的跨批登记——`--allow-lint-errors` 时自检结论与产物互相矛盾。lint 通过的批次产物不变。
+- `merge/cleanup.py` 剔除引用时打印实体 / 伏笔条数，不再静默删除。
+- 新增 `novel_atlas/contracts.py`：7 个 section 的批次字段只声明一次，渲染进 `schema.md` 的「批次输入」一节；`batch_template.md` 的 JSON 示例与声明同键由测试看守。`ARCHITECTURE.md` 的单点真相表与「加一条 lint 规则」补了指针。
+- `batch_template.md` 写明 `new_entities` / `new_foreshadows` 的范围，以及伏笔 id 首次出现后逐批复用——伏笔没有 id 映射，换 id 等于另起一条。
+- 测试新增引用契约矩阵（字段 × 范围 × 写法）与文档一致性两组。
+
 ## 4.7.0 — 2026-12-13
 
 **`--book` 写在子命令前后都能用。**

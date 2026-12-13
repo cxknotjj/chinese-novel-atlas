@@ -10,6 +10,7 @@
 """
 
 from ..book import CONFIDENCE_OF, CONFIDENCE_RANK
+from ..refs import resolve_value
 
 
 def _evidence_key(ev):
@@ -46,9 +47,9 @@ def merge_relations(batches, index):
 
     for _, b in batches:
         for r in b.get("relations", []):
-            # 端点可以写 id，也可以写正名（新实体在批次里没有 id）。
-            s = index.resolve(r.get("s")) or r.get("s")
-            t = index.resolve(r.get("t")) or r.get("t")
+            # 端点可以写 id，也可以写正名；范围与写法由 refs.REFERENCES 决定。
+            s = resolve_value(index, "relations.s", r.get("s")) or r.get("s")
+            t = resolve_value(index, "relations.t", r.get("t")) or r.get("t")
             if not s or not t or s == t:
                 continue
             key = (tuple(sorted((s, t))), r.get("type"))

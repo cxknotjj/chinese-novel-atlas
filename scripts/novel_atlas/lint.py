@@ -16,7 +16,7 @@ from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
 from .evidence import EvidenceChecker
 from .names import entity_id, is_generic_alias, norm
 from .places_taxonomy import type_level as place_type_level
-from .refs import EntityIndex
+from .refs import EntityIndex, resolve_value, spec_for
 
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -120,21 +120,18 @@ def check(batch, meta, chapters_dir, records=None, known=None):
                 f"实体正名「{nkey}」在本批对应类型不同的实体（{kinds_text}）："
                 "引用写正名指不清，请写成更完整的正名；确属两个实体就按模板手写可区分的 id")
 
-    def known_ref(value) -> bool:
-        """引用是否可以解析：本批/目录 id、留空实体的派生 id、本批或目录正名。
+    def ref_ok(path, value) -> bool:
+        """按 `refs.REFERENCES` 的契约判断引用是否可解析。
 
-        本批同名多类型也算「出现过」：这类输入已由 entity_name_ambiguous 单独
-        报错，再补一条「端点不存在」只是重复噪音。
+        范围（本批 / 本批 + 目录）与允许的写法（id / 派生 id / 正名）都从表里
+        读，规则函数不再各自决定。本批同名多类型也算「出现过」：这类输入已由
+        entity_name_ambiguous 单独报错，再补一条「端点不存在」只是重复噪音。
         """
-        return index.resolve(value) is not None or norm(str(value)) in local_names
-
-    def local_ref(value) -> bool:
-        """只认本批：用于 new_entities 这类「本批新登场」语义的字段。"""
-        return local.resolve(value) is not None or norm(str(value)) in local_names
-
-    def ref_id(value) -> str:
-        """把引用换成实体 id（便于查类型）；名字解析不出唯一实体时原样返回。"""
-        return index.resolve(value) or str(value)
+        spec = spec_for(path)
+        scope = local if spec.scope == "local" else index
+        if scope.ref(value, spec.forms) is not None:
+            return True
+        return "name" in spec.forms and norm(str(value)) in local_names
 
 
     def _entities():
@@ -179,7 +176,7 @@ def check(batch, meta, chapters_dir, records=None, known=None):
             for side in ("s", "t"):
                 if not r.get(side):
                     err("relation_endpoint_missing", f"关系缺少 {side}")
-                elif not known_ref(r[side]):
+                elif not ref_ok(f"relations.{side}", r[side]):
                     msg = (f"关系 {side}={r[side]} 不在本批实体中"
                            "（端点写实体 id 或正名都可以）")
                     if has_catalog:
@@ -236,22 +233,22 @@ def check(batch, meta, chapters_dir, records=None, known=None):
             if ch.get("emotion") is not None and ch["emotion"] not in EMOTIONS:
                 err("chapter_emotion_invalid", f"ch{num} emotion 越界：{ch['emotion']}")
             for ref in ch.get("new_entities") or []:
-                if not local_ref(ref):
+                if not ref_ok("chapters.new_entities", ref):
                     err("chapter_ref_unknown",
                         f"ch{num} 的 new_entities 引用了本批不存在的实体：{ref}（写 id 或正名）")
             for ref in ch.get("new_foreshadows") or []:
-                if str(ref) not in ids:
+                if not ref_ok("chapters.new_foreshadows", ref):
                     err("chapter_ref_unknown", f"ch{num} 引用了本批不存在的 id：{ref}")
             for b in ch.get("battles") or []:
                 for side in ("a", "b"):
                     if not b.get(side):
                         continue
-                    if not known_ref(b[side]):
+                    if not ref_ok(f"chapters.battles.{side}", b[side]):
                         err("chapter_battle_unknown",
                             f"ch{num} battles 引用了本批不存在的实体：{b[side]}（写 id 或正名）"
                             + index.hint(b[side]))
                         continue
-                    eid = ref_id(b[side])
+                    eid = resolve_value(index, f"chapters.battles.{side}", b[side]) or str(b[side])
                     # battles 双方必须是人物。类型只在本批或目录里查得到；
                     # 有全集时连跨批引用一起判，不再等 validate.py 规则4。
                     etype = index.types.get(eid)

@@ -62,10 +62,11 @@
 ### 加一条 lint 规则
 
 1. `novel_atlas/enums.py` —— 若引入新的枚举值（关系类型、概念类别、阵营、地理分支）
-2. `novel_atlas/diagnostics.py` 的 `CODES` —— 注册错误码（一条错误码 = 一个稳定契约，测试按码断言）
-3. `novel_atlas/lint.py` —— 写规则函数，挂到 `check()`（单批）或 `check_cross_batch()`（跨批）
-4. `tests/` —— 至少一条能触发它的反例
-5. `skills/novel-atlas/references/analyze.md` —— 只在该错误码要对使用者可见时补
+2. `novel_atlas/refs.py` 的 `REFERENCES` —— 若规则检查的是引用字段，先登记它的范围（本批 / 本批 + 目录）与允许写法（id / 派生 id / 正名）
+3. `novel_atlas/diagnostics.py` 的 `CODES` —— 注册错误码（一条错误码 = 一个稳定契约，测试按码断言）
+4. `novel_atlas/lint.py` —— 写规则函数，挂到 `check()`（单批）或 `check_cross_batch()`（跨批）
+5. `tests/` —— 至少一条能触发它的反例
+6. `skills/novel-atlas/references/analyze.md` —— 只在该错误码要对使用者可见时补
 
 注意 `merge` 前的复查也走同一套规则（`merge/pipeline.py`），改一处即两处生效。
 
@@ -103,6 +104,8 @@
 | 错误码与 `Diagnostic` / `Report` | `novel_atlas/diagnostics.py` |
 | 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
 | 引用解析：id、派生 id、正名、歧义 | `novel_atlas/refs.py` 的 `EntityIndex` |
+| 每个引用字段的范围与允许写法 | `novel_atlas/refs.py` 的 `REFERENCES`（lint 与 merge 读同一张表） |
+| 批次字段清单与它的文档表 | `novel_atlas/contracts.py`（`schema.md` 的「批次输入」由它渲染） |
 | 中文数字、元词汇、句式正则 | `novel_atlas/textnum.py` |
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
 | atlas 域、切片、原子写入 | `novel_atlas/store.py` |

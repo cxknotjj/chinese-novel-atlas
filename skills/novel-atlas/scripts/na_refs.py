@@ -4,18 +4,67 @@
 批次自检（lint）、合并前复查与合并阶段的端点重映射共用这一份口径。此前
 lint 的 `KnownRefs` 与 merge 的 `name_map` / `resolve_ref` 各写一套，bug 40/51
 都是两边对「留空 id 的派生 id」「同名不同类算不算歧义」判断不一致造成的。
+
+**哪个字段允许哪种引用**也在这里声明（`REFERENCES`）：范围（本批 / 本批 +
+目录）与允许的写法（id / 派生 id / 正名）各只有一处定义，lint 与 merge 读同一
+张表。别名一律不在 `forms` 里——它可以并簇，但不能当引用写进批次。
 """
 
 from dataclasses import dataclass, field
 
 from .names import entity_id, norm
 
+# 实体引用的三种写法。别名不在其中：别名用于并簇，不用于引用。
+ENTITY_FORMS = frozenset({"id", "derived", "name"})
+
+
+@dataclass(frozen=True)
+class RefSpec:
+    """一个引用字段的契约。
+
+    - `scope`：`"local"` 只在本批解析；`"catalog"` 本批加上已落地目录；
+    - `forms`：允许的写法，`ENTITY_FORMS` 的子集；
+    - `field`：展示名（`chapters[].new_entities`），文档从这里渲染；
+    - `note`：给文档的一句话说明。
+    """
+
+    scope: str
+    forms: frozenset
+    field: str
+    note: str = ""
+
+
+REFERENCES: dict[str, RefSpec] = {
+    "relations.s": RefSpec("catalog", ENTITY_FORMS, "relations[].s"),
+    "relations.t": RefSpec("catalog", ENTITY_FORMS, "relations[].t"),
+    "chapters.battles.a": RefSpec("catalog", ENTITY_FORMS, "chapters[].battles[].a",
+                                  "参战方必须是人物"),
+    "chapters.battles.b": RefSpec("catalog", ENTITY_FORMS, "chapters[].battles[].b",
+                                  "参战方必须是人物"),
+    "chapters.new_entities": RefSpec("local", ENTITY_FORMS, "chapters[].new_entities",
+                                     "本批首次登场；跨批的已在前面批次登记过"),
+    "chapters.new_foreshadows": RefSpec("local", frozenset({"id"}),
+                                        "chapters[].new_foreshadows",
+                                        "本批伏笔，只认显式 id（伏笔 id 不派生）"),
+}
+
+
+def spec_for(path: str) -> RefSpec | None:
+    """引用字段的契约；未登记返回 None（调用方不许静默按默认范围放行）。"""
+    return REFERENCES.get(path)
+
+
+def resolve_value(index: "EntityIndex", path: str, value):
+    """按字段契约解析引用；未登记的路径抛 KeyError（开发期错误，不是数据错误）。"""
+    return index.ref(value, REFERENCES[path].forms)
+
 
 @dataclass
 class EntityIndex:
     """可解析引用的集合。
 
-    - `ids`：字面 id 与留空实体的派生 id（含地点、概念等非实体 id）；
+    - `ids`：字面 id（含地点、概念等非实体 id）；
+    - `derived_ids`：留空 id 的实体按 `entity_id(name, type)` 派生的 id；
     - `types`：实体 id → type，只有实体有条目；
     - `name_ids`：唯一正名 → 实体 id，同名多类型时不收；
     - `ambiguous`：同名多类型的正名，只能给提示，不能猜；
@@ -23,6 +72,7 @@ class EntityIndex:
     """
 
     ids: set[str] = field(default_factory=set)
+    derived_ids: set[str] = field(default_factory=set)
     types: dict[str, str | None] = field(default_factory=dict)
     name_ids: dict[str, str] = field(default_factory=dict)
     ambiguous: set[str] = field(default_factory=set)
@@ -36,7 +86,7 @@ class EntityIndex:
         查表）；同名同类型会被 merge 按 (正名, type) 并成一条，按排序取一个
         代表 id；同名不同类型无法判断指谁，进 `ambiguous`。
         """
-        ids, types = set(), {}
+        ids, derived, types = set(), set(), {}
         name_types, name_ids = {}, {}
         for _, batch in batches:
             if not isinstance(batch, dict):
@@ -48,11 +98,12 @@ class EntityIndex:
                     ident = item.get("id")
                     if ident:
                         ident = str(ident)
+                        ids.add(ident)
                     elif key == "entities":
                         ident = entity_id(item.get("name"), item.get("type"))
+                        derived.add(ident)
                     else:
                         continue
-                    ids.add(ident)
                     if key != "entities":
                         continue
                     types[ident] = item.get("type")
@@ -62,6 +113,7 @@ class EntityIndex:
                         name_ids.setdefault(nk, set()).add(ident)
         return cls(
             ids=ids,
+            derived_ids=derived,
             types=types,
             name_ids={nk: sorted(hits)[0] for nk, hits in name_ids.items()
                       if len(name_types[nk]) == 1},
@@ -84,22 +136,32 @@ class EntityIndex:
         """叠加另一个索引，本索引优先；用于单批校验时把目录并到本批上。"""
         return EntityIndex(
             ids=self.ids | other.ids,
+            derived_ids=self.derived_ids | other.derived_ids,
             types={**other.types, **self.types},
             name_ids={**other.name_ids, **self.name_ids},
             ambiguous=self.ambiguous | other.ambiguous,
             renames={**other.renames, **self.renames},
         )
 
-    def resolve(self, value):
-        """把引用换成实体 id；空值、歧义与查无此人返回 None，不猜。"""
+    def ref(self, value, forms=ENTITY_FORMS):
+        """按允许的写法解析；不接受的写法返回 None，不猜。"""
         if not isinstance(value, str) or not value:
             return None
-        hit = self.renames.get(value)
-        if hit:
-            return hit
-        if value in self.ids:
-            return value
-        return self.name_ids.get(norm(value))
+        if "id" in forms:
+            hit = self.renames.get(value)
+            if hit:
+                return hit
+            if value in self.ids:
+                return value
+        if "derived" in forms and value in self.derived_ids:
+            return self.renames.get(value, value)
+        if "name" in forms:
+            return self.name_ids.get(norm(value))
+        return None
+
+    def resolve(self, value):
+        """把引用换成实体 id；空值、歧义与查无此人返回 None，不猜。"""
+        return self.ref(value)
 
     def hint(self, value) -> str:
         """歧义正名给一句可操作的提示，否则空串。"""
