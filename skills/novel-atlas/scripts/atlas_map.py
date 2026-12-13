@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/atlas_map.py 生成，请勿手改。
 r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
 
 只做三件事：审计 map_layout/atlas、输出 M0–M4 证据等级、调用项目 build.py 出单文件页。

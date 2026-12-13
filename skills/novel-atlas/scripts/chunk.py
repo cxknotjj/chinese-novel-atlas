@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/chunk.py 生成，请勿手改。
 """chunk.py — 把整本小说切成章节文件。支持 .txt / .md / .epub。
 
 设计原则：**不假设任何一本书的格式**。

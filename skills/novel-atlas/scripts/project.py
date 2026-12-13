@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/project.py 生成，请勿手改。
 """project.py — 把全书档案投影成「只看前 N 章」的独立副本。
 
 官方子集投影入口：filter_data + 祖先闭包 + 文本安全策略 + coverage 重算

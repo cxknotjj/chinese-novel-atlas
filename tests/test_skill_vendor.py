@@ -24,7 +24,7 @@ import mentions  # noqa: E402
 
 class SkillVendorTest(unittest.TestCase):
     def test_vendored_skills_match_source(self):
-        """副本与源码必须逐字节一致；改了 scripts/ 忘了同步，这里会失败。"""
+        """副本必须与生成结果一致；改了 scripts/ 忘了同步，这里会失败。"""
         proc = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "sync_skills.py"), "--check"],
             capture_output=True, text=True, encoding="utf-8",
@@ -32,6 +32,14 @@ class SkillVendorTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0,
                          "skill 副本与源码不一致，跑 python scripts/sync_skills.py\n"
                          + proc.stdout + proc.stderr)
+
+    def test_generated_scripts_are_marked(self):
+        """skill 下每个 .py 都是生成副本，必须带来源头；shebang 可占第一行。"""
+        for p in sorted((ROOT / "skills" / "novel-atlas" / "scripts").glob("*.py")):
+            lines = p.read_text(encoding="utf-8").splitlines()
+            head = lines[1] if lines and lines[0].startswith("#!") else lines[0]
+            self.assertIn("由 scripts/sync_skills.py 从", head,
+                          f"{p.name} 缺少生成头，可能被手改过")
 
     def _docs(self):
         """入口 + 六份按需流程文档。

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/place_levels.py 生成，请勿手改。
 """place_levels.py — 检查并按结构推导 `places[].level` / `branch`。
 
 为什么要有这个脚本：`level` / `branch` 不是原文抽取字段，1.2.9 之前一直靠

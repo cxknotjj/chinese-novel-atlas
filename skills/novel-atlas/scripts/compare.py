@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/compare.py 生成，请勿手改。
 """compare.py — 把两本已拆解的书放在一起比节奏、伏笔和设定规模。
 
 产出：

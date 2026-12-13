@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/migrate_realms.py 生成，请勿手改。
 # -*- coding: utf-8 -*-
 """migrate_realms.py —— 把旧版 realms.json 一次性搬成 v3，不再做兼容读。
 

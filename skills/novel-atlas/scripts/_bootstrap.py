@@ -1,3 +1,4 @@
+# 由 scripts/sync_skills.py 从 scripts/_bootstrap.py 生成，请勿手改。
 """_bootstrap.py — 让入口脚本在两种分发形态下都能导入 novel_atlas。
 
 仓库里是普通的包目录 `scripts/novel_atlas/`，本模块检测不到扁平模块时

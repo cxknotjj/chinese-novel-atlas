@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/catalog.py 生成，请勿手改。
 """catalog.py — 从已写批次生成权威目录，填进 batch_template.md 的占位符。
 
 为什么需要它：batch_template.md 留了 {{REALMS}} / {{CATALOG}} / {{PLACES}} /

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/failures.py 生成，请勿手改。
 """failures.py — 消费 lint_batch 写下的失败台账，回答「错在哪、要不要改规则」。
 
 用法：

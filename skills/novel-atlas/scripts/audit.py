@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/audit.py 生成，请勿手改。
 """audit.py — novel-atlas 审计流程：疑点查看、复核、误报标记与联网线索核对。
 
 不重新分析小说；只读 anomalies.json，复核结果写到 anomalies-verdicts.json。

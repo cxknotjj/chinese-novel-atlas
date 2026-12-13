@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/slices.py 生成，请勿手改。
 """slices.py — 按域查看 atlas 切片，不把整份档案读进上下文。
 
 用法：

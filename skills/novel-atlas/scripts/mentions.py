@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/mentions.py 生成，请勿手改。
 # -*- coding: utf-8 -*-
 """mentions.py — 追踪每条伏笔的关键词在全文中的提及轨迹。
 

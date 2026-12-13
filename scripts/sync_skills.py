@@ -93,6 +93,35 @@ def digest(p: Path) -> str:
 
 
 
+def render_script(rel: str, data: bytes) -> bytes:
+    """给生成副本加来源头；有 shebang 时保留在第一行，避免破坏可执行性。
+
+    生成内容统一为 LF：仓库工作区可能是 CRLF，混进行尾会让 diff 和 --check
+    出现无意义波动。
+    """
+    data = data.replace(b"\r\n", b"\n")
+    header = (
+        f"# 由 scripts/sync_skills.py 从 {rel} 生成，请勿手改。\n"
+    ).encode("utf-8")
+    if data.startswith(b"#!"):
+        first, sep, rest = data.partition(b"\n")
+        return first + sep + header + rest
+    return header + data
+
+
+def entry_scripts_generated() -> dict[str, bytes]:
+    """把 scripts/ 下的入口脚本与 _bootstrap.py 生成为带来源头的副本。"""
+    out: dict[str, bytes] = {}
+    for src in sorted((ROOT / "scripts").iterdir()):
+        if not src.is_file() or src.suffix != ".py":
+            continue
+        if src.name in NEVER_VENDOR or src.name.startswith("na_"):
+            continue
+        rel = f"scripts/{src.name}"
+        out[rel] = render_script(rel, src.read_bytes())
+    return out
+
+
 def flatten_package() -> dict[str, bytes]:
     """把 scripts/novel_atlas/ 生成成 skill 需要的 scripts/na_*.py。
 
@@ -109,11 +138,8 @@ def flatten_package() -> dict[str, bytes]:
             name = "na_pkg_root.py" if not dotted else f"na_pkg_{dotted}.py"
         else:
             name = "na_" + "_".join(rel.with_suffix("").parts) + ".py"
-        header = (
-            f"# 由 scripts/sync_skills.py 从 scripts/novel_atlas/{rel.as_posix()} "
-            "生成，请勿手改。\n"
-        ).encode("utf-8")
-        out[f"scripts/{name}"] = header + src.read_bytes()
+        out[f"scripts/{name}"] = render_script(
+            f"scripts/novel_atlas/{rel.as_posix()}", src.read_bytes())
     return out
 
 
@@ -138,6 +164,7 @@ def generated(skill: str) -> dict[str, bytes]:
             src = ROOT / "atlas-kit" / rel
             if src.exists():
                 out["atlas-kit/" + rel] = src.read_bytes()
+    out.update(entry_scripts_generated())
     out.update(flatten_package())
     return out
 
@@ -172,10 +199,10 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
         for f in sorted((ROOT / "scripts").iterdir()):
             if not f.is_file() or f.name in NEVER_VENDOR:
                 continue
-            # 包内实现由 flatten_package() 生成，这里只复制入口薄脚本。
-            if f.name.startswith("na_"):
+            # .py 一律由 generated() 渲染（带来源头）；这里只复制非脚本资产。
+            if f.suffix == ".py" or f.name.startswith("na_"):
                 continue
-            if f.suffix in (".py", ".md"):
+            if f.suffix == ".md":
                 out.append((f, dst_root / "scripts" / f.name))
     elif isinstance(sc, list):
         for name in sc:

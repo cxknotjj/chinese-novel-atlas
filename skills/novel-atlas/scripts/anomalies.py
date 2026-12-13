@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/anomalies.py 生成，请勿手改。
 """anomalies.py — 生成读者向疑点索引。
 
 用法：

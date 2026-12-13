@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/build.py 生成，请勿手改。
 """build.py — 把 atlas/ 档案注入视图模板，产出可双击打开的 index.html。
 
 **产物名固定为 `index.html`**：一本书只有一份单页地图集，文件名不再随命令变化

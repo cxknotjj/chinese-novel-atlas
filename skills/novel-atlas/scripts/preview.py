@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/preview.py 生成，请勿手改。
 """preview.py — 按段号预览章节正文，核对 chN:pM 坐标。
 
 `seek.py` 要先给关键词才能回原文；抽取时更常见的需求是「把第 1–10 章带段号

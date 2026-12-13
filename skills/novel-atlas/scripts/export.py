@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/export.py 生成，请勿手改。
 """把 atlas/ 导出成作者/读者能直接用的格式。
 
     fs      伏笔清单 CSV（作者改稿对照，最重要）

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/lint_batch.py 生成，请勿手改。
 """lint_batch.py — 写完一批立刻校验，不等到 merge 才发现格式/引用/证据错误。
 
 用法：

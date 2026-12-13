@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/map_levels.py 生成，请勿手改。
 """map_levels.py — 输出地图 M0–M4 成熟度分级。
 
 用法：

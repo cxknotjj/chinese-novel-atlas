@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/seek.py 生成，请勿手改。
 """seek.py — 在已分章的原文里定位关键词，只返回命中位置和前后几段。
 
 给 novel-atlas 的 ask 流程用的最后一步：结构化数据里查不到时，回原文找坐标，

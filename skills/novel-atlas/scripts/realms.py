@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/realms.py 生成，请勿手改。
 # -*- coding: utf-8 -*-
 """境界体系扫描器（v3）—— 从分章文本反推可比域与族内层次，产出可被逐条反驳的初稿。
 

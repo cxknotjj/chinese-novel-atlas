@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/snapshot.py 生成，请勿手改。
 """snapshot.py — 世界模型版本快照 / 重跑对比。
 
 用法：

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# 由 scripts/sync_skills.py 从 scripts/merge.py 生成，请勿手改。
 """把抽取批次合并为 atlas/ 分域切片。
 
 实现已拆到 `novel_atlas.merge` 包；本文件只保留命令行入口。
