@@ -4,26 +4,32 @@
 from ..refs import EntityIndex, resolve_value
 
 
-def merge_chapters(batches, cm, index=None):
+def merge_chapters(batches, cm, index=None, foreshadow_map=None):
     """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。
 
     `index` 是 `refs.EntityIndex`（合并后的最终口径，带旧 id → 最终 id 的重映射）：
     battles 允许写 id 或正名。
 
-    `new_entities` 的契约是**本批首次登场**（`refs.REFERENCES`），所以先按批次建
-    局部索引解析，再经 `index` 落到最终 id。跨批写进来的登记解析不出，原样保留，
-    由 `cleanup` 剔除——这样 lint 与 merge 对同一字段的范围判断一致。
+    `new_entities` / `new_foreshadows` 的契约是**本批**（`refs.REFERENCES`），
+    所以先按批次建局部索引解析：实体再经 `index` 落到最终 id，伏笔经
+    `foreshadow_map`（归并后的旧 id → 最终 id）。跨批写进来的登记解析不出，
+    原样保留，由 `cleanup` 剔除——这样 lint 与 merge 对同一字段的范围判断一致。
     """
     index = index or EntityIndex()
+    foreshadow_map = foreshadow_map or {}
     meta_ch = {}
     for r in cm.get("chapters", []):
         if isinstance(r.get("ch"), int):
             meta_ch[r["ch"]] = r
 
-    local = {}
+    local, local_foreshadows = {}, {}
     by_ch = {}
     for source, b in batches:
         local[source] = EntityIndex.from_batches([(source, b)])
+        local_foreshadows[source] = {
+            str(f["id"]) for f in (b.get("foreshadows") or [])
+            if isinstance(f, dict) and f.get("id")
+        }
         for c in b.get("chapters", []):
             ch = c.get("ch")
             if isinstance(ch, int) and ch not in by_ch:
@@ -69,6 +75,14 @@ def merge_chapters(batches, cm, index=None):
                 hit = resolve_value(batch_index, "chapters.new_entities", x)
                 resolved.append((index.resolve(hit) if hit else None) or x)
             c["new_entities"] = resolved
+        # 伏笔同理只认本批；归并后 id 可能并到别处或加 `_2`，按映射改写。
+        if c.get("new_foreshadows"):
+            here = local_foreshadows[source]
+            resolved = []
+            for x in c["new_foreshadows"]:
+                key = x if isinstance(x, str) else str(x)
+                resolved.append(foreshadow_map.get(key, x) if key in here else x)
+            c["new_foreshadows"] = resolved
         out.append(c)
     return out
 

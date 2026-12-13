@@ -150,8 +150,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 合并阶段的引用索引：旧 id → 最终 id，正名 → 最终 id（歧义不猜）。
     index = EntityIndex.from_name_map(id_map, name_map)
     rels = merge_relations(batches, index)
-    chaps = merge_chapters(batches, cm, index)
-    fores = merge_foreshadows(batches, taken_ids={e["id"] for e in ents})
+    # 伏笔先合并：章节的 new_foreshadows 要用它的「旧 id → 最终 id」映射。
+    fores, foreshadow_map = merge_foreshadows(
+        batches, taken_ids={e["id"] for e in ents}, with_map=True)
+    chaps = merge_chapters(batches, cm, index, foreshadow_map)
     places = merge_places(
         batches,
         taken_ids={e["id"] for e in ents} | {f["id"] for f in fores},

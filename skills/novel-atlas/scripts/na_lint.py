@@ -396,8 +396,9 @@ def check_cross_batch(pairs):
     entity_name_display = {}
     place_by_id = {}
     place_name_to_id = {}
+    foreshadow_contents = {}   # 伏笔 id -> {内容: 首次出现的批次}
 
-    for _, batch in pairs:
+    for fname, batch in pairs:
         if not isinstance(batch, dict):
             continue
         for key in ("entities", "places", "concepts", "foreshadows", "volumes"):
@@ -425,6 +426,13 @@ def check_cross_batch(pairs):
                 place_names.setdefault(str(pid), set()).add(str(name))
                 name_ids.setdefault(norm(str(name)), set()).add(str(pid))
                 place_name_to_id.setdefault(norm(str(name)), []).append(str(pid))
+        for f in batch.get("foreshadows") or []:
+            if not isinstance(f, dict):
+                continue
+            ident, content = f.get("id"), f.get("content")
+            if ident and content:
+                foreshadow_contents.setdefault(str(ident), {}).setdefault(
+                    str(content), fname)
 
     # 1) 一个 id 对应多个地名：引用键有歧义，merge 会直接拒绝合并。
     for pid, names in sorted(place_names.items()):
@@ -433,6 +441,21 @@ def check_cross_batch(pairs):
             report.err("cross_batch",
                 f"地点 id 冲突：{pid} 被 {len(names)} 个地名共用（{shown}）；"
                 "一个 id 只能对应一个地名，改批次里重复的 id 再合并")
+
+    # 1b) 同一个伏笔 id 在不同批次指了不同内容：merge 按内容归并，基 id 归先出现
+    #     的那条，后一条加 `_2`；章节的 new_foreshadows 只会指到基 id，落错对象。
+    #     判 warning 而不是 error：真实书里这类输入要改抽取结果才能修，判 error
+    #     会让整本书无法合并（跨批 error 不能用 --allow-lint-errors 跳过）。
+    for ident, contents in sorted(foreshadow_contents.items()):
+        if len(contents) < 2:
+            continue
+        shown = "；".join(
+            f"{src}:「{c if len(c) <= 12 else c[:12] + '…'}」"
+            for c, src in list(contents.items())[:2])
+        report.warn("cross_batch",
+                    f"伏笔 id 冲突：{ident} 在 {len(contents)} 个批次里指了不同内容"
+                    f"（{shown}）；merge 会按内容归并，基 id 归先出现的那条，"
+                    "章节引用只会指到它。请给其中一条换一个 id")
 
     # 2) 跨表重名：id 要跨 entities / places / concepts / foreshadows / volumes 唯一。
     for ident, colls in sorted(id_collections.items()):

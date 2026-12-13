@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.9.0 — 2026-12-13
+
+**伏笔归并后的 id 映射接到章节引用上；同一 id 指两件事会在跨批检查里报出来。**
+
+- `merge_foreshadows(with_map=True)` 返回「批次里写的 id → 最终 id」，`merge_book` 先并伏笔再并章节，`new_foreshadows` 按它改写。以前伏笔按内容归并、后一批写的 id 消失，指向它的章节引用被 `cleanup` 静默剔除；现在能落回保留的那条（`_2` 后缀同理）。
+- `check_cross_batch` 对「同一个伏笔 id 在不同批次指了不同内容」给 warning：merge 按内容归并、基 id 归先出现的那条，章节引用只会指到它。判 warning 而不是 error，是因为真实书现有 24 处，判 error 会挡住整本书合并（跨批 error 不能用 `--allow-lint-errors` 跳过）；数据修完再单独升级。
+- 引用契约不变：`new_foreshadows` 仍只认本批显式 id，跨批写进来的不救回，仍由 `cleanup` 剔除并打印条数。
+- 真实书回归：1000 章 / 100 批的 `atlas/`、`merge-log.json`、`site/index.html` 与改动前逐字节一致；跨批提示 55 → 79 条，多出的 24 条即同 id 不同内容。
+- 文档：`schema.md` 的引用字段表写明伏笔引用在 merge 时会改写；`ARCHITECTURE.md` 的单点真相表补「旧 id → 最终 id」的出处。
+
 ## 4.8.0 — 2026-12-13
 
 **引用字段的范围与写法收成一张表；批次字段清单有了唯一声明。**

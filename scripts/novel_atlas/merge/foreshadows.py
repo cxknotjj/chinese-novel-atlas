@@ -8,14 +8,21 @@ from ..foreshadow_rules import expected_status, threshold
 from ..names import norm, sim
 
 
-def merge_foreshadows(batches, taken_ids=None):
-    """按内容相似度归并同一条伏笔；id 保证全局唯一。"""
+def merge_foreshadows(batches, taken_ids=None, with_map=False):
+    """按内容相似度归并同一条伏笔；id 保证全局唯一。
+
+    `with_map=True` 时多返回 `id_map`（批次里写的 id → 最终 id），供章节的
+    `new_foreshadows` 重映射。同一 id 落到两条不同内容上时，映射取先出现的
+    那条（基 id 归它），后一条已被 `_2` 区分——这种输入本身指不清，由跨批检查
+    报出来，这里不猜。
+    """
     pool = []
+    landed = []          # 每个 pool 条目收到的原始 id，按批次顺序
     for _, b in batches:
         for f in b.get("foreshadows", []):
             content = f.get("content", "")
             dup = None
-            for ex in pool:
+            for i, ex in enumerate(pool):
                 score = sim(content, ex.get("content", ""))
                 if score <= 0.62:
                     continue
@@ -24,26 +31,29 @@ def merge_foreshadows(batches, taken_ids=None):
                 if (score < 0.92 and f.get("thread") and ex.get("thread")
                         and norm(f["thread"]) != norm(ex["thread"])):
                     continue
-                dup = ex
+                dup = i
                 break
-            if dup:
-                if len(f.get("note") or "") > len(dup.get("note") or ""):
-                    dup["note"] = f["note"]
-                if f.get("payoff_ch") and not dup.get("payoff_ch"):
-                    dup["payoff_ch"] = f["payoff_ch"]
-                    dup["payoff_evidence"] = f.get("payoff_evidence")
-                dup["importance"] = max(dup.get("importance") or 0.5,
-                                        f.get("importance") or 0.5)
+            if dup is not None:
+                ex = pool[dup]
+                landed[dup].append(f.get("id"))
+                if len(f.get("note") or "") > len(ex.get("note") or ""):
+                    ex["note"] = f["note"]
+                if f.get("payoff_ch") and not ex.get("payoff_ch"):
+                    ex["payoff_ch"] = f["payoff_ch"]
+                    ex["payoff_evidence"] = f.get("payoff_evidence")
+                ex["importance"] = max(ex.get("importance") or 0.5,
+                                       f.get("importance") or 0.5)
                 # confidence 与 importance 相反：取最差一档，别让高置信盖掉低置信
                 conf = CONFIDENCE_RANK.get(f.get("confidence"))
                 if conf is not None:
-                    prev = CONFIDENCE_RANK.get(dup.get("confidence"), CONFIDENCE_RANK["high"])
-                    dup["confidence"] = CONFIDENCE_OF[min(conf, prev)]
+                    prev = CONFIDENCE_RANK.get(ex.get("confidence"), CONFIDENCE_RANK["high"])
+                    ex["confidence"] = CONFIDENCE_OF[min(conf, prev)]
             else:
                 pool.append(dict(f))
+                landed.append([f.get("id")])
 
     taken = set(taken_ids or ())
-    out = []
+    out, id_map = [], {}
     for i, f in enumerate(pool, 1):
         base = f.get("id") or f"f_{i:03d}"
         final, n = base, 2
@@ -53,6 +63,13 @@ def merge_foreshadows(batches, taken_ids=None):
         taken.add(final)
         f["id"] = final
         out.append(f)
+        # setdefault：先出现的占位，与实体 id_map 的顺序口径一致。
+        id_map.setdefault(final, final)
+        for old in landed[i - 1]:
+            if isinstance(old, str) and old:
+                id_map.setdefault(old, final)
+    if with_map:
+        return out, id_map
     return out
 
 

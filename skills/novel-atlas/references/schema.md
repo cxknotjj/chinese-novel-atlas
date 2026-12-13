@@ -794,7 +794,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `chapters[].battles[].a` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
 | `chapters[].battles[].b` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
 | `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
-| `chapters[].new_foreshadows` | 本批 | id | 本批伏笔，只认显式 id（伏笔 id 不派生） |
+| `chapters[].new_foreshadows` | 本批 | id | 本批伏笔，只认显式 id（不派生）；合并时按归并结果改写为最终 id |
 
 别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
 

@@ -105,6 +105,7 @@
 | 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
 | 引用解析：id、派生 id、正名、歧义 | `novel_atlas/refs.py` 的 `EntityIndex` |
 | 每个引用字段的范围与允许写法 | `novel_atlas/refs.py` 的 `REFERENCES`（lint 与 merge 读同一张表） |
+| 合并期「旧 id → 最终 id」 | 实体在 `merge_entities` 的 `id_map`，伏笔在 `merge_foreshadows(with_map=True)` 的 `id_map`（章节按它重映射引用） |
 | 批次字段清单与它的文档表 | `novel_atlas/contracts.py`（`schema.md` 的「批次输入」由它渲染） |
 | 中文数字、元词汇、句式正则 | `novel_atlas/textnum.py` |
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
