@@ -13,6 +13,8 @@
 
 编码自动探测（utf-8 / gb18030 / gbk / big5 / utf-16），epub 按 OPF spine 顺序读正文。
 
+退出码：0 至少写出一章（允许有短章被 --min-chars 跳过）；1 一章都没写出。
+
 用法：
     python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "<文件路径>"
     python "<SKILL_DIR>/scripts/chunk.py" --book "output/我的书" --src "<文件路径>" --limit 100
@@ -94,11 +96,11 @@ def main():
     save_meta(work_dir, {k: v for k, v in meta.items() if not k.startswith("_")})
 
     if args.json:
-        emit_result(work_dir, meta)
-        return 0
+        return emit_result(work_dir, meta)
 
     print_report(ctx, meta, ch_dir)
+    return 0 if records else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

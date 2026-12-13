@@ -12,10 +12,10 @@ import _bootstrap  # noqa: E402,F401
 import atlas_map  # noqa: E402
 from mentions import entity_names  # noqa: E402
 from novel_atlas.cutoff import filter_data  # noqa: E402
+from novel_atlas.lint import check  # noqa: E402
 from validate import Report, validate  # noqa: E402
 
 
-P = ROOT / "scripts"
 ASSET_ROOT = ROOT  # atlas_map.audit_data 的 root 参数指向含 atlas-kit/ 的仓库根
 
 
@@ -43,16 +43,24 @@ class MentionsPlaceNamesTest(unittest.TestCase):
 
 
 class LintPlaceLevelTest(unittest.TestCase):
+    def _warnings(self, name, level):
+        place = {"id": "p_x", "name": name, "level": level,
+                 "branch": "continent", "parent": "p_root"}
+        batch = {"entities": [], "relations": [], "chapters": [],
+                 "places": [place]}
+        _errors, warnings = check(batch, {}, None)
+        return warnings
+
     def test_shanmen_not_misjudged_as_l3(self):
         # 「寒山门」是宗门 L4，旧的裸子串「山」会误报应为 L3
-        from place_levels import type_level
-        self.assertEqual(type_level("寒山门"), 4)
-        # lint 复用同一函数，不再用裸子串
-        from novel_atlas.lint import place_type_level
-        src = (P / "novel_atlas" / "lint.py").read_text(encoding="utf-8")
-        self.assertNotIn('L3_HINTS = ', src)
-        self.assertIn('place_type_level', src)
-        self.assertTrue(callable(place_type_level))
+        warnings = self._warnings("寒山门", 4)
+        self.assertFalse(any("寒山门" in w and "应为 L3" in w for w in warnings),
+                         warnings)
+
+    def test_place_name_type_still_narrows_l4(self):
+        warnings = self._warnings("青云山", 4)
+        self.assertTrue(any("青云山" in w and "应为 L3" in w for w in warnings),
+                        warnings)
 
 
 class TerrainAuditTest(unittest.TestCase):

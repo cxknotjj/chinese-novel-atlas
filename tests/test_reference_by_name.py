@@ -33,6 +33,23 @@ class EntityIndexContractTest(unittest.TestCase):
             [("batch-01", {"entities": [{"name": "雪见草", "type": "item"}]})])
         self.assertEqual(index.resolve("雪见草"), entity_id("雪见草", "item"))
 
+    def test_split_generic_surname_is_ambiguous(self):
+        """「李氏」分属两府时 merge 会拆条，正名不能再当可解析引用。"""
+        index = EntityIndex.from_batches([("batch-01", {"entities": [
+            {"name": "李氏", "type": "character", "group": "甲府"},
+            {"name": "李氏", "type": "character", "group": "乙府"},
+        ]})])
+        self.assertIsNone(index.resolve("李氏"))
+        self.assertIn("李氏", index.ambiguous)
+        self.assertIn("实体 id", index.hint("李氏"))
+
+    def test_generic_surname_in_same_group_stays_resolvable(self):
+        index = EntityIndex.from_batches([("batch-01", {"entities": [
+            {"name": "李氏", "type": "character", "group": "甲府"},
+            {"name": "李氏", "type": "character", "group": "甲府"},
+        ]})])
+        self.assertIsNotNone(index.resolve("李氏"))
+
     def test_ambiguous_name_is_not_guessed(self):
         index = EntityIndex.from_batches([("batch-01", {"entities": [
             {"name": "青云门", "type": "org"},
@@ -106,6 +123,17 @@ class ReferByNameMergeTest(unittest.TestCase):
         rels = merge_relations(batches, EntityIndex.from_name_map(id_map, name_map))
         self.assertEqual(rels[0]["s"], "查无此人")
 
+    def test_split_generic_surname_is_not_resolvable_in_merge(self):
+        """两个「李氏」分属两府时，name_map 必须是 None，不能指向其中一条。"""
+        batches = [("batch-01", {"entities": [
+            {"name": "李氏", "type": "character", "group": "甲府", "first_ch": 1},
+            {"name": "李氏", "type": "character", "group": "乙府", "first_ch": 2},
+        ]})]
+        ents, id_map, name_map, _log = merge_entities(batches, with_names=True)
+        self.assertEqual(len(ents), 2)
+        self.assertIsNone(name_map["李氏"])
+        self.assertIsNone(EntityIndex.from_name_map(id_map, name_map).resolve("李氏"))
+
 
 class LintNameRefTest(unittest.TestCase):
     """lint 也要放行正名引用：批内实体写了 name + type，派生 id 它自己会算。"""
@@ -145,6 +173,23 @@ class LintNameRefTest(unittest.TestCase):
         ])
         errs, _warns = check(batch, {"chapters": [{"ch": 1, "words": 1000}]}, None)
         self.assertTrue(any("正名" in e and "类型不同" in e for e in errs))
+
+    def test_split_generic_surname_is_rejected(self):
+        """分府「李氏」不能在 lint 放行；merge 的 name_map 已经解析不出。"""
+        batch = {
+            "entities": [
+                {"name": "李氏", "type": "character", "group": "甲府", "first_ch": 1},
+                {"name": "李氏", "type": "character", "group": "乙府", "first_ch": 2},
+                {"id": "e_owner", "name": "主人", "type": "character",
+                 "group": "甲府", "first_ch": 1},
+            ],
+            "relations": [{"s": "李氏", "t": "e_owner", "type": "service",
+                           "first_ch": 1,
+                           "evidence": [{"coordinate": "ch01:p1", "quote": "摘录"}]}],
+            "chapters": [{"ch": 1, "words": 1000, "new_entities": [], "battles": []}],
+        }
+        errs, _warns = check(batch, {"chapters": [{"ch": 1, "words": 1000}]}, None)
+        self.assertTrue(any("李氏" in e and "不在本批实体中" in e for e in errs), errs)
 
 
 class IdMapOrderTest(unittest.TestCase):

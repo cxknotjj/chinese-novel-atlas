@@ -72,7 +72,7 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 **验收**：章节数、写出数、字数与原文相符。整本只切出 1 章、写出 0 章时停下问用户章节格式或 `--min-chars`，不要猜。
 
-**三种正常边界**（如实说明，不是故障）：不足 3 章或无章节标题走字数兜底；低于 `--min-chars`（默认 300）的章被直接丢弃（章号可能跳号，`chapters_found` 与 `chapters_written` 不等，退出码仍 0，短章样书加 `--min-chars 0`）。
+**三种正常边界**（如实说明，不是故障）：不足 3 章或无章节标题走字数兜底；低于 `--min-chars`（默认 300）的章被直接丢弃（章号可能跳号，`chapters_found` 与 `chapters_written` 不等，**只要还有章节写出就退出 0**，短章样书加 `--min-chars 0`）。**一章都没写出不是正常边界：退出码 1**，先查章节标题识别或 `--min-chars`。
 
 **可选**：`--limit N`（前 N 章）/ `--range ch1-chN`（两者不能同时用）、`--min-chars`、`--mode <模式名>` 强制章节模式。
 

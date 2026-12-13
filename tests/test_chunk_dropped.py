@@ -3,6 +3,9 @@
 1.8.1 之前只有一行「写出章节 N（跳过 M 个过短章）」，M 不为 0 也容易被忽略：
 `chapters_found` 与 `chapters_written` 对不上时，没人知道丢的是哪一章、丢的
 是不是关键章。现在章号同时出现在终端、`chunk-meta.json` 和 `--json` 里。
+
+零章节是整体失败：一章都没写出时退出码必须是 1，不能把「什么都没生成」
+当成成功交给下游。
 """
 
 import json
@@ -90,6 +93,23 @@ class DroppedChaptersTest(unittest.TestCase):
         meta = json.loads((self.book / "chunk-meta.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["chapters_written"], 5)
         self.assertEqual(meta["skipped_chapters"], [])
+
+    def test_zero_written_exits_nonzero(self):
+        src = make_book(self.dir / "all-short.txt", short=(1, 2, 3, 4, 5))
+        proc = run("--book", str(self.dir / "output" / "零章"),
+                   "--src", str(src))
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("没有写出任何章节", proc.stdout)
+
+    def test_zero_written_json_exits_nonzero(self):
+        src = make_book(self.dir / "all-short-json.txt", short=(1, 2, 3, 4, 5))
+        proc = run("--book", str(self.dir / "output" / "零章-json"),
+                   "--src", str(src), "--json")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["status"], "needs_attention")
+        self.assertEqual(data["chapters_written"], 0)
 
 
 if __name__ == "__main__":

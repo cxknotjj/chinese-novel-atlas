@@ -153,7 +153,7 @@ class SingleBatchKnownIdsTest(unittest.TestCase):
             r = self._run_batch(root, "batch-03")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("t=沈炎 不在本批实体中", r.stdout)
-            self.assertIn("对应多个类型不同的实体", r.stdout)
+            self.assertIn("对应多个实体", r.stdout)
 
     def test_battle_cross_batch_name_resolves_type(self):
         """battles 写跨批正名时要能换算成实体 id 查类型，不能误报非人物。"""

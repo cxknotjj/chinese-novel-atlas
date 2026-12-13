@@ -87,7 +87,10 @@ def build_meta(ctx):
 
 
 def emit_result(work_dir, meta):
-    """--json：把同一份事实按稳定字段名输出，含需要用户处理的提醒。"""
+    """--json：把同一份事实按稳定字段名输出，含需要用户处理的提醒。
+
+    返回进程退出码：零章节是整体失败（1），部分短章被跳过仍是成功（0）。
+    """
     recs = meta["chapters"]
     warns = []
     if not recs:
@@ -96,7 +99,8 @@ def emit_result(work_dir, meta):
     elif meta["chapters_skipped"]:
         warns = [f"{meta['chapters_skipped']} 章短于 --min-chars {meta['_min']}，未写入 chapters/、"
                  f"也不会进入抽取（章号见 skipped_chapters）；原文确有短章就加 --min-chars 0 重跑"]
-    emit_json("chunk", work_dir, 0,
+    code = 0 if recs else 1
+    emit_json("chunk", work_dir, code,
               status="needs_attention" if not recs else None,
               source=meta["source"], encoding=meta["encoding"],
               mode=meta["detected_mode"], mode_desc=meta["detected_desc"],
@@ -109,6 +113,7 @@ def emit_result(work_dir, meta):
               has_front_matter=meta["has_front_matter"],
               renumbered_chapters=meta["renumbered_chapters"] or None,
               chapters=recs, warnings=warns or None)
+    return code
 
 
 def print_report(ctx, meta, ch_dir):

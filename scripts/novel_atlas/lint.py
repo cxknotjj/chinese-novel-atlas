@@ -14,7 +14,7 @@ from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
-from .names import entity_id, is_generic_alias, norm
+from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm
 from .places_taxonomy import type_level as place_type_level
 from .refs import EntityIndex, resolve_value, spec_for
 
@@ -111,7 +111,8 @@ def check(batch, meta, chapters_dir, records=None, known=None):
     local_names = set(name_index)
 
     # 同名**不同类型**才是歧义：引用写正名判断不了指谁。同名同类型会被 merge
-    # 按 (正名, type) 并成一条，写正名指向明确，不算歧义。
+    # 按 (正名, type) 并成一条，写正名指向明确，不算歧义；但「姓氏+氏」分属
+    # 不同 group 时 merge 会拆成多条，正名同样指不清，由 EntityIndex 判歧义。
     for nkey, hits in sorted(name_index.items()):
         kinds = {str(local.types.get(h)) for h in hits}
         if len(kinds) > 1:
@@ -126,12 +127,17 @@ def check(batch, meta, chapters_dir, records=None, known=None):
         范围（本批 / 本批 + 目录）与允许的写法（id / 派生 id / 正名）都从表里
         读，规则函数不再各自决定。本批同名多类型也算「出现过」：这类输入已由
         entity_name_ambiguous 单独报错，再补一条「端点不存在」只是重复噪音。
+
+        「姓氏+氏」分属不同 group 时 merge 不按正名解析（见 #51），这里同样
+        不放行；否则 lint 会放行一个 merge 必然解析不出的引用。
         """
         spec = spec_for(path)
         scope = local if spec.scope == "local" else index
         if scope.ref(value, spec.forms) is not None:
             return True
-        return "name" in spec.forms and norm(str(value)) in local_names
+        nkey = norm(str(value))
+        return ("name" in spec.forms and nkey in local_names
+                and not GENERIC_NAME_RE.match(nkey))
 
 
     def _entities():

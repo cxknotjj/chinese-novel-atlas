@@ -12,7 +12,7 @@ lint 的 `KnownRefs` 与 merge 的 `name_map` / `resolve_ref` 各写一套，bug
 
 from dataclasses import dataclass, field
 
-from .names import entity_id, norm
+from .names import GENERIC_NAME_RE, entity_id, norm
 
 # 实体引用的三种写法。别名不在其中：别名用于并簇，不用于引用。
 ENTITY_FORMS = frozenset({"id", "derived", "name"})
@@ -85,9 +85,12 @@ class EntityIndex:
         留空 id 的实体按 `entity_id(name, type)` 派生（引用端算不出 sha1，只能
         查表）；同名同类型会被 merge 按 (正名, type) 并成一条，按排序取一个
         代表 id；同名不同类型无法判断指谁，进 `ambiguous`。
+
+        「姓氏+氏」是特例：merge 会按 group 拆成不同记录，正名无法唯一指向。
+        只有同名分属多个 group 时才判为歧义；同一 group 或唯一记录仍可解析。
         """
         ids, derived, types = set(), set(), {}
-        name_types, name_ids = {}, {}
+        name_types, name_ids, name_groups = {}, {}, {}
         for _, batch in batches:
             if not isinstance(batch, dict):
                 continue
@@ -111,13 +114,19 @@ class EntityIndex:
                     if nk:
                         name_types.setdefault(nk, set()).add(item.get("type"))
                         name_ids.setdefault(nk, set()).add(ident)
+                        name_groups.setdefault(nk, set()).add(item.get("group") or "")
+        split_generic = {
+            nk for nk, groups in name_groups.items()
+            if GENERIC_NAME_RE.match(nk) and len(groups) > 1
+        }
         return cls(
             ids=ids,
             derived_ids=derived,
             types=types,
             name_ids={nk: sorted(hits)[0] for nk, hits in name_ids.items()
-                      if len(name_types[nk]) == 1},
-            ambiguous={nk for nk, kinds in name_types.items() if len(kinds) > 1},
+                      if len(name_types[nk]) == 1 and nk not in split_generic},
+            ambiguous={nk for nk, kinds in name_types.items() if len(kinds) > 1}
+                      | split_generic,
         )
 
     @classmethod
@@ -166,5 +175,6 @@ class EntityIndex:
     def hint(self, value) -> str:
         """歧义正名给一句可操作的提示，否则空串。"""
         if norm(str(value)) in self.ambiguous:
-            return "；该正名在目录里对应多个类型不同的实体，请改写成实体 id"
+            return ("；该正名在目录里对应多个实体"
+                    "（同名不同类型，或泛称分属不同 group），请改写成实体 id")
         return ""

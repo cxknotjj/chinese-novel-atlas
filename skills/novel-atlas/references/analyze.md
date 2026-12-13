@@ -84,7 +84,7 @@ output/{书名}/
 
 - **不足 3 章的文件**会走固定字数兜底（3000 字一块），因为章号递增率无从判断。短篇/单篇属正常情况。
 - **全本没有章节标题**（通篇混排）也走兜底，此时 `chapters` 是等长切片，伏笔的章号定位只能精确到切片。
-- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**退出码仍是 0**。终端会逐条列出被丢的章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单。短章、样书或短篇加 `--min-chars 0`。
+- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**只要写出至少一章，退出码仍是 0**；**一章都没写出时退出码 1**，终端和 `--json`（`ok: false`）都会给出提示。终端会逐条列出被丢的章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单。短章、样书或短篇加 `--min-chars 0`。
 
 ### 第 2 步 · 定境界体系（抽取之前，整本只做一次）
 
