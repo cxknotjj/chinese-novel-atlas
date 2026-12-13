@@ -45,9 +45,10 @@
 1. 用 `git mv` 把 30 个 `na_*.py` 迁到 `scripts/novel_atlas/` 对应路径；`na_pkg_*.py` 改为各级 `__init__.py`。
 2. `scripts/_bootstrap.py` 保留为兼容 shim：仓库里没有 `na_pkg_root.py` 时直接返回；skill 生成副本仍安装 Finder。更新模块注释，说明两种形态。
 3. `sync_skills.py`：
-   - `plan()` 只把入口脚本（非 `na_*`）与 `_bootstrap.py` 原样复制进 skill；
-   - 新增 `flatten_package()`，按固定映射生成 `na_*.py` 内容，并加 Python 注释头「由 sync_skills.py 生成，请勿手改」；
-   - `generated()` 纳入扁平模块，`--check` 用字节比对；
+   - 所有 `.py` 都由 `generated()` 渲染：入口脚本、`_bootstrap.py`、扁平模块统一加来源头，有 shebang 时保留在第一行；
+   - `flatten_package()` 按固定映射生成 `na_*.py` 内容；
+   - `plan()` 不再逐字节复制脚本，只保留非脚本资产；
+   - `--check` 统一按生成内容比对，手改任何一个副本都会失败；
    - 生成内容保留原文件行尾与编码，避免无意义 diff。
 4. 更新引用旧路径的当前文档与测试（仅限仍然有效的文档与断言）；历史 CHANGELOG/方案不改。
 5. 验证：全量 pytest；`sync_skills.py --check`；解压 zip 后按新用户视角跑一个入口；真实书 `lint_batch --all` 对比错误集合。
@@ -58,7 +59,7 @@
 |---|---|---|---|
 | 包位置 | `scripts/novel_atlas/` | 入口脚本运行时 `sys.path[0]` 就是 scripts/，无需改启动方式 | 仓库根包：直接 `python scripts/x.py` 找不到 |
 | `_bootstrap.py` | 仓库保留 no-op shim | 56 个入口与 52 个测试的 `import _bootstrap` 不用动，风险最小 | 全删：要改所有入口与测试，纯机械噪声 |
-| 生成文件标记 | Python 注释头 | 让 AI/人一眼知道不能改 | 只在 `_VENDORED.md` 说明：单文件层面仍会误改 |
+| 生成文件标记 | Python 注释头，覆盖全部 `.py` | 让 AI/人一眼知道不能改；避免「入口脚本没头所以能改」的误判 | 只标扁平模块：入口副本仍可能被误改 |
 | 历史路径引用 | 不改 | CHANGELOG 是历史记录，改写会失真 | 全量替换：制造大 diff 且无收益 |
 
 ## 5. 影响范围、风险与回滚
@@ -73,9 +74,9 @@
 
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
-| 导入契约 | `pytest tests/test_skill_vendor.py tests/test_cli_contract.py -q` | 真实包与 skill 副本导入一致 | 19 passed |
-| 全量回归 | `.venv/Scripts/python -m pytest -q` | 全绿 | 586 passed，583 subtests passed |
-| 同步契约 | `sync_skills.py --check`，再手改一个生成文件验证能报 | 零漂移；手改即失败 | 手改后 `缺 0 · 旧 1`、退出码 1；恢复后零漂移（指纹 `9f2c5ca3b4b7`）；仓库 `scripts/na_*.py` 为 0 |
+| 导入契约 | `pytest tests/test_skill_vendor.py tests/test_cli_contract.py -q` | 真实包与 skill 副本导入一致；所有生成脚本带来源头 | 20 passed |
+| 全量回归 | `.venv/Scripts/python -m pytest -q` | 全绿 | 587 passed，583 subtests passed |
+| 同步契约 | `sync_skills.py --check`，再手改入口脚本副本验证能报 | 零漂移；手改即失败 | 手改 `lint_batch.py` 后 `缺 0 · 旧 1`、退出码 1；恢复后零漂移（指纹 `6854f419cb7d`） |
 | 打包安装 | `pack_skill.py` 后解压，按 SKILL.md 跑 `lint_batch` 与真实书 | 与仓库行为一致 | 包 97 文件 2.00 MB；仓库与 skill 跑《凡人修仙传》均为 80 批 0 error / 306 warning / 19 跨批 warning |
 
 ## 7. 决策记录
@@ -84,3 +85,4 @@
 - 2026-12-13：用户确认两项：仓库保留 `_bootstrap.py` 作为 no-op shim；旧扁平文件立即删除，不留兼容转发。
 - 2026-12-13：实现中修正一处隐藏假设：`novel_atlas/schema.py` 原按「自身目录即 CLI 目录」找入口脚本，迁入包后改为按目录名判断，兼容仓库与 skill 两种形态。
 - 2026-12-13：验证完成，方案转 ACTIVE。纯结构调整，无用户可感知行为变化，按「不改变业务行为的小型重构」不升版本、不写 CHANGELOG。
+- 2026-12-13：用户指出「只有 na_ 有生成头」不一致；确认 `na_` 前缀语义（内部模块）保持不变，改为所有 skill 内 `.py` 统一渲染并加来源头，shebang 保留第一行，新增 `test_generated_scripts_are_marked` 兜底。
