@@ -53,6 +53,7 @@
 | `failures.py` | 查询与预览 | —— | `out/failures.jsonl` | `out/failures.md` |
 | `pack_skill.py` | 维护与发布 | —— | `skills/novel-atlas/` | zip |
 | `sync_skills.py` | 维护与发布 | —— | `scripts/`、`template/`、`atlas-kit/` | `skills/novel-atlas/` |
+| `sync_version.py` | 维护与发布 | —— | `VERSION`、README、`SKILL.md`、`.claude-plugin/` | 各版本标记 |
 | `migrate_realms.py` | 维护与发布 | —— | `realms.json` | `realms.json`（v3） |
 | `accuracy.py` | 维护与发布 | `novel_atlas/store.py` | gold set、`atlas/` | 评估报告 |
 | `snapshot.py` | 维护与发布 | `novel_atlas/versions.py` | `atlas/` | 快照 |
@@ -111,6 +112,7 @@
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
 | atlas 域、切片、原子写入 | `novel_atlas/store.py` |
 | 实体 id 派生（`name + type` → sha1） | `novel_atlas/names.py` |
+| 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |
 
 ## 5. 目录职责
 

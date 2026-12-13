@@ -56,6 +56,11 @@ class SkillVendorTest(unittest.TestCase):
             self.assertIn("由 scripts/sync_skills.py 从", head,
                           f"{p.name} 缺少生成头，可能被手改过")
 
+    def test_version_sync_is_repo_only(self):
+        """版本同步是仓库维护工具，不应进入 skill 包。"""
+        self.assertFalse((ROOT / "skills" / "novel-atlas" / "scripts"
+                          / "sync_version.py").exists())
+
     def _docs(self):
         """入口 + 六份按需流程文档。
 
@@ -112,19 +117,21 @@ class SkillVendorTest(unittest.TestCase):
         self.assertIn("skill 列表里出现 `webnovel-world-atlas` 即成功", readme)
 
     def test_version_markers_align(self):
-        """SKILL.md / plugin / marketplace / CHANGELOG 的版本号必须一致。"""
+        """VERSION / SKILL.md / plugin / marketplace / CHANGELOG 的版本号必须一致。"""
         def from_frontmatter(path):
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.startswith("version:"):
                     return line.split(":", 1)[1].strip().strip('"')
             self.fail(f"{path} 没有 version 字段")
 
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         # 「未发布 / 追加」段不升版本号，取第一个形如 `## x.y.z` 的标题
         heading = next(line for line in changelog.splitlines() if line.startswith("## "))
         plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         versions = {
+            version,
             from_frontmatter(ROOT / "skills" / "novel-atlas" / "SKILL.md"),
             plugin["version"],
             market["metadata"]["version"],

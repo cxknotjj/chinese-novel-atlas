@@ -23,6 +23,7 @@
 ## 版本与文档
 
 - 修改代码并通过测试后，同步更新 skill 版本与文档。
+- 版本号以根目录 `VERSION` 为唯一源；发布时改 `VERSION` 和 `CHANGELOG.md` 最新一节，再运行 `python scripts/sync_version.py --write`，最后用 `--check` 校验。
 - 小 bug 修复不进行版本更新、不写入 CHANGELOG，用 commit 记录即可。
 - 不要在文档中维护易变数字。
 

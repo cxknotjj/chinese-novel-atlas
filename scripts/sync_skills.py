@@ -39,7 +39,7 @@ EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 # 留在副本里会误导 agent 去「重新同步」一个不存在的仓库。
 # accuracy.py 是评测工具：要 gold set 才有意义，gold 不进包，脚本单独进包只会让人
 # 装上就撞「找不到 gold set」。需要评测的人从仓库取。
-NEVER_VENDOR = {"sync_skills.py", "pack_skill.py", "accuracy.py"}
+NEVER_VENDOR = {"sync_skills.py", "sync_version.py", "pack_skill.py", "accuracy.py"}
 
 # 仓库源码是真实包 scripts/novel_atlas/；skill 受两级目录限制，由本脚本生成
 # scripts/na_*.py 扁平副本。副本是生成产物，不能手改。
