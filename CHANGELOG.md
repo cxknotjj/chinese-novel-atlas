@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.11.1 — 2026-12-13
+
+**零章节不再假装成功；泛名引用与 merge 同口径；规则测试改从包 API 导入。**
+
+- `chunk.py` 在「一章都没写出」时终端和 `--json` 都退出 1，JSON 的 `ok` 为 false；只要写出至少一章，部分短章被 `--min-chars` 跳过仍退出 0。文档补了这条退出码边界。
+- `EntityIndex` 对「姓氏+氏」按 group 判断：同名分属不同 group 时判为歧义、不能再用正名引用；同一 group 或唯一记录仍可解析。lint 的本批兜底同步收紧，不再放行 merge 必然解析不出的引用。
+- `tests/test_audit_fixes.py` 与 `tests/test_place_levels.py` 的规则测试改从 `novel_atlas` 包导入；`寒山门` 改成行为断言，不再读 `lint.py` 源码字符串。CLI 端到端测试继续保留。
+- 真实验证：`凡人修仙传` 80 批 lint 0 error；全量 unittest 661 项通过；干净包零章节退 1、部分短章退 0。
+
 ## 4.11.0 — 2026-12-13
 
 **首页不再把合并器的技术备注当简介；字数区分「已分析」与「全书」；skill 包 manifest 不再指向包外的东西。**
