@@ -93,7 +93,13 @@ def meta_line(d):
     m = d["meta"]
     done = len(d.get("chapters") or [])
     total = m.get("chapters", 0)
+    chars = int(m.get("chars") or 0)
+    full_chars = int(m.get("chars_full") or chars)
     chapter_bit = f"{total} 章" if not done or done >= total else f"已分析 {done} / {total} 章"
-    bits = [m.get("author"), f"{m.get('chars', 0):,} 字", chapter_bit,
-            m.get("genre"), m.get("platform")]
+    if done < total:
+        chars_bit = (f"已分析 {chars:,} 字 / 全书 {full_chars:,} 字"
+                     if full_chars > chars else f"已分析 {chars:,} 字")
+    else:
+        chars_bit = f"{full_chars:,} 字"
+    bits = [m.get("author"), chars_bit, chapter_bit, m.get("genre"), m.get("platform")]
     return " · ".join(str(x) for x in bits if x)

@@ -11,14 +11,16 @@ chunk-meta.json（章号/字数/卷目）、realms.json（境界体系）、spat
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from ..batches import load_batches
+from ..book import read_meta
 from ..lint import check as _lint_check, check_cross_batch as _cross_check
 from ..refs import EntityIndex
-from ..sources import (count_chars, find_source_file, parse_front_matter,
-                       parse_source_name)
+from ..sources import (count_chars, find_source_file, parse_blurb,
+                       parse_front_matter, parse_source_name)
 from .chapters import build_volumes, merge_chapters
 from .cleanup import drop_dangling_relations, drop_unknown_chapter_refs, repair_entity_parents
 from .concepts import merge_concepts, prune_concept_duplicates
@@ -235,6 +237,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     source_file = cm.get("source", "")
     src_path = find_source_file(root, source_file)
     book_chars = count_chars(src_path) if src_path else None
+    blurb = str(read_meta(root).get("blurb") or parse_blurb(root) or "").strip()
+    blurb = re.sub(r"\s+", " ", blurb)
+    if len(blurb) > 160:
+        blurb = blurb[:160].rstrip() + "…"
 
     total_chapters = cm.get("chapters_found") or len(chaps)
     data = {
@@ -256,6 +262,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             "elapsed_sec": elapsed,
             "coverage": {"chapters_done": len(chaps),
                          "chapters_skipped": max(total_chapters - len(chaps), 0)},
+            "blurb": blurb,
             "note": (f"分批抽取后合并；{len(ents)} 个实体经名称/别名归并"
                      + "；原生抽取"
                      + ("；chars 为已分析部分，chars_full 为全书" if book_chars

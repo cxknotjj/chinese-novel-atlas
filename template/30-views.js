@@ -258,13 +258,18 @@
     home.replaceChildren(cloneTpl('tpl-home'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
     home.querySelector('.home-sub').textContent =
-      meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
+      String(meta.blurb || '').trim() || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
     home.querySelector('.hm-author').textContent = meta.author || '';
     home.querySelector('.hm-genre').textContent =
       [meta.genre, meta.platform].filter(Boolean).join(' · ');
     home.querySelector('.hm-status').textContent = String(meta.status || '完结');
-    home.querySelector('.hm-size').textContent =
-      `${(meta.chars / 10000).toFixed(0)} 万字 · 全书 ${total} 章`;
+    const analyzedChars = Number(meta.chars) || 0;
+    const fullChars = Number(meta.chars_full) || analyzedChars;
+    home.querySelector('.hm-size').textContent = done < total
+      ? (fullChars > analyzedChars
+        ? `已分析 ${formatChars(analyzedChars)} / 全书 ${formatChars(fullChars)}`
+        : `已分析 ${formatChars(analyzedChars)}`)
+      : formatChars(fullChars);
     home.querySelector('.hm-done').textContent = String(done);
     home.querySelector('.hm-total').textContent = String(total);
 

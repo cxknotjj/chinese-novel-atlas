@@ -33,6 +33,21 @@ class SkillVendorTest(unittest.TestCase):
                          "skill 副本与源码不一致，跑 python scripts/sync_skills.py\n"
                          + proc.stdout + proc.stderr)
 
+    def test_packaged_manifest_only_references_bundled_web_assets(self):
+        """skill 包 manifest 不能把源 kit 的 worlds/renderer 带进来。"""
+        root = ROOT / "skills" / "novel-atlas"
+        manifest = json.loads((root / "atlas-kit" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertNotIn("worlds", manifest)
+        self.assertNotIn("renderer", manifest)
+        self.assertNotIn("asset_count", manifest)
+        files = [a.get("file") for a in
+                 (manifest.get("assets") or []) + (manifest.get("support_assets") or [])]
+        self.assertEqual(manifest["web_asset_count"], len(files))
+        self.assertEqual(manifest["raster_count"], len(files))
+        self.assertNotIn("SVG", manifest["style"])
+        for rel in files:
+            self.assertTrue((root / "atlas-kit" / rel).is_file(), f"包内缺 {rel}")
+
     def test_generated_scripts_are_marked(self):
         """skill 下每个 .py 都是生成副本，必须带来源头；shebang 可占第一行。"""
         for p in sorted((ROOT / "skills" / "novel-atlas" / "scripts").glob("*.py")):

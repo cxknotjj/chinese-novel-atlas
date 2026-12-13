@@ -46,6 +46,17 @@
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };
   }
+  /* 首页/顶栏字数：不足一万时保留「字」，避免 712 字被写成 0 万字 */
+  function charsParts(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    return n < 10000
+      ? [n.toLocaleString(), ' 字']
+      : [(n / 10000).toFixed(0), ' 万字'];
+  }
+  function formatChars(n) {
+    return charsParts(n).join('');
+  }
+
   /* 布局开关：不是剧透文本，替换 attrs 时要保留。
      目前只有这两个键被地图模型当开关读，新增同类字段必须加到这里。 */
   const LAYOUT_ATTR_KEYS = ['mainStamp', 'extent'];
@@ -726,7 +737,9 @@
     const foresLoaded = !st || loadedDomains.has('foreshadows');
     bs[0].textContent = String(cutoff);
     stats.querySelector('.cov span').textContent = String(D.meta.chapters);
-    bs[1].textContent = (D.meta.chars / 10000).toFixed(0);
+    bs[1].textContent = charsParts(D.meta.chars)[0];
+    const bookUnit = stats.querySelector('.book-unit');
+    if (bookUnit) bookUnit.textContent = charsParts(D.meta.chars)[1];
     bs[2].textContent = String(entitiesLoaded
       ? D.entities.filter(e => e.type === 'character').length : (st.characters || 0));
     bs[3].textContent = String(entitiesLoaded ? D.entities.length : (st.entities || 0));

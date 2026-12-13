@@ -3,7 +3,6 @@
   "version": "0.2.0",
   "style": "浅绛淡彩水墨 · 21 底件 webp + 9 SVG",
   "description": "跨小说的通用底件层：21 件手绘底件负责笔触与纸纹，9 件代码/SVG 负责路线、标记、罗盘、题签、印章；小说专名、势力、坐标放在 worlds/*/world.json。",
-  "asset_count": 22,
   "canvas": [
     640,
     640

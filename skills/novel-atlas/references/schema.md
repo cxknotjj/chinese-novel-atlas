@@ -133,6 +133,7 @@
 | `cost_cny`       | number | — | 兼容字段；当前固定 `0`，不参与分析                     |
 | `elapsed_sec`    | int    | — | 耗时（秒）                                   |
 | `coverage`       | object | ✓      | `{ chapters_done, chapters_skipped }`   |
+| `blurb`          | string | — | 首页书籍简介；优先取 book 目录 `meta.json` 的 `blurb`，否则从 `front-matter.txt` 的「内容简介」提取，≤160 字 |
 | `note`           | string | — | 备注                                      |
 
 **网文特有**：`genre` 和 `platform` 不是装饰。番茄读者要"3 章 1 小爽"，起点可以"前 50 万字铺伏笔"——**节奏评分标准必须按平台区分**，这两个字段是判定基准。

@@ -24,7 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.book import resolve_profile, write_meta  # noqa: E402
-from novel_atlas.sources import parse_front_matter  # noqa: E402
+from novel_atlas.sources import parse_blurb, parse_front_matter  # noqa: E402
 from novel_atlas.store import write_atlas  # noqa: E402
 
 
@@ -114,6 +114,29 @@ class MergeProfileTest(unittest.TestCase):
             self.assertEqual(meta["genre"], "未标注")
             self.assertEqual(meta["status"], "完结")
             self.assertTrue((book / "meta.json").is_file(), "首次 merge 应顺手建 meta.json")
+
+
+class BlurbTest(unittest.TestCase):
+    def test_parse_blurb_stops_at_next_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp)
+            (book / "front-matter.txt").write_text(
+                "书名：测试书\n作者：某人\n\n内容简介：\n"
+                "　　第一句简介。\n　　第二句简介。\n\n"
+                "整理说明：\n　　这不是简介。\n",
+                encoding="utf-8")
+            self.assertEqual(parse_blurb(book), "第一句简介。第二句简介。")
+
+    def test_merge_prefers_meta_blurb_over_front_matter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = _book(tmp)
+            (book / "front-matter.txt").write_text(
+                "书名：青云签到三十年\n作者：某人\n\n内容简介：\n　　书名页简介。\n",
+                encoding="utf-8")
+            write_meta(book, {"blurb": "人工指定的简介"})
+            r = _merge(book)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(_data_meta(book)["blurb"], "人工指定的简介")
 
 
 class ResolveProfileTest(unittest.TestCase):

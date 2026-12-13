@@ -21,6 +21,7 @@ CI 用它做契约检查，源码与副本不一致就直接失败。
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import shutil
@@ -143,6 +144,36 @@ def flatten_package() -> dict[str, bytes]:
     return out
 
 
+def packaged_manifest(data: dict) -> dict:
+    """把源 atlas-kit manifest 裁成 skill 包可用的版本。
+
+    源 kit 还有 worlds/ 与 render_map.py，但 skill 包只带 web 底件；包内
+    manifest 若保留这些路径，新用户按它核对就会以为包缺件。
+    """
+    out = copy.deepcopy(data)
+    main = []
+    support = []
+    files = []
+    for key, bucket in (("assets", main), ("support_assets", support)):
+        for asset in out.get(key) or []:
+            rel = str(asset.get("file") or "")
+            if (asset.get("web") and rel.startswith("resource_")
+                    and (ROOT / "atlas-kit" / rel).is_file()):
+                bucket.append(asset)
+                files.append(rel)
+    out["assets"] = main
+    out["support_assets"] = support
+    for key in ("worlds", "renderer", "asset_count"):
+        out.pop(key, None)
+    out["description"] = ("跨小说的通用底件层：web 素材随 skill 内置；"
+                          "小说专名、势力、坐标由书目录的 atlas/spatial.json 管理。")
+    out["style"] = (f"浅绛淡彩水墨 · {len(main)} 张主底件 + "
+                    f"{len(support)} 张辅助底件 webp")
+    out["raster_count"] = len(files)
+    out["web_asset_count"] = len(files)
+    return out
+
+
 def generated(skill: str) -> dict[str, bytes]:
     """生成 skill 包里不能原样复制的文件：viewer、素材引用与扁平模块。"""
     out: dict[str, bytes] = {}
@@ -157,8 +188,10 @@ def generated(skill: str) -> dict[str, bytes]:
 
     manifest = ROOT / "atlas-kit" / "manifest.json"
     data = json.loads(manifest.read_text(encoding="utf-8"))
-    out["atlas-kit/manifest.json"] = manifest.read_bytes()
-    for a in data.get("assets", []) + data.get("support_assets", []):
+    packaged = packaged_manifest(data)
+    out["atlas-kit/manifest.json"] = (
+        json.dumps(packaged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    for a in packaged.get("assets", []) + packaged.get("support_assets", []):
         rel = a.get("file") or ""
         if a.get("web") and rel.startswith("resource_"):
             src = ROOT / "atlas-kit" / rel

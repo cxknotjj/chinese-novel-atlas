@@ -1,9 +1,8 @@
 {
   "name": "东方国风地图通用底件库",
   "version": "0.2.0",
-  "style": "浅绛淡彩水墨 · 21 底件 webp + 9 SVG",
-  "description": "跨小说的通用底件层：21 件手绘底件负责笔触与纸纹，9 件代码/SVG 负责路线、标记、罗盘、题签、印章；小说专名、势力、坐标放在 worlds/*/world.json。",
-  "asset_count": 22,
+  "style": "浅绛淡彩水墨 · 21 张主底件 + 5 张辅助底件 webp",
+  "description": "跨小说的通用底件层：web 素材随 skill 内置；小说专名、势力、坐标由书目录的 atlas/spatial.json 管理。",
   "canvas": [
     640,
     640
@@ -596,11 +595,6 @@
       "web": true
     }
   ],
-  "worlds": [
-    "worlds/fanren/world.json",
-    "worlds/test-novel/world.json"
-  ],
-  "renderer": "render_map.py",
   "raster_count": 26,
   "web_asset_count": 26
 }

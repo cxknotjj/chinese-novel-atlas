@@ -48,6 +48,17 @@
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };
   }
+  /* 首页/顶栏字数：不足一万时保留「字」，避免 712 字被写成 0 万字 */
+  function charsParts(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    return n < 10000
+      ? [n.toLocaleString(), ' 字']
+      : [(n / 10000).toFixed(0), ' 万字'];
+  }
+  function formatChars(n) {
+    return charsParts(n).join('');
+  }
+
   /* 布局开关：不是剧透文本，替换 attrs 时要保留。
      目前只有这两个键被地图模型当开关读，新增同类字段必须加到这里。 */
   const LAYOUT_ATTR_KEYS = ['mainStamp', 'extent'];
@@ -728,7 +739,9 @@
     const foresLoaded = !st || loadedDomains.has('foreshadows');
     bs[0].textContent = String(cutoff);
     stats.querySelector('.cov span').textContent = String(D.meta.chapters);
-    bs[1].textContent = (D.meta.chars / 10000).toFixed(0);
+    bs[1].textContent = charsParts(D.meta.chars)[0];
+    const bookUnit = stats.querySelector('.book-unit');
+    if (bookUnit) bookUnit.textContent = charsParts(D.meta.chars)[1];
     bs[2].textContent = String(entitiesLoaded
       ? D.entities.filter(e => e.type === 'character').length : (st.characters || 0));
     bs[3].textContent = String(entitiesLoaded ? D.entities.length : (st.entities || 0));
@@ -2603,13 +2616,18 @@
     home.replaceChildren(cloneTpl('tpl-home'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
     home.querySelector('.home-sub').textContent =
-      meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
+      String(meta.blurb || '').trim() || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
     home.querySelector('.hm-author').textContent = meta.author || '';
     home.querySelector('.hm-genre').textContent =
       [meta.genre, meta.platform].filter(Boolean).join(' · ');
     home.querySelector('.hm-status').textContent = String(meta.status || '完结');
-    home.querySelector('.hm-size').textContent =
-      `${(meta.chars / 10000).toFixed(0)} 万字 · 全书 ${total} 章`;
+    const analyzedChars = Number(meta.chars) || 0;
+    const fullChars = Number(meta.chars_full) || analyzedChars;
+    home.querySelector('.hm-size').textContent = done < total
+      ? (fullChars > analyzedChars
+        ? `已分析 ${formatChars(analyzedChars)} / 全书 ${formatChars(fullChars)}`
+        : `已分析 ${formatChars(analyzedChars)}`)
+      : formatChars(fullChars);
     home.querySelector('.hm-done').textContent = String(done);
     home.querySelector('.hm-total').textContent = String(total);
 
