@@ -165,7 +165,7 @@ python scripts/place_levels.py --book "output/我的书" check   # 地点 level/
 python scripts/build.py --book "output/我的书"
 ```
 
-每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。长书（100 章以上）建议把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；约束见 SKILL.md 第 2 步。
+每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。拆书默认委派子 Agent 抽批：100 章以上把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；只有一个批次或没有子 Agent 能力时串行即可。规则见 `skills/novel-atlas/SKILL.md`「拆书走委派」，细节见 `references/analyze.md` 第 3 步。
 
 **单页默认名字是 `index.html`。** 一本书只产一份单页档案，`build.py` / `atlas_map.py build` 默认都写 `index.html`；发布入口只认 `index.html`，确需另存副本时才显式传 `--name`，不要用它当第二份入口。
 

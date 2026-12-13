@@ -13,7 +13,7 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 
 核心产物是 `atlas/` + 证据链，不是 HTML；HTML 只是投影。
 
-> **长书可考虑用子 agent 并行抽批（需用户明确同意）。** 100 章以上（20+ 批）单线程抽取很慢；用户同意后把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致。具体做法见「第 3 步」。
+> **拆书默认委派子智能体抽批。** 100 章以上（20+ 批）单线程抽取很慢：把批次分组交给 4–8 个子 agent 同时跑，父 agent 只做分派、验收和最终 merge，产物与串行一致；只有一个批次时父 agent 自己写。具体做法见「第 3 步」。
 
 ***
 
@@ -152,7 +152,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 
 ### 第 3 步 · 原生分批抽取
 
-由当前执行 agent 直接抽取，不调用外部模型 API。
+由执行 agent 直接抽取（父 agent 自己写，或按下面的并行抽批分派给子 agent），不调用外部模型 API。
 
 - **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔与境界体系；把输出的四节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
@@ -164,9 +164,9 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
 - 续跑先看 `out/batch-*.json` 实际有哪些批次（文件名即批次号，`lint_batch.py --all` 能一次性报出缺章与坏批）。`progress.json` 由 `merge.py` 写，**首次合并之前没有这个文件**，别拿它当抽取阶段的进度来源
 
-**建议：长书用子 agent 并行抽批（需用户明确同意，主 agent 不得自行委派）**
+**并行抽批：长书默认，短书串行**
 
-每批 10 章是**正确性边界**，不是并发边界。章数多时（100 章 / 20 批以上），经用户同意后把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。
+每批 10 章是**正确性边界**，不是并发边界。100 章 / 20 批以上时把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。只有一个批次时父 agent 自己写，不为委派而委派。
 
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
 - **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。

@@ -127,7 +127,7 @@ python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 
 **验收**：章号齐全、无 lint error、跨批无 id 冲突/悬空 `parent`；同一错误码反复出现在多批说明该改模板而非逐批手修。
 
-**可选 · 长书并行抽批（需用户明确同意，主 agent 不得自行委派）**：100 章/20 批以上可把批次分给 4–8 个子 agent；每批只有一个写者、prompt 自包含（SKILL_DIR 绝对路径/批次号与章节范围/模板路径/输出路径/自检要求）、只读本批章节、不调外部 API；父 agent 只做分派→逐批验收→重跑失败批→**单点**执行阶段 4 merge。没有子 agent 能力就串行，产物一致。
+**默认 · 拆书委派子智能体抽批**：100 章 / 20 批以上把批次分给 4–8 个子 agent，父 agent 只做分派与验收；每批只有一个写者、prompt 自包含（SKILL_DIR 绝对路径/批次号与章节范围/模板路径/输出路径/自检要求）、只读本批章节、不调外部 API；父 agent 只做分派→逐批验收→重跑失败批→**单点**执行阶段 4 merge。只有一个批次或没有子 agent 能力就串行，产物一致。
 
 **可选**：`failures.py list|export` 看错误明细/导出 markdown 清单；`lint_batch.py --no-log` 关闭失败台账。
 
