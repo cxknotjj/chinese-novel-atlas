@@ -1,0 +1,118 @@
+# 架构导航
+
+给**改这个仓库的 AI 与人**看的地图。回答三件事：数据怎么流、某件事该改哪几个文件、哪个事实的唯一定义在哪。
+
+命令怎么用看 [WORKFLOW.md](../WORKFLOW.md) 与 `skills/novel-atlas/references/`；改代码的约束看 [AGENTS.md](../AGENTS.md)。
+
+## 1. 数据流水线
+
+```
+原文 txt/md/epub
+   └─ chunk.py            → chapters/ + chunk-meta.json      （分章，写作起点）
+        └─ 抽取（agent 写）  → out/batch-*.json              （每批一个文件，含 entities/places/relations/chapters）
+             └─ lint_batch.py → out/failures.jsonl           （写完一批立刻校验）
+                  └─ merge.py → atlas/*.json + merge-log.json（合并成唯一数据目录）
+                       ├─ realms.py      → realms.scan.json / realms.json
+                       ├─ place_levels.py → atlas/places.json + place_levels.overrides.json
+                       └─ validate.py     → 终端 + 退出码
+                            ├─ anomalies.py → anomalies.json
+                            ├─ audit.py     → review/
+                            ├─ atlas_map.py → atlas/spatial.json
+                            └─ build.py     → site/index.html  （单文件，数据+素材内联）
+```
+
+失败停在哪：`lint_batch` 与 `validate` 用退出码表示失败；`merge` 只在前置校验不过时中止；`build` 默认先跑 `validate`（`--skip-validate` 可跳过）。`atlas/` 是唯一数据目录，**不要手改**，改 `out/` 批次后重跑 `merge`。
+
+## 2. 入口 → 模块 → 产物
+
+入口只做参数解析与输出分发；规则都在 `novel_atlas/` 包内。`_bootstrap.py` 是导入垫片，不是入口。
+
+| 入口 | 类别 | 委托给 | 读 | 写 |
+|---|---|---|---|---|
+| `chunk.py` | 写作流程 | `novel_atlas/chunking/` | 原文 | `chapters/`、`chunk-meta.json`、`front-matter.txt` |
+| `catalog.py` | 写作流程 | `novel_atlas/batches.py`、`merge/` | `out/batch-*.json` | 终端 / `--out` 文件 |
+| `lint_batch.py` | 写作流程 | `novel_atlas/lint.py`、`refs.py` | `out/batch-*.json` | `out/failures.jsonl`、退出码 |
+| `merge.py` | 写作流程 | `novel_atlas/merge/pipeline.py` + 13 模块 | `out/batch-*.json`、`chapters/` | `atlas/*.json`、`merge-log.json` |
+| `realms.py` | 写作流程 | `novel_atlas/realms/` | `chapters/` | `realms.scan.json`、`realms.json` |
+| `place_levels.py` | 写作流程 | `novel_atlas/places/` | `atlas/` | `atlas/places.json`、`place_levels.overrides.json` |
+| `validate.py` | 写作流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
+| `anomalies.py` | 写作流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
+| `audit.py` | 写作流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
+| `atlas_map.py` | 写作流程 | `novel_atlas/map/` | `atlas/` | `atlas/spatial.json`、`site/index.html` |
+| `build.py` | 写作流程 | `novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `site/index.html` |
+| `export.py` | 写作流程 | `novel_atlas/export/` | `atlas/` | `export/` |
+| `slices.py` | 查询辅助 | `novel_atlas/store.py` | `atlas/` | 终端 |
+| `seek.py` | 查询辅助 | `novel_atlas/book.py` | `chapters/` | 终端 |
+| `preview.py` | 查询辅助 | `novel_atlas/book.py` | `chapters/` | 终端 |
+| `mentions.py` | 查询辅助 | `novel_atlas/book.py` | `chapters/`、`atlas/` | `mentions.json` |
+| `compare.py` | 查询辅助 | `novel_atlas/foreshadow_rules.py` | 两本 `atlas/` | 终端 / HTML |
+| `project.py` | 查询辅助 | `novel_atlas/cutoff.py` | `atlas/` | 前 N 章投影副本 |
+| `map_levels.py` | 查询辅助 | `novel_atlas/map_levels.py` | `atlas/` | 终端 |
+| `failures.py` | 查询辅助 | —— | `out/failures.jsonl` | `out/failures.md` |
+| `pack_skill.py` | 发布维护 | —— | `skills/novel-atlas/` | zip |
+| `sync_skills.py` | 发布维护 | —— | `scripts/`、`template/`、`atlas-kit/` | `skills/novel-atlas/` |
+| `migrate_realms.py` | 发布维护 | —— | `realms.json` | `realms.json`（v3） |
+| `accuracy.py` | 发布维护 | `novel_atlas/store.py` | gold set、`atlas/` | 评估报告 |
+| `snapshot.py` | 发布维护 | `novel_atlas/versions.py` | `atlas/` | 快照 |
+
+## 3. 改动地图
+
+### 加一条 lint 规则
+
+1. `novel_atlas/enums.py` —— 若引入新的枚举值（关系类型、概念类别、阵营、地理分支）
+2. `novel_atlas/diagnostics.py` 的 `CODES` —— 注册错误码（一条错误码 = 一个稳定契约，测试按码断言）
+3. `novel_atlas/lint.py` —— 写规则函数，挂到 `check()`（单批）或 `check_cross_batch()`（跨批）
+4. `tests/` —— 至少一条能触发它的反例
+5. `skills/novel-atlas/references/analyze.md` —— 只在该错误码要对作者可见时补
+
+注意 `merge` 前的复查也走同一套规则（`merge/pipeline.py`），改一处即两处生效。
+
+### 加一个 CLI 参数
+
+1. 入口脚本的 `build_parser()` —— 加参数
+2. `novel_atlas/book.py` 的 `add_book` / `add_json` —— 若属通用参数，加在这里才能被多个入口复用
+3. `skills/novel-atlas/references/<对应命令>.md` —— 命令示例同步
+
+`--book` 目前不统一：`atlas_map.py` 挂在 4 个子命令上，其余入口挂在顶层，写在子命令前会报 argparse 的 `invalid choice`（bug.md #44）。
+
+### 加一个地图字段
+
+1. `template/50-map-model.js` —— 建模；`attrs` 里的布局类键要加进 `LAYOUT_ATTR_KEYS`，否则会被 `attrs_safe` 整体替换掉
+2. `template/60-map-surface.js` —— 绘制
+3. `skills/novel-atlas/references/web-contract.md` + `schema-spatial.md` —— 字段契约
+4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）
+5. `tests/` —— 建模与审计各一条
+
+### 加一个 atlas 域
+
+1. `novel_atlas/store.py` 的 `ALL_DOMAINS` / `SLICES` —— 注册域与切片
+2. `novel_atlas/merge/` 下加模块，由 `merge/pipeline.py` 调用
+3. `skills/novel-atlas/references/schema.md` —— 域结构
+4. `novel_atlas/export/` —— 若要进页面，补内联数据
+
+## 4. 单点真相
+
+同一条事实只该有一处定义，改它之前先确认没有第二份实现。
+
+| 事实 | 唯一来源 |
+|---|---|
+| 实体类型、关系类型、概念类别、阵营、地理分支 | `novel_atlas/enums.py` |
+| 错误码（58 个）与 `Diagnostic` / `Report` | `novel_atlas/diagnostics.py` |
+| 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
+| 引用解析：id、派生 id、正名、歧义 | `novel_atlas/refs.py` 的 `EntityIndex` |
+| 中文数字、元词汇、句式正则 | `novel_atlas/textnum.py` |
+| 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
+| atlas 域、切片、原子写入 | `novel_atlas/store.py` |
+| 实体 id 派生（`name + type` → sha1） | `novel_atlas/names.py` |
+
+## 5. 目录职责
+
+| 目录 | 职责 |
+|---|---|
+| `scripts/` | 26 个入口，只做参数解析、命令分发、终端/JSON 输出 |
+| `scripts/novel_atlas/` | 领域规则：`merge/`（14 模块）、`validate/`（6）、`realms/`（6）、`places/`（4）、`map/`（4）、`chunking/`（3）、`review/`（2）、`export/`（7） |
+| `template/` | 浏览器端渲染：模型（50）、表面（60）、交互（70） |
+| `atlas-kit/` | 图片素材与 `manifest.json` |
+| `skills/novel-atlas/` | 分发副本，由 `sync_skills.py` 生成，**勿手改** |
+| `tests/` | 单元、契约、门禁（`test_design_docs.py` 管方案文档） |
+| `eval/`、`output/` | gold set 与真实书产物；`output/*/atlas` 不要手改 |
