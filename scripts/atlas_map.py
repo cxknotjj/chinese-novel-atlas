@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
 from novel_atlas.book import add_book, book_of, read_json  # noqa: E402
+from novel_atlas.diagnostics import Report  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 
 MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
@@ -137,8 +138,7 @@ def _place_facts(data: dict) -> dict:
     return facts
 
 
-def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warnings: list,
-                     stats: dict) -> dict:
+def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) -> dict:
     """主图双尺度：stamp 策略 / 区域面积口径 / 局部图的取值校验与提示。
 
     只看数据、不重算渲染：自动配图的名额由 viewer 运行时决定（还取决于名字能不能配出图），
@@ -146,62 +146,62 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warning
     """
     policy = atlas.get("stampPolicy", "landmarks")
     if policy not in STAMP_POLICIES:
-        errors.append(f"atlas.stampPolicy 必须是 all/landmarks/containers/none：{policy}")
+        report.err("map", f"atlas.stampPolicy 必须是 all/landmarks/containers/none：{policy}")
         policy = "landmarks"
     max_per = atlas.get("maxPerRegion", 2)
     if not _is_int(max_per) or max_per < 0:
-        errors.append("atlas.maxPerRegion 必须是非负整数")
+        report.err("map", "atlas.maxPerRegion 必须是非负整数")
         max_per = 2
     sizing = atlas.get("regionSizing")
     if sizing is None:
         # all 是完整回退：没写区域口径时沿用旧的按素材内容撑开
         sizing = "content" if policy == "all" else "stamp-count"
     elif sizing not in REGION_SIZINGS:
-        errors.append(f"atlas.regionSizing 必须是 stamp-count/extent/content/authored：{sizing}")
+        report.err("map", f"atlas.regionSizing 必须是 stamp-count/extent/content/authored：{sizing}")
         sizing = "stamp-count"
 
     radius = atlas.get("regionRadius", {})
     if not isinstance(radius, dict):
-        errors.append("atlas.regionRadius 必须是对象")
+        report.err("map", "atlas.regionRadius 必须是对象")
         radius = {}
     rr, radius_ok = dict(REGION_RADIUS_DEFAULTS), True
     for key, default in REGION_RADIUS_DEFAULTS.items():
         if key not in radius:
             continue
         if not is_num(radius[key]):
-            errors.append(f"atlas.regionRadius.{key} 必须是数字")
+            report.err("map", f"atlas.regionRadius.{key} 必须是数字")
             radius_ok = False
         else:
             rr[key] = radius[key]
     if radius_ok:
         if not rr["min"] <= rr["base"] <= rr["max"]:
-            errors.append("atlas.regionRadius 需满足 min <= base <= max")
+            report.err("map", "atlas.regionRadius 需满足 min <= base <= max")
             radius_ok = False
         if not rr["step"] > 0:
-            errors.append("atlas.regionRadius.step 必须 > 0")
+            report.err("map", "atlas.regionRadius.step 必须 > 0")
             radius_ok = False
     padding = atlas.get("regionPadding", 0.8)
     if not is_num(padding) or padding < 0:
-        errors.append("atlas.regionPadding 必须是 >= 0 的数字")
+        report.err("map", "atlas.regionPadding 必须是 >= 0 的数字")
 
     detail = atlas.get("detailView", {})
     if not isinstance(detail, dict):
-        errors.append("atlas.detailView 必须是对象")
+        report.err("map", "atlas.detailView 必须是对象")
         detail = {}
     for key in ("enabled", "stamps"):
         if key in detail and not isinstance(detail[key], bool):
-            errors.append(f"atlas.detailView.{key} 必须是布尔")
+            report.err("map", f"atlas.detailView.{key} 必须是布尔")
     if "mode" in detail and detail["mode"] not in DETAIL_MODES:
-        errors.append(f"atlas.detailView.mode 必须是 pixel-field/list：{detail['mode']}")
+        report.err("map", f"atlas.detailView.mode 必须是 pixel-field/list：{detail['mode']}")
     lo, hi = DETAIL_GRID_RANGE
     grid = detail.get("grid", 120)
     if not _is_int(grid) or not lo <= grid <= hi:
-        errors.append(f"atlas.detailView.grid 必须是 {lo}–{hi} 的整数")
+        report.err("map", f"atlas.detailView.grid 必须是 {lo}–{hi} 的整数")
     depth = detail.get("maxDepth", 4)
     if not _is_int(depth) or not 1 <= depth <= 4:
-        errors.append("atlas.detailView.maxDepth 必须是 1–4 的整数")
+        report.err("map", "atlas.detailView.maxDepth 必须是 1–4 的整数")
     if detail.get("stamps") is True:
-        warnings.append("atlas.detailView.stamps=true 不会生效：局部图不加载任何 stamp 素材，只用几何符号")
+        report.warn("map", "atlas.detailView.stamps=true 不会生效：局部图不加载任何 stamp 素材，只用几何符号")
 
     stats["stampPolicy"] = policy
     stats["maxPerRegion"] = max_per
@@ -225,12 +225,12 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warning
         attrs, f = attrs_of(pid), facts.get(pid)
         forced = attrs.get("mainStamp") is True
         if "mainStamp" in attrs and not forced:
-            warnings.append(f"地点「{name_of(pid)}」({pid}) 的 attrs.mainStamp 只认 true，当前值不生效")
+            report.warn("map", f"地点「{name_of(pid)}」({pid}) 的 attrs.mainStamp 只认 true，当前值不生效")
         elif forced and f and (f["level"] == 4 or (f["level"] == 3 and f["l3_depth"] >= 1)):
-            warnings.append(f"地点「{name_of(pid)}」({pid}) 标了 attrs.mainStamp，被强制提上主图；"
+            report.warn("map", f"地点「{name_of(pid)}」({pid}) 标了 attrs.mainStamp，被强制提上主图；"
                             "这类例外多了主图又会变密")
         if "extent" in attrs and not (is_num(attrs["extent"]) and attrs["extent"] > 0):
-            warnings.append(f"地点「{name_of(pid)}」({pid}) 的 attrs.extent 应为正数"
+            report.warn("map", f"地点「{name_of(pid)}」({pid}) 的 attrs.extent 应为正数"
                             "（顶替 L3 根数量参与区域半径），当前值已被忽略")
 
     # 显式 attach 永远优先：L4 / 嵌套 L3 的楼会照画，这里只提醒作者
@@ -243,7 +243,7 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warning
                 if attrs_of(pid).get("mainStamp") is True:
                     continue
                 kind = "嵌套 L3" if f["level"] == 3 else "L4 院落细节"
-                warnings.append(
+                report.warn("map",
                     f"atlas.stamps 显式给「{name_of(pid)}」({pid}) 配了图：它属于「{kind}」，"
                     f"按当前 stampPolicy={policy} 本该只进局部图。显式配置优先，主图仍会画它；"
                     "想去掉就删掉这条 attach，确实要留在主图就标 places[].attrs.mainStamp: true")
@@ -257,7 +257,7 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warning
                 explicit_roots.setdefault(f["owner"] or "@root", []).append(pid)
         for owner, ids in explicit_roots.items():
             if len(ids) > max_per:
-                warnings.append(
+                report.warn("map",
                     f"区域「{name_of(owner)}」下有 {len(ids)} 张显式 L3 根 stamp，超过 maxPerRegion={max_per}"
                     f"（{'、'.join(name_of(i) for i in ids)}）：显式配置不受上限约束，这一块的主图仍会偏密")
 
@@ -277,35 +277,34 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, errors: list, warning
             r = min(max(raw, rr["min"]), rr["max"])
             why = f"按 extent={ext}" if ext else f"有 {n} 个 L3 根地标"
             if raw > rr["max"] * 1.1:
-                warnings.append(f"区域「{name_of(owner)}」{why}，区域半径 {raw:.1f} 被 "
+                report.warn("map", f"区域「{name_of(owner)}」{why}，区域半径 {raw:.1f} 被 "
                                 f"regionRadius.max={rr['max']} 截断：再多地标区域也不再变大")
             elif r > REGION_RADIUS_WARN:
-                warnings.append(f"区域「{name_of(owner)}」{why}，区域半径 {r:.1f} 超过画布宽度的 "
+                report.warn("map", f"区域「{name_of(owner)}」{why}，区域半径 {r:.1f} 超过画布宽度的 "
                                 f"{REGION_RADIUS_WARN}%：相邻区域会被互相截断，建议调小 regionRadius.base/step")
     return {"stampPolicy": policy, "maxPerRegion": max_per, "regionSizing": sizing,
             "regionRadius": rr, "regionPadding": padding if is_num(padding) else 0.8}
 
 
 def audit_data(data: dict, root: Path) -> dict:
-    errors: list[str] = []
-    warnings: list[str] = []
+    report = Report()
     stats: dict = {}
 
     ml = data.get("map_layout")
     if ml is None:
-        warnings.append("没有 map_layout：跳过地图规则（地图是可选字段），页面会回退拓扑视图")
-        return {"errors": errors, "warnings": warnings, "stats": stats}
+        report.warn("map", "没有 map_layout：跳过地图规则（地图是可选字段），页面会回退拓扑视图")
+        return report.as_result(stats=stats)
     if not isinstance(ml, dict):
-        errors.append("map_layout 必须是对象")
-        return {"errors": errors, "warnings": warnings, "stats": stats}
+        report.err("map", "map_layout 必须是对象")
+        return report.as_result(stats=stats)
 
     if ml.get("mode") != "schematic":
-        errors.append("map_layout.mode 必须是 schematic")
+        report.err("map", "map_layout.mode 必须是 schematic")
     if ml.get("canvas") != [100, 100]:
-        errors.append("map_layout.canvas 必须是 [100,100]")
+        report.err("map", "map_layout.canvas 必须是 [100,100]")
     note = ml.get("note") or ""
     if not isinstance(note, str) or len(note) > 120 or ("示意" not in note and "非经纬度" not in note):
-        errors.append("map_layout.note 必须 ≤120 字并含「示意/非经纬度」")
+        report.err("map", "map_layout.note 必须 ≤120 字并含「示意/非经纬度」")
 
     place_by_id = {p.get("id"): p for p in data.get("places", []) if p.get("id")}
     places = set(place_by_id)
@@ -315,7 +314,7 @@ def audit_data(data: dict, root: Path) -> dict:
     routes = ml.get("routes") if isinstance(ml.get("routes"), list) else []
     atlas = ml.get("atlas") if isinstance(ml.get("atlas"), dict) else {}
     if ml.get("atlas") is not None and not isinstance(ml.get("atlas"), dict):
-        errors.append("map_layout.atlas 必须是对象")
+        report.err("map", "map_layout.atlas 必须是对象")
 
     region_ids: set[str] = set()
     region_layers: set[str] = set()
@@ -323,48 +322,48 @@ def audit_data(data: dict, root: Path) -> dict:
     for i, r in enumerate(regions):
         where = f"regions[{i}]"
         if not isinstance(r, dict):
-            errors.append(f"{where} 不是对象")
+            report.err("map", f"{where} 不是对象")
             continue
         rid = r.get("id")
         if not isinstance(rid, str) or not rid.startswith("r_"):
-            errors.append(f"{where}.id 必须以 r_ 开头")
+            report.err("map", f"{where}.id 必须以 r_ 开头")
         elif rid in region_ids:
-            errors.append(f"{where}.id 重复：{rid}")
+            report.err("map", f"{where}.id 重复：{rid}")
         else:
             region_ids.add(rid)
         if not r.get("name"):
-            errors.append(f"{where}.name 不能为空")
+            report.err("map", f"{where}.name 不能为空")
         if r.get("shape") not in REGION_SHAPES:
-            errors.append(f"{where}.shape 必须是 land/sea/void")
+            report.err("map", f"{where}.shape 必须是 land/sea/void")
         if r.get("base") and r["base"] not in png_ids:
-            errors.append(f"{where}.base 不在可用底件：{r['base']}")
+            report.err("map", f"{where}.base 不在可用底件：{r['base']}")
         if "baseOpacity" in r and (not is_num(r["baseOpacity"]) or not 0 <= r["baseOpacity"] <= 1):
-            errors.append(f"{where}.baseOpacity 必须在 0–1")
+            report.err("map", f"{where}.baseOpacity 必须在 0–1")
         poly = r.get("polygon")
         if not isinstance(poly, list) or len(poly) < 3 or not all(
             isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1]) for p in poly
         ):
-            errors.append(f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
+            report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
         la = r.get("label_at")
         if la is not None and not (isinstance(la, list) and len(la) == 2 and in_pct(la[0]) and in_pct(la[1])):
-            errors.append(f"{where}.label_at 必须是 0–100 的 [x,y]")
+            report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")
         layer = r.get("layer")
         if layer:
             if layer not in places:
-                errors.append(f"{where}.layer 指向不存在的 place：{layer}")
+                report.err("map", f"{where}.layer 指向不存在的 place：{layer}")
             else:
                 region_layers.add(layer)
                 lv = levels.get(layer)
                 if lv is not None and lv not in (1, 2):
                     # 渲染侧对非 L1/L2 的区域直接丢弃（template/50-map-model.js），
                     # 必须在这里报出来：区域一定画不出来，属于数据建模错误。
-                    errors.append(
+                    report.err("map",
                         f"{where}（{rid}「{r.get('name')}」）.layer 指向 {layer}（L{lv}）："
                         "区域面只支持 L1/L2，这条区域不会渲染；"
                         "要画这个区域请指向它的 L1/L2 祖先，或改用 nodes/stamp")
                 pname = place_by_id[layer].get("name")
                 if r.get("name") and pname and r["name"] != pname:
-                    warnings.append(
+                    report.warn("map",
                         f"{where}.name「{r['name']}」与 layer 地点「{pname}」不一致；"
                         "区域名应与层根同名，不额外加大陆/海域/秘境等后缀")
 
@@ -374,77 +373,77 @@ def audit_data(data: dict, root: Path) -> dict:
     for i, n in enumerate(nodes):
         where = f"nodes[{i}]"
         if not isinstance(n, dict):
-            errors.append(f"{where} 不是对象")
+            report.err("map", f"{where} 不是对象")
             continue
         place = n.get("place")
         if place not in places:
-            errors.append(f"{where}.place 不存在：{place}")
+            report.err("map", f"{where}.place 不存在：{place}")
         if place in node_places:
-            errors.append(f"{where}.place 重复：{place}")
+            report.err("map", f"{where}.place 重复：{place}")
         node_places.add(place)
         if not in_pct(n.get("x")) or not in_pct(n.get("y")):
-            errors.append(f"{where}.x / y 必须是 0–100")
+            report.err("map", f"{where}.x / y 必须是 0–100")
         if n.get("rank", 2) not in (1, 2, 3):
-            errors.append(f"{where}.rank 必须是 1/2/3")
+            report.err("map", f"{where}.rank 必须是 1/2/3")
         if "label" in n and not isinstance(n["label"], bool):
-            errors.append(f"{where}.label 必须是布尔")
+            report.err("map", f"{where}.label 必须是布尔")
         if n.get("layer"):
             if n["layer"] not in places:
-                errors.append(f"{where}.layer 指向不存在的 place：{n['layer']}")
+                report.err("map", f"{where}.layer 指向不存在的 place：{n['layer']}")
             else:
                 node_layers.add(n["layer"])
                 node_layer_count[n["layer"]] = node_layer_count.get(n["layer"], 0) + 1
 
     if not nodes:
         if places:
-            warnings.append("places 有地点但 map_layout.nodes 为空：页面只会画底纸，先给主要地点写节点")
+            report.warn("map", "places 有地点但 map_layout.nodes 为空：页面只会画底纸，先给主要地点写节点")
         else:
-            warnings.append("places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
+            report.warn("map", "places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
 
     # 势力面：org 必须是实体，places/layer 必须存在；没有 polygon 时要用 places 算凸包。
     political = ml.get("political_regions")
     if political is not None and not isinstance(political, list):
-        errors.append("map_layout.political_regions 必须是数组")
+        report.err("map", "map_layout.political_regions 必须是数组")
     elif isinstance(political, list):
         entities = {e.get("id"): e for e in data.get("entities") or [] if e.get("id")}
         for i, pr in enumerate(political):
             where = f"political_regions[{i}]"
             if not isinstance(pr, dict):
-                errors.append(f"{where} 不是对象")
+                report.err("map", f"{where} 不是对象")
                 continue
             org = pr.get("org")
             if org not in entities:
-                errors.append(f"{where}.org 指向不存在的实体：{org}")
+                report.err("map", f"{where}.org 指向不存在的实体：{org}")
             elif entities[org].get("type") != "org":
-                errors.append(f"{where}.org 不是 org 类型：{org}")
+                report.err("map", f"{where}.org 不是 org 类型：{org}")
             ids = pr.get("places")
             if ids is not None and not isinstance(ids, list):
-                errors.append(f"{where}.places 必须是数组")
+                report.err("map", f"{where}.places 必须是数组")
                 ids = []
             for pid in ids or []:
                 if pid not in places:
-                    errors.append(f"{where}.places 指向不存在的 place：{pid}")
+                    report.err("map", f"{where}.places 指向不存在的 place：{pid}")
             layers = pr.get("layers")
             if layers is not None and not isinstance(layers, list):
-                errors.append(f"{where}.layers 必须是数组")
+                report.err("map", f"{where}.layers 必须是数组")
                 layers = []
             for lid in (layers or []) + ([pr["layer"]] if pr.get("layer") else []):
                 if lid not in places:
-                    errors.append(f"{where}.layer 指向不存在的 place：{lid}")
+                    report.err("map", f"{where}.layer 指向不存在的 place：{lid}")
             poly = pr.get("polygon")
             if poly is not None and (not isinstance(poly, list) or len(poly) < 3 or not all(
                     isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1])
                     for p in poly)):
-                errors.append(f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
+                report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
             la = pr.get("label_at")
             if la is not None and not (isinstance(la, list) and len(la) == 2
                                        and in_pct(la[0]) and in_pct(la[1])):
-                errors.append(f"{where}.label_at 必须是 0–100 的 [x,y]")
+                report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")
             op = pr.get("opacity")
             if op is not None and (not is_num(op) or not 0 <= op <= 1):
-                errors.append(f"{where}.opacity 必须在 0–1")
+                report.err("map", f"{where}.opacity 必须在 0–1")
             if not ids and not (isinstance(poly, list) and len(poly) >= 3):
-                warnings.append(f"{where} 既没有 places 也没有 polygon：势力面没有几何，画不出来")
+                report.warn("map", f"{where} 既没有 places 也没有 polygon：势力面没有几何，画不出来")
         stats["political_regions"] = len(political)
 
         # 势力漏图检查：L1/L2 地点在 attrs 里点名了某个 org，却没有任何势力面覆盖它。
@@ -486,7 +485,7 @@ def audit_data(data: dict, root: Path) -> dict:
                     if any(nm in val for nm in names):
                         hits.add(names[0])
             if hits and p["id"] not in covered_places:
-                warnings.append(
+                report.warn("map",
                     f"地点「{p.get('name')}」({p['id']}) 的归属线索指向"
                     f"「{'/'.join(sorted(hits))}」，但没有 political_regions 覆盖它："
                     "地图不会显示这块势力")
@@ -499,11 +498,11 @@ def audit_data(data: dict, root: Path) -> dict:
             continue
         level = p.get("level")
         if isinstance(level, int) and level != 1 and not p.get("map_layer"):
-            warnings.append(
+            report.warn("map",
                 f"层根「{p.get('name')}」({lid}) 是 L{level} 且未标 map_layer："
                 "层计算会上溯到上级，方向/距离证据不会记在这一层")
         if lid not in region_layers and node_layer_count.get(lid, 0) == 1:
-            warnings.append(
+            report.warn("map",
                 f"层「{p.get('name')}」({lid}) 只有 1 个节点且没有区域："
                 "确认它真的是独立地图层，还是应并入上一层")
 
@@ -511,21 +510,21 @@ def audit_data(data: dict, root: Path) -> dict:
     # build 却因 terrain.ridges/lakes 结构错误而拒绝出图。
     terrain = ml.get("terrain")
     if terrain is not None and not isinstance(terrain, dict):
-        errors.append("map_layout.terrain 必须是对象")
+        report.err("map", "map_layout.terrain 必须是对象")
     if isinstance(terrain, dict):
         # 与 validate.py 的 TERRAIN_KEYS 保持一致
         unknown_terrain = set(terrain) - {"ridges", "rivers", "lakes", "islets"}
         if unknown_terrain:
-            errors.append(f"terrain 含未知子键：{sorted(unknown_terrain)}")
+            report.err("map", f"terrain 含未知子键：{sorted(unknown_terrain)}")
 
         def check_points(pts, where, n):
             if not isinstance(pts, list) or len(pts) < n:
-                errors.append(f"{where} 至少需要 {n} 个点")
+                report.err("map", f"{where} 至少需要 {n} 个点")
                 return
             for pt in pts:
                 if (not isinstance(pt, (list, tuple)) or len(pt) != 2
                         or not in_pct(pt[0]) or not in_pct(pt[1])):
-                    errors.append(f"{where} 的坐标必须是 [0–100, 0–100]")
+                    report.err("map", f"{where} 的坐标必须是 [0–100, 0–100]")
                     break
 
         for coll, poly_key, poly_n in (("ridges", "points", 2), ("rivers", "points", 2),
@@ -534,133 +533,133 @@ def audit_data(data: dict, root: Path) -> dict:
             if items is None:
                 continue
             if not isinstance(items, list):
-                errors.append(f"terrain.{coll} 必须是 list")
+                report.err("map", f"terrain.{coll} 必须是 list")
                 continue
             for i, item in enumerate(items):
                 where = f"terrain.{coll}[{i}]"
                 if not isinstance(item, dict):
-                    errors.append(f"{where} 条目必须是对象")
+                    report.err("map", f"{where} 条目必须是对象")
                     continue
                 check_points(item.get(poly_key), f"{where} {poly_key}", poly_n)
                 w = item.get("width")
                 if w is not None and not (is_num(w) and 0 < w <= 6):
-                    errors.append(f"{where} width 越界：{w}")
+                    report.err("map", f"{where} width 越界：{w}")
                 ref = item.get("region")
                 if ref is not None and ref not in region_ids:
-                    errors.append(f"{where} region 不存在：{ref}")
+                    report.err("map", f"{where} region 不存在：{ref}")
                 name = item.get("name")
                 if name is not None and (not isinstance(name, str) or len(name) > 20):
-                    errors.append(f"{where} name 超过 20 字或类型错误：{name}")
+                    report.err("map", f"{where} name 超过 20 字或类型错误：{name}")
 
         islets = terrain.get("islets")
         if islets is not None and not isinstance(islets, list):
-            errors.append("terrain.islets 必须是 list")
+            report.err("map", "terrain.islets 必须是 list")
             islets = []
         else:
             islets = islets or []
         for i, islet in enumerate(islets):
             if not isinstance(islet, dict) or not in_pct(islet.get("x")) or not in_pct(islet.get("y")):
-                errors.append(f"terrain.islets[{i}] 必须是 {{x,y,r}} 对象且坐标 0–100")
+                report.err("map", f"terrain.islets[{i}] 必须是 {{x,y,r}} 对象且坐标 0–100")
             elif not is_num(islet.get("r")) or islet["r"] <= 0:
-                errors.append(f"terrain.islets[{i}].r 必须是正数")
+                report.err("map", f"terrain.islets[{i}].r 必须是正数")
 
     for i, rt in enumerate(routes):
         where = f"routes[{i}]"
         if not isinstance(rt, dict):
-            errors.append(f"{where} 不是对象")
+            report.err("map", f"{where} 不是对象")
             continue
         if rt.get("s") not in places or rt.get("t") not in places:
-            errors.append(f"{where}.s/t 必须是已有 places id")
+            report.err("map", f"{where}.s/t 必须是已有 places id")
         if rt.get("kind") not in ROUTE_KINDS:
-            errors.append(f"{where}.kind 必须是 portal/travel_path/road/river")
+            report.err("map", f"{where}.kind 必须是 portal/travel_path/road/river")
 
     if atlas:
         title = atlas.get("title")
         if title is not None:
             if not isinstance(title, dict):
-                errors.append("atlas.title 必须是对象")
+                report.err("map", "atlas.title 必须是对象")
             else:
                 if not title.get("text"):
-                    errors.append("atlas.title.text 不能为空")
+                    report.err("map", "atlas.title.text 不能为空")
                 if title.get("direction", "vertical") not in ("vertical", "horizontal"):
-                    errors.append("atlas.title.direction 必须是 vertical/horizontal")
+                    report.err("map", "atlas.title.direction 必须是 vertical/horizontal")
         seal = atlas.get("seal")
         if seal is not None:
             if not isinstance(seal, dict):
-                errors.append("atlas.seal 必须是对象")
+                report.err("map", "atlas.seal 必须是对象")
             else:
                 ch = seal.get("ch")
                 if not isinstance(ch, str) or len(ch) != 1 or ch.isspace():
-                    errors.append("atlas.seal.ch 必须是单个非空白字符")
+                    report.err("map", "atlas.seal.ch 必须是单个非空白字符")
         compass = atlas.get("compass")
         if compass not in (None, False) and not isinstance(compass, dict):
-            errors.append("atlas.compass 必须是对象或 false")
+            report.err("map", "atlas.compass 必须是对象或 false")
         if isinstance(compass, dict) and not (in_pct(compass.get("x")) and in_pct(compass.get("y"))):
-            errors.append("atlas.compass.x/y 必须是 0–100")
+            report.err("map", "atlas.compass.x/y 必须是 0–100")
 
         markers = atlas.get("markers", {})
         if markers is not None and not isinstance(markers, dict):
-            errors.append("atlas.markers 必须是对象")
+            report.err("map", "atlas.markers 必须是对象")
         elif isinstance(markers, dict):
             for place, kind in markers.items():
                 if place not in places:
-                    errors.append(f"atlas.markers 指向不存在的 place：{place}")
+                    report.err("map", f"atlas.markers 指向不存在的 place：{place}")
                 if kind not in MARKER_TYPES:
-                    errors.append(f"atlas.markers[{place}] 非法类型：{kind}")
+                    report.err("map", f"atlas.markers[{place}] 非法类型：{kind}")
 
         title_by_layer = atlas.get("titleByLayer", {})
         if title_by_layer is not None and not isinstance(title_by_layer, dict):
-            errors.append("atlas.titleByLayer 必须是对象")
+            report.err("map", "atlas.titleByLayer 必须是对象")
         elif isinstance(title_by_layer, dict):
             known_layers = region_layers | node_layers
             for layer, spec in title_by_layer.items():
                 if layer not in known_layers:
-                    warnings.append(f"atlas.titleByLayer 的层不在当前节点/区域里：{layer}")
+                    report.warn("map", f"atlas.titleByLayer 的层不在当前节点/区域里：{layer}")
                 if not isinstance(spec, dict):
-                    errors.append(f"atlas.titleByLayer[{layer}] 必须是对象")
+                    report.err("map", f"atlas.titleByLayer[{layer}] 必须是对象")
 
         stamps = atlas.get("stamps", [])
         if stamps is not None and not isinstance(stamps, list):
-            errors.append("atlas.stamps 必须是数组")
+            report.err("map", "atlas.stamps 必须是数组")
         elif isinstance(stamps, list):
             used_assets = set()
             for i, s in enumerate(stamps):
                 where = f"atlas.stamps[{i}]"
                 if not isinstance(s, dict):
-                    errors.append(f"{where} 不是对象")
+                    report.err("map", f"{where} 不是对象")
                     continue
                 asset = s.get("asset")
                 if asset not in png_ids:
-                    errors.append(f"{where}.asset 不在 manifest 的 web 资产：{asset}")
+                    report.err("map", f"{where}.asset 不在 manifest 的 web 资产：{asset}")
                 else:
                     used_assets.add(asset)
                 attach = s.get("attach")
                 if attach:
                     if attach not in places:
-                        errors.append(f"{where}.attach 指向不存在的 place：{attach}")
+                        report.err("map", f"{where}.attach 指向不存在的 place：{attach}")
                     if attach not in node_places:
-                        errors.append(f"{where}.attach 指向的 place 没有节点，无法定位：{attach}")
+                        report.err("map", f"{where}.attach 指向的 place 没有节点，无法定位：{attach}")
                 else:
                     if not in_pct(s.get("x")) or not in_pct(s.get("y")):
-                        errors.append(f"{where} 无 attach 时 x/y 必须是 0–100")
+                        report.err("map", f"{where} 无 attach 时 x/y 必须是 0–100")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):
-                    errors.append(f"{where}.w 必须是 (0,100] 的数字")
+                    report.err("map", f"{where}.w 必须是 (0,100] 的数字")
                 if "opacity" in s and (not is_num(s["opacity"]) or not 0 <= s["opacity"] <= 1):
-                    errors.append(f"{where}.opacity 必须在 0–1")
+                    report.err("map", f"{where}.opacity 必须在 0–1")
                 layer = s.get("layer")
                 if layer and layer not in (region_layers | node_layers):
-                    warnings.append(f"{where}.layer 不在当前层集合：{layer}")
+                    report.warn("map", f"{where}.layer 不在当前层集合：{layer}")
             stats["assets_used"] = len(used_assets)
 
         for key in ("seaTexture", "terrainStamps"):
             if key in atlas and not isinstance(atlas[key], bool):
-                errors.append(f"atlas.{key} 必须是布尔")
+                report.err("map", f"atlas.{key} 必须是布尔")
         palette = atlas.get("palette")
         if palette is not None and not isinstance(palette, dict):
-            errors.append("atlas.palette 必须是对象")
+            report.err("map", "atlas.palette 必须是对象")
 
     # 主图双尺度：取值校验与提示对默认配置同样生效，所以放在 `if atlas` 之外
-    _audit_two_scale(data, atlas, nodes, errors, warnings, stats)
+    _audit_two_scale(data, atlas, nodes, report, stats)
 
     stats.update({
         "regions": len(regions),
@@ -672,7 +671,7 @@ def audit_data(data: dict, root: Path) -> dict:
         "stamps": len(atlas.get("stamps", []) or []),
         "has_atlas": bool(atlas),
     })
-    return {"errors": errors, "warnings": warnings, "stats": stats}
+    return report.as_result(stats=stats)
 
 
 # ---------- seed：首次从 places 铺地图节点 ----------

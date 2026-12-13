@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .book import CONFIDENCE_RANK
+from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
@@ -21,19 +22,12 @@ CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 # 占位式 id：多个实体共用同一个，merge 无从判断它指谁。
 PLACEHOLDER_ID_RE = re.compile(r"^e_(?:(?:new|tmp|temp|null|none)_?\d{1,6}|\d{1,4})$")
-CH_RE = re.compile(r"ch(\d+)")
 
 
 def _entity_parent_msg(name, parent):
     """parent 写实体 id 的统一文案：单批/跨批共用，--all 好去重。"""
     return (f"地点 {name} 的 parent={parent} 是实体 id；parent 只表达地理包含，"
             "必须写地点 id 或地名。势力归属放 attrs.所属势力（势力有驻地地点时挂驻地）")
-
-
-def _chapter_of(msg: str):
-    """从错误文案里取章号，取不到就 None（只用于台账归类，不参与判定）。"""
-    m = CH_RE.search(str(msg))
-    return int(m.group(1)) if m else None
 
 
 # 目录索引沿用旧名字：设计文档与既有调用方按 KnownRefs 称呼它，实现已收敛到
@@ -50,25 +44,22 @@ def check(batch, meta, chapters_dir, records=None, known=None):
     """
     has_catalog = known is not None
 
-    errors, warnings = [], []
-
-    def add(level, code, msg):
-        (errors if level == "error" else warnings).append(msg)
-        if records is not None:
-            # 坐标写错时消息里的 ch420 是 agent 声称的章号，不是真章号，不记。
-            chapter = None if code == "evidence_coord_format" else _chapter_of(msg)
-            records.append({"code": code, "level": level,
-                            "message": msg, "chapter": chapter})
+    report = Report()
 
     def err(code, msg):
-        add("error", code, msg)
+        report.err(code, msg)
 
     def warn(code, msg):
-        add("warning", code, msg)
+        report.warn(code, msg)
+
+    def result():
+        if records is not None:
+            records.extend(report.records())
+        return report.messages(LEVEL_ERROR), report.messages(LEVEL_WARNING)
 
     if not isinstance(batch, dict):
         err("batch_not_object", "批次不是 JSON 对象")
-        return errors, warnings
+        return result()
 
     ids = set()
     name_index: dict[str, set[str]] = {}
@@ -357,6 +348,12 @@ def check(batch, meta, chapters_dir, records=None, known=None):
         # 证据规则与 validate.py 共用一份实现：坐标写法、段落越界、quote 形状/命中，
         # 写完批次当场发现，不用等 merge 后的 validate。
         class _LintReport:
+            """把 EvidenceChecker 的 (规则, 文案, 码) 接到 Report 上。
+
+            lint 的失败台账只认机器码，没给具体码的证据问题统一记 evidence；
+            这条兜底口径是 lint 自己的，validate 那边照旧打「证据」。
+            """
+
             def err(self, _rule, msg, code=""):
                 err(code or "evidence", msg)
 
@@ -376,7 +373,7 @@ def check(batch, meta, chapters_dir, records=None, known=None):
     _places()
     _foreshadows()
     _evidence()
-    return errors, warnings
+    return result()
 
 
 
@@ -388,9 +385,10 @@ def check_cross_batch(pairs):
     才撞车；也看不见「parent 写的 id/地名在整本书里都不存在」，merge 会把它
     静默置空。这些规则只能看全部批次，所以挂在 `--all` 上，merge 也调这里。
 
-    返回 (errors, warnings)；错误码口径与 `check()` 一致，便于 failures 归类。
+    返回 (errors, warnings)；跨批问题的机器码统一记 cross_batch，与 `check()`
+    的单批码区分开。
     """
-    errors, warnings = [], []
+    report = Report()
     id_collections = {}   # id -> {entities, places, concepts, foreshadows, volumes}
     place_names = {}      # 地点 id -> 地名集合
     name_ids = {}         # 归一化地名 -> 地点 id 集合
@@ -434,14 +432,14 @@ def check_cross_batch(pairs):
     for pid, names in sorted(place_names.items()):
         if len(names) > 1:
             shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
-            errors.append(
+            report.err("cross_batch",
                 f"地点 id 冲突：{pid} 被 {len(names)} 个地名共用（{shown}）；"
                 "一个 id 只能对应一个地名，改批次里重复的 id 再合并")
 
     # 2) 跨表重名：id 要跨 entities / places / concepts / foreshadows / volumes 唯一。
     for ident, colls in sorted(id_collections.items()):
         if len(colls) > 1:
-            errors.append(
+            report.err("cross_batch",
                 f"id 跨表重名：{ident} 同时出现在 {'、'.join(sorted(colls))}；"
                 "id 必须全局唯一")
 
@@ -455,7 +453,7 @@ def check_cross_batch(pairs):
             if parent in entity_ids:
                 # parent 写实体 id：merge 会清空父级、改塞 attrs.所属势力，
                 # 地点随即变成无根。这不是「可接受的归属写法」，直接报错。
-                errors.append(_entity_parent_msg(
+                report.err("cross_batch", _entity_parent_msg(
                     str(p.get("name") or p.get("id")), parent))
                 continue
             if parent in place_names or norm(parent) in name_ids:
@@ -466,18 +464,18 @@ def check_cross_batch(pairs):
             seen.add(key)
             unresolved.append((fname, key[0], parent))
     for fname, name, parent in unresolved[:8]:
-        errors.append(
+        report.err("cross_batch",
             f"地点 {name} 的 parent={parent} 在全部批次里找不到（{fname}）；"
             "merge 会把它置空，请改成地点 id 或地名")
     if len(unresolved) > 8:
-        errors.append(f"另有 {len(unresolved) - 8} 个地点的 parent 解析不到")
+        report.err("cross_batch", f"另有 {len(unresolved) - 8} 个地点的 parent 解析不到")
 
     # 4) 一个地名对应多个 id：合并保留先出现的，换批次顺序就换 id。
     # 被丢弃 id 的子地点 parent 引用会被 merge 重映射到保留的 id，不会再悬空；
     # 但 id 本身会随批次顺序漂移，仍建议后续批次沿用首次的 id。
     for name, ids in sorted(name_ids.items()):
         if len(ids) > 1:
-            warnings.append(
+            report.warn("cross_batch",
                 f"地名「{name}」在不同批次用了 {len(ids)} 个 id"
                 f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个（子地点引用会自动重映射），"
                 "建议统一成首次的 id")
@@ -487,14 +485,14 @@ def check_cross_batch(pairs):
     for eid, names in sorted(entity_names.items()):
         if len(names) > 1:
             shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
-            errors.append(
+            report.err("cross_batch",
                 f"实体 id 冲突：{eid} 被 {len(names)} 个正名共用（{shown}）；"
                 "一个 id 只能对应一个实体，改批次里重复的 id 再合并")
     for key, ids in sorted(entity_name_ids.items()):
         if len(ids) > 1:
             shown = entity_name_display.get(key, key[0])
             kind = f"（{key[1]}）" if key[1] else ""
-            warnings.append(
+            report.warn("cross_batch",
                 f"实体「{shown}」{kind}在不同批次用了 {len(ids)} 个 id"
                 f"（{'、'.join(sorted(ids))}）；merge 会按名字并簇，"
                 "建议统一成首次的 id，避免成员随批次顺序漂移")
@@ -512,10 +510,10 @@ def check_cross_batch(pairs):
             parent_p = place_by_id.get(candidates[0]) if candidates else None
         parent_branch = parent_p.get("branch") if isinstance(parent_p, dict) else None
         if parent_branch and parent_branch != branch:
-            errors.append(
+            report.err("cross_batch",
                 f"地点 {p.get('name') or pid} 的 branch={branch} 与父级 "
                 f"{parent_p.get('name') or parent_p.get('id')} 的 branch={parent_branch} "
                 "不一致；branch 必须与父级相同，按 references/place-taxonomy.md 改")
-    return errors, warnings
+    return report.messages(LEVEL_ERROR), report.messages(LEVEL_WARNING)
 
 

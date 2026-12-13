@@ -39,6 +39,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.diagnostics import (LEVEL_ERROR, LEVEL_INFO, LEVEL_WARNING,  # noqa: E402
+                                    Report)
 from novel_atlas.merge.places import (PLACE_FIELDS, PLACE_OVERRIDES,  # noqa: E402
                                       add_place_overrides, read_place_overrides,
                                       write_place_overrides)
@@ -245,43 +247,43 @@ def audit_places(data: dict) -> dict:
     names = sorted((p for p in places if len(p.get("name") or "") >= 2),
                    key=lambda p: len(p["name"]), reverse=True)
     roots = [p for p in places if not p.get("parent")]
-    issues, hints, neighbors = [], [], []
+    # 结构问题 / 较可能线索 / 邻接参考 分别对应 error / warning / info：
+    # 三级只有一处定义，返回时再按级别还原成原来那三栏。
+    report = Report()
 
     for p in places:
         lv, branch = p.get("level"), p.get("branch")
         parent = by_id.get(p.get("parent")) if p.get("parent") else None
         if p.get("parent") and parent is None:
-            issues.append({"code": "断链", "place": p.get("name"),
-                           "detail": f"parent={p['parent']} 不存在"})
+            report.err("断链", f"parent={p['parent']} 不存在",
+                       data={"place": p.get("name")})
             continue
         if not isinstance(lv, int) or isinstance(lv, bool) or lv not in (1, 2, 3, 4):
-            issues.append({"code": "缺层级", "place": p.get("name"),
-                           "detail": f"level={lv!r}"})
+            report.err("缺层级", f"level={lv!r}", data={"place": p.get("name")})
             continue
         if lv == 1 and p.get("parent"):
-            issues.append({"code": "L1有父级", "place": p.get("name"),
-                           "detail": p["parent"]})
+            report.err("L1有父级", p["parent"], data={"place": p.get("name")})
         if lv > 1 and not p.get("parent"):
-            issues.append({"code": "缺父级", "place": p.get("name"),
-                           "detail": f"L{lv} 没有 parent"})
+            report.err("缺父级", f"L{lv} 没有 parent", data={"place": p.get("name")})
         if lv == 1 and not p.get("parent") and branch == "continent" \
                 and not p.get("virtual") and type_level(p.get("name") or "") == 4:
-            issues.append({"code": "L1结构", "place": p.get("name"),
-                           "detail": "宗门/洞府/殿阁不能当地理根节点"})
+            report.err("L1结构", "宗门/洞府/殿阁不能当地理根节点",
+                       data={"place": p.get("name")})
         if parent:
             plv = parent.get("level")
             if isinstance(plv, int) and lv < plv:
                 # 子级类型低于父级：多半是类型标反，但不阻断（taxonomy 允许跨级）。
-                hints.append({"code": "层级倒挂", "place": p.get("name"),
-                              "detail": f"L{lv} 低于父级 {parent.get('name')} L{plv}，"
-                                        "检查是否标反（不阻断）"})
+                report.warn("层级倒挂",
+                            f"L{lv} 低于父级 {parent.get('name')} L{plv}，"
+                            "检查是否标反（不阻断）",
+                            data={"place": p.get("name")})
             if branch and parent.get("branch") and branch != parent["branch"]:
-                issues.append({"code": "分支不一致", "place": p.get("name"),
-                               "detail": f"{branch} / 父级 {parent.get('branch')}"})
+                report.err("分支不一致", f"{branch} / 父级 {parent.get('branch')}",
+                           data={"place": p.get("name")})
             pf, cf = parent.get("first_ch"), p.get("first_ch")
             if isinstance(pf, int) and isinstance(cf, int) and pf > cf:
-                hints.append({"code": "首现倒挂", "place": p.get("name"),
-                              "detail": f"ch{cf} 早于父级 {parent.get('name')} ch{pf}"})
+                report.warn("首现倒挂", f"ch{cf} 早于父级 {parent.get('name')} ch{pf}",
+                            data={"place": p.get("name")})
 
         # 简介线索只是证据：把简介里出现的其他地点、语气（包含/邻近）和当前父级
         # 一起列出来，由 agent 回原文判断要不要改 parent。脚本不自动定父级。
@@ -294,17 +296,13 @@ def audit_places(data: dict) -> dict:
             # 只列同级或更上位的地点；更下位的多半是简介在描述子地点。
             if isinstance(qlv, int) and isinstance(lv, int) and qlv > lv:
                 continue
-            item = {
-                "code": "简介线索",
-                "place": p.get("name"),
-                "detail": f"当前父级 {current or '—'}；简介提到 {hit['name']}"
-                          f"(L{qlv if qlv is not None else '?'}，{hit['kind']})："
-                          f"「{hit['snippet']}」",
-            }
+            detail = (f"当前父级 {current or '—'}；简介提到 {hit['name']}"
+                      f"(L{qlv if qlv is not None else '?'}，{hit['kind']})："
+                      f"「{hit['snippet']}」")
             if hit["kind"] == "包含":
-                hints.append(item)
+                report.warn("简介线索", detail, data={"place": p.get("name")})
             else:
-                neighbors.append(item)
+                report.info("简介线索", detail, data={"place": p.get("name")})
 
     # 重名只提示，不直接判错：同名地点在不同地域是允许的。
     seen = {}
@@ -312,16 +310,15 @@ def audit_places(data: dict) -> dict:
         seen.setdefault(p.get("name"), []).append(p.get("id"))
     for name, ids in seen.items():
         if name and len(ids) > 1:
-            hints.append({"code": "重名", "place": name,
-                          "detail": "、".join(ids)})
+            report.warn("重名", "、".join(ids), data={"place": name})
 
     return {
         "total": len(places),
         "roots": [{"id": p.get("id"), "name": p.get("name"),
                    "level": p.get("level")} for p in roots],
-        "issues": issues,
-        "hints": hints,
-        "neighbors": neighbors,
+        "issues": report.audit_rows(LEVEL_ERROR),
+        "hints": report.audit_rows(LEVEL_WARNING),
+        "neighbors": report.audit_rows(LEVEL_INFO),
     }
 
 

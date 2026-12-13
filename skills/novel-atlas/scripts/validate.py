@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
                               read_json)
+from novel_atlas.diagnostics import Report  # noqa: E402,F401  (再导出给 build/project)
 from novel_atlas.enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES,  # noqa: E402
                                GEO_BRANCHES, HOOK_TYPES, RELATION_TYPES)
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
@@ -58,17 +59,8 @@ ID_PREFIX = {"entities": "e_", "places": "p_", "concepts": "c_",
              "volumes": "v"}
 
 
-class Report:
-    def __init__(self):
-        self.errors = []
-        self.warnings = []
-
-    # code 是可选的稳定错误码（Ascii），只给下游的失败台账用，不影响输出文案。
-    def err(self, rule, msg, code=""):
-        self.errors.append((rule, msg))
-
-    def warn(self, rule, msg, code=""):
-        self.warnings.append((rule, msg))
+# Report 收在 novel_atlas.diagnostics：错误码、章号定位与汇总只有一份实现。
+# 这里保留同名再导出，`from validate import Report` 的调用方与测试不用改。
 
 
 def num(x):
