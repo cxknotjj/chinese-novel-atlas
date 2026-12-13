@@ -38,333 +38,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
-from novel_atlas.diagnostics import (LEVEL_ERROR, LEVEL_INFO, LEVEL_WARNING,  # noqa: E402
-                                    Report)
-from novel_atlas.merge.places import (PLACE_FIELDS, PLACE_OVERRIDES,  # noqa: E402
-                                      add_place_overrides, read_place_overrides,
-                                      write_place_overrides)
-from novel_atlas.places_taxonomy import type_branch, type_level  # noqa: E402
+from novel_atlas.places import (audit_places, derive, plan,  # noqa: E402,F401
+                                structure_issues, write_back)
+from novel_atlas.places.report import (audit_report, print_audit,  # noqa: E402
+                                       print_rows, print_summary, print_written,
+                                       write_derive_report)
+from novel_atlas.places_taxonomy import type_level  # noqa: E402,F401  (旧测试从入口取规则)
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
-
-# 地点的「归属势力」可能写在多个键里，和查看器的口径保持一致。
-OWNER_KEYS = ("所属势力", "门派", "势力", "所属")
-
-
-def owner_name(place: dict) -> str:
-    attrs = place.get("attrs") or {}
-    for key in OWNER_KEYS:
-        value = attrs.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
-
-
-def resolve_owner_seat(place: dict, by_id: dict[str, dict],
-                       entities: list[dict] | None) -> tuple[str, str]:
-    """按所属势力的驻地找地理父级。
-
-    势力可以同时是地点：宗门/家族/帮派占据的山门、山谷、宅院本身就在
-    `places` 里。这里不把实体 id 写进 `parent`，而是找到该势力 `attrs.驻地`
-    对应的地点，再把父级指过去；找不到就返回空，交给人工判定。
-    """
-    owner = owner_name(place)
-    if not owner:
-        return "", ""
-    org = next((e for e in (entities or [])
-                if e.get("type") == "org" and e.get("name") == owner), None)
-    if not org:
-        return "", ""
-    attrs = org.get("attrs") or {}
-    seat = ""
-    for key in ("驻地", "山门", "宗门", "所在地"):
-        value = attrs.get(key)
-        if isinstance(value, str) and value.strip():
-            seat = value.strip()
-            break
-    if not seat:
-        return "", ""
-    matched = [p for p in by_id.values() if p.get("name") == seat]
-    if len(matched) != 1 or matched[0].get("id") == place.get("id"):
-        return "", ""
-    return matched[0]["id"], f"所属势力 {owner} 的驻地「{seat}」"
-
-
-def derive(place: dict, by_id: dict[str, dict],
-           entities: list[dict] | None = None) -> tuple[dict, str]:
-    """返回 ({level, branch}, 依据)。拿不准的字段不放进结果。
-
-    `level` 表示地理类型，不是 parent 深度：名称能看出类型时直接用名称类型，
-    允许跨级（城池 L3 直接挂大陆 L1，不虚构中间的 L2）；名称没有类型词时才
-    退回「父级 + 1」做保守推导。同级嵌套（国下挂州）同样由名称类型自然得出。
-
-    没有 `parent` 时先看 `attrs` 的所属势力：势力在 `places` 里有驻地地点，
-    就用驻地当父级（结果里带 `parent`）；否则仍按根节点处理并标复核。
-    """
-    name = place.get("name") or ""
-    parent_id = place.get("parent") or ""
-    parent = by_id.get(parent_id)
-    out, why = {}, []
-
-    if parent_id and parent is None:
-        # 断链的父级不能当根节点处理，否则会把错结构包装成合法 L1
-        return {}, "父级 %s 不存在" % parent_id
-
-    if not parent_id:
-        seat_id, seat_why = resolve_owner_seat(place, by_id, entities)
-        if seat_id:
-            parent_id = seat_id
-            parent = by_id.get(seat_id)
-            out["parent"] = seat_id
-            why.append(seat_why + "，回挂为父级")
-
-    if isinstance(place.get("level"), int):
-        # 已有 level 的一律保留，只补 branch（避免覆盖人工判定）
-        out["level"] = place["level"]
-        why.append("保留已有 L%d" % place["level"])
-
-    hint = type_level(name)
-    if "level" in out:
-        pass
-    elif parent is None:
-        if hint == 4 and not place.get("virtual"):
-            # 宗门/洞府/殿阁这类结构不可能是地理根节点；宁可留空等人工补
-            # 父级，也不要把一间石屋兜底成和大陆并列的 L1。
-            why.append("名称像 L4（宗门/洞府/殿阁）但没有父级，需人工补")
-        else:
-            # 其他根节点只能是 L1；名称像 L2+ 说明缺一个父级容器，需要人工补
-            out["level"] = 1
-            why.append("无父级→L1" + ("（名称像 L%d，疑似缺父级容器，复核）" % hint
-                                      if hint and hint > 1 else ""))
-    else:
-        pl = parent.get("level")
-        if isinstance(pl, int):
-            if hint is not None:
-                # 名称类型优先：level 是地理类型，父子可以跨级。
-                out["level"] = hint
-                why.append("名称类型 L%d" % hint + (
-                    "（跨级挂在 L%d 下，属合法关系）" % pl if hint != pl + 1 else ""))
-            else:
-                out["level"] = min(pl + 1, 4)
-                why.append("父级 L%d→L%d（名称无类型词，按结构取）" % (pl, out["level"]))
-        else:
-            why.append("父级 %s 自己也缺层级" % parent.get("id"))
-
-    if "branch" not in out:
-        b = type_branch(name)
-        if parent is not None and parent.get("branch"):
-            out["branch"] = parent["branch"]
-            why.append("继承父级 %s" % parent["branch"])
-        elif b:
-            out["branch"] = b
-            why.append("名称分支 %s" % b)
-        elif parent is None:
-            out["branch"] = "continent"
-            why.append("根节点默认 continent（低置信）")
-
-    return out, "；".join(why) or "无法推导"
-
-
-# ---------- 地点树审计 ----------
-# 简介里出现另一个地点名时，用相邻词判断它是在说「包含」还是「相邻/方向」。
-# 脚本只把同级或更上位的「包含」语气列成较可能线索，邻近/方向另列参考；
-# 是否真的改 parent，由 agent 回原文判断。
-CONTAIN_AFTER = (
-    "内", "中", "里", "上", "下", "边缘", "境内", "地界", "深处", "腹内",
-    "山顶", "山腹", "谷内", "城中", "城内", "城外", "村中", "岛上",
-    "岛西", "岛东", "山脚", "峰顶", "峰腰", "外围", "旁", "侧",
-)
-NEIGHBOR_AFTER = (
-    "交界", "相邻", "紧邻", "靠近", "边界", "入口", "外", "附近", "相隔",
-    "对面", "西", "东", "南", "北",
-)
-NEIGHBOR_BEFORE = ("通往", "通向", "连接")
-CONTAIN_BEFORE = ("位于", "地处", "在", "属于", "归属", "进入",
-                  "深入", "抵达", "来到")
-
-# 这些名字在简介里经常是普通名词（「石屋内分设单间」），不是特指某个地点。
-GENERIC_PLACE_NAMES = {
-    "石屋", "石室", "药园", "大殿", "洞府", "密室", "阁楼", "茶馆",
-    "客栈", "坊市", "山谷", "山脉", "小岛", "荒岛", "村落", "森林", "沼泽",
-}
-
-
-def _mention_kind(desc: str, start: int, name: str) -> str:
-    after = desc[start + len(name):start + len(name) + 6]
-    before = desc[max(0, start - 6):start]
-    if any(after.startswith(w) for w in NEIGHBOR_AFTER):
-        return "邻近"
-    if any(before.endswith(w) for w in NEIGHBOR_BEFORE):
-        return "邻近"
-    if any(after.startswith(w) for w in CONTAIN_AFTER):
-        return "包含"
-    if any(before.endswith(w) for w in CONTAIN_BEFORE):
-        return "包含"
-    return "其他"
-
-
-def _ancestors(place: dict, by_id: dict[str, dict]) -> set[str]:
-    out, cur, seen = set(), place.get("parent"), set()
-    while cur and cur in by_id and cur not in seen:
-        seen.add(cur)
-        out.add(cur)
-        cur = by_id[cur].get("parent")
-    return out
-
-
-def _desc_mentions(place: dict, names: list[dict]) -> list[dict]:
-    """按最长地名优先扫简介，避免「某山」被「某山脉」抢先匹配。"""
-    desc = place.get("desc") or ""
-    hits, used = [], []
-    for other in names:
-        if other.get("id") == place.get("id") or other.get("name") in GENERIC_PLACE_NAMES:
-            continue
-        start = 0
-        while True:
-            i = desc.find(other["name"], start)
-            if i < 0:
-                break
-            end = i + len(other["name"])
-            if any(a <= i < b or a < end <= b for a, b in used):
-                start = i + 1
-                continue
-            used.append((i, end))
-            hits.append({
-                "id": other.get("id"),
-                "name": other.get("name"),
-                "level": other.get("level"),
-                "kind": _mention_kind(desc, i, other["name"]),
-                "snippet": desc[max(0, i - 16):end + 20],
-            })
-            start = end
-    return hits
-
-
-def audit_places(data: dict) -> dict:
-    """只读审计：树结构 + 简介里的父级线索。"""
-    places = data.get("places") or []
-    by_id = {p.get("id"): p for p in places}
-    names = sorted((p for p in places if len(p.get("name") or "") >= 2),
-                   key=lambda p: len(p["name"]), reverse=True)
-    roots = [p for p in places if not p.get("parent")]
-    # 结构问题 / 较可能线索 / 邻接参考 分别对应 error / warning / info：
-    # 三级只有一处定义，返回时再按级别还原成原来那三栏。
-    report = Report()
-
-    for p in places:
-        lv, branch = p.get("level"), p.get("branch")
-        parent = by_id.get(p.get("parent")) if p.get("parent") else None
-        if p.get("parent") and parent is None:
-            report.err("断链", f"parent={p['parent']} 不存在",
-                       data={"place": p.get("name")})
-            continue
-        if not isinstance(lv, int) or isinstance(lv, bool) or lv not in (1, 2, 3, 4):
-            report.err("缺层级", f"level={lv!r}", data={"place": p.get("name")})
-            continue
-        if lv == 1 and p.get("parent"):
-            report.err("L1有父级", p["parent"], data={"place": p.get("name")})
-        if lv > 1 and not p.get("parent"):
-            report.err("缺父级", f"L{lv} 没有 parent", data={"place": p.get("name")})
-        if lv == 1 and not p.get("parent") and branch == "continent" \
-                and not p.get("virtual") and type_level(p.get("name") or "") == 4:
-            report.err("L1结构", "宗门/洞府/殿阁不能当地理根节点",
-                       data={"place": p.get("name")})
-        if parent:
-            plv = parent.get("level")
-            if isinstance(plv, int) and lv < plv:
-                # 子级类型低于父级：多半是类型标反，但不阻断（taxonomy 允许跨级）。
-                report.warn("层级倒挂",
-                            f"L{lv} 低于父级 {parent.get('name')} L{plv}，"
-                            "检查是否标反（不阻断）",
-                            data={"place": p.get("name")})
-            if branch and parent.get("branch") and branch != parent["branch"]:
-                report.err("分支不一致", f"{branch} / 父级 {parent.get('branch')}",
-                           data={"place": p.get("name")})
-            pf, cf = parent.get("first_ch"), p.get("first_ch")
-            if isinstance(pf, int) and isinstance(cf, int) and pf > cf:
-                report.warn("首现倒挂", f"ch{cf} 早于父级 {parent.get('name')} ch{pf}",
-                            data={"place": p.get("name")})
-
-        # 简介线索只是证据：把简介里出现的其他地点、语气（包含/邻近）和当前父级
-        # 一起列出来，由 agent 回原文判断要不要改 parent。脚本不自动定父级。
-        anc = _ancestors(p, by_id)
-        current = parent.get("name") if parent else ""
-        for hit in _desc_mentions(p, names):
-            if hit["kind"] == "其他" or hit["id"] in anc or hit["name"] == current:
-                continue
-            qlv = hit["level"]
-            # 只列同级或更上位的地点；更下位的多半是简介在描述子地点。
-            if isinstance(qlv, int) and isinstance(lv, int) and qlv > lv:
-                continue
-            detail = (f"当前父级 {current or '—'}；简介提到 {hit['name']}"
-                      f"(L{qlv if qlv is not None else '?'}，{hit['kind']})："
-                      f"「{hit['snippet']}」")
-            if hit["kind"] == "包含":
-                report.warn("简介线索", detail, data={"place": p.get("name")})
-            else:
-                report.info("简介线索", detail, data={"place": p.get("name")})
-
-    # 重名只提示，不直接判错：同名地点在不同地域是允许的。
-    seen = {}
-    for p in places:
-        seen.setdefault(p.get("name"), []).append(p.get("id"))
-    for name, ids in seen.items():
-        if name and len(ids) > 1:
-            report.warn("重名", "、".join(ids), data={"place": name})
-
-    return {
-        "total": len(places),
-        "roots": [{"id": p.get("id"), "name": p.get("name"),
-                   "level": p.get("level")} for p in roots],
-        "issues": report.audit_rows(LEVEL_ERROR),
-        "hints": report.audit_rows(LEVEL_WARNING),
-        "neighbors": report.audit_rows(LEVEL_INFO),
-    }
-
-
-def print_audit(result: dict, quiet: bool = False) -> None:
-    print(f"地点层级审计：{result['total']} 个地点 · {len(result['roots'])} 个根"
-          f" · 结构问题 {len(result['issues'])} · 较可能线索 {len(result['hints'])}"
-          f" · 邻接参考 {len(result['neighbors'])}")
-    print("  根：" + "、".join(f"{r['name']}(L{r['level']})" for r in result["roots"]))
-    if not quiet:
-        for x in result["issues"]:
-            print(f"  ✗ [{x['code']}] {x['place']}：{x['detail']}")
-        for x in result["hints"]:
-            print(f"  ? [{x['code']}] {x['place']}：{x['detail']}")
-        if result["neighbors"]:
-            names = "、".join(x["place"] for x in result["neighbors"][:10])
-            print(f"  · 邻接/方向参考 {len(result['neighbors'])} 条（通常不是父级）：{names}"
-                  + ("…" if len(result["neighbors"]) > 10 else ""))
-
-
-def audit_report(result: dict, path: Path) -> None:
-    lines = ["# 地点层级审计报告", "",
-             f"- 地点 {result['total']} · 根 {len(result['roots'])}"
-             f" · 结构问题 {len(result['issues'])}"
-             f" · 较可能线索 {len(result['hints'])}"
-             f" · 邻接参考 {len(result['neighbors'])}", "",
-             "## 根节点", ""]
-    lines += [f"- {r['name']}（`{r['id']}`）L{r['level']}" for r in result["roots"]]
-    lines += ["", "## 结构问题", ""]
-    lines += ([f"- **{x['code']}** {x['place']}：{x['detail']}" for x in result["issues"]]
-              or ["- 无"])
-    lines += ["", "## 较可能线索（简介 / 首现 / 重名）", "",
-              "> 简介只按「包含」语气和层级筛候选；是否改 `parent` 要回原文确认。", ""]
-    if result["hints"]:
-        lines += ["| 类型 | 地点 | 说明 |", "|---|---|---|"]
-        for x in result["hints"]:
-            lines.append(f"| {x['code']} | {x['place']} | {x['detail']} |")
-    else:
-        lines.append("- 无")
-    lines += ["", "## 邻接 / 方向参考（通常不是父级）", ""]
-    if result["neighbors"]:
-        lines += ["| 地点 | 说明 |", "|---|---|"]
-        for x in result["neighbors"]:
-            lines.append(f"| {x['place']} | {x['detail']} |")
-    else:
-        lines.append("- 无")
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
@@ -406,7 +86,6 @@ def main() -> int:
     data = AtlasStore(book, needs=ALL_DOMAINS).data
     places = data.get("places") or []
     entities = data.get("entities") or []
-    by_id = {p.get("id"): p for p in places}
 
     if args.mode == "audit":
         result = audit_places(data)
@@ -430,123 +109,28 @@ def main() -> int:
                       neighbor_items=result["neighbors"])
         return code
 
-    def needs_parent(p):
-        """字段齐全但 L2+ 没有 parent：也要补，不能只补缺 level/branch 的。"""
-        lv = p.get("level")
-        return (isinstance(lv, int) and not isinstance(lv, bool)
-                and lv > 1 and not p.get("parent"))
-
-    todo = [p for p in places
-            if not (isinstance(p.get("level"), int) and p.get("branch"))
-            or needs_parent(p)]
-    rows = []
-    # 父级可能自己也在待补列表里，所以按「能定几个定几个」反复扫，直到不再前进。
-    while True:
-        progressed = False
-        for p in todo:
-            if isinstance(p.get("level"), int) and p.get("branch") and not needs_parent(p):
-                continue
-            got, why = derive(p, by_id, entities)
-            if "level" not in got or not got.get("branch"):
-                continue
-            if needs_parent(p) and not got.get("parent"):
-                continue
-            if not isinstance(p.get("level"), int):
-                p["level"] = got["level"]
-            p["branch"] = p.get("branch") or got["branch"]
-            if got.get("parent") and not p.get("parent"):
-                p["parent"] = got["parent"]
-            rows.append((p, got, why, True))
-            progressed = True
-        if not progressed:
-            break
-
-    unknown = []
-    for p in todo:
-        if isinstance(p.get("level"), int) and p.get("branch") and not needs_parent(p):
-            continue
-        got, why = derive(p, by_id, entities)
-        rows.append((p, got, why, False))
-        unknown.append((p, why))
-    filled = [r for r in rows if r[3]]
-
-    # 字段齐全也可能结构非法：L2+ 必须有 parent，否则 validate.py 规则9 会拒绝
-    # 整个 data.json。这里提前拦住，避免结构错误拖到 build 才暴露。
-    broken = [p for p in places
-              if isinstance(p.get("level"), int) and not isinstance(p.get("level"), bool)
-              and p["level"] > 1 and not p.get("parent")]
-
-    # 已有 level 的旧数据也要查：一间石屋/洞府被写成 L1 根节点，结构合法但语义
-    # 荒唐，validate 拦不住。这里按名称类型把它拎出来，要求重挂父级。
-    root_suspects = [p for p in places
-                     if p.get("level") == 1 and not p.get("parent")
-                     and not p.get("virtual")
-                     and type_level(p.get("name") or "") == 4]
+    planned = plan(places, entities)
+    todo, rows, unknown = planned["todo"], planned["rows"], planned["unknown"]
+    filled = planned["filled"]
+    broken, root_suspects = structure_issues(places)
 
     _saved_stdout = sys.stdout
     if args.json:
         sys.stdout = sys.stderr
 
-    for p, got, why, ok in rows:
-        mark = "✓" if ok else "✗"
-        lv = got.get("level", "-")
-        br = got.get("branch", "-")
-        if not args.quiet:
-            print(f"  {mark} {p.get('id'):<26} {p.get('name', ''):<12} "
-                  f"L{lv} {br:<10} {why}")
-
-    print(f"\n待补 {len(todo)} 个地点：可推导 {len(filled)} · 需人工判定 {len(unknown)}"
-          f"（总 {len(places)}）")
-    if unknown:
-        print("  需人工补 parent 或类型的地点：" +
-              "、".join(f"{p.get('name')}({why})" for p, why in unknown[:8]) +
-              ("…" if len(unknown) > 8 else ""))
-    if broken:
-        print("  层级结构错误：" +
-              "、".join(f"{p.get('name')}({p.get('id')}) L{p['level']} 没有 parent"
-                       for p in broken[:8]) +
-              ("…" if len(broken) > 8 else ""))
-    if root_suspects:
-        print("  疑似缺父级的 L1 结构：" +
-              "、".join(f"{p.get('name')}({p.get('id')})" for p in root_suspects[:8]) +
-              ("…" if len(root_suspects) > 8 else ""))
+    print_rows(rows, args.quiet)
+    print_summary(todo, filled, unknown, broken, root_suspects, len(places))
 
     if args.write:
         if filled:
-            # 推导结果写两处：atlas 供本轮 validate/build，overrides 供下次 merge 重建。
-            # overrides 里已有的条目（人工结论）一律不动，人工大过脚本。
-            additions = []
-            for p, got, _why, _ok in filled:
-                entry = {"id": p.get("id")}
-                for k in PLACE_FIELDS:
-                    if k in got:
-                        entry[k] = got[k]
-                    elif k in p:
-                        entry[k] = p[k]
-                additions.append(entry)
-            merged = add_place_overrides(read_place_overrides(book), additions)
-            write_place_overrides(book, merged)
-            from novel_atlas.store import write_atlas
-            target = write_atlas(book, data)
-            print(f"  写入 {target}")
-            print(f"  推导结果写入 {PLACE_OVERRIDES}（{len(additions)} 条），下次 merge 会读回")
+            target, count = write_back(book, data, filled)
+            print_written(target, count)
         elif not todo:
             print("  无需改动")
 
     if args.report:
-        lines = ["# 地点层级推导报告", "",
-                 f"- 数据：`{path.as_posix()}`",
-                 f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}"
-                 f" · 层级结构错误 {len(broken)} · L1 结构 {len(root_suspects)}", "",
-                 "| id | 名称 | 父级 | 推导 level | 推导 branch | 依据 | 状态 |",
-                 "|---|---|---|---|---|---|---|"]
-        for p, got, why, ok in rows:
-            lines.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (
-                p.get("id"), p.get("name"), p.get("parent") or "-",
-                got.get("level", "-"), got.get("branch", "-"), why,
-                "已推导" if ok else "需人工"))
-        Path(args.report).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-        print(f"  报告 {args.report}")
+        write_derive_report(Path(args.report), path, todo, filled, unknown,
+                            broken, root_suspects, rows)
 
     code = 1 if broken or root_suspects or (args.check and unknown) else 0
 
