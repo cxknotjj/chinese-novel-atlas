@@ -49,15 +49,17 @@
 ## 4. 方案
 
 在 `scripts/na_batches.py` 增加 `collect_known(batches)`，统一产出：
-- `ids`：所有表里字面写出的 id；
+- `ids`：所有表里字面写出的 id，加上留空实体的派生 id；
 - `types`：实体 id → type，含留空实体的派生 id；
 - `names`：可解析的正名集合（归一化后，仅保留跨批唯一 type 的名字）；
-- `name_ids`：可解析正名 → 一个代表实体 id（用于类型校验）。
+- `name_ids`：可解析正名 → 一个代表实体 id（用于类型校验）；
+- `ambiguous`：同名不同型的正名集合，只用于给出专门提示。
 
-`lint_batch.check()` 增加 `known_names` / `known_name_ids` 参数：
+`lint_batch.check()` 增加 `known_names` / `known_name_ids` / `known_ambiguous_names` 参数：
 - `known_ref()` 额外接受 `known_names`；
 - `ref_id()` 额外用 `known_name_ids` 换算 id；
-- 错误文案改成「本批和目录里都没有这个 id / 正名」。
+- 错误文案改成「本批和目录里都没有这个 id / 正名」，歧义正名追加可操作提示；
+- `new_entities` 仍用只认本批的 `local_ref()`，不随关系端点一起放宽。
 
 `lint_batch.py` 的 `--all`、`--batch` 与 `na_merge_pipeline.py` 的合并前复查都改为调用 `collect_known()`，删除各自手写的收集循环。
 
@@ -80,13 +82,20 @@
 
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
-| 单元 / 契约 | `.venv/Scripts/python -m pytest tests/test_lint_cross.py -q` | 跨批正名/派生 id 0 error；歧义正名仍报错；battles 跨批人物不误报 | 23 passed |
-| 全量回归 | `.venv/Scripts/python -m pytest -q` | 全绿 | 583 passed，583 subtests passed |
+| 单元 / 契约 | `.venv/Scripts/python -m pytest tests/test_lint_cross.py -q` | 跨批正名/派生 id 0 error；歧义正名仍报错；battles/new_entities/--all/merge 门禁各有覆盖 | 26 passed |
+| 全量回归 | `.venv/Scripts/python -m pytest -q` | 全绿 | 586 passed，583 subtests passed |
 | 真实书回归 | `lint_batch.py --book output/凡人修仙传 --all --json` 与 `--batch batch-80` | 改动前已有的错误集合不变；本缺陷造成的假错消失 | 80 批：0 error / 306 warning / 19 跨批 warning；单批 batch-80：0 error / 3 warning |
-| 重装验证 | `sync_skills.py --check` + `pack_skill.py`，再用 skill 副本跑同一命令 | skill 内行为与仓库一致 | 指纹 `da1ac7d98981` 零漂移；包 97 文件 1.99 MB；skill 副本 `batch-80` 0 error |
+| 重装验证 | `sync_skills.py --check` + `pack_skill.py`，再用 skill 副本跑同一命令 | skill 内行为与仓库一致 | 指纹 `60d055dcbcad` 零漂移；skill 副本 `batch-80` 0 error |
 
 ## 7. 决策记录
 
 - 2026-12-13：创建 WIP。已确认模板契约（留空 id + 跨批写正名/目录 id）与 merge 的 `resolve_ref` 能力。
 - 2026-12-13：用户选择 A（自检认派生 id 和正名）。实现时并入一处边界：`battles` 的 `known_ref` 原先也不认 `known_ids`，跨批显式 id 同样会误报，本次一起按「本批/目录 id、派生 id、唯一正名」统一。
 - 2026-12-13：验证完成，方案转 ACTIVE。
+- 2026-12-13：代码 review 后修正 49/50/52/53/54：
+  - 49：`new_entities` 改用只认本批的 `local_ref()`，堵住跨批放宽误伤「本批新登场」语义；
+  - 50：`collect_known` 输出 `ambiguous`，关系/battles 对歧义正名给出「改写成实体 id」的专门提示；
+  - 52：删除被 `known_ref` 覆盖的 `known` 冗余集合与重复条件；
+  - 53：本方案 `ids` 描述改为「字面 id + 派生 id」；
+  - 54：补 `--all`、`new_entities` 回归、merge 前门禁用例。
+  - 51 未处理：泛名（姓氏+氏）同 type 不同 group 的歧义待单独决断。
