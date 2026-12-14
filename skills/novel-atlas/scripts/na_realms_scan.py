@@ -19,7 +19,7 @@ from .frames import (
     NUM, NUM_UNIT_RE, ONLY_RE, QUOTE_RE, REALM_CONTEXT_RE, STAGE_ANY_RE, STAGE_TAIL_RE,
     UNIT,
     STRONG_ENUM_VERB_RE, STRONG_FRAMES, TECH_ADJ_RE, TECH_MORPHEME, TECH_RE,
-    UNIT_CHARS, enum_items, family_subject, looks_like_technique,
+    UNIT_CHARS, count_value, enum_items, family_subject, looks_like_technique,
 )
 
 
@@ -100,11 +100,9 @@ def harvest_a(chapters):
                     m_count = FRAMES["count"].search(sent)
                     n = cn2int(m_count.group(1)) if m_count else None
                     if n is None:
-                        # 「共九阶」「一共九转」—— 数量声明常这么写，不带「境界」二字
-                        m_qty = re.search(
-                            rf"(?:共|共有|一共|合计|总共)\s*({NUM})\s*(?:{UNIT})", sent)
-                        if m_qty:
-                            n = cn2int(m_qty.group(1))
+                        # 「共分三层」「分为三层」「一共九转」—— 数量声明的常见写法，
+                        # 统一走 count_value（frames.py），与剥主语的 COUNT_PHRASE_RE 分职责。
+                        n = count_value(sent)
                     m_enum = FRAMES["enum"].search(sent)
                     head = m_enum.start() if m_enum else re.search(META, sent).start()
                     subject = family_subject(sent, head)

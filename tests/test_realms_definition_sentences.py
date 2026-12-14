@@ -170,5 +170,54 @@ class NoiseControlTest(unittest.TestCase):
         self.assertEqual(result["realms"], [])
 
 
+class NoQuantifierDefinitionTest(unittest.TestCase):
+    """bug.md #41：境界/修为紧贴分为类动词时免量词；保守边界挡住人名串。"""
+
+    def test_meta_next_to_enum_verb_is_recalled(self):
+        for sentence in (
+                "修行境界分为：引气、筑基、金丹",
+                "修为分为引气、筑基、金丹",
+                "境界划分为引气、筑基、金丹"):
+            with self.subTest(sentence=sentence):
+                got = chains(scan(*thrice(sentence)))
+                self.assertEqual(list(got.values()), [["引气", "筑基", "金丹"]])
+
+    def test_no_quantifier_still_needs_repeated_mentions(self):
+        # 证据门槛不变：只写一次的无量词定义句仍不采信。
+        self.assertEqual(scan("修行境界分为：引气、筑基、金丹。")["realms"], [])
+
+    def test_include_person_names_do_not_form_a_chain(self):
+        # 动词在前、元词在句尾的人名串不进免量词通道。
+        got = chains(scan(*thrice("包括张三、李四等人都只有筑基修为。")))
+        self.assertEqual(got, {})
+
+    def test_non_meta_word_and_include_verb_stay_excluded(self):
+        from novel_atlas.realms.frames import enum_items
+        self.assertEqual(enum_items("实力分为引气、筑基、金丹"), [])
+        self.assertEqual(enum_items("境界包括引气、筑基、金丹"), [])
+
+
+class CountPhraseTest(unittest.TestCase):
+    """bug.md #42：共分/分为 N 层的数量声明取到 count，单次出现即可免检。"""
+
+    def test_count_value_reads_split_forms(self):
+        from novel_atlas.realms.frames import count_value
+        for sentence in (
+                "修行境界共分三层：引气、筑基、金丹",
+                "修行境界分为三层，分别是引气、筑基、金丹",
+                "修行境界分作三层：引气、筑基、金丹",
+                "修行境界划分为三层：引气、筑基、金丹",
+                "修行境界共有三层",
+                "一共九转"):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(count_value(sentence),
+                                 9 if "九转" in sentence else 3)
+
+    def test_count_phrase_chain_from_a_single_mention(self):
+        # 关键：不再依赖 thrice 三章兜底，count 与条目数相符即采信。
+        got = chains(scan("修行境界共分三层：引气、筑基、金丹。"))
+        self.assertEqual(got, {"修行": ["引气", "筑基", "金丹"]})
+
+
 if __name__ == "__main__":
     unittest.main()

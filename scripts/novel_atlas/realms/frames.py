@@ -85,8 +85,25 @@ QUOTE_RE = re.compile(r"^ch(\d+)(?::p(\d+))?$")
 COUNT_PHRASE_RE = re.compile(
     rf"(?:一共|共有|总共|合计|共)?有?(?:划分|分)?(?:为|成|作)?\s*{NUM}\s*(?:大|个|种)?"
     rf"(?:{UNIT}(?:小)?(?:境界|层次|等级|阶段)?|境界|层次|等级|阶段)$")
+# 数量声明的取值入口：COUNT_PHRASE_RE 带 $ 锚点，只认句尾短语，供 family_subject
+# 剥主语用；这里另设不带锚点的同一套口径，认「共分三层：A、B、C」这类句中声明。
+# 必须带「共/一共/…」或「分为/划分为/…」这类声明标记，裸「三层功法」不取数。
+_COUNT_TAIL = rf"(?:{UNIT}(?:小)?(?:境界|层次|等级|阶段)?|境界|层次|等级|阶段)"
+COUNT_VALUE_RE = re.compile(
+    rf"(?:一共|共有|总共|合计|共)\s*有?\s*(?:划分|分)?\s*(?:为|成|作)?\s*({NUM})"
+    rf"\s*(?:大|个|种)?{_COUNT_TAIL}"
+    rf"|(?:划分|分)(?:为|成|作)\s*({NUM})\s*(?:大|个|种)?{_COUNT_TAIL}")
 DIRECTION_PHRASE_RE = re.compile(
     r"^(?:依次|分别)$|(?:从|由)(?:低|高|下|上)到(?:高|低|上|下)$")
+
+
+def count_value(sent):
+    """取定义句声明的等级总数，取不到返回 None（与 cn2int 的 None 口径一致）。"""
+    for m in COUNT_VALUE_RE.finditer(sent):
+        v = cn2int(m.group(1) or m.group(2))
+        if v is not None:
+            return v
+    return None
 
 
 def family_subject(sent, end):
@@ -113,6 +130,10 @@ def looks_like_technique(items, subject=""):
 
 STRONG_ENUM_VERB_RE = re.compile(
     r"分为|划分为|分成|分作|分别是|依次是|依次为|从低到高|由低到高|从高到低|由高到低|包括|包含|共分")
+# 免量词的保守通道：元词在前、枚举动词在后。「境界分为 A、B、C」命中；
+# 「包括张三、李四等人都只有筑基修为」动词在前、元词在句尾，不命中。
+META_ENUM_RE = re.compile(
+    r"(?:境界|修为)\s*(?:分为|划分为|分成|分作|依次是|分别是)")
 # 「数字 + 等级单位」：三层 / 五品 / 九转 / 三大阶段。等级列表后面几乎总跟着它；
 # 门派、帮会、宝物列表后面跟的是「七大派」「三件宝物」这类。
 LEVEL_QTY_RE = re.compile(
@@ -149,8 +170,11 @@ def enum_items(sent):
         # 只有量词才算定义句：否则「包括 A、B 等人都只有 X 修为」这类句子
         # 会把一串人名当成等级链。量词也常写在上一小句（「共分三层，分别是…」），
         # 所以带强枚举动词的小句自己没有量词时，看整句有没有。
+        # 无量词时再放行保守通道：元词紧贴分为类动词（境界分为 A、B、C），
+        # 仍要过后面的 filter_defs 证据门槛，不会让单次出现的人名串成链。
         if not LEVEL_QTY_RE.search(clause) and not (
-                STRONG_ENUM_VERB_RE.search(clause) and LEVEL_QTY_RE.search(sent)):
+                STRONG_ENUM_VERB_RE.search(clause) and LEVEL_QTY_RE.search(sent)) \
+                and not META_ENUM_RE.search(clause):
             continue
         parts = clause.split("、")
         if len(parts) < 2:
