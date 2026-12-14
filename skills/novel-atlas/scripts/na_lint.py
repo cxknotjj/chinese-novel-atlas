@@ -380,8 +380,6 @@ def check(batch, meta, chapters_dir, records=None, known=None):
     return result()
 
 
-
-
 def check_cross_batch(pairs):
     """跨批次一致性：批内各自合法、合起来才暴露的问题。
 

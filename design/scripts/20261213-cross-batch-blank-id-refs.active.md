@@ -61,6 +61,8 @@
 - 错误文案改成「本批和目录里都没有这个 id / 正名」，歧义正名追加可操作提示；
 - `new_entities` 仍用只认本批的 `local_ref()`，不随关系端点一起放宽。
 
+> 后续演进说明（2026-12-14 补）：上述五个平行集合参数在 `20261213-lint-context-and-rule-split` 方案里已收敛为单一 `known=KnownRefs`（现为 `refs.EntityIndex`），`check()` 不再接 `known_names` 等参数。本节保留当时的设计原貌，读者请以现行接口为准，勿按旧签名调用。
+
 `lint_batch.py` 的 `--all`、`--batch` 与 `na_merge_pipeline.py` 的合并前复查都改为调用 `collect_known()`，删除各自手写的收集循环。
 
 ### 关键决策
