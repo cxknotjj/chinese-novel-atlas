@@ -142,8 +142,9 @@ def synthesize(scan, ov, pending=None):
             "stages": list(patch.get("stages") or []),
             "first_ch": patch.get("first_ch"), "desc": patch.get("desc", ""),
             "aliases": list(patch.get("aliases") or []),
-            "origin": patch.get("origin") or ("migrated" if patch["action"] == "accept"
-                                              else "manual"),
+            # 迁移产物由 migrate_realms.py 显式写 origin:"migrated"；这里只给
+            # 手写 overrides 兜底，不能把人工 accept 误标成迁移结论（bug #46）。
+            "origin": patch.get("origin") or "manual",
             "confidence": 1.0,
             "verified": bool(patch.get("verified", True)),
             "conflicts": [], "evidence": patch.get("evidence") or {},

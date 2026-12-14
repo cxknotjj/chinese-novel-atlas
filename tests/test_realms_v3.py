@@ -193,6 +193,23 @@ class OverridesTest(unittest.TestCase):
         self.assertEqual(row["stages"], ["上", "中", "下"])
         self.assertTrue(row["verified"])
 
+    def test_hand_written_accept_is_manual_not_migrated(self):
+        """bug #46：scan 里没有、手写 accept 新增的条目落 manual。"""
+        scan = {"realms": [], "families": [], "excluded": []}
+        ov = {"realms": [{"name": "补写境界", "action": "accept", "rank": 3}]}
+        out = R.synthesize(scan, ov)
+        row = next(r for r in out["realms"] if r["name"] == "补写境界")
+        self.assertEqual(row["origin"], "manual")
+
+    def test_explicit_migrated_origin_is_kept(self):
+        """迁移产物显式写的 migrated 不被兜底覆盖。"""
+        scan = {"realms": [], "families": [], "excluded": []}
+        ov = {"realms": [{"name": "迁移境界", "action": "accept", "rank": 3,
+                          "origin": "migrated"}]}
+        out = R.synthesize(scan, ov)
+        row = next(r for r in out["realms"] if r["name"] == "迁移境界")
+        self.assertEqual(row["origin"], "migrated")
+
     def test_exclude_removes_candidate(self):
         with tempfile.TemporaryDirectory() as tmp:
             book = write_book(tmp, [NAMED])
