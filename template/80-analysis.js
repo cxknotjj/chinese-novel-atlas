@@ -2,7 +2,6 @@
    职责：势力版图 / 章节节奏 / 境界表 / 伏笔 */
   /* ================= 势力版图 ================= */
   let powerOnlyOwned = false;
-  const POWER_PAGE_SIZE = 10;
   let powerPage = 0;
 
   function powerRowsData() {
@@ -50,9 +49,10 @@
       relPairs.push({ type: r.type, a: so.name, b: to.name });
     });
     const visibleRows = powerOnlyOwned ? rows.filter(r => r.places.length) : rows;
-    const powerPages = Math.max(1, Math.ceil(visibleRows.length / POWER_PAGE_SIZE));
+    const powerSize = pageSizeOf('powerpage');
+    const powerPages = Math.max(1, Math.ceil(visibleRows.length / powerSize));
     powerPage = Math.min(powerPage, powerPages - 1);
-    const pageRows = visibleRows.slice(powerPage * POWER_PAGE_SIZE, (powerPage + 1) * POWER_PAGE_SIZE);
+    const pageRows = visibleRows.slice(powerPage * powerSize, (powerPage + 1) * powerSize);
 
     const placeChip = p => {
       const info = placeOwnerInfo(p);
@@ -128,7 +128,10 @@
       tbody.append(tr);
     });
 
-    const pager = pagerEl(visibleRows.length, powerPage, POWER_PAGE_SIZE, 'powerpage');
+    const pager = pagerEl(visibleRows.length, powerPage, powerSize, 'powerpage', () => {
+      powerPage = 0;
+      renderPower();
+    });
     if (pager) views.power.querySelector('.power-pager').append(pager);
 
     const extras = views.power.querySelectorAll('.power-extra-card');
@@ -207,7 +210,6 @@
   }
 
   /* ================= 节奏 ================= */
-  const CH_PAGE_SIZE = 30;
   let chPage = 0;
   // 排序只在本次浏览内保持：翻页、开关详情不丢；刷新回到默认章号序，不写 localStorage。
   let chSort = 'ch';
@@ -239,9 +241,10 @@
     const done = (D.meta.coverage && D.meta.coverage.chapters_done) || CHAPTERS.length;
     const sampled = CHAPTERS.length < done;
     const sortedCh = sortChapters(CHAPTERS, chSort);
-    const chPages = Math.max(1, Math.ceil(sortedCh.length / CH_PAGE_SIZE));
+    const chSize = pageSizeOf('chpage');
+    const chPages = Math.max(1, Math.ceil(sortedCh.length / chSize));
     chPage = Math.min(chPage, chPages - 1);
-    const pageCh = sortedCh.slice(chPage * CH_PAGE_SIZE, (chPage + 1) * CH_PAGE_SIZE);
+    const pageCh = sortedCh.slice(chPage * chSize, (chPage + 1) * chSize);
 
     views.rhythm.replaceChildren(cloneTpl('tpl-rhythm-page'));
     const sample = views.rhythm.querySelector('.sample-note');
@@ -282,7 +285,10 @@
       badge.textContent = `${c.emotion} · ${c.tension}`;
       chList.append(row);
     });
-    const pager = pagerEl(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage');
+    const pager = pagerEl(sortedCh.length, chPage, chSize, 'chpage', () => {
+      chPage = 0;
+      renderRhythm();
+    });
     if (pager) views.rhythm.querySelector('.rhythm-pager').append(pager);
     const sortSel = views.rhythm.querySelector('.ch-sort');
     if (sortSel) {
@@ -341,8 +347,6 @@
   }
 
   /* ================= 境界 ================= */
-  const REALM_PAGE_SIZE = 15;
-  const BATTLE_PAGE_SIZE = 15;
   let realmCharPage = 0;
   let realmBattlePage = 0;
 
@@ -380,9 +384,10 @@
         return levelNum(pb) - levelNum(pa);
       });
 
-    const charPages = Math.max(1, Math.ceil(chars.length / REALM_PAGE_SIZE));
+    const realmSize = pageSizeOf('realmpage');
+    const charPages = Math.max(1, Math.ceil(chars.length / realmSize));
     realmCharPage = Math.min(realmCharPage, charPages - 1);
-    const pageChars = chars.slice(realmCharPage * REALM_PAGE_SIZE, (realmCharPage + 1) * REALM_PAGE_SIZE);
+    const pageChars = chars.slice(realmCharPage * realmSize, (realmCharPage + 1) * realmSize);
 
     const ladder = document.createDocumentFragment();
     REALMS.forEach(r => {
@@ -472,9 +477,10 @@
 
     const battles = [];
     CHAPTERS.forEach(c => (c.battles || []).forEach(b => battles.push(Object.assign({ ch: c.ch }, b))));
-    const battlePages = Math.max(1, Math.ceil(battles.length / BATTLE_PAGE_SIZE));
+    const battleSize = pageSizeOf('battlepage');
+    const battlePages = Math.max(1, Math.ceil(battles.length / battleSize));
     realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
-    const pageBattles = battles.slice(realmBattlePage * BATTLE_PAGE_SIZE, (realmBattlePage + 1) * BATTLE_PAGE_SIZE);
+    const pageBattles = battles.slice(realmBattlePage * battleSize, (realmBattlePage + 1) * battleSize);
 
     views.realms.replaceChildren(cloneTpl('tpl-realms-page'));
     const h2ns = views.realms.querySelectorAll('h2 .n');
@@ -500,7 +506,10 @@
       tick.textContent = String(c);
       axis.append(tick);
     });
-    const realmPager = pagerEl(chars.length, realmCharPage, REALM_PAGE_SIZE, 'realmpage');
+    const realmPager = pagerEl(chars.length, realmCharPage, realmSize, 'realmpage', () => {
+      realmCharPage = 0;
+      renderRealms();
+    });
     if (realmPager) views.realms.querySelector('.realm-pager').append(realmPager);
 
     const battleSec = views.realms.querySelector('.battle-section');
@@ -527,7 +536,10 @@
           : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶';
         list.append(row);
       });
-      const battlePager = pagerEl(battles.length, realmBattlePage, BATTLE_PAGE_SIZE, 'battlepage');
+      const battlePager = pagerEl(battles.length, realmBattlePage, battleSize, 'battlepage', () => {
+        realmBattlePage = 0;
+        renderRealms();
+      });
       if (battlePager) battleSec.querySelector('.battle-pager').append(battlePager);
     }
     views.realms.querySelectorAll('[data-ent]').forEach(el => {
@@ -551,7 +563,6 @@
   }
 
   /* ================= 伏笔 ================= */
-  const FS_PAGE_SIZE = 15;
   let fsPage = 0;
   let fsFilter = 'all';
   const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
@@ -611,9 +622,10 @@
       : FORESHADOWS.filter(f => fsStatus(f) === fsFilter);
     const sorted = filtered.sort((a, b) =>
       (order[fsStatus(a)] - order[fsStatus(b)]) || (b.importance - a.importance));
-    const pages = Math.max(1, Math.ceil(sorted.length / FS_PAGE_SIZE));
+    const fsSize = pageSizeOf('fspage');
+    const pages = Math.max(1, Math.ceil(sorted.length / fsSize));
     fsPage = Math.min(fsPage, pages - 1);
-    const pageRows = sorted.slice(fsPage * FS_PAGE_SIZE, (fsPage + 1) * FS_PAGE_SIZE);
+    const pageRows = sorted.slice(fsPage * fsSize, (fsPage + 1) * fsSize);
     const filterLabel = FS_FILTER_LABEL[fsFilter] || '全部';
 
     const maxC = Math.max(CURRENT_CH, ...FORESHADOWS.map(f => f.payoff_ch || 0));
@@ -687,7 +699,10 @@
         list.append(row);
       });
     }
-    const pager = pagerEl(sorted.length, fsPage, FS_PAGE_SIZE, 'fspage');
+    const pager = pagerEl(sorted.length, fsPage, fsSize, 'fspage', () => {
+      fsPage = 0;
+      renderForeshadow();
+    });
     if (pager) views.foreshadow.querySelector('.fs-pager').append(pager);
     views.foreshadow.querySelectorAll('[data-fs-filter]').forEach(card => {
       const apply = () => {

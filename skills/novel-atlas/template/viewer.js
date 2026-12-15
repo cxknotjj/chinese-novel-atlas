@@ -2778,14 +2778,23 @@
 /* Novel Atlas viewer · 百科与地点志
    职责：百科分页 / 地点树 / 地点详情 */
   /* ================= 百科 ================= */
-  const WIKI_PAGE_SIZE = 24;
+  // 分页：每页条数可选，默认 5；每个列表按 attr 各自记（仅本次浏览，不写 localStorage）
+  const PAGER_SIZES = [5, 10, 20, 30, 50];
+  const DEFAULT_PAGE_SIZE = 5;
+  const pagerSizes = {};
+  function pageSizeOf(attr) {
+    return pagerSizes[attr] || DEFAULT_PAGE_SIZE;
+  }
   const wikiPages = { wchar: 0, wother: 0, wplace: 0, wconcept: 0 };
   let wikiTab = 'character';
 
-  // 分页片段：百科 / 节奏 / 伏笔三处复用，放在模块作用域
-  function pagerEl(total, page, size, attr) {
+  // 分页片段：百科 / 战力 / 节奏 / 境界 / 伏笔复用，放在模块作用域。
+  // onSizeChange：切换每页条数后由调用方重置页码并重渲染。
+  function pagerEl(total, page, size, attr, onSizeChange) {
     const pages = Math.max(1, Math.ceil(total / size));
-    if (pages <= 1) return null;
+    // total ≤ 最小档位时无论选哪档都只有 1 页，不出分页条；否则即使当前 1 页也保留，
+    // 让用户能把选大的档位调回来（否则分页条连同选择器一起消失）。
+    if (total <= PAGER_SIZES[0]) return null;
     page = Math.min(Math.max(page, 0), pages - 1);
     let start = Math.max(0, page - 2);
     let end = Math.min(pages, start + 5);
@@ -2819,6 +2828,21 @@
       nums.append(b);
     }
     pager.querySelector('.pager-total').textContent = `共 ${total} 条`;
+    const sizeSel = document.createElement('select');
+    sizeSel.className = 'pager-size';
+    sizeSel.setAttribute('aria-label', '每页展示条数');
+    PAGER_SIZES.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = String(n);
+      opt.textContent = `每页 ${n} 条`;
+      sizeSel.append(opt);
+    });
+    sizeSel.value = String(size);
+    sizeSel.addEventListener('change', () => {
+      pagerSizes[attr] = +sizeSel.value;
+      if (typeof onSizeChange === 'function') onSizeChange();
+    });
+    pager.append(sizeSel);
     return pager;
   }
 
@@ -2842,7 +2866,7 @@
     secs.forEach(s => {
       if (!s.attr) return;
       s.page = Math.min(wikiPages[s.attr],
-        Math.max(1, Math.ceil(s.total / WIKI_PAGE_SIZE)) - 1);
+        Math.max(1, Math.ceil(s.total / pageSizeOf(s.attr))) - 1);
       wikiPages[s.attr] = s.page;
     });
 
@@ -2873,11 +2897,12 @@
 
     const frag = cloneTpl('tpl-wiki-section');
     frag.querySelector('.wt').textContent = active.title;
+    const pageSize = active.attr ? pageSizeOf(active.attr) : 0;
     frag.querySelector('h2 .n').textContent = `${active.total} 条` + (active.attr
-      ? ` · 第 ${active.page + 1} / ${Math.max(1, Math.ceil(active.total / WIKI_PAGE_SIZE))} 页` : '');
+      ? ` · 第 ${active.page + 1} / ${Math.max(1, Math.ceil(active.total / pageSize))} 页` : '');
     const grid = frag.querySelector('.grid');
     const items = active.attr
-      ? active.items.slice(active.page * WIKI_PAGE_SIZE, (active.page + 1) * WIKI_PAGE_SIZE)
+      ? active.items.slice(active.page * pageSize, (active.page + 1) * pageSize)
       : active.items;
     items.forEach(it => {
       const card = tplEl('tpl-wiki-card');
@@ -2900,7 +2925,11 @@
       grid.append(card);
     });
     if (active.attr) {
-      const pager = pagerEl(active.total, active.page, WIKI_PAGE_SIZE, active.attr);
+      const pager = pagerEl(active.total, active.page, pageSize, active.attr, () => {
+        wikiPages[active.attr] = 0;
+        renderWiki();
+        views.wiki.scrollTop = 0;
+      });
       if (pager) frag.querySelector('.pager-host').append(pager);
     }
     views.wiki.append(frag);
@@ -8010,7 +8039,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
    职责：势力版图 / 章节节奏 / 境界表 / 伏笔 */
   /* ================= 势力版图 ================= */
   let powerOnlyOwned = false;
-  const POWER_PAGE_SIZE = 10;
   let powerPage = 0;
 
   function powerRowsData() {
@@ -8058,9 +8086,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       relPairs.push({ type: r.type, a: so.name, b: to.name });
     });
     const visibleRows = powerOnlyOwned ? rows.filter(r => r.places.length) : rows;
-    const powerPages = Math.max(1, Math.ceil(visibleRows.length / POWER_PAGE_SIZE));
+    const powerSize = pageSizeOf('powerpage');
+    const powerPages = Math.max(1, Math.ceil(visibleRows.length / powerSize));
     powerPage = Math.min(powerPage, powerPages - 1);
-    const pageRows = visibleRows.slice(powerPage * POWER_PAGE_SIZE, (powerPage + 1) * POWER_PAGE_SIZE);
+    const pageRows = visibleRows.slice(powerPage * powerSize, (powerPage + 1) * powerSize);
 
     const placeChip = p => {
       const info = placeOwnerInfo(p);
@@ -8136,7 +8165,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       tbody.append(tr);
     });
 
-    const pager = pagerEl(visibleRows.length, powerPage, POWER_PAGE_SIZE, 'powerpage');
+    const pager = pagerEl(visibleRows.length, powerPage, powerSize, 'powerpage', () => {
+      powerPage = 0;
+      renderPower();
+    });
     if (pager) views.power.querySelector('.power-pager').append(pager);
 
     const extras = views.power.querySelectorAll('.power-extra-card');
@@ -8215,7 +8247,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
 
   /* ================= 节奏 ================= */
-  const CH_PAGE_SIZE = 30;
   let chPage = 0;
   // 排序只在本次浏览内保持：翻页、开关详情不丢；刷新回到默认章号序，不写 localStorage。
   let chSort = 'ch';
@@ -8247,9 +8278,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const done = (D.meta.coverage && D.meta.coverage.chapters_done) || CHAPTERS.length;
     const sampled = CHAPTERS.length < done;
     const sortedCh = sortChapters(CHAPTERS, chSort);
-    const chPages = Math.max(1, Math.ceil(sortedCh.length / CH_PAGE_SIZE));
+    const chSize = pageSizeOf('chpage');
+    const chPages = Math.max(1, Math.ceil(sortedCh.length / chSize));
     chPage = Math.min(chPage, chPages - 1);
-    const pageCh = sortedCh.slice(chPage * CH_PAGE_SIZE, (chPage + 1) * CH_PAGE_SIZE);
+    const pageCh = sortedCh.slice(chPage * chSize, (chPage + 1) * chSize);
 
     views.rhythm.replaceChildren(cloneTpl('tpl-rhythm-page'));
     const sample = views.rhythm.querySelector('.sample-note');
@@ -8290,7 +8322,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       badge.textContent = `${c.emotion} · ${c.tension}`;
       chList.append(row);
     });
-    const pager = pagerEl(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage');
+    const pager = pagerEl(sortedCh.length, chPage, chSize, 'chpage', () => {
+      chPage = 0;
+      renderRhythm();
+    });
     if (pager) views.rhythm.querySelector('.rhythm-pager').append(pager);
     const sortSel = views.rhythm.querySelector('.ch-sort');
     if (sortSel) {
@@ -8349,8 +8384,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
 
   /* ================= 境界 ================= */
-  const REALM_PAGE_SIZE = 15;
-  const BATTLE_PAGE_SIZE = 15;
   let realmCharPage = 0;
   let realmBattlePage = 0;
 
@@ -8388,9 +8421,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         return levelNum(pb) - levelNum(pa);
       });
 
-    const charPages = Math.max(1, Math.ceil(chars.length / REALM_PAGE_SIZE));
+    const realmSize = pageSizeOf('realmpage');
+    const charPages = Math.max(1, Math.ceil(chars.length / realmSize));
     realmCharPage = Math.min(realmCharPage, charPages - 1);
-    const pageChars = chars.slice(realmCharPage * REALM_PAGE_SIZE, (realmCharPage + 1) * REALM_PAGE_SIZE);
+    const pageChars = chars.slice(realmCharPage * realmSize, (realmCharPage + 1) * realmSize);
 
     const ladder = document.createDocumentFragment();
     REALMS.forEach(r => {
@@ -8480,9 +8514,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
     const battles = [];
     CHAPTERS.forEach(c => (c.battles || []).forEach(b => battles.push(Object.assign({ ch: c.ch }, b))));
-    const battlePages = Math.max(1, Math.ceil(battles.length / BATTLE_PAGE_SIZE));
+    const battleSize = pageSizeOf('battlepage');
+    const battlePages = Math.max(1, Math.ceil(battles.length / battleSize));
     realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
-    const pageBattles = battles.slice(realmBattlePage * BATTLE_PAGE_SIZE, (realmBattlePage + 1) * BATTLE_PAGE_SIZE);
+    const pageBattles = battles.slice(realmBattlePage * battleSize, (realmBattlePage + 1) * battleSize);
 
     views.realms.replaceChildren(cloneTpl('tpl-realms-page'));
     const h2ns = views.realms.querySelectorAll('h2 .n');
@@ -8508,7 +8543,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       tick.textContent = String(c);
       axis.append(tick);
     });
-    const realmPager = pagerEl(chars.length, realmCharPage, REALM_PAGE_SIZE, 'realmpage');
+    const realmPager = pagerEl(chars.length, realmCharPage, realmSize, 'realmpage', () => {
+      realmCharPage = 0;
+      renderRealms();
+    });
     if (realmPager) views.realms.querySelector('.realm-pager').append(realmPager);
 
     const battleSec = views.realms.querySelector('.battle-section');
@@ -8535,7 +8573,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
           : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶';
         list.append(row);
       });
-      const battlePager = pagerEl(battles.length, realmBattlePage, BATTLE_PAGE_SIZE, 'battlepage');
+      const battlePager = pagerEl(battles.length, realmBattlePage, battleSize, 'battlepage', () => {
+        realmBattlePage = 0;
+        renderRealms();
+      });
       if (battlePager) battleSec.querySelector('.battle-pager').append(battlePager);
     }
     views.realms.querySelectorAll('[data-ent]').forEach(el => {
@@ -8559,7 +8600,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   }
 
   /* ================= 伏笔 ================= */
-  const FS_PAGE_SIZE = 15;
   let fsPage = 0;
   let fsFilter = 'all';
   const FS_FILTER_LABEL = { all: '全部', overdue: '已超期', planted: '待回收', evergreen: '常驻设定', paid: '有回收章', dropped: '已放弃' };
@@ -8619,9 +8659,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       : FORESHADOWS.filter(f => fsStatus(f) === fsFilter);
     const sorted = filtered.sort((a, b) =>
       (order[fsStatus(a)] - order[fsStatus(b)]) || (b.importance - a.importance));
-    const pages = Math.max(1, Math.ceil(sorted.length / FS_PAGE_SIZE));
+    const fsSize = pageSizeOf('fspage');
+    const pages = Math.max(1, Math.ceil(sorted.length / fsSize));
     fsPage = Math.min(fsPage, pages - 1);
-    const pageRows = sorted.slice(fsPage * FS_PAGE_SIZE, (fsPage + 1) * FS_PAGE_SIZE);
+    const pageRows = sorted.slice(fsPage * fsSize, (fsPage + 1) * fsSize);
     const filterLabel = FS_FILTER_LABEL[fsFilter] || '全部';
 
     const maxC = Math.max(CURRENT_CH, ...FORESHADOWS.map(f => f.payoff_ch || 0));
@@ -8695,7 +8736,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         list.append(row);
       });
     }
-    const pager = pagerEl(sorted.length, fsPage, FS_PAGE_SIZE, 'fspage');
+    const pager = pagerEl(sorted.length, fsPage, fsSize, 'fspage', () => {
+      fsPage = 0;
+      renderForeshadow();
+    });
     if (pager) views.foreshadow.querySelector('.fs-pager').append(pager);
     views.foreshadow.querySelectorAll('[data-fs-filter]').forEach(card => {
       const apply = () => {

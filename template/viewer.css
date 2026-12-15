@@ -426,6 +426,12 @@
   .pager button:hover:not(:disabled) { border-color: #C9C2B2; background: #FCFBF7; }
   .pager button.on { background: #2B2A26; border-color: #2B2A26; color: #fff; }
   .pager button:disabled { opacity: .35; cursor: default; }
+  .pager select.pager-size {
+    height: 26px; padding: 0 6px;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: #fff; color: var(--ink-2); font: inherit; font-size: 13px;
+    outline: none; cursor: pointer;
+  }
   .view::-webkit-scrollbar { width: 8px; }
   .view::-webkit-scrollbar-thumb { background: #E0DCD2; border-radius: 4px; }
   .view h2 {

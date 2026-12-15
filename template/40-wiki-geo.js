@@ -1,14 +1,23 @@
 /* Novel Atlas viewer · 百科与地点志
    职责：百科分页 / 地点树 / 地点详情 */
   /* ================= 百科 ================= */
-  const WIKI_PAGE_SIZE = 24;
+  // 分页：每页条数可选，默认 5；每个列表按 attr 各自记（仅本次浏览，不写 localStorage）
+  const PAGER_SIZES = [5, 10, 20, 30, 50];
+  const DEFAULT_PAGE_SIZE = 5;
+  const pagerSizes = {};
+  function pageSizeOf(attr) {
+    return pagerSizes[attr] || DEFAULT_PAGE_SIZE;
+  }
   const wikiPages = { wchar: 0, wother: 0, wplace: 0, wconcept: 0 };
   let wikiTab = 'character';
 
-  // 分页片段：百科 / 节奏 / 伏笔三处复用，放在模块作用域
-  function pagerEl(total, page, size, attr) {
+  // 分页片段：百科 / 战力 / 节奏 / 境界 / 伏笔复用，放在模块作用域。
+  // onSizeChange：切换每页条数后由调用方重置页码并重渲染。
+  function pagerEl(total, page, size, attr, onSizeChange) {
     const pages = Math.max(1, Math.ceil(total / size));
-    if (pages <= 1) return null;
+    // total ≤ 最小档位时无论选哪档都只有 1 页，不出分页条；否则即使当前 1 页也保留，
+    // 让用户能把选大的档位调回来（否则分页条连同选择器一起消失）。
+    if (total <= PAGER_SIZES[0]) return null;
     page = Math.min(Math.max(page, 0), pages - 1);
     let start = Math.max(0, page - 2);
     let end = Math.min(pages, start + 5);
@@ -42,6 +51,21 @@
       nums.append(b);
     }
     pager.querySelector('.pager-total').textContent = `共 ${total} 条`;
+    const sizeSel = document.createElement('select');
+    sizeSel.className = 'pager-size';
+    sizeSel.setAttribute('aria-label', '每页展示条数');
+    PAGER_SIZES.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = String(n);
+      opt.textContent = `每页 ${n} 条`;
+      sizeSel.append(opt);
+    });
+    sizeSel.value = String(size);
+    sizeSel.addEventListener('change', () => {
+      pagerSizes[attr] = +sizeSel.value;
+      if (typeof onSizeChange === 'function') onSizeChange();
+    });
+    pager.append(sizeSel);
     return pager;
   }
 
@@ -65,7 +89,7 @@
     secs.forEach(s => {
       if (!s.attr) return;
       s.page = Math.min(wikiPages[s.attr],
-        Math.max(1, Math.ceil(s.total / WIKI_PAGE_SIZE)) - 1);
+        Math.max(1, Math.ceil(s.total / pageSizeOf(s.attr))) - 1);
       wikiPages[s.attr] = s.page;
     });
 
@@ -96,11 +120,12 @@
 
     const frag = cloneTpl('tpl-wiki-section');
     frag.querySelector('.wt').textContent = active.title;
+    const pageSize = active.attr ? pageSizeOf(active.attr) : 0;
     frag.querySelector('h2 .n').textContent = `${active.total} 条` + (active.attr
-      ? ` · 第 ${active.page + 1} / ${Math.max(1, Math.ceil(active.total / WIKI_PAGE_SIZE))} 页` : '');
+      ? ` · 第 ${active.page + 1} / ${Math.max(1, Math.ceil(active.total / pageSize))} 页` : '');
     const grid = frag.querySelector('.grid');
     const items = active.attr
-      ? active.items.slice(active.page * WIKI_PAGE_SIZE, (active.page + 1) * WIKI_PAGE_SIZE)
+      ? active.items.slice(active.page * pageSize, (active.page + 1) * pageSize)
       : active.items;
     items.forEach(it => {
       const card = tplEl('tpl-wiki-card');
@@ -123,7 +148,11 @@
       grid.append(card);
     });
     if (active.attr) {
-      const pager = pagerEl(active.total, active.page, WIKI_PAGE_SIZE, active.attr);
+      const pager = pagerEl(active.total, active.page, pageSize, active.attr, () => {
+        wikiPages[active.attr] = 0;
+        renderWiki();
+        views.wiki.scrollTop = 0;
+      });
       if (pager) frag.querySelector('.pager-host').append(pager);
     }
     views.wiki.append(frag);
