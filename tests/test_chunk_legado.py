@@ -128,5 +128,44 @@ class LegadoChunkTest(unittest.TestCase):
             self.assertTrue(any(c["mode"].startswith("toc_") for c in meta["candidates"]))
 
 
+class ChunkParamsTest(unittest.TestCase):
+    """chunk-meta 记录分章输入参数，供扩章时复用同一口径。"""
+
+    def test_defaults_are_recorded(self):
+        """完全不传可选参数时，记录的应是脚本默认值（min_chars=300）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "book.txt"
+            src.write_text("\n".join(f"第{i}章 章{i}\n{BODY}" for i in range(1, 4)),
+                           encoding="utf-8")
+            out = Path(tmp) / "out"
+            proc = subprocess.run(
+                [sys.executable, str(CHUNK), "--book", str(out), "--src", str(src)],
+                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(meta_of(out)["chunk_params"],
+                             {"limit": 0, "min_chars": 300, "forced_mode": ""})
+
+    def test_non_default_params_are_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}章 章{i}" for i in range(1, 6)]
+            # argparse 后值覆盖前值：helper 传的 --min-chars 0 被 extra 的 50 覆盖
+            out, proc = book(tmp, titles,
+                             extra=("--limit", "3", "--min-chars", "50",
+                                    "--mode", "toc_cn_sep"))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(meta_of(out)["chunk_params"],
+                             {"limit": 3, "min_chars": 50, "forced_mode": "toc_cn_sep"})
+
+    def test_forced_mode_differs_from_detected_mode(self):
+        """forced_mode 记输入，detected_mode 记结果，两者不能混。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out, proc = book(tmp, [f"第{i}章 章{i}" for i in range(1, 4)],
+                             extra=("--mode", "toc_cn_sep"))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            meta = meta_of(out)
+            self.assertEqual(meta["chunk_params"]["forced_mode"], "toc_cn_sep")
+            self.assertEqual(meta["detected_mode"], "toc_cn_sep")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,14 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.11.2 — 2026-12-15
+
+**chunk-meta 记下分章输入参数，扩章重切可复用同一口径。**
+
+- `chunk-meta.json` 新增 `chunk_params`：`limit` / `min_chars` / `forced_mode`（空串=自动探测）。第一轮用了非默认参数时，第二轮扩章可直接查出并照抄，只把 `limit` 改成新的累计章数，避免章号漂移让已写批次的 `chN` 证据失效。
+- `detected_mode`（探测结果）与 `forced_mode`（用户输入）分工明确；既有字段与 lint/merge/validate 读取逻辑不变。
+- `WORKFLOW.md` 与 `references/analyze.md` 同步说明扩章时的查参步骤。
+
 ## 4.11.1 — 2026-12-13
 
 **零章节不再假装成功；泛名引用与 merge 同口径；规则测试改从包 API 导入。**

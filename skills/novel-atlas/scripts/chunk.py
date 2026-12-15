@@ -90,6 +90,7 @@ def main():
         "absorbed": absorbed, "renumbered": renumbered, "total": total,
         "front": front, "chunks": chunks, "quiet": args.quiet,
         "forced": bool(args.mode), "min_chars": args.min_chars,
+        "limit": args.limit, "mode": args.mode,
     }
     meta = build_meta(ctx)
     meta["_chunks"], meta["_min"] = len(chunks), args.min_chars

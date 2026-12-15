@@ -52,7 +52,7 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
-纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。
+纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `min_chars` / `forced_mode`，`forced_mode` 为空表示自动探测）：**扩章重切时先读它，照抄 `min_chars` 与 `forced_mode`，只把 `limit` 改成新的累计章数**，原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
 
 写证据坐标前先预览带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
 

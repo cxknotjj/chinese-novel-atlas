@@ -84,6 +84,12 @@ def build_meta(ctx):
         "volume_count": len({r["vol"] for r in ctx["records"] if r["vol"]}),
         "has_front_matter": bool(ctx["front"]),
         "chapters": ctx["records"],
+        # 分章输入参数：扩章时用同一口径重切，章号才稳定、旧批次才能断点续跑。
+        "chunk_params": {
+            "limit": ctx.get("limit", 0),
+            "min_chars": ctx.get("min_chars", 300),
+            "forced_mode": ctx.get("mode", ""),
+        },
     }
 
 
