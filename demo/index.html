@@ -1728,6 +1728,12 @@
     border: 1px solid var(--line); border-radius: 1px;
     background: rgba(250,246,236,.55); padding: 18px 16px 8px;
   }
+  #rhythm .ch-sort {
+    margin-left: auto; flex: none; max-width: 44vw;
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+    background: #fff; color: var(--ink-2); font-size: 13px; font-family: inherit;
+    outline: none; cursor: pointer;
+  }
   #rhythm .ch-list { border-top: 1px solid var(--line); }
   #rhythm .ch-row { padding: 13px 4px; border-bottom: 1px solid var(--line-2); }
   #rhythm .ch-row:hover { background: rgba(163,53,44,.03); }
@@ -2740,7 +2746,7 @@
 
 <template id="tpl-stats">
   <span class="cov"><b></b> / <span></span> 章可读</span>
-  <span class="book"><b></b> 万字</span>
+  <span class="book"><b></b><span class="book-unit"> 万字</span></span>
   <span><b></b> 角色</span>
   <span class="entities"><b></b> 实体</span>
 </template>
@@ -3014,7 +3020,10 @@
   <div class="metric-row"></div>
   <h2><span class="h2-t">张力曲线</span> <span class="n">每点一章，颜色为情绪</span></h2>
   <div class="rhythm-wrap"></div>
-  <h2><span class="h2-t">章节明细</span> <span class="n"></span></h2>
+  <h2><span class="h2-t">章节明细</span> <span class="n"></span><select class="ch-sort" aria-label="章节排序">
+    <option value="ch">章号 1→N</option>
+    <option value="tension">张力高→低</option>
+  </select></h2>
   <div class="ch-list"></div>
   <div class="rhythm-pager"></div>
 </template>
@@ -3351,6 +3360,20 @@
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };
   }
+  /* 首页/顶栏字数：不足一万时保留「字」，避免 712 字被写成 0 万字 */
+  function charsParts(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    return n < 10000
+      ? [n.toLocaleString(), ' 字']
+      : [(n / 10000).toFixed(0), ' 万字'];
+  }
+  function formatChars(n) {
+    return charsParts(n).join('');
+  }
+
+  /* 布局开关：不是剧透文本，替换 attrs 时要保留。
+     目前只有这两个键被地图模型当开关读，新增同类字段必须加到这里。 */
+  const LAYOUT_ATTR_KEYS = ['mainStamp', 'extent'];
   function safeCopy(item, c) {
     const x = JSON.parse(JSON.stringify(item));
     if (x._structure_only) return x;
@@ -3360,6 +3383,18 @@
       if (hit.value !== undefined) x[field] = hit.value;
       flags[field] = hit.state;
     });
+    if (item.attrs && typeof item.attrs === 'object') {
+      const kept = {};
+      let has = false;
+      LAYOUT_ATTR_KEYS.forEach(k => {
+        if (item.attrs[k] !== undefined) { kept[k] = item.attrs[k]; has = true; }
+      });
+      if (has) {
+        const base = (x.attrs && typeof x.attrs === 'object' && !Array.isArray(x.attrs))
+          ? x.attrs : {};
+        x.attrs = Object.assign({}, base, kept);
+      }
+    }
     x._text_safety = flags;
     if (x.lore_by_ch && typeof x.lore_by_ch === 'object') {
       x.lore_by_ch = Object.fromEntries(
@@ -4016,7 +4051,9 @@
     const foresLoaded = !st || loadedDomains.has('foreshadows');
     bs[0].textContent = String(cutoff);
     stats.querySelector('.cov span').textContent = String(D.meta.chapters);
-    bs[1].textContent = (D.meta.chars / 10000).toFixed(0);
+    bs[1].textContent = charsParts(D.meta.chars)[0];
+    const bookUnit = stats.querySelector('.book-unit');
+    if (bookUnit) bookUnit.textContent = charsParts(D.meta.chars)[1];
     bs[2].textContent = String(entitiesLoaded
       ? D.entities.filter(e => e.type === 'character').length : (st.characters || 0));
     bs[3].textContent = String(entitiesLoaded ? D.entities.length : (st.entities || 0));
@@ -5891,13 +5928,18 @@
     home.replaceChildren(cloneTpl('tpl-home'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
     home.querySelector('.home-sub').textContent =
-      meta.note || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
+      String(meta.blurb || '').trim() || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
     home.querySelector('.hm-author').textContent = meta.author || '';
     home.querySelector('.hm-genre').textContent =
       [meta.genre, meta.platform].filter(Boolean).join(' · ');
     home.querySelector('.hm-status').textContent = String(meta.status || '完结');
-    home.querySelector('.hm-size').textContent =
-      `${(meta.chars / 10000).toFixed(0)} 万字 · 全书 ${total} 章`;
+    const analyzedChars = Number(meta.chars) || 0;
+    const fullChars = Number(meta.chars_full) || analyzedChars;
+    home.querySelector('.hm-size').textContent = done < total
+      ? (fullChars > analyzedChars
+        ? `已分析 ${formatChars(analyzedChars)} / 全书 ${formatChars(fullChars)}`
+        : `已分析 ${formatChars(analyzedChars)}`)
+      : formatChars(fullChars);
     home.querySelector('.hm-done').textContent = String(done);
     home.querySelector('.hm-total').textContent = String(total);
 
@@ -11487,6 +11529,18 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ================= 节奏 ================= */
   const CH_PAGE_SIZE = 30;
   let chPage = 0;
+  // 排序只在本次浏览内保持：翻页、开关详情不丢；刷新回到默认章号序，不写 localStorage。
+  let chSort = 'ch';
+
+  // 纯排序，不碰 DOM：章号唯一；张力同值时退回章号，保证顺序稳定。新增排序方式只改这里。
+  function sortChapters(list, mode) {
+    return list.slice().sort((a, b) => {
+      if (mode === 'tension') {
+        return (b.tension - a.tension) || (a.ch - b.ch);
+      }
+      return a.ch - b.ch;
+    });
+  }
 
   function renderRhythm() {
     const hookRate = CHAPTERS.length ? CHAPTERS.filter(c => c.hook).length / CHAPTERS.length : 0;
@@ -11504,7 +11558,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const hookWarn = isFanqie && hookRate < 0.8;
     const done = (D.meta.coverage && D.meta.coverage.chapters_done) || CHAPTERS.length;
     const sampled = CHAPTERS.length < done;
-    const sortedCh = CHAPTERS.slice().sort((a, b) => b.tension - a.tension);
+    const sortedCh = sortChapters(CHAPTERS, chSort);
     const chPages = Math.max(1, Math.ceil(sortedCh.length / CH_PAGE_SIZE));
     chPage = Math.min(chPage, chPages - 1);
     const pageCh = sortedCh.slice(chPage * CH_PAGE_SIZE, (chPage + 1) * CH_PAGE_SIZE);
@@ -11535,7 +11589,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 张力曲线是动态 SVG 路径，保留字符串生成
     views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
-      `按张力排序 · 第 ${chPage + 1} / ${chPages} 页`;
+      `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');
     pageCh.forEach(c => {
       const row = tplEl('tpl-ch-row');
@@ -11550,6 +11604,15 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     const pager = pagerEl(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage');
     if (pager) views.rhythm.querySelector('.rhythm-pager').append(pager);
+    const sortSel = views.rhythm.querySelector('.ch-sort');
+    if (sortSel) {
+      sortSel.value = chSort;
+      sortSel.addEventListener('change', () => {
+        chSort = sortSel.value;
+        chPage = 0; // 换排序后旧页码对应的内容已无意义，回到第一页
+        renderRhythm();
+      });
+    }
     views.rhythm.querySelectorAll('[data-ch]').forEach(row => {
       row.addEventListener('click', () => {
         const c = CHAPTERS.find(x => x.ch === +row.dataset.ch);
