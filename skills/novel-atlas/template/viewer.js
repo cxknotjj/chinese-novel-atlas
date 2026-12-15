@@ -8217,6 +8217,18 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ================= 节奏 ================= */
   const CH_PAGE_SIZE = 30;
   let chPage = 0;
+  // 排序只在本次浏览内保持：翻页、开关详情不丢；刷新回到默认章号序，不写 localStorage。
+  let chSort = 'ch';
+
+  // 纯排序，不碰 DOM：章号唯一；张力同值时退回章号，保证顺序稳定。新增排序方式只改这里。
+  function sortChapters(list, mode) {
+    return list.slice().sort((a, b) => {
+      if (mode === 'tension') {
+        return (b.tension - a.tension) || (a.ch - b.ch);
+      }
+      return a.ch - b.ch;
+    });
+  }
 
   function renderRhythm() {
     const hookRate = CHAPTERS.length ? CHAPTERS.filter(c => c.hook).length / CHAPTERS.length : 0;
@@ -8234,7 +8246,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     const hookWarn = isFanqie && hookRate < 0.8;
     const done = (D.meta.coverage && D.meta.coverage.chapters_done) || CHAPTERS.length;
     const sampled = CHAPTERS.length < done;
-    const sortedCh = CHAPTERS.slice().sort((a, b) => b.tension - a.tension);
+    const sortedCh = sortChapters(CHAPTERS, chSort);
     const chPages = Math.max(1, Math.ceil(sortedCh.length / CH_PAGE_SIZE));
     chPage = Math.min(chPage, chPages - 1);
     const pageCh = sortedCh.slice(chPage * CH_PAGE_SIZE, (chPage + 1) * CH_PAGE_SIZE);
@@ -8265,7 +8277,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     // 张力曲线是动态 SVG 路径，保留字符串生成
     views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
-      `按张力排序 · 第 ${chPage + 1} / ${chPages} 页`;
+      `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');
     pageCh.forEach(c => {
       const row = tplEl('tpl-ch-row');
@@ -8280,6 +8292,15 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     });
     const pager = pagerEl(sortedCh.length, chPage, CH_PAGE_SIZE, 'chpage');
     if (pager) views.rhythm.querySelector('.rhythm-pager').append(pager);
+    const sortSel = views.rhythm.querySelector('.ch-sort');
+    if (sortSel) {
+      sortSel.value = chSort;
+      sortSel.addEventListener('change', () => {
+        chSort = sortSel.value;
+        chPage = 0; // 换排序后旧页码对应的内容已无意义，回到第一页
+        renderRhythm();
+      });
+    }
     views.rhythm.querySelectorAll('[data-ch]').forEach(row => {
       row.addEventListener('click', () => {
         const c = CHAPTERS.find(x => x.ch === +row.dataset.ch);

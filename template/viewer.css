@@ -1722,6 +1722,12 @@
     border: 1px solid var(--line); border-radius: 1px;
     background: rgba(250,246,236,.55); padding: 18px 16px 8px;
   }
+  #rhythm .ch-sort {
+    margin-left: auto; flex: none; max-width: 44vw;
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+    background: #fff; color: var(--ink-2); font-size: 13px; font-family: inherit;
+    outline: none; cursor: pointer;
+  }
   #rhythm .ch-list { border-top: 1px solid var(--line); }
   #rhythm .ch-row { padding: 13px 4px; border-bottom: 1px solid var(--line-2); }
   #rhythm .ch-row:hover { background: rgba(163,53,44,.03); }
