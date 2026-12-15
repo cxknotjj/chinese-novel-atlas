@@ -1596,6 +1596,14 @@
   .pager button:hover:not(:disabled) { background: none; color: var(--crimson); border-bottom-color: var(--crimson); }
   .pager button.on { background: var(--ink); color: var(--paper-2); border-radius: 1px; }
   .pager button:disabled { opacity: .3; }
+  /* 每页条数下拉沿用分页按钮的「下划线文字」风格，不要白底实框 */
+  .pager select.pager-size {
+    margin-left: 10px; height: 28px; padding: 0 2px;
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; color: var(--ink-3); font: inherit; font-size: 14px;
+    outline: none; cursor: pointer;
+  }
+  .pager select.pager-size:hover { color: var(--crimson); border-bottom-color: var(--crimson); }
 
   /* ---------- 地点志 ---------- */
   #geo .geo-note { max-width: 1040px; font-size: 14px; color: var(--ink-3); }

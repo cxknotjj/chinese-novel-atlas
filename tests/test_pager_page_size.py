@@ -56,6 +56,16 @@ class PagerPageSizeTest(unittest.TestCase):
             self.assertNotIn(old, js, f"{label} 仍残留写死常量 {old}")
         return js
 
+    def test_pager_size_styling_matches_pager_buttons(self):
+        """两处分页样式都要覆盖下拉：主题区用下划线文字风格，不能留白底实框。"""
+        css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
+        blocks = re.findall(r"\.pager select\.pager-size\s*\{[^}]*\}", css)
+        self.assertEqual(len(blocks), 2, f"pager-size 样式应有基础区+主题区两处，实际 {len(blocks)} 处")
+        themed = blocks[1]
+        self.assertIn("background: none", themed, "主题区下拉不应是白底实框")
+        self.assertIn("border-bottom: 1px solid", themed, "主题区下拉应沿用分页按钮的下划线")
+        self.assertIn("color: var(--ink-3)", themed, "主题区下拉字色应与分页按钮一致")
+
     def test_shared_template_and_vendored_skill(self):
         for rel in ("template", "skills/novel-atlas/template"):
             with self.subTest(path=rel):
