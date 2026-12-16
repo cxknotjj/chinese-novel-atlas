@@ -16,6 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHUNK = ROOT / "scripts" / "chunk.py"
 BODY = "这是本章的正文内容，字数足够长。" * 30
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+import chunk as chunk_cli  # noqa: E402
+from novel_atlas.chunking.write import CHUNK_PARAMS  # noqa: E402
 
 
 def book(tmp, titles, min_chars="0", extra=()):
@@ -143,7 +147,7 @@ class ChunkParamsTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(meta_of(out)["chunk_params"],
-                             {"limit": 0, "min_chars": 300, "forced_mode": ""})
+                             {"limit": 0, "range": "", "min_chars": 300, "forced_mode": ""})
 
     def test_non_default_params_are_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -154,7 +158,25 @@ class ChunkParamsTest(unittest.TestCase):
                                     "--mode", "toc_cn_sep"))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(meta_of(out)["chunk_params"],
-                             {"limit": 3, "min_chars": 50, "forced_mode": "toc_cn_sep"})
+                             {"limit": 3, "range": "", "min_chars": 50, "forced_mode": "toc_cn_sep"})
+
+    def test_range_is_recorded_for_reuse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            titles = [f"第{i}章 章{i}" for i in range(1, 6)]
+            out, proc = book(tmp, titles, extra=("--range", "ch2-ch3"))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            meta = meta_of(out)
+            self.assertEqual(meta["chunk_params"]["range"], "ch2-ch3")
+            self.assertEqual(meta["chunk_params"]["limit"], 0)
+            self.assertEqual([c["ch"] for c in meta["chapters"]], [2, 3])
+
+    def test_chunk_params_cover_result_affecting_args(self):
+        """新增会改变切章结果的 CLI 参数却忘了记进 chunk_params，这里会红。"""
+        parser = chunk_cli.build_parser()
+        ignored = {"help", "book", "src", "quiet", "json"}
+        args = {a.dest for a in parser._actions} - ignored
+        spec = {attr for _, attr, _ in CHUNK_PARAMS}
+        self.assertEqual(spec, args)
 
     def test_forced_mode_differs_from_detected_mode(self):
         """forced_mode 记输入，detected_mode 记结果，两者不能混。"""

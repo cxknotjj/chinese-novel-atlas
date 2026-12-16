@@ -37,6 +37,8 @@ import json
 import re
 from pathlib import Path
 
+from .store import atomic_write_text
+
 #: 抽取置信度的三档。只用于分流人工复核，不参与任何门禁——写错枚举才是错误，
 #: 标低了不是。合并同一断言时取**最差**一档（一条低置信证据就足以拉低结论）。
 CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1}
@@ -249,8 +251,8 @@ def write_meta(book: Path, values: dict) -> Path:
         from datetime import datetime, timezone
 
         doc["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        p.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
-                     encoding="utf-8", newline="\n")
+        atomic_write_text(p, json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
+                          encoding="utf-8", newline="\n")
     return p
 
 

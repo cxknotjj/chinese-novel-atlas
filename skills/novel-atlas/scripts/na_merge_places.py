@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from ..names import norm
+from ..store import atomic_write_text
 
 PLACE_OVERRIDES = "place_levels.overrides.json"
 PLACE_OVERRIDES_SCHEMA = "place-levels-overrides/1"
@@ -60,8 +61,9 @@ def write_place_overrides(root, items):
     """写 overrides 文件。没有条目且没有旧文件时不建文件。"""
     p = Path(root) / PLACE_OVERRIDES
     if items or p.exists():
-        p.write_text(json.dumps({"schema": PLACE_OVERRIDES_SCHEMA, "items": items},
-                                ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(p, json.dumps({"schema": PLACE_OVERRIDES_SCHEMA, "items": items},
+                                        ensure_ascii=False, indent=2) + "\n",
+                          encoding="utf-8")
 
 
 def merge_places(batches, taken_ids=None, entity_names=None):

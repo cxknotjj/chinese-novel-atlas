@@ -1,0 +1,37 @@
+"""发布前检查（#43）：版本标记、skill 副本与临时打包产物一致。"""
+
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import _bootstrap  # noqa: E402,F401
+import release_check  # noqa: E402
+
+
+class ReleaseCheckTest(unittest.TestCase):
+    def test_repo_passes_preflight(self):
+        version, errors = release_check.check()
+        self.assertEqual(errors, [])
+        self.assertEqual(version, (ROOT / "VERSION").read_text(encoding="utf-8").strip())
+
+    def test_inspect_zip_detects_version_and_structure_problems(self):
+        with tempfile.TemporaryDirectory() as td:
+            z = Path(td) / "x.zip"
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("novel-atlas/SKILL.md", "---\nversion: 0.0.0\n---\n")
+                zf.writestr("novel-atlas/a/b/c/d.txt", "too deep")
+                zf.writestr("novel-atlas/__pycache__/x.pyc", "bytecode")
+            errors = release_check.inspect_zip(z, "9.9.9")
+        joined = "\n".join(errors)
+        self.assertIn("SKILL.md 的 version", joined)
+        self.assertIn("超过两级目录", joined)
+        self.assertIn("缺少关键文件", joined)
+        self.assertIn("__pycache__", joined)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -89,17 +89,24 @@ def main():
         "absorbed": absorbed, "renumbered": renumbered, "total": total,
         "front": front, "chunks": chunks, "quiet": args.quiet,
         "forced": bool(args.mode), "min_chars": args.min_chars,
-        "limit": args.limit, "mode": args.mode,
+        "limit": args.limit, "chapter_range": args.chapter_range, "mode": args.mode,
     }
     meta = build_meta(ctx)
     meta["_chunks"], meta["_min"] = len(chunks), args.min_chars
+
+    if not records:
+        if args.json:
+            return emit_result(work_dir, meta)
+        print_report(ctx, meta, ch_dir)
+        return 1
+
     save_meta(work_dir, {k: v for k, v in meta.items() if not k.startswith("_")})
 
     if args.json:
         return emit_result(work_dir, meta)
 
     print_report(ctx, meta, ch_dir)
-    return 0 if records else 1
+    return 0
 
 
 if __name__ == "__main__":

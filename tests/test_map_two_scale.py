@@ -274,6 +274,16 @@ class RegionByLandmarksTest(unittest.TestCase):
         self.assertFalse(guo["derived"], "authored 口径不做像素场推导")
         self.assertAlmostEqual(guo["area"], 6400.0, delta=1.0)
 
+    def test_authored_sizing_still_adds_auto_l1_base(self):
+        """authored 只停用 L2 推导；没手写 L1 时仍按节点/子区域补 L1 底形。"""
+        square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
+                  "polygon": [[10, 10], [90, 10], [90, 90], [10, 90]]}
+        out = run(book(FLAT, FLAT_NODES, {"regionSizing": "authored"}, regions=[square]))
+        land = self._region(out, "p_land")
+        self.assertIsNotNone(land, "authored 下没手写 L1 仍要补 L1 底形")
+        self.assertEqual(land["id"], "r_auto_p_land")
+        self.assertTrue(land["derived"])
+
     def test_authored_l2_polygon_caps_the_face(self):
         """作者手写的 L2 轮廓当上限：面由地标半径决定，但不超出作者画的范围。"""
         square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",

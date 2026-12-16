@@ -94,6 +94,95 @@ CODES = {
 }
 
 
+# 各校验器实际会发出的规则标签 / 错误码 → (等级元组, 说明)。
+# 只登记现有名称，不改输出；tests/test_diagnostics.py 用 AST 对照调用点，
+# 新增规则漏登记会红。后续要统一英文码时，先在这里加映射再迁消费方。
+_VALIDATE_CODES = {
+    "结构": (("error",), "顶层字段缺失或类型错误"),
+    "meta": (("error",), "meta 必填字段、类型或取值问题"),
+    "规则1": (("error",), "跨集合引用不存在（关系端点、章节引用、parent 等）"),
+    "规则2": (("error",), "id 全局唯一与形态非法"),
+    "规则3": (("error",), "关系类型越界"),
+    "规则4": (("error",), "weight / tension / importance 等数值越界"),
+    "规则5": (("error",), "境界体系 family / rank / name 结构冲突"),
+    "规则6": (("error",), "章节战斗/战力时间线的引用类型或阶段错误"),
+    "规则7": (("error",), "地点或实体 parent 链成环"),
+    "规则8": (("error", "warning"), "章节号、摘要、覆盖范围问题"),
+    "规则9": (("error", "warning"), "地点地理层级 level / branch / parent 问题"),
+    "规则10": (("error",), "coverage 与 meta.chapters 不一致"),
+    "字段": (("error", "warning"), "字段缺失、类型或内容问题"),
+    "枚举": (("error",), "枚举值越界"),
+    "长度": (("warning",), "文本超过长度限制"),
+    "命名": (("warning",), "id 未使用约定前缀"),
+    "剧透": (("warning",), "回收期视角的文本里出现剧透措辞"),
+    "卷": (("error", "warning"), "卷定义或卷号问题"),
+    "跌境": (("warning",), "战力或境界时间线倒退提示"),
+    "status": (("error",), "伏笔或条目状态非法"),
+    "地图": (("error", "warning"), "map_layout 结构、字段与地图规则问题"),
+    "空间": (("error", "warning"), "spatial_relations 结构、引用与取值问题"),
+    "证据": (("error", "warning"), "证据坐标或 quote 无法落到原文"),
+}
+_REALMS_CODES = {
+    "family.id": (("error",), "families[].id 重复或缺失"),
+    "realm.id.missing": (("error",), "境界缺少 id"),
+    "realm.id.dup": (("error",), "境界 id 重复"),
+    "realm.family.dangling": (("error",), "境界的 family 指向不存在的可比域"),
+    "realm.rank.dup": (("error",), "同 (family, path, rank) 位置被占用"),
+    "realm.name.dup": (("error",), "同族内境界名重复"),
+    "realm.rank.invalid": (("error",), "rank 不是整数"),
+    "evidence.coordinate": (("error",), "证据坐标格式非法"),
+    "conflict.open": (("warning",), "证据冲突未解决"),
+    "evidence.not_found": (("error",), "原文找不到证据片段"),
+    "realm.name.absent": (("warning",), "境界名未在原文出现"),
+    "power_history.realm": (("error",), "战力时间线引用了体系外境界"),
+    "power_history.stage": (("error",), "小阶段不属于对应境界"),
+    "power_history.provisional": (("warning",), "引用了未核实的境界"),
+    "power_history.order": (("error",), "战力时间线章号回退"),
+    "power_history.regress": (("warning",), "战力/境界倒退提示"),
+}
+_PLACE_LEVEL_CODES = {
+    "断链": (("error",), "parent 指向不存在的地点"),
+    "缺层级": (("error",), "地点缺少 level"),
+    "L1有父级": (("error",), "L1 地点不应有 parent"),
+    "缺父级": (("error",), "L2+ 地点缺少 parent"),
+    "L1结构": (("error",), "宗门/洞府/殿阁不能当地理根节点"),
+    "层级倒挂": (("warning",), "子地点 level 低于父级"),
+    "分支不一致": (("error",), "子地点 branch 与父级不一致"),
+    "首现倒挂": (("warning",), "子地点首现章早于父级"),
+    "重名": (("warning",), "存在同名地点"),
+    "简介线索": (("warning", "info"), "简介提到其他地点，可能是归属/邻近线索"),
+}
+_MAP_CODES = {
+    "map": (("error", "warning"), "map_layout / atlas 字段与结构问题"),
+    "空间": (("error", "warning"), "spatial_relations 结构、引用与取值问题（与 validate 共用）"),
+    "证据": (("warning",), "空间关系 quote 在该章原文中找不到"),
+}
+
+VALIDATOR_CODES = {
+    "lint": {code: ((level,), note) for code, (level, note) in CODES.items()},
+    "validate": _VALIDATE_CODES,
+    "map": _MAP_CODES,
+    "realms": _REALMS_CODES,
+    "place_levels": _PLACE_LEVEL_CODES,
+}
+CODE_MARK_BEGIN = "<!-- BEGIN error-codes -->"
+CODE_MARK_END = "<!-- END error-codes -->"
+
+
+def render_codes_markdown() -> str:
+    """把各校验器的现有码/规则标签渲染成文档块。"""
+    lines = [CODE_MARK_BEGIN, "### 错误码与规则标签（由 `novel_atlas/diagnostics.py` 生成）", "",
+             "改动码表或新增规则时，同步重跑 `render_codes_markdown()` 更新本块；"
+             "`tests/test_contract_docs.py` 会比对。", "",
+             "| 校验器 | 码 / 规则标签 | 等级 | 说明 |", "|---|---|---|---|"]
+    for validator, codes in VALIDATOR_CODES.items():
+        for code, (levels, note) in codes.items():
+            level_text = " / ".join(levels)
+            lines.append(f"| `{validator}` | `{code}` | {level_text} | {note} |")
+    lines.append(CODE_MARK_END)
+    return "\n".join(lines)
+
+
 def chapter_of(message: str):
     """从文案里取第一个 chN 当章号，取不到就 None。
 

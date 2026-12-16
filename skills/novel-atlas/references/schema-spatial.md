@@ -311,7 +311,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `stamp-count` | 默认。区域半径 `r(n) = clamp(base + step × √n, min, max)`，`n` 是该区域子树内主图可见的 L3 根地标数（有没有楼都算；嵌套 L3、L4 不算） |
 | `extent`      | 同上，但地点写了 `places[].attrs.extent`（正数）时顶替 `n`                       |
 | `content`     | 旧口径：区域核按素材外框撑开、铺满父级轮廓。`stampPolicy: all` 且没写 `regionSizing` 时默认用它     |
-| `authored`    | 不做推导：只用 `regions[].polygon` 手写的面，没写的 L2 没有面                   |
+| `authored`    | 不做 L2 推导：手写 L2 `polygon` 直接用，没写的 L2 没有面。L1 仍按节点外框/子 L2 并集自动补底形（手写 L1 `polygon` 保留） |
 
 `stamp-count` / `extent` 下：
 
@@ -393,6 +393,8 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 2. 层内 direction+distance 约束数为 1–2（`该层仅 N 条方向/距离约束，M2 会回退`）。
 3. 书目录下有 `chapters/` 时，`evidence.quote` 在 `evidence.ch` 那章原文里找不到（去空白后不包含）。
 
+同一记录的多项 error 会合并成一条（以记录为一条，列出该条的全部问题）；warning 仍逐项保留。`atlas_map.py audit` 与 `validate.py` 共用同一份空间关系校验规则（audit 不读 `chapters/`，跳过第 3 条原文比对 warning）。
+
 ### spatial.json（书目录下的可选输入文件）
 
 每本书目录下可有 `spatial.json`，结构含 `meta` / `places` / `spatial_relations`，以及可选的 `map_layout`：
@@ -417,3 +419,43 @@ merge 行为：
 - 不把「旁边」「不远处」「一天路程」折算成里数或像素距离。
 - 不给 `spatial_relations` 编方位；没有原文句子就不写、不进证据方位。示意 2D 可以随机摆放无证据地点，但随机坐标不是证据。
 - 不把 `map_layout` 示意坐标当证据坐标；不显示比例尺/经纬网，罗盘只作装饰。空图上不存在任何地形，不得补成原文没有的山脉、河流、海岸轮廓；`terrain` 是装饰性示意，只在数据显式给出时绘制，不得按原文没有的地形补骨架或把它当原文地理。
+
+<!-- BEGIN spatial-contract -->
+### 契约速查（由 `novel_atlas/map/contracts.py` 生成）
+
+**`spatial_relations[]` 字段**
+
+| 字段 | 类型 / 约束 | 必填 |
+|---|---|---|
+| `id` | string，`sr_` 前缀，全局唯一 | 必填 |
+| `s / t` | 已有 `places` id，`s != t` | 必填 |
+| `kind` | `direction` / `distance` / `contain` / `adjacent` / `portal` / `travel_path` / `road` / `river` / `separated_by` / `in_between` | 必填 |
+| `value` | string，非空，≤40 字；direction 限方位枚举 | 必填 |
+| `confidence` | `high` / `medium` / `low` | 必填 |
+| `first_ch` | 1..`meta.chapters` 的整数 | 必填 |
+| `evidence` | `{ch, quote}`；`ch` 同 first_ch 范围，`quote` 非空、≤120 字、不含换行 | 必填 |
+| `note` | string，≤60 字 | 可选 |
+
+**`map_layout` 枚举与范围**
+
+| 契约项 | 允许值 / 约束 | 默认 |
+|---|---|---|
+| `map_layout.mode` | 固定 `schematic` | — |
+| `map_layout.canvas` | 固定 `[100, 100]`（归一化画布） | — |
+| `map_layout.note` | ≤120 字，含「示意」或「非经纬度」 | — |
+| `regions[].shape` | `land` / `sea` / `void` | — |
+| `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
+| `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
+| `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
+| `terrain` 子键 | `ridges` / `rivers` / `lakes` / `islets` | — |
+| `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
+| `atlas.stampPolicy` | `all` / `landmarks` / `containers` / `none` | `landmarks` |
+| `atlas.maxPerRegion` | 非负整数 | `2` |
+| `atlas.regionSizing` | `stamp-count` / `extent` / `content` / `authored` | `stamp-count`（`stampPolicy: all` 时 `content`） |
+| `atlas.regionRadius` | `{base, step, min, max}`；须 `min <= base <= max`、`step > 0` | `{base: 3.2, step: 1.6, min: 3.2, max: 14}` |
+| `atlas.regionPadding` | 非负数 | `0.8` |
+| `atlas.detailView.mode` | `pixel-field` / `list` | `pixel-field` |
+| `atlas.detailView.grid` | 48–240 的整数 | `120` |
+
+方位枚举：`north_of` / `south_of` / `east_of` / `west_of` / `northeast_of` / `northwest_of` / `southeast_of` / `southwest_of`。
+<!-- END spatial-contract -->

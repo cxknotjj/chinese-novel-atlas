@@ -12,18 +12,11 @@ from pathlib import Path
 from ..diagnostics import Report
 from .common import _is_int, in_pct, is_num, point_in_poly
 from .context import atlas_asset_ids
-
-MARKER_TYPES = {"city", "sect", "secret", "danger", "place", "none"}
-ROUTE_KINDS = {"portal", "travel_path", "road", "river"}
-REGION_SHAPES = {"land", "sea", "void"}
-# 主图双尺度（template/50-map-model.js 的 atlasStampPlan / atlasRegionRadiusOf 用同一套默认值）
-STAMP_POLICIES = {"all", "landmarks", "containers", "none"}
-REGION_SIZINGS = {"stamp-count", "extent", "content", "authored"}
-DETAIL_MODES = {"pixel-field", "list"}
-REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
-DETAIL_GRID_RANGE = (48, 240)
-# 派生区域的半径超过画布宽度的这个比例时，相邻区域基本会被互相截断
-REGION_RADIUS_WARN = 25
+from .contracts import (CANVAS, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
+                        MARKER_TYPES, NOTE_MAX, REGION_RADIUS_DEFAULTS,
+                        REGION_RADIUS_WARN, REGION_SHAPES, REGION_SIZINGS,
+                        ROUTE_KINDS, STAMP_POLICIES, TERRAIN_KEYS)
+from .spatial import check_spatial_relations
 
 
 def _place_levels(data: dict) -> dict:
@@ -232,6 +225,9 @@ def audit_data(data: dict, root: Path) -> dict:
     report = Report()
     stats: dict = {}
 
+    # 空间关系与地图共用一个入口：地图流程不必等 build 前的 validate 才发现坏数据。
+    check_spatial_relations(data, report)
+
     ml = data.get("map_layout")
     if ml is None:
         report.warn("map", "没有 map_layout：跳过地图规则（地图是可选字段），页面会回退拓扑视图")
@@ -240,13 +236,13 @@ def audit_data(data: dict, root: Path) -> dict:
         report.err("map", "map_layout 必须是对象")
         return report.as_result(stats=stats)
 
-    if ml.get("mode") != "schematic":
-        report.err("map", "map_layout.mode 必须是 schematic")
-    if ml.get("canvas") != [100, 100]:
-        report.err("map", "map_layout.canvas 必须是 [100,100]")
+    if ml.get("mode") != MAP_MODE:
+        report.err("map", f"map_layout.mode 必须是 {MAP_MODE}")
+    if ml.get("canvas") != list(CANVAS):
+        report.err("map", f"map_layout.canvas 必须是 [{CANVAS[0]},{CANVAS[1]}]")
     note = ml.get("note") or ""
-    if not isinstance(note, str) or len(note) > 120 or ("示意" not in note and "非经纬度" not in note):
-        report.err("map", "map_layout.note 必须 ≤120 字并含「示意/非经纬度」")
+    if not isinstance(note, str) or len(note) > NOTE_MAX or ("示意" not in note and "非经纬度" not in note):
+        report.err("map", f"map_layout.note 必须 ≤{NOTE_MAX} 字并含「示意/非经纬度」")
 
     place_by_id = {p.get("id"): p for p in data.get("places", []) if p.get("id")}
     places = set(place_by_id)
@@ -454,8 +450,8 @@ def audit_data(data: dict, root: Path) -> dict:
     if terrain is not None and not isinstance(terrain, dict):
         report.err("map", "map_layout.terrain 必须是对象")
     if isinstance(terrain, dict):
-        # 与 validate.py 的 TERRAIN_KEYS 保持一致
-        unknown_terrain = set(terrain) - {"ridges", "rivers", "lakes", "islets"}
+        # 与 validate.py 的 TERRAIN_KEYS 共用同一份声明
+        unknown_terrain = set(terrain) - set(TERRAIN_KEYS)
         if unknown_terrain:
             report.err("map", f"terrain 含未知子键：{sorted(unknown_terrain)}")
 

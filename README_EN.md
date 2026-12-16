@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.11.2-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.13.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](tests/)
@@ -47,6 +47,13 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 The skill is **self-contained**: `novel-atlas` ships with `scripts/`, `template/` and `references/` inside it. All six flows share one copy of the CLI and viewer template, so there is nothing to clone.
 
 The `map` flow is vendored too: flat assets and `atlas-kit/manifest.json` ship with the skill, so `atlas_map.py` works with the skill directory as project root.
+
+### Upgrade and cleanup
+
+- Upgrade by re-running `npx skills add cxknotjj/chinese-novel-atlas -y -g`.
+- Keep only one installation: if an older marketplace/plugin copy exists (for example `~/.workbuddy/skills/webnovel-world-atlas/`) alongside a manually unzipped `novel-atlas/`, their trigger words overlap and commands may resolve to the old copy. Remove the old directory or uninstall the old plugin first.
+- Manual installs should use the latest Release asset `novel-atlas-<version>.zip` (top-level directory `novel-atlas/`); a repo-root `novel-atlas.zip` is only a local build leftover and is not distributed.
+- When older release notes disagree with this README, the current README and `VERSION` win. The skill directory is `novel-atlas`; the `name` in `SKILL.md` is the platform asset name `webnovel-world-atlas`.
 
 ## Quick start
 

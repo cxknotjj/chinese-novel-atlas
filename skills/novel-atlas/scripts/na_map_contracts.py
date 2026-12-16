@@ -1,0 +1,85 @@
+# 由 scripts/sync_skills.py 从 scripts/novel_atlas/map/contracts.py 生成，请勿手改。
+"""示意地图与空间关系的字段/枚举/范围契约。
+
+validate 与 map audit 共用这里的常量；`schema-spatial.md` 里的「契约速查」块
+由 `render_markdown()` 生成，`tests/test_contract_docs.py` 负责比对，改常量漏改
+文档会红。渲染侧的规则在 `template/50-map-model.js`，边界行为由
+`tests/test_map_two_scale.py` 锁住。
+"""
+
+MAP_MODE = "schematic"
+CANVAS = (100, 100)
+NOTE_MAX = 120
+REGION_SHAPES = ("land", "sea", "void")
+ROUTE_KINDS = ("portal", "travel_path", "road", "river")
+MARKER_TYPES = ("city", "sect", "secret", "danger", "place", "none")
+TERRAIN_KEYS = ("ridges", "rivers", "lakes", "islets")
+STAMP_POLICIES = ("all", "landmarks", "containers", "none")
+REGION_SIZINGS = ("stamp-count", "extent", "content", "authored")
+DETAIL_MODES = ("pixel-field", "list")
+REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
+DETAIL_GRID_RANGE = (48, 240)
+REGION_RADIUS_WARN = 25
+
+SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
+                 "travel_path", "road", "river", "separated_by", "in_between")
+DIRECTION_VALUES = ("north_of", "south_of", "east_of", "west_of",
+                    "northeast_of", "northwest_of", "southeast_of", "southwest_of")
+SPATIAL_CONFIDENCE = ("high", "medium", "low")
+SPATIAL_VALUE_MAX = 40
+SPATIAL_QUOTE_MAX = 120
+
+SPATIAL_FIELDS = (
+    ("id", "string，`sr_` 前缀，全局唯一", "必填"),
+    ("s / t", "已有 `places` id，`s != t`", "必填"),
+    ("kind", " / ".join(f"`{v}`" for v in SPATIAL_KINDS), "必填"),
+    ("value", f"string，非空，≤{SPATIAL_VALUE_MAX} 字；direction 限方位枚举",
+     "必填"),
+    ("confidence", " / ".join(f"`{v}`" for v in SPATIAL_CONFIDENCE), "必填"),
+    ("first_ch", "1..`meta.chapters` 的整数", "必填"),
+    ("evidence", f"`{{ch, quote}}`；`ch` 同 first_ch 范围，`quote` 非空、"
+                 f"≤{SPATIAL_QUOTE_MAX} 字、不含换行", "必填"),
+    ("note", "string，≤60 字", "可选"),
+)
+
+MAP_CONTRACT_ROWS = (
+    ("`map_layout.mode`", f"固定 `{MAP_MODE}`", "—"),
+    ("`map_layout.canvas`", f"固定 `{list(CANVAS)}`（归一化画布）", "—"),
+    ("`map_layout.note`", f"≤{NOTE_MAX} 字，含「示意」或「非经纬度」", "—"),
+    ("`regions[].shape`", " / ".join(f"`{v}`" for v in REGION_SHAPES), "—"),
+    ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
+    ("`regions[].polygon`", "≥3 个 0–100 的 `[x,y]`", "—"),
+    ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
+    ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
+    ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),
+    ("`atlas.stampPolicy`", " / ".join(f"`{v}`" for v in STAMP_POLICIES),
+     "`landmarks`"),
+    ("`atlas.maxPerRegion`", "非负整数", "`2`"),
+    ("`atlas.regionSizing`", " / ".join(f"`{v}`" for v in REGION_SIZINGS),
+     "`stamp-count`（`stampPolicy: all` 时 `content`）"),
+    ("`atlas.regionRadius`", "`{base, step, min, max}`；须 `min <= base <= max`、`step > 0`",
+     f"`{{base: {REGION_RADIUS_DEFAULTS['base']}, step: {REGION_RADIUS_DEFAULTS['step']}, "
+     f"min: {REGION_RADIUS_DEFAULTS['min']}, max: {REGION_RADIUS_DEFAULTS['max']}}}`"),
+    ("`atlas.regionPadding`", "非负数", "`0.8`"),
+    ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
+     "`pixel-field`"),
+    ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",
+     "`120`"),
+)
+
+MARK_BEGIN = "<!-- BEGIN spatial-contract -->"
+MARK_END = "<!-- END spatial-contract -->"
+
+
+def render_markdown() -> str:
+    lines = [MARK_BEGIN, "### 契约速查（由 `novel_atlas/map/contracts.py` 生成）", "",
+             "**`spatial_relations[]` 字段**", "",
+             "| 字段 | 类型 / 约束 | 必填 |", "|---|---|---|"]
+    for name, rule, required in SPATIAL_FIELDS:
+        lines.append(f"| `{name}` | {rule} | {required} |")
+    lines += ["", "**`map_layout` 枚举与范围**", "", "| 契约项 | 允许值 / 约束 | 默认 |",
+              "|---|---|---|"]
+    for item, rule, default in MAP_CONTRACT_ROWS:
+        lines.append(f"| {item} | {rule} | {default} |")
+    lines += ["", f"方位枚举：{' / '.join(f'`{v}`' for v in DIRECTION_VALUES)}。", MARK_END]
+    return "\n".join(lines)

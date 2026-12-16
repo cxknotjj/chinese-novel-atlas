@@ -70,6 +70,31 @@ class SeedNodesTest(unittest.TestCase):
         self.assertNotIn("p_xiguo", {n["place"] for n in added})
 
 
+class SpatialAuditTest(unittest.TestCase):
+    def test_audit_reports_and_aggregates_spatial_relation_errors(self):
+        """地图审计也查 spatial_relations，且一条记录只报一条聚合 error。"""
+        data = {
+            "meta": {"chapters": 5},
+            "places": [P("p_a", "甲地", 1)],
+            "entities": [],
+            "spatial_relations": [
+                {"from": "p_a", "to": "p_ghost"},
+                {"id": "sr_ok", "s": "p_ghost", "t": "p_a", "kind": "direction",
+                 "value": "north_of", "confidence": "high", "first_ch": 1,
+                 "evidence": {"ch": 1, "quote": "甲在乙北"}},
+            ],
+            "map_layout": layout([R("r_a", "甲地", "p_a")], [N("p_a", "p_a")]),
+        }
+        result = atlas_map.audit_data(data, ROOT)
+        bad = [e for e in result["errors"] if "空间关系" in e]
+        self.assertEqual(len(bad), 2, result["errors"])
+        self.assertIn("缺少 id", bad[0])
+        self.assertIn("起点不存在", bad[0])
+        self.assertIn("kind 越界", bad[0])
+        self.assertIn("sr_ok", bad[1])
+        self.assertIn("起点不存在", bad[1])
+
+
 class MapLayerAuditTest(unittest.TestCase):
     def test_clean_layers_have_no_warnings(self):
         data = {

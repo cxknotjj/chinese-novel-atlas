@@ -240,6 +240,18 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(any("不一致" in msg for _, msg in report.warnings),
                         f"没有提示证据章与 first_ch 不一致：{report.warnings[:5]}")
 
+    def test_spatial_errors_are_aggregated_per_record(self):
+        """一条记录缺多个字段时合并成一条 error，不逐字段刷屏。"""
+        bad = {"from": "p_dongyu", "to": "p_qingyunshan"}
+        report = self.check(self._load_spatial([bad, dict(bad, id="sr_second")]))
+        space_errors = [msg for rule, msg in report.errors if rule == "空间"]
+        self.assertEqual(len(space_errors), 2, report.errors)
+        self.assertIn("缺少 id", space_errors[0])
+        for msg in space_errors:
+            for frag in ("起点不存在", "终点不存在", "kind 越界", "confidence 越界",
+                         "first_ch 越界", "evidence 必须是对象", "value 为空"):
+                self.assertIn(frag, msg)
+
     def test_spatial_layer_fallback_warn(self):
         rels = [
             self._spatial(id="sr_one", s="p_qingyunshan", t="p_zayiyuan"),

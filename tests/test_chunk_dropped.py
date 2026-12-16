@@ -36,6 +36,15 @@ def make_book(path, short=(2, 4), count=5):
     return path
 
 
+def snapshot_book(book):
+    """书目录里分章相关产物的字节快照。"""
+    files = sorted(list((book / "chapters").glob("*"))
+                   + [book / "chunk-meta.json", book / "meta.json",
+                      book / "front-matter.txt"])
+    return {str(p.relative_to(book)): p.read_bytes()
+            for p in files if p.is_file()}
+
+
 class DroppedChaptersTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -110,6 +119,32 @@ class DroppedChaptersTest(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertEqual(data["status"], "needs_attention")
         self.assertEqual(data["chapters_written"], 0)
+
+    def test_zero_written_rerun_keeps_existing_outputs(self):
+        """零章节重跑失败时，上一轮的 chapters/、chunk-meta.json、meta.json 不变。"""
+        first = run("--book", str(self.book), "--src", str(self.src), "--min-chars", "0")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        before = snapshot_book(self.book)
+        self.assertTrue(before)
+
+        second = run("--book", str(self.book), "--src", str(self.src), "--min-chars", "10000")
+        self.assertEqual(second.returncode, 1, second.stdout + second.stderr)
+        self.assertIn("没有写出任何章节", second.stdout)
+        self.assertEqual(snapshot_book(self.book), before)
+
+    def test_successful_rerun_replaces_old_artifacts(self):
+        first = run("--book", str(self.book), "--src", str(self.src), "--min-chars", "0")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(len(list((self.book / "chapters").glob("ch-*.txt"))), 5)
+
+        second = run("--book", str(self.book), "--src", str(self.src),
+                     "--limit", "2", "--min-chars", "0")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        files = sorted(p.name for p in (self.book / "chapters").glob("ch-*.txt"))
+        self.assertEqual(files, ["ch-0001.txt", "ch-0002.txt"])
+        meta = json.loads((self.book / "chunk-meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["chapters_written"], 2)
+        self.assertEqual(meta["chunk_params"]["limit"], 2)
 
 
 if __name__ == "__main__":

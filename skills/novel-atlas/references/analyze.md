@@ -52,7 +52,7 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
-纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `min_chars` / `forced_mode`，`forced_mode` 为空表示自动探测）：**扩章重切时先读它，照抄 `min_chars` 与 `forced_mode`，只把 `limit` 改成新的累计章数**，原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
+纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `range` / `min_chars` / `forced_mode`，`range` 是 `--range` 原值、空表示未用，`forced_mode` 为空表示自动探测）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
 
 写证据坐标前先预览带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
 
@@ -84,7 +84,7 @@ output/{书名}/
 
 - **不足 3 章的文件**会走固定字数兜底（3000 字一块），因为章号递增率无从判断。短篇/单篇属正常情况。
 - **全本没有章节标题**（通篇混排）也走兜底，此时 `chapters` 是等长切片，伏笔的章号定位只能精确到切片。
-- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**只要写出至少一章，退出码仍是 0**；**一章都没写出时退出码 1**，终端和 `--json`（`ok: false`）都会给出提示。终端会逐条列出被丢的章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单。短章、样书或短篇加 `--min-chars 0`。
+- **低于 `--min-chars`（默认 300）的章会被直接丢弃**：不合并、不补位，章号保留原编号（可能出现 `ch-0001`、`ch-0003`），`chunk-meta.json` 的 `chapters_found` 与 `chapters_written` 会对不上，**只要写出至少一章，退出码仍是 0**；**一章都没写出时退出码 1**，终端和 `--json`（`ok: false`）都会给出提示。终端会逐条列出被丢的章号与字数，`chunk-meta.json` 的 `skipped_chapters` 存完整清单。一章都没写出时不会清空已有的 `chapters/` 与 `chunk-meta.json`（旧产物保持不变）。短章、样书或短篇加 `--min-chars 0`。
 
 ### 第 2 步 · 定境界体系（抽取之前，整本只做一次）
 

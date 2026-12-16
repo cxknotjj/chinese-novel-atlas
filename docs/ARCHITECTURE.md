@@ -52,6 +52,7 @@
 | `map_levels.py` | 查询与预览 | `novel_atlas/map_levels.py` | `atlas/` | 终端 |
 | `failures.py` | 查询与预览 | —— | `out/failures.jsonl` | `out/failures.md` |
 | `pack_skill.py` | 维护与发布 | —— | `skills/novel-atlas/` | zip |
+| `release_check.py` | 维护与发布 | —— | `VERSION`、`skills/`、`scripts/` | 终端 / 退出码 |
 | `sync_skills.py` | 维护与发布 | —— | `scripts/`、`template/`、`atlas-kit/` | `skills/novel-atlas/` |
 | `sync_version.py` | 维护与发布 | —— | `VERSION`、README、`SKILL.md`、`.claude-plugin/` | 各版本标记 |
 | `migrate_realms.py` | 维护与发布 | —— | `realms.json` | `realms.json`（v3） |
@@ -112,6 +113,10 @@
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
 | atlas 域、切片、原子写入 | `novel_atlas/store.py` |
 | 实体 id 派生（`name + type` → sha1） | `novel_atlas/names.py` |
+| 地图与空间关系字段/枚举/范围契约 | `novel_atlas/map/contracts.py`（`schema-spatial.md` 的「契约速查」由它生成） |
+| 分章输入参数清单（`chunk_params`） | `novel_atlas/chunking/write.py` 的 `CHUNK_PARAMS` |
+| CLI 参数反射与文档块 | `novel_atlas/schema.py` 的 `build_parser()`；`novel_atlas/cli_contract.py` 生成 `cli-contract.md` |
+| 各校验器规则标签 / 错误码表 | `novel_atlas/diagnostics.py` 的 `VALIDATOR_CODES`（生成 `error-codes.md`） |
 | 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |
 
 ## 5. 目录职责

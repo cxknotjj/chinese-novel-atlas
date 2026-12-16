@@ -14,11 +14,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import _bootstrap  # noqa: E402,F401
 from novel_atlas.diagnostics import (CODES, LEVEL_ERROR, LEVEL_INFO,  # noqa: E402
-                                    LEVEL_WARNING, Diagnostic, Report,
-                                    chapter_of)
+                                    LEVEL_WARNING, VALIDATOR_CODES, Diagnostic,
+                                    Report, chapter_of)
+from novel_atlas.evidence import RULE as EVIDENCE_RULE  # noqa: E402
 
 LINT = ROOT / "scripts" / "novel_atlas" / "lint.py"
 EVIDENCE = ROOT / "scripts" / "novel_atlas" / "evidence.py"
+VALIDATE_DIR = ROOT / "scripts" / "novel_atlas" / "validate"
+REALMS_DIR = ROOT / "scripts" / "novel_atlas" / "realms"
+PLACES_DIR = ROOT / "scripts" / "novel_atlas" / "places"
+MAP_DIR = ROOT / "scripts" / "novel_atlas" / "map"
+LEVEL_BY_METHOD = {"err": "error", "warn": "warning", "info": "info"}
 
 
 def sample():
@@ -135,6 +141,65 @@ class CodesTest(unittest.TestCase):
         for code, value in CODES.items():
             self.assertEqual(len(value), 2, code)
             self.assertTrue(value[1].strip(), f"{code} 缺少说明")
+
+
+def _emitted_rule_levels(paths, names=None):
+    """收集 report.err/warn/info 第一参数（规则标签/码）与对应等级。"""
+    found = {}
+    for path in paths:
+        if "__pycache__" in path.parts:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in LEVEL_BY_METHOD
+                    and node.args):
+                continue
+            arg = node.args[0]
+            code = None
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                code = arg.value
+            elif isinstance(arg, ast.Name) and names and arg.id in names:
+                code = names[arg.id]
+            if code is None:
+                continue
+            found.setdefault(code, set()).add(LEVEL_BY_METHOD[node.func.attr])
+    return found
+
+
+class ValidatorCodesTest(unittest.TestCase):
+    def test_validator_registry_covers_emitted_codes_and_levels(self):
+        sources = {
+            "validate": (sorted(VALIDATE_DIR.glob("*.py"))
+                         + [EVIDENCE, MAP_DIR / "spatial.py"],
+                         {"RULE": EVIDENCE_RULE}),
+            "map": (sorted(MAP_DIR.glob("*.py")), None),
+            "realms": (sorted(REALMS_DIR.glob("*.py")), None),
+            "place_levels": (sorted(PLACES_DIR.glob("*.py")), None),
+        }
+        for domain, (paths, names) in sources.items():
+            with self.subTest(domain=domain):
+                emitted = _emitted_rule_levels(paths, names)
+                expected = {code: set(levels)
+                            for code, (levels, _) in VALIDATOR_CODES[domain].items()}
+                self.assertEqual(set(emitted), set(expected),
+                                 f"{domain} 未登记：{set(emitted) - set(expected)}；"
+                                 f"已过期：{set(expected) - set(emitted)}")
+                self.assertEqual(emitted, expected,
+                                 f"{domain} 的等级与调用点不一致")
+
+    def test_lint_registry_matches_codes(self):
+        expected = {code: {level} for code, (level, _) in CODES.items()}
+        actual = {code: set(levels)
+                  for code, (levels, _) in VALIDATOR_CODES["lint"].items()}
+        self.assertEqual(actual, expected)
+
+    def test_every_validator_code_has_a_note(self):
+        for domain, codes in VALIDATOR_CODES.items():
+            for code, (levels, note) in codes.items():
+                self.assertTrue(levels, f"{domain}.{code} 缺等级")
+                self.assertTrue(note.strip(), f"{domain}.{code} 缺少说明")
 
 
 if __name__ == "__main__":

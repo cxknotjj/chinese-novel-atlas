@@ -2,6 +2,28 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.13.0 — 2026-12-16
+
+**CLI 参数表与错误码表改为从单一源生成；发布前检查收口；测试断言规范固化。**
+
+- 新增 `references/cli-contract.md`：由 `novel_atlas/cli_contract.py` 从各脚本 `build_parser()` 反射生成全部可见脚本/子命令的参数、默认值、枚举与说明；`SKILL.md` 加指引，`tests/test_contract_docs.py` 比对文档块。
+- 新增 `references/error-codes.md`：`diagnostics.VALIDATOR_CODES` 统一登记 lint / validate / map / realms / place_levels 现有规则标签、等级与说明；`tests/test_diagnostics.py` 用 AST 对照调用点，漏登记或等级漂移变红。不改任何现有输出文案、码与退出码。
+- 新增 `scripts/release_check.py` 发布前检查：串联版本标记、skill 副本校验，并在临时目录实际打包一次，核对 zip 内 `SKILL.md` 版本、两级目录结构与关键文件；`.github/workflows/contract.yml` 增加该步骤。
+- `README.md` / `README_EN.md` 补「升级与清理旧安装」说明（只保留一份安装、Release 附件与仓库根 zip 的区别、目录名与平台资产名）。
+- `AGENTS.md` 固化测试断言规范：核心规则纯函数单测、按错误码/行为断言，旧测试不批量重写，端到端 subprocess 只留关键链路。
+
+## 4.12.0 — 2026-12-16
+
+**分章失败不再破坏旧产物；`--range` 进入 `chunk_params`；地图与空间关系契约单一源，地图审计也查 `spatial_relations`。**
+
+- `chunk.py` 零章节重跑退出 1 时不再清空已有的 `chapters/`、`front-matter.txt`、`chunk-meta.json` 与 `meta.json`；正常重跑用临时目录原子替换旧章节并原子写元数据。
+- `novel_atlas/store.py` 抽出 `atomic_write_text` / `replace_dir`；`book.write_meta`、`atlas_map.py seed --apply` 写回 `spatial.json`、`merge/places.py` 写 `place_levels.overrides.json` 改用原子写。
+- `chunk_params` 新增 `range`（原始 `--range`，空串=未用），并按参数清单 `CHUNK_PARAMS` 生成；`tests/test_chunk_legado.py` 对比 parser 参数、拦住新增切章参数忘记记录。
+- 新增 `novel_atlas/map/contracts.py`：`map_layout` / `spatial_relations` 的枚举、范围、默认值只声明一次，`validate` 与 `atlas_map.py audit` 共用；`schema-spatial.md` 新增由它生成的「契约速查」块，`tests/test_contract_docs.py` 比对。
+- `spatial_relations` 校验抽到 `novel_atlas/map/spatial.py`，`atlas_map.py audit` 现在也校验空间关系；同一记录的多项 error 合并为一条（列出全部问题），warning 保持逐项。
+- `regionSizing: authored` 的文档改为「只停用 L2 推导，L1 仍自动补底形」，补地图模型测试锁住该行为。
+- `WORKFLOW.md` 与 `references/analyze.md` 同步 `range`、零章节保留旧产物与 `chunk_params` 说明；`docs/ARCHITECTURE.md` 单点真相表补地图契约与 `CHUNK_PARAMS` 指针。
+
 ## 4.11.2 — 2026-12-15
 
 **chunk-meta 记下分章输入参数，扩章重切可复用同一口径。**

@@ -145,8 +145,10 @@ def cmd_seed(args) -> None:
             sml = sdoc.get("map_layout")
             if isinstance(sml, dict):
                 sml.setdefault("nodes", []).extend(added)
-                spatial.write_text(json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
-                                   encoding="utf-8")
+                from novel_atlas.store import atomic_write_text
+                atomic_write_text(spatial,
+                                  json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
+                                  encoding="utf-8")
                 print(f"  写入 {spatial}")
         print(f"  写入 {target}")
     elif args.apply:

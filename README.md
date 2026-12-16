@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.11.2-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.13.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)
@@ -141,6 +141,13 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 3. 重开会话，skill 列表里出现 `webnovel-world-atlas` 即成功。目录名是 `novel-atlas`（也是 `/plugin install` 的插件名），但 `SKILL.md` 的 `name` 用的是平台资产名 `webnovel-world-atlas`：资产名首次上传后固定、不可修改，改成目录名会导致上传被平台拒绝。
 
 地图流程也随 skill 可用：平铺素材与 `atlas-kit/manifest.json` 都在包内，`atlas_map.py` 直接以 skill 目录为项目根。
+
+### 升级与清理旧安装
+
+- **用同一条安装命令升级**：重跑 `npx skills add cxknotjj/chinese-novel-atlas -y -g` 即可覆盖更新。
+- **只保留一份安装**：如果之前用 marketplace / 插件装过旧版（例如 `~/.workbuddy/skills/webnovel-world-atlas/`），又手动解压了新版 `novel-atlas/`，两个目录的触发词会重叠，可能调到旧脚本。升级前先删除旧目录或反安装旧插件，只留一份。
+- **正式包看 Release**：仓库根可能残留本地打包用的 `novel-atlas.zip`，它不随仓库分发；手动安装请下载最新 Release 的 `novel-atlas-<版本>.zip`（目录层级是 `novel-atlas/`）。
+- 不同版本文档（如旧 Release 正文）互相矛盾时，以当前 README 与 `VERSION` 为准；skill 目录名是 `novel-atlas`，`SKILL.md` 的 `name` 是平台资产名 `webnovel-world-atlas`，两者不同是正常的。
 
 ---
 

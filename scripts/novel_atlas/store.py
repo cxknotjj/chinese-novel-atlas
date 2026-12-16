@@ -72,14 +72,51 @@ def _count(value) -> int:
     return 1 if value is not None else 0
 
 
+def atomic_write_text(path, text, *, encoding="utf-8", newline=None):
+    """写同目录临时文件再 os.replace；失败清理临时文件并保留旧文件。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    try:
+        with open(tmp, "w", encoding=encoding, newline=newline) as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def replace_dir(tmp: Path, target: Path) -> Path:
+    """用同父目录的 tmp 替换 target 目录；失败恢复旧目录，成功后清掉备份。"""
+    tmp, target = Path(tmp), Path(target)
+    old = target.with_name(f".{target.name}.old.{os.getpid()}")
+    if old.exists():
+        shutil.rmtree(old)
+    moved_old = False
+    if target.exists():
+        target.rename(old)
+        moved_old = True
+    try:
+        tmp.rename(target)
+    except BaseException:
+        if moved_old and old.exists() and not target.exists():
+            old.rename(target)
+        raise
+    if old.exists():
+        shutil.rmtree(old)
+    return target
+
+
 def write_atlas(book: Path, data: dict) -> Path:
     """原子写出 atlas/ 与 manifest。返回 atlas 目录。"""
     target = atlas_dir(book)
     tmp = book / f".atlas.tmp.{os.getpid()}"
-    old = book / f".atlas.old.{os.getpid()}"
-    for d in (tmp, old):
-        if d.exists():
-            shutil.rmtree(d)
+    if tmp.exists():
+        shutil.rmtree(tmp)
     tmp.mkdir()
 
     slices = {}
@@ -92,11 +129,12 @@ def write_atlas(book: Path, data: dict) -> Path:
         json.dumps({"schema_version": SCHEMA_VERSION, "slices": slices},
                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    if target.exists():
-        target.rename(old)
-    tmp.rename(target)
-    if old.exists():
-        shutil.rmtree(old)
+    try:
+        replace_dir(tmp, target)
+    except BaseException:
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        raise
     return target
 
 

@@ -1,12 +1,28 @@
 """切分结果的落盘与输出：chapters/、front-matter、chunk-meta、终端与 JSON。"""
 
 import json
+import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
 from ..book import emit_json, write_meta
+from ..store import atomic_write_text, replace_dir
 from .rules import fallback_split
+
+# 影响切章结果与章号的 CLI 输入（字段名, ctx 键, 默认值）。新增这类参数时
+# 必须同步这里；tests/test_chunk_legado.py 会对比 parser 上与这里不一致的参数。
+CHUNK_PARAMS = (
+    ("limit", "limit", 0),
+    ("range", "chapter_range", ""),
+    ("min_chars", "min_chars", 300),
+    ("forced_mode", "mode", ""),
+)
+
+
+def build_chunk_params(ctx):
+    return {key: ctx.get(attr, default) for key, attr, default in CHUNK_PARAMS}
 
 
 def build_chunks(hits, lines):
@@ -36,14 +52,13 @@ def build_chunks(hits, lines):
 
 
 def write_chapters(work_dir, chunks, front, min_chars):
-    """写出 chapters/ 与 front-matter，返回 (records, total, skipped, dropped, ch_dir)。"""
-    ch_dir = work_dir / "chapters"
-    ch_dir.mkdir(parents=True, exist_ok=True)
-    for old in ch_dir.glob("ch-*.txt"):
-        old.unlink()
+    """写出 chapters/ 与 front-matter，返回 (records, total, skipped, dropped, ch_dir)。
 
+    零章节不落盘：旧章节、front-matter 与元数据都保持原样，由调用方以失败结束。
+    """
     records, total, skipped = [], 0, 0
     dropped = []          # 被 --min-chars 丢掉的章：只计数不够，要能指出是哪几章
+    staged = []
     for c in chunks:
         body = re.sub(r"\n{3,}", "\n\n", c.get("_body", "")).strip()
         chars = len(re.sub(r"\s", "", body))
@@ -52,7 +67,7 @@ def write_chapters(work_dir, chunks, front, min_chars):
             dropped.append({"ch": c["num"], "title": c["title"], "words": chars})
             continue
         name_f = f"ch-{c['num']:04d}.txt"
-        (ch_dir / name_f).write_text(body, encoding="utf-8")
+        staged.append((name_f, body))
         records.append({
             "ch": c["num"], "vol": c.get("vol"), "vol_name": c.get("volname"),
             "title": c["title"], "file": name_f, "words": chars,
@@ -60,8 +75,25 @@ def write_chapters(work_dir, chunks, front, min_chars):
         })
         total += chars
 
+    ch_dir = work_dir / "chapters"
+    if not records:
+        return records, total, skipped, dropped, ch_dir
+
+    tmp_dir = work_dir / f".chapters.tmp.{os.getpid()}"
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir)
+    tmp_dir.mkdir(parents=True)
+    try:
+        for name_f, body in staged:
+            (tmp_dir / name_f).write_text(body, encoding="utf-8")
+        replace_dir(tmp_dir, ch_dir)
+    except BaseException:
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise
+
     if front:
-        (work_dir / "front-matter.txt").write_text(front, encoding="utf-8")
+        atomic_write_text(work_dir / "front-matter.txt", front)
     return records, total, skipped, dropped, ch_dir
 
 
@@ -84,11 +116,7 @@ def build_meta(ctx):
         "has_front_matter": bool(ctx["front"]),
         "chapters": ctx["records"],
         # 分章输入参数：扩章时用同一口径重切，章号才稳定、旧批次才能断点续跑。
-        "chunk_params": {
-            "limit": ctx.get("limit", 0),
-            "min_chars": ctx.get("min_chars", 300),
-            "forced_mode": ctx.get("mode", ""),
-        },
+        "chunk_params": build_chunk_params(ctx),
     }
 
 
@@ -179,7 +207,7 @@ def print_report(ctx, meta, ch_dir):
 
 
 def save_meta(work_dir, meta):
-    (work_dir / "chunk-meta.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_text(work_dir / "chunk-meta.json",
+                      json.dumps(meta, ensure_ascii=False, indent=2))
     # 顺带把书身份落个初值：merge 会在此基础上补齐并写回，之后重跑不必再传标注参数。
     write_meta(work_dir, {"source_file": meta["source"]})
