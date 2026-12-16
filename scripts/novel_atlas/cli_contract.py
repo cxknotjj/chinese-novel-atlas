@@ -60,6 +60,8 @@ def _action_rows(actions) -> list[str]:
     for action in actions:
         if isinstance(action, argparse._SubParsersAction) or is_hidden(action):
             continue
+        if action.dest in ("book", "json"):
+            continue  # 通用参数在文首统一说明，不逐脚本重复
         help_text = action.help if action.help and action.help is not argparse.SUPPRESS else "—"
         rows.append(
             f"| {_param_label(action)} | {_type_text(action)} | {_default_text(action)} | "
@@ -79,24 +81,20 @@ def _append_table(lines, rows):
 
 def render_markdown() -> str:
     lines = [CLI_MARK_BEGIN, "### CLI 参数表（由各脚本 `build_parser()` 生成）", "",
-             "下表由 `novel_atlas/cli_contract.py` 反射各入口的 `build_parser()` 生成；"
-             "改参数后重跑渲染更新本块，`tests/test_contract_docs.py` 会比对。", ""]
+             "由 `cli_contract.render_markdown()` 从 `build_parser()` 生成；改参数后重跑，"
+             "`test_contract_docs.py` 比对。", "",
+             "通用参数：`--book <DIR>`（`compare.py` 用 `--book-a` / `--book-b`；"
+             "`atlas_map.py info` 不需要）；`--json` 可选。下表不重复。", ""]
     for script in TOOL_SCRIPTS:
         parser = load_parser(script)
         lines += [f"#### `{script}.py`", ""]
-        if parser.description:
-            lines += [_cell(parser.description), ""]
         _append_table(lines, _action_rows(parser._actions))
         subs = subparsers_of(parser)
         if not subs:
             continue
-        lines += ["子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。", ""]
-        helps = subcommand_helps(parser)
+        lines += ["子命令同样接受顶层 `--book` / `--json`。", ""]
         for name, sub in subs.items():
             lines += [f"##### `{script}.py {name}`", ""]
-            desc = helps.get(name) or sub.description
-            if desc:
-                lines += [_cell(desc), ""]
             _append_table(lines, _action_rows(sub._actions))
     lines.append(CLI_MARK_END)
     return "\n".join(lines)

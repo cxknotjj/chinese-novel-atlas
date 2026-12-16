@@ -410,7 +410,7 @@ merge 行为：
 
 - `places` 里 atlas 没有的 id 追加进 `atlas/places.json`（已存在则报冲突并跳过）；
 - `spatial_relations` 原样写入 `atlas/spatial.json`（并校验两端 id）；
-- `map_layout` 原样写入 `atlas/spatial.json`（并校验其中引用的 `places` id）；
+- `map_layout` 原样写入 `atlas/spatial.json`（并校验其中引用的 `places` id）；编排器导出的最终坐标可用 `atlas_map.py apply-layout` 校验后原子写回源 `spatial.json` 与 `atlas/spatial.json`；
 - 没有源 `spatial.json` 时，`atlas/spatial.json` 的 `spatial_relations` 为 `[]`；`map_layout` 缺失时 2D 回退拓扑，不算错误。
 
 ### 禁忌

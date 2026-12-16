@@ -68,7 +68,18 @@ _EPILOGUE = r'''
     drillable: id => atlasDetailDrillable(placeById.get(id)),
     weight: atlasDetailWeight,
     setSlice: s => { mapSlice = s; },
-    setAtlas(patch) { Object.assign(ATLAS, patch); refreshMapData(); }
+    setAtlas(patch) { Object.assign(ATLAS, patch); refreshMapData(); },
+    regionAt: (x, y) => { const r = map2dRegionAtWorld(x, y); return r ? r.id : null; },
+    translateLayout: (rootId, regionId, dx, dy) => {
+      map2dTranslateLayout(MAP_LAYOUT, rootId, regionId, dx, dy);
+      return MAP_LAYOUT;
+    },
+    translateModel: (rootId, regionId, dx, dy) => map2dTranslateModel(rootId, regionId, dx, dy),
+    blockBounds: (rootId, regionId) => map2dBlockBounds(MAP_LAYOUT, rootId, regionId),
+    bake: () => bakeResolvedLayout(),
+    layout: () => MAP_LAYOUT,
+    snapshot: () => mapLayoutSnapshot(),
+    applySaved: saved => mapApplySavedLayout(saved)
   };
 '''
 

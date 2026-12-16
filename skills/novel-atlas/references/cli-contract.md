@@ -7,53 +7,40 @@
 <!-- BEGIN cli-contract -->
 ### CLI 参数表（由各脚本 `build_parser()` 生成）
 
-下表由 `novel_atlas/cli_contract.py` 反射各入口的 `build_parser()` 生成；改参数后重跑渲染更新本块，`tests/test_contract_docs.py` 会比对。
+由 `cli_contract.render_markdown()` 从 `build_parser()` 生成；改参数后重跑，`test_contract_docs.py` 比对。
+
+通用参数：`--book <DIR>`（`compare.py` 用 `--book-a` / `--book-b`；`atlas_map.py info` 不需要）；`--json` 可选。下表不重复。
 
 #### `chunk.py`
 
-把整本小说切成章节文件（写入书目录）
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（不存在会自动创建） |
 | `--src` | 字符串 | — | 是 | 原文文件（.txt / .md / .epub） |
 | `--limit` | 整数 | `0` | — | 只保留前 N 章（--range ch1-chN 的简写，两者不能同时用） |
 | `--range` | 字符串 | `""` | — | 只保留指定章段，如 ch1-ch50 / ch50- / -ch50 |
 | `--min-chars` | 整数 | `300` | — | 少于这么多字的章直接丢弃（默认 300；短篇/样章用 0） |
 | `--mode` | 字符串 | `""` | — | 强制指定模式名，跳过自动探测 |
 | `--quiet` | 开关 | `false` | — | 不打印逐章明细，只留最终统计 |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 
 #### `catalog.py`
 
-从已写批次生成权威实体/伏笔目录，供后续批次复用 id
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--before` | 字符串 | `""` | — | 只读入该批次之前的批次（如 batch-07）；默认读全部 |
 | `--out` | 字符串 | `""` | — | 写入文件（默认打印到 stdout） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 
 #### `lint_batch.py`
 
-抽取批次校验（单批或全部批次）
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--batch` | 字符串 | — | — | 批次名（batch-08）或批次文件路径 |
 | `--all` | 开关 | `false` | — | 校验书目录 out/ 下所有 batch-*.json（逐批 + 跨批一致性） |
 | `--no-log` | 开关 | `false` | — | 不往 out/failures.jsonl 追加失败记录（调试用） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 
 #### `merge.py`
 
-把抽取批次合并为 atlas/ 切片
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--title` | 字符串 | `""` | — | 覆盖书名（默认 meta.json → 源文件名） |
 | `--author` | 字符串 | `""` | — | 覆盖作者（默认 meta.json → 源文件名） |
 | `--genre` | 字符串 | `""` | — | 覆盖题材（默认 meta.json，再默认 未标注） |
@@ -61,46 +48,30 @@
 | `--status` | 字符串 | `""` | — | 完结 / 连载中 / 太监（默认 meta.json，再默认 完结） |
 | `--elapsed` | 整数 | `0` | — | 处理耗时（秒），写入 meta.elapsed_sec |
 | `--allow-lint-errors` | 开关 | `false` | — | 批次自检有 error 也强行合并（不推荐） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 
 #### `realms.py`
 
-扫描境界体系：产出 scan 层 / 合成权威 / 校验
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ / chapters/ / out/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `realms.py scan`
-
-只扫描并打印报告（默认，不写文件）
 
 无专属参数。
 
 ##### `realms.py write`
 
-扫描 → realms.scan.json → 合成 realms.json
-
 无专属参数。
 
 ##### `realms.py synthesize`
-
-只按 scan + overrides 重新合成 realms.json
 
 无专属参数。
 
 ##### `realms.py review`
 
-按可疑度列出待确认项与低置信候选
-
 无专属参数。
 
 ##### `realms.py check`
-
-分级校验 realms.json
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -108,24 +79,15 @@
 
 #### `mentions.py`
 
-伏笔提及追踪（沉默时长 / 状态重算）
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ 与 chapters/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `mentions.py scan`
-
-生成 mentions.json（默认，不改 atlas/）
 
 无专属参数。
 
 ##### `mentions.py report`
-
-扫描后打印沉默时长统计
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -133,30 +95,19 @@
 
 ##### `mentions.py apply`
 
-把重算后的提及状态写回 atlas/
-
 无专属参数。
 
 ##### `mentions.py places`
-
-反查地点首现章，产出 place-first-check.json
 
 无专属参数。
 
 #### `place_levels.py`
 
-检查/推导/审计地点 L1–L4 与 branch
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ / chapters/ / out/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `place_levels.py check`
-
-只体检，有地点定不了级退出码 1（默认）
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -165,15 +116,11 @@
 
 ##### `place_levels.py write`
 
-把可推导的 level/branch 写回 atlas/
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--report` | 字符串 | `""` | — | 把逐条推导过程写成 markdown |
 
 ##### `place_levels.py audit`
-
-辅助审计：导出树、结构问题与简介里的地点线索（只读，不判定父级）
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -182,22 +129,15 @@
 
 #### `validate.py`
 
-校验 atlas 档案的契约与剧情一致性
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 | `--strict` | 开关 | `false` | — | 警告也按失败处理 |
 | `--first-ch` | 开关 | `false` | — | 用 chapters/ 原文反查地点首现章，报告与 first_ch 不一致的候选 |
 
 #### `build.py`
 
-把 atlas/ 注入视图模板，产出 index.html
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--out` | 字符串 | `""` | — | 输出目录（默认书目录本身） |
 | `--name` | 字符串 | `index.html` | — | 输出文件名，默认 index.html（单页档案固定这一个名字） |
 | `--template` | 字符串 | （安装路径） | — | 单页档案的 HTML 模板（默认 template/viewer.html） |
@@ -206,28 +146,18 @@
 | `--strict` | 开关 | `false` | — | 把校验警告也视为失败 |
 | `--skip-validate` | 开关 | `false` | — | 跳过构建前的 atlas 契约校验（仅用于临时预览） |
 | `--allow-stale` | 开关 | `false` | — | atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
 
 #### `audit.py`
 
-疑点复核：标记已核实 / 误报，可选联网核对
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ / chapters/ / out/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `audit.py stats`
-
-按严重度 / 置信度 / 规则汇总（默认，只读）
 
 无专属参数。
 
 ##### `audit.py list`
-
-逐条列出疑点，可筛选
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -238,15 +168,11 @@
 
 ##### `audit.py show`
 
-打印单条疑点的完整 JSON 与复核记录
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--id` | 字符串 | — | 是 | 疑点 id，如 an_0007 |
 
 ##### `audit.py mark`
-
-标记疑点（写入 <book>/review/，不改 atlas/）
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -256,15 +182,11 @@
 
 ##### `audit.py web-plan`
 
-生成待联网核对的问题清单
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--limit` | 整数 | `24` | — | 清单一共提多少个问题（默认 24） |
 
 ##### `audit.py web-report`
-
-把外部线索汇总成 review/web-leads.md
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -272,19 +194,14 @@
 
 #### `anomalies.py`
 
-生成疑点索引 anomalies.json
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--out` | 字符串 | `""` | — | 输出目录（默认书目录） |
 | `--live` | 整数 | — | — | 把第 N 章当作当前章，用于算伏笔沉默时长；不给就用档案里最大的章 |
 | `--cutoff` | 整数 | — | — | 只保留证据不晚于第 N 章的疑点，并按 N 作为 live 章 |
 | `--list` | 开关 | `false` | — | 打印疑点清单 |
 
 #### `compare.py`
-
-两本书横向比节奏、伏笔与设定规模
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -294,35 +211,23 @@
 
 #### `export.py`
 
-把 atlas/ 导出成 CSV / Markdown / 静态站
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--format` | `fs` / `md` / `csv` / `single` / `site` / `all` | — | 是 | 导出格式：fs 原始分文件 / md / csv / single 单页 / site 站点 / all 全导 |
 | `--out` | 字符串 | `""` | — | 输出目录（默认 <book>/export） |
 | `--allow-stale` | 开关 | `false` | — | atlas 比 out/batch-*.json 旧时仍导出（不推荐：导出物会与批次不一致） |
 
 #### `failures.py`
 
-失败样本台账（lint 拒绝过什么、错在哪）
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ / chapters/ / out/） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `failures.py stats`
-
-按错误码/批次汇总失败分布
 
 无专属参数。
 
 ##### `failures.py list`
-
-逐条列出失败记录
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -332,19 +237,14 @@
 
 ##### `failures.py export`
 
-导出按错误码分组的 markdown 清单
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--out` | 字符串 | `""` | — | 输出路径（默认 <书>/out/failures.md） |
 
 #### `project.py`
 
-按章投影独立数据副本（自动校验）
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--cutoff` | 整数 | — | 是 | 冻结到第 N 章 |
 | `--out` | 字符串 | `""` | — | 输出目录（默认 <book>/project-<N>） |
 | `--name` | 字符串 | `""` | — | 另存一份单文件 JSON 到输出目录（如 book.json）；默认只出 atlas/ |
@@ -353,44 +253,29 @@
 
 #### `seek.py`
 
-在分章原文里定位关键词并回坐标
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
 | `--keyword` | 字符串 | — | 是 | 要找的词或句子 |
 | `--context` | 整数 | `2` | — | 命中段前后各取几段 |
 | `--limit` | 整数 | `20` | — | 最多返回多少处命中 |
 | `--chapter-range` | 字符串 | `""` | — | 如 50-100 |
 | `--ignore-case` | 开关 | `false` | — | 英文忽略大小写 |
-| `--json` | 开关 | `false` | — | 以 JSON 输出，便于程序读取 |
 
 #### `slices.py`
 
-按域查看 atlas 切片
+无专属参数。
 
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（含 atlas/ 切片） |
-| `--json` | 开关 | `false` | — | 以 JSON 输出结构化结果（字段见 SKILL.md「--json 契约」） |
-
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `slices.py list`
-
-列出切片及条数
 
 无专属参数。
 
 ##### `slices.py check`
 
-核对 manifest 与切片内容；有 data.json 时同时比对条数
-
 无专属参数。
 
 ##### `slices.py migrate`
-
-把旧 data.json 转成 atlas/ 并删除该文件
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -398,8 +283,6 @@
 | `--force` | 开关 | `false` | — | 书目录已有 out/batch-*.json 时仍按 data.json 重建 atlas（不推荐） |
 
 ##### `slices.py read`
-
-读取一个切片，支持过滤与字段裁剪
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -412,43 +295,29 @@
 
 #### `atlas_map.py`
 
-Novel Atlas 地图渲染 skill
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--project-root` | 字符串 | — | — | Novel Atlas 项目根（含 atlas-kit / scripts） |
-| `--book` | 字符串 | — | — | 书目录（含 atlas/）；info 子命令不需要 |
 
-子命令同样接受顶层参数（如 `--book` / `--json`，写在子命令前后均可）。
+子命令同样接受顶层 `--book` / `--json`。
 
 ##### `atlas_map.py info`
-
-检查项目根与底件状态
 
 无专属参数。
 
 ##### `atlas_map.py audit`
 
-审计 map_layout / atlas
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--json` | 开关 | `false` | — | 输出 JSON |
+无专属参数。
 
 ##### `atlas_map.py seed`
-
-从 places 给已有地图层补缺失节点（默认只预览）
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--levels` | 字符串 | `2` | — | 要补的 level，逗号分隔，默认 2 |
 | `--layer` | 字符串 | `""` | — | 只补指定地图层 id；默认所有当前层 |
 | `--apply` | 开关 | `false` | — | 写入 atlas/spatial.json 与源 spatial.json（存在时） |
-| `--json` | 开关 | `false` | — | 输出 JSON |
 
 ##### `atlas_map.py levels`
-
-输出 M0–M4 地图证据等级
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
@@ -456,29 +325,26 @@ Novel Atlas 地图渲染 skill
 
 ##### `atlas_map.py build`
 
-审计后构建单页页面
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--out` | 字符串 | `""` | — | 输出目录（默认书目录） |
 | `--name` | 字符串 | `index.html` | — | 输出文件名，默认 index.html（单页档案固定这一个名字） |
 | `--delivery` | `single` / `assets` / `link` | `single` | — | 交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链 |
 
-#### `map_levels.py`
-
-输出地图 M0–M4 成熟度分级
+##### `atlas_map.py apply-layout`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | 是 | 书目录（含 atlas/ / chapters/ / out/） |
+| `--in` | 字符串 | — | 是 | 编排器导出的 <书名>-map-layout.json 路径 |
+
+#### `map_levels.py`
+
+无专属参数。
 
 #### `snapshot.py`
 
-世界模型版本快照 / 快照对比
-
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--book` | 字符串 | — | — | 书目录（快照写到 <book>/versions/） |
 | `--label` | 字符串 | `""` | — | 快照标签，之后靠它认版本（如 before-merge）；不给用时间戳 |
 | `--diff` | 2 个值 | — | — | 比较两份快照，不读书目录 |
 

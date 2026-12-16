@@ -276,6 +276,29 @@
       ctx.restore();
     });
 
+    // 9.5) 编排模式：区块选中/悬停高亮边界（只高亮，不改普通视图视觉）
+    if (mapEditMode) {
+      const drawRegionOutline = (r, selected) => {
+        if (!r || !Array.isArray(r.polygon) || r.polygon.length < 3) return;
+        const pts = r.polygon.map(atlasWorldScreen);
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.strokeStyle = CSS_VARS.crimson;
+        ctx.lineWidth = selected ? 2.4 : 1.4;
+        ctx.setLineDash(selected ? [] : [6, 4]);
+        ctx.globalAlpha = selected ? 0.95 : 0.55;
+        ctx.stroke();
+        ctx.restore();
+      };
+      const activeId = mapEditRegion || (mapDragRegion && mapDragRegion.id) || null;
+      (mapModel.regions || []).forEach(r => {
+        if (r.id === activeId) drawRegionOutline(r, true);
+        else if (mapHoverRegion && r.id === mapHoverRegion.id) drawRegionOutline(r, false);
+      });
+    }
+
     ctx.restore();
 
     // 10) 固定 UI：题签、印章、罗盘、免责小印
@@ -348,5 +371,8 @@
       // 有下辖的 L3 根点开是局部图，叶子才是地点详情：悬停时先把去向说清楚
       const drill = !legacyMain && n.isContainer ? ` · 下辖 ${n.kids}，点击展开局部图` : '';
       drawMapTooltip(ctx, `${n.name} · ${badge}${drill}`);
+    } else if (mapEditMode && mapHoverRegion) {
+      const r = mapHoverRegion;
+      drawMapTooltip(ctx, `区块 ${r.name || r.id} · L${r.level || 1}${r.derived ? ' · 派生' : ' · 手写'} · 拖动移动整块`);
     }
   }

@@ -45,6 +45,8 @@ NEVER_VENDOR = {"sync_skills.py", "sync_version.py", "pack_skill.py",
 # 仓库源码是真实包 scripts/novel_atlas/；skill 受两级目录限制，由本脚本生成
 # scripts/na_*.py 扁平副本。副本是生成产物，不能手改。
 PACKAGE = ROOT / "scripts" / "novel_atlas"
+# 只服务仓库侧文档生成/契约测试的模块，运行时不 import，不随 skill 分发。
+REPO_ONLY_MODULES = {"cli_contract.py"}
 
 VENDOR = {
     "novel-atlas": {
@@ -135,6 +137,8 @@ def flatten_package() -> dict[str, bytes]:
         if any(part in EXCLUDE_DIRS for part in src.parts):
             continue
         rel = src.relative_to(PACKAGE)
+        if rel.name in REPO_ONLY_MODULES:
+            continue
         if rel.name == "__init__.py":
             dotted = "_".join(rel.parent.parts)
             name = "na_pkg_root.py" if not dotted else f"na_pkg_{dotted}.py"

@@ -172,13 +172,12 @@ CODE_MARK_END = "<!-- END error-codes -->"
 def render_codes_markdown() -> str:
     """把各校验器的现有码/规则标签渲染成文档块。"""
     lines = [CODE_MARK_BEGIN, "### 错误码与规则标签（由 `novel_atlas/diagnostics.py` 生成）", "",
-             "改动码表或新增规则时，同步重跑 `render_codes_markdown()` 更新本块；"
-             "`tests/test_contract_docs.py` 会比对。", "",
-             "| 校验器 | 码 / 规则标签 | 等级 | 说明 |", "|---|---|---|---|"]
+             "改码表后重跑 `render_codes_markdown()`；`tests/test_contract_docs.py` 比对。", ""]
     for validator, codes in VALIDATOR_CODES.items():
+        lines += [f"**`{validator}`**", ""]
         for code, (levels, note) in codes.items():
-            level_text = " / ".join(levels)
-            lines.append(f"| `{validator}` | `{code}` | {level_text} | {note} |")
+            lines.append(f"- `{code}`（{' / '.join(levels)}）：{note}")
+        lines.append("")
     lines.append(CODE_MARK_END)
     return "\n".join(lines)
 

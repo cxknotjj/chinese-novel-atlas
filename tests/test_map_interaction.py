@@ -37,6 +37,21 @@ class MapInteractionContractTest(unittest.TestCase):
         self.assertIn("mapZoomValue", ui)
         self.assertIn("touch-action: none", css, "画布需禁用浏览器默认触控手势")
 
+    def test_block_drag_and_wysiwyg_contract(self):
+        ui = read_viewer()
+        model = read_viewer()
+        html = (VIEWER / "viewer.html").read_text(encoding="utf-8")
+        cli = (ROOT / "scripts" / "atlas_map.py").read_text(encoding="utf-8")
+        for name in ("map2dRegionAtWorld", "map2dTranslateLayout",
+                     "map2dTranslateModel", "map2dBlockBounds", "bakeResolvedLayout"):
+            self.assertIn(name, model, f"缺少区块拖拽/最终坐标助手 {name}")
+        for name in ("mapPickRegion", "mapBeginBlockDrag", "mapApplyBlockDrag",
+                     "mapEditRegion", "mi-node-only", "mapEditPersist"):
+            self.assertIn(name, ui + html, f"缺少编排器契约 {name}")
+        self.assertIn("apply-layout", cli, "atlas_map.py 缺少 apply-layout 子命令")
+        self.assertIn("mapSaveLocalLayout", model)
+        self.assertIn("mapRestoreSavedLayout", model)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.14.0 — 2026-12-16
+
+**地图编排支持拖动 L1/L2 区块（子树联动），坐标所见即所得，并新增 `atlas_map.py apply-layout` 写回。**
+
+- 编排模式新增区块命中与拖动：点击优先命中节点/stamp，空白处按最深层级命中区块（L2 优先 L1）；拖动节点或区块按 `places.parent` 子树刚性平移（手写 `regions[].polygon` / `label_at`、子树节点、手写子区块、`routes[].curve`、`political_regions` 同步平移），按画布 0–100 夹取。
+- 编排按钮旁新增「保存」：把当前编排写入浏览器 localStorage（按书名 + `analyzed_at` 区分），刷新后自动恢复并在提示条说明；「重置」清除本浏览器保存并重载；「导出」JSON 新增 `political_regions` 字段。
+- 派生区块（`r_auto_*`）拖动只平移其成员节点/手写子区域，不写派生 polygon，由渲染器按既有规则重算。
+- #16 所见即所得：进入编排、拖动结束与导出前把渲染后的最终坐标（碰撞避让/L4 收拢/clamp 后）写回 `MAP_LAYOUT.nodes`；节点检查器显示最终 `(x, y)`，区块检查器显示层级/手写或派生/影响节点数；区块选中与悬停高亮边界。
+- `atlas_map.py` 新增 `apply-layout --book <书目录> --in <导出的 map-layout.json>`：合并进档案跑 `audit_data`，有 error 不写文件；通过后原子写回 `atlas/spatial.json` 与源 `spatial.json`（保留已有字段，缺源文件时创建最小骨架）。
+- `references/map.md`、`schema-spatial.md`、`references/cli-contract.md` 同步编排器、区块拖动与 `apply-layout` 说明；新增模型与 CLI 测试并真实页面截图验收。
+
 ## 4.13.0 — 2026-12-16
 
 **CLI 参数表与错误码表改为从单一源生成；发布前检查收口；测试断言规范固化。**

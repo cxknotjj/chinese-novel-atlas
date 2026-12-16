@@ -10,6 +10,7 @@ r"""atlas_map.py — Novel Atlas 地图渲染 skill 的统一入口。
     python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --book "output/我的书"
     python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book "output/我的书"
     python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "output/我的书"
+    python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" apply-layout --book "output/我的书" --in "<书名>-map-layout.json"
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射�
 from novel_atlas.book import add_book, book_of, read_json  # noqa: E402
 from novel_atlas.map import audit_data, seed_nodes  # noqa: E402,F401  (再导出给测试与其它脚本)
 from novel_atlas.map.context import atlas_asset_ids, find_project_root  # noqa: E402
-from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore, atomic_write_text, write_atlas  # noqa: E402
 
 def print_audit(report: dict, as_json: bool) -> None:
     if as_json:
@@ -156,6 +157,38 @@ def cmd_seed(args) -> None:
         print("  没有需要补的节点")
 
 
+def cmd_apply_layout(args) -> None:
+    """把编排器导出的 map_layout JSON 校验后写回源 spatial.json 与 atlas/spatial.json。"""
+    root = find_project_root(args.project_root)
+    book = book_of(args.book)
+    payload = read_json(Path(args.input).expanduser())
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{args.input} 顶层应为对象")
+    layout = payload.get("map_layout") if isinstance(payload.get("map_layout"), dict) else payload
+    if not isinstance(layout, dict):
+        raise SystemExit(f"{args.input} 里找不到 map_layout 对象")
+    data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
+    data["map_layout"] = layout
+    report = audit_data(data, root)
+    print_audit(report, False)
+    if report["errors"]:
+        raise SystemExit("布局校验失败，未写回任何文件。")
+    target = write_atlas(book, data)
+    spatial = book / "spatial.json"
+    if spatial.is_file():
+        sdoc = read_json(spatial)
+        if not isinstance(sdoc, dict):
+            raise SystemExit(f"{spatial} 顶层应为对象")
+    else:
+        sdoc = {"meta": {"note": "人工证据化整理"}, "places": [],
+                "spatial_relations": data.get("spatial_relations") or []}
+    sdoc["map_layout"] = layout
+    atomic_write_text(spatial, json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
+                      encoding="utf-8")
+    print(f"  写入 {spatial}")
+    print(f"  写入 {target}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="Novel Atlas 地图渲染 skill")
@@ -195,6 +228,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
                          help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     p_build.set_defaults(func=cmd_build, needs_book=True)
+
+    p_apply = sub.add_parser("apply-layout", help="把导出的 map_layout JSON 校验后写回 spatial.json 与 atlas/spatial.json")
+    add_book(p_apply, hidden=True)
+    p_apply.add_argument("--in", dest="input", required=True,
+                         help="编排器导出的 <书名>-map-layout.json 路径")
+    p_apply.set_defaults(func=cmd_apply_layout, needs_book=True)
     return ap
 
 

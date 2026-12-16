@@ -1,6 +1,11 @@
-"""地图层级审计：区域名、层根 map_layer、单点层。"""
+"""地图层级审计与 apply-layout 写回。"""
 
+import hashlib
+import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -8,6 +13,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import atlas_map  # noqa: E402
+
+FICTIONAL = ROOT / "output" / "fictional"
 
 
 def P(pid, name, level, parent=None, map_layer=False):
@@ -31,6 +38,66 @@ def N(place, layer):
 def layout(regions, nodes):
     return {"mode": "schematic", "canvas": [100, 100],
             "note": "示意坐标，非经纬度", "regions": regions, "nodes": nodes}
+
+
+class ApplyLayoutCliTest(unittest.TestCase):
+    def _book(self, td: Path) -> tuple[Path, dict]:
+        book = td / "book"
+        book.mkdir()
+        shutil.copytree(FICTIONAL / "atlas", book / "atlas")
+        spatial = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+        layout = spatial["map_layout"]
+        (book / "spatial.json").write_text(json.dumps({
+            "meta": {"note": "人工证据化整理"},
+            "places": [],
+            "spatial_relations": spatial.get("spatial_relations") or [],
+            "map_layout": layout,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return book, layout
+
+    def _run(self, book: Path, payload: Path):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
+             "--project-root", str(ROOT), "apply-layout", "--book", str(book),
+             "--in", str(payload)],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+
+    def _snapshot(self, book: Path):
+        return {str(p.relative_to(book)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in book.rglob("*") if p.is_file()}
+
+    def test_apply_layout_writes_atlas_and_source_spatial(self):
+        with tempfile.TemporaryDirectory() as td:
+            book, layout = self._book(Path(td))
+            layout["nodes"][0]["x"] = 61.5
+            layout["nodes"][0]["y"] = 42.5
+            payload = Path(td) / "book-map-layout.json"
+            payload.write_text(json.dumps({
+                "schema": "novel-atlas/map-layout", "title": "测试",
+                "map_layout": layout,
+            }, ensure_ascii=False), encoding="utf-8")
+            proc = self._run(book, payload)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            atlas = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            source = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
+            self.assertEqual(atlas["map_layout"]["nodes"][0]["x"], 61.5)
+            self.assertEqual(source["map_layout"]["nodes"][0]["x"], 61.5)
+            self.assertEqual(source["meta"]["note"], "人工证据化整理")
+            self.assertTrue(source["spatial_relations"] == (atlas.get("spatial_relations") or []))
+
+    def test_invalid_layout_keeps_files_unchanged(self):
+        with tempfile.TemporaryDirectory() as td:
+            book, layout = self._book(Path(td))
+            layout["nodes"][0]["x"] = 999
+            payload = Path(td) / "bad.json"
+            payload.write_text(json.dumps({"map_layout": layout}, ensure_ascii=False),
+                               encoding="utf-8")
+            before = self._snapshot(book)
+            proc = self._run(book, payload)
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("布局校验失败", proc.stdout + proc.stderr)
+            self.assertEqual(self._snapshot(book), before)
 
 
 class SeedNodesTest(unittest.TestCase):

@@ -15,6 +15,7 @@
   function refreshMapData() {
     SPATIAL = Array.isArray(D.spatial_relations) ? D.spatial_relations : [];
     MAP_LAYOUT = (D.map_layout && D.map_layout.mode === 'schematic') ? D.map_layout : null;
+    if (MAP_LAYOUT) mapRestoreSavedLayout();
     if (typeof ATLAS !== 'undefined') {
       ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
       ATLAS_THEME = Object.assign({
@@ -58,18 +59,216 @@
   let mapHoverNode = null, mapHoverEdge = null;
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
-let mapEditMode = false, mapDirty = false, mapEditSelected = null;
+  let mapEditMode = false, mapDirty = false, mapEditSelected = null, mapEditRegion = null;
+  let mapHoverRegion = null, mapDragRegion = null, mapDragStart = null;
+  let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
+    if (!rootId) return new Set();
     if (mapSubtreeCache.has(rootId)) return mapSubtreeCache.get(rootId);
     const out = new Set([rootId]);
     const walk = id => (placeChildren.get(id) || []).forEach(c => { out.add(c.id); walk(c.id); });
     walk(rootId);
     mapSubtreeCache.set(rootId, out);
     return out;
+  }
+
+  /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
+
+  function map2dRegionAtWorld(wx, wy) {
+    if (!mapModel || !mapModel.map2d) return null;
+    let best = null, bestLv = -1, bestArea = Infinity;
+    (mapModel.regions || []).forEach(r => {
+      if (!Array.isArray(r.polygon) || r.polygon.length < 3) return;
+      if (!atlas2dPolyContains([wx, wy], r.polygon)) return;
+      const lv = r.level || 1;
+      const area = Math.abs(atlas2dArea(r.polygon));
+      if (lv > bestLv || (lv === bestLv && area < bestArea)) {
+        best = r; bestLv = lv; bestArea = area;
+      }
+    });
+    return best;
+  }
+
+  function map2dBlockBounds(layout, rootId, regionId) {
+    const places = mapSubtree(rootId);
+    const inBlock = id => !!(id && places.has(id));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    };
+    (layout.nodes || []).forEach(n => {
+      if (inBlock(n.place) || inBlock(n.layer)) add(n.x, n.y);
+    });
+    const addRegion = r => {
+      (r.polygon || []).forEach(p => add(p[0], p[1]));
+      if (Array.isArray(r.label_at)) add(r.label_at[0], r.label_at[1]);
+    };
+    (layout.regions || []).forEach(r => {
+      if ((regionId && r.id === regionId) || inBlock(r.layer)) addRegion(r);
+    });
+    (layout.political_regions || []).forEach(pr => {
+      const layerIn = inBlock(pr.layer) || (Array.isArray(pr.layers) && pr.layers.some(inBlock));
+      const ps = Array.isArray(pr.places) ? pr.places : [];
+      if (layerIn || (ps.length && ps.every(inBlock))) addRegion(pr);
+    });
+    (layout.routes || []).forEach(rt => {
+      if (Array.isArray(rt.curve) && inBlock(rt.s) && inBlock(rt.t)) {
+        rt.curve.forEach(p => add(p[0], p[1]));
+      }
+    });
+    return { minX, minY, maxX, maxY };
+  }
+
+  function map2dTranslateLayout(layout, rootId, regionId, dx, dy) {
+    if (!layout || (!dx && !dy)) return;
+    const places = mapSubtree(rootId);
+    const inBlock = id => !!(id && places.has(id));
+    (layout.nodes || []).forEach(n => {
+      if (inBlock(n.place) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
+    });
+    (layout.regions || []).forEach(r => {
+      const own = regionId && r.id === regionId;
+      if (!own && !inBlock(r.layer)) return;
+      if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
+    });
+    (layout.routes || []).forEach(rt => {
+      if (!Array.isArray(rt.curve)) return;
+      if (!(inBlock(rt.s) && inBlock(rt.t))) return;
+      rt.curve = rt.curve.map(p => [p[0] + dx, p[1] + dy]);
+    });
+    (layout.political_regions || []).forEach(pr => {
+      const layerIn = inBlock(pr.layer) || (Array.isArray(pr.layers) && pr.layers.some(inBlock));
+      const ps = Array.isArray(pr.places) ? pr.places : [];
+      if (!(layerIn || (ps.length && ps.every(inBlock)))) return;
+      if (Array.isArray(pr.polygon)) pr.polygon = pr.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      if (Array.isArray(pr.label_at)) pr.label_at = [pr.label_at[0] + dx, pr.label_at[1] + dy];
+    });
+  }
+
+  function map2dTranslateModel(rootId, regionId, dx, dy) {
+    if (!mapModel || !mapModel.map2d || (!dx && !dy)) return;
+    const places = mapSubtree(rootId);
+    const inBlock = id => !!(id && places.has(id));
+    (mapModel.nodes || []).forEach(n => {
+      if (inBlock(n.id) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
+    });
+    (mapModel.regions || []).forEach(r => {
+      const own = regionId && r.id === regionId;
+      if (!own && !inBlock(r.layer)) return;
+      if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
+    });
+    (mapModel.political || []).forEach(pr => {
+      const layerIn = inBlock(pr.layer) || (Array.isArray(pr.layers) && pr.layers.some(inBlock));
+      const ps = Array.isArray(pr.places) ? pr.places : [];
+      if (!(layerIn || (ps.length && ps.every(inBlock)))) return;
+      if (Array.isArray(pr.polygon)) pr.polygon = pr.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      if (Array.isArray(pr.label_at)) pr.label_at = [pr.label_at[0] + dx, pr.label_at[1] + dy];
+    });
+  }
+
+  function bakeResolvedLayout() {
+    if (!MAP_LAYOUT || !mapModel || !mapModel.map2d) return false;
+    const raw = new Map((MAP_LAYOUT.nodes || []).map(n => [n.place, n]));
+    let changed = false;
+    (mapModel.nodes || []).forEach(n => {
+      const src = raw.get(n.id);
+      if (src && (src.x !== n.x || src.y !== n.y)) {
+        src.x = n.x; src.y = n.y; changed = true;
+      }
+    });
+    return changed;
+  }
+
+  /* ---------- 编排本地保存（刷新后恢复；写回书目录仍走导出 + apply-layout） ---------- */
+
+  function mapStorageKey() {
+    const meta = (D && D.meta) || {};
+    return `novel-atlas:map-layout:${meta.title || ''}:${meta.analyzed_at || ''}`;
+  }
+
+  function mapLayoutSnapshot() {
+    const ml = MAP_LAYOUT || {};
+    return JSON.parse(JSON.stringify({
+      nodes: ml.nodes || [],
+      regions: ml.regions || [],
+      routes: ml.routes || [],
+      terrain: ml.terrain || {},
+      atlas: ml.atlas || {},
+      political_regions: ml.political_regions || [],
+      time_slices: ml.time_slices || []
+    }));
+  }
+
+  function mapApplySavedLayout(saved) {
+    if (!MAP_LAYOUT || !saved || typeof saved !== 'object') return false;
+    let applied = false;
+    if (Array.isArray(saved.nodes)) {
+      const byPlace = new Map(saved.nodes.filter(n => n && n.place).map(n => [n.place, n]));
+      (MAP_LAYOUT.nodes || []).forEach(n => {
+        const s = byPlace.get(n.place);
+        if (!s) return;
+        Object.keys(s).forEach(k => { n[k] = s[k]; });
+        applied = true;
+      });
+    }
+    if (Array.isArray(saved.regions)) {
+      MAP_LAYOUT.regions = JSON.parse(JSON.stringify(saved.regions)); applied = true;
+    }
+    if (Array.isArray(saved.routes)) {
+      MAP_LAYOUT.routes = JSON.parse(JSON.stringify(saved.routes)); applied = true;
+    }
+    if (Array.isArray(saved.political_regions)) {
+      MAP_LAYOUT.political_regions = JSON.parse(JSON.stringify(saved.political_regions)); applied = true;
+    }
+    if (saved.terrain && typeof saved.terrain === 'object') {
+      MAP_LAYOUT.terrain = JSON.parse(JSON.stringify(saved.terrain)); applied = true;
+    }
+    if (saved.atlas && typeof saved.atlas === 'object') {
+      MAP_LAYOUT.atlas = JSON.parse(JSON.stringify(saved.atlas)); applied = true;
+    }
+    if (Array.isArray(saved.time_slices)) {
+      MAP_LAYOUT.time_slices = JSON.parse(JSON.stringify(saved.time_slices)); applied = true;
+    }
+    return applied;
+  }
+
+  function mapRestoreSavedLayout() {
+    mapRestoredLocal = false;
+    if (!MAP_LAYOUT) return false;
+    try {
+      const raw = localStorage.getItem(mapStorageKey());
+      if (!raw) return false;
+      mapRestoredLocal = mapApplySavedLayout(JSON.parse(raw));
+      return mapRestoredLocal;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function mapHasSavedLayout() {
+    try { return !!localStorage.getItem(mapStorageKey()); } catch (err) { return false; }
+  }
+
+  function mapSaveLocalLayout() {
+    if (!MAP_LAYOUT) return false;
+    try {
+      localStorage.setItem(mapStorageKey(), JSON.stringify(mapLayoutSnapshot()));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function mapClearLocalLayout() {
+    try { localStorage.removeItem(mapStorageKey()); } catch (err) { /* 忽略 */ }
   }
   function mapLayerList() {
     // 只收显式标出的地图层：某国 / 某海域 / 某秘境。后端 layers 里
@@ -1006,6 +1205,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       return {
         id: pr.id || ('pr_' + i), org: pr.org,
         name,
+        layer: pr.layer, layers: pr.layers,
         color: pr.color || POLITICAL_PALETTE[i % POLITICAL_PALETTE.length],
         opacity: typeof pr.opacity === 'number' ? pr.opacity : 0.16,
         polygon, label_at: pr.label_at || politicalLabelAnchor(polygon, name, regions, visibleNodes),
@@ -1395,4 +1595,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       drawMapTooltip(ctx, `${n.name} · ${extra}`);
     }
   }
+
+  // 单文件形态没有懒加载 refreshMapData 的时机，初始化时也恢复一次本地保存的编排。
+  if (MAP_LAYOUT) mapRestoreSavedLayout();
 

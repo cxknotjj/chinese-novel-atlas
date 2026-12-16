@@ -659,22 +659,23 @@
       </label>
       <div class="map-slice"></div>
       <div class="map-edit">
-        <button id="mapEditToggle" title="拖拽节点调整示意位置">编排</button>
-        <button id="mapEditSave" title="导出带节点坐标的 map_layout JSON">导出</button>
-        <button id="mapEditReset" title="放弃本轮拖动，重新载入页面">重置</button>
+        <button id="mapEditToggle" title="拖拽节点或区块调整示意位置">编排</button>
+        <button id="mapEditPersist" title="保存到本浏览器，刷新后仍保留；写回书目录请用导出 + apply-layout">保存</button>
+        <button id="mapEditSave" title="导出带最终坐标的 map_layout JSON（可用 apply-layout 写回）">导出</button>
+        <button id="mapEditReset" title="放弃本轮拖动并清除本浏览器保存，重新载入页面">重置</button>
       </div>
     </div>
     <div class="map-inspector" id="mapInspector" hidden>
       <div class="mi-head"><b>未选中节点</b><span>拖拽改坐标</span></div>
-      <label>层
+      <label class="mi-node-only">层
         <select id="miLayer"><option value="">（无）</option></select>
       </label>
-      <label>底件
+      <label class="mi-node-only">底件
         <select id="miStamp"></select>
       </label>
-      <button id="miAttach">挂到节点</button>
-      <button id="miRemoveStamp">移除该节点底件</button>
-      <span class="mi-tip">只写导出 JSON，不改 atlas/</span>
+      <button id="miAttach" class="mi-node-only">挂到节点</button>
+      <button id="miRemoveStamp" class="mi-node-only">移除该节点底件</button>
+      <span class="mi-tip">保存到本浏览器；导出 JSON 用 apply-layout 写回</span>
     </div>
     <div class="map-subbar">
       <div class="map-note-bar" id="mapNote"></div>
