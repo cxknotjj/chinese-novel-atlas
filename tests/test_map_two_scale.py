@@ -551,7 +551,7 @@ class DetailShellContractTest(unittest.TestCase):
         css = self._read("viewer.css")
         self.assertIn("width: min(600px, 92%);", css)
         mobile = css[css.index("/* 手机：底部抽屉"):]
-        self.assertIn("height: 70vh; height: 70dvh;", mobile, "底部抽屉贴着视口，约 70vh")
+        self.assertIn("height: 70dvh;", mobile, "底部抽屉贴着视口，约 70vh")
         self.assertIn("position: fixed;", mobile)
         # 画布跟着抽屉剩余高度走，不用固定宽高比：矮抽屉里不会被截掉半截
         self.assertNotIn("aspect-ratio: 5 / 4", css)

@@ -57,14 +57,14 @@ class PagerPageSizeTest(unittest.TestCase):
         return js
 
     def test_pager_size_styling_matches_pager_buttons(self):
-        """两处分页样式都要覆盖下拉：主题区用下划线文字风格，不能留白底实框。"""
+        """下拉沿用分页按钮的下划线文字风格；viewer.css 已去重为唯一定义。"""
         css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
         blocks = re.findall(r"\.pager select\.pager-size\s*\{[^}]*\}", css)
-        self.assertEqual(len(blocks), 2, f"pager-size 样式应有基础区+主题区两处，实际 {len(blocks)} 处")
-        themed = blocks[1]
-        self.assertIn("background: none", themed, "主题区下拉不应是白底实框")
-        self.assertIn("border-bottom: 1px solid", themed, "主题区下拉应沿用分页按钮的下划线")
-        self.assertIn("color: var(--ink-3)", themed, "主题区下拉字色应与分页按钮一致")
+        self.assertEqual(len(blocks), 1, f"pager-size 样式应只有一份定义，实际 {len(blocks)} 处")
+        themed = blocks[0]
+        self.assertIn("background: none", themed, "下拉不应是白底实框")
+        self.assertIn("border-bottom: 1px solid", themed, "下拉应沿用分页按钮的下划线")
+        self.assertIn("color: var(--ink-3)", themed, "下拉字色应与分页按钮一致")
 
     def test_shared_template_and_vendored_skill(self):
         for rel in ("template", "skills/novel-atlas/template"):
