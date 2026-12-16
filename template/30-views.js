@@ -308,6 +308,9 @@
       card.querySelector('.hc-n').textContent = desc;
       entryHost.append(card);
     });
+    // 入口数量由数组决定，新增/删减视图时不用再改文案
+    const entriesNote = home.querySelector('.home-entries-note');
+    if (entriesNote) entriesNote.textContent = `${entries.length} 个视图，共用同一份世界档案`;
 
     home.querySelector('.home-note-cut').textContent = String(cutoff);
     home.querySelectorAll('[data-home-view]').forEach(el => {

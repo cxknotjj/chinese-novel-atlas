@@ -191,21 +191,21 @@
 
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#A3352C" stop-opacity="0.12"/>
-        <stop offset="100%" stop-color="#A3352C" stop-opacity="0"/>
+        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t => `
-        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#E7DDCA" stroke-width="1" stroke-dasharray="2 7"/>
-        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="#A79C87" text-anchor="end">${t}</text>`).join('')}
-      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
+        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7"/>
+        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="var(--ink-3)" text-anchor="end">${t}</text>`).join('')}
+      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
-      <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
+      <path d="${path}" fill="none" stroke="var(--crimson)" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
       ${CHAPTERS.map(c => `
         <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
-          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
+          fill="${EMOTION_COLOR[c.emotion] || 'var(--ink-3)'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
-      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
+      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
   }
 
@@ -297,7 +297,7 @@
       row.querySelector('.ch-title').textContent = c.title;
       row.querySelector('.ch-hook').textContent = c.hook || '无钩子';
       const badge = row.querySelector('.ch-badge');
-      badge.style.color = EMOTION_COLOR[c.emotion] || '#888';
+      badge.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
       badge.textContent = `${c.emotion} · ${c.tension}`;
       chList.append(row);
     });
@@ -336,7 +336,7 @@
     panelBody.querySelector('.ent-meta').textContent =
       `${c.title} · ${c.words} 字 · 张力 ${c.tension}`;
     const emoChip = panelBody.querySelector('.chip-emotion');
-    emoChip.style.color = EMOTION_COLOR[c.emotion] || '#888';
+    emoChip.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
     emoChip.textContent = c.emotion;
     if (c.hook_type) {
       const chip = tplEl('tpl-chip');
@@ -539,14 +539,13 @@
         const diff = levelNum(pa) - levelNum(pb);
         const row = tplEl('tpl-battle-row');
         const chEl = row.querySelector('.ch-no');
-        chEl.style.color = '#9A9488';
         chEl.textContent = `第 ${b.ch} 章`;
         row.querySelector('.battle-a-name').textContent = (byId.get(b.a || b.s) || {}).name || '未知';
         row.querySelector('.battle-a b').textContent = powerFull(pa);
         row.querySelector('.battle-b-name').textContent = (byId.get(b.b || b.t) || {}).name || '未知';
         row.querySelector('.battle-b b').textContent = powerFull(pb);
         const diffEl = row.querySelector('.battle-diff');
-        diffEl.style.color = diff < 0 ? '#C0392B' : '#5A7A5E';
+        diffEl.style.color = diff < 0 ? 'var(--danger)' : 'var(--ok)';
         diffEl.textContent = diff < 0
           ? `境界差 ${fbLayer(diff)} · 越级`
           : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶';
@@ -614,14 +613,12 @@
       `${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}`;
     const summaryEl = el.querySelector('.fs-ev-summary');
     if (c && c.summary) {
-      summaryEl.style.color = '#A9A397';
       summaryEl.textContent = `｜章节摘要：${c.summary.slice(0, 76)}`;
     } else summaryEl.remove();
     [['.fs-ev-quote-plant', f.plant_evidence], ['.fs-ev-quote-payoff', f.payoff_evidence]]
       .forEach(([sel, e]) => {
         const quoteEl = el.querySelector(sel);
         if (e && e.quote) {
-          quoteEl.style.color = '#A9A397';
           quoteEl.textContent = `｜原文（${e.coordinate || ''}）：${e.quote}`;
         } else quoteEl.remove();
       });

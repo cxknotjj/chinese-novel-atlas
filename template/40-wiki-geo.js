@@ -100,6 +100,12 @@
 
     views.wiki.replaceChildren();
 
+    // 卷题：真实 h2，与其它内页同一套题签样式
+    const pageTitle = document.createElement('h2');
+    pageTitle.className = 'view-title';
+    pageTitle.textContent = '百科';
+    views.wiki.append(pageTitle);
+
     // 分类切换条：贴在页顶，滚动时保持可见
     const tabs = document.createElement('div');
     tabs.className = 'wiki-tabs';
@@ -288,7 +294,6 @@
     b.querySelector('.geo-chip-name').textContent = x.name;
     const ch = b.querySelector('.geo-chip-ch');
     ch.textContent = `第${x.first_ch || '—'}章`;
-    ch.style.color = '#9A9488';
     return b;
   }
 
@@ -402,7 +407,6 @@
         row.querySelector('.geo-ev-ch-no').textContent = String(c.ch);
         const tagEl = row.querySelector('.geo-ev-tag');
         tagEl.textContent = tag;
-        tagEl.style.color = '#B4B2A9';
         row.querySelector('.geo-ev-body b').textContent = c.title;
         row.querySelector('.geo-ev-summary').textContent =
           ' · ' + (c.summary || '').slice(0, 82);

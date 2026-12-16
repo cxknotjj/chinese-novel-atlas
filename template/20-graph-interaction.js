@@ -371,7 +371,7 @@
     const limitsSec = panelBody.querySelector('.lite-limits');
     if (r.limits && r.limits.length) {
       const host = limitsSec.querySelector('.attrs');
-      host.style.color = '#A6314A';
+      host.style.color = 'var(--crimson)';
       r.limits.forEach((x, i) => {
         if (i) host.append(document.createElement('br'));
         host.append(document.createTextNode('· ' + x));

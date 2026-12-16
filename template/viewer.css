@@ -8,6 +8,7 @@
     --crimson: #A6314A;
     --indigo: #3D6B7D;
     --gold: #B8925A;
+    --gold-ink: #7A5A2E;
     --danger: #C0392B;
     --ok: #5A7A5E;
   }
@@ -164,7 +165,7 @@
   .evidence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .evidence-kicker { font-size: 14px; letter-spacing: .1em; color: var(--ink-3); }
   .evidence-pct { font-size: 24px; font-weight: 500; color: var(--ink); line-height: 1; }
-  .evidence-card.warn .evidence-pct { color: #9A6A30; }
+  .evidence-card.warn .evidence-pct { color: var(--gold-ink); }
   .evidence-bar { height: 5px; border-radius: 3px; background: #EFEAE0; margin: 9px 0 9px; overflow: hidden; }
   .evidence-bar i { display: block; height: 100%; border-radius: 3px; background: #5A7A5E; }
   .evidence-card.warn .evidence-bar i { background: #B8925A; }
@@ -174,7 +175,7 @@
   .anomaly-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .anomaly-sev { font-size: 14px; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
   .anomaly-sev.high { background: #FBEAE7; color: var(--danger); }
-  .anomaly-sev.warning { background: #FBF2E2; color: #9A6A30; }
+  .anomaly-sev.warning { background: #FBF2E2; color: var(--gold-ink); }
   .anomaly-sev.info { background: #EEF3F3; color: var(--indigo); }
   .anomaly-card {
     border: 1px solid var(--line); border-radius: 9px; background: #fff;
@@ -509,9 +510,9 @@
   .geo-lv.l1 { color: #8A4B3A; background: #F7E9E1; }
   .geo-lv.l2 { color: #5B6650; background: #EEF1E7; }
   .geo-lv.l3 { color: #5A6A73; background: #EAF0F2; }
-  .geo-lv.l4 { color: #77716A; background: #F2EFE8; }
+  .geo-lv.l4 { color: #6C6351; background: #F2EFE8; }
   .geo-path-lv {
-    display: inline-block; margin-right: 4px; color: #A5A095;
+    display: inline-block; margin-right: 4px; color: var(--ink-3);
     font: 12px/1.4 -apple-system, "PingFang SC", sans-serif; font-style: normal;
   }
   .geo-ch { font-size: 14px; color: var(--ink-3); white-space: nowrap; }
@@ -537,7 +538,7 @@
     border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px;
     background: #FAF8F3; color: var(--ink-2); font-size: 14px;
   }
-  .geo-badge.warn { color: #8A6D3B; background: #FDF8EC; border-color: #F0E3C8; }
+  .geo-badge.warn { color: var(--gold-ink); background: #FDF8EC; border-color: #F0E3C8; }
   .geo-desc { font-size: 16px; line-height: 1.8; color: var(--ink-2); margin: 0 0 12px; }
   .geo-sec-title {
     font-size: 14px; color: var(--ink-3); letter-spacing: .08em;
@@ -569,7 +570,7 @@
   }
   .geo-org-card .geo-org-link:hover { color: var(--crimson); border-color: #C9C2B2; }
   .geo-org-card.gap { background: #FFFDF7; border-color: #F1E5CC; }
-  .geo-org-card.gap b { color: #8A6D3B; }
+  .geo-org-card.gap b { color: var(--gold-ink); }
   .geo-chip {
     border: 1px solid var(--line); border-radius: 5px; background: #FAF8F3;
     color: var(--ink-2); padding: 2px 6px; font-size: 14px; cursor: pointer;
@@ -649,7 +650,8 @@
   .map-legend i.dot.lg { width: 11px; height: 11px; }
   .map-legend i.dot.md { width: 8.5px; height: 8.5px; }
   .map-legend i.dot.sm { width: 5.5px; height: 5.5px; }
-  .map-legend i.dot.hollow { background: #FBF8F1; border: 1.4px solid #9A9488; }
+  .map-legend i.dot.out { background: var(--ink-3); }
+  .map-legend i.dot.hollow { background: #FBF8F1; border: 1.4px solid var(--ink-3); }
   .map-legend i.void-box { width: 13px; height: 10px; border: 1.4px dashed #C9B98F; border-radius: 3px; background: #F7F3EC; }
   /* 缩放/导出工具条与地图说明同占一行、放在纸面上方：不再压住纸底角花和地图内容 */
   .map-subbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -669,7 +671,7 @@
   .map-legend i.lg-line.dotted { border-top-style: dotted; }
   .map-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; }
   .map-fallback .fb-card { max-width: 440px; border: 1px solid #F0E3C8; background: #FDF8EC; border-radius: 11px; padding: 18px 22px; }
-  .map-fallback .fb-title { font-size: 16px; font-weight: 500; color: #8A6D3B; margin-bottom: 6px; }
+  .map-fallback .fb-title { font-size: 16px; font-weight: 500; color: var(--gold-ink); margin-bottom: 6px; }
   .map-fallback .fb-body { font-size: 14px; color: var(--ink-2); line-height: 1.7; }
   .map-fallback button {
     margin-top: 8px; border: 1px solid var(--line); background: #fff; border-radius: 7px;
@@ -863,7 +865,7 @@
   .metric.warn .v { color: var(--danger); }
 
   .sample-note {
-    font-size: 14px; color: #8A6D3B; background: #FDF8EC;
+    font-size: 14px; color: var(--gold-ink); background: #FDF8EC;
     border: 1px solid #F0E3C8; border-radius: 7px;
     padding: 7px 11px; margin-bottom: 14px;
   }
@@ -940,7 +942,7 @@
   .fs-meta { font-size: 14px; color: var(--ink-3); margin-bottom: 6px; }
   .fs-evidence {
     margin: -1px 0 7px; padding-left: 9px; border-left: 2px solid #E8E2D6;
-    font-size: 14px; color: #8A8579; line-height: 1.65;
+    font-size: 14px; color: var(--ink-3); line-height: 1.65;
   }
   .fs-evidence b { color: var(--ink-2); font-weight: 500; }
   .fs-bar { position: relative; height: 6px; background: #F2EFE7; border-radius: 3px; }
@@ -1031,13 +1033,14 @@
     --paper-3: #E9E1D0;
     --ink: #1F1C16;
     --ink-2: #575043;
-    --ink-3: #948A76;
+    --ink-3: #6C6351;
     --line: #D9CEB9;
     --line-2: #E8DFCD;
     --crimson: #A3352C;
     --crimson-deep: #7C2821;
     --indigo: #2E5466;
     --gold: #A8864C;
+    --gold-ink: #7A5A2E;
     --ok: #5B7355;
     --danger: #A3352C;
     --serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
@@ -1517,10 +1520,17 @@
     left: 22px; bottom: 20px; max-width: 380px; max-height: 44vh;
     padding: 11px 13px; border: 1px solid rgba(217,206,185,.75);
     border-radius: 1px; background: rgba(250,246,236,.90);
-    backdrop-filter: blur(6px); overflow: hidden;
+    backdrop-filter: blur(6px);
+    /* 势力分组多时（真实书 50+ 组）整块可滚动，不再被裁切 */
+    overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; pointer-events: auto;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
     font-size: 14px; line-height: 1.5;
   }
+  #legend::-webkit-scrollbar { width: 6px; }
+  #legend::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
   #legend .legend-types { border-bottom: 1px solid var(--line-2); padding-bottom: 6px; }
+  #legend .legend-isolated { color: var(--ink-3); }
   #hint { right: 22px; bottom: 18px; font-size: 14px; letter-spacing: .04em; }
   canvas { background: transparent; }
 
@@ -1643,6 +1653,10 @@
   #geo .geo-chip, #geo .geo-org-link, #geo .geo-jump { font-family: inherit; }
   #geo .geo-chip { border-radius: 1px; background: rgba(250,246,236,.6); }
   #geo .geo-org-card { border-radius: 1px; background: rgba(250,246,236,.55); }
+  #geo .geo-chip-ch { color: var(--ink-3); }
+  #geo .geo-ev-tag { color: var(--ink-3); }
+  #geo .geo-ev-row { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+  #geo .geo-ev-ch { white-space: nowrap; }
 
   /* ---------- 地图 ---------- */
   #map { padding: 16px 24px 12px; display: flex; flex-direction: column; }
@@ -1731,9 +1745,9 @@
   #rhythm .rhythm-legend span { display: inline-flex; align-items: center; gap: 5px; }
   #rhythm .rhythm-legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   #rhythm .ch-sort {
-    margin-left: auto; flex: none; max-width: 44vw;
-    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
-    background: #fff; color: var(--ink-2); font-size: 13px; font-family: inherit;
+    margin-left: auto; flex: none; max-width: 44vw; height: 28px; padding: 0 2px;
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; color: var(--ink-3); font-size: 14px; font-family: inherit;
     outline: none; cursor: pointer;
   }
   #rhythm .ch-list { border-top: 1px solid var(--line); }
@@ -1767,7 +1781,7 @@
   /* ---------- 伏笔 ---------- */
   #foreshadow .sample-note {
     border-radius: 1px; background: rgba(253,248,236,.8);
-    border-left: 2px solid var(--gold); color: #775827; line-height: 1.9;
+    border-left: 2px solid var(--gold); color: var(--gold-ink); line-height: 1.9;
   }
   #foreshadow .fs-summary {
     display: flex; gap: 0; border: 1px solid var(--line);
@@ -1843,22 +1857,17 @@
   #searchPanel .sp-row:hover { background: rgba(163,53,44,.05); }
   #searchPanel .sp-name { font-family: var(--serif); }
 
-  /* ---------- 各卷题名 ---------- */
-  #wiki::before, #geo::before, #power::before, #rhythm::before,
-  #realms::before, #foreshadow::before {
-    display: block; font-family: var(--serif); font-size: 28px; font-weight: 500;
+  /* ---------- 各卷题名：真实 h2，读屏可读、可选中 ---------- */
+  .view h2.view-title {
+    display: flex; align-items: baseline; gap: 12px;
+    font-family: var(--serif); font-size: 28px; font-weight: 500;
     letter-spacing: .24em; line-height: 1.1; color: var(--ink);
-    padding: 0 0 13px 16px; margin: 2px 0 20px;
+    padding: 0 0 13px 16px; margin: 2px 0 20px; border-bottom: 0;
     background:
       linear-gradient(var(--crimson), var(--crimson)) 0 50% / 3px 24px no-repeat,
       linear-gradient(90deg, rgba(163,53,44,.42), rgba(163,53,44,0)) 16px 100% / 240px 1px no-repeat;
   }
-  #wiki::before { content: "百科"; }
-  #geo::before { content: "地点志"; }
-  #power::before { content: "版图"; }
-  #rhythm::before { content: "节奏"; }
-  #realms::before { content: "境界"; }
-  #foreshadow::before { content: "伏笔"; }
+  .view h2.view-title:before { content: none; }
 
   /* 全书面信息提示压成页边小字，避免打断条目阅读 */
   .spoiler-badge {
@@ -2033,7 +2042,7 @@
     #graphTools button { padding: 3px 7px; font-size: 14px; }
     #graphTools select { max-width: 46vw; font-size: 14px; }
     #legend { max-width: none; }
-    #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 46vh; }
+    #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 42vh; }
 
     /* ---------- 百科 ---------- */
     #wiki .wiki-tabs {
@@ -2152,7 +2161,6 @@
     #foreshadow .sample-note { font-size: 14px; padding: 9px 11px; }
 
     /* ---------- 疑点 ---------- */
-    .anomaly-card { padding: 12px 13px; }
     .anomaly-head { flex-wrap: wrap; }
 
     /* ---------- 右侧档案面板 ---------- */
@@ -2162,8 +2170,7 @@
     #searchPanel { top: 104px; right: 10px; left: 10px; width: auto; max-height: 60vh; }
 
     /* ---------- 各卷题名 ---------- */
-    #wiki::before, #geo::before, #power::before, #rhythm::before,
-    #realms::before, #foreshadow::before {
+    .view h2.view-title {
       font-size: 24px; letter-spacing: .18em; padding: 0 0 10px 13px; margin: 0 0 14px;
       background:
         linear-gradient(var(--crimson), var(--crimson)) 0 45% / 3px 19px no-repeat,
@@ -2295,13 +2302,43 @@
   }
   #power .power-table td { border-bottom: 1px solid var(--line-2); }
   #power .power-table tr:hover td { background: rgba(163,53,44,.022); }
-  #power .power-place { background: none; }
 
   /* 标签：不再用填充胶囊，只留细线 */
-  .chip:not(.grp), .fs-badge, .ch-badge, .power-row .chip {
+  .chip:not(.grp), .fs-badge, .ch-badge, .power-row .chip, .anomaly-sev {
     background: none; border: 1px solid var(--line-2); border-radius: 0;
   }
   #foreshadow .fs-badge { border-radius: 0; }
+  #power .power-place { background: none; }
+
+  /* 疑点：与伏笔/章节列表一致，卡片改为发丝线行 */
+  .anomaly-list { border-top: 1px solid var(--line); }
+  .anomaly-card {
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: transparent; padding: 16px 2px 15px; margin: 0;
+  }
+  .anomaly-card .ac-ev {
+    background: none; border-left: 1px solid var(--line); border-radius: 0;
+    padding: 6px 0 6px 12px;
+  }
+  .anomaly-card .ac-actions button {
+    background: none; border: 0; border-bottom: 1px solid var(--line-2);
+    border-radius: 0; padding: 2px 1px; color: var(--ink-2);
+  }
+  .anomaly-card .ac-actions button:hover {
+    border-bottom-color: var(--crimson); color: var(--crimson);
+  }
+
+  /* 版图附加卡与地点志组织卡：同样压成纸面细线块 */
+  #power .power-extra-card {
+    border: 0; border-top: 1px solid var(--line); border-radius: 0;
+    background: none; padding: 14px 0 6px;
+  }
+  #geo .geo-org-card {
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; padding: 8px 0;
+  }
+  #geo .geo-org-card.gap { background: none; }
+  #geo .geo-chip, #geo .geo-org-link { background: none; border-radius: 0; }
 
   /* 第二轮：把仍有底色的块压平 */
   #power .power-filter.on, #anomalies .power-filter.on {
@@ -2311,7 +2348,7 @@
   #power .power-filter, #anomalies .power-filter {
     border: 1px solid transparent; background: none; border-radius: 0;
   }
-  #rhythm .ch-badge, #foreshadow .fs-badge {
+  #rhythm .ch-badge, #foreshadow .fs-badge, .anomaly-sev {
     background: none !important; border: 1px solid currentColor; border-radius: 0;
     padding: 1px 6px; font-size: 14px;
   }
@@ -2333,9 +2370,8 @@
   #graphTools { background: var(--paper-2); border: 1px solid var(--line); }
   #legend { background: var(--paper-2); border: 1px solid var(--line); }
 
-  /* 卷题：一条朱砂竖线 + 一道细线，不要渐隐装饰 */
-  #wiki::before, #geo::before, #power::before, #rhythm::before,
-  #realms::before, #foreshadow::before {
+  /* 卷题：一条朱砂竖线，不要渐隐装饰 */
+  .view h2.view-title {
     letter-spacing: .16em; padding-left: 14px;
     background: linear-gradient(var(--crimson), var(--crimson)) 0 50% / 3px 22px no-repeat;
   }
@@ -2363,6 +2399,7 @@
     #home > .home-grid .home-card { padding: 18px 14px 16px; }
     #anomalies .anomaly-summary .home-card { padding: 15px 13px 14px; }
     #anomalies .anomaly-summary .home-card .hc-v { font-size: 24px; margin: 6px 0 3px; }
+    .anomaly-card { padding: 13px 2px 12px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
     .rail-gh { background: #D9AE62; border-radius: 999px; }
@@ -2393,7 +2430,7 @@
   /* 第四轮：再压掉几个控件与浮层的「卡片感」 */
   #legend { background: rgba(250,246,236,.92); border: 1px solid var(--line); }
   .evidence-pct { color: var(--ink); }
-  .evidence-card.warn .evidence-pct { color: var(--gold); }
+  .evidence-card.warn .evidence-pct { color: var(--gold-ink); }
   #readerBar .rp-all {
     background: none; color: var(--ink-2); border-color: var(--line);
   }

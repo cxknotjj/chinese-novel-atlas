@@ -326,6 +326,31 @@
     mentorship: '师承', alliance: '同盟', conflict: '敌对', social: '交游'
   };
 
+  /* 主题色令牌：画布与内联样式不再写死旧版浅色，统一从 CSS 变量读取一次。
+     脚本在文档末尾执行、样式在 <head>，此处读到的已是最终主题值。 */
+  const CSS_VARS = (() => {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    return {
+      paper: get('--paper', '#F3EEE2'),
+      paper2: get('--paper-2', '#FAF6EC'),
+      paper3: get('--paper-3', '#E9E1D0'),
+      ink: get('--ink', '#1F1C16'),
+      ink2: get('--ink-2', '#575043'),
+      ink3: get('--ink-3', '#6C6351'),
+      line: get('--line', '#D9CEB9'),
+      line2: get('--line-2', '#E8DFCD'),
+      crimson: get('--crimson', '#A3352C'),
+      sans: get('--sans', '"PingFang SC", "Microsoft YaHei", sans-serif')
+    };
+  })();
+  function withAlpha(hex, a) {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return hex;
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
   /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 在 viewer.html 的模板里 */
   const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };
   /* ================= 模板克隆 =================
@@ -348,16 +373,22 @@
     el.title = TYPE_NAME[type] || type;
     return el;
   }
+  /* 状态文字色需在纸面上 ≥4.5:1，徽章压平后只剩字与描边，不再靠底色托字 */
   const STATUS_META = {
-    overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
-    planted: { cn: '待回收', color: '#B8925A', bg: '#FBF5EA' },
-    evergreen: { cn: '常驻设定', color: '#6B7F9E', bg: '#EEF2F7' },
-    paid:    { cn: '有回收章', color: '#5A7A5E', bg: '#EFF5EE' },
-    dropped: { cn: '已放弃', color: '#9A9488', bg: '#F2EFE7' }
+    overdue: { cn: '已超期', color: '#A3352C', bg: '#FDF1EF' },
+    planted: { cn: '待回收', color: '#7A5A2E', bg: '#FBF5EA' },
+    evergreen: { cn: '常驻设定', color: '#4F6485', bg: '#EEF2F7' },
+    paid:    { cn: '有回收章', color: '#5B7355', bg: '#EFF5EE' },
+    dropped: { cn: '已放弃', color: '#6C6351', bg: '#F2EFE7' }
   };
+  /* 散点/色例用柔和色 EMOTION_COLOR；文字用加深一档的 EMOTION_INK，保证可读 */
   const EMOTION_COLOR = {
     '爽': '#C0533F', '压抑': '#7A7A85', '紧张': '#B8925A',
     '温情': '#C98B9E', '悲': '#6B7A8F', '平': '#B4B2A9'
+  };
+  const EMOTION_INK = {
+    '爽': '#A83E32', '压抑': '#5F6070', '紧张': '#7E5F2C',
+    '温情': '#9C4E67', '悲': '#4F5F78', '平': '#6C6351'
   };
 
   /* 伏笔状态：派生，不信任存储值 */
@@ -1354,7 +1385,7 @@
     if (!links.length || W <= 0) { relLabelBoxes = []; return; }
     const boxes = [];
     const place = (text, sx, sy, color) => {
-      ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
+      ctx.font = '12px ' + CSS_VARS.sans;
       const tw = ctx.measureText(text).width;
       const bw = tw + 12, bh = 17;
       const candidates = [0, 11, -11, 22, -22];
@@ -1368,13 +1399,13 @@
         boxes.push(box);
         ctx.globalAlpha = 0.95;
         screenRoundRect(left, top, bw, bh, 4);
-        ctx.fillStyle = 'rgba(250,249,245,0.94)';
+        ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.94);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 0.9;
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#45423B';
+        ctx.fillStyle = CSS_VARS.ink2;
         ctx.textAlign = 'center';
         ctx.fillText(text, x, y + 3.5);
         return true;
@@ -1416,7 +1447,7 @@
     if (!hoverLink) return;
     const st = REL_STYLE[hoverLink.type] || REL_STYLE.social;
     const text = `${hoverLink.s.name} · ${relLabel(hoverLink)} · ${hoverLink.t.name}`;
-    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px ' + CSS_VARS.sans;
     const bw = ctx.measureText(text).width + 20, bh = 25;
     let left = pointer.x + 13, top = pointer.y - 36;
     if (left + bw > W - 6) left = pointer.x - bw - 13;
@@ -1424,12 +1455,12 @@
     if (left < 6) left = 6;
     if (top + bh > H - 6) top = H - bh - 6;
     screenRoundRect(left, top, bw, bh, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.97);
     ctx.fill();
     ctx.strokeStyle = st.color;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#2B2A26';
+    ctx.fillStyle = CSS_VARS.ink;
     ctx.textAlign = 'left';
     ctx.fillText(text, left + 10, top + 16);
   }
@@ -1722,7 +1753,7 @@
     ctx.save();
     ctx.translate(x, y);
     // item 节点底色偏浅，金色描边加深一档保证对比；org 用墨青，人物/妖兽用白
-    ctx.strokeStyle = type === 'item' ? '#8F6B33' : type === 'org' ? '#3D6B7D' : '#FFFFFF';
+    ctx.strokeStyle = type === 'item' ? '#8F6B33' : type === 'org' ? '#3D6B7D' : CSS_VARS.paper2;
     ctx.lineWidth = Math.max(0.85, s * 0.08);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1783,7 +1814,7 @@
       const target = (!focus || (hot.has(l.s.id) && hot.has(l.t.id))) ? 1 : 0;
       l.actT += (target - l.actT) * 0.15;
       ctx.beginPath();
-      ctx.strokeStyle = isHover ? st.color : mixHex('#F0ECE2', st.color, l.actT);
+      ctx.strokeStyle = isHover ? st.color : mixHex(CSS_VARS.paper, st.color, l.actT);
       ctx.lineWidth = st.width * (0.7 + 0.3 * l.actT) * (sameGroup ? 1 : 0.78) * (isHover ? 1.9 : 1);
       ctx.globalAlpha = isHover ? 0.96 : (focus ? (0.06 + 0.94 * l.actT) : (sameGroup ? 0.52 : 0.22));
       ctx.setLineDash(st.dash);
@@ -1805,7 +1836,7 @@
       const targetSel = n.id === selectId ? 1 : 0;
       n.selT += (targetSel - n.selT) * 0.18;
 
-      const color = GROUP_COLOR[n.ref.group] || '#999';
+      const color = GROUP_COLOR[n.ref.group] || CSS_VARS.ink3;
       const type = n.ref.type;
       const breathe = 1 + n.selT * (0.055 + 0.022 * Math.sin(now / 320));
       const shape = type === 'org' ? 1.02 : type === 'item' ? 0.88 : type === 'creature' ? 0.98 : 1;
@@ -1817,21 +1848,21 @@
       if (n.selT > 0.015) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, rr + 4 + 4 * n.selT, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(43,42,38,${0.16 * n.selT})`;
+        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.16 * n.selT);
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
 
       if (type === 'org') {
         nodePath(n, rr);
-        ctx.fillStyle = mixHex('#FFFFFF', color, 0.2);
+        ctx.fillStyle = mixHex(CSS_VARS.paper2, color, 0.2);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.7;
         ctx.stroke();
       } else if (type === 'item') {
         nodePath(n, rr);
-        ctx.fillStyle = mixHex('#FFFFFF', color, 0.5);
+        ctx.fillStyle = mixHex(CSS_VARS.paper2, color, 0.5);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.1;
@@ -1841,7 +1872,7 @@
         ctx.fillStyle = color;
         ctx.fill();
         if (type === 'creature') {
-          ctx.strokeStyle = mixHex(color, '#2B2A26', 0.28);
+          ctx.strokeStyle = mixHex(color, CSS_VARS.ink, 0.28);
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -1853,12 +1884,12 @@
       if (n.selT > 0.05) {
         nodePath(n, rr);
         ctx.lineWidth = 1.4 + 1.1 * n.selT;
-        ctx.strokeStyle = `rgba(43,42,38,${0.4 + 0.55 * n.selT})`;
+        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.4 + 0.55 * n.selT);
         ctx.stroke();
       } else if (n.id === selectId) {
         nodePath(n, rr);
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#2B2A26';
+        ctx.strokeStyle = CSS_VARS.ink;
         ctx.stroke();
       }
 
@@ -1880,7 +1911,7 @@
       ctx.save();
       ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
       ctx.scale(1 / view.k, 1 / view.k);
-      ctx.font = `${bold ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
+      ctx.font = `${bold ? '600 ' : ''}12px ${CSS_VARS.sans}`;
       ctx.textAlign = 'center';
       const sx = view.x + n.x * view.k;
       const sy = view.y + (n.y + rr + 11 / Math.max(view.k, 0.5)) * view.k;
@@ -1897,9 +1928,9 @@
       labelBoxes.push(box);
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(250,249,245,.92)';
+      ctx.strokeStyle = withAlpha(CSS_VARS.paper2, 0.92);
       ctx.strokeText(n.name, 0, 0);
-      ctx.fillStyle = '#2B2A26';
+      ctx.fillStyle = CSS_VARS.ink;
       ctx.fillText(n.name, 0, 0);
       ctx.restore();
     });
@@ -1913,7 +1944,7 @@
       const n = r.n;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r + 5 + r.t * 34, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(43,42,38,${(1 - r.t) * 0.38})`;
+      ctx.strokeStyle = withAlpha(CSS_VARS.ink, (1 - r.t) * 0.38);
       ctx.lineWidth = 1.4 * (1 - r.t) + 0.4;
       ctx.stroke();
     }
@@ -2338,7 +2369,7 @@
     const limitsSec = panelBody.querySelector('.lite-limits');
     if (r.limits && r.limits.length) {
       const host = limitsSec.querySelector('.attrs');
-      host.style.color = '#A6314A';
+      host.style.color = 'var(--crimson)';
       r.limits.forEach((x, i) => {
         if (i) host.append(document.createElement('br'));
         host.append(document.createTextNode('· ' + x));
@@ -2660,6 +2691,9 @@
       card.querySelector('.hc-n').textContent = desc;
       entryHost.append(card);
     });
+    // 入口数量由数组决定，新增/删减视图时不用再改文案
+    const entriesNote = home.querySelector('.home-entries-note');
+    if (entriesNote) entriesNote.textContent = `${entries.length} 个视图，共用同一份世界档案`;
 
     home.querySelector('.home-note-cut').textContent = String(cutoff);
     home.querySelectorAll('[data-home-view]').forEach(el => {
@@ -2872,6 +2906,12 @@
 
     views.wiki.replaceChildren();
 
+    // 卷题：真实 h2，与其它内页同一套题签样式
+    const pageTitle = document.createElement('h2');
+    pageTitle.className = 'view-title';
+    pageTitle.textContent = '百科';
+    views.wiki.append(pageTitle);
+
     // 分类切换条：贴在页顶，滚动时保持可见
     const tabs = document.createElement('div');
     tabs.className = 'wiki-tabs';
@@ -3060,7 +3100,6 @@
     b.querySelector('.geo-chip-name').textContent = x.name;
     const ch = b.querySelector('.geo-chip-ch');
     ch.textContent = `第${x.first_ch || '—'}章`;
-    ch.style.color = '#9A9488';
     return b;
   }
 
@@ -3174,7 +3213,6 @@
         row.querySelector('.geo-ev-ch-no').textContent = String(c.ch);
         const tagEl = row.querySelector('.geo-ev-tag');
         tagEl.textContent = tag;
-        tagEl.style.color = '#B4B2A9';
         row.querySelector('.geo-ev-body b').textContent = c.title;
         row.querySelector('.geo-ev-summary').textContent =
           ' · ' + (c.summary || '').slice(0, 82);
@@ -6734,7 +6772,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
-    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px ' + CSS_VARS.sans;
     const tw = ctx.measureText(text).width;
     const bw = tw + 20, bh = 24;
     let left = mapPointer.x + 13, top = mapPointer.y - 32;
@@ -6743,12 +6781,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(left, top, bw, bh, 5);
     else ctx.rect(left, top, bw, bh);
-    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.97);
     ctx.fill();
-    ctx.strokeStyle = '#E3DFD5';
+    ctx.strokeStyle = CSS_VARS.line;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#2B2A26';
+    ctx.fillStyle = CSS_VARS.ink;
     ctx.textAlign = 'left';
     ctx.fillText(text, left + 10, top + 16);
   }
@@ -6873,7 +6911,6 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         b.querySelector('.geo-chip-name').textContent = k.name;
         const ch = b.querySelector('.geo-chip-ch');
         ch.textContent = `第${k.first_ch || '—'}章`;
-        ch.style.color = '#9A9488';
         kidsHost.append(b);
       });
     } else {
@@ -8223,21 +8260,21 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
 
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#A3352C" stop-opacity="0.12"/>
-        <stop offset="100%" stop-color="#A3352C" stop-opacity="0"/>
+        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t => `
-        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="#E7DDCA" stroke-width="1" stroke-dasharray="2 7"/>
-        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="#A79C87" text-anchor="end">${t}</text>`).join('')}
-      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
+        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7"/>
+        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="var(--ink-3)" text-anchor="end">${t}</text>`).join('')}
+      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
-      <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
+      <path d="${path}" fill="none" stroke="var(--crimson)" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
       ${CHAPTERS.map(c => `
         <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
-          fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
+          fill="${EMOTION_COLOR[c.emotion] || 'var(--ink-3)'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
-      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
+      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
   }
 
@@ -8329,7 +8366,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       row.querySelector('.ch-title').textContent = c.title;
       row.querySelector('.ch-hook').textContent = c.hook || '无钩子';
       const badge = row.querySelector('.ch-badge');
-      badge.style.color = EMOTION_COLOR[c.emotion] || '#888';
+      badge.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
       badge.textContent = `${c.emotion} · ${c.tension}`;
       chList.append(row);
     });
@@ -8368,7 +8405,7 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
     panelBody.querySelector('.ent-meta').textContent =
       `${c.title} · ${c.words} 字 · 张力 ${c.tension}`;
     const emoChip = panelBody.querySelector('.chip-emotion');
-    emoChip.style.color = EMOTION_COLOR[c.emotion] || '#888';
+    emoChip.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
     emoChip.textContent = c.emotion;
     if (c.hook_type) {
       const chip = tplEl('tpl-chip');
@@ -8571,14 +8608,13 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
         const diff = levelNum(pa) - levelNum(pb);
         const row = tplEl('tpl-battle-row');
         const chEl = row.querySelector('.ch-no');
-        chEl.style.color = '#9A9488';
         chEl.textContent = `第 ${b.ch} 章`;
         row.querySelector('.battle-a-name').textContent = (byId.get(b.a || b.s) || {}).name || '未知';
         row.querySelector('.battle-a b').textContent = powerFull(pa);
         row.querySelector('.battle-b-name').textContent = (byId.get(b.b || b.t) || {}).name || '未知';
         row.querySelector('.battle-b b').textContent = powerFull(pb);
         const diffEl = row.querySelector('.battle-diff');
-        diffEl.style.color = diff < 0 ? '#C0392B' : '#5A7A5E';
+        diffEl.style.color = diff < 0 ? 'var(--danger)' : 'var(--ok)';
         diffEl.textContent = diff < 0
           ? `境界差 ${fbLayer(diff)} · 越级`
           : diff > 0 ? `境界差 +${fbLayer(diff)}` : '同阶';
@@ -8646,14 +8682,12 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       `${ev.ch ? ` · 第 ${ev.ch} 章` : ''}${c ? `《${c.title}》` : ''} · ${ev.note}`;
     const summaryEl = el.querySelector('.fs-ev-summary');
     if (c && c.summary) {
-      summaryEl.style.color = '#A9A397';
       summaryEl.textContent = `｜章节摘要：${c.summary.slice(0, 76)}`;
     } else summaryEl.remove();
     [['.fs-ev-quote-plant', f.plant_evidence], ['.fs-ev-quote-payoff', f.payoff_evidence]]
       .forEach(([sel, e]) => {
         const quoteEl = el.querySelector(sel);
         if (e && e.quote) {
-          quoteEl.style.color = '#A9A397';
           quoteEl.textContent = `｜原文（${e.coordinate || ''}）：${e.quote}`;
         } else quoteEl.remove();
       });

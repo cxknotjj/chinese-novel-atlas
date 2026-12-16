@@ -324,6 +324,31 @@
     mentorship: '师承', alliance: '同盟', conflict: '敌对', social: '交游'
   };
 
+  /* 主题色令牌：画布与内联样式不再写死旧版浅色，统一从 CSS 变量读取一次。
+     脚本在文档末尾执行、样式在 <head>，此处读到的已是最终主题值。 */
+  const CSS_VARS = (() => {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    return {
+      paper: get('--paper', '#F3EEE2'),
+      paper2: get('--paper-2', '#FAF6EC'),
+      paper3: get('--paper-3', '#E9E1D0'),
+      ink: get('--ink', '#1F1C16'),
+      ink2: get('--ink-2', '#575043'),
+      ink3: get('--ink-3', '#6C6351'),
+      line: get('--line', '#D9CEB9'),
+      line2: get('--line-2', '#E8DFCD'),
+      crimson: get('--crimson', '#A3352C'),
+      sans: get('--sans', '"PingFang SC", "Microsoft YaHei", sans-serif')
+    };
+  })();
+  function withAlpha(hex, a) {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return hex;
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
   /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 在 viewer.html 的模板里 */
   const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };
   /* ================= 模板克隆 =================
@@ -346,16 +371,22 @@
     el.title = TYPE_NAME[type] || type;
     return el;
   }
+  /* 状态文字色需在纸面上 ≥4.5:1，徽章压平后只剩字与描边，不再靠底色托字 */
   const STATUS_META = {
-    overdue: { cn: '已超期', color: '#C0392B', bg: '#FDF1EF' },
-    planted: { cn: '待回收', color: '#B8925A', bg: '#FBF5EA' },
-    evergreen: { cn: '常驻设定', color: '#6B7F9E', bg: '#EEF2F7' },
-    paid:    { cn: '有回收章', color: '#5A7A5E', bg: '#EFF5EE' },
-    dropped: { cn: '已放弃', color: '#9A9488', bg: '#F2EFE7' }
+    overdue: { cn: '已超期', color: '#A3352C', bg: '#FDF1EF' },
+    planted: { cn: '待回收', color: '#7A5A2E', bg: '#FBF5EA' },
+    evergreen: { cn: '常驻设定', color: '#4F6485', bg: '#EEF2F7' },
+    paid:    { cn: '有回收章', color: '#5B7355', bg: '#EFF5EE' },
+    dropped: { cn: '已放弃', color: '#6C6351', bg: '#F2EFE7' }
   };
+  /* 散点/色例用柔和色 EMOTION_COLOR；文字用加深一档的 EMOTION_INK，保证可读 */
   const EMOTION_COLOR = {
     '爽': '#C0533F', '压抑': '#7A7A85', '紧张': '#B8925A',
     '温情': '#C98B9E', '悲': '#6B7A8F', '平': '#B4B2A9'
+  };
+  const EMOTION_INK = {
+    '爽': '#A83E32', '压抑': '#5F6070', '紧张': '#7E5F2C',
+    '温情': '#9C4E67', '悲': '#4F5F78', '平': '#6C6351'
   };
 
   /* 伏笔状态：派生，不信任存储值 */

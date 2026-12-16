@@ -284,7 +284,7 @@
     </div>
   </div>
   <div class="home-evidence"></div>
-  <h2><span class="h2-t">世界入口</span> <span class="n">八个视图，共用同一份世界档案</span></h2>
+  <h2><span class="h2-t">世界入口</span> <span class="n home-entries-note">各视图共用同一份世界档案</span></h2>
   <div class="home-grid home-entries"></div>
   <div class="home-note">
     <b>阅读原则：</b>所有视图都只显示第 1–<span class="home-note-cut"></span> 章读者已知的内容。
@@ -313,7 +313,7 @@
 <template id="tpl-evidence-row"><span><b></b><span class="ev-values"></span></span></template>
 
 <template id="tpl-anomalies">
-  <h2><span class="h2-t">作品疑点索引</span> <span class="n"></span></h2>
+  <h2 class="view-title">疑点<span class="n"></span></h2>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
   <div class="home-grid anomaly-summary">
     <div class="home-card static"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
@@ -372,6 +372,7 @@
 </template>
 
 <template id="tpl-geo-page">
+  <h2 class="view-title">地点志</h2>
   <div class="geo-note"><span class="geo-note-real"></span> 个地点 + <span class="geo-note-virtual"></span> 个地理容器按 <b>L1–L4</b> 组成层级，按卷/首现章分 <span class="geo-note-stages"></span> 个阶段。数据只有层级、归属和出现章号，没有坐标；这张页面不画地图，也不猜方位。</div>
   <div class="geo-stage-strip"></div>
   <div class="geo-layout">
@@ -434,6 +435,7 @@
 <template id="tpl-geo-ev-empty"><div class="geo-empty"></div></template>
 
 <template id="tpl-power-page">
+  <h2 class="view-title">版图</h2>
   <div class="power-note">据点由 <b>places.attrs 的所属/所属势力/势力/门派</b> 加上 <b>parent 继承</b>得出；交界只在描述明确写「交界」时列双方；没有坐标，不做地图。</div>
   <div class="power-metrics"></div>
   <div class="power-toolbar">
@@ -486,6 +488,7 @@
 <template id="tpl-power-rel-badge"><span class="geo-badge"></span></template>
 
 <template id="tpl-rhythm-page">
+  <h2 class="view-title">节奏</h2>
   <div class="sample-note"></div>
   <div class="metric-row"></div>
   <h2><span class="h2-t">张力曲线</span> <span class="n">每点一章，颜色为情绪</span></h2>
@@ -517,6 +520,7 @@
 <template id="tpl-panel-battle"><div class="attrs"></div></template>
 
 <template id="tpl-realms-page">
+  <h2 class="view-title">境界</h2>
   <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
   <div class="realm-ladder"></div>
   <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
@@ -562,6 +566,7 @@
 </template>
 
 <template id="tpl-foreshadow-page">
+  <h2 class="view-title">伏笔</h2>
   <div class="sample-note">
     当前停在第 <span class="sn-cut"></span> 章<span class="sn-done"></span>。
     「超期」看的是<b>沉默时长</b>：距最后一次提及超过 <span class="sn-threshold"></span> 章才会标红
@@ -723,7 +728,7 @@
   <span><i class="lg-line"></i>高置信 · 实线</span>
   <span><i class="lg-line dashed"></i>中置信 · 虚线</span>
   <span><i class="lg-line dotted"></i>低置信 · 点线低透明度</span>
-  <span><i class="dot" style="background:#9A9488"></i>层外关联地点</span>
+  <span><i class="dot out"></i>层外关联地点</span>
 </template>
 <template id="tpl-map-footer-2d"><span class="map-help"></span><span class="map-level"></span></template>
 <template id="tpl-map-footer-topo"><span>拓扑只表达包含、传送、航线等层级关系；不画指北针、比例尺、经纬网。</span></template>
@@ -776,7 +781,7 @@
 </template>
 <template id="tpl-legend-rel-item"><span><i></i><span class="legend-rel-name"></span></span></template>
 <template id="tpl-legend-group"><span><i></i><span class="legend-group-name"></span></span></template>
-<template id="tpl-legend-isolated"><span class="legend-isolated" style="color:#9A9488"></span></template>
+<template id="tpl-legend-isolated"><span class="legend-isolated"></span></template>
 
 <script src="./data.js"></script>
 <script>/*__ATLAS_JS__*/</script>

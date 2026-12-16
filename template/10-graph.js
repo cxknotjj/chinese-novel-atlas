@@ -372,7 +372,7 @@
     if (!links.length || W <= 0) { relLabelBoxes = []; return; }
     const boxes = [];
     const place = (text, sx, sy, color) => {
-      ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
+      ctx.font = '12px ' + CSS_VARS.sans;
       const tw = ctx.measureText(text).width;
       const bw = tw + 12, bh = 17;
       const candidates = [0, 11, -11, 22, -22];
@@ -386,13 +386,13 @@
         boxes.push(box);
         ctx.globalAlpha = 0.95;
         screenRoundRect(left, top, bw, bh, 4);
-        ctx.fillStyle = 'rgba(250,249,245,0.94)';
+        ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.94);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 0.9;
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#45423B';
+        ctx.fillStyle = CSS_VARS.ink2;
         ctx.textAlign = 'center';
         ctx.fillText(text, x, y + 3.5);
         return true;
@@ -434,7 +434,7 @@
     if (!hoverLink) return;
     const st = REL_STYLE[hoverLink.type] || REL_STYLE.social;
     const text = `${hoverLink.s.name} · ${relLabel(hoverLink)} · ${hoverLink.t.name}`;
-    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px ' + CSS_VARS.sans;
     const bw = ctx.measureText(text).width + 20, bh = 25;
     let left = pointer.x + 13, top = pointer.y - 36;
     if (left + bw > W - 6) left = pointer.x - bw - 13;
@@ -442,12 +442,12 @@
     if (left < 6) left = 6;
     if (top + bh > H - 6) top = H - bh - 6;
     screenRoundRect(left, top, bw, bh, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.97);
     ctx.fill();
     ctx.strokeStyle = st.color;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#2B2A26';
+    ctx.fillStyle = CSS_VARS.ink;
     ctx.textAlign = 'left';
     ctx.fillText(text, left + 10, top + 16);
   }
@@ -740,7 +740,7 @@
     ctx.save();
     ctx.translate(x, y);
     // item 节点底色偏浅，金色描边加深一档保证对比；org 用墨青，人物/妖兽用白
-    ctx.strokeStyle = type === 'item' ? '#8F6B33' : type === 'org' ? '#3D6B7D' : '#FFFFFF';
+    ctx.strokeStyle = type === 'item' ? '#8F6B33' : type === 'org' ? '#3D6B7D' : CSS_VARS.paper2;
     ctx.lineWidth = Math.max(0.85, s * 0.08);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -801,7 +801,7 @@
       const target = (!focus || (hot.has(l.s.id) && hot.has(l.t.id))) ? 1 : 0;
       l.actT += (target - l.actT) * 0.15;
       ctx.beginPath();
-      ctx.strokeStyle = isHover ? st.color : mixHex('#F0ECE2', st.color, l.actT);
+      ctx.strokeStyle = isHover ? st.color : mixHex(CSS_VARS.paper, st.color, l.actT);
       ctx.lineWidth = st.width * (0.7 + 0.3 * l.actT) * (sameGroup ? 1 : 0.78) * (isHover ? 1.9 : 1);
       ctx.globalAlpha = isHover ? 0.96 : (focus ? (0.06 + 0.94 * l.actT) : (sameGroup ? 0.52 : 0.22));
       ctx.setLineDash(st.dash);
@@ -823,7 +823,7 @@
       const targetSel = n.id === selectId ? 1 : 0;
       n.selT += (targetSel - n.selT) * 0.18;
 
-      const color = GROUP_COLOR[n.ref.group] || '#999';
+      const color = GROUP_COLOR[n.ref.group] || CSS_VARS.ink3;
       const type = n.ref.type;
       const breathe = 1 + n.selT * (0.055 + 0.022 * Math.sin(now / 320));
       const shape = type === 'org' ? 1.02 : type === 'item' ? 0.88 : type === 'creature' ? 0.98 : 1;
@@ -835,21 +835,21 @@
       if (n.selT > 0.015) {
         ctx.beginPath();
         ctx.arc(n.x, n.y, rr + 4 + 4 * n.selT, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(43,42,38,${0.16 * n.selT})`;
+        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.16 * n.selT);
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
 
       if (type === 'org') {
         nodePath(n, rr);
-        ctx.fillStyle = mixHex('#FFFFFF', color, 0.2);
+        ctx.fillStyle = mixHex(CSS_VARS.paper2, color, 0.2);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.7;
         ctx.stroke();
       } else if (type === 'item') {
         nodePath(n, rr);
-        ctx.fillStyle = mixHex('#FFFFFF', color, 0.5);
+        ctx.fillStyle = mixHex(CSS_VARS.paper2, color, 0.5);
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.1;
@@ -859,7 +859,7 @@
         ctx.fillStyle = color;
         ctx.fill();
         if (type === 'creature') {
-          ctx.strokeStyle = mixHex(color, '#2B2A26', 0.28);
+          ctx.strokeStyle = mixHex(color, CSS_VARS.ink, 0.28);
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -871,12 +871,12 @@
       if (n.selT > 0.05) {
         nodePath(n, rr);
         ctx.lineWidth = 1.4 + 1.1 * n.selT;
-        ctx.strokeStyle = `rgba(43,42,38,${0.4 + 0.55 * n.selT})`;
+        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.4 + 0.55 * n.selT);
         ctx.stroke();
       } else if (n.id === selectId) {
         nodePath(n, rr);
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#2B2A26';
+        ctx.strokeStyle = CSS_VARS.ink;
         ctx.stroke();
       }
 
@@ -898,7 +898,7 @@
       ctx.save();
       ctx.translate(n.x, n.y + rr + 11 / Math.max(view.k, 0.5));
       ctx.scale(1 / view.k, 1 / view.k);
-      ctx.font = `${bold ? '600 ' : ''}12px -apple-system, "PingFang SC", sans-serif`;
+      ctx.font = `${bold ? '600 ' : ''}12px ${CSS_VARS.sans}`;
       ctx.textAlign = 'center';
       const sx = view.x + n.x * view.k;
       const sy = view.y + (n.y + rr + 11 / Math.max(view.k, 0.5)) * view.k;
@@ -915,9 +915,9 @@
       labelBoxes.push(box);
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(250,249,245,.92)';
+      ctx.strokeStyle = withAlpha(CSS_VARS.paper2, 0.92);
       ctx.strokeText(n.name, 0, 0);
-      ctx.fillStyle = '#2B2A26';
+      ctx.fillStyle = CSS_VARS.ink;
       ctx.fillText(n.name, 0, 0);
       ctx.restore();
     });
@@ -931,7 +931,7 @@
       const n = r.n;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r + 5 + r.t * 34, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(43,42,38,${(1 - r.t) * 0.38})`;
+      ctx.strokeStyle = withAlpha(CSS_VARS.ink, (1 - r.t) * 0.38);
       ctx.lineWidth = 1.4 * (1 - r.t) + 0.4;
       ctx.stroke();
     }

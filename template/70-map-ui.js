@@ -4,7 +4,7 @@
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
-    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = '13px ' + CSS_VARS.sans;
     const tw = ctx.measureText(text).width;
     const bw = tw + 20, bh = 24;
     let left = mapPointer.x + 13, top = mapPointer.y - 32;
@@ -13,12 +13,12 @@
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(left, top, bw, bh, 5);
     else ctx.rect(left, top, bw, bh);
-    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fillStyle = withAlpha(CSS_VARS.paper2, 0.97);
     ctx.fill();
-    ctx.strokeStyle = '#E3DFD5';
+    ctx.strokeStyle = CSS_VARS.line;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#2B2A26';
+    ctx.fillStyle = CSS_VARS.ink;
     ctx.textAlign = 'left';
     ctx.fillText(text, left + 10, top + 16);
   }
@@ -143,7 +143,6 @@
         b.querySelector('.geo-chip-name').textContent = k.name;
         const ch = b.querySelector('.geo-chip-ch');
         ch.textContent = `第${k.first_ch || '—'}章`;
-        ch.style.color = '#9A9488';
         kidsHost.append(b);
       });
     } else {
