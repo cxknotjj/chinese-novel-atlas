@@ -43,7 +43,8 @@ def _lazy_stats(data):
         "open": sum(1 for f in fores if not f.get("payoff_ch")),
         "evidence": {"rows": rows, "total": total, "coord": covered, "para": para,
                      "paraTotal": para_total,
-                     "pct": round(covered / total * 100) if total else 0},
+                     # 向下取整：还有缺口时不显示 100%，与前端 evidenceCoverage 同口径
+                     "pct": (covered * 100 // total) if total else 0},
     }
 
 

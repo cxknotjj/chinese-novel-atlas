@@ -337,9 +337,6 @@
   function tplEl(id) {
     return cloneTpl(id).firstElementChild;
   }
-  function prependText(el, text) {
-    if (text) el.insertBefore(document.createTextNode(text), el.firstChild);
-  }
 
   function entityIcon(type, cls) {
     const t = document.getElementById('tpl-icon-' + type);
@@ -430,9 +427,6 @@
   }
 
   const keyName = s => String(s || '').replace(/\s+/g, '').trim();
-  const escHtml = s => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
   function textSafetyBadge(item) {
     const f = (item && item._text_safety) || {};

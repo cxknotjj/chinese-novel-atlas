@@ -339,9 +339,6 @@
   function tplEl(id) {
     return cloneTpl(id).firstElementChild;
   }
-  function prependText(el, text) {
-    if (text) el.insertBefore(document.createTextNode(text), el.firstChild);
-  }
 
   function entityIcon(type, cls) {
     const t = document.getElementById('tpl-icon-' + type);
@@ -432,9 +429,6 @@
   }
 
   const keyName = s => String(s || '').replace(/\s+/g, '').trim();
-  const escHtml = s => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
   function textSafetyBadge(item) {
     const f = (item && item._text_safety) || {};
@@ -2555,7 +2549,8 @@
     const coord = rows.reduce((n, r) => n + r.coord, 0);
     const paraTotal = rows.reduce((n, r) => n + (r.para === null ? 0 : r.total), 0);
     const para = rows.reduce((n, r) => n + (r.para === null ? 0 : r.para), 0);
-    return { rows, total, coord, para, paraTotal, pct: total ? Math.round(coord / total * 100) : 0 };
+    // 向下取整：还有缺口时不显示 100%，与证据卡片「缺 N 条已扣除」的文案一致
+    return { rows, total, coord, para, paraTotal, pct: total ? Math.floor(coord * 100 / total) : 0 };
   }
 
   function evidenceCard(ev) {
@@ -8237,13 +8232,27 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
       <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
-      ${compact ? '' : CHAPTERS.map(c => `
+      ${CHAPTERS.map(c => `
         <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
           fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
       ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
+  }
+
+  /* 张力曲线的情绪色例：遍历 EMOTION_COLOR，不在模板里另抄一份情绪词 */
+  function rhythmLegend() {
+    const box = document.createElement('div');
+    box.className = 'rhythm-legend';
+    Object.keys(EMOTION_COLOR).forEach(name => {
+      const item = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.style.background = EMOTION_COLOR[name];
+      item.append(dot, document.createTextNode(name));
+      box.append(item);
+    });
+    return box;
   }
 
   /* ================= 节奏 ================= */
@@ -8306,8 +8315,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       metricRow.append(m);
     });
 
-    // 张力曲线是动态 SVG 路径，保留字符串生成
-    views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
+    // 张力曲线是动态 SVG 路径，保留字符串生成；图下附情绪色例（与散点同源）
+    const rhythmWrap = views.rhythm.querySelector('.rhythm-wrap');
+    rhythmWrap.innerHTML = svgLine();
+    if (rhythmWrap.firstChild) rhythmWrap.append(rhythmLegend());
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
       `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');
@@ -8770,9 +8781,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ================= 全书搜索 ================= */
   const searchInput = document.getElementById('search');
   const searchPanel = document.getElementById('searchPanel');
-  // 手机上顶栏只有一百多像素：占位文案压成短句，避免被截成半截话。
+  // 手机上顶栏只有一百多像素：占位只保留「人物 / 地点」，完整范围留在 title。
   if (searchInput) {
-    const shortPlaceholder = '搜索人物 / 地点 / 伏笔';
+    const shortPlaceholder = '人物 / 地点';
     const fullPlaceholder = searchInput.getAttribute('placeholder') || '';
     const syncPlaceholder = () => {
       if (window.matchMedia('(max-width: 900px)').matches) searchInput.placeholder = shortPlaceholder;

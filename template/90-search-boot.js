@@ -3,9 +3,9 @@
   /* ================= 全书搜索 ================= */
   const searchInput = document.getElementById('search');
   const searchPanel = document.getElementById('searchPanel');
-  // 手机上顶栏只有一百多像素：占位文案压成短句，避免被截成半截话。
+  // 手机上顶栏只有一百多像素：占位只保留「人物 / 地点」，完整范围留在 title。
   if (searchInput) {
-    const shortPlaceholder = '搜索人物 / 地点 / 伏笔';
+    const shortPlaceholder = '人物 / 地点';
     const fullPlaceholder = searchInput.getAttribute('placeholder') || '';
     const syncPlaceholder = () => {
       if (window.matchMedia('(max-width: 900px)').matches) searchInput.placeholder = shortPlaceholder;

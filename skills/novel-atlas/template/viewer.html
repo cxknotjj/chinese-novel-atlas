@@ -315,10 +315,10 @@
 <template id="tpl-anomalies">
   <h2><span class="h2-t">作品疑点索引</span> <span class="n"></span></h2>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
-  <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
-    <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
-    <div class="home-card"><div class="hc-k">待复核</div><div class="hc-v anomaly-sev-warning"></div><div class="hc-n">需要回原文确认</div></div>
-    <div class="home-card"><div class="hc-k">线索型</div><div class="hc-v anomaly-sev-info"></div><div class="hc-n">越级、别名、关系等候选</div></div>
+  <div class="home-grid anomaly-summary">
+    <div class="home-card static"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
+    <div class="home-card static"><div class="hc-k">待复核</div><div class="hc-v anomaly-sev-warning"></div><div class="hc-n">需要回原文确认</div></div>
+    <div class="home-card static"><div class="hc-k">线索型</div><div class="hc-v anomaly-sev-info"></div><div class="hc-n">越级、别名、关系等候选</div></div>
   </div>
   <div class="fs-meta" style="margin:4px 0 12px">只标注，不给改稿建议。每条疑点必须带章节坐标或原文片段；点证据可跳到对应章节。</div>
   <div class="power-toolbar"><span>筛选</span></div>

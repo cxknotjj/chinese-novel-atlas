@@ -200,13 +200,27 @@
       <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
       <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
-      ${compact ? '' : CHAPTERS.map(c => `
+      ${CHAPTERS.map(c => `
         <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
           fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
       ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
+  }
+
+  /* 张力曲线的情绪色例：遍历 EMOTION_COLOR，不在模板里另抄一份情绪词 */
+  function rhythmLegend() {
+    const box = document.createElement('div');
+    box.className = 'rhythm-legend';
+    Object.keys(EMOTION_COLOR).forEach(name => {
+      const item = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.style.background = EMOTION_COLOR[name];
+      item.append(dot, document.createTextNode(name));
+      box.append(item);
+    });
+    return box;
   }
 
   /* ================= 节奏 ================= */
@@ -269,8 +283,10 @@
       metricRow.append(m);
     });
 
-    // 张力曲线是动态 SVG 路径，保留字符串生成
-    views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
+    // 张力曲线是动态 SVG 路径，保留字符串生成；图下附情绪色例（与散点同源）
+    const rhythmWrap = views.rhythm.querySelector('.rhythm-wrap');
+    rhythmWrap.innerHTML = svgLine();
+    if (rhythmWrap.firstChild) rhythmWrap.append(rhythmLegend());
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
       `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');

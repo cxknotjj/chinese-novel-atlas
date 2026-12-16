@@ -48,17 +48,7 @@
   .entity-icon-sm { width: 14px; height: 14px; }
   .entity-icon-lg { width: 20px; height: 20px; }
 
-  /* 顶部 GitHub Star 入口：深色胶囊 + 猫标 + 加粗 Star，嵌在 header 中间 */
-  .gh-star-strip {
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    height: 28px; padding: 0 13px 0 10px; flex: none;
-    margin-left: auto; margin-right: auto;
-    border: 1px solid #12161C; border-radius: 999px;
-    background: #1B2027; color: #F7F4EC;
-    font-size: 16px; font-weight: 600; letter-spacing: .01em; text-decoration: none;
-    white-space: nowrap; transition: background .15s, border-color .15s;
-  }
-  .gh-star-strip:hover { background: #2A3038; border-color: #2A3038; }
+  /* GitHub 图标与 Star 文案：卷目底部入口（.rail-gh）使用 */
   .gh-star-icon { width: 15px; height: 15px; flex: none; display: block; }
   .gh-star-text b { font-weight: 700; }
 
@@ -198,7 +188,6 @@
   }
   .anomaly-card .ac-title { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
   .anomaly-card .ac-meta { font-size: 14px; color: var(--ink-3); margin-bottom: 7px; }
-  .anomaly-card .ac-detail { font-size: 16px; color: var(--ink-2); line-height: 1.8; }
   .anomaly-card .ac-ev { margin-top: 8px; padding: 7px 9px; background: #FBF8F1; border-radius: 5px; font-size: 14px; color: var(--ink-2); line-height: 1.75; }
   .anomaly-card .ac-note { margin-top: 7px; font-size: 14px; color: var(--ink-3); }
   .anomaly-card .ac-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -339,10 +328,10 @@
 
   .power-list { font-size: 16px; }
   .power-row {
-    display: grid; grid-template-columns: 56px 1fr; gap: 8px;
+    display: grid; grid-template-columns: 56px auto minmax(0, 1fr); gap: 8px;
     padding: 5px 0; border-bottom: 1px dashed #EFEBE1;
   }
-  .power-ch { color: var(--ink-3); font-size: 14px; }
+  .power-ch { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
   .power-realm { color: var(--ink); }
   .power-note { color: var(--ink-3); font-size: 14px; }
 
@@ -891,7 +880,7 @@
     padding: 9px 0; border-bottom: 1px solid #F2EFE7; cursor: pointer;
   }
   .ch-row:hover { background: #FCFBF7; }
-  .ch-no { font-size: 14px; color: var(--ink-3); padding-top: 2px; }
+  .ch-no { font-size: 14px; color: var(--ink-3); padding-top: 2px; white-space: nowrap; }
   .ch-title { font-size: 16px; margin-bottom: 3px; }
   .ch-hook { font-size: 14px; color: var(--ink-2); }
   .ch-hook::before { content: '钩子 · '; color: var(--ink-3); }
@@ -926,7 +915,7 @@
   .gantt-tick { position: absolute; font-size: 14px; color: var(--ink-3); transform: translateX(-50%); }
 
   .battle-row {
-    display: grid; grid-template-columns: 52px 1fr auto; gap: 12px;
+    display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; gap: 12px;
     align-items: center; padding: 9px 0; border-bottom: 1px solid #F2EFE7; font-size: 16px;
   }
   .battle-vs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -990,9 +979,6 @@
   @media (max-width: 900px) {
     header { height: auto; min-height: 54px; flex-wrap: wrap; padding: 8px 12px; gap: 6px 10px; overflow: visible; }
     .brand { flex: 1 1 auto; min-width: 0; }
-    .gh-star-strip {
-      order: 3; flex: none; height: 26px; margin: 0 0 0 auto; padding: 0 11px 0 9px;
-    }
     .tabs { order: 4; width: 100%; margin-left: 0; overflow-x: auto; padding-bottom: 2px; }
     .tab { flex: none; }
     #readerBar { height: auto; min-height: 42px; flex-wrap: wrap; padding: 6px 12px; gap: 5px 8px; }
@@ -1004,7 +990,6 @@
   }
   @media (max-width: 800px) { aside { width: 100%; } input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
-    .gh-star-strip { height: 24px; padding: 0 10px 0 8px; gap: 5px; font-size: 14px; }
     .realm-step { flex: 1 1 calc(50% - 4px); min-width: 0; }
     header { padding: 8px 10px; }
     .brand h1 { font-size: 16px; }
@@ -1742,6 +1727,15 @@
     border: 1px solid var(--line); border-radius: 1px;
     background: rgba(250,246,236,.55); padding: 18px 16px 8px;
   }
+  /* 情绪色例：与张力曲线的散点同色，解释「颜色为情绪」 */
+  #rhythm .rhythm-legend {
+    display: flex; flex-wrap: wrap; gap: 4px 14px;
+    margin-top: 6px; padding: 8px 2px 4px;
+    border-top: 1px dashed var(--line-2);
+    font-size: 14px; color: var(--ink-3);
+  }
+  #rhythm .rhythm-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  #rhythm .rhythm-legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   #rhythm .ch-sort {
     margin-left: auto; flex: none; max-width: 44vw;
     border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
@@ -2048,6 +2042,11 @@
     #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 46vh; }
 
     /* ---------- 百科 ---------- */
+    #wiki .wiki-tabs {
+      /* 右缘淡出，暗示还能继续横滑（与顶部卷目条同一处理） */
+      -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
+      mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
+    }
     #wiki .grid { grid-template-columns: 1fr; gap: 0; }
     #wiki .card { padding: 13px 0 12px; }
     #wiki .card .n { font-size: 16px; }
@@ -2111,7 +2110,7 @@
     #power .power-sub { display: block; margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-3); }
     #power .power-table td:nth-child(2) { margin-bottom: 5px; }
     #power .power-table td:nth-child(3) { margin-bottom: 6px; font-size: 14px; color: var(--ink-3); }
-    #power .power-table td:nth-child(3):before { content: "首现 "; color: var(--ink-4); }
+    #power .power-table td:nth-child(3):before { content: "首现 "; color: var(--ink-3); }
     #power .power-table td:nth-child(4) {
       font-size: 14px; line-height: 1.85; color: var(--ink-2);
       margin: 0 0 6px; padding: 7px 9px; background: rgba(38, 34, 26, .028);
@@ -2143,7 +2142,7 @@
     #realms .gantt-axis { margin-left: 56px; margin-right: 66px; height: 16px; }
     #realms .gantt-tick { font-size: 12px; }
     #realms .gantt-track, #realms .gantt-seg { height: 12px; }
-    #realms .battle-row { grid-template-columns: 40px minmax(0,1fr) auto; gap: 8px; font-size: 14px; }
+    #realms .battle-row { grid-template-columns: max-content minmax(0,1fr) auto; gap: 8px; font-size: 14px; }
 
     /* ---------- 伏笔 ---------- */
     #foreshadow .fs-summary { display: grid; grid-template-columns: 1fr 1fr; }
@@ -2160,7 +2159,7 @@
 
     /* ---------- 疑点 ---------- */
     .anomaly-card { padding: 12px 13px; }
-    .anomaly-title, .anomaly-head { flex-wrap: wrap; }
+    .anomaly-head { flex-wrap: wrap; }
 
     /* ---------- 右侧档案面板 ---------- */
     aside { width: 100%; padding: 22px 18px 40px; }
@@ -2207,7 +2206,8 @@
   #power .power-metrics, #power .power-wrap,
   #rhythm .metric-row, #rhythm .rhythm-wrap,
   #realms .realm-ladder, #realms .gantt,
-  #foreshadow .fs-summary, .anomaly-card {
+  #foreshadow .fs-summary, .anomaly-card,
+  #anomalies .anomaly-summary .home-card {
     box-shadow: none !important;
   }
   #home .home-card:hover, .home-entries .home-card:hover { transform: none !important; }
@@ -2274,6 +2274,19 @@
     border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
     background: none;
   }
+  /* 疑点：三张计数卡不是入口，和总览/版图的指标带一样只用发丝线分隔 */
+  #anomalies .anomaly-summary {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    margin-bottom: 12px;
+    border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    background: none; gap: 0;
+  }
+  #anomalies .anomaly-summary .home-card {
+    border: 0; border-right: 1px solid var(--line-2); border-radius: 0;
+    background: none; padding: 20px 22px 18px; cursor: default;
+  }
+  #anomalies .anomaly-summary .home-card:last-child { border-right: 0; }
+  #anomalies .anomaly-summary .home-card:hover { border-color: var(--line-2); }
   #power .power-wrap, #rhythm .rhythm-wrap, #realms .gantt {
     border: 0; border-top: 1px solid var(--line);
     background: none;
@@ -2297,11 +2310,13 @@
   #foreshadow .fs-badge { border-radius: 0; }
 
   /* 第二轮：把仍有底色的块压平 */
-  #power .power-filter.on {
+  #power .power-filter.on, #anomalies .power-filter.on {
     background: none; border-color: transparent; color: var(--crimson);
     border-bottom: 2px solid var(--crimson); border-radius: 0;
   }
-  #power .power-filter { border: 1px solid transparent; }
+  #power .power-filter, #anomalies .power-filter {
+    border: 1px solid transparent; background: none; border-radius: 0;
+  }
   #rhythm .ch-badge, #foreshadow .fs-badge {
     background: none !important; border: 1px solid currentColor; border-radius: 0;
     padding: 1px 6px; font-size: 14px;
@@ -2352,9 +2367,16 @@
     #home .home-entries .home-card { padding-left: 12px; }
     #home .home-entries .home-card:before { font-size: 30px; }
     #home > .home-grid .home-card { padding: 18px 14px 16px; }
+    #anomalies .anomaly-summary .home-card { padding: 15px 13px 14px; }
+    #anomalies .anomaly-summary .home-card .hc-v { font-size: 24px; margin: 6px 0 3px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
     .rail-gh { background: #D9AE62; border-radius: 999px; }
+  }
+  @media (max-width: 600px) {
+    /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */
+    #anomalies .anomaly-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #anomalies .anomaly-summary .home-card { padding: 12px 10px 11px; }
   }
 
   /* 第三轮：收掉残留的框与过重的山水 */
@@ -2382,7 +2404,7 @@
     background: none; color: var(--ink-2); border-color: var(--line);
   }
   #readerBar .rp-all:hover { background: none; color: var(--crimson); border-color: var(--crimson); }
-  #graphTools button, #map .map-tools button, .pager button { border-radius: 0; }
+  #graphTools button, .pager button { border-radius: 0; }
   .pager button.on { background: var(--ink); color: var(--paper-2); border-radius: 0; }
 
   .pager button.on {
@@ -2859,10 +2881,10 @@
 <template id="tpl-anomalies">
   <h2><span class="h2-t">作品疑点索引</span> <span class="n"></span></h2>
   <div class="analysis-banner"><b>疑点判定受限</b> · <span class="analysis-banner-text"></span></div>
-  <div class="home-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
-    <div class="home-card"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
-    <div class="home-card"><div class="hc-k">待复核</div><div class="hc-v anomaly-sev-warning"></div><div class="hc-n">需要回原文确认</div></div>
-    <div class="home-card"><div class="hc-k">线索型</div><div class="hc-v anomaly-sev-info"></div><div class="hc-n">越级、别名、关系等候选</div></div>
+  <div class="home-grid anomaly-summary">
+    <div class="home-card static"><div class="hc-k">高优先</div><div class="hc-v anomaly-sev-high"></div><div class="hc-n">明确冲突或高置信候选</div></div>
+    <div class="home-card static"><div class="hc-k">待复核</div><div class="hc-v anomaly-sev-warning"></div><div class="hc-n">需要回原文确认</div></div>
+    <div class="home-card static"><div class="hc-k">线索型</div><div class="hc-v anomaly-sev-info"></div><div class="hc-n">越级、别名、关系等候选</div></div>
   </div>
   <div class="fs-meta" style="margin:4px 0 12px">只标注，不给改稿建议。每条疑点必须带章节坐标或原文片段；点证据可跳到对应章节。</div>
   <div class="power-toolbar"><span>筛选</span></div>
@@ -3665,9 +3687,6 @@
   function tplEl(id) {
     return cloneTpl(id).firstElementChild;
   }
-  function prependText(el, text) {
-    if (text) el.insertBefore(document.createTextNode(text), el.firstChild);
-  }
 
   function entityIcon(type, cls) {
     const t = document.getElementById('tpl-icon-' + type);
@@ -3758,9 +3777,6 @@
   }
 
   const keyName = s => String(s || '').replace(/\s+/g, '').trim();
-  const escHtml = s => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
   function textSafetyBadge(item) {
     const f = (item && item._text_safety) || {};
@@ -5881,7 +5897,8 @@
     const coord = rows.reduce((n, r) => n + r.coord, 0);
     const paraTotal = rows.reduce((n, r) => n + (r.para === null ? 0 : r.total), 0);
     const para = rows.reduce((n, r) => n + (r.para === null ? 0 : r.para), 0);
-    return { rows, total, coord, para, paraTotal, pct: total ? Math.round(coord / total * 100) : 0 };
+    // 向下取整：还有缺口时不显示 100%，与证据卡片「缺 N 条已扣除」的文案一致
+    return { rows, total, coord, para, paraTotal, pct: total ? Math.floor(coord * 100 / total) : 0 };
   }
 
   function evidenceCard(ev) {
@@ -11563,13 +11580,27 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="#D9CEB9" stroke-width="1"/>
       <path d="${area}" fill="url(#g1)"/>
       <path d="${path}" fill="none" stroke="#A3352C" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
-      ${compact ? '' : CHAPTERS.map(c => `
+      ${CHAPTERS.map(c => `
         <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
           fill="${EMOTION_COLOR[c.emotion] || '#B4B2A9'}" fill-opacity="0.8">
           <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
         </circle>`).join('')}
       ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="#A79C87" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
     </svg>`;
+  }
+
+  /* 张力曲线的情绪色例：遍历 EMOTION_COLOR，不在模板里另抄一份情绪词 */
+  function rhythmLegend() {
+    const box = document.createElement('div');
+    box.className = 'rhythm-legend';
+    Object.keys(EMOTION_COLOR).forEach(name => {
+      const item = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.style.background = EMOTION_COLOR[name];
+      item.append(dot, document.createTextNode(name));
+      box.append(item);
+    });
+    return box;
   }
 
   /* ================= 节奏 ================= */
@@ -11632,8 +11663,10 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
       metricRow.append(m);
     });
 
-    // 张力曲线是动态 SVG 路径，保留字符串生成
-    views.rhythm.querySelector('.rhythm-wrap').innerHTML = svgLine();
+    // 张力曲线是动态 SVG 路径，保留字符串生成；图下附情绪色例（与散点同源）
+    const rhythmWrap = views.rhythm.querySelector('.rhythm-wrap');
+    rhythmWrap.innerHTML = svgLine();
+    if (rhythmWrap.firstChild) rhythmWrap.append(rhythmLegend());
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
       `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');
@@ -12096,9 +12129,9 @@ let mapEditMode = false, mapDirty = false, mapEditSelected = null;
   /* ================= 全书搜索 ================= */
   const searchInput = document.getElementById('search');
   const searchPanel = document.getElementById('searchPanel');
-  // 手机上顶栏只有一百多像素：占位文案压成短句，避免被截成半截话。
+  // 手机上顶栏只有一百多像素：占位只保留「人物 / 地点」，完整范围留在 title。
   if (searchInput) {
-    const shortPlaceholder = '搜索人物 / 地点 / 伏笔';
+    const shortPlaceholder = '人物 / 地点';
     const fullPlaceholder = searchInput.getAttribute('placeholder') || '';
     const syncPlaceholder = () => {
       if (window.matchMedia('(max-width: 900px)').matches) searchInput.placeholder = shortPlaceholder;

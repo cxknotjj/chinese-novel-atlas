@@ -197,7 +197,8 @@
     const coord = rows.reduce((n, r) => n + r.coord, 0);
     const paraTotal = rows.reduce((n, r) => n + (r.para === null ? 0 : r.total), 0);
     const para = rows.reduce((n, r) => n + (r.para === null ? 0 : r.para), 0);
-    return { rows, total, coord, para, paraTotal, pct: total ? Math.round(coord / total * 100) : 0 };
+    // 向下取整：还有缺口时不显示 100%，与证据卡片「缺 N 条已扣除」的文案一致
+    return { rows, total, coord, para, paraTotal, pct: total ? Math.floor(coord * 100 / total) : 0 };
   }
 
   function evidenceCard(ev) {
