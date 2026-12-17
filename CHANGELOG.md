@@ -2,6 +2,36 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.15.0 — 2026-12-17
+
+**长书拆书链路加固：声明式图鉴、目录预算与逐批刷新、地点/伏笔 id 确定性派生、批次阶段前移校验；页面样式去重与百科/图鉴交互修正。**
+
+### 拆书流程与批次
+
+- **批次原文合并**：`chunk.py` 在 `chapters/` 之外派生 `<书目录>/chapters-batch/batch-NN.txt`（每批 10 章，每章前 `===== ch-XXXX · 标题 =====` 分隔行，正文与单章文件一致，重切原子替换整个目录）；`novel_atlas/batches.py` 抽出 `BATCH_CHAPTERS` / `batch_range()` / `batch_of_chapter()`，与 `catalog.py` 的批次窗口共用。`analyze.md` 与 `batch_template.md` 写明子 agent 一次 Read 合并原文，分隔行不算段落、不是正文，`pM` 仍按单章非空正文行计。
+- **模板精简与常见错**：`batch_template.md` 由 14.8 KB 压缩到约 12.5 KB，顶部新增「常见错」五条（concepts 必须显式 id、battles 只写人物、关系端点与 `new_entities` 只能写实体、`quote` 逐字摘、地点 id 不自造 slug），修正硬规则 2 的 id 规则表述；补充概念 kind 例子与 `aliases` 写法、`{{CONCEPTS}}` 占位符。
+- **失败回灌**：`failures.py` 新增 `hints` 子命令（按错误码聚合失败台账并附 `diagnostics.CODES` 说明）；`analyze.md` 要求父 agent 每次派发前把 hints 输出附进子 agent 任务；`--batch` 只报本批、`--all` 只给父 agent 归口，并补父 agent 收口清单（`lint --all` → `merge.py` → `alias_name_conflicts` / `merge_overrides.json` → `validate.py`）。
+- **批次阶段前移校验**：新增 `novel_atlas/spoilers.py` 共享剧透词表，lint 单批新增 `foreshadow_spoiler`、`entity_desc_spoiler`、`power_history_realm_note` 三个 warning（`lint_batch` 读书根 `realms.json` 校验 `power_history.note` 境界名与 `realm` id 是否对应）；`diagnostics.CODES` 登记并重渲染 `error-codes.md`。
+- **地点 id 可留空**：`names.place_id(name)` = `p_` + `sha1(norm(name))[:8]`，merge 对缺 id 地点按规范地名派生（同名跨批同 id），显式 id 保留；lint 允许有地名缺 id，冲突报错附派生建议；`contracts.py` 的 `places.id` 改可选。
+- **伏笔 id 可留空**：`names.foreshadow_id(content)` = `f_` + `sha1(norm(content))[:8]`，merge 对缺 id 伏笔按 content 派生，显式 slug / 目录 id 保留；`chapters[].new_foreshadows` 退化为可选（只写本批显式写了 id 的伏笔）。
+- **概念可见性与别名归并**：`catalog.py` 新增「已登场概念目录（id｜kind｜正名｜别名）」段（legacy / 预算 / 全量三路径）；`merge_concepts` 同 kind 内按正名/别名并簇（跳过单字别名与通用词，跨 kind 不并）；`lint --all` 新增同名跨类聚合 warning（按集合:类型/类别组合汇总、最多 5 例，排除 `entity:org` ↔ `place`）；地点节头置顶 L1 根节点。
+- **并行抽批与目录预算**：`catalog.py` 目录按目标批次版本化（`catalog-batch-NN.md` + `-full.md`），每次补位派发前由父 agent 刷新；`--before batch-NN` 即目标批次窗口（`--for-batch` / `--chapters` 可覆盖）；默认字符预算 18k → 32k，截断时改用「相关性压缩视图 + 全量索引」，地点与未回收伏笔优先，省略标条数并写同哈希 `catalog-full.md`；并行在飞批次刚埋伏笔的回收用 `f_pending_*` 待归并记录，merge 按内容相似度并回；委派规则只写在 `analyze.md` 第 3 步，`SKILL.md` 只指路。
+
+### 声明式图鉴（feature #3）
+
+- 新增 `collections.json` 声明与 `collections.request.json` 请求：用户定类别，agent 定纳入口径与字段；`lint_batch` / `merge` / `validate` / `catalog` 全链路接入，`atlas/collections.json` 为可选切片，无声明书产物不变。
+- 新增图鉴视图（`template/85-collections.feature.js` / `.css` / `.html` 按数据注入，无声明不注入），支持分类标签、筛选、排序、进度遮罩与详情跳转；skill 包合并模板保留功能注入位，修复 skill 包构建页面图鉴入口点击无反应（bug #81）。
+
+### 页面与样式
+
+- `viewer.css` 消除覆盖层冗余（删除 75 个整块 + 裁剪 134 个块的冗余声明，`:root` 收敛为 1 处；Chrome 逐像素与全元素计算样式零差异），并拆成 `00-reset` … `99-shell-footer` 共 17 个按职责命名的源文件；`sync_skills.py` 生成包内单个 `viewer.css`，`load_css_source` 统一拼接逻辑。
+- 修复百科 / 图鉴点实体卡片跳图谱（bug #82）：留在当前视图打开详情抽屉；`select()` 的 `ensureNodeVisible` / `pulseNode` / `centerOn` 收进 `curView === 'graph'` 分支，图谱内行为不变。
+
+### 打包与素材
+
+- `pack_skill.py` 打包文本按 LF 归一化，并在打包前拦截解压后超过 3 MiB 上限的体积。
+- 移除 5 张底件（`island_rock` / `town_02` / `plinth` / `peak_02` / `dead_tree`）并同级替换引用给 skill 包瘦身（web 素材 26 → 21 张）；同步重建 demo 与真实书页面。
+
 ## 4.14.0 — 2026-12-16
 
 **地图编排支持拖动 L1/L2 区块（子树联动），坐标所见即所得，并新增 `atlas_map.py apply-layout` 写回。**
