@@ -220,24 +220,43 @@ class CatalogBudgetTest(unittest.TestCase):
     def test_default_budget_is_32k(self):
         self.assertEqual(catalog.DEFAULT_MAX_CHARS, 32000)
 
+    @staticmethod
+    def _delegation_section(rel):
+        """SKILL.md 的「拆书走委派」一节正文，到下一个二级标题为止。"""
+        lines = (ROOT / rel).read_text(encoding="utf-8").splitlines()
+        start = next(i for i, ln in enumerate(lines) if ln.startswith("## 拆书走委派"))
+        end = next((i for i in range(start + 1, len(lines))
+                    if lines[i].startswith("## ")), len(lines))
+        return "\n".join(lines[start:end])
+
     def test_delegation_prompt_documents_catalog_paths(self):
-        for rel, needle in (
-                ("skills/novel-atlas/SKILL.md", "分派指令必须自包含"),
-                ("skills/novel-atlas/references/analyze.md", "prompt 必须自包含")):
-            text = (ROOT / rel).read_text(encoding="utf-8")
-            line = next(ln for ln in text.splitlines() if needle in ln)
-            self.assertIn("catalog.md", line, rel)
-            self.assertIn("catalog-full.md", line, rel)
+        """分派 prompt 的路径清单只在 analyze.md 第 3 步有一份，SKILL.md 不复述。"""
+        text = (ROOT / "skills/novel-atlas/references/analyze.md").read_text(encoding="utf-8")
+        line = next(ln for ln in text.splitlines() if "prompt 必须自包含" in ln)
+        self.assertIn("catalog.md", line)
+        self.assertIn("catalog-full.md", line)
+        section = self._delegation_section("skills/novel-atlas/SKILL.md")
+        for dup in ("分派指令必须自包含", "catalog.md", "catalog-full.md"):
+            self.assertNotIn(dup, section, "委派规则只能写在 analyze.md 第 3 步")
 
     def test_delegation_dispatch_is_rolling(self):
         """批次发放是滚动补位：完成即验收并接下一批，不设波次栅栏。"""
-        for rel in ("skills/novel-atlas/SKILL.md",
-                    "skills/novel-atlas/references/analyze.md"):
-            text = (ROOT / rel).read_text(encoding="utf-8")
-            line = next((ln for ln in text.splitlines() if "滚动补位" in ln), "")
-            self.assertIn("不设波次栅栏", line, rel)
-            self.assertIn("验收", line, rel)
-            self.assertIn("下一", line, rel)
+        text = (ROOT / "skills/novel-atlas/references/analyze.md").read_text(encoding="utf-8")
+        line = next((ln for ln in text.splitlines() if "滚动补位" in ln), "")
+        for needle in ("不设波次栅栏", "验收", "下一", "每批只发一次"):
+            self.assertIn(needle, line)
+
+    def test_delegation_rules_live_only_in_analyze(self):
+        """委派规则单一真相：全文只在 analyze.md 第 3 步，SKILL.md 委派节只指路。"""
+        analyze = (ROOT / "skills/novel-atlas/references/analyze.md").read_text(encoding="utf-8")
+        for rule in ("先串行第 1 批再分发", "一批只有一个写者", "prompt 必须自包含",
+                     "并行度 4–8", "滚动补位，不设波次栅栏", "逐批验收"):
+            self.assertIn(rule, analyze)
+        section = self._delegation_section("skills/novel-atlas/SKILL.md")
+        self.assertIn("references/analyze.md", section)
+        self.assertIn("并行抽批", section)
+        for dup in ("先串行", "一批一个写者", "并行度", "自包含", "滚动补位", "逐批验收"):
+            self.assertNotIn(dup, section, f"SKILL.md 委派节重复了 analyze.md 的规则：{dup}")
 
     def test_cli_exposes_budget_and_window_flags(self):
         parser = catalog.build_parser()

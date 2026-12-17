@@ -1,8 +1,10 @@
 # 拆书委派改为滚动补位，不设波次栅栏
 
+> 本方案已被 `design/project/20261217-delegation-single-source.active.md` 替代：滚动补位规则本身不变，但落点由「SKILL.md 与 analyze.md 各一条」收敛为只在 `references/analyze.md` 第 3 步保留全文。
+
 | 项 | 内容 |
 |---|---|
-| 状态 | ACTIVE |
+| 状态 | SUPERSEDED |
 | 创建日期 | 2026-12-17 |
 | 所属模块 | project |
 | 需求来源 | 用户批注：「你这个不对吧，子agent执行完了不能没事干啊，应该可以接着其他的批次执行。不然一个agent慢了，会拖累整个执行速度」 |
