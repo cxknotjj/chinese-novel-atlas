@@ -9,7 +9,9 @@ payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run 
 将会采用的规范 id（实体与地点）与未回收伏笔，输出可直接粘贴的紧凑块。
 
 不写 atlas/，不改任何批次；只读 out/batch-*.json、realms.json、realms.pending.json
-与 merge_overrides.json。
+与 merge_overrides.json。短书保持旧输出逐字节不变；一旦旧上限发生截断（或正文
+超过字符预算），改用「相关性压缩视图 + 全量索引」：地点 id 与未回收伏笔优先，
+实体按目标批次窗口排序，被省略的条目写进同次 dry-run 生成的 catalog-full.md。
 """
 
 from __future__ import annotations
@@ -33,11 +35,15 @@ from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import PENDING_FILE, collect_pending  # noqa: E402
 
+# 旧上限只用于短书的逐字节兼容；任何一次实际截断都会切换到预算模式。
 MAX_ENTITIES = 200
 MAX_ALIASES = 3
 MAX_FORESHADOWS = 120
 MAX_PLACES = 200
 MAX_CONTENT = 50
+DEFAULT_MAX_CHARS = 18000
+COMPACT_CONTENT = 24
+FULL_INDEX_SUFFIX = "-full"
 # 清单里的结论在这里怎么称呼；没写结论的一律算待处理
 PENDING_LABEL = {"pending": "待处理", "realm": "已确认是境界（跑 synthesize 后生效）",
                  "alias": "已归入已有境界", "ignore": "已标为不是境界"}
@@ -46,6 +52,54 @@ PENDING_LABEL = {"pending": "待处理", "realm": "已确认是境界（跑 synt
 def batch_index(name: str) -> int:
     m = re.search(r"(\d+)", Path(name).stem)
     return int(m.group(1)) if m else 0
+
+
+def _parse_chapters(text: str):
+    if not text:
+        return None
+    m = re.fullmatch(r"\s*(\d+)\s*[-–—]\s*(\d+)\s*", text)
+    if not m:
+        raise SystemExit("--chapters 需要形如 41-50（全书章号）")
+    start, end = int(m.group(1)), int(m.group(2))
+    if start > end:
+        raise SystemExit("--chapters 的起始章不能晚于结束章")
+    return start, end
+
+
+def _window(before: str, for_batch: str = "", chapters: str = ""):
+    """目标批次章号窗口；`--before batch-NN` 本身就在指明即将写哪一批。"""
+    parsed = _parse_chapters(chapters)
+    if parsed:
+        return parsed
+    index = batch_index(for_batch or before or "")
+    if index <= 0:
+        return None
+    return (index - 1) * 10 + 1, index * 10
+
+
+def _relevance(items, window, key_name="first_ch"):
+    """按与窗口的距离排序；同分按 id/名字稳定兜底。窗口缺省时保持原顺序。"""
+    if not window:
+        return list(items)
+    start, end = window
+
+    def key(item):
+        ch = item.get(key_name)
+        if not isinstance(ch, int):
+            return (10 ** 9, str(item.get("id") or item.get("name") or ""))
+        distance = 0 if start <= ch <= end else min(abs(ch - start), abs(ch - end))
+        return (distance, str(item.get("id") or item.get("name") or ""))
+
+    return sorted(items, key=key)
+
+
+def _fore_relevance(items, window):
+    """未回收伏笔按埋设章从早到后，超期条目自然排在最前。"""
+    if not window:
+        return list(items)
+    return sorted(items, key=lambda f: (
+        f.get("plant_ch") if isinstance(f.get("plant_ch"), int) else 10 ** 9,
+        str(f.get("id") or "")))
 
 
 def load_pairs(book: Path, before: str):
@@ -58,7 +112,7 @@ def load_pairs(book: Path, before: str):
     return pairs
 
 
-def build(book: Path, before: str = ""):
+def _collect(book: Path, before: str):
     pairs = load_pairs(book, before)
     overrides = read_json(book / "merge_overrides.json", {})
     realms_spec = read_json(book / "realms.json", {})
@@ -72,10 +126,31 @@ def build(book: Path, before: str = ""):
         places = merge_places(pairs, taken_ids={e["id"] for e in ents},
                               entity_names={e.get("id"): e.get("name") for e in ents})
     notes = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
-
     open_fores = [f for f in fores
                   if f.get("payoff_ch") is None and f.get("status") != "dropped"]
+    found = collect_pending(pairs, realms, realms_spec.get("excluded") or [])
+    counts = {
+        "batches": len(pairs),
+        "entities": len(ents),
+        "places": len(places),
+        "open_foreshadows": len(open_fores),
+        "realms": len(realms),
+        "realm_pending": len(found),
+    }
+    if declaration.get("collections"):
+        counts["collections"] = len(declaration["collections"])
+    return {
+        "book": book, "pairs": pairs, "ents": ents, "places": places,
+        "open_fores": open_fores, "realms": realms, "realms_spec": realms_spec,
+        "found": found, "declaration": declaration, "notes": notes,
+        "counts": counts,
+    }
 
+
+def _fixed_lines(data):
+    realms = data["realms"]
+    found = data["found"]
+    realms_spec = data["realms_spec"]
     lines = []
     lines.append("## 本书已确认的境界体系（权威；power_history 的 realm 用这里的 id，"
                  "体系里还没有的境界直接写原文里的境界名）")
@@ -91,11 +166,10 @@ def build(book: Path, before: str = ""):
                      "修为设定；确认有的话先写 realms.overrides.json。抽取时 realms 留空，不要自创等级）")
     lines.append("")
 
-    # 抽取时发现的、体系里还没有的境界名。只列出来：清单文件由 merge 写，这里不写。
-    found = collect_pending(pairs, realms, realms_spec.get("excluded") or [])
     if found:
-        saved = read_json(book / PENDING_FILE, {}) or {}
-        status = {it.get("name"): it.get("status") or "pending" for it in saved.get("items") or []}
+        saved = read_json(data["book"] / PENDING_FILE, {}) or {}
+        status = {it.get("name"): it.get("status") or "pending"
+                  for it in saved.get("items") or []}
         lines.append(f"## 抽取阶段发现、体系里还没有的境界名（{len(found)} 个；"
                      f"对照原文确认后把结论写进 {PENDING_FILE}）")
         for name in sorted(found):
@@ -104,104 +178,239 @@ def build(book: Path, before: str = ""):
             who = f" {first['entity']}" if first.get("entity") else ""
             lines.append(f"{name}｜{where}{who}｜{PENDING_LABEL.get(status.get(name), status.get(name))}")
         lines.append("")
+    return lines
 
-    # 正名在前、id 在后：名字才是抽取时认人的依据，id 只是要抄对的键。
+
+def _collections_lines(data):
+    cols = data["declaration"].get("collections") or []
+    if not cols:
+        return []
+    lines = ["## 本书图鉴（按声明收条目与字段；collection 写图鉴 id，字段写进 attrs）"]
+    for c in cols:
+        sources = []
+        if c.get("entity_types"):
+            sources.append("entity_types: " + " / ".join(c["entity_types"]))
+        if c.get("concept_kinds"):
+            sources.append("concept_kinds: " + " / ".join(c["concept_kinds"]))
+        origin = "用户指定" if c.get("origin") == "user" else "agent 推荐"
+        lines.append(f"{c['id']}｜{c['name']}｜{'；'.join(sources)}｜{origin}")
+        if c.get("rule"):
+            lines.append(f"  纳入口径：{c['rule']}")
+        if c.get("examples"):
+            lines.append("  例子：" + "；".join(str(x) for x in c["examples"]))
+        if c.get("fields"):
+            parts = []
+            for f in c["fields"]:
+                desc = f"{f['key']}（{f['type']}"
+                if f["type"] == "enum":
+                    desc += "：" + " / ".join(f.get("values") or [])
+                if f.get("required"):
+                    desc += "，必填"
+                desc += "）"
+                if f.get("aliases"):
+                    desc += "，旧键 " + " / ".join(f["aliases"]) + " 归一到此键"
+                parts.append(desc)
+            lines.append("  字段：" + "｜".join(parts))
+        members, seen = [], set()
+        for _, b in data["pairs"]:
+            for item in (b.get("entities") or []) + (b.get("concepts") or []):
+                if not isinstance(item, dict):
+                    continue
+                tags = item.get("collection") or []
+                if c["id"] not in tags:
+                    continue
+                label = item.get("name") or "?"
+                if item.get("id"):
+                    label += f"（{item['id']}）"
+                if label not in seen:
+                    seen.add(label)
+                    members.append(label)
+        if members:
+            shown = "、".join(members[:20])
+            if len(members) > 20:
+                shown += f"…等 {len(members)} 条"
+            lines.append(f"  已有成员：{shown}")
+    lines.append("")
+    return lines
+
+
+def _entity_line(e, alias_limit=None):
+    aliases = list(e.get("aliases") or [])
+    if alias_limit is not None:
+        aliases = aliases[:alias_limit]
+    return f"{e.get('name')}｜{e.get('type')}｜{'、'.join(aliases) or '-'}｜{e.get('id')}"
+
+
+def _place_line(p):
+    lv = f"L{p['level']}" if isinstance(p.get("level"), int) else "L?"
+    return f"{p.get('id')}｜{p.get('name')}｜{lv}"
+
+
+def _fore_line(f, content_limit=None):
+    content = str(f.get("content") or "")
+    if content_limit is not None:
+        content = content[:content_limit]
+    return f"{f.get('id')}｜{content}｜ch{f.get('plant_ch')}"
+
+
+def _legacy_body(data):
+    """旧路径：逐字节保留上限时代的输出，供没有截断的书使用。"""
+    lines = _fixed_lines(data)
     lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
-    for e in ents[:MAX_ENTITIES]:
-        aliases = "、".join(list(e.get("aliases") or [])[:MAX_ALIASES]) or "-"
-        lines.append(f"{e.get('name')}｜{e.get('type')}｜{aliases}｜{e.get('id')}")
-    if len(ents) > MAX_ENTITIES:
-        lines.append(f"…其余 {len(ents) - MAX_ENTITIES} 条略；沿用已有 id，新实体可不写 id")
-    if not ents:
+    for e in data["ents"][:MAX_ENTITIES]:
+        lines.append(_entity_line(e, MAX_ALIASES))
+    if len(data["ents"]) > MAX_ENTITIES:
+        lines.append(f"…其余 {len(data['ents']) - MAX_ENTITIES} 条略；沿用已有 id，新实体可不写 id")
+    if not data["ents"]:
         lines.append("（暂无已登场实体）")
     lines.append("")
 
     lines.append("## 已登场地点目录（id｜名称｜层级）")
-    for p in places[:MAX_PLACES]:
-        lv = f"L{p['level']}" if isinstance(p.get("level"), int) else "L?"
-        lines.append(f"{p.get('id')}｜{p.get('name')}｜{lv}")
-    if len(places) > MAX_PLACES:
-        lines.append(f"…其余 {len(places) - MAX_PLACES} 条略；地点 id 必须沿用，不要另起新 id")
-    if not places:
+    for p in data["places"][:MAX_PLACES]:
+        lines.append(_place_line(p))
+    if len(data["places"]) > MAX_PLACES:
+        lines.append(f"…其余 {len(data['places']) - MAX_PLACES} 条略；地点 id 必须沿用，不要另起新 id")
+    if not data["places"]:
         lines.append("（暂无已登场地点）")
     lines.append("")
 
     lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
-    for f in open_fores[:MAX_FORESHADOWS]:
-        content = str(f.get("content") or "")[:MAX_CONTENT]
-        lines.append(f"{f.get('id')}｜{content}｜ch{f.get('plant_ch')}")
-    if len(open_fores) > MAX_FORESHADOWS:
-        lines.append(f"…其余 {len(open_fores) - MAX_FORESHADOWS} 条略")
-    if not open_fores:
+    for f in data["open_fores"][:MAX_FORESHADOWS]:
+        lines.append(_fore_line(f, MAX_CONTENT))
+    if len(data["open_fores"]) > MAX_FORESHADOWS:
+        lines.append(f"…其余 {len(data['open_fores']) - MAX_FORESHADOWS} 条略")
+    if not data["open_fores"]:
         lines.append("（暂无）")
     lines.append("")
+    lines.extend(_collections_lines(data))
+    return "\n".join(lines)
 
-    # 图鉴声明块：无声明书时整节不出现，既有目录输出逐字节不变。
-    cols = declaration.get("collections") or []
-    if cols:
-        lines.append("## 本书图鉴（按声明收条目与字段；collection 写图鉴 id，字段写进 attrs）")
-        for c in cols:
-            sources = []
-            if c.get("entity_types"):
-                sources.append("entity_types: " + " / ".join(c["entity_types"]))
-            if c.get("concept_kinds"):
-                sources.append("concept_kinds: " + " / ".join(c["concept_kinds"]))
-            origin = "用户指定" if c.get("origin") == "user" else "agent 推荐"
-            lines.append(f"{c['id']}｜{c['name']}｜{'；'.join(sources)}｜{origin}")
-            if c.get("rule"):
-                lines.append(f"  纳入口径：{c['rule']}")
-            if c.get("examples"):
-                lines.append("  例子：" + "；".join(str(x) for x in c["examples"]))
-            if c.get("fields"):
-                parts = []
-                for f in c["fields"]:
-                    desc = f"{f['key']}（{f['type']}"
-                    if f["type"] == "enum":
-                        desc += "：" + " / ".join(f.get("values") or [])
-                    if f.get("required"):
-                        desc += "，必填"
-                    desc += "）"
-                    if f.get("aliases"):
-                        desc += "，旧键 " + " / ".join(f["aliases"]) + " 归一到此键"
-                    parts.append(desc)
-                lines.append("  字段：" + "｜".join(parts))
-            members, seen = [], set()
-            for _, b in pairs:
-                for item in (b.get("entities") or []) + (b.get("concepts") or []):
-                    if not isinstance(item, dict):
-                        continue
-                    tags = item.get("collection") or []
-                    if c["id"] not in tags:
-                        continue
-                    label = item.get("name") or "?"
-                    if item.get("id"):
-                        label += f"（{item['id']}）"
-                    if label not in seen:
-                        seen.add(label)
-                        members.append(label)
-            if members:
-                shown = "、".join(members[:20])
-                if len(members) > 20:
-                    shown += f"…等 {len(members)} 条"
-                lines.append(f"  已有成员：{shown}")
+
+def _header(body, counts):
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
+    header = (f"catalog-hash: {digest} · 读入批次 {counts['batches']} · "
+              f"实体 {counts['entities']} · 地点 {counts['places']} · 未回收伏笔 {counts['open_foreshadows']}\n\n")
+    return header, dict(counts, hash=digest)
+
+
+def _budget_body(data, window, max_chars):
+    fixed = _fixed_lines(data)
+    collections = _collections_lines(data)
+    ents = _relevance(data["ents"], window)
+    places = _relevance(data["places"], window)
+    fores = _fore_relevance(data["open_fores"], window)
+    alias_n, ent_n, place_n, fore_n = 3, len(ents), len(places), len(fores)
+
+    def compose():
+        lines = list(fixed)
+        lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
+        shown_ents = ents[:ent_n]
+        for e in shown_ents:
+            lines.append(_entity_line(e, alias_n))
+        missing_alias = sum(max(0, len(e.get("aliases") or []) - alias_n)
+                            for e in shown_ents)
+        if missing_alias:
+            lines.append(f"…别名省略 {missing_alias} 个；完整见 catalog-full.md")
+        if ent_n < len(ents):
+            lines.append(f"…其余 {len(ents) - ent_n} 条略；完整见 catalog-full.md")
+        if not ents:
+            lines.append("（暂无已登场实体）")
         lines.append("")
 
-    body = "\n".join(lines)
-    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
-    header = (f"catalog-hash: {digest} · 读入批次 {len(pairs)} · "
-              f"实体 {len(ents)} · 地点 {len(places)} · 未回收伏笔 {len(open_fores)}\n\n")
-    counts = {
-        "batches": len(pairs),
-        "entities": len(ents),
-        "places": len(places),
-        "open_foreshadows": len(open_fores),
-        "realms": len(realms),
-        "realm_pending": len(found),
-        "hash": digest,
-    }
-    if cols:
-        counts["collections"] = len(cols)
-    return header + body, counts, notes
+        lines.append("## 已登场地点目录（id｜名称｜层级）")
+        for p in places[:place_n]:
+            lines.append(_place_line(p))
+        if place_n < len(places):
+            lines.append(f"…其余 {len(places) - place_n} 条略；完整见 catalog-full.md")
+        if not places:
+            lines.append("（暂无已登场地点）")
+        lines.append("")
+
+        lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
+        for f in fores[:fore_n]:
+            lines.append(_fore_line(f, COMPACT_CONTENT))
+        if fore_n < len(fores):
+            lines.append(f"…其余 {len(fores) - fore_n} 条略；完整见 catalog-full.md")
+        if not fores:
+            lines.append("（暂无）")
+        lines.append("")
+        lines.extend(collections)
+        return "\n".join(lines)
+
+    while True:
+        body = compose()
+        header, _ = _header(body, data["counts"])
+        if len(header) + len(body) <= max_chars:
+            break
+        if alias_n > 0:
+            alias_n -= 1
+        elif ent_n > 0:
+            ent_n -= 1
+        elif fore_n > 0:
+            fore_n -= 1
+        elif place_n > 0:
+            place_n -= 1
+        else:
+            break
+    return compose()
+
+
+def _full_body(data):
+    lines = _fixed_lines(data)
+    lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
+    for e in data["ents"]:
+        lines.append(_entity_line(e, None))
+    lines.append("")
+    lines.append("## 已登场地点目录（id｜名称｜层级）")
+    for p in data["places"]:
+        lines.append(_place_line(p))
+    lines.append("")
+    lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
+    for f in data["open_fores"]:
+        lines.append(_fore_line(f, None))
+    lines.append("")
+    lines.extend(_collections_lines(data))
+    return "\n".join(lines)
+
+
+def _legacy_truncated(data):
+    return (len(data["ents"]) > MAX_ENTITIES
+            or any(len(e.get("aliases") or []) > MAX_ALIASES for e in data["ents"])
+            or len(data["places"]) > MAX_PLACES
+            or len(data["open_fores"]) > MAX_FORESHADOWS
+            or any(len(str(f.get("content") or "")) > MAX_CONTENT
+                   for f in data["open_fores"]))
+
+
+def _render(book: Path, before: str = "", *, max_chars=None, window=None, full=False):
+    data = _collect(book, before)
+    limit = DEFAULT_MAX_CHARS if max_chars is None else max_chars
+    if limit <= 0:
+        raise SystemExit("--max-chars 必须为正整数")
+
+    legacy = _legacy_body(data)
+    header, _ = _header(legacy, data["counts"])
+    budgeted = _legacy_truncated(data) or len(header) + len(legacy) > limit
+    body = _budget_body(data, window, limit) if budgeted else legacy
+    header, counts = _header(body, data["counts"])
+    text = header + body
+    full_text = header + (_full_body(data) if full else "")
+    return text, full_text, counts, data["notes"], budgeted
+
+
+def build(book: Path, before: str = "", *, max_chars=None, for_batch="", chapters=""):
+    text, _, counts, notes, _ = _render(
+        book, before, max_chars=max_chars,
+        window=_window(before, for_batch, chapters))
+    return text, counts, notes
+
+
+def build_with_index(book: Path, before: str = "", *, max_chars=None,
+                     for_batch="", chapters=""):
+    text, full, counts, notes, _ = _render(
+        book, before, max_chars=max_chars, full=True,
+        window=_window(before, for_batch, chapters))
+    return text, full, counts, notes
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -212,7 +421,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--before", default="",
                     help="只读入该批次之前的批次（如 batch-07）；默认读全部")
     ap.add_argument("--out", default="",
-                    help="写入文件（默认打印到 stdout）")
+                    help="写入文件（默认打印到 stdout）；同时写同名 -full 全量索引")
+    ap.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS,
+                    help="紧凑目录字符预算；旧上限截断或超出预算时启用全量索引")
+    ap.add_argument("--for-batch", default="",
+                    help="目标批次（如 batch-07），用于按章号窗口排序；默认取 --before")
+    ap.add_argument("--chapters", default="",
+                    help="显式章号窗口（如 41-50），覆盖 --for-batch 的推导值")
     add_json(ap)
     return ap
 
@@ -221,19 +436,27 @@ def main():
     ap = build_parser()
     args = ap.parse_args()
     book = book_of(args.book)
-    text, counts, notes = build(book, args.before)
+    window = _window(args.before, args.for_batch, args.chapters)
+    text, full, counts, notes, budgeted = _render(
+        book, args.before, max_chars=args.max_chars, window=window, full=True)
 
+    full_path = None
     if args.out:
         # 相对路径按当前工作目录解析，与 build.py / export.py 的 --out 一致；
         # 不按书目录，避免同一套命令里两个 --out 语义不同。
         out = Path(args.out)
         out.write_text(text + "\n", encoding="utf-8", newline="\n")
+        full_path = out.with_name(out.stem + FULL_INDEX_SUFFIX + out.suffix)
+        full_path.write_text(full + "\n", encoding="utf-8", newline="\n")
         print(f"目录已写入 {out}")
+        print(f"全量索引已写入 {full_path}")
 
     if args.json:
         emit_json("catalog", book, 0, before=args.before or None,
                   out=str(args.out) if args.out else None,
-                  counts=counts, notes=notes, catalog=text)
+                  counts=counts, notes=notes, catalog=text,
+                  full_index=str(full_path) if full_path else None,
+                  budgeted=budgeted)
         return 0
 
     if not args.out:

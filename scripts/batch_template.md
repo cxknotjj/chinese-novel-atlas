@@ -1,6 +1,6 @@
 这是执行 agent 在本地分批抽取时使用的批次模板。输入是同一本书连续的若干章原文，任务是把它们变成可校验的 JSON。
 
-写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的五节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（书没有 `collections.json` 声明时没有图鉴一节，`{{COLLECTIONS}}` 留空）。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
+写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，把输出的五节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（书没有 `collections.json` 声明时没有图鉴一节，`{{COLLECTIONS}}` 留空）。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。该命令还会写出 `catalog-full.md`：长书的紧凑目录可能省略部分实体/别名/伏笔，被省略时会写明条数与全量索引路径；**查不到就 grep 全量索引**，命中就沿用其中的 id。
 
 写 `out/batch-XX.json` 时只写一个 JSON 对象，不要解释、不要 Markdown 代码块、不要前后缀。
 
@@ -14,6 +14,7 @@
 6. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 7. **`first_ch` 一律取文本首次出现章**：名字或别名第一次在原文里出现的章，不是「条目建立章」「详细描写章」「首次建立势力关系的章」。后期才出现的信息只写进 `desc` / `attrs` / `lore`，**不得**用来抬高 `first_ch`。例：某地第 2 章只被顺口提到、第 660 章才详写，`first_ch` 必须写 2；父级地点 `first_ch` 不得晚于子级。
 8. **简介必须分安全层**：`desc` / `attrs` 可以写全书视角，但凡能按进度展示的条目，必须同时给 `desc_safe` / `attrs_safe`（只含到 `first_ch` 为止、读者此刻已知的信息）或 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。没有安全版的老数据会在页面被标「简介含全书信息」；`lore` 只放后期补充，配合 `lore_by_ch` 按章裁掉。
+9. **目录查不到先查全量索引**：紧凑目录里没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 的 `catalog-hash` 相同）里按名字或 id 搜索；命中就沿用其中的 id，不要另起新 id。地点 id 与伏笔 id 没有自动重映射，尤其不能凭空新编。
 
 ## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，不得新建或修改境界）
 

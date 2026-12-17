@@ -131,5 +131,111 @@ class CatalogTest(unittest.TestCase):
 
 
 
+def make_window_book(tmp):
+    root = Path(tmp)
+    out = root / "out"
+    out.mkdir()
+    batch = {
+        "entities": [
+            {"id": "e_early", "name": "早角", "type": "character", "first_ch": 1},
+            {"id": "e_mid", "name": "中角", "type": "character", "first_ch": 45},
+            {"id": "e_late", "name": "晚角", "type": "character", "first_ch": 95},
+        ],
+        "relations": [],
+        "chapters": [{"ch": n, "summary": "摘要"} for n in range(41, 51)],
+        "places": [
+            {"id": "p_a", "name": "甲地", "level": 2, "branch": "continent"},
+            {"id": "p_b", "name": "乙地", "level": 2, "branch": "continent"},
+            {"id": "p_c", "name": "丙地", "level": 2, "branch": "continent"},
+        ],
+        "foreshadows": [
+            {"id": "f_early", "content": "早期伏笔", "plant_ch": 1},
+            {"id": "f_mid", "content": "中期伏笔", "plant_ch": 45},
+            {"id": "f_late", "content": "后期伏笔", "plant_ch": 95},
+        ],
+    }
+    (out / "batch-01.json").write_text(json.dumps(batch, ensure_ascii=False), encoding="utf-8")
+    return root
+
+
+class CatalogBudgetTest(unittest.TestCase):
+    def setUp(self):
+        self._limits = (catalog.MAX_ENTITIES, catalog.MAX_ALIASES,
+                        catalog.MAX_PLACES, catalog.MAX_FORESHADOWS)
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        (catalog.MAX_ENTITIES, catalog.MAX_ALIASES,
+         catalog.MAX_PLACES, catalog.MAX_FORESHADOWS) = self._limits
+
+    def _force_budgeted(self):
+        catalog.MAX_ENTITIES = catalog.MAX_ALIASES = 1
+        catalog.MAX_PLACES = catalog.MAX_FORESHADOWS = 1
+
+    def test_full_index_sits_next_to_compact_catalog(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_book(tmp)
+            with tempfile.TemporaryDirectory() as cwd:
+                proc = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "catalog.py"),
+                     "--book", str(root), "--before", "batch-03", "--out", "catalog.md"],
+                    capture_output=True, text=True, encoding="utf-8", cwd=cwd)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                compact = (Path(cwd) / "catalog.md").read_text(encoding="utf-8")
+                full = (Path(cwd) / "catalog-full.md").read_text(encoding="utf-8")
+            self.assertIn("甲老魔", full)
+            self.assertIn("甲跑跑", full)
+            self.assertEqual(compact.splitlines()[0], full.splitlines()[0],
+                             "紧凑目录与全量索引必须共享同一个 catalog-hash")
+            self.assertEqual(compact.rstrip("\n"),
+                             catalog.build(root, "batch-03")[0].rstrip("\n"),
+                             "没有截断的书，紧凑输出必须逐字节不变")
+
+    def test_budgeted_catalog_never_hides_place_or_foreshadow_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_window_book(tmp)
+            self._force_budgeted()
+            text, full, counts, _ = catalog.build_with_index(root, "batch-02", max_chars=425)
+            for pid in ("p_a", "p_b", "p_c"):
+                self.assertIn(pid, text, "地点 id 不能被预算静默省略")
+                self.assertIn(pid, full)
+            for fid in ("f_early", "f_mid", "f_late"):
+                self.assertIn(fid, full)
+            self.assertIn("完整见 catalog-full.md", text)
+            self.assertLessEqual(len(text), 425)
+            self.assertEqual(counts["places"], 3)
+            self.assertEqual(counts["open_foreshadows"], 3)
+
+    def test_budgeted_catalog_sorts_by_target_chapter_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_window_book(tmp)
+            self._force_budgeted()
+            text, _, _, _ = catalog.build_with_index(
+                root, "batch-02", max_chars=5000, chapters="41-50")
+            self.assertLess(text.index("中角"), text.index("早角"))
+            self.assertLess(text.index("早角"), text.index("晚角"))
+            self.assertLess(text.index("早期伏笔"), text.index("中期伏笔"))
+            self.assertLess(text.index("中期伏笔"), text.index("后期伏笔"))
+
+    def test_cli_exposes_budget_and_window_flags(self):
+        parser = catalog.build_parser()
+        dests = {action.dest for action in parser._actions}
+        self.assertTrue({"max_chars", "for_batch", "chapters"} <= dests)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_window_book(tmp)
+            with tempfile.TemporaryDirectory() as cwd:
+                proc = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "catalog.py"),
+                     "--book", str(root), "--before", "batch-02",
+                     "--chapters", "41-50", "--max-chars", "600",
+                     "--out", "catalog.md", "--json"],
+                    capture_output=True, text=True, encoding="utf-8", cwd=cwd)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                doc = json.loads(proc.stdout[proc.stdout.index("{"):])
+                self.assertEqual(doc["full_index"], "catalog-full.md")
+                self.assertTrue((Path(cwd) / "catalog-full.md").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
