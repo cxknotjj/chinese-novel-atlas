@@ -32,6 +32,14 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertIn("缺少关键文件", joined)
         self.assertIn("__pycache__", joined)
 
+    def test_inspect_zip_detects_unpacked_size_over_limit(self):
+        with tempfile.TemporaryDirectory() as td:
+            z = Path(td) / "big.zip"
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("novel-atlas/big.txt", b"x" * (3 * 1024 * 1024 + 1))
+            errors = release_check.inspect_zip(z, "1.0.0")
+        self.assertIn("解压后", "\n".join(errors))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,6 +62,12 @@ class PackSkillTest(unittest.TestCase):
                     [n for n in names if n.endswith(".zip") or "__pycache__" in n or n.endswith(".pyc")],
                     "包内不允许出现归档或编译产物",
                 )
+                unpacked = sum(info.file_size for info in zf.infolist())
+                self.assertLessEqual(
+                    unpacked, SIZE_LIMIT,
+                    f"压缩包解压后 {unpacked} 字节，超过 3 MiB（{SIZE_LIMIT} 字节）；"
+                    "平台按解压后的实际字节数拦截",
+                )
 
             # 解包后在脱离仓库的环境里跑一次校验，确认扁平模块与平铺素材都能用
             skill = Path(td) / "novel-atlas"

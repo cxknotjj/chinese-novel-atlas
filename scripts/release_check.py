@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
+SIZE_LIMIT = 3 * 1024 * 1024
 
 REQUIRED_ENTRIES = (
     "novel-atlas/SKILL.md",
@@ -49,6 +50,11 @@ def inspect_zip(zip_path: Path, version: str) -> list[str]:
             errors.append("压缩包含 .zip / __pycache__ / .pyc")
         if any(len(Path(n).parts) > 3 for n in names):
             errors.append("压缩包存在超过两级目录的文件")
+        unpacked = sum(info.file_size for info in zf.infolist())
+        if unpacked > SIZE_LIMIT:
+            errors.append(
+                f"压缩包解压后 {unpacked} 字节，超过 {SIZE_LIMIT} 字节上限"
+                f"（超出 {unpacked - SIZE_LIMIT} 字节）")
         missing = [n for n in REQUIRED_ENTRIES if n not in names]
         if missing:
             errors.append(f"压缩包缺少关键文件：{missing}")
