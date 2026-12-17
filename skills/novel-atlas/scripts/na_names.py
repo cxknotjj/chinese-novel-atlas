@@ -172,3 +172,18 @@ def place_id(name):
     if not key:
         return ""
     return "p_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+
+
+def foreshadow_id(content):
+    """新伏笔的确定性 id：由 content 文本派生，8 位。
+
+    伏笔没有正名，身份是 content 那段描述；按内容哈希派生后，不同内容不会再
+    撞到同一个手写 slug（实测同一弧线两条伏笔都写成 f_huajiu_chuancheng）。
+    同一伏笔换一种措辞时 hash 不同，由 merge 的内容相似度归并 + id_map 并回
+    首次条目，与归并语义一致。只用于**缺 id** 的伏笔；手写可读 slug 或沿用
+    目录 id 一律保留。content 归一后为空时返回空串。
+    """
+    key = norm(content)
+    if not key:
+        return ""
+    return "f_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]

@@ -92,8 +92,9 @@ class LintIdTest(unittest.TestCase):
             self.assertTrue(PLACEHOLDER_ID_RE.match(ident), ident)
 
     def test_non_entity_still_requires_id(self):
+        # 实体 / 地点 / 伏笔可留空由 merge 派生；concepts 的 id 仍是必填引用键。
         b = batch([])
-        b["foreshadows"] = [{"content": "某物", "plant_ch": 1}]
+        b["concepts"] = [{"kind": "technique", "name": "某功法"}]
         errors, _ = check(b, {}, None)
         self.assertTrue(any("必须有 id" in e for e in errors), errors)
 

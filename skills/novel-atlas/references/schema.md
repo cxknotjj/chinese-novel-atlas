@@ -472,7 +472,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `emotion`         | enum      | — | `爽` `压抑` `紧张` `温情` `悲` `平`   |
 | `tension`         | number    | ✓      | 0–1 情节强度                     |
 | `new_entities`    | string\[] | — | 本章首次登场的实体                    |
-| `new_foreshadows` | string\[] | — | 本章埋下的新伏笔                     |
+| `new_foreshadows` | string\[] | — | 本章埋下的新伏笔（只写本批显式写了 id 的；id 留空派生的不写这里） |
 | `battles`         | array     | — | 战斗记录，见下                      |
 
 ### battles（战斗记录）
@@ -518,7 +518,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 
 | 字段                | 类型          | 必填     | 说明                                                     |
 | ----------------- | ----------- | ------ | ------------------------------------------------------ |
-| `id`              | string      | ✓      | `f_` 前缀                                                |
+| `id`              | string      | —      | 可留空：merge 按 content 确定性派生（`f_` + `sha1(norm(content))[:8]`）；手写可读 slug 或沿用目录 id 则保留 |
 | `content`         | string      | ✓      | 埋了什么，**≤ 50 字**；只写 `plant_ch` 当时读者看得到的东西，回收期的真相放进 `note` |
 | `plant_ch`        | int         | ✓      | 埋设章                                                    |
 | `plant_evidence`  | object \| null | — | `{coordinate, quote}`；埋设段原文，坐标形如 `ch12:p8`   |
@@ -749,14 +749,14 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `emotion` | enum | — | 爽 / 压抑 / 紧张 / 温情 / 悲 / 平 |
 | `tension` | number | — | 0–1 |
 | `new_entities` | list[ref] | — | 本批首次登场，见下方「引用字段」 |
-| `new_foreshadows` | list[ref] | — | 本批伏笔 id，见下方「引用字段」 |
+| `new_foreshadows` | list[ref] | — | 只写本批显式写了 id 的伏笔（id 留空派生的不写） |
 | `battles` | list[object] | — | `{a, b, result, gap, note}`；a/b 是人物，见下方「引用字段」 |
 
 ### `foreshadows` · 伏笔台账
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `id` | str | ✓ | 显式 id，不派生；首次出现后逐批复用 |
+| `id` | str | — | 可留空：merge 按 content 确定性派生（f_ + 哈希）；手写 slug 或沿用目录 id 则保留 |
 | `content` | str | ✓ | 只写 plant_ch 当时读者看得见的东西，≤50 字 |
 | `plant_ch` | int | ✓ | 埋设章 |
 | `plant_evidence` | object | ✓ | `{coordinate, quote}` |
@@ -817,7 +817,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `chapters[].battles[].a` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
 | `chapters[].battles[].b` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
 | `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
-| `chapters[].new_foreshadows` | 本批 | id | 本批伏笔，只认显式 id（不派生）；合并时按归并结果改写为最终 id |
+| `chapters[].new_foreshadows` | 本批 | id | 只写本批显式写了 id 的伏笔；id 留空派生的不写 |
 
 别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
 

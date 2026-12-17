@@ -44,7 +44,7 @@ REFERENCES: dict[str, RefSpec] = {
                                      "本批首次登场；跨批的已在前面批次登记过"),
     "chapters.new_foreshadows": RefSpec("local", frozenset({"id"}),
                                         "chapters[].new_foreshadows",
-                                        "本批伏笔，只认显式 id（不派生）；合并时按归并结果改写为最终 id"),
+                                        "只写本批显式写了 id 的伏笔；id 留空派生的不写"),
 }
 
 

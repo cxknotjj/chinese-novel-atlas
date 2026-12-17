@@ -21,8 +21,8 @@ class BatchTemplateDocTest(unittest.TestCase):
     def test_common_errors_block_covers_real_failures(self):
         text = TEMPLATE.read_text(encoding="utf-8")
         self.assertIn("## 常见错", text)
-        # concepts / foreshadows 必须显式 id（batch-01 的 id_missing ×8 根因）
-        self.assertIn("`concepts` / `foreshadows` 每条必须显式写 `id`", text)
+        # concepts 必须显式 id（batch-01 的 id_missing ×8 根因）；entities/places/foreshadows 可留空派生
+        self.assertIn("`concepts` 每条必须显式写 `id`", text)
         # battles 只写人物（batch-17）
         self.assertIn("`battles` 的 `a` / `b` 只能是 `character`", text)
         # 地点不是实体，不能当关系端点或 new_entities（batch-19）

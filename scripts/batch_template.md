@@ -6,7 +6,7 @@
 
 ## 常见错（实测反复出现，写前先看）
 
-1. `concepts` / `foreshadows` 每条必须显式写 `id`（`c_<slug>` / `f_<slug>`）；只有 `entities`、`places` 可留空由 merge 派生。
+1. `concepts` 每条必须显式写 `id`（`c_<slug>`）；`entities`、`places`、`foreshadows` 可留空由 merge 派生（伏笔按 `content` 派生，不同内容不会撞同一 id）。
 2. `battles` 的 `a` / `b` 只能是 `character`，妖兽 / 器物 / 地点都不行。
 3. `relations` 的 `s` / `t` 与 `chapters[].new_entities` 只能写 `entities`；**地点（寨、城、山、墓地、泉…）和 concepts 不是实体**，不能当关系端点或写进 `new_entities`；`new_foreshadows` 只写本批 `foreshadows` 的 id。
 4. `evidence[].quote` 逐字摘该段原文（≤120 字、无换行），不改写不概括；`chN:pM` 的 `pM` 是这句话所在段（按单章非空正文行数）。
@@ -15,8 +15,8 @@
 ## 硬规则
 
 1. **宁缺毋滥**：原文没写的关系、身份、境界不要猜，抽不到就留空数组。
-2. **id 规则**：目录里已有的实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生，跨批同 id。只有同名确是两人（如两个「白姓妇人」）才手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 `desc` 写明区别；正名是「姓氏+氏」且分属不同 group 时必须手写可区分 id。**禁止 `e_new_001` / `e_001` 占位 id**（跨批检查直接拒绝）。`concepts`、`foreshadows` 的 id 必须显式写；`places` 可留空。
-3. **关系两端与 `new_entities` 只能是实体**：`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批 `foreshadows` 的 id（不派生、不能写正名）。字段范围见 `references/schema.md`「批次输入」。
+2. **id 规则**：目录里已有的实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生，跨批同 id。只有同名确是两人（如两个「白姓妇人」）才手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 `desc` 写明区别；正名是「姓氏+氏」且分属不同 group 时必须手写可区分 id。**禁止 `e_new_001` / `e_001` 占位 id**（跨批检查直接拒绝）。`concepts` 的 id 必须显式写；`places` 可留空；伏笔 id 可留空（merge 按 `content` 派生 `f_` + 哈希，手写可读 slug 或沿用目录 id 则保留）。
+3. **关系两端与 `new_entities` 只能是实体**：`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批**显式写了 id** 的伏笔（id 留空派生的不写，可省略）。字段范围见 `references/schema.md`「批次输入」。
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
@@ -46,7 +46,7 @@
 
 {{OPEN_FORESHADOWS}}
 
-- 本批**回收**其中某条：输出同一条 `foreshadows`（同 id），填 `payoff_ch` 与 `payoff_evidence`（`{"coordinate":"ch87:p3","quote":"原文片段"}`）——漏了整条线索永远「未回收」。伏笔无 id 映射，后续批次**沿用首次 id**（换 id 等于另起一条，`new_foreshadows` 也会断）；`content` 措辞变了可由相似度归并。
+- 本批**回收**其中某条：输出同一条 `foreshadows`（照抄目录 id），填 `payoff_ch` 与 `payoff_evidence`（`{"coordinate":"ch87:p3","quote":"原文片段"}`）——漏了整条线索永远「未回收」。新伏笔的 `id` 可留空（merge 按 `content` 派生，不同内容不会撞同一 id）；同一伏笔换措辞可由内容相似度并回首次条目，别把两条不同内容的伏笔写成同一个显式 id。
 - **目录里查不到的回收伏笔写「待归并记录」**：原文明确回收、但紧凑目录与 `catalog-full.md` 都查不到（可能是并行在飞批次刚埋下的）时照样记回收：`id` 用本批唯一的临时 id（如 `f_pending_07_01`），`content` 按**埋设时读者可见的原文措辞**（≤50 字，不写回收期真相），`plant_ch` / `plant_evidence` 用本批可定位坐标作临时值，`payoff_ch` / `payoff_evidence` 写真实回收章与原文；不要把临时 id 写进 `chapters[].new_foreshadows`。merge 按内容相似度并回原条目、转移 `payoff_ch`，临时 id 由 `id_map` 改写。
 
 ## 本书图鉴（按声明收条目与字段；没有声明时本节为空）
@@ -73,8 +73,8 @@
     "evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],
   "chapters": [{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字",
     "hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,
-    "new_entities":["e_xxx"],"new_foreshadows":["f_xxx"],"battles":[]}],
-  "foreshadows": [{"id":"f_xxx","content":"≤50字","plant_ch":12,
+    "new_entities":["e_xxx"],"battles":[]}],
+  "foreshadows": [{"id":null,"content":"≤50字","plant_ch":12,
     "plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},
     "payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜",
     "importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],

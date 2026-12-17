@@ -117,10 +117,13 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 continue
             ident = item.get("id")
             if not ident:
-                # 新实体与新地点都允许不写 id：merge 会按名字派生一个确定性的
-                # （实体按 name + type，地点按规范地名）。其它集合的 id 是引用键，
-                # 仍必须写。但已有 id 必须是合法形态，且不能是「占位 id」。
+                # 新实体、新地点、新伏笔都允许不写 id：merge 会按名字/内容派生一个
+                # 确定性的（实体按 name + type，地点按规范地名，伏笔按 content）。
+                # 其它集合的 id 是引用键，仍必须写。但已有 id 必须是合法形态，且不能
+                # 是「占位 id」。
                 if key == "places" and str(item.get("name") or "").strip():
+                    pass
+                elif key == "foreshadows" and str(item.get("content") or "").strip():
                     pass
                 elif key != "entities":
                     err("id_missing", f"{key} 的条目必须有 id")

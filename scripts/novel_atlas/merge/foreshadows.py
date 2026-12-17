@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ..book import CONFIDENCE_OF, CONFIDENCE_RANK
 from ..foreshadow_rules import expected_status, threshold
-from ..names import norm, sim
+from ..names import foreshadow_id, norm, sim
 
 
 def merge_foreshadows(batches, taken_ids=None, with_map=False):
@@ -55,7 +55,9 @@ def merge_foreshadows(batches, taken_ids=None, with_map=False):
     taken = set(taken_ids or ())
     out, id_map = [], {}
     for i, f in enumerate(pool, 1):
-        base = f.get("id") or f"f_{i:03d}"
+        # 缺 id 的伏笔按 content 确定性派生（不同内容不会撞同一 slug）；显式 id
+        # 与目录 id 一律保留，存量批次产物不变。
+        base = f.get("id") or foreshadow_id(f.get("content")) or f"f_{i:03d}"
         final, n = base, 2
         while final in taken:
             final = f"{base}_{n}"
