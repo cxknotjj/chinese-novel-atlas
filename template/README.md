@@ -5,7 +5,31 @@
 
 所有模块共享同一个闭包，所以可以按原来单文件的顺序自由引用函数和常量；不要在每个文件里再包一层 IIFE。
 
-## 模块表
+CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.py` 按文件名顺序拼接后内联进页面。文件名数字前缀即优先级，**拼接顺序必须与拆分前逐字节一致**——CSS 顺序敏感（`:root`、跨选择器层叠、`@media` 断点），不要随意调整前缀或把规则挪到别的文件。`sync_skills.py` 会把它们合并成 skill 包里的单个 `viewer.css`（平台两级目录限制），仓库与副本只维护一份拼接逻辑（`load_css_source`）。
+
+## CSS 文件表
+
+| 文件 | 职责 |
+| --- | --- |
+| `00-reset.css` | 全局重置、`[hidden]`、box-sizing |
+| `10-shell-topbar.css` | 侧栏图标、阅读尺顶栏 |
+| `20-home.css` | 首页 hero、卡片、入口 |
+| `30-overlays.css` | 搜索面板、图例、标签栏 |
+| `40-views-loading.css` | 视图骨架、加载态 |
+| `50-geo.css` | 网格、地点志/百科基础 |
+| `60-map.css` | 地图容器、子栏、抽屉、局部图 |
+| `70-analysis.css` | 版图、节奏、境界、伏笔 |
+| `80-theme-core.css` | 青简赭墨主题令牌（`:root`）、rail、header、主区 |
+| `81-theme-views.css` | 改版层：首页、证据卡、疑点、图谱工具 |
+| `82-theme-stage.css` | 改版层：舞台、百科分页、各视图细节 |
+| `83-theme-chrome.css` | 改版层：aside、搜索面板、题签、剧透徽章 |
+| `84-theme-responsive.css` | 1500px 以下的响应式覆盖（内部完整保留） |
+| `90-flatten.css` | 去 AI 味压平：去阴影/圆角/底色、细线化 |
+| `95-typography.css` | 12/14/16 字号等级 |
+| `96-display-fix.css` | 窄桌面阶段条、宽表、阅读尺、移动标题 |
+| `99-shell-footer.css` | 侧栏底部 Star + 反馈按钮 |
+
+## JS 模块表
 
 | 文件 | 职责 |
 | --- | --- |

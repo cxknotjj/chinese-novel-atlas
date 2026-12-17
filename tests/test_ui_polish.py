@@ -14,6 +14,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
@@ -41,7 +47,7 @@ def rule_body(css: str, selector_pattern: str) -> str:
 class UiPolishStructureTest(unittest.TestCase):
     def _assert_base(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
-        css = (base / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(base)
         foundation = module_js(base, "00-foundation.js")
         views = module_js(base, "30-views.js")
         analysis = module_js(base, "80-analysis.js")

@@ -1,0 +1,263 @@
+  /* ================================================================
+     去 AI 味：压平装饰，回到印刷排版
+     原则：不留浮起的卡片，层级只用 1px 细线、字号与留白；
+     阴影、渐变、圆角、彩色胶囊、装饰性图标一律去掉。
+     ================================================================ */
+
+  /* ---------- 1. 全局压平 ---------- */
+  .rail, header, #readerBar, aside, #searchPanel, #graphTools, #legend,
+  .map-drawer, .map-tray, .map-zoom, .map-inspector,
+  #home .home-hero, #home > .home-grid, .evidence-card,
+  #geo .geo-tree-panel, #geo .geo-detail,
+  #power .power-metrics, #power .power-wrap,
+  #rhythm .metric-row, #rhythm .rhythm-wrap,
+  #realms .realm-ladder, #realms .gantt,
+  #foreshadow .fs-summary, .anomaly-card,
+  #anomalies .anomaly-summary .home-card {
+    box-shadow: none !important;
+  }
+  #home .home-card:hover, .home-entries .home-card:hover { transform: none !important; }
+
+  .rail { background: #1B1813; }
+  .rail-seal { background: #A3352C; }
+  .rail .tab.on { background: #A3352C; }
+  .rail .tab.on:before { display: none; }
+  .rail-gh { background: transparent; border-radius: 0; }
+  .rail-gh:hover { background: #E0B56A; }
+  .rail-fb { border-radius: 0; }
+
+  header { background: var(--paper-2); backdrop-filter: none; }
+  #readerBar { background: transparent; }
+
+  /* 卷首：不再是一张浮起的画框，而是一页扉页 */
+  #home .home-hero {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    margin-bottom: 0;
+  }
+  #home .home-hero:before { display: none; }
+  #home .home-hero:after { display: none; }
+  
+  .home-kicker {
+    font-family: var(--sans);
+    letter-spacing: .18em;
+    color: var(--ink-3);
+    margin-bottom: 14px;
+  }
+  .home-kicker .en, .evidence-kicker .en {
+    font-style: normal; color: var(--ink-2); letter-spacing: .2em;
+  }
+  .home-title { letter-spacing: .06em; margin-bottom: 12px; }
+  
+  .home-meta { border-top: 1px solid var(--line-2); }
+
+  /* 指标带：没有卡片，只有一条横线与一条竖线 */
+  #home > .home-grid:not(.home-entries) {
+    border: 0; border-bottom: 1px solid var(--line);
+    background: none; gap: 0;
+  }
+  #home > .home-grid .home-card {
+    border-right: 1px solid var(--line-2); padding: 24px 22px 22px;
+  }
+  #home > .home-grid .home-card:hover { background: none; }
+  .hc-ic { display: none; }
+
+  /* 覆盖率：纸面上的一段量尺 */
+  .evidence-card {
+    border: 0; border-bottom: 1px solid var(--line);
+    background: none; padding: 20px 0 18px; margin-top: 0;
+  }
+  .evidence-card.warn { border-color: var(--line); background: none; }
+
+  /* 入口：目录式，去掉图标方框 */
+  #home .home-entries { border-top: 0; column-gap: 54px; }
+  #home .home-entries .home-card { padding-left: 10px; padding-right: 62px; }
+  #home .home-entries .he-ic { display: none; }
+  #home .home-entries .home-card:after { display: none; }
+  #home .home-entries .home-card:before { color: rgba(31,28,22,.13); font-size: 36px; right: 12px; }
+  #home .home-entries .home-card:hover { background: none; }
+
+  /* 各类指标条：去掉方框，只留上下两条发丝线 */
+  #power .power-metrics, #rhythm .metric-row,
+  #foreshadow .fs-summary, #realms .realm-ladder {
+    border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    background: none;
+  }
+  /* 疑点：三张计数卡不是入口，和总览/版图的指标带一样只用发丝线分隔 */
+  #anomalies .anomaly-summary {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    margin-bottom: 12px;
+    border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    background: none; gap: 0;
+  }
+  #anomalies .anomaly-summary .home-card {
+    border: 0; border-right: 1px solid var(--line-2); border-radius: 0;
+    background: none; padding: 20px 22px 18px; cursor: default;
+  }
+  #anomalies .anomaly-summary .home-card:last-child { border-right: 0; }
+  #anomalies .anomaly-summary .home-card:hover { border-color: var(--line-2); }
+  #power .power-wrap, #rhythm .rhythm-wrap, #realms .gantt {
+    border: 0; border-top: 1px solid var(--line);
+    background: none;
+  }
+  #geo .geo-tree-panel, #geo .geo-detail { background: none; }
+  #geo .geo-tree-panel { border: 0; border-top: 1px solid var(--line); }
+
+  /* 表格：账簿只有横线 */
+  #power .power-table th {
+    background: none; border-bottom: 1px solid var(--line);
+    letter-spacing: .08em; font-weight: 400; color: var(--ink-3);
+  }
+  #power .power-table td { border-bottom: 1px solid var(--line-2); }
+  #power .power-table tr:hover td { background: rgba(163,53,44,.022); }
+
+  /* 标签：不再用填充胶囊，只留细线 */
+  .chip:not(.grp), .fs-badge, .ch-badge, .power-row .chip, .anomaly-sev {
+    background: none; border: 1px solid var(--line-2); border-radius: 0;
+  }
+  
+  #power .power-place { background: none; }
+
+  /* 疑点：与伏笔/章节列表一致，卡片改为发丝线行 */
+  .anomaly-list { border-top: 1px solid var(--line); }
+  .anomaly-card {
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: transparent; padding: 16px 2px 15px; margin: 0;
+  }
+  .anomaly-card .ac-ev {
+    background: none; border-left: 1px solid var(--line); border-radius: 0;
+    padding: 6px 0 6px 12px;
+  }
+  .anomaly-card .ac-actions button {
+    background: none; border: 0; border-bottom: 1px solid var(--line-2);
+    border-radius: 0; padding: 2px 1px; color: var(--ink-2);
+  }
+  .anomaly-card .ac-actions button:hover {
+    border-bottom-color: var(--crimson); color: var(--crimson);
+  }
+
+  /* 版图附加卡与地点志组织卡：同样压成纸面细线块 */
+  #power .power-extra-card {
+    border: 0; border-top: 1px solid var(--line); border-radius: 0;
+    background: none; padding: 14px 0 6px;
+  }
+  #geo .geo-org-card {
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; padding: 8px 0;
+  }
+  #geo .geo-org-card.gap { background: none; }
+  #geo .geo-chip, #geo .geo-org-link { background: none; border-radius: 0; }
+
+  /* 第二轮：把仍有底色的块压平 */
+  #power .power-filter.on, #anomalies .power-filter.on {
+    background: none; border-color: transparent; color: var(--crimson);
+    border-bottom: 2px solid var(--crimson); border-radius: 0;
+  }
+  #power .power-filter, #anomalies .power-filter {
+    border: 1px solid transparent; background: none; border-radius: 0;
+  }
+  #rhythm .ch-badge, #foreshadow .fs-badge, .anomaly-sev {
+    background: none !important; border: 1px solid currentColor; border-radius: 0;
+    padding: 1px 6px; font-size: 14px;
+  }
+  #foreshadow .sample-note, #rhythm .sample-note, .analysis-banner {
+    background: none; border: 0; border-left: 2px solid var(--gold);
+    padding: 2px 0 2px 14px;
+  }
+  
+  #foreshadow .fs-stat.on { background: none; }
+  #foreshadow .fs-stat.alarm.on { background: none; }
+  #foreshadow .fs-stat.on { box-shadow: inset 0 -2px var(--gold); }
+  #foreshadow .fs-stat.alarm.on { box-shadow: inset 0 -2px var(--crimson); }
+  .analysis-banner { color: var(--ink-2); }
+  #rhythm .ch-row, #foreshadow .fs-row { background: none; }
+
+  /* 浮层：一条细边足够 */
+  #searchPanel { background: var(--paper-2); border: 1px solid var(--line); }
+  aside { box-shadow: none; border-left: 1px solid var(--line); }
+  #graphTools { background: var(--paper-2); border: 1px solid var(--line); }
+  
+
+  /* 卷题：一条朱砂竖线，不要渐隐装饰 */
+  .view h2.view-title {
+    letter-spacing: .16em; padding-left: 14px;
+    background: linear-gradient(var(--crimson), var(--crimson)) 0 50% / 3px 22px no-repeat;
+  }
+
+  @media (min-width: 901px) {
+    .home-title { font-size: 46px; }
+    .home-card .hc-k { font-size: 12px; letter-spacing: .2em; }
+    .home-card .hc-v { font-size: 32px; margin: 10px 0 6px; }
+    .home-card .hc-n { font-size: 14px; line-height: 1.8; }
+    #home .home-entries .home-card .hc-v { font-size: 24px; margin: 6px 0 4px; }
+    #home .home-entries .home-card .hc-k { font-size: 12px; letter-spacing: .18em; }
+    .evidence-kicker { font-size: 12px; letter-spacing: .16em; }
+    .evidence-pct { font-size: 36px; }
+    #power .power-metric .v, #rhythm .metric .v,
+    #foreshadow .fs-stat .v { font-size: 32px; }
+    #power .power-metric .k, #rhythm .metric .k,
+    #foreshadow .fs-stat .k { font-size: 12px; letter-spacing: .18em; }
+    .view { padding-top: 34px; }
+  }
+
+  @media (max-width: 900px) {
+    
+    #home .home-entries .home-card { padding-left: 12px; }
+    #home .home-entries .home-card:before { font-size: 30px; }
+    #home > .home-grid .home-card { padding: 18px 14px 16px; }
+    #anomalies .anomaly-summary .home-card { padding: 15px 13px 14px; }
+    #anomalies .anomaly-summary .home-card .hc-v { font-size: 24px; margin: 6px 0 3px; }
+    .anomaly-card { padding: 13px 2px 12px; }
+    .rail { background: #1B1813; }
+    .rail .tab.on { background: #A3352C; box-shadow: none; }
+    .rail-gh { background: #D9AE62; border-radius: 999px; }
+  }
+  @media (max-width: 600px) {
+    /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */
+    #anomalies .anomaly-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #anomalies .anomaly-summary .home-card { padding: 12px 10px 11px; }
+  }
+
+  /* 第三轮：收掉残留的框与过重的山水 */
+  #home .home-hero { padding: 28px 0 24px; }
+  #home .home-hero .hero-art { width: min(48%, 700px); opacity: .5; }
+  .home-sub { max-width: 620px; }
+  #home .home-entries .home-card { padding-top: 18px; padding-bottom: 18px; }
+  #geo .geo-detail { border: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+  #foreshadow .fs-bar { opacity: .55; }
+  #foreshadow .fs-evidence { background: none !important; }
+
+  @media (max-width: 900px) {
+    #home .home-hero .hero-art { display: none; }
+    #home .home-hero { padding: 16px 0 14px; }
+    #power .power-metric:nth-child(2n),
+    #rhythm .metric:nth-child(2n),
+    #foreshadow .fs-stat:nth-child(2n) { border-right: 0; }
+  }
+
+  /* 第四轮：再压掉几个控件与浮层的「卡片感」 */
+  #legend { background: rgba(250,246,236,.92); border: 1px solid var(--line); }
+  .evidence-pct { color: var(--ink); }
+  .evidence-card.warn .evidence-pct { color: var(--gold-ink); }
+  #readerBar .rp-all {
+    background: none; color: var(--ink-2); border-color: var(--line);
+  }
+  #readerBar .rp-all:hover { background: none; color: var(--crimson); border-color: var(--crimson); }
+  #graphTools button, .pager button { border-radius: 0; }
+  .pager button.on {
+    border-radius: 0;
+  }
+
+  .pager button.on {
+    background: none; color: var(--crimson); border-color: transparent;
+    box-shadow: inset 0 -2px 0 var(--crimson);
+  }
+
+  #home .evidence-pct { color: var(--ink); }
+
+
+  #home .home-hero .hero-art > svg { display: block; width: 100%; height: 100%; }
+
+

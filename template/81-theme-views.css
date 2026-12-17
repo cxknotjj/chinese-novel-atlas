@@ -1,0 +1,211 @@
+  /* 朱砂菱形小记：题下分节的固定视觉锚点 */
+  .view h2:before {
+    content: ""; width: 7px; height: 7px; flex: none; align-self: center;
+    margin-right: -4px; background: var(--crimson); transform: rotate(45deg);
+  }
+  .view h2:first-child { margin-top: 0; }
+  .view h2 .n {
+    font-family: var(--sans);
+    font-weight: 400;
+    letter-spacing: .06em;
+    color: var(--ink-3);
+  }
+  .view h2 .n:before { content: "· "; color: var(--crimson); }
+
+  /* ---------- 总览 ---------- */
+  #home .home-hero {
+    position: relative;
+    overflow: hidden;
+  }
+  /* 卷首水墨远山：模板内置的通用山水纹样，左缘用遮罩淡出，不压标题 */
+  #home .home-hero .hero-art {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 0;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 36%);
+  }
+  #home .home-hero .hero-body { position: relative; z-index: 2; }
+  #home .home-hero:before {
+    content: ""; position: absolute; inset: 9px; z-index: 1;
+    border: 1px solid rgba(163,53,44,.16); pointer-events: none;
+  }
+  #home .home-hero:after {
+    content: "录";
+    right: 34px;
+    top: 32px;
+    z-index: 2;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    border: 1px solid var(--crimson-deep);
+    color: #F8F1DF;
+    font-family: var(--serif);
+    font-size: 26px;
+    line-height: 1;
+    background: linear-gradient(160deg, #B43E32, #8C2B23);
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,.12), 0 12px 24px -12px rgba(163,53,44,.65);
+  }
+  
+  .home-title {
+    font-family: var(--serif);
+    font-size: 48px;
+    font-weight: 500;
+    line-height: 1.15;
+    margin: 0 0 14px;
+  }
+  .home-sub {
+    color: var(--ink-2);
+    font-size: 16px;
+    letter-spacing: .015em;
+  }
+  .home-meta {
+    margin-top: 24px;
+    padding-top: 14px;
+    max-width: 760px;
+    display: flex;
+    gap: 0;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .home-meta > span { padding: 0 14px; border-left: 1px solid var(--line-2); }
+  .home-meta > span:first-child { padding-left: 0; border-left: 0; }
+  .home-meta b { color: var(--ink-2); font-weight: 500; font-family: var(--serif); }
+
+  .analysis-banner {
+    border-radius: 0;
+    margin: 0 0 22px;
+  }
+
+  #home > .home-grid:not(.home-entries) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #home > .home-grid .home-card {
+    position: relative;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  #home > .home-grid .home-card:last-child { border-right: 0; }
+  #home > .home-grid .home-card:hover {
+    transform: none;
+  }
+  /* 指标卡右上角的线稿图标：朱砂淡色，疑点卡加重 */
+  .hc-ic {
+    position: absolute; right: 18px; top: 20px; width: 17px; height: 17px;
+    color: rgba(163,53,44,.30);
+  }
+  .home-card.alarm .hc-ic { color: rgba(163,53,44,.62); }
+  .home-card .hc-k {
+    font-family: var(--serif);
+    letter-spacing: .16em;
+    color: var(--ink-3);
+  }
+  .home-card .hc-v {
+    font-family: var(--serif); font-size: 26px; font-weight: 500;
+    letter-spacing: .03em; margin: 9px 0 5px; color: var(--ink);
+  }
+  .home-card .hc-n { font-size: 14px; line-height: 1.75; color: var(--ink-3); }
+  .home-card.alarm .hc-v { color: var(--crimson); }
+
+  .evidence-card {
+    border-radius: 1px;
+  }
+  
+  .evidence-kicker {
+    letter-spacing: .20em;
+    color: var(--ink-3);
+    font-family: var(--sans);
+  }
+  .evidence-pct { font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1; }
+  
+  /* 覆盖率条：轨道带刻度，像一把量尺 */
+  .evidence-bar {
+    height: 6px; border-radius: 0; margin: 12px 0 11px;
+    background:
+      repeating-linear-gradient(90deg, rgba(31,28,22,.13) 0 1px, transparent 1px 10%),
+      var(--paper-3);
+  }
+  .evidence-bar i { background: var(--ok); }
+  .evidence-card.warn .evidence-bar i { background: var(--gold); }
+  .evidence-grid { gap: 6px 22px; font-size: 14px; }
+  .evidence-grid b { font-family: var(--serif); font-weight: 500; }
+  .evidence-note { color: var(--ink-3); font-size: 14px; }
+
+  #home .home-entries {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 0;
+    counter-reset: entry;
+  }
+  #home .home-entries .home-card {
+    position: relative; counter-increment: entry;
+    padding: 20px 66px 20px 58px; border: 0; border-bottom: 1px solid var(--line-2);
+    border-radius: 0; background: transparent; cursor: pointer;
+  }
+  /* 汉字序号退到右侧做淡墨小签（配一道细竖线），条目左侧改放线稿图标 */
+  #home .home-entries .home-card:before {
+    content: counter(entry, cjk-decimal);
+    position: absolute;
+    left: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: auto;
+    height: auto;
+    display: block;
+    border: 0;
+    background: none;
+    opacity: 1;
+    font-family: var(--serif);
+    line-height: 1;
+    letter-spacing: 0;
+  }
+  #home .home-entries .home-card:after {
+    content: ""; position: absolute; right: 56px; top: 50%;
+    width: 1px; height: 22px; margin-top: -11px;
+    background: rgba(31,28,22,.13);
+  }
+  #home .home-entries .he-ic {
+    position: absolute; left: 14px; top: 50%; margin-top: -15px;
+    width: 30px; height: 30px; padding: 6px; box-sizing: border-box;
+    border: 1px solid rgba(163,53,44,.26); background: rgba(250,246,236,.7);
+    color: var(--crimson);
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  #home .home-entries .home-card:hover {
+    transform: none;
+  }
+  #home .home-entries .home-card:hover .hc-v { color: var(--crimson); }
+  #home .home-entries .home-card:hover .he-ic {
+    background: var(--crimson); border-color: var(--crimson); color: #F8F1DF;
+  }
+  #home .home-entries .home-card .hc-v { font-size: 20px; margin: 7px 0 5px; }
+  #home .home-entries .home-card .hc-k { font-size: 14px; letter-spacing: .12em; }
+  #home .home-entries .home-card .hc-n { font-size: 14px; }
+
+  .home-note {
+    margin-top: 26px;
+    border-left: 2px solid var(--gold);
+    padding: 10px 0 10px 16px;
+    background: none;
+    font-family: var(--kai);
+    font-size: 16px;
+    color: var(--ink-2);
+  }
+  .home-note b { font-family: var(--serif); font-weight: 500; color: var(--ink); }
+
+  /* 疑点页的统计卡 */
+  .anomaly-card {
+    border-left: 2px solid var(--line);
+  }
+  .anomaly-card .ac-title {
+    font-family: var(--serif);
+  }
+  
+

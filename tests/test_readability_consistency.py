@@ -13,6 +13,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 TEMPLATE_BASES = ("template", "skills/novel-atlas/template")
 
 
@@ -60,7 +66,7 @@ class TokenContrastTest(unittest.TestCase):
     """色值令牌：正文小字在纸色底上不低于 4.5:1。"""
 
     def test_theme_tokens_meet_wcag_aa(self):
-        css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(ROOT / "template")
         paper, paper2, paper3 = (last_token(css, n) for n in ("--paper", "--paper-2", "--paper-3"))
         self.assertEqual((paper, paper2, paper3), ("#F3EEE2", "#FAF6EC", "#E9E1D0"),
                          "纸色令牌与预期不一致")
@@ -106,7 +112,7 @@ class TokenContrastTest(unittest.TestCase):
 class ReadabilityConsistencyStructureTest(unittest.TestCase):
     def _assert_base(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
-        css = (base / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(base)
         foundation = module_js(base, "00-foundation.js")
         graph = module_js(base, "10-graph.js")
         interaction = module_js(base, "20-graph-interaction.js")

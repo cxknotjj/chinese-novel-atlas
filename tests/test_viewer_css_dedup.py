@@ -16,9 +16,20 @@ import re
 import unittest
 from pathlib import Path
 
+import sys
+
 ROOT = Path(__file__).resolve().parent.parent
-CSS = ROOT / "template" / "viewer.css"
+sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source  # noqa: E402
+
+# 仓库源是按职责拆的多个 *.css；测试统一在拼接后的 CSS 上断言。
+# skill 副本仍是单文件 viewer.css。
+CSS_TEXT = load_css_source(ROOT / "template" / "viewer.html")
 VENDOR_CSS = ROOT / "skills" / "novel-atlas" / "template" / "viewer.css"
+
+
+def css_text():
+    return CSS_TEXT
 
 # 这些控件只允许用主题变量或 none/transparent 等关键字，不写死 #rgb/rgba
 NO_LITERAL_COLOR_SELECTORS = (
@@ -103,7 +114,7 @@ class ViewerCssDedupTest(unittest.TestCase):
         这是合并算法的输出不变量——若某规则的所有声明都被后面覆盖，它就是可被安全
         删除的冗余，重构应已删掉。残留说明覆盖层技术债没清干净。
         """
-        rules = parse_rules(CSS.read_text(encoding="utf-8"))
+        rules = parse_rules(css_text())
         groups = {}
         for bi, (sels, ctx, decls) in enumerate(rules):
             # @keyframes 等非 media 上下文不参与
@@ -150,19 +161,19 @@ class ViewerCssDedupTest(unittest.TestCase):
                 self.fail(f"冗余规则未清除：第 {bi} 条 {sels} (ctx={ctx}) 的所有选择器声明全被后续覆盖")
 
     def test_single_root(self):
-        css = CSS.read_text(encoding="utf-8")
+        css = css_text()
         self.assertEqual(len(re.findall(r":root\s*\{", css)), 1,
                          ":root 应唯一定义（主题令牌单点真相）")
 
     def test_var_references_defined(self):
-        css = CSS.read_text(encoding="utf-8")
+        css = css_text()
         defined = set(re.findall(r"( --[\w-]+)\s*:", " " + css))
         used = set(re.findall(r"var\(( --[\w-]+)", " " + css))
         undefined = {v.strip() for v in used} - {v.strip() for v in defined}
         self.assertEqual(undefined, set(), f"引用了未定义的 CSS 变量: {sorted(undefined)}")
 
     def test_key_controls_no_hardcoded_color(self):
-        css = mask_comments(CSS.read_text(encoding="utf-8"))
+        css = mask_comments(css_text())
         for sel in NO_LITERAL_COLOR_SELECTORS:
             for m in re.finditer(re.escape(sel) + r"\s*\{([^}]*)\}", css):
                 body = m.group(1)
@@ -171,12 +182,21 @@ class ViewerCssDedupTest(unittest.TestCase):
                                  f"{sel} 不应写死色值，应使用主题变量：{literals}")
 
     def test_brackets_balanced(self):
-        css = CSS.read_text(encoding="utf-8")
+        css = css_text()
         self.assertEqual(css.count("{"), css.count("}"), "CSS 大括号不配平")
 
     def test_vendor_matches_source(self):
-        self.assertEqual(CSS.read_bytes(), VENDOR_CSS.read_bytes(),
-                         "skill 副本 CSS 与源不一致，请跑 sync_skills.py")
+        self.assertEqual(CSS_TEXT.encode("utf-8"), VENDOR_CSS.read_bytes(),
+                         "skill 副本 viewer.css 与仓库多 CSS 拼接结果不一致，请跑 sync_skills.py")
+
+    def test_split_is_byte_reproducible(self):
+        """按文件名顺序拼接仓库 template/*.css 必须逐字节还原 skill 包 viewer.css。"""
+        files = sorted((ROOT / "template").glob("*.css"))
+        self.assertGreater(len(files), 1, "CSS 应已拆分为多个职责文件")
+        joined = "".join(p.read_text(encoding="utf-8") for p in files)
+        self.assertEqual(joined, CSS_TEXT, "拼接结果与 load_css_source 不一致")
+        self.assertEqual(joined.encode("utf-8"), VENDOR_CSS.read_bytes(),
+                         "拼接结果与 skill 副本 viewer.css 不一致")
 
 
 if __name__ == "__main__":

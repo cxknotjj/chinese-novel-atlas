@@ -13,6 +13,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 
 STATE_RE = re.compile(
     r"const PAGER_SIZES = \[[\s\S]*?function pageSizeOf\(attr\) \{.*?\n  \}", re.S
@@ -58,7 +64,7 @@ class PagerPageSizeTest(unittest.TestCase):
 
     def test_pager_size_styling_matches_pager_buttons(self):
         """分页条下拉沿用分页按钮的下划线文字风格；样式唯一定义，不再靠覆盖层。"""
-        css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(ROOT / "template")
         blocks = re.findall(r"\.pager select\.pager-size\s*\{[^}]*\}", css)
         self.assertEqual(len(blocks), 1, f"pager-size 样式应唯一定义，实际 {len(blocks)} 处")
         themed = blocks[0]

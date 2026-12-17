@@ -37,8 +37,8 @@ from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # no
 from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # noqa: E402
                                        ROOT, _inline_stats, asset_source,
                                        inline_assets, inline_images,
-                                       load_asset_manifest, load_viewer_source,
-                                       resolve_asset_manifest)
+                                       load_asset_manifest, load_css_source,
+                                       load_viewer_source, resolve_asset_manifest)
 from novel_atlas.export.web import _lazy_stats, _write_lazy_web  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
@@ -120,10 +120,12 @@ def main():
 
     tpl = tpl_path.read_text(encoding="utf-8")
     asset_sources = [tpl]
-    for name in ("viewer.css",):
-        p = tpl_path.parent / name
-        if p.exists():
-            asset_sources.append(p.read_text(encoding="utf-8"))
+    # CSS 源按文件名顺序拼接（仓库多文件 / skill 包单文件，统一走 load_css_source），
+    # 占位扫描要覆盖拼接后的完整 CSS，否则分散在职责文件里的 __ASSET__ 会漏掉。
+    try:
+        asset_sources.append(load_css_source(tpl_path))
+    except SystemExit:
+        pass
     if (tpl_path.parent / "viewer.js").exists():
         try:
             asset_sources.append(load_viewer_source(tpl_path))

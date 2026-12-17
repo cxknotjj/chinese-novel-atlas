@@ -1,0 +1,19 @@
+  /* ================================================================
+     侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
+     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
+     原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
+     ================================================================ */
+  @media (max-width: 900px) {
+    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
+    .rail-links .rail-gh { display: none; }
+    .rail-fb {
+      gap: 5px; height: 28px; padding: 0 11px;
+      border: 1px solid transparent; border-radius: 999px;
+      color: #241E14; background: linear-gradient(180deg, #EAC884, #D2A355);
+      font-size: 14px; letter-spacing: .02em;
+      box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
+    }
+    .rail-fb .fb-gh-icon { display: block; }
+    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
+  }
+  @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }

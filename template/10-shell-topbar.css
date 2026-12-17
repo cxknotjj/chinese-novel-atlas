@@ -1,0 +1,66 @@
+  /* ---------- 读者进度条 ---------- */
+  #readerBar {
+    overflow: hidden;
+    flex: none;
+  }
+  #readerBar .reader-progress {
+    display: flex;
+    align-items: center;
+    flex: none;
+  }
+  
+  #readerBar input[type=range] {
+    accent-color: var(--crimson);
+  }
+  #readerBar .rp-step, #readerBar .rp-all {
+    font: inherit;
+    cursor: pointer;
+  }
+  
+  #readerBar .rp-step:disabled, #readerBar .rp-all:disabled { opacity: .4; cursor: default; }
+  #readerBar #cutoffLabel {
+    white-space: nowrap;
+  }
+  #readerBar .reader-hint {
+    color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  
+
+  
+
+  /* ---------- 总览 / 疑点 ---------- */
+  .home-hero {
+    border: 1px solid var(--line); border-radius: 14px; background:
+      linear-gradient(135deg, #FFFDF8 0%, #F7F1E5 55%, #F1E8D8 100%);
+    padding: 28px 30px 24px; margin-bottom: 18px; position: relative; overflow: hidden;
+  }
+  .home-hero:after {
+    content: "舆"; position: absolute; right: 24px; top: 16px; font-size: 54px;
+    color: rgba(166,49,74,0.08); font-family: "Songti SC", "STSong", serif;
+  }
+  
+  
+  
+  
+  
+  .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .home-card {
+    position: relative; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+    padding: 14px 15px; cursor: pointer;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+  }
+  .home-card:not(.static):before {
+    content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px;
+    border-radius: 2px; background: var(--gold); opacity: 0; transition: opacity .15s;
+  }
+  .home-card:not(.static):hover:before { opacity: 1; }
+  .home-card:hover { border-color: #C9C2B2; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(43,42,38,.05); }
+  .home-card.static { cursor: default; }
+  .home-card.static:hover { border-color: var(--line); transform: none; }
+  
+  
+  
+  
+  .home-note {
+    margin: 16px 0 0;
+  }

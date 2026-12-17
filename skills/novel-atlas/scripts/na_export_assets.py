@@ -112,6 +112,20 @@ def inline_images(text, tpl_path, mode="inline", out_dir=None):
     return ASSET_RE.sub(repl, text)
 
 
+def load_css_source(tpl_path: Path) -> str:
+    """按文件名顺序拼接 template/*.css。
+
+    仓库源是多个职责文件（00-reset.css … 99-shell-footer.css）；skill 包里是
+    sync_skills.py 生成好的单个 viewer.css。两种情况都用同一套 glob 逻辑，
+    文件名前缀即优先级，拼接顺序必须与拆分前逐字节一致。
+    """
+    files = sorted(p for p in tpl_path.parent.glob("*.css") if p.is_file())
+    if not files:
+        raise SystemExit(f"找不到样式源 {tpl_path.parent}/*.css")
+    # 各源文件按行切割、自带结尾换行，直接拼接即可逐字节还原拆分前的单文件
+    return "".join(p.read_text(encoding="utf-8") for p in files)
+
+
 def load_viewer_source(tpl_path):
     """template/viewer.js 是薄入口；模块平铺在 template/*.js，按文件名拼接。
 
@@ -133,10 +147,7 @@ def load_viewer_source(tpl_path):
 def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
     """把模板目录里的 viewer.css / viewer.js 组装并内联回 HTML 骨架。"""
     if CSS_TAG in tpl:
-        css_path = tpl_path.parent / "viewer.css"
-        if not css_path.exists():
-            raise SystemExit(f"找不到样式源 {css_path}")
-        css = css_path.read_text(encoding="utf-8")
+        css = load_css_source(tpl_path)
         tpl = tpl.replace(CSS_TAG, inline_images(css, tpl_path, mode, out_dir), 1)
     if JS_TAG in tpl:
         js = load_viewer_source(tpl_path)

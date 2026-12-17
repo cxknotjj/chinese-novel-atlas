@@ -1,0 +1,71 @@
+  /* ---------- 右侧档案面板 ---------- */
+  aside {
+    padding: 28px 28px 48px;
+    background: var(--paper-2);
+  }
+  aside.open { animation: panelIn .24s cubic-bezier(.2,.8,.2,1); }
+  .panel-close { top: 18px; right: 18px; font-size: 24px; }
+  .ent-name {
+    font-family: var(--serif); font-size: 25px; font-weight: 500;
+    letter-spacing: .06em; padding-right: 30px;
+  }
+  .ent-meta { font-size: 14px; letter-spacing: .05em; color: var(--ink-3); }
+  .chip { border-radius: 1px; background: rgba(233,225,208,.55); font-size: 14px; }
+  .chip.grp { color: #fff; }
+  .ent-desc {
+    font-size: 16px;
+    color: #4A4438;
+  }
+  .sec-title {
+    font-family: var(--serif);
+    letter-spacing: .16em;
+    color: var(--ink-2);
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .rel-item { border-bottom: 1px dashed var(--line-2); padding: 8px 0; }
+  .rel-item:hover .rel-name { color: var(--crimson); }
+  .attrs { line-height: 2; }
+  .power-row { border-bottom: 1px dashed var(--line-2); }
+
+  /* ---------- 搜索面板 ---------- */
+  #searchPanel {
+    top: 84px;
+    right: 30px;
+    border-radius: 1px;
+    padding: 10px;
+  }
+  #searchPanel .sp-row:hover { background: rgba(163,53,44,.05); }
+  #searchPanel .sp-name { font-family: var(--serif); }
+
+  /* ---------- 各卷题名：真实 h2，读屏可读、可选中 ---------- */
+  .view h2.view-title {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--ink);
+    padding: 0 0 13px 16px;
+    margin: 2px 0 20px;
+    border-bottom: 0;
+  }
+  .view h2.view-title:before { content: none; }
+
+  /* 全书面信息提示压成页边小字，避免打断条目阅读 */
+  .spoiler-badge {
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    color: var(--ink-3);
+    padding: 0 0 0 7px;
+    margin-left: 7px;
+    vertical-align: 1px;
+    letter-spacing: .03em;
+    font-weight: 400;
+  }
+

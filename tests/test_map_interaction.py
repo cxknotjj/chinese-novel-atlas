@@ -8,6 +8,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 VIEWER = ROOT / "template"
 
 
@@ -20,7 +26,7 @@ class MapInteractionContractTest(unittest.TestCase):
     def test_pointer_drag_and_live_zoom_label(self):
         ui = read_viewer()
         model = read_viewer()
-        css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(ROOT / "template")
 
         for handler in ("onpointerdown", "onpointermove", "onpointerup", "onpointercancel"):
             self.assertIn(handler, ui, f"缺少 {handler}：触屏/鼠标拖拽会失效")

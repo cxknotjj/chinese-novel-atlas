@@ -1,0 +1,70 @@
+
+  
+  * { box-sizing: border-box; }
+  /* hidden 属性必须真的隐藏。本文件里 .map-fallback / .map-tray 等用了 display:flex，
+     类选择器优先级高于 UA 的 [hidden]{display:none}，会让一个 position:absolute;inset:0
+     的透明层盖住地图画布，吃掉滚轮与右键事件。 */
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    flex-direction: column;
+    background: var(--paper);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 实体类型图标：人物 / 势力 / 器物 / 妖兽 */
+  .entity-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none; width: 16px; height: 16px;
+    color: var(--ink-2); vertical-align: -3px;
+  }
+  .entity-icon svg {
+    width: 100%; height: 100%; display: block;
+    fill: none; stroke: currentColor; stroke-width: 1.65;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .entity-icon-character { color: var(--crimson); }
+  .entity-icon-org { color: var(--indigo); }
+  .entity-icon-item { color: var(--gold); }
+  .entity-icon-creature { color: var(--ok); }
+  .entity-icon-sm { width: 14px; height: 14px; }
+  .entity-icon-lg { width: 20px; height: 20px; }
+
+  /* GitHub 图标与 Star 文案：卷目底部入口（.rail-gh）使用 */
+  .gh-star-icon { width: 15px; height: 15px; flex: none; display: block; }
+  .gh-star-text b { font-weight: 700; }
+
+  header {
+    flex-wrap: nowrap;
+    flex: none;
+    width: 100%;
+  }
+  
+  .brand h1 {
+    white-space: nowrap;
+  }
+  .brand .tag {
+    white-space: nowrap;
+  }
+  
+  
+  
+  .stats span { white-space: nowrap; }
+
+  .tabs { display: flex; gap: 1px; margin-left: 0; flex: none; }
+  .tab {
+    padding: 6px 12px; font-size: 16px; color: var(--ink-2);
+    background: none; border: none; border-radius: 6px; cursor: pointer;
+    font-family: inherit; white-space: nowrap;
+  }
+  .tab:hover { background: rgba(0,0,0,0.035); }
+  .tab.on {
+    background: rgba(166,49,74,.08); color: var(--crimson);
+    box-shadow: inset 0 -2px 0 var(--crimson);
+  }
+  .tab .dot {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--danger); margin-left: 5px; vertical-align: middle;
+  }
+

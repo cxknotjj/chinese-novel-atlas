@@ -1,0 +1,75 @@
+  /* ============================================================
+     2026-12 · 字号等级（可读性）
+     H1 32/24 · H2 24/20 · H3 18 · 正文 16 · 辅助 14 · 最小 12
+     只调字号与必要的容器宽度，不改信息架构。
+     ============================================================ */
+  .brand h1 { font-size: 32px; }
+  .rail .tab { font-size: 16px; }
+  .view h2 { font-size: 24px; }
+  .card .n, #wiki .card .n { font-size: 18px; }
+  .anomaly-card .ac-title, .ch-title { font-size: 18px; }
+  .home-entries .home-card .hc-v { font-size: 24px; }
+  .sec-title, .geo-sec-title { font-size: 16px; }
+  .power-extra-card h3 { font-size: 18px; }
+  aside { width: 400px; }
+  .ent-desc, .fs-content, .home-sub, .home-note { line-height: 1.75; }
+
+  @media (max-width: 900px) {
+    .brand h1 { font-size: 24px; }
+    .view h2 { font-size: 20px; }
+    .home-title { font-size: 32px; }
+    .card .n, #wiki .card .n { font-size: 18px; }
+  }
+  @media (max-width: 800px) {
+    aside { width: 100%; }
+  }
+
+  /* 字号收口：small 不跟随 83.3% 缩水；表格与图表的窄列补宽，避免新字号把词拆开 */
+  small { font-size: 12px; }
+  #geo .geo-lv, #geo .geo-path-lv { font-size: 12px; }
+  #geo .geo-stage-chip { min-width: 0; }
+  #geo .geo-stage-chip b { white-space: nowrap; }
+  #power .power-table td:nth-child(3) { white-space: nowrap; }
+  .power-toolbar { flex-wrap: wrap; row-gap: 4px; }
+  .power-toolbar > span, .power-toolbar .power-filter { white-space: nowrap; }
+  #realms .gantt-row { grid-template-columns: 110px minmax(0,1fr) 124px; gap: 8px; height: 30px; }
+  #realms .gantt-name, #realms .gantt-now { font-size: 14px; }
+  .head-search input { width: 200px; }
+  .head-search input:focus { width: 240px; }
+
+  @media (max-width: 900px) {
+    #realms .gantt-row { grid-template-columns: 70px minmax(0,1fr) 96px; gap: 6px; }
+    #realms .gantt-name { font-size: 12px; }
+    #realms .gantt-now { font-size: 12px; }
+    .head-search input { width: 130px; }
+  }
+  @media (max-width: 600px) {
+    .head-search input { width: 120px; }
+  }
+
+  #geo .geo-stage-chip span { white-space: nowrap; }
+  #rhythm .ch-row { grid-template-columns: 66px minmax(0, 1fr) auto; }
+  #rhythm .ch-no { white-space: nowrap; }
+
+  #geo .geo-detail-title { font-size: 28px; }
+
+@media (max-width: 900px) {
+  #geo .geo-detail-title { font-size: 24px; }
+}
+
+  /* 说明性小标与表内章节号按辅助文字 14px，仅装饰英文、徽章与版权留在 12px */
+  .k, .home-kicker, .home-card .hc-k, .hc-k { font-size: 14px; }
+  .pager-total, .pager-gap, .sample-note { font-size: 14px; }
+  #power .power-table small, .power-table small { font-size: 14px; }
+
+  #power .power-metric .k, #rhythm .metric .k, #foreshadow .fs-stat .k { font-size: 14px; letter-spacing: .18em; }
+  .power-place small, .power-sub { font-size: 14px; }
+
+  #home .home-card .hc-k, #anomalies .anomaly-card .hc-k, .hc-k { font-size: 14px; }
+  .spoiler-badge, .card-type-name { font-size: 14px; }
+  #geo .geo-lv, #geo .geo-owner { font-size: 14px; }
+
+  .view h2 .n, .evidence-kicker { font-size: 14px; }
+
+  #realms .rs { word-break: keep-all; }
+

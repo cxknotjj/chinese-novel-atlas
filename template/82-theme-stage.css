@@ -1,0 +1,357 @@
+  /* ---------- 图谱 ---------- */
+  #stage {
+    background:
+      radial-gradient(90% 70% at 50% 0%, rgba(255,255,255,.6), transparent 62%),
+      var(--paper);
+  }
+  #graphTools {
+    left: 22px;
+    top: 20px;
+    gap: 5px;
+    padding: 7px 9px;
+    border-radius: 1px;
+  }
+  #graphTools .gt-label { font-family: var(--serif); letter-spacing: .1em; color: var(--ink-2); }
+  #graphTools button {
+    font-size: 14px;
+    padding: 4px 9px;
+  }
+  #graphTools button.on { background: var(--crimson); color: #F8F1DF; }
+  #graphTools select { border-radius: 1px; background: var(--paper-2); font-size: 14px; }
+  #legend {
+    left: 22px;
+    bottom: 20px;
+    max-width: 380px;
+    max-height: 44vh;
+    padding: 11px 13px;
+    border-radius: 1px;
+    backdrop-filter: blur(6px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  #legend::-webkit-scrollbar { width: 6px; }
+  #legend::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
+  #legend .legend-types { border-bottom: 1px solid var(--line-2); padding-bottom: 6px; }
+  #legend .legend-isolated { color: var(--ink-3); }
+  #hint { right: 22px; bottom: 18px; font-size: 14px; letter-spacing: .04em; }
+  canvas { background: transparent; }
+
+  /* ---------- 百科 ---------- */
+  /* 分类切换条：随内容正常排布，横向可滚动，移动端与桌面共用 */
+  #wiki .wiki-tabs {
+    display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 26px;
+    margin: 0 0 2px; padding: 12px 0 0;
+    overflow-x: auto; overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
+  #wiki .wiki-tab {
+    flex: none; position: relative;
+    border: 0; border-bottom: 1px solid transparent; background: none;
+    padding: 0 0 9px; cursor: pointer; white-space: nowrap;
+    font-family: var(--serif); font-size: 15px; letter-spacing: .12em;
+    color: var(--ink-3);
+    transition: color .18s, border-color .18s;
+  }
+  #wiki .wiki-tab .n {
+    font-family: inherit; font-size: 12px; letter-spacing: .04em;
+    margin-left: 6px; color: var(--ink-3);
+  }
+  #wiki .wiki-tab:hover:not(:disabled) { color: var(--ink); }
+  #wiki .wiki-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
+  #wiki .wiki-tab.on .n { color: var(--crimson); }
+  #wiki .wiki-tab:disabled { opacity: .32; cursor: default; }
+  #wiki .grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0 46px;
+  }
+  #wiki .card {
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: transparent; padding: 15px 0 14px;
+  }
+  #wiki .card:hover { background: rgba(163,53,44,.03); transform: none; }
+  #wiki .card .n {
+    font-family: var(--serif);
+    font-weight: 500;
+    letter-spacing: .04em;
+    margin-bottom: 5px;
+  }
+  #wiki .card:hover .n { color: var(--crimson); }
+  #wiki .card-type {
+    background: none; padding: 0; margin-bottom: 7px; border-radius: 0;
+    color: var(--ink-3); font-size: 12px; letter-spacing: .14em;
+  }
+  #wiki .card-type .entity-icon { width: 12px; height: 12px; }
+  #wiki .card .d { font-size: 14px; line-height: 1.7; color: var(--ink-3); }
+
+  .pager { margin: 24px 0 6px; gap: 0; }
+  .pager button {
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: none;
+    min-width: 30px;
+    height: 28px;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .pager button:hover:not(:disabled) { background: none; color: var(--crimson); border-bottom-color: var(--crimson); }
+  
+  .pager button:disabled { opacity: .3; }
+  /* 每页条数下拉沿用分页按钮的「下划线文字」风格，不要白底实框 */
+  .pager select.pager-size {
+    margin-left: 10px; height: 28px; padding: 0 2px;
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; color: var(--ink-3); font: inherit; font-size: 14px;
+    outline: none; cursor: pointer;
+  }
+  .pager select.pager-size:hover { color: var(--crimson); border-bottom-color: var(--crimson); }
+
+  /* ---------- 地点志 ---------- */
+  #geo .geo-note { max-width: 1040px; font-size: 14px; color: var(--ink-3); }
+  #geo .geo-stage-strip {
+    display: flex; flex-wrap: nowrap; gap: 0; overflow-x: auto;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    margin-bottom: 24px; scrollbar-width: none;
+  }
+  #geo .geo-stage-strip::-webkit-scrollbar { display: none; }
+  #geo .geo-stage-chip {
+    flex: 1 0 170px; border: 0; border-right: 1px solid var(--line-2);
+    border-radius: 0; background: transparent; padding: 12px 15px;
+    font-size: 14px;
+  }
+  #geo .geo-stage-chip:last-child { border-right: 0; }
+  #geo .geo-stage-chip b { font-family: var(--serif); font-size: 16px; display: block; margin-top: 3px; }
+  #geo .geo-stage-chip span { display: block; margin-top: 1px; }
+  #geo .geo-layout { grid-template-columns: minmax(360px, .74fr) minmax(0, 1.26fr); gap: 28px; }
+  #geo .geo-tree-panel {
+    border-radius: 1px;
+  }
+  #geo .geo-tree-head {
+    padding: 15px 16px; border-bottom: 1px solid var(--line);
+  }
+  #geo .geo-tree-head b { font-family: var(--serif); font-size: 14px; letter-spacing: .06em; }
+  #geo .geo-row { min-height: 34px; border-bottom: 1px solid rgba(232,223,205,.6); }
+  #geo .geo-row:hover { background: rgba(163,53,44,.035); }
+  #geo .geo-row.on { background: rgba(163,53,44,.07); box-shadow: inset 2px 0 var(--crimson); }
+  #geo .geo-name { font-size: 16px; }
+  #geo .geo-lv { border-radius: 1px; font-family: var(--sans); }
+  #geo .geo-detail {
+    border-radius: 1px;
+    padding: 28px 32px 32px;
+  }
+  #geo .geo-detail-title {
+    font-family: var(--serif);
+    font-weight: 500;
+    letter-spacing: .08em;
+    margin-bottom: 6px;
+  }
+  #geo .geo-meta { font-size: 14px; letter-spacing: .05em; color: var(--ink-3); }
+  #geo .geo-badge { border-radius: 1px; background: transparent; }
+  #geo .geo-desc { font-size: 16px; line-height: 1.95; max-width: 780px; }
+  #geo .geo-sec-title {
+    font-family: var(--serif); font-size: 16px; letter-spacing: .14em;
+    color: var(--ink-2); border-top: 1px solid var(--line-2); padding-top: 14px;
+    margin: 20px 0 9px; display: flex; align-items: center; gap: 8px;
+  }
+  #geo .geo-sec-title:before {
+    content: ""; width: 5px; height: 5px; background: var(--crimson); flex: none;
+  }
+  #geo .geo-chip, #geo .geo-org-link, #geo .geo-jump { font-family: inherit; }
+  
+  
+  #geo .geo-chip-ch { color: var(--ink-3); }
+  #geo .geo-ev-tag { color: var(--ink-3); }
+  #geo .geo-ev-row { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+  #geo .geo-ev-ch { white-space: nowrap; }
+
+  /* ---------- 地图 ---------- */
+  #map { padding: 16px 24px 12px; display: flex; flex-direction: column; }
+  #map .map-wrap { gap: 10px; height: 100%; }
+  #map .map-toolbar { padding: 0 2px; }
+  #map .map-mode { border-radius: 1px; background: rgba(250,246,236,.8); }
+  #map .map-mode button { padding: 6px 14px; font-size: 14px; letter-spacing: .04em; }
+  #map .map-mode button.on { background: var(--crimson); }
+  #map .map-edit button, #map .map-inspector, #map .map-inspector button,
+  #map .map-zoom button, #map .map-chip { border-radius: 1px; }
+  #map .map-stage {
+    border: 1px solid #C4B08C; border-radius: 1px;
+    background: #E8DBC1;
+    box-shadow: 0 26px 60px rgba(74,58,32,.10);
+  }
+  #map .map-note-bar { background: rgba(250,246,236,.6); border: 1px dashed var(--line); border-radius: 1px; }
+  #map .map-legend {
+    border-radius: 1px; background: rgba(250,246,236,.92);
+    border: 1px solid rgba(196,176,140,.6);
+  }
+  #map .map-footer { font-size: 14px; }
+  #map .map-zoom .map-zoom-value { color: var(--ink); }
+  #map .map-inspector { background: rgba(250,246,236,.85); }
+  #map .map-drawer { border-radius: 1px; }
+
+  /* ---------- 版图 ---------- */
+  #power .power-note { max-width: 1080px; }
+  #power .power-metrics {
+    display: flex;
+    gap: 0;
+    margin-bottom: 20px;
+  }
+  #power .power-metric {
+    flex: 1; min-width: 0; border: 0; border-right: 1px solid var(--line-2);
+    border-radius: 0; background: none; padding: 15px 18px;
+  }
+  #power .power-metric:last-child { border-right: 0; }
+  #power .power-metric .v { font-family: var(--serif); font-size: 28px; font-weight: 500; }
+  
+  #power .power-filter {
+    font-size: 14px;
+  }
+  
+  #power .power-wrap {
+    border-radius: 1px;
+  }
+  #power .power-table { font-size: 14px; }
+  #power .power-table th {
+    font-family: var(--serif);
+    font-size: 14px;
+    padding: 12px 14px;
+    position: static;
+  }
+  #power .power-table td {
+    padding: 13px 14px;
+  }
+  
+  #power .power-org { font-family: var(--serif); font-size: 16px; letter-spacing: .04em; }
+  #power .power-table th:nth-child(1) { width: 190px; }
+  #power .power-place {
+    border-radius: 1px;
+    border-color: var(--line-2);
+    font-size: 14px;
+  }
+  
+  #power .power-extra-card h3 { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; }
+
+  /* ---------- 节奏 ---------- */
+  #rhythm .sample-note {
+    border-radius: 1px;
+  }
+  #rhythm .metric-row {
+    display: flex;
+    gap: 0;
+    margin-bottom: 22px;
+  }
+  #rhythm .metric {
+    flex: 1; border: 0; border-right: 1px solid var(--line-2);
+    border-radius: 0; background: none; padding: 15px 20px;
+  }
+  #rhythm .metric:last-child { border-right: 0; }
+  
+  #rhythm .metric .v { font-family: var(--serif); font-size: 28px; font-weight: 500; }
+  #rhythm .rhythm-wrap {
+    border-radius: 1px;
+    padding: 18px 16px 8px;
+  }
+  /* 情绪色例：与张力曲线的散点同色，解释「颜色为情绪」 */
+  #rhythm .rhythm-legend {
+    display: flex; flex-wrap: wrap; gap: 4px 14px;
+    margin-top: 6px; padding: 8px 2px 4px;
+    border-top: 1px dashed var(--line-2);
+    font-size: 14px; color: var(--ink-3);
+  }
+  #rhythm .rhythm-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  #rhythm .rhythm-legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #rhythm .ch-sort {
+    margin-left: auto; flex: none; max-width: 44vw; height: 28px; padding: 0 2px;
+    border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+    background: none; color: var(--ink-3); font-size: 14px; font-family: inherit;
+    outline: none; cursor: pointer;
+  }
+  #rhythm .ch-list { border-top: 1px solid var(--line); }
+  #rhythm .ch-row { padding: 13px 4px; border-bottom: 1px solid var(--line-2); }
+  #rhythm .ch-row:hover { background: rgba(163,53,44,.03); }
+  #rhythm .ch-title { font-family: var(--serif); font-size: 16px; letter-spacing: .03em; }
+  #rhythm .ch-hook { color: var(--ink-3); font-size: 14px; }
+  
+
+  /* ---------- 境界 ---------- */
+  #realms .realm-ladder {
+    display: flex;
+    gap: 0;
+    margin-bottom: 8px;
+  }
+  #realms .realm-step {
+    flex: 1; min-width: 0; border: 0; border-right: 1px solid var(--line-2);
+    border-left-width: 3px; border-left-style: solid;
+    border-radius: 0; padding: 15px 13px 13px;
+    background: transparent !important;
+  }
+  #realms .realm-step:last-child { border-right: 0; }
+  #realms .realm-step .rn { font-family: var(--serif); font-size: 20px; letter-spacing: .1em; margin-bottom: 6px; }
+  #realms .realm-step .rs { font-size: 14px; color: var(--ink-3); line-height: 1.6; }
+  #realms .realm-step .rbar { margin-top: 10px; gap: 1px; }
+  #realms .gantt {
+    border-radius: 1px;
+  }
+  #realms .gantt-name {
+    font-family: var(--serif);
+  }
+  #realms .gantt-track { border-radius: 1px; background: rgba(217,206,185,.45); }
+  #realms .battle-row { border-bottom: 1px solid var(--line-2); padding: 11px 4px; }
+  #realms .battle-vs b { font-weight: 400; }
+
+  /* ---------- 伏笔 ---------- */
+  #foreshadow .sample-note {
+    border-radius: 1px;
+    color: var(--gold-ink);
+    line-height: 1.9;
+  }
+  #foreshadow .fs-summary {
+    display: flex;
+    gap: 0;
+    margin-bottom: 20px;
+  }
+  #foreshadow .fs-stat {
+    flex: 1; min-width: 0; border: 0; border-right: 1px solid var(--line-2);
+    border-radius: 0; background: none; padding: 16px 18px;
+  }
+  #foreshadow .fs-stat:last-child { border-right: 0; }
+  #foreshadow .fs-stat .v { font-family: var(--serif); font-size: 28px; font-weight: 500; }
+  
+  
+  #foreshadow .fs-stat.alarm { background: rgba(163,53,44,.035); }
+  
+  #foreshadow .fs-row { padding: 18px 4px 16px; border-bottom: 1px solid var(--line-2); }
+  #foreshadow .fs-row:hover { background: rgba(163,53,44,.022); }
+  #foreshadow .fs-content { font-family: var(--serif); font-size: 16px; letter-spacing: .02em; }
+  #foreshadow .fs-meta { font-size: 14px; color: var(--ink-3); }
+  
+  #foreshadow .sample-note { max-width: 1220px; }
+  #foreshadow .fs-evidence {
+    max-width: 1180px;
+    border-left: 2px solid var(--gold);
+    padding: 9px 12px;
+    font-size: 14px;
+    line-height: 1.8;
+    margin: 8px 0 10px;
+  }
+  #foreshadow .fs-bar { height: 3px; background: rgba(217,206,185,.5); }
+  #foreshadow .fs-bar .span { height: 3px; }
+
+  /* ---------- 面板统一层次：纸面高光 + 柔和投影 ---------- */
+  .evidence-card, #home > .home-grid:not(.home-entries),
+  #geo .geo-tree-panel, #geo .geo-detail,
+  #power .power-metrics, #power .power-wrap,
+  #rhythm .metric-row, #rhythm .rhythm-wrap,
+  #realms .realm-ladder, #realms .gantt,
+  #foreshadow .fs-summary {
+    background-image: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,0) 58%);
+    box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 22px 46px -32px rgba(70,55,30,.5);
+  }
+

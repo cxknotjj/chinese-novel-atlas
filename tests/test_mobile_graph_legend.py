@@ -8,12 +8,18 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 
 
 class MobileGraphLegendTest(unittest.TestCase):
     def assert_mobile_legend(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
-        css = (base / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(base)
         # 仓库里模块平铺在 template/；skill 只放合并后的 viewer.js
         module = base / "90-search-boot.js"
         js = module.read_text(encoding="utf-8") if module.exists() \
@@ -47,7 +53,7 @@ class ViewLoadingStateTest(unittest.TestCase):
 
     def assert_loading_state(self, base: Path, label: str) -> None:
         html = (base / "viewer.html").read_text(encoding="utf-8")
-        css = (base / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(base)
         module = base / "30-views.js"
         js = module.read_text(encoding="utf-8") if module.exists() \
             else (base / "viewer.js").read_text(encoding="utf-8")

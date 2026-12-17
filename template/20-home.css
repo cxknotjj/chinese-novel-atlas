@@ -1,0 +1,72 @@
+  /* 短样本疑点判定禁用 / 简介含全书信息：显式提示，不输出干净的 0 */
+  .analysis-banner {
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  .spoiler-badge {
+    display: inline-block;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  /* 证据覆盖率：读者能直接看到多少条目带坐标，而不是只听「有证据」 */
+  .evidence-card {
+    margin: 10px 0 0;
+  }
+  
+  .evidence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  
+  
+  
+  .evidence-bar {
+    overflow: hidden;
+  }
+  .evidence-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+  }
+  
+  .evidence-grid {
+    display: flex;
+    flex-wrap: wrap;
+    color: var(--ink-2);
+  }
+  .evidence-grid b {
+    color: var(--ink);
+  }
+  .evidence-note {
+    margin-top: 6px;
+    line-height: 1.7;
+  }
+  .anomaly-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .anomaly-sev {
+    white-space: nowrap;
+  }
+  .anomaly-sev.high { background: #FBEAE7; color: var(--danger); }
+  .anomaly-sev.warning { background: #FBF2E2; color: var(--gold-ink); }
+  .anomaly-sev.info { background: #EEF3F3; color: var(--indigo); }
+  .anomaly-card {
+    margin-bottom: 9px;
+  }
+  .anomaly-card .ac-title {
+    font-weight: 500;
+    margin: 0 0 4px;
+  }
+  .anomaly-card .ac-meta { font-size: 14px; color: var(--ink-3); margin-bottom: 7px; }
+  .anomaly-card .ac-ev {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+    line-height: 1.75;
+  }
+  .anomaly-card .ac-note { margin-top: 7px; font-size: 14px; color: var(--ink-3); }
+  .anomaly-card .ac-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .anomaly-card .ac-actions button {
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .anomaly-card .ac-actions button:hover { border-color: #C9C2B2; }
+  .anomaly-card.verified { opacity: .62; }
+  .anomaly-empty { color: var(--ink-3); font-size: 16px; padding: 18px 0; }
+

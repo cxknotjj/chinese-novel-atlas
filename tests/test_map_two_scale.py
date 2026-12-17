@@ -522,6 +522,12 @@ class DetailShellContractTest(unittest.TestCase):
     """抽屉壳的源码契约：这些行为发生在浏览器里，单测不做完整 DOM 仿真。"""
 
     def _read(self, name):
+        if name == "viewer.css":
+            # CSS 源已按职责拆成多个 *.css，按文件名顺序拼接后再断言
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / "scripts"))
+            from novel_atlas.export.assets import load_css_source
+            return load_css_source(ROOT / "template" / "viewer.html")
         return (ROOT / "template" / name).read_text(encoding="utf-8")
 
     def test_drawer_lives_in_the_map_stage(self):

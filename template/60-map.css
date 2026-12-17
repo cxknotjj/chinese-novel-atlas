@@ -1,0 +1,209 @@
+  /* ---------- 地图视图 ---------- */
+  .map-wrap { display: flex; flex-direction: column; gap: 11px; height: 100%; }
+  .map-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .map-mode { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+  .map-mode button { border: none; background: none; padding: 5px 12px; font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer; }
+  .map-mode button + button { border-left: 1px solid var(--line); }
+  .map-mode button.on { background: var(--ink); color: #fff; }
+  .map-political {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer; user-select: none;
+  }
+  .map-political input { accent-color: var(--crimson); margin: 0; }
+  .map-edit { display: inline-flex; gap: 5px; margin-left: auto; }
+  .map-edit button {
+    border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 4px 9px; font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer;
+  }
+  .map-edit button.on { border-color: var(--crimson); color: var(--crimson); background: #FFF8F5; }
+  .map-edit button:disabled { opacity: .4; cursor: default; }
+  .map-inspector {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px;
+    margin: 0 0 8px; padding: 8px 12px; border: 1px solid #E4DFD4;
+    border-radius: 8px; background: #FCFAF4; font-size: 14px; color: var(--ink-2);
+  }
+  .map-inspector .mi-head { display: inline-flex; align-items: baseline; gap: 7px; }
+  .map-inspector .mi-head b { color: var(--ink); font-weight: 600; }
+  .map-inspector .mi-head span, .map-inspector .mi-tip { color: var(--ink-3); font-size: 14px; }
+  .map-inspector label { display: inline-flex; align-items: center; gap: 5px; }
+  .map-inspector select {
+    border: 1px solid var(--line); border-radius: 5px; background: #fff;
+    padding: 3px 5px; font-size: 14px; font-family: inherit; color: var(--ink-2); max-width: 150px;
+  }
+  .map-inspector button {
+    border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 4px 8px; font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer;
+  }
+  .map-inspector button:disabled { opacity: .4; cursor: default; }
+  .map-toolbar select {
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px;
+    background: #fff; color: var(--ink-2); font-size: 14px; font-family: inherit; outline: none; max-width: 220px;
+  }
+  .map-note-bar {
+    font-size: 14px; color: var(--ink-3); line-height: 1.7;
+    background: #FAF8F3; border: 1px dashed #E4DFD4; border-radius: 8px; padding: 7px 11px;
+  }
+  .map-stage {
+    position: relative; flex: 1; min-height: 460px;
+    border: 1px solid var(--line); border-radius: 11px; background: #E8DCC5; overflow: hidden;
+  }
+  .map-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+  .map-canvas.dragging { cursor: grabbing; }
+  .map-legend {
+    position: absolute; left: 14px; top: 12px; display: flex; flex-wrap: wrap;
+    gap: 4px 11px; max-width: 420px; font-size: 14px; color: var(--ink-2); pointer-events: none;
+    background: rgba(250,248,241,0.88); border: 1px solid rgba(201,194,178,0.5);
+    border-radius: 8px; padding: 6px 10px;
+  }
+  .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .map-legend i.dot { width: 8px; height: 8px; border-radius: 50%; }
+  .map-legend i.dot.lg { width: 11px; height: 11px; }
+  .map-legend i.dot.md { width: 8.5px; height: 8.5px; }
+  .map-legend i.dot.sm { width: 5.5px; height: 5.5px; }
+  .map-legend i.dot.out { background: var(--ink-3); }
+  .map-legend i.dot.hollow { background: #FBF8F1; border: 1.4px solid var(--ink-3); }
+  .map-legend i.void-box { width: 13px; height: 10px; border: 1.4px dashed #C9B98F; border-radius: 3px; background: #F7F3EC; }
+  /* 缩放/导出工具条与地图说明同占一行、放在纸面上方：不再压住纸底角花和地图内容 */
+  .map-subbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .map-subbar .map-note-bar { flex: 1 1 300px; }
+  .map-zoom { display: flex; gap: 4px; z-index: 5; flex: none; margin-left: auto; }
+  .map-zoom button {
+    border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 4px 9px; font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer;
+  }
+  .map-zoom button:hover { border-color: #C9C2B2; }
+  .map-zoom .map-zoom-value {
+    min-width: 54px; text-align: center; font-variant-numeric: tabular-nums;
+    color: var(--ink); letter-spacing: .2px;
+  }
+  .map-legend i.lg-line { width: 16px; height: 0; border-top: 1.6px solid var(--ink-3); border-radius: 0; }
+  .map-legend i.lg-line.dashed { border-top-style: dashed; }
+  .map-legend i.lg-line.dotted { border-top-style: dotted; }
+  .map-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; }
+  .map-fallback .fb-card { max-width: 440px; border: 1px solid #F0E3C8; background: #FDF8EC; border-radius: 11px; padding: 18px 22px; }
+  .map-fallback .fb-title { font-size: 16px; font-weight: 500; color: var(--gold-ink); margin-bottom: 6px; }
+  .map-fallback .fb-body { font-size: 14px; color: var(--ink-2); line-height: 1.7; }
+  .map-fallback button {
+    margin-top: 8px; border: 1px solid var(--line); background: #fff; border-radius: 7px;
+    padding: 6px 13px; font-size: 14px; font-family: inherit; color: var(--ink); cursor: pointer;
+  }
+  .map-fallback button:hover { border-color: #C9C2B2; }
+  .map-tray { border: 1px dashed #D8D2C4; border-radius: 10px; background: #FBF9F4; padding: 10px 13px; }
+  .map-tray-head { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-3); margin-bottom: 7px; }
+  .map-tray-head b { color: var(--ink-2); font-weight: 500; }
+  .map-tray .map-chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .map-chip {
+    border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink-2);
+    padding: 3px 8px; font-size: 14px; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .map-chip:hover { border-color: #C9C2B2; }
+  .map-footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--ink-3); }
+  .map-footer .sat { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+  .map-footer .sat span { background: #F4F1E9; border-radius: 5px; padding: 2px 8px; color: var(--ink-2); }
+  .map-empty { padding: 40px; text-align: center; font-size: 16px; color: var(--ink-3); }
+
+  /* ---------- 局部图抽屉（双尺度）：盖在地图舞台上，工具栏照常可用 ---------- */
+  .map-drawer {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 8;
+    width: min(600px, 92%);
+    display: flex;
+    flex-direction: column;
+    background: #FBF8F1;
+    border: 1px solid #DCD3C0;
+    border-radius: 12px;
+    overflow: hidden;
+    animation: mapDrawerIn 0.24s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes mapDrawerIn {
+    from { opacity: 0; transform: translateX(18px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes mapDrawerUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .md-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 10px 8px 16px; }
+  .md-crumbs {
+    flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center;
+    gap: 2px 0; font-size: 16px; color: var(--ink-3); line-height: 1.7;
+  }
+  .md-crumbs b { font-weight: 500; color: var(--ink-2); padding: 1px 2px; }
+  .md-crumbs b.md-cur { font-weight: 600; color: var(--ink); font-size: 16px; }
+  .md-crumb {
+    border: none; background: none; padding: 1px 4px; border-radius: 4px;
+    font: inherit; color: var(--indigo); cursor: pointer;
+  }
+  .md-crumb:hover { background: rgba(61,107,125,0.10); text-decoration: underline; }
+  .md-close {
+    flex: none; width: 26px; height: 26px; border: none; background: none; border-radius: 6px;
+    font-size: 24px; line-height: 1; color: var(--ink-3); cursor: pointer; font-family: inherit;
+  }
+  .md-close:hover { background: rgba(0,0,0,0.05); color: var(--ink); }
+  .md-tools {
+    display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .md-tools button {
+    border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 4px 9px; font-size: 14px; font-family: inherit; color: var(--ink-2); cursor: pointer;
+  }
+  .md-tools button:hover:not(:disabled) { border-color: #C9C2B2; }
+  .md-tools button:disabled { opacity: .4; cursor: default; }
+  /* 抽屉主体是纵向弹性容器：舞台吃掉剩余高度，画布跟着舞台走。
+     手机上抽屉矮，画布不会因为固定宽高比被截掉半截；绘制按画布实际宽高居中。 */
+  .md-body {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px;
+    display: flex; flex-direction: column;
+  }
+  .md-body::-webkit-scrollbar { width: 8px; }
+  .md-body::-webkit-scrollbar-thumb { background: #E0DCD2; border-radius: 4px; }
+  .md-stage { position: relative; flex: 1 1 230px; min-height: 230px; }
+  .map-detail-canvas { display: block; width: 100%; height: 100%; border-radius: 10px; }
+  /* 每个子地点一个透明按钮：命中范围盖住符号和名字，Tab 能走到，Enter 触发 */
+  .md-kid {
+    position: absolute; width: 84px; height: 50px; transform: translate(-50%, -58%);
+    border: none; background: none; padding: 0; cursor: pointer; border-radius: 8px;
+  }
+  .md-kid:focus-visible { outline: 2px solid var(--crimson); outline-offset: 1px; }
+  .md-list { margin-top: 12px; font-size: 14px; color: var(--ink-3); }
+  .md-list-title { display: block; margin-bottom: 5px; }
+  .md-note { margin: 10px 0 0; font-size: 14px; color: var(--ink-3); line-height: 1.7; }
+  .md-legend {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 16px 10px;
+    border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2);
+  }
+  .md-legend:empty { display: none; }
+  .md-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .md-g { flex: none; width: 10px; height: 10px; }
+  .md-g-square { background: #F3ECD9; border: 1.4px solid #4A4234; }
+  .md-g-triangle { background: #4A4234; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .md-g-diamond {
+    background: #F3ECD9; border: 1.4px solid #4A4234;
+    transform: rotate(45deg) scale(0.78);
+  }
+  .md-g-circle { background: #F3ECD9; border: 1.4px solid #4A4234; border-radius: 50%; }
+  .md-g-dot { width: 6px; height: 6px; margin: 0 2px; background: #4A4234; border-radius: 50%; }
+  .md-g-badge {
+    width: auto; height: auto; padding: 0 4px; border-radius: 999px;
+    background: var(--crimson); color: #F5EBD7; font-size: 12px; font-weight: 600; line-height: 13px;
+  }
+  @media (prefers-reduced-motion: reduce) { .map-drawer { animation: none; } }
+  /* 手机：底部抽屉贴着视口，高约 70vh，主图上方留一条看得见来处；按住头部下滑可关闭。
+     用 fixed 而不是困在地图舞台里——手机上舞台只有四百多像素高，抽屉再高画布也会被裁。 */
+  @media (max-width: 800px) {
+    .map-drawer {
+      position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto;
+      height: 70vh; height: 70dvh;
+      border-radius: 14px 14px 0 0; border-bottom: none;
+      z-index: 30;
+      animation: mapDrawerUp 0.24s cubic-bezier(.2,.8,.2,1);
+    }
+    .md-head { touch-action: none; }
+    .md-legend { gap: 3px 10px; padding: 6px 14px 8px; }
+  }
+

@@ -30,6 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
+sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source  # noqa: E402  (与 build 共用拼接逻辑)
 
 # 副本里不需要的编译产物与空目录
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache"}
@@ -190,6 +192,10 @@ def generated(skill: str) -> dict[str, bytes]:
         entry = entry.replace(tag, "\n\n".join(
             p.read_text(encoding="utf-8") for p in modules), 1)
     out["template/viewer.js"] = entry.encode("utf-8")
+    # 仓库 CSS 源是按职责拆的多个 *.css；skill 包两级目录限制下合并为单个 viewer.css。
+    # 拼接逻辑与 build 共用 load_css_source，保证字节一致。
+    out["template/viewer.css"] = load_css_source(
+        ROOT / "template" / "viewer.html").encode("utf-8")
 
     manifest = ROOT / "atlas-kit" / "manifest.json"
     data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -248,7 +254,8 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
 
     if spec.get("template"):
         tpl = ROOT / "template"
-        for name in ("viewer.html", "viewer.css"):
+        # viewer.css 由 generated() 从多个 *.css 拼接生成，不在这里原样复制
+        for name in ("viewer.html",):
             out.append((tpl / name, dst_root / "template" / name))
 
     return out

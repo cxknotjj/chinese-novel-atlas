@@ -4,6 +4,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
 VIEWER = ROOT / "template"
 
 
@@ -15,7 +21,7 @@ def read_viewer():
 class ForeshadowFilterTest(unittest.TestCase):
     def test_status_cards_filter_the_ledger(self):
         analysis = read_viewer()
-        css = (ROOT / "template" / "viewer.css").read_text(encoding="utf-8")
+        css = read_css(ROOT / "template")
 
         for status in ("all", "overdue", "planted", "paid", "dropped"):
             self.assertIn(f"['{status}'", analysis,
