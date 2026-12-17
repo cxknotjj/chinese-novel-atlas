@@ -95,7 +95,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
     }),
     "realms": SectionSpec("境界体系（批次只写空数组）", {}),
     "places": SectionSpec("地点（可复用）", {
-        "id": FieldSpec("str", True, "`p_<地名 slug>`，跨批次唯一"),
+        "id": FieldSpec("str", False, "可留空：merge 按规范地名确定性派生（同名同 id）；手写 id 保留"),
         "name": FieldSpec("str", True, "地名"),
         "parent": FieldSpec("str | null", False, "地理上级的地点 id 或地名，不写实体 id"),
         "level": FieldSpec("int", True, "1–4，口径见 references/place-taxonomy.md"),

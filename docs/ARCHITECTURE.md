@@ -114,7 +114,7 @@
 | 中文数字、元词汇、句式正则 | `novel_atlas/textnum.py` |
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
 | atlas 域、切片、原子写入 | `novel_atlas/store.py` |
-| 实体 id 派生（`name + type` → sha1） | `novel_atlas/names.py` |
+| 实体 / 地点 id 派生（`name` → sha1） | `novel_atlas/names.py` |
 | 剧透词表（回收期视角措辞） | `novel_atlas/spoilers.py` |
 | 地图与空间关系字段/枚举/范围契约 | `novel_atlas/map/contracts.py`（`schema-spatial.md` 的「契约速查」由它生成） |
 | 分章输入参数清单（`chunk_params`） | `novel_atlas/chunking/write.py` 的 `CHUNK_PARAMS` |

@@ -156,3 +156,18 @@ def entity_id(name, type_="character"):
     """
     key = f"{norm(name)}|{type_ or 'character'}"
     return "e_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+
+
+def place_id(name):
+    """新地点的确定性 id：由规范地名派生，8 位。
+
+    与 entity_id 同款理由：同一本书重跑、换机器、并行分批抽取，同一规范地名
+    都必须得到同一个 id——否则同一地点在兄弟批次各写各的 slug，`lint_batch
+    --all` 报「地点 id 冲突」或「一个地名用了多个 id」，只能人工改批次。
+    只用于**缺 id** 的地点；手写的可读 id 一律保留（存量批次经人工审过）。
+    地名归一后为空时返回空串，调用方须先保证 name 非空。
+    """
+    key = norm(name)
+    if not key:
+        return ""
+    return "p_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]

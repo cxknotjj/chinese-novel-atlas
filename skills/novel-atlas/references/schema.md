@@ -778,7 +778,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `id` | str | ✓ | `p_<地名 slug>`，跨批次唯一 |
+| `id` | str | — | 可留空：merge 按规范地名确定性派生（同名同 id）；手写 id 保留 |
 | `name` | str | ✓ | 地名 |
 | `parent` | str \| null | — | 地理上级的地点 id 或地名，不写实体 id |
 | `level` | int | ✓ | 1–4，口径见 references/place-taxonomy.md |

@@ -15,7 +15,7 @@ from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
-from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm
+from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm, place_id
 from .places_taxonomy import type_level as place_type_level
 from .refs import EntityIndex, resolve_value, spec_for
 from .spoilers import first_spoiler_mark
@@ -30,6 +30,20 @@ def _entity_parent_msg(name, parent):
     """parent 写实体 id 的统一文案：单批/跨批共用，--all 好去重。"""
     return (f"地点 {name} 的 parent={parent} 是实体 id；parent 只表达地理包含，"
             "必须写地点 id 或地名。势力归属放 attrs.所属势力（势力有驻地地点时挂驻地）")
+
+
+def _place_ident(p):
+    """地点的有效 id：显式 id 优先，缺省按规范地名派生；都没有返回 None。
+
+    批次允许地点不写 id（merge 会按规范地名确定性派生，同名跨批同 id），
+    单批与跨批规则都按这个有效 id 判断冲突、重复与引用。
+    """
+    if not isinstance(p, dict):
+        return None
+    if p.get("id"):
+        return str(p["id"])
+    name = str(p.get("name") or "").strip()
+    return place_id(name) if name else None
 
 
 def _realm_index(realms):
@@ -102,9 +116,12 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 continue
             ident = item.get("id")
             if not ident:
-                # 新实体允许不写 id：merge 会按 name + type 派生一个确定性的。
-                # 但已有 id 必须是合法形态，且不能是「占位 id」。
-                if key != "entities":
+                # 新实体与新地点都允许不写 id：merge 会按名字派生一个确定性的
+                # （实体按 name + type，地点按规范地名）。其它集合的 id 是引用键，
+                # 仍必须写。但已有 id 必须是合法形态，且不能是「占位 id」。
+                if key == "places" and str(item.get("name") or "").strip():
+                    pass
+                elif key != "entities":
                     err("id_missing", f"{key} 的条目必须有 id")
             elif not ID_RE.fullmatch(str(ident)):
                 err("id_format", f"{key} 的 id 不符合 ^[a-z0-9_]+$：{ident}")
@@ -391,7 +408,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
         # 批内父级也在时，顺手把「子 branch == 父 branch」判掉；父级在别的批次时
         # 由 check_cross_batch 统一判。
         places = [p for p in batch.get("places") or [] if isinstance(p, dict)]
-        by_place_id = {str(p["id"]): p for p in places if p.get("id")}
+        by_place_id = {_place_ident(p): p for p in places if _place_ident(p)}
         by_place_name = {norm(str(p["name"])): p for p in places if p.get("name")}
         for p in places:
             parent = p.get("parent")
@@ -579,13 +596,14 @@ def check_cross_batch(pairs):
         for p in batch.get("places") or []:
             if not isinstance(p, dict):
                 continue
-            pid, name = p.get("id"), p.get("name")
+            pid, name = _place_ident(p), p.get("name")
             if pid:
-                place_by_id[str(pid)] = p
+                place_by_id[pid] = p
+                id_collections.setdefault(pid, set()).add("places")
             if pid and name:
-                place_names.setdefault(str(pid), set()).add(str(name))
-                name_ids.setdefault(norm(str(name)), set()).add(str(pid))
-                place_name_to_id.setdefault(norm(str(name)), []).append(str(pid))
+                place_names.setdefault(pid, set()).add(str(name))
+                name_ids.setdefault(norm(str(name)), set()).add(pid)
+                place_name_to_id.setdefault(norm(str(name)), []).append(pid)
         for f in batch.get("foreshadows") or []:
             if not isinstance(f, dict):
                 continue
@@ -598,9 +616,10 @@ def check_cross_batch(pairs):
     for pid, names in sorted(place_names.items()):
         if len(names) > 1:
             shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
+            hint = "；".join(f"「{n}」应派生 {place_id(n)}" for n in sorted(names)[:3])
             report.err("cross_batch",
                 f"地点 id 冲突：{pid} 被 {len(names)} 个地名共用（{shown}）；"
-                "一个 id 只能对应一个地名，改批次里重复的 id 再合并")
+                f"一个 id 只能对应一个地名，按规范地名派生或留空即可（{hint}）")
 
     # 1b) 同一个伏笔 id 在不同批次指了不同内容：merge 按内容归并，基 id 归先出现
     #     的那条，后一条加 `_2`；章节的 new_foreshadows 只会指到基 id，落错对象。

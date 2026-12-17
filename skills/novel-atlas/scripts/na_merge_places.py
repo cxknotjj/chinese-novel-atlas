@@ -4,7 +4,7 @@
 import json
 from pathlib import Path
 
-from ..names import norm
+from ..names import norm, place_id
 from ..store import atomic_write_text
 
 PLACE_OVERRIDES = "place_levels.overrides.json"
@@ -110,7 +110,9 @@ def merge_places(batches, taken_ids=None, entity_names=None):
     ids, name_to_id = {}, {}
     for i, key in enumerate(order, 1):
         p = pool[key]
-        base = p.get("id") or f"p_{i:03d}"
+        # 缺 id 的地点按规范地名确定性派生（同名跨批必得同一 id）；显式 id
+        # 一律保留，存量批次的 p_<slug> / p_001 不动。
+        base = p.get("id") or place_id(key) or f"p_{i:03d}"
         final, n = base, 2
         while final in taken:
             final = f"{base}_{n}"
