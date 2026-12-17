@@ -3,15 +3,16 @@
 """catalog.py — 从已写批次生成权威目录，填进 batch_template.md 的占位符。
 
 为什么需要它：batch_template.md 留了 {{REALMS}} / {{CATALOG}} / {{PLACES}} /
-{{OPEN_FORESHADOWS}}，但只有 realms 被 realms.py 自动化。长书每批 10 章、
-子 agent 并行时彼此不共享上下文，同名实体各起 id、地点换名另起 id、伏笔漏填
-payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到 merge
-将会采用的规范 id（实体与地点）与未回收伏笔，输出可直接粘贴的紧凑块。
+{{CONCEPTS}} / {{OPEN_FORESHADOWS}}，但只有 realms 被 realms.py 自动化。长书每批 10 章、
+子 agent 并行时彼此不共享上下文，同名实体各起 id、地点换名另起 id、概念同义异名、
+伏笔漏填 payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到
+merge 将会采用的规范 id（实体、地点与概念）与未回收伏笔，输出可直接粘贴的紧凑块。
 
 不写 atlas/，不改任何批次；只读 out/batch-*.json、realms.json、realms.pending.json
-与 merge_overrides.json。短书保持旧输出逐字节不变；一旦旧上限发生截断（或正文
-超过字符预算），改用「相关性压缩视图 + 全量索引」：地点 id 与未回收伏笔优先，
-实体按目标批次窗口排序，被省略的条目写进同次 dry-run 生成的 catalog-full.md。
+与 merge_overrides.json。未触发旧上限截断的书走 legacy 输出（不省略条目）；一旦旧上限
+发生截断（或正文超过字符预算），改用「相关性压缩视图 + 全量索引」：地点 id 与未回收
+伏笔优先，实体与概念按目标批次窗口排序，被省略的条目写进同次 dry-run 生成的
+catalog-full.md。
 """
 
 from __future__ import annotations
@@ -30,16 +31,18 @@ from novel_atlas.batches import batch_range, load_batches  # noqa: E402
 from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
                               read_json)
 from novel_atlas.collections import load_declaration  # noqa: E402
+from novel_atlas.merge.concepts import merge_concepts  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import PENDING_FILE, collect_pending  # noqa: E402
 
-# 旧上限只用于短书的逐字节兼容；任何一次实际截断都会切换到预算模式。
+# 旧上限只用于未截断书的 legacy 输出；任何一次实际截断都会切换到预算模式。
 MAX_ENTITIES = 200
 MAX_ALIASES = 3
 MAX_FORESHADOWS = 120
 MAX_PLACES = 200
+MAX_CONCEPTS = 200
 MAX_CONTENT = 50
 DEFAULT_MAX_CHARS = 32000
 COMPACT_CONTENT = 24
@@ -125,6 +128,9 @@ def _collect(book: Path, before: str):
         fores = merge_foreshadows(pairs, taken_ids={e["id"] for e in ents})
         places = merge_places(pairs, taken_ids={e["id"] for e in ents},
                               entity_names={e.get("id"): e.get("name") for e in ents})
+        concepts = merge_concepts(
+            pairs, taken_ids={e["id"] for e in ents} | {f["id"] for f in fores}
+            | {p["id"] for p in places})
     notes = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
     open_fores = [f for f in fores
                   if f.get("payoff_ch") is None and f.get("status") != "dropped"]
@@ -133,6 +139,7 @@ def _collect(book: Path, before: str):
         "batches": len(pairs),
         "entities": len(ents),
         "places": len(places),
+        "concepts": len(concepts),
         "open_foreshadows": len(open_fores),
         "realms": len(realms),
         "realm_pending": len(found),
@@ -141,9 +148,9 @@ def _collect(book: Path, before: str):
         counts["collections"] = len(declaration["collections"])
     return {
         "book": book, "pairs": pairs, "ents": ents, "places": places,
-        "open_fores": open_fores, "realms": realms, "realms_spec": realms_spec,
-        "found": found, "declaration": declaration, "notes": notes,
-        "counts": counts,
+        "concepts": concepts, "open_fores": open_fores, "realms": realms,
+        "realms_spec": realms_spec, "found": found, "declaration": declaration,
+        "notes": notes, "counts": counts,
     }
 
 
@@ -246,6 +253,21 @@ def _place_line(p):
     return f"{p.get('id')}｜{p.get('name')}｜{lv}"
 
 
+def _place_root_line(places):
+    """地点节头显式列出 L1 根节点，减少 parent 写成不存在的 root 名（如把中土写成中洲）。"""
+    roots = [str(p.get("name")) for p in places
+             if p.get("level") == 1 and p.get("name")]
+    if not roots:
+        return None
+    return ("L1 根节点：" + "、".join(roots)
+            + "（parent 只能指向这些或本目录已列出的地点）")
+
+
+def _concept_line(c):
+    aliases = "、".join(str(a) for a in (c.get("aliases") or [])) or "-"
+    return f"{c.get('id')}｜{c.get('kind')}｜{c.get('name')}｜{aliases}"
+
+
 def _fore_line(f, content_limit=None):
     content = str(f.get("content") or "")
     if content_limit is not None:
@@ -254,7 +276,7 @@ def _fore_line(f, content_limit=None):
 
 
 def _legacy_body(data):
-    """旧路径：逐字节保留上限时代的输出，供没有截断的书使用。"""
+    """legacy 路径：未触发上限截断的书不省略任何条目（概念目录与 L1 根节点行是后续新增）。"""
     lines = _fixed_lines(data)
     lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
     for e in data["ents"][:MAX_ENTITIES]:
@@ -266,12 +288,24 @@ def _legacy_body(data):
     lines.append("")
 
     lines.append("## 已登场地点目录（id｜名称｜层级）")
+    root_line = _place_root_line(data["places"])
+    if root_line:
+        lines.append(root_line)
     for p in data["places"][:MAX_PLACES]:
         lines.append(_place_line(p))
     if len(data["places"]) > MAX_PLACES:
         lines.append(f"…其余 {len(data['places']) - MAX_PLACES} 条略；地点 id 必须沿用，不要另起新 id")
     if not data["places"]:
         lines.append("（暂无已登场地点）")
+    lines.append("")
+
+    lines.append("## 已登场概念目录（id｜kind｜正名｜别名）")
+    for c in data["concepts"][:MAX_CONCEPTS]:
+        lines.append(_concept_line(c))
+    if len(data["concepts"]) > MAX_CONCEPTS:
+        lines.append(f"…其余 {len(data['concepts']) - MAX_CONCEPTS} 条略；沿用已有 id，同义别称写 aliases")
+    if not data["concepts"]:
+        lines.append("（暂无已登场概念）")
     lines.append("")
 
     lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
@@ -289,7 +323,8 @@ def _legacy_body(data):
 def _header(body, counts):
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
     header = (f"catalog-hash: {digest} · 读入批次 {counts['batches']} · "
-              f"实体 {counts['entities']} · 地点 {counts['places']} · 未回收伏笔 {counts['open_foreshadows']}\n\n")
+              f"实体 {counts['entities']} · 地点 {counts['places']} · "
+              f"概念 {counts.get('concepts', 0)} · 未回收伏笔 {counts['open_foreshadows']}\n\n")
     return header, dict(counts, hash=digest)
 
 
@@ -299,7 +334,9 @@ def _budget_body(data, window, max_chars):
     ents = _relevance(data["ents"], window)
     places = _relevance(data["places"], window)
     fores = _fore_relevance(data["open_fores"], window)
-    alias_n, ent_n, place_n, fore_n = 3, len(ents), len(places), len(fores)
+    concepts = _relevance(data["concepts"], window)
+    alias_n, ent_n, concept_n = 3, len(ents), len(concepts)
+    place_n, fore_n = len(places), len(fores)
 
     def compose():
         lines = list(fixed)
@@ -318,12 +355,24 @@ def _budget_body(data, window, max_chars):
         lines.append("")
 
         lines.append("## 已登场地点目录（id｜名称｜层级）")
+        root_line = _place_root_line(places)
+        if root_line:
+            lines.append(root_line)
         for p in places[:place_n]:
             lines.append(_place_line(p))
         if place_n < len(places):
             lines.append(f"…其余 {len(places) - place_n} 条略；完整见 catalog-full.md")
         if not places:
             lines.append("（暂无已登场地点）")
+        lines.append("")
+
+        lines.append("## 已登场概念目录（id｜kind｜正名｜别名）")
+        for c in concepts[:concept_n]:
+            lines.append(_concept_line(c))
+        if concept_n < len(concepts):
+            lines.append(f"…其余 {len(concepts) - concept_n} 条略；完整见 catalog-full.md")
+        if not concepts:
+            lines.append("（暂无已登场概念）")
         lines.append("")
 
         lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
@@ -346,6 +395,8 @@ def _budget_body(data, window, max_chars):
             alias_n -= 1
         elif ent_n > 0:
             ent_n -= 1
+        elif concept_n > 0:
+            concept_n -= 1
         elif fore_n > 0:
             fore_n -= 1
         elif place_n > 0:
@@ -362,8 +413,15 @@ def _full_body(data):
         lines.append(_entity_line(e, None))
     lines.append("")
     lines.append("## 已登场地点目录（id｜名称｜层级）")
+    root_line = _place_root_line(data["places"])
+    if root_line:
+        lines.append(root_line)
     for p in data["places"]:
         lines.append(_place_line(p))
+    lines.append("")
+    lines.append("## 已登场概念目录（id｜kind｜正名｜别名）")
+    for c in data["concepts"]:
+        lines.append(_concept_line(c))
     lines.append("")
     lines.append("## 尚未回收的伏笔（id｜内容｜埋设章）")
     for f in data["open_fores"]:
@@ -377,6 +435,7 @@ def _legacy_truncated(data):
     return (len(data["ents"]) > MAX_ENTITIES
             or any(len(e.get("aliases") or []) > MAX_ALIASES for e in data["ents"])
             or len(data["places"]) > MAX_PLACES
+            or len(data["concepts"]) > MAX_CONCEPTS
             or len(data["open_fores"]) > MAX_FORESHADOWS
             or any(len(str(f.get("content") or "")) > MAX_CONTENT
                    for f in data["open_fores"]))

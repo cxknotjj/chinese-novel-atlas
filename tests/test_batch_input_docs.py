@@ -36,7 +36,7 @@ class BatchTemplateDocTest(unittest.TestCase):
         size = len(TEMPLATE.read_bytes())
         self.assertLessEqual(size, 13000, f"batch_template.md 又变长了：{size} 字节")
         text = TEMPLATE.read_text(encoding="utf-8")
-        for placeholder in ("{{REALMS}}", "{{CATALOG}}", "{{PLACES}}",
+        for placeholder in ("{{REALMS}}", "{{CATALOG}}", "{{PLACES}}", "{{CONCEPTS}}",
                             "{{OPEN_FORESHADOWS}}", "{{COLLECTIONS}}",
                             "{{CH_START}}", "{{CH_END}}", "{{CHAPTERS}}"):
             self.assertIn(placeholder, text, f"模板缺少占位符 {placeholder}")

@@ -1,6 +1,6 @@
 执行 agent 本地分批抽取用的批次模板：把本批连续的若干章原文变成可校验的 JSON。
 
-- 先取目录：`python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，输出五节依次填下方 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（无 `collections.json` 时图鉴为空）。目录 id 是 merge 将采用的规范 id，后续沿用；同命令写出 `catalog-full.md`，紧凑目录省略条目时会标条数，**查不到就 grep 全量索引**并沿用其中 id。
+- 先取目录：`python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，输出六节依次填下方 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（无 `collections.json` 时图鉴为空）。目录 id 是 merge 将采用的规范 id，后续沿用；同命令写出 `catalog-full.md`，紧凑目录省略条目时会标条数，**查不到就 grep 全量索引**并沿用其中 id。
 - 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已合并 10 章，一次 Read；没有则逐章读 `chapters/ch-XXXX.txt`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
 - 只写一个 JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀。
 
@@ -37,6 +37,10 @@
 ## 已登场地点目录（id｜名称｜层级）
 
 {{PLACES}}
+
+## 已登场概念目录（id｜kind｜正名｜别名）
+
+{{CONCEPTS}}
 
 ## 尚未回收的伏笔（id｜内容｜埋设章）
 
@@ -78,8 +82,9 @@
   "places": [{"name":"示例宗","parent":null,"level":1,"branch":"continent","desc":"全书视角","first_ch":1,
     "desc_safe":"到第1章为止可知","attrs":{"所属":"东域"},"attrs_safe":{"所属":"此刻已知"}}],
   "concepts": [{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy",
-    "name":"签到系统","desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知","rules":["…"],"limits":["…"],
-    "collection":[],"attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}]
+    "name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知",
+    "rules":["…"],"limits":["…"],"collection":[],
+    "attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}]
 }
 ```
 
@@ -88,7 +93,7 @@
 - `realms` 每条可带 `desc_safe` / `desc_by_ch`（防提前剧透）。
 - `foreshadows.keywords` 可选：1–3 个只在少数章节出现的**稀有专名**（物名/地名/术语，排除主角名）；`mentions.py` 按描述里出现的实体名重算并**覆盖**它，手填只作参考；想让伏笔被追踪到，`content` 至少写进一个实体名。
 - `foreshadows.content` 只写 `plant_ch` 时读者可见的信息（如「令牌上刻着一个丙字」）；「后来 / 后被 / 最终 / 结局」等回收期口吻会被 `lint_batch.py` 与 `validate.py` 报「剧透」（页面按 `plant_ch` 截断、不改写文本），真相写 `note`（不渲染）。`power_history[].note` 的境界名要与同条 `realm` 的 id 对上，否则 `lint_batch.py` 提示核对。`evergreen: true` 表示长期世界设定，不计超期。
-- `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`places` 收宗门/城池/山川/秘境等可复用地点，`concepts` 收功法/金手指/品阶体系/组织制度；两表别整批空着。
+- `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`places` 收宗门/城池/山川/秘境等可复用地点；`concepts` 按 kind 收：`technique` 功法/技能（如九转玄功）、`item_grade` 品阶体系（如黄玄地天、凡品灵品仙品）、`organization_rule` 组织制度（如宗门贡献点制度）、`worldview` 世界规则（如灵气复苏）、`golden_finger` 金手指、`prophecy` 预言。**目录里已有的概念沿用其 id 与正名**，同义别称写进 `aliases`（merge 会在同 kind 内按正名/别名并簇）；两表别整批空着。
 - **`places[].level` / `branch` 必须写**（`level` 1–4、`branch` `continent`/`ocean`/`realm`，口径见 `references/place-taxonomy.md`）：merge 不生成、不推导，漏了地点志退化、地图掉骨架。`parent` 只写地点 id 或地名（不写 `e_` 实体 id），先找地理上级（山/谷/城/宗门驻地）；势力可同时是 `entities` 的组织与 `places` 的驻地节点，子地点挂驻地，别只写 `attrs.所属` 就留 `parent:null`（会被兜底成 L1）。
 - **`places[].id` 可留空**：缺 id 由 merge 按规范地名确定性派生（同名同 id，跨批不漂移）；也可照抄目录首次 id，但**不要自造 slug** 或 `p_new_001` 流水号（`lint_batch.py --all` 报「地点 id 冲突」，merge 拒绝合并）。
 - `relations[].confidence` / `foreshadows[].confidence`：`high`/`medium`/`low`，缺省 `medium`；不影响校验，只决定是否进人工复核队列；枚举写错打 error，合并取**最差**一档。

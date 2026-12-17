@@ -709,11 +709,49 @@ def check_cross_batch(pairs):
             candidates = place_name_to_id.get(norm(parent)) or []
             parent_p = place_by_id.get(candidates[0]) if candidates else None
         parent_branch = parent_p.get("branch") if isinstance(parent_p, dict) else None
-        if parent_branch and parent_branch != branch:
-            report.err("cross_batch",
-                f"地点 {p.get('name') or pid} 的 branch={branch} 与父级 "
-                f"{parent_p.get('name') or parent_p.get('id')} 的 branch={parent_branch} "
-                "不一致；branch 必须与父级相同，按 references/place-taxonomy.md 改")
+        if not parent_branch or parent_branch == branch:
+            continue
+        report.err("cross_batch",
+            f"地点 {p.get('name') or pid} 的 branch={branch} 与父级 "
+            f"{parent_p.get('name') or parent_p.get('id')} 的 branch={parent_branch} "
+            "不一致；branch 必须与父级相同，按 references/place-taxonomy.md 改")
+
+    # 7) 同名跨类：同一个名字出现在不同集合/类型里（实体异类、实体与概念、概念与地点…）。
+    #    逐条报会刷屏（长书实测几十条，多为蛊虫同时被收成 creature 与 item），按组合
+    #    聚合成一条 warning；势力实体与同名驻地地点是模板明确允许的合法结构，排除。
+    name_tags = {}
+
+    def _note_name(name, tag):
+        n = norm(str(name or ""))
+        if n:
+            name_tags.setdefault(n, {}).setdefault(tag, str(name))
+
+    for _, batch in pairs:
+        if not isinstance(batch, dict):
+            continue
+        for e in batch.get("entities") or []:
+            if isinstance(e, dict):
+                _note_name(e.get("name"), f"entity:{e.get('type') or 'character'}")
+        for c in batch.get("concepts") or []:
+            if isinstance(c, dict):
+                _note_name(c.get("name"), f"concept:{c.get('kind') or 'technique'}")
+        for p in batch.get("places") or []:
+            if isinstance(p, dict):
+                _note_name(p.get("name"), "place")
+    legit = {frozenset({"entity:org", "place"})}
+    combos = {}
+    for n, tags in name_tags.items():
+        if len(tags) < 2:
+            continue
+        combo = frozenset(tags)
+        if combo in legit:
+            continue
+        combos.setdefault(combo, []).append(n)
+    for combo, names in sorted(combos.items(), key=lambda kv: (-len(kv[1]), sorted(kv[0]))):
+        shown = "、".join(names[:5]) + ("…" if len(names) > 5 else "")
+        report.warn("cross_batch",
+            f"同名跨类：{' / '.join(sorted(combo))} 同名 {len(names)} 处（{shown}）；"
+            "确认是同一对象就统一类型或写 merge_overrides 并簇，确认是两回事可忽略")
     return report.messages(LEVEL_ERROR), report.messages(LEVEL_WARNING)
 
 
