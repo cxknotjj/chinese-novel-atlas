@@ -27,6 +27,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.batches import load_batches  # noqa: E402
 from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
                               read_json)
+from novel_atlas.collections import load_declaration  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
@@ -62,6 +63,7 @@ def build(book: Path, before: str = ""):
     overrides = read_json(book / "merge_overrides.json", {})
     realms_spec = read_json(book / "realms.json", {})
     realms = realms_spec.get("realms") or []
+    declaration = load_declaration(book) or {"collections": [], "assign": {}}
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -134,6 +136,56 @@ def build(book: Path, before: str = ""):
         lines.append("（暂无）")
     lines.append("")
 
+    # 图鉴声明块：无声明书时整节不出现，既有目录输出逐字节不变。
+    cols = declaration.get("collections") or []
+    if cols:
+        lines.append("## 本书图鉴（按声明收条目与字段；collection 写图鉴 id，字段写进 attrs）")
+        for c in cols:
+            sources = []
+            if c.get("entity_types"):
+                sources.append("entity_types: " + " / ".join(c["entity_types"]))
+            if c.get("concept_kinds"):
+                sources.append("concept_kinds: " + " / ".join(c["concept_kinds"]))
+            origin = "用户指定" if c.get("origin") == "user" else "agent 推荐"
+            lines.append(f"{c['id']}｜{c['name']}｜{'；'.join(sources)}｜{origin}")
+            if c.get("rule"):
+                lines.append(f"  纳入口径：{c['rule']}")
+            if c.get("examples"):
+                lines.append("  例子：" + "；".join(str(x) for x in c["examples"]))
+            if c.get("fields"):
+                parts = []
+                for f in c["fields"]:
+                    desc = f"{f['key']}（{f['type']}"
+                    if f["type"] == "enum":
+                        desc += "：" + " / ".join(f.get("values") or [])
+                    if f.get("required"):
+                        desc += "，必填"
+                    desc += "）"
+                    if f.get("aliases"):
+                        desc += "，旧键 " + " / ".join(f["aliases"]) + " 归一到此键"
+                    parts.append(desc)
+                lines.append("  字段：" + "｜".join(parts))
+            members, seen = [], set()
+            for _, b in pairs:
+                for item in (b.get("entities") or []) + (b.get("concepts") or []):
+                    if not isinstance(item, dict):
+                        continue
+                    tags = item.get("collection") or []
+                    if c["id"] not in tags:
+                        continue
+                    label = item.get("name") or "?"
+                    if item.get("id"):
+                        label += f"（{item['id']}）"
+                    if label not in seen:
+                        seen.add(label)
+                        members.append(label)
+            if members:
+                shown = "、".join(members[:20])
+                if len(members) > 20:
+                    shown += f"…等 {len(members)} 条"
+                lines.append(f"  已有成员：{shown}")
+        lines.append("")
+
     body = "\n".join(lines)
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
     header = (f"catalog-hash: {digest} · 读入批次 {len(pairs)} · "
@@ -147,6 +199,8 @@ def build(book: Path, before: str = ""):
         "realm_pending": len(found),
         "hash": digest,
     }
+    if cols:
+        counts["collections"] = len(cols)
     return header + body, counts, notes
 
 

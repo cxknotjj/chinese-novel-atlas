@@ -91,10 +91,11 @@
 
 ### 加一个 atlas 域
 
-1. `novel_atlas/store.py` 的 `ALL_DOMAINS` / `SLICES` —— 注册域与切片
+1. `novel_atlas/store.py` 的 `ALL_DOMAINS` / `SLICES` —— 注册域与切片；只有部分书才有的域（如 `collections`）登记进 `OPTIONAL_SLICES`，无该域的书不写切片、不记 manifest、不生成 `atlas-web/<name>.js`
 2. `novel_atlas/merge/` 下加模块，由 `merge/pipeline.py` 调用
 3. `skills/novel-atlas/references/schema.md` —— 域结构
 4. `novel_atlas/export/` —— 若要进页面，补内联数据
+5. 可选视图功能：`template/<序号>-<name>.feature.js` / `<name>.feature.css` / `<name>.feature.html` + `viewer.html` 占位行，由 `build.py` 按数据注入，无该数据的书页面逐字节不变
 
 ## 4. 单点真相
 
@@ -103,6 +104,7 @@
 | 事实 | 唯一来源 |
 |---|---|
 | 实体类型、关系类型、概念类别、阵营、地理分支 | `novel_atlas/enums.py` |
+| 图鉴声明 / 请求解析、校验、快照 | `novel_atlas/collections.py` |
 | 错误码与 `Diagnostic` / `Report` | `novel_atlas/diagnostics.py` |
 | 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
 | 引用解析：id、派生 id、正名、歧义 | `novel_atlas/refs.py` 的 `EntityIndex` |

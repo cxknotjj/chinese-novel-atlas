@@ -42,6 +42,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: E402
                               chunk_meta, emit_json, read_json)
 from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.collections import load_declaration  # noqa: E402
 from novel_atlas.lint import check, check_cross_batch  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 
@@ -128,6 +129,7 @@ def main():
     cm = chunk_meta(book)
     meta = read_json(cm) if cm else {}
     chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
+    declaration = load_declaration(book)
 
     if args.all:
         pairs = load_batches(book / "out")
@@ -137,7 +139,8 @@ def main():
         all_errors, all_warnings, rows = [], [], []
         for name, batch in pairs:
             records = []
-            errs, warns = check(batch, meta, chapters_dir, records, known=known)
+            errs, warns = check(batch, meta, chapters_dir, records, known=known,
+                                declaration=declaration)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -181,7 +184,8 @@ def main():
     # （batch_template 的口径）。只拿本批 ids 会把跨批引用全判成假错。
     known = EntityIndex.from_batches(load_batches(book / "out", allow_empty=True))
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records, known=known)
+    errors, warnings = check(batch, meta, chapters_dir, records, known=known,
+                             declaration=declaration)
     code = 1 if errors else 0
 
     if args.json:

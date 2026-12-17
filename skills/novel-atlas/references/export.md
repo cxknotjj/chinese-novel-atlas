@@ -31,7 +31,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
 - 产物固定叫 `index.html`（不传 `--name`），数据与素材全内嵌，双击即开。
-- 九个视图共用一份数据：总览、人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；顶部进度条按章截断。
+- 九个视图共用一份数据：总览、人物图谱、设定百科、地点志、世界地图、势力版图、节奏曲线、境界轨迹、伏笔台账；书声明了 `collections.json` 时多一个「图鉴」视图（无声明不出现）。顶部进度条按章截断。
 - 站点形态用 `--delivery link`（`index.html` + `atlas-web/*.js` + `assets/`）；要改素材走 `--delivery assets`。
 - 想只发前 N 章：先 `project.py --cutoff N` 生成投影副本，再对副本跑 `build.py`。
 - **流程走完才出页面**：`atlas/` 不存在、或比 `out/batch-*.json` 旧时，`build.py` / `export.py` 都直接拒绝并提示先 `merge.py`；只有确实要看半成品才加 `--allow-stale`。

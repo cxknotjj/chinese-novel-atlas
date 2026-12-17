@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ..batches import load_batches
 from ..book import read_meta
+from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
 from ..lint import check as _lint_check, check_cross_batch as _cross_check
 from ..refs import EntityIndex
 from ..sources import (count_chars, find_source_file, parse_blurb,
@@ -99,6 +100,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
 
     cm_path = root / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else {}
+    declaration = load_declaration(root)
+    if declaration and declaration.get("collections"):
+        print(f"读入图鉴声明 {len(declaration['collections'])} 个（collections.json）")
 
     # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
     # 只报 error，warning 不拦。跨批检查不随 --allow-lint-errors 放行。
@@ -126,7 +130,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     for name, batch in batches:
         errs, _ = _lint_check(
             batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-            None, known=known)
+            None, known=known, declaration=declaration)
         if errs:
             problems.append((name, errs))
     if problems:
@@ -192,6 +196,14 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     ents, pruned = prune_concept_duplicates(ents, rels, concepts)
     if pruned:
         print(f"  清理与设定重复的器物 {pruned} 个")
+    if declaration and declaration.get("collections"):
+        col_stats = apply_declaration(ents, concepts, declaration)
+        if col_stats["assigned"]:
+            print(f"  图鉴 assign 补入 {col_stats['assigned']} 条")
+        if col_stats["aliases_normalized"]:
+            print(f"  图鉴字段旧键归一 {col_stats['aliases_normalized']} 处")
+        for miss in col_stats["assign_missing"][:5]:
+            print(f"  ⚠ assign 找不到条目：{miss}")
     merge_log["summary"]["entity_merge_output"] = merge_log["summary"]["output_entities"]
     merge_log["summary"]["pruned_item_concepts"] = pruned
     merge_log["summary"]["output_entities"] = len(ents)
@@ -287,6 +299,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # map_layout 缺省时不写该键，视图回退拓扑；提供时原样挂到顶层。
     if map_layout is not None:
         data["map_layout"] = map_layout
+    if declaration and declaration.get("collections"):
+        # 只写页面需要的元数据；rule / examples / origin 不进快照。
+        data["collections"] = collections_snapshot(declaration)
+        merge_log["summary"]["collections"] = len(data["collections"])
 
     n_m = attach_mentions(root, fores)
     if n_m:
@@ -331,4 +347,6 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         "chars": data["meta"]["chars"],
         "status_changed": changed,
     }
+    if declaration and declaration.get("collections"):
+        stats["collections"] = len(declaration["collections"])
     return data, merge_log, out_path, stats

@@ -191,7 +191,8 @@ class ViewerCssDedupTest(unittest.TestCase):
 
     def test_split_is_byte_reproducible(self):
         """按文件名顺序拼接仓库 template/*.css 必须逐字节还原 skill 包 viewer.css。"""
-        files = sorted((ROOT / "template").glob("*.css"))
+        files = sorted(p for p in (ROOT / "template").glob("*.css")
+                       if not p.name.endswith(".feature.css"))
         self.assertGreater(len(files), 1, "CSS 应已拆分为多个职责文件")
         joined = "".join(p.read_text(encoding="utf-8") for p in files)
         self.assertEqual(joined, CSS_TEXT, "拼接结果与 load_css_source 不一致")

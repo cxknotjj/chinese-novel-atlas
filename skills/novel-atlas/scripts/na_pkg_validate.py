@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from novel_atlas.diagnostics import Report  # noqa: F401  (validate.py 再导出)
 
-from . import evidence, places, realms, refs, schema
+from . import collections, evidence, places, realms, refs, schema
 from .common import AtlasIndex, build_index, num  # noqa: F401
 
 
@@ -55,3 +55,4 @@ def validate(data, report, chunk_meta=None, book=None):
     places.check_spatial(data, report, index, checker.chapter_text)
     places.check_map_layout(data, report, index)
     schema.check_volumes(data, report)
+    collections.check_collections(data, report, book)

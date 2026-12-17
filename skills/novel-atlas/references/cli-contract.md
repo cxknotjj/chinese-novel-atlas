@@ -286,7 +286,7 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `slice`（位置参数） | `chapters` / `concepts` / `entities` / `excluded` / `families` / `foreshadows` / `knowledge` / `meta` / `places` / `realms` / `relations` / `spatial` / `view_index` / `volumes` | — | 是 | 要读取的切片名 |
+| `slice`（位置参数） | `chapters` / `collections` / `concepts` / `entities` / `excluded` / `families` / `foreshadows` / `knowledge` / `meta` / `places` / `realms` / `relations` / `spatial` / `view_index` / `volumes` | — | 是 | 要读取的切片名 |
 | `--ids` | 字符串 | `""` | — | 逗号分隔的 id；chapters 用章号 |
 | `--names` | 字符串 | `""` | — | 逗号分隔的名称 |
 | `--range` | 字符串 | `""` | — | 章范围，如 1-50；按 first_ch/plant_ch/ch 过滤 |

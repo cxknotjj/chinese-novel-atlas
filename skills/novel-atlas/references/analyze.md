@@ -150,11 +150,48 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 迁移只搬结构：旧 `order` → `rank`、id 原样保留（`power_history` 零断链）、旧的 `_` 前缀人工键
 进 `meta` 与 `excluded`，产出上面三个文件（`overrides` 里全部是 accept，所以重扫也改不掉迁移结论）。
 
+### 第 2.5 步 · 图鉴声明（可选）
+
+图鉴是按书的类别收条目、规整字段的声明式入口（例如「异兽」「功法」这类这本书特别在意的类别）。**收哪些类别由用户决定**：
+
+1. **用户已经指定类别**（对话里点名，或书目录预先放了 `collections.request.json`）→ 以用户列表为准，不再重复询问。请求文件里的每个类别都必须进入 `collections.json` 并标 `origin: "user"`，缺项会被 `validate.py` 报错。
+2. **用户没有指定** → 读完目录与简介后，向用户询问一轮要收哪些类别（可给 2–4 个候选类别与字段草案、附建议，不替用户拍板）。用户只给类别名时，由 agent 直接补全规则与字段并开抽，不逐项打断；用户之后可改 `collections.json` 再重跑 merge。
+3. agent 可在用户列表之外追加自己认为有价值的图鉴，`origin` 标 `"suggested"`。
+4. 用户明确不要图鉴，或最终没有任何声明 → 不写 `collections.json`，后续流程与产物与无图鉴书完全一致。
+
+声明写在书目录 `<书>/collections.json`（schema `collections/1`，字段见 `references/schema.md` 的「collections（图鉴）」）：
+
+```json
+{
+  "schema": "collections/1",
+  "collections": [
+    {
+      "id": "beast",
+      "name": "异兽",
+      "origin": "user",
+      "rule": "只收原文明确出现、有名字或稳定描述的异兽；普通野兽不收",
+      "examples": ["示例兽甲", "示例兽乙"],
+      "entity_types": ["creature", "item"],
+      "fields": [
+        {"key": "等阶", "type": "enum", "values": ["一阶", "二阶", "三阶"], "aliases": ["等级"], "required": true},
+        {"key": "栖息地", "type": "text"}
+      ]
+    }
+  ],
+  "assign": {}
+}
+```
+
+- `entity_types` / `concept_kinds` 是允许来源（至少声明一个；可按书放宽，如器物类异兽同时允许 `item`）；`fields` 是页面与校验共用的有序字段，`enum` 必填有序 `values`，`aliases` 写旧键名（merge 时归一到规范键）。
+- `rule` / `examples` 只是抽取口径，不进页面与 `atlas/collections.json` 快照；`origin` 只留在声明里。
+- 声明写好后，后续每批 `catalog.py` 会多输出一节「本书图鉴」，填进 `batch_template.md` 的 `{{COLLECTIONS}}`；`lint_batch.py` 会按声明校验 `collection` 标签与字段。
+- 已有书想补图鉴：可改相关批次重跑，或直接在 `collections.json` 的 `assign` 写 `{图鉴 id: [条目 id 或正名, ...]}`（merge 读回，优先于批次标签），再按 `merge → validate → build` 重跑。
+
 ### 第 3 步 · 原生分批抽取
 
 由执行 agent 直接抽取（父 agent 自己写，或按下面的并行抽批分派给子 agent），不调用外部模型 API。
 
-- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔与境界体系；把输出的四节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔、境界体系与本书图鉴声明；把输出的五节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空），后续批次必须复用这些 id。长书要并行时，先串行写第 1 批，再冻结目录分派其余批次，不要每个子 agent 各取一份
 - 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；所有批次写完后用 `--all` 代替 `--batch batch-XX` 可一次复查全部批次。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id 不一样**：merge 只按地名归并，同名地点用了新 id 时，子地点的 `parent` 引用会被重映射到保留的 id，但 id 本身会随批次顺序漂移。所以 `places[].id` 必须跨批唯一，别用 `p_new_001` 这种每批从头编的流水号，后续批次沿用 `{{PLACES}}` 里的首次 id（详见 `batch_template.md`）

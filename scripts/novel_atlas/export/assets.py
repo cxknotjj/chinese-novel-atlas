@@ -111,24 +111,34 @@ def inline_images(text, tpl_path, mode="inline", out_dir=None):
     return ASSET_RE.sub(repl, text)
 
 
-def load_css_source(tpl_path: Path) -> str:
-    """按文件名顺序拼接 template/*.css。
+def load_css_source(tpl_path: Path, features=()) -> str:
+    """按文件名顺序拼接 template/*.css；可选功能样式追加在末尾。
 
     仓库源是多个职责文件（00-reset.css … 99-shell-footer.css）；skill 包里是
     sync_skills.py 生成好的单个 viewer.css。两种情况都用同一套 glob 逻辑，
     文件名前缀即优先级，拼接顺序必须与拆分前逐字节一致。
+    只有 `features` 里的功能（如 collections）存在时，才追加 <name>.feature.css。
+    可选功能样式用 *.feature.css 命名，不参与基础拼接，保证无功能时输出不变。
     """
-    files = sorted(p for p in tpl_path.parent.glob("*.css") if p.is_file())
+    files = sorted(p for p in tpl_path.parent.glob("*.css")
+                   if p.is_file() and not p.name.endswith(".feature.css"))
     if not files:
         raise SystemExit(f"找不到样式源 {tpl_path.parent}/*.css")
     # 各源文件按行切割、自带结尾换行，直接拼接即可逐字节还原拆分前的单文件
-    return "".join(p.read_text(encoding="utf-8") for p in files)
+    css = "".join(p.read_text(encoding="utf-8") for p in files)
+    for name in features or ():
+        p = tpl_path.parent / f"{name}.feature.css"
+        if p.is_file():
+            css += p.read_text(encoding="utf-8")
+    return css
 
 
-def load_viewer_source(tpl_path):
+def load_viewer_source(tpl_path, features=()):
     """template/viewer.js 是薄入口；模块平铺在 template/*.js，按文件名拼接。
 
     skill 包只放合并后的 template/viewer.js，不再有模块目录。
+    可选功能模块（<序号>-<name>.feature.js）按文件名序号插入模块序列，
+    无该功能时不加入，保证无声明书的页面输出与改动前逐字节一致。
     """
     js_path = tpl_path.parent / "viewer.js"
     if not js_path.exists():
@@ -136,19 +146,63 @@ def load_viewer_source(tpl_path):
     js = js_path.read_text(encoding="utf-8")
     if VIEWER_MODULE_TAG not in js:
         return js
-    modules = sorted(p for p in tpl_path.parent.glob("*.js") if p.name != "viewer.js")
+    modules = [(p.name, p.read_text(encoding="utf-8"))
+               for p in tpl_path.parent.glob("*.js")
+               if p.name != "viewer.js" and not p.name.endswith(".feature.js")]
+    for name in features or ():
+        for p in sorted(tpl_path.parent.glob(f"*-{name}.feature.js")):
+            modules.append((p.name, p.read_text(encoding="utf-8")))
     if not modules:
         raise SystemExit(f"入口含模块占位，但 {tpl_path.parent} 下没有模块 .js")
-    body = "\n\n".join(p.read_text(encoding="utf-8") for p in modules)
+    modules.sort(key=lambda item: item[0])
+    body = "\n\n".join(text for _, text in modules)
     return js.replace(VIEWER_MODULE_TAG, body, 1)
 
 
-def inline_assets(tpl, tpl_path, mode="inline", out_dir=None):
+def _feature_parts(tpl_path: Path, name: str) -> dict:
+    """读 <name>.feature.html，按 <!--PART:xxx--> 切成若干片段。"""
+    p = tpl_path.parent / f"{name}.feature.html"
+    if not p.is_file():
+        return {}
+    parts, cur = {}, None
+    for line in p.read_text(encoding="utf-8").splitlines(keepends=True):
+        m = re.match(r"\s*<!--PART:([A-Za-z0-9_-]+)-->\s*$", line)
+        if m:
+            cur = m.group(1).lower()
+            parts[cur] = []
+        elif cur is not None:
+            parts[cur].append(line)
+    return {k: "".join(v).rstrip("\n") for k, v in parts.items()}
+
+
+def apply_feature_html(tpl: str, tpl_path: Path, features=()) -> str:
+    """把模板里的功能占位行替换成 <name>.feature.html 的对应片段。
+
+    功能未启用时整行（含换行）删除——占位行是新增的，删掉后模板输出与改动前
+    逐字节一致，无声明书的页面哈希不变。
+    """
+    tags = {"collections": ("SPRITE", "TAB", "VIEW")}
+    parts = {name: _feature_parts(tpl_path, name) for name in features or ()}
+    for name, kinds in tags.items():
+        for kind in kinds:
+            tag = f"<!--__ATLAS_FEATURE_{name.upper()}_{kind}__-->"
+            line_re = r"^[ \t]*" + re.escape(tag) + r"[ \t]*\n"
+            content = parts.get(name, {}).get(kind.lower())
+            if content is not None:
+                tpl = re.sub(r"^[ \t]*" + re.escape(tag) + r"[ \t]*$",
+                             lambda _m, c=content: c, tpl, flags=re.M)
+            else:
+                tpl = re.sub(line_re, "", tpl, flags=re.M)
+    return tpl
+
+
+def inline_assets(tpl, tpl_path, mode="inline", out_dir=None, features=()):
     """把模板目录里的 viewer.css / viewer.js 组装并内联回 HTML 骨架。"""
+    tpl = apply_feature_html(tpl, tpl_path, features)
     if CSS_TAG in tpl:
-        css = load_css_source(tpl_path)
+        css = load_css_source(tpl_path, features)
         tpl = tpl.replace(CSS_TAG, inline_images(css, tpl_path, mode, out_dir), 1)
     if JS_TAG in tpl:
-        js = load_viewer_source(tpl_path)
+        js = load_viewer_source(tpl_path, features)
         tpl = tpl.replace(JS_TAG, inline_images(js, tpl_path, mode, out_dir), 1)
     return inline_images(tpl, tpl_path, mode, out_dir)

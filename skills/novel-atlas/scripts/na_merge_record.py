@@ -43,6 +43,15 @@ def absorb(cur, e, source=""):
         cur["last_ch"] = lc
     if e.get("attrs"):
         cur.setdefault("attrs", {}).update(e["attrs"])
+    if e.get("collection"):
+        cur_cols = cur.get("collection")
+        if not isinstance(cur_cols, list):
+            cur_cols = []
+        merged_cols = list(cur_cols)
+        for cid in e["collection"]:
+            if cid not in merged_cols:
+                merged_cols.append(cid)
+        cur["collection"] = merged_cols
     for p in (e.get("power_history") or []):
         if isinstance(p.get("ch"), int) and p not in cur.setdefault("power_history", []):
             cur["power_history"].append(p)

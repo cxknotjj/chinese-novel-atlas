@@ -92,6 +92,13 @@ CODES = {
     "evidence_not_array": (LEVEL_ERROR, "evidence 不是数组"),
     "evidence_empty": (LEVEL_ERROR, "evidence 为空"),
     "evidence_ch_mismatch": (LEVEL_WARNING, "证据章与 first_ch 不一致"),
+    "collection_invalid": (LEVEL_ERROR, "collection 标签不是字符串数组"),
+    "collection_unknown": (LEVEL_ERROR, "条目引用了未声明的图鉴 id"),
+    "collection_source_invalid": (LEVEL_ERROR, "条目类型/概念 kind 不在图鉴允许来源内"),
+    "collection_field_required": (LEVEL_WARNING, "图鉴必填字段缺失（合并后 validate 按最终 attrs 报错）"),
+    "collection_enum_invalid": (LEVEL_ERROR, "图鉴枚举字段取值越界"),
+    "collection_number_invalid": (LEVEL_ERROR, "图鉴数值字段不是数值"),
+    "collection_attrs_undeclared": (LEVEL_WARNING, "图鉴成员的 attrs 有未声明键"),
 }
 
 
@@ -122,6 +129,7 @@ _VALIDATE_CODES = {
     "地图": (("error", "warning"), "map_layout 结构、字段与地图规则问题"),
     "空间": (("error", "warning"), "spatial_relations 结构、引用与取值问题"),
     "证据": (("error", "warning"), "证据坐标或 quote 无法落到原文"),
+    "图鉴": (("error", "warning"), "图鉴声明、成员标签与字段值问题"),
 }
 _REALMS_CODES = {
     "family.id": (("error",), "families[].id 重复或缺失"),

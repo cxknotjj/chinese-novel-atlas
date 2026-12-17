@@ -1,6 +1,6 @@
 这是执行 agent 在本地分批抽取时使用的批次模板。输入是同一本书连续的若干章原文，任务是把它们变成可校验的 JSON。
 
-写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的四节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
+写批次前先跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX`，把输出的五节分别填进下面的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（书没有 `collections.json` 声明时没有图鉴一节，`{{COLLECTIONS}}` 留空）。目录里的 id 是 merge 将会采用的规范 id，后续批次必须复用，不要另起新 id；`catalog-hash` 用来确认用的是哪份快照。
 
 写 `out/batch-XX.json` 时只写一个 JSON 对象，不要解释、不要 Markdown 代码块、不要前后缀。
 
@@ -41,6 +41,15 @@
 
 同一条伏笔在后续批次**沿用首次的 id**：伏笔没有 id 映射，换了 id 就等于另起一条，章节里的 `new_foreshadows` 也会跟着断。措辞变了不要紧，`content` 会按内容相似度归并，id 是身份。
 
+## 本书图鉴（按声明收条目与字段；没有声明时本节为空）
+
+{{COLLECTIONS}}
+
+- 本节非空时，按上面的图鉴 id、纳入口径与允许来源收条目：命中图鉴的 `entities` / `concepts` 在 `collection` 写图鉴 id（可多个），字段值写进 `attrs` 顶层键；枚举字段取声明里的值之一，数值字段写数字，必填字段不要漏。
+- 图鉴字段与简介一样要分安全层：`attrs` 写全书视角，同时按「简介必须分安全层」给 `attrs_safe` 或 `attrs_by_ch`（只含到 `first_ch` 为止读者已知的信息）。
+- 旧键名不用自己改：声明里带别名的字段，merge 会把旧键归一到规范键；但图鉴成员的 `attrs` 里不要写声明之外的键（会触发未声明键 warning）。
+- 本节为空（书没有 `collections.json` 声明）时：不要写 `collection` 标签，也不要给 concepts 写图鉴字段。
+
 ## 本批章节：第 {{CH_START}}–{{CH_END}} 章
 
 {{CHAPTERS}}
@@ -51,7 +60,7 @@
 {
   "entities": [
     {"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营",
-     "parent":null,"aliases":["别名"],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,
+     "parent":null,"aliases":["别名"],"collection":[],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,
      "desc_safe":"到第1章为止可知的简介","attrs":{"身份":"后期身份"},
      "attrs_safe":{"身份":"此刻身份"},"lore":{},"lore_by_ch":{},
      "power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],
@@ -84,7 +93,8 @@
   "concepts": [
     {"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy",
      "name":"签到系统","desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知",
-     "rules":["…"],"limits":["…"]}
+     "rules":["…"],"limits":["…"],"collection":[],
+     "attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}
   ]
 }
 ```

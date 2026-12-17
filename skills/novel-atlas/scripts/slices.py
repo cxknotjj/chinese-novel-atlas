@@ -41,6 +41,7 @@ DEFAULT_FIELDS = {
     "knowledge": ("id", "name", "truth_ch"),
     "volumes": ("name", "ch_start", "ch_end"),
     "spatial": (),
+    "collections": ("id", "name", "entity_types", "concept_kinds"),
 }
 
 

@@ -86,7 +86,7 @@ def main():
         sys.path.insert(0, str(ROOT / "scripts"))
         from validate import Report, validate as validate_data
         rep = Report()
-        validate_data(data, rep)
+        validate_data(data, rep, book=book)
         if rep.errors:
             for rule, msg in rep.errors[:12]:
                 print(f"  ✗ [{rule}] {msg}", file=sys.stderr)
@@ -140,7 +140,14 @@ def main():
                     for p in used_assets if asset_source(tpl_path, p).exists()), 0)
         print(f"素材    {len(used_assets)} 张随 {args.delivery} 形态外链到 assets/，"
               f"约 {size / 1024 / 1024:.2f} MB")
-    tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir)
+    # 可选功能模块（图鉴）：只有 atlas 有 collections 切片时才注入样式/脚本/模板，
+    # 无声明书走原模板，页面输出与改动前逐字节一致。
+    features = ("collections",) if data.get("collections") else ()
+    tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir, features=features)
+    if "collections" in features:
+        # 首屏骨架脚本的视图标题表同步补上图鉴，刷新 ?view=collections 不闪总览
+        tpl = tpl.replace("foreshadow: '伏笔', anomalies: '疑点' };",
+                          "foreshadow: '伏笔', anomalies: '疑点', collections: '图鉴' };")
 
     if DATA_TAG not in tpl:
         raise SystemExit(f"模板里找不到数据占位 {DATA_TAG}，请检查 {tpl_path}")

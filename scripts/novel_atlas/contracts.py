@@ -40,6 +40,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "group": FieldSpec("str", False, "阵营；空按「其他」"),
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
+        "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
         "desc": FieldSpec("str", False, "全书视角，≤100 字"),
         "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知的简介"),
         "attrs": FieldSpec("object", False, "属性；同名安全版 attrs_safe"),
@@ -117,6 +118,10 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "rules": FieldSpec("list[str]", False, "金手指必填"),
         "limits": FieldSpec("list[str]", False, "金手指必填：代价"),
         "aliases": FieldSpec("list[str]", False, "别名"),
+        "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
+        "attrs": FieldSpec("object", False, "属性；图鉴字段写这里，同名安全版 attrs_safe"),
+        "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
+        "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性"),
     }),
 }
 

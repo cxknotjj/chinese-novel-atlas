@@ -188,7 +188,7 @@ def generated(skill: str) -> dict[str, bytes]:
     tag = "// __VIEWER_MODULES__"
     if tag in entry:
         modules = sorted(p for p in (ROOT / "template").glob("*.js")
-                         if p.name != "viewer.js")
+                         if p.name != "viewer.js" and not p.name.endswith(".feature.js"))
         entry = entry.replace(tag, "\n\n".join(
             p.read_text(encoding="utf-8") for p in modules), 1)
     out["template/viewer.js"] = entry.encode("utf-8")
@@ -257,6 +257,11 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
         # viewer.css 由 generated() 从多个 *.css 拼接生成，不在这里原样复制
         for name in ("viewer.html",):
             out.append((tpl / name, dst_root / "template" / name))
+        # 可选功能模块（如图鉴）随模板平铺分发，构建时按数据决定是否注入；
+        # skill 包限制两级目录，不能放进子目录。
+        for f in sorted(tpl.glob("*.feature.*")):
+            if f.is_file():
+                out.append((f, dst_root / "template" / f.name))
 
     return out
 

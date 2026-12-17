@@ -47,13 +47,15 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 | `72-map-detail.js` | 局部图抽屉：`buildDetailModel` / `drawDetailMap`、下钻与返回、主图定位（双尺度的第二尺度） |
 | `80-analysis.js` | 势力版图、章节节奏、境界表、伏笔 |
 | `90-search-boot.js` | 全书搜索、启动参数、动画循环初始化 |
+| `85-collections.feature.js` | 可选功能：顶层「图鉴」视图（仅书声明 `collections.json` 时由 build 注入） |
 
 ## 修改约定
 
 1. 新逻辑先判断归哪个职责；不要把地图代码塞回 `00-foundation.js`。
 2. 新增模块用两位数字前缀保证拼装顺序，文件名保持小写短横线。
 3. 模块内不写 `(function () { ... })();`，入口已经提供闭包。
-4. 改完跑：
+4. 可选功能用 `*.feature.js` / `*.feature.css` / `*.feature.html` 平铺在 `template/`：基础加载器会跳过它们，`build.py` 只在数据里有对应切片（如 `collections`）时按 `viewer.html` 里的 `<!--__ATLAS_FEATURE_COLLECTIONS_*__-->` 占位行注入；无该数据的书占位行整行删除，页面输出与改动前逐字节一致。skill 包限制两级目录，不能把功能文件放进子目录。
+5. 改完跑：
 
 ```powershell
 node --check template/viewer.js
@@ -67,7 +69,7 @@ python -m unittest discover -s tests
 
 ## 多书复用约定
 
-模板面向任意一本小说，**不得写死某一本书的书名、人名、地名、势力名、境界名**。所有内容一律从 `D.meta`、`D.entities`、`D.places` 等数据字段读取；模板里只允许出现“总览 / 图谱 / 百科 / 地点志 / 地图 / 版图 / 节奏 / 境界 / 伏笔 / 疑点”这类通用界面文案。
+模板面向任意一本小说，**不得写死某一本书的书名、人名、地名、势力名、境界名**。所有内容一律从 `D.meta`、`D.entities`、`D.places` 等数据字段读取；模板里只允许出现“总览 / 图谱 / 百科 / 地点志 / 地图 / 版图 / 节奏 / 境界 / 伏笔 / 疑点”这类通用界面文案（含「图鉴」）。
 
 卷目印章是数据驱动的：`00-foundation.js` 取 `D.meta.title` 的第一个有效字符填入 `#railSeal`，换书后自动变化；不要把手写汉字写进 `.rail-seal span`。
 

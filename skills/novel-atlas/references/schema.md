@@ -7,7 +7,7 @@
 - 本文档只描述字段语义，不记录会漂移的资产数量
 - 表格「必填」列的 `✓` 为必填，`—` 为可选
 
-**章节索引**：顶层结构 → 读者向派生字段 → meta → volumes → realms（境界体系）→ entities（含 power_history）→ relations → chapters → foreshadows → knowledge → places → concepts → 校验规则。空间与地图（`spatial_relations` / `map_layout`）单独成文，见 `references/schema-spatial.md`。批次（merge 的输入）见文末「批次输入」。
+**章节索引**：顶层结构 → 读者向派生字段 → meta → volumes → realms（境界体系）→ entities（含 power_history）→ relations → chapters → foreshadows → knowledge → places → concepts → collections（图鉴）→ 校验规则。空间与地图（`spatial_relations` / `map_layout`）单独成文，见 `references/schema-spatial.md`。批次（merge 的输入）见文末「批次输入」。
 
 **题材差异**：玄幻/仙侠的 `realms` 必填；都市/悬疑可为空数组。但 `chapters` 和 `foreshadows` 对所有网文类型都必填——**没有伏笔的长篇网文不存在**，只是埋得深浅不同。
 
@@ -673,6 +673,23 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 `rules` / `limits` 只对 `golden_finger` 必填——**金手指必须有代价，否则剧情没张力**。这一条能帮作者自查。
 
+`concepts` 与 `entities` 一样支持 `collection` 标签与 `attrs` / `attrs_safe` / `attrs_by_ch` 字段（图鉴成员用，见下文「collections（图鉴）」）。
+
+***
+
+## collections（图鉴）· 声明式（可选）
+
+书目录的 `collections.json` 声明图鉴；只有声明了图鉴的书才会在 atlas 里多出 `collections.json` 切片（`SCHEMA_VERSION` 仍为 3，不升版本）。图鉴成员就是 `entities` / `concepts` 里的条目，只多一个 `collection` 数组标签；字段值写进条目的 `attrs` 顶层键，旧键由声明里的 `aliases` 在 merge 时归一到规范键。
+
+- 书根声明 `collections.json`（`schema: "collections/1"`）：
+  - `collections[]`：`id`（`^[a-z0-9_]+$`）、`name`、`rule`（抽取口径）、`examples[]`、`entity_types[]` / `concept_kinds[]`（允许来源，至少声明一个）、`fields[]`、`origin`（`user` / `suggested`）。
+  - `fields[]`：`key`（`attrs` 规范键）、`type`（`text` / `enum` / `number`）、`values[]`（enum 必填、有序）、`aliases[]`（旧键归一，可选）、`required`（可选）。
+  - `assign`：`{图鉴 id: [条目 id 或正名, ...]}`，人工结论；merge 时优先于批次 `collection` 标签。
+- 用户预写类别清单 `collections.request.json`（`schema: "collections-request/1"`，可选）：`collections` 数组元素为类别名字符串或 `{name, id?, rule?, examples?, entity_types?, concept_kinds?, fields?}` 对象；其中每个类别都必须进入 `collections.json` 且标 `origin: "user"`，缺项由 `validate.py` 报错。
+- `atlas/collections.json` 快照（只有声明了图鉴才写出）：`[{id, name, entity_types, concept_kinds, fields: [{key, type, values}]}]`；不含 `rule` / `examples` / `origin`。无声明书不写这个切片，manifest 也不记。
+- 字段值写进 `attrs` / `attrs_safe` / `attrs_by_ch`，安全层沿用既有 `attrs_safe` / `attrs_by_ch` 按阅读进度截断规则。未声明的 `attrs` 键只对图鉴成员给 warning（`collection_attrs_undeclared`），通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` / `mainStamp` / `extent`）不算。
+- 校验：`lint_batch.py` 与 `validate.py` 都按声明校验 `collection` id、允许来源、必填 / 枚举 / 数值字段；`validate` 另外核对快照与声明一致、`assign` 目标是否存在。无声明书时行为与产物不变。
+
 ***
 
 ## 批次输入（`out/batch-*.json`）· 抽取阶段
@@ -693,6 +710,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `group` | str | — | 阵营；空按「其他」 |
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
+| `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
 | `desc` | str | — | 全书视角，≤100 字 |
 | `desc_safe` | str | — | 到 first_ch 为止可知的简介 |
 | `attrs` | object | — | 属性；同名安全版 attrs_safe |
@@ -785,6 +803,10 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `rules` | list[str] | — | 金手指必填 |
 | `limits` | list[str] | — | 金手指必填：代价 |
 | `aliases` | list[str] | — | 别名 |
+| `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
+| `attrs` | object | — | 属性；图鉴字段写这里，同名安全版 attrs_safe |
+| `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `attrs_by_ch` | object | — | 章号 → 该章可知的属性 |
 
 ### 引用字段
 

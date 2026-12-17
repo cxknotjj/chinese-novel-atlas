@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from .book import CONFIDENCE_RANK
+from .collections import GENERIC_ATTR_KEYS, field_value
 from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, RELATION_TYPES)
@@ -36,12 +37,14 @@ def _entity_parent_msg(name, parent):
 KnownRefs = EntityIndex
 
 
-def check(batch, meta, chapters_dir, records=None, known=None):
+def check(batch, meta, chapters_dir, records=None, known=None, declaration=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known 是 EntityIndex：目录里已有的实体 id、类型、唯一正名与歧义正名。
     关系端点允许引用前面批次建立的实体，与 batch_template 的口径一致；
     new_entities 仍只认本批。known=None 表示只校验本批。
+    declaration 是书根 collections.json 的归一化声明（没有声明书为 None）：
+    给了就按声明校验 collection 标签与图鉴字段。
     """
     has_catalog = known is not None
 
@@ -140,6 +143,74 @@ def check(batch, meta, chapters_dir, records=None, known=None):
         return ("name" in spec.forms and nkey in local_names
                 and not GENERIC_NAME_RE.match(nkey))
 
+
+    def _collections():
+        """图鉴标签与字段：按书根声明校验（无声明时写了标签也算错）。"""
+        cols = {c["id"]: c for c in (declaration or {}).get("collections") or []}
+        for key, items in (("entities", batch.get("entities") or []),
+                           ("concepts", batch.get("concepts") or [])):
+            for item in items:
+                if not isinstance(item, dict) or "collection" not in item:
+                    continue
+                ident = item.get("id") or item.get("name") or "?"
+                tags = item.get("collection")
+                if not isinstance(tags, list) or any(
+                        not isinstance(t, str) or not t.strip() for t in tags):
+                    err("collection_invalid",
+                        f"{key} 条目 {ident} 的 collection 应为字符串数组")
+                    continue
+                if not tags:
+                    continue
+                attrs = item.get("attrs") if isinstance(item.get("attrs"), dict) else {}
+                allowed_keys = set(GENERIC_ATTR_KEYS)
+                names = []
+                for cid in dict.fromkeys(tags):
+                    c = cols.get(cid)
+                    if c is None:
+                        if declaration is None:
+                            err("collection_unknown",
+                                f"{key} 条目 {ident} 写了 collection={cid}，"
+                                "但本书没有 collections.json 声明")
+                        else:
+                            err("collection_unknown",
+                                f"{key} 条目 {ident} 引用了未声明的图鉴：{cid}")
+                        continue
+                    names.append(c["name"])
+                    if key == "entities":
+                        if item.get("type") not in c["entity_types"]:
+                            err("collection_source_invalid",
+                                f"实体 {ident}（type={item.get('type')}）不在图鉴「{c['name']}」"
+                                f"允许的来源内（{'、'.join(c['entity_types']) or '无'}）")
+                    elif item.get("kind") not in c["concept_kinds"]:
+                        err("collection_source_invalid",
+                            f"概念 {ident}（kind={item.get('kind')}）不在图鉴「{c['name']}」"
+                            f"允许的来源内（{'、'.join(c['concept_kinds']) or '无'}）")
+                    for f in c["fields"]:
+                        allowed_keys.add(f["key"])
+                        allowed_keys.update(f["aliases"])
+                        val = field_value(attrs, f)
+                        if f["required"] and (val is None or (
+                                isinstance(val, str) and not val.strip())):
+                            warn("collection_field_required",
+                                 f"{key} 条目 {ident} 缺少图鉴「{c['name']}」的必填字段「{f['key']}」"
+                                 "（若是后续批次的增量更新可忽略，合并后按完整 attrs 校验）")
+                            continue
+                        if val is None:
+                            continue
+                        if f["type"] == "enum" and val not in f["values"]:
+                            err("collection_enum_invalid",
+                                f"{key} 条目 {ident} 的「{f['key']}」={val!r} 不在图鉴"
+                                f"「{c['name']}」的枚举里（{' / '.join(f['values'])}）")
+                        elif f["type"] == "number" and not (
+                                isinstance(val, (int, float)) and not isinstance(val, bool)):
+                            err("collection_number_invalid",
+                                f"{key} 条目 {ident} 的「{f['key']}」应为数值，当前 {val!r}")
+                if names:
+                    for k in attrs:
+                        if k not in allowed_keys:
+                            warn("collection_attrs_undeclared",
+                                f"{key} 条目 {ident} 的 attrs 键「{k}」未在图鉴"
+                                f"「{'、'.join(names)}」声明中；确认不是拼写错，或补进字段声明")
 
     def _entities():
         # power_history 的章号回退、同一条重复，merge 后会在 validate.py 规则6 集中爆；
@@ -373,6 +444,7 @@ def check(batch, meta, chapters_dir, records=None, known=None):
     _entities()
     _relations()
     _concepts()
+    _collections()
     _chapters()
     _places()
     _foreshadows()

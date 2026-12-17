@@ -160,15 +160,17 @@
 `build.py --delivery link` 不再生成单个 `data.js`，而是按域拆开：
 
 - `atlas-web/core.js` 只放 `meta` / `volumes` / `realms` / `knowledge` 与构建期算好的计数，
-  并置 `window.ATLAS_LAZY = true`；
+  并置 `window.ATLAS_LAZY = true`；书声明了图鉴时 `collections` 声明元数据也放 core
+  （首屏要据此显示卷目与首页入口）；
 - `atlas-web/*.js` 是按域生成的包装，形如
-  `window.ATLAS_SLICES.entities = [...]`；
+  `window.ATLAS_SLICES.entities = [...]`；无图鉴声明的书不生成 `collections.js`；
 - `index.html` 首屏只引 `atlas-web/manifest.js` 与 `atlas-web/core.js`，点击标签时由
   `setView()` 注入缺失的域，加载完成后用 `rebuildIndexes()` 重建索引再渲染；
 - 视图所需域是固定表：图谱 `entities + relations`，百科 `entities + places + concepts`，
   地点志 `entities + places`，地图 `entities + places + spatial`，
   版图 `entities + relations + places + spatial`，节奏 `chapters`，
   境界 `entities + relations`，伏笔 `foreshadows + entities + chapters`；
+  图鉴（仅声明了 `collections.json` 的书）`entities + concepts`；
   搜索首次使用时加载全部域。
 
 `single` / `assets` 形态仍内嵌全量数据，双击即可用，不受此契约影响。

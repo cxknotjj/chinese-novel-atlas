@@ -110,6 +110,8 @@ def main():
           f"超期阈值 {stats['threshold']} 章")
     print(f"境界    {stats['realms']}")
     print(f"地点    {stats['places']}　设定 {stats['concepts']}")
+    if stats.get("collections"):
+        print(f"图鉴    {stats['collections']} 个（collections.json）")
     print(f"空间关系 {stats['spatial']} 条（新增地点 {stats['spatial_places']} 个）")
     if stats.get("spatial_nodes"):
         print(f"示意坐标 {stats['spatial_nodes']} 个节点 / {stats['spatial_regions']} 个区域")

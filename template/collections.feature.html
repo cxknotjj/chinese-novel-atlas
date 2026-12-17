@@ -1,0 +1,28 @@
+<!--PART:sprite-->
+  <symbol id="i-collections" viewBox="0 0 20 20">
+    <path d="M4.2 4.4h11.6v11.2H4.2z"/>
+    <path d="M7.2 7.6h5.6M7.2 10.2h5.6M7.2 12.8h3.4"/>
+  </symbol>
+<!--PART:tab-->
+    <button class="tab" data-view="collections"><svg class="ic" aria-hidden="true"><use href="#i-collections"/></svg><span>图鉴</span></button>
+<!--PART:view-->
+  <div id="collections" class="view" hidden></div>
+  <template id="tpl-collections-page">
+    <h2 class="view-title">图鉴</h2>
+    <div class="collection-tabs" role="tablist"></div>
+    <div class="collection-bar">
+      <span class="collection-count"></span>
+      <span class="collection-filters"></span>
+      <select class="collection-sort" aria-label="排序方式"></select>
+    </div>
+    <div class="collection-grid"></div>
+    <div class="pager-host"></div>
+    <div class="collection-empty" hidden></div>
+  </template>
+  <template id="tpl-collection-card">
+    <article class="collection-card">
+      <div class="cc-head"><span class="cc-name"></span><span class="cc-type"></span></div>
+      <div class="cc-desc"></div>
+      <dl class="cc-fields"></dl>
+    </article>
+  </template>

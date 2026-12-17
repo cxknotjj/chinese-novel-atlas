@@ -20,6 +20,26 @@ def merge_concepts(batches, taken_ids=None):
                     cur["desc"] = c["desc"]
                 for field in ("rules", "limits"):
                     cur[field] = list(dict.fromkeys((cur.get(field) or []) + (c.get(field) or [])))
+                # 图鉴成员：collection 并集去重；图鉴字段所在的 attrs 安全层一起合并。
+                # 只对带 collection 标签的记录生效，老书产物逐字节不变。
+                if c.get("collection") or cur.get("collection"):
+                    cur_cols = cur.get("collection")
+                    if not isinstance(cur_cols, list):
+                        cur_cols = []
+                    merged = list(cur_cols)
+                    for cid in c.get("collection") or []:
+                        if cid not in merged:
+                            merged.append(cid)
+                    cur["collection"] = merged
+                    for field in ("attrs", "attrs_safe"):
+                        if isinstance(c.get(field), dict) and c[field]:
+                            cur.setdefault(field, {}).update(c[field])
+                    if isinstance(c.get("attrs_by_ch"), dict) and c["attrs_by_ch"]:
+                        by = cur.get("attrs_by_ch")
+                        if not isinstance(by, dict):
+                            by = {}
+                        by.update(c["attrs_by_ch"])
+                        cur["attrs_by_ch"] = by
                 fc = c.get("first_ch")
                 if isinstance(fc, int) and (cur.get("first_ch") is None or fc < cur["first_ch"]):
                     cur["first_ch"] = fc

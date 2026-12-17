@@ -35,7 +35,11 @@ SLICES = {
     "knowledge": ("knowledge",),
     "volumes": ("volumes",),
     "spatial": ("spatial_relations", "map_layout"),
+    "collections": ("collections",),
 }
+
+# 可选切片：只有书写了 collections.json 才会写；老书没有这个文件，读取时跳过。
+OPTIONAL_SLICES = frozenset({"collections"})
 
 
 def atlas_dir(book: Path) -> Path:
@@ -60,7 +64,7 @@ def _slice_value(data: dict, name: str):
         return data.get(keys[0], [] if keys[0] in (
             "chapters", "entities", "relations", "places", "concepts",
             "foreshadows", "realms", "families", "excluded",
-            "knowledge", "volumes") else {})
+            "knowledge", "volumes", "collections") else {})
     return {k: data.get(k) for k in keys}
 
 
@@ -122,6 +126,9 @@ def write_atlas(book: Path, data: dict) -> Path:
     slices = {}
     for name in SLICES:
         value = _slice_value(data, name)
+        # 可选切片没有内容时不写出，manifest 也不记——无声明书的 atlas 逐字节不变。
+        if name in OPTIONAL_SLICES and not value:
+            continue
         (tmp / f"{name}.json").write_text(
             json.dumps(value, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         slices[name] = {"file": f"{name}.json", "count": _count(value), "sha256": _sha(value)}
@@ -153,6 +160,8 @@ def read_slice(book: Path, name: str):
         raise SystemExit(f"未知切片 {name}；可选：{', '.join(SLICES)}")
     p = atlas_dir(book) / f"{name}.json"
     if not p.is_file():
+        if name in OPTIONAL_SLICES:
+            return []
         raise SystemExit(f"缺少 {p}\n  先跑 merge.py --book {book} 生成 atlas 目录")
     try:
         return json.loads(p.read_text(encoding="utf-8"))
@@ -164,6 +173,8 @@ def load_atlas(book: Path, needs=()):
     """按声明的域加载，返回顶层键字典（未声明的域不出现）。"""
     out = {}
     for name in needs:
+        if name in OPTIONAL_SLICES and not (atlas_dir(book) / f"{name}.json").is_file():
+            continue
         value = read_slice(book, name)
         if name == "spatial":
             out.update(value if isinstance(value, dict) else {})

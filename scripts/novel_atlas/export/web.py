@@ -2,7 +2,7 @@
 
 import json
 
-from ..store import SLICES
+from ..store import OPTIONAL_SLICES, SLICES
 
 
 def _lazy_stats(data):
@@ -58,6 +58,9 @@ def _write_lazy_web(out_dir, data, payload_data):
             value = {k: data.get(k) for k in keys}
         else:
             value = data.get(keys[0])
+        if name in OPTIONAL_SLICES and not value:
+            # 无声明书不生成 collections.js，manifest 也不记这个域
+            continue
         counts[name] = len(value) if isinstance(value, (list, dict)) else 0
         (web / f"{name}.js").write_text(
             "/* 由 scripts/build.py 生成，勿手改 */\n"
@@ -77,6 +80,9 @@ def _write_lazy_web(out_dir, data, payload_data):
         core[key] = []
     core["spatial_relations"] = []
     core["map_layout"] = None
+    if data.get("collections"):
+        # 图鉴声明元数据进 core：首屏要据此显示卷目与首页入口，条目仍按域懒加载。
+        core["collections"] = data["collections"]
     if payload_data.get("_assets"):
         core["_assets"] = payload_data["_assets"]
     for extra in ("anomalies", "_anomalyMeta", "_mapLevels"):
