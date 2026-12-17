@@ -26,7 +26,7 @@
     ],
     "terrain": [
       {"asset": "terrain_far_02", "x": 0.24, "y": 0.28, "w": 0.28, "opacity": 0.60},
-      {"asset": "terrain_peak_02", "x": 0.56, "y": 0.37, "w": 0.18, "opacity": 0.86},
+      {"asset": "terrain_peak_01", "x": 0.56, "y": 0.37, "w": 0.18, "opacity": 0.86},
       {"asset": "terrain_ridge_02", "x": 0.31, "y": 0.45, "w": 0.155, "opacity": 0.72},
       {"asset": "terrain_slope_01", "x": 0.50, "y": 0.60, "w": 0.18, "opacity": 0.78}
     ],
@@ -44,7 +44,6 @@
       {"asset": "arch_dock_01", "x": 0.78, "y": 0.66, "w": 0.070}
     ],
     "vegetation": [
-      {"asset": "veg_dead_tree_01", "x": 0.43, "y": 0.73, "w": 0.060},
       {"asset": "veg_pine_01", "x": 0.65, "y": 0.53, "w": 0.055},
       {"asset": "veg_bamboo_01", "x": 0.61, "y": 0.47, "w": 0.050},
       {"asset": "veg_reeds_01", "x": 0.78, "y": 0.70, "w": 0.060}

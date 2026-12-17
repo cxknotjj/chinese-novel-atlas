@@ -35,7 +35,7 @@
     "water": [
       {"asset": "water_cloud_01", "x": 0.17, "y": 0.40, "w": 0.26, "opacity": 0.60},
       {"asset": "water_bank_01", "x": 0.68, "y": 0.58, "w": 0.24, "opacity": 0.80},
-      {"asset": "geo_l3_island_rock_01", "x": 0.78, "y": 0.30, "w": 0.055, "opacity": 0.85},
+      {"asset": "geo_l3_island_reef_01", "x": 0.78, "y": 0.30, "w": 0.055, "opacity": 0.85},
       {"asset": "geo_l3_island_reef_01", "x": 0.86, "y": 0.38, "w": 0.060, "opacity": 0.85}
     ],
     "architecture": [

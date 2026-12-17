@@ -1,7 +1,7 @@
 {
   "name": "东方国风地图通用底件库",
   "version": "0.2.0",
-  "style": "浅绛淡彩水墨 · 21 张主底件 + 5 张辅助底件 webp",
+  "style": "浅绛淡彩水墨 · 18 张主底件 + 3 张辅助底件 webp",
   "description": "跨小说的通用底件层：web 素材随 skill 内置；小说专名、势力、坐标由书目录的 atlas/spatial.json 管理。",
   "canvas": [
     640,
@@ -63,31 +63,6 @@
       "palette": "ink-light",
       "license": "original",
       "bytes": 32388,
-      "media": "webp",
-      "web": true
-    },
-    {
-      "id": "terrain_peak_02",
-      "name": "主峰 B",
-      "file": "resource_terrain_peak_02.webp",
-      "type": "terrain",
-      "tags": [
-        "terrain",
-        "mountain",
-        "peak"
-      ],
-      "pivot": [
-        0.5,
-        0.875
-      ],
-      "size": [
-        640,
-        640
-      ],
-      "light": "top-left",
-      "palette": "ink-light",
-      "license": "original",
-      "bytes": 32246,
       "media": "webp",
       "web": true
     },
@@ -316,30 +291,6 @@
       "web": true
     },
     {
-      "id": "veg_dead_tree_01",
-      "name": "枯树",
-      "file": "resource_veg_dead_tree_01.webp",
-      "type": "vegetation",
-      "tags": [
-        "vegetation",
-        "dead-tree"
-      ],
-      "pivot": [
-        0.5,
-        0.875
-      ],
-      "size": [
-        640,
-        640
-      ],
-      "light": "top-left",
-      "palette": "ink-light",
-      "license": "original",
-      "bytes": 31374,
-      "media": "webp",
-      "web": true
-    },
-    {
       "id": "geo_l1_continent_ink_01",
       "name": "大陆底形",
       "file": "resource_geo_l1_continent_ink_01.webp",
@@ -449,27 +400,6 @@
       "web": true
     },
     {
-      "id": "geo_l3_island_rock_01",
-      "name": "岩岛",
-      "file": "resource_geo_l3_island_rock_01.webp",
-      "type": "stamp",
-      "pivot": [
-        0.5,
-        0.78
-      ],
-      "size": [
-        768,
-        768
-      ],
-      "media": "webp",
-      "tags": [
-        "stamp",
-        "island"
-      ],
-      "bytes": 94460,
-      "web": true
-    },
-    {
       "id": "geo_l3_island_reef_01",
       "name": "礁岛",
       "file": "resource_geo_l3_island_reef_01.webp",
@@ -563,38 +493,8 @@
         0.875
       ],
       "web": true
-    },
-    {
-      "id": "geo_l3_town_02",
-      "name": "市镇 B",
-      "file": "resource_geo_l3_town_02.webp",
-      "type": "architecture",
-      "tags": [
-        "town",
-        "settlement"
-      ],
-      "pivot": [
-        0.5,
-        0.875
-      ],
-      "web": true
-    },
-    {
-      "id": "geo_l4_plinth_01",
-      "name": "殿前石阶",
-      "file": "resource_geo_l4_plinth_01.webp",
-      "type": "architecture",
-      "tags": [
-        "plinth",
-        "architecture"
-      ],
-      "pivot": [
-        0.5,
-        0.875
-      ],
-      "web": true
     }
   ],
-  "raster_count": 26,
-  "web_asset_count": 26
+  "raster_count": 21,
+  "web_asset_count": 21
 }
