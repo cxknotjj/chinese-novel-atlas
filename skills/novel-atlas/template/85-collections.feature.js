@@ -207,14 +207,8 @@
           wrap.append(dt, dd);
           fieldsHost.append(wrap);
         });
-        card.addEventListener('click', () => {
-          if (row.kind === 'entity') {
-            setView('graph');
-            select(row.item.id, { center: true });
-          } else {
-            select(row.item.id);
-          }
-        });
+        // 留在当前视图打开详情抽屉：实体由 select 渲染完整面板，其余走 renderLite（bug #82）
+        card.addEventListener('click', () => select(row.item.id));
         grid.append(card);
       });
       if (!total) {

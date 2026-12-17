@@ -186,8 +186,8 @@
         const id = c.dataset.id;
         const rec = allById.get(id);
         if (rec && rec._kind === 'entity') {
-          setView('graph');
-          select(id, { center: true });
+          // 留在当前视图打开实体详情抽屉；切图谱是用户自己的动作（bug #82）
+          select(id);
         } else if (rec && rec._kind === 'place') {
           openPlace(id);
         } else if (rec) {

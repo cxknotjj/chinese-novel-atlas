@@ -2241,7 +2241,10 @@
     const rec = allById.get(id);
     if (!rec) return;
     if (rec._kind !== 'entity') { renderLite(rec); return; }
-    ensureNodeVisible(id);
+    // 详情抽屉在百科 / 图鉴 / 境界等视图里也能打开：调整图谱筛选、节点脉冲与
+    // 镜头居中只属于图谱视图，别的视图里做只会悄悄改掉图谱状态（bug #82）。
+    const inGraph = curView === 'graph';
+    if (inGraph) ensureNodeVisible(id);
     selectId = id;
     const e = rec;
     const neighbors = links.filter(l => l.s.id === id || l.t.id === id)
@@ -2321,8 +2324,10 @@
     panel.classList.add('open');
     animatePanelBody();
     const picked = nodeById.get(id);
-    pulseNode(picked);
-    if (opts.center && picked) centerOn(picked, true);
+    if (inGraph) {
+      pulseNode(picked);
+      if (opts.center && picked) centerOn(picked, true);
+    }
     panelBody.querySelectorAll('[data-goto]').forEach(el => {
       el.addEventListener('click', () => {
         const t = el.getAttribute('data-goto');
@@ -2992,8 +2997,8 @@
         const id = c.dataset.id;
         const rec = allById.get(id);
         if (rec && rec._kind === 'entity') {
-          setView('graph');
-          select(id, { center: true });
+          // 留在当前视图打开实体详情抽屉；切图谱是用户自己的动作（bug #82）
+          select(id);
         } else if (rec && rec._kind === 'place') {
           openPlace(id);
         } else if (rec) {
