@@ -247,6 +247,20 @@ class EndToEndTest(unittest.TestCase):
             self.assertIn("collections: '图鉴'", html)
             self.assertNotIn("__ATLAS_FEATURE_", html)
 
+            # skill 包是合并后的单文件 viewer.js：功能脚本必须按注入位真正进入产物，
+            # 且排在启动代码之前，否则图鉴卷目点了没反应（bug #81）。
+            skill_tpl = ROOT / "skills" / "novel-atlas" / "template" / "viewer.html"
+            skill_out = Path(tmp) / "site-skill"
+            proc = run("build.py", "--book", str(root), "--out", str(skill_out),
+                       "--template", str(skill_tpl))
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            skill_html = (skill_out / "index.html").read_text(encoding="utf-8")
+            self.assertIn("COLLECTION_KIND_LABEL", skill_html)
+            self.assertIn("renderCollections", skill_html)
+            self.assertNotIn("__ATLAS_FEATURE__", skill_html)
+            self.assertLess(skill_html.index("COLLECTION_KIND_LABEL"),
+                            skill_html.index("/* ================= 启动 ================= */"))
+
             link = Path(tmp) / "link"
             proc = run("build.py", "--book", str(root), "--out", str(link), "--delivery", "link")
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
@@ -293,6 +307,17 @@ class EndToEndTest(unittest.TestCase):
             self.assertFalse((out / "atlas-web" / "collections.js").exists())
             core = (out / "atlas-web" / "core.js").read_text(encoding="utf-8")
             self.assertNotIn('"collections"', core)
+
+            # 无声明书走 skill 包合并模板时也不能残留注入位或功能脚本
+            skill_tpl = ROOT / "skills" / "novel-atlas" / "template" / "viewer.html"
+            skill_out = Path(tmp) / "skill-site"
+            proc = run("build.py", "--book", str(root), "--out", str(skill_out),
+                       "--template", str(skill_tpl))
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            skill_html = (skill_out / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("__ATLAS_FEATURE__", skill_html)
+            self.assertNotIn("COLLECTION_KIND_LABEL", skill_html)
+            self.assertNotIn('data-view="collections"', skill_html)
 
 
 if __name__ == "__main__":

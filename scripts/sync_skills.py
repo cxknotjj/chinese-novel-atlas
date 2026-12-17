@@ -31,7 +31,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 sys.path.insert(0, str(ROOT / "scripts"))
-from novel_atlas.export.assets import load_css_source  # noqa: E402  (与 build 共用拼接逻辑)
+from novel_atlas.export.assets import (load_css_source,  # noqa: E402  (与 build 共用拼接逻辑)
+                                       render_merged_viewer)
 
 # 副本里不需要的编译产物与空目录
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache"}
@@ -185,13 +186,9 @@ def generated(skill: str) -> dict[str, bytes]:
     """生成 skill 包里不能原样复制的文件：viewer、素材引用与扁平模块。"""
     out: dict[str, bytes] = {}
     entry = (ROOT / "template" / "viewer.js").read_text(encoding="utf-8")
-    tag = "// __VIEWER_MODULES__"
-    if tag in entry:
-        modules = sorted(p for p in (ROOT / "template").glob("*.js")
-                         if p.name != "viewer.js" and not p.name.endswith(".feature.js"))
-        entry = entry.replace(tag, "\n\n".join(
-            p.read_text(encoding="utf-8") for p in modules), 1)
-    out["template/viewer.js"] = entry.encode("utf-8")
+    # 合并时保留功能模块注入位，build 才能按数据注入 85-collections.feature.js 等脚本。
+    out["template/viewer.js"] = render_merged_viewer(
+        entry, ROOT / "template" / "viewer.html").encode("utf-8")
     # 仓库 CSS 源是按职责拆的多个 *.css；skill 包两级目录限制下合并为单个 viewer.css。
     # 拼接逻辑与 build 共用 load_css_source，保证字节一致。
     out["template/viewer.css"] = load_css_source(

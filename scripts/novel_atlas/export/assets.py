@@ -28,6 +28,11 @@ JS_TAG = "/*__ATLAS_JS__*/"
 # resource/ 前缀读 atlas-kit/resource/；其余路径相对 template/assets/。
 ASSET_RE = re.compile(r"__ASSET__:([A-Za-z0-9_./-]+)")
 VIEWER_MODULE_TAG = "// __VIEWER_MODULES__"
+# 合并后的 skill 包 viewer.js 用显式注入位标记功能模块应落入的位置：
+# // __ATLAS_FEATURE__ 85-collections.feature.js
+FEATURE_MARKER_PREFIX = "// __ATLAS_FEATURE__ "
+FEATURE_MARKER_RE = re.compile(
+    r"^[ \t]*// __ATLAS_FEATURE__ ([A-Za-z0-9_.-]+)[ \t]*$", re.M)
 MIME = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".gif": "image/gif"}
 _inline_stats = {"count": 0, "bytes": 0, "files": []}
@@ -133,30 +138,78 @@ def load_css_source(tpl_path: Path, features=()) -> str:
     return css
 
 
+def _feature_module_paths(tpl_path: Path, features=()) -> list[Path]:
+    out = []
+    for name in features or ():
+        out.extend(sorted(p for p in tpl_path.parent.glob(f"*-{name}.feature.js")
+                          if p.is_file()))
+    return out
+
+
+def render_merged_viewer(entry: str, tpl_path: Path) -> str:
+    """把仓库的多文件模块合并成 skill 包的单文件 viewer.js。
+
+    合并时在 `*.feature.js` 按文件名排序应落入的位置保留注入位
+    `// __ATLAS_FEATURE__ <文件名>`，供 build 按数据决定是否注入功能脚本。
+    否则 skill 包里的 viewer.js 没有 __VIEWER_MODULES__ 占位，
+    load_viewer_source 会跳过功能脚本，页面出现「有入口、无脚本」。
+    """
+    if VIEWER_MODULE_TAG not in entry:
+        return entry
+    tpl_dir = tpl_path.parent
+    items = [(p.name, p.read_text(encoding="utf-8"))
+             for p in sorted(tpl_dir.glob("*.js"))
+             if p.is_file() and p.name != "viewer.js"
+             and not p.name.endswith(".feature.js")]
+    for p in sorted(tpl_dir.glob("*-*.feature.js")):
+        if p.is_file():
+            items.append((p.name, f"{FEATURE_MARKER_PREFIX}{p.name}"))
+    items.sort(key=lambda item: item[0])
+    return entry.replace(VIEWER_MODULE_TAG, "\n\n".join(text for _, text in items), 1)
+
+
 def load_viewer_source(tpl_path, features=()):
     """template/viewer.js 是薄入口；模块平铺在 template/*.js，按文件名拼接。
 
-    skill 包只放合并后的 template/viewer.js，不再有模块目录。
-    可选功能模块（<序号>-<name>.feature.js）按文件名序号插入模块序列，
-    无该功能时不加入，保证无声明书的页面输出与改动前逐字节一致。
+    两种布局共用同一套功能注入契约：
+    - 仓库布局：viewer.js 含 `// __VIEWER_MODULES__` 占位，基础模块与功能模块一起排序拼接。
+    - skill 包布局：viewer.js 已合并基础模块，功能模块按合并时保留的
+      `// __ATLAS_FEATURE__ <文件名>` 注入位替换；未请求的功能注入位整行删除。
     """
     js_path = tpl_path.parent / "viewer.js"
     if not js_path.exists():
         raise SystemExit(f"找不到交互源 {js_path}")
     js = js_path.read_text(encoding="utf-8")
-    if VIEWER_MODULE_TAG not in js:
+    feature_paths = _feature_module_paths(tpl_path, features)
+    if VIEWER_MODULE_TAG in js:
+        modules = [(p.name, p.read_text(encoding="utf-8"))
+                   for p in tpl_path.parent.glob("*.js")
+                   if p.name != "viewer.js" and not p.name.endswith(".feature.js")]
+        modules.extend((p.name, p.read_text(encoding="utf-8")) for p in feature_paths)
+        if not modules:
+            raise SystemExit(f"入口含模块占位，但 {tpl_path.parent} 下没有模块 .js")
+        modules.sort(key=lambda item: item[0])
+        body = "\n\n".join(text for _, text in modules)
+        return js.replace(VIEWER_MODULE_TAG, body, 1)
+    markers = FEATURE_MARKER_RE.findall(js)
+    if not markers:
         return js
-    modules = [(p.name, p.read_text(encoding="utf-8"))
-               for p in tpl_path.parent.glob("*.js")
-               if p.name != "viewer.js" and not p.name.endswith(".feature.js")]
-    for name in features or ():
-        for p in sorted(tpl_path.parent.glob(f"*-{name}.feature.js")):
-            modules.append((p.name, p.read_text(encoding="utf-8")))
-    if not modules:
-        raise SystemExit(f"入口含模块占位，但 {tpl_path.parent} 下没有模块 .js")
-    modules.sort(key=lambda item: item[0])
-    body = "\n\n".join(text for _, text in modules)
-    return js.replace(VIEWER_MODULE_TAG, body, 1)
+    requested = {p.name: p for p in feature_paths}
+    missing = sorted(name for name in requested if name not in markers)
+    if missing:
+        raise SystemExit(
+            f"模板缺少功能模块注入位：{'、'.join(missing)}"
+            f"（{js_path} 需重新生成，请跑 scripts/sync_skills.py）")
+    for name, p in requested.items():
+        js = js.replace(f"{FEATURE_MARKER_PREFIX}{name}",
+                        p.read_text(encoding="utf-8").rstrip("\n"))
+    for name in markers:
+        if name in requested:
+            continue
+        js = re.sub(
+            r"^[ \t]*" + re.escape(FEATURE_MARKER_PREFIX + name) + r"[ \t]*\n(?:[ \t]*\n)?",
+            "", js, flags=re.M)
+    return js
 
 
 def _feature_parts(tpl_path: Path, name: str) -> dict:
