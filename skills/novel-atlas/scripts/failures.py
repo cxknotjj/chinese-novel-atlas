@@ -4,6 +4,7 @@
 
 用法：
     python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" stats
+    python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" hints
     python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" list --code evidence_coord_format
     python "<SKILL_DIR>/scripts/failures.py" --book "output/我的书" export --out "output/我的书/out/failures.md"
 
@@ -27,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json  # noqa: E402
+from novel_atlas.diagnostics import CODES  # noqa: E402
 from novel_atlas.store import AtlasStore, manifest_path  # noqa: E402
 
 LOG_NAME = "failures.jsonl"
@@ -222,11 +224,43 @@ def export(book: Path, args):
     return 0
 
 
+def hints(book: Path, args):
+    """给派发 prompt 用的「前面批次犯过的错」：按错误码聚合，说明取自 CODES。
+
+    并行抽批时父 agent 在派发前把这几行附进任务，让子 agent 提前避开同类的
+    机械错（如 concepts 缺 id、battles 写非人物、new_entities 写地点）。
+    """
+    entries, _ = load_entries(book)
+    rows = _error_rows(entries)
+    if not rows:
+        if args.json:
+            emit_json("failures hints", book, 0, count=0, hints=[])
+        else:
+            print("还没有失败记录：派发新批不用附带常见错。")
+        return 0
+    by_code = Counter(r["code"] for r in rows)
+    batches_by_code = defaultdict(set)
+    for r in rows:
+        batches_by_code[r["code"]].add(r["batch"])
+    items = [{"code": code, "count": n,
+              "batches": len(batches_by_code[code]),
+              "note": (CODES.get(code) or ("", ""))[1]}
+             for code, n in by_code.most_common()]
+    if args.json:
+        emit_json("failures hints", book, 0, count=len(items), hints=items)
+        return 0
+    print("前面批次 lint 犯过的错（派发新批时把下面几行附给子 agent）：")
+    for it in items:
+        note = f"：{it['note']}" if it["note"] else ""
+        print(f"- {it['code']} ×{it['count']}（{it['batches']} 个批次）{note}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
     ap = argparse.ArgumentParser(description="失败样本台账（lint 拒绝过什么、错在哪）")
     add_book(ap, required=False)
-    sub = ap.add_subparsers(dest="command", metavar="{stats,list,export}")
+    sub = ap.add_subparsers(dest="command", metavar="{stats,list,export,hints}")
     p_stats = sub.add_parser("stats", help="按错误码/批次汇总失败分布")
     add_json(p_stats, hidden=True)
     add_book(p_stats, hidden=True)
@@ -242,6 +276,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--out", default="", help="输出路径（默认 <书>/out/failures.md）")
     add_book(p_exp, hidden=True)
     p_exp.set_defaults(needs_book=True)
+    p_hints = sub.add_parser("hints", help="给派发 prompt 用的「前面批次犯过的错」清单")
+    add_json(p_hints, hidden=True)
+    add_book(p_hints, hidden=True)
+    p_hints.set_defaults(needs_book=True)
     add_json(ap)
     return ap
 
@@ -252,9 +290,10 @@ def main():
     if not getattr(args, "book", None):
         ap.error("--book 需要书目录，例如 --book output/某书")
     if not getattr(args, "command", ""):
-        ap.error("要指定子命令：stats / list / export")
+        ap.error("要指定子命令：stats / list / export / hints")
     book = book_of(args.book)
-    return {"stats": stats, "list": list_rows, "export": export}[args.command](book, args)
+    return {"stats": stats, "list": list_rows, "export": export,
+            "hints": hints}[args.command](book, args)
 
 
 if __name__ == "__main__":

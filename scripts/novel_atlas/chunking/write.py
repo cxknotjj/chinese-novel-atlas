@@ -7,9 +7,12 @@ import shutil
 import sys
 from pathlib import Path
 
+from ..batches import batch_of_chapter
 from ..book import emit_json, write_meta
 from ..store import atomic_write_text, replace_dir
 from .rules import fallback_split
+
+BATCH_TEXT_DIR = "chapters-batch"
 
 # 影响切章结果与章号的 CLI 输入（字段名, ctx 键, 默认值）。新增这类参数时
 # 必须同步这里；tests/test_chunk_legado.py 会对比 parser 上与这里不一致的参数。
@@ -95,6 +98,42 @@ def write_chapters(work_dir, chunks, front, min_chars):
     if front:
         atomic_write_text(work_dir / "front-matter.txt", front)
     return records, total, skipped, dropped, ch_dir
+
+
+def write_batch_texts(work_dir, records):
+    """把每批 10 章原文合并成 chapters-batch/batch-NN.txt（供子 agent 一次 Read）。
+
+    派生文件，不是原文真相：每章正文与 chapters/ch-XXXX.txt 逐字节一致（同样的
+    平台换行），章前加 `===== ch-XXXX · 标题 =====` 分隔行——分隔行不算段落、
+    不是正文，pM 仍按单章内非空正文行计。按全书章号分组（batch_of_chapter），
+    与 catalog.py 的批次窗口同一口径。先写临时目录再原子替换整个 chapters-batch/，
+    重切不会留下旧批次文件。没有章节时不落盘、不动旧目录。返回写出的文件数。
+    """
+    if not records:
+        return 0
+    ch_dir = Path(work_dir) / "chapters"
+    groups = {}
+    for r in records:
+        groups.setdefault(batch_of_chapter(r["ch"]), []).append(r)
+    tmp_dir = Path(work_dir) / f".chapters-batch.tmp.{os.getpid()}"
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir)
+    tmp_dir.mkdir(parents=True)
+    try:
+        for index in sorted(groups):
+            parts = []
+            for r in groups[index]:
+                body = (ch_dir / r["file"]).read_text(encoding="utf-8")
+                title = (r.get("title") or "").strip()
+                head = f"===== ch-{r['ch']:04d}" + (f" · {title}" if title else "") + " ====="
+                parts.append(f"{head}\n{body}\n")
+            (tmp_dir / f"batch-{index:02d}.txt").write_text("\n".join(parts), encoding="utf-8")
+        replace_dir(tmp_dir, Path(work_dir) / BATCH_TEXT_DIR)
+    except BaseException:
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise
+    return len(groups)
 
 
 def build_meta(ctx):
@@ -191,6 +230,8 @@ def print_report(ctx, meta, ch_dir):
     if front:
         print(f"前言        front-matter.txt（{len(re.sub(chr(92) + 's', '', front))} 字）")
     print(f"输出        {ch_dir}")
+    if ctx.get("batch_texts"):
+        print(f"批次原文    {ctx['batch_texts']} 个（chapters-batch/batch-01.txt …，每批 10 章合并）")
     if dropped and records:
         print()
         print(f"⚠ {skipped} 章不足 --min-chars {min_chars} 字，未写入 chapters/：")

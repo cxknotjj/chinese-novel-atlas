@@ -15,6 +15,7 @@
     <book>/meta.json          这本书的身份（书名/作者/题材/平台/状态）
     <book>/atlas/             档案主体（按域切片 + manifest）
     <book>/chapters/ch-*.txt  分章原文
+    <book>/chapters-batch/batch-NN.txt  每批 10 章合并原文（chunk 派生，供子 agent 一次 Read）
     <book>/out/batch-*.json   抽取批次
     <book>/chunk-meta.json    分章元信息
     <book>/anomalies.json     疑点索引

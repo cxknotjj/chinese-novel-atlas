@@ -1,8 +1,22 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/batches.py 生成，请勿手改。
-"""批次文件读取：只负责找到、解析 batch-*.json。"""
+"""批次文件读取与批次↔章号换算：batch-*.json 的定位、解析与「每批 10 章」约定。"""
 
 import json
 from pathlib import Path
+
+# 每批 10 章是抽取的正确性边界：batch-NN 固定覆盖全书章号 (NN-1)*10+1 .. NN*10。
+# catalog.py 的相关性窗口与 chunk.py 的合并原文（chapters-batch/）共用这一处。
+BATCH_CHAPTERS = 10
+
+
+def batch_range(index: int) -> tuple[int, int]:
+    """批次号 → 该批覆盖的章号闭区间 (start, end)。"""
+    return (index - 1) * BATCH_CHAPTERS + 1, index * BATCH_CHAPTERS
+
+
+def batch_of_chapter(ch: int) -> int:
+    """全书章号 → 所属批次号（按每批 10 章分组）。"""
+    return (ch - 1) // BATCH_CHAPTERS + 1
 
 
 def load_batches(d, allow_empty: bool = False):

@@ -31,7 +31,7 @@
 
 | 入口 | 类别 | 委托给 | 读 | 写 |
 |---|---|---|---|---|
-| `chunk.py` | skill 主流程 | `novel_atlas/chunking/` | 原文 | `chapters/`、`chunk-meta.json`、`front-matter.txt` |
+| `chunk.py` | skill 主流程 | `novel_atlas/chunking/` | 原文 | `chapters/`、`chapters-batch/`、`chunk-meta.json`、`front-matter.txt` |
 | `catalog.py` | skill 主流程 | `novel_atlas/batches.py`、`merge/` | `out/batch-*.json` | 终端 / `--out` 文件 |
 | `lint_batch.py` | skill 主流程 | `novel_atlas/lint.py`、`refs.py` | `out/batch-*.json` | `out/failures.jsonl`、退出码 |
 | `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块 | `out/batch-*.json`、`chapters/` | `atlas/*.json`、`merge-log.json` |
@@ -113,6 +113,7 @@
 | 批次字段清单与它的文档表 | `novel_atlas/contracts.py`（`schema.md` 的「批次输入」由它渲染） |
 | 中文数字、元词汇、句式正则 | `novel_atlas/textnum.py` |
 | 书目读写、书根定位、`--book` 参数 | `novel_atlas/book.py` |
+| 批次 ↔ 章号区间（每批 10 章）与批次文件读取 | `novel_atlas/batches.py` |
 | atlas 域、切片、原子写入 | `novel_atlas/store.py` |
 | 实体 / 地点 id 派生（`name` → sha1） | `novel_atlas/names.py` |
 | 剧透词表（回收期视角措辞） | `novel_atlas/spoilers.py` |

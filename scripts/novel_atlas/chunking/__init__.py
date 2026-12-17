@@ -3,7 +3,7 @@
 from .readers import load_lines, read_text
 from .rules import identify
 from .write import (build_chunks, build_meta, emit_result, print_report, save_meta,
-                    write_chapters)
+                    write_batch_texts, write_chapters)
 
 __all__ = ["build_chunks", "build_meta", "emit_result", "identify", "load_lines",
-           "print_report", "read_text", "save_meta", "write_chapters"]
+           "print_report", "read_text", "save_meta", "write_batch_texts", "write_chapters"]

@@ -66,6 +66,7 @@ python "<SKILL_DIR>/scripts/preview.py" --book "output/{书名}" --ch 7 --chars 
 ```
 output/{书名}/
 ├── chapters/ch-0001.txt …   分章原文
+├── chapters-batch/batch-01.txt …  每批 10 章合并原文（chunk 派生，子 agent 一次 Read）
 ├── chunk-meta.json          分章元信息
 ├── out/batch-01.json …      抽取批次
 ├── atlas/                   档案（merge 产出：按域切片 + manifest）
@@ -192,7 +193,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 由执行 agent 直接抽取（父 agent 自己写，或按下面的并行抽批分派给子 agent），不调用外部模型 API。
 
 - **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / 层级、未回收伏笔、境界体系与本书图鉴声明；把输出的五节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空），后续批次必须复用这些 id。短书的目录与旧版逐字节一致；长书一旦触发截断，紧凑目录按目标批次相关性排序并显式标出省略条数，同时写出 `catalog-full.md`（与 `catalog.md` 共享 `catalog-hash`）——紧凑目录里查不到的名字/地点/伏笔，必须 grep 这份全量索引后再沿用 id，不要另起新 id。`--before batch-XX` 本身指明目标批次，默认按每批 10 章推导章号窗口；串行续写或重写后期批次可用 `--for-batch` / `--chapters 41-50` 覆盖，`--max-chars` 调整紧凑目录预算。长书要并行时，先串行写第 1 批；之后每次补位派发前由父 agent 按目标批次重取目录，见下方「并行抽批」
-- 每批 10 章，只读 `chapters/ch-XXXX.txt` 的当前批次（四位补零），按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
+- 每批 10 章：优先一次 Read 本批合并原文 `<书目录>/chapters-batch/batch-NN.txt`（`chunk.py` 已按每批 10 章拼好，没有该文件时再逐章读 `chapters/ch-XXXX.txt`，四位补零）。合并原文里的 `===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 仍按单章内非空正文行从 1 数起（与 `chapters/` 单章文件完全一致），`quote` 只摘正文、不带分隔行。按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；`--batch` 只查本批、只报本批问题，给子 agent 自检用；所有批次写完后由父 agent 用 `--all` 归口（`--all` 只给父 agent 用）。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；剧透词（伏笔 `content`、实体 `desc` 且无 `desc_safe` / `desc_by_ch`）与 `power_history` 的 `note` 境界名同 `realm` id 对不上也在批次阶段给 warning，不等 merge 后 validate。`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id** 可留空（`merge` 按规范地名确定性派生，同名跨批同 id），也可以照抄 `{{PLACES}}` 里的首次 id，但不要自造 slug 或 `p_new_001` 这类流水号——自造 id 撞车时 `lint_batch.py --all` 会报「地点 id 冲突」error，merge 会拒绝合并（详见 `batch_template.md`）
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
@@ -206,13 +207,13 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 每批 10 章是**正确性边界**，不是并发边界。100 章 / 20 批以上时把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。只有一个批次时父 agent 自己写，不为委派而委派。
 
 - **先串行第 1 批再分发。** 第 1 批由父 agent 自己写并取权威目录（见上文「写每批之前先取权威目录」），之后其余批次才分派；否则各批各起一套 id，合并期全是别名冲突。
-- **每次派发前刷新目录。** 父 agent 按目标批次重跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-NN --out catalog-batch-NN.md`，产出该批专属的 `catalog-batch-NN.md` 与 `catalog-batch-NN-full.md`（`catalog.py` 从 `--out` 文件名推导 `-full` 索引名），把这一对绝对路径写进任务。目录按批次版本化、不再共享可覆盖文件，避免并发刷新时前一个子 agent 手里的 `catalog-hash` 与文件对不上；子 agent 只读自己那一份。
+- **每次派发前刷新目录。** 父 agent 按目标批次重跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-NN --out catalog-batch-NN.md`，产出该批专属的 `catalog-batch-NN.md` 与 `catalog-batch-NN-full.md`（`catalog.py` 从 `--out` 文件名推导 `-full` 索引名），把这一对绝对路径写进任务。目录按批次版本化、不再共享可覆盖文件，避免并发刷新时前一个子 agent 手里的 `catalog-hash` 与文件对不上；子 agent 只读自己那一份。同时跑 `python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" hints`：有输出就把这几行（前面批次 lint 犯过的错）附进任务，没有失败记录不用附。
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
-- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、工作目录下 `catalog-batch-NN.md` 与 `catalog-batch-NN-full.md` 全量索引的绝对路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。紧凑目录读进上下文；全量索引不注入，查不到 id 时按模板硬规则 grep。
+- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、本批合并原文 `chapters-batch/batch-NN.txt` 的绝对路径（没有则给本批 `chapters/ch-XXXX.txt` 清单）、`scripts/batch_template.md` 路径、工作目录下 `catalog-batch-NN.md` 与 `catalog-batch-NN-full.md` 全量索引的绝对路径、`failures.py hints` 输出（有失败记录时）、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。紧凑目录读进上下文；全量索引不注入，查不到 id 时按模板硬规则 grep。
 - **并行度 4–8。** 按机器和额度调，不要一章开一个 agent；子 agent 之间不共享上下文，命名不一致属正常，交给 merge 归并。
 - **滚动补位，不设波次栅栏。** 保持并行槽位常满：任一子 agent 返回即验收，通过后立刻把下一个待抽批次分派出去，不要等同一波全部回来再发下一波；批次队列按批次号顺序发放、每批只发一次，一个慢批次只占一个槽，不得拖住其余槽位。
 - **父 agent 只做四件事。** 拆批次表并分派 → 逐批验收（JSON 可解析、章号齐全、`lint_batch.py` 无 error 才算收；失败批次回派重写，不写 `batch-XX.failed.json` 之类的失败留证）→ 汇总进度并重跑失败批次 → 单点执行第 4 步 merge，不要并行 merge。每次刷新目录后父 agent 跑 `lint_batch.py --book "output/{书名}" --all` 做跨批归口；有 error 时阻断后续派发，先修批次再继续，warning 不阻断。全部批次收齐后的收口顺序固定：`lint_batch.py --all` 无 error → 单点 `merge.py` → 读 `merge-log.json` 的 `summary.alias_name_conflicts`（`alias_conflicts` 看明细；确属同一人的写进 `merge_overrides.json` 的 `merge` 后重跑 merge）→ `validate.py` 无 error 再进入构建/导出。
-- **子 agent 同样受硬性约束。** 只读当前批次的 `chapters/`，写完落盘就丢弃原文；整本塞进子 agent 的上下文等于没拆。
+- **子 agent 同样受硬性约束。** 只读当前批次的合并原文（或本批 `chapters/ch-*.txt`），写完落盘就丢弃原文；整本塞进子 agent 的上下文等于没拆。
 
 没有子 agent 能力时按原样串行即可，流程和产物不变，只是慢一些。
 

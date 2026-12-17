@@ -31,7 +31,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json  # noqa: E402
 from novel_atlas.chunking import (build_chunks, build_meta, emit_result,  # noqa: E402
                                   identify, load_lines, print_report, save_meta,
-                                  write_chapters)
+                                  write_batch_texts, write_chapters)
 from novel_atlas.chunking.rules import parse_range  # noqa: E402
 
 def build_parser() -> argparse.ArgumentParser:
@@ -83,6 +83,8 @@ def main():
 
     records, total, skipped, dropped, ch_dir = write_chapters(
         work_dir, chunks, front, args.min_chars)
+    # 派生：每批 10 章合并成一个文件，子 agent 一次 Read 代替 10 次（不进 chunk-meta）
+    batch_texts = write_batch_texts(work_dir, records)
     ctx = {
         "src": args.src, "enc": enc, "name": name, "desc": desc,
         "used_fallback": used_fallback, "diag": diag, "total_found": total_found,
@@ -91,6 +93,7 @@ def main():
         "front": front, "chunks": chunks, "quiet": args.quiet,
         "forced": bool(args.mode), "min_chars": args.min_chars,
         "limit": args.limit, "chapter_range": args.chapter_range, "mode": args.mode,
+        "batch_texts": batch_texts,
     }
     meta = build_meta(ctx)
     meta["_chunks"], meta["_min"] = len(chunks), args.min_chars

@@ -170,6 +170,35 @@ class FailuresReportTest(unittest.TestCase):
             self.assertIn("同一份内容被重复拒绝 1 次", proc.stdout)
             self.assertIn("关系 low 1 条 · 未标注 1 条", proc.stdout)
 
+    def test_hints_lists_recurring_codes_with_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_log(tmp)
+            proc = run("failures.py", "--book", str(root), "hints")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("前面批次 lint 犯过的错", proc.stdout)
+            self.assertIn("evidence_coord_format ×2（1 个批次）", proc.stdout)
+            self.assertIn("坐标不是 chN / chN:pM", proc.stdout)
+
+    def test_hints_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_log(tmp)
+            proc = run("failures.py", "--book", str(root), "hints", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            doc = json.loads(proc.stdout[proc.stdout.index("{"):])
+            self.assertEqual(doc["count"], 1)
+            self.assertEqual(doc["hints"][0]["code"], "evidence_coord_format")
+            self.assertEqual(doc["hints"][0]["count"], 2)
+            self.assertEqual(doc["hints"][0]["batches"], 1)
+            self.assertTrue(doc["hints"][0]["note"])
+
+    def test_hints_without_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "out").mkdir()
+            proc = run("failures.py", "--book", str(root), "hints")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("还没有失败记录", proc.stdout)
+
     def test_stats_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.make_log(tmp)

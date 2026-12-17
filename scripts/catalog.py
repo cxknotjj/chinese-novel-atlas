@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.batches import batch_range, load_batches  # noqa: E402
 from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
                               read_json)
 from novel_atlas.collections import load_declaration  # noqa: E402
@@ -73,7 +73,7 @@ def _window(before: str, for_batch: str = "", chapters: str = ""):
     index = batch_index(for_batch or before or "")
     if index <= 0:
         return None
-    return (index - 1) * 10 + 1, index * 10
+    return batch_range(index)
 
 
 def _relevance(items, window, key_name="first_ch"):
