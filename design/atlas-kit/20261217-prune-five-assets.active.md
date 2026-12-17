@@ -88,3 +88,5 @@
 - 2026-12-17：用户确认 island_rock → reef_01，接受 fanren 示例两张相似礁岛。
 - 2026-12-17：用户确认改动范围为真相源 + skill 副本，不动 demo/output 样例产物。
 - 2026-12-17：打包测试暴露 `output/fictional/atlas/spatial.json` 是 git 追踪的验证样例、被 validate 硬校验；用户确认纳入范围，按已定策略修复其 7 处旧引用。原「不动 output」边界据此修正。
+- 2026-12-17：追加范围——重建 demo + 三本真实书（凡人修仙传/蛊真人/遮天）的 index.html，使产物用上新模板与新素材集。用户确认。
+- 2026-12-17：`output/凡人修仙传/atlas/spatial.json` 的 `map_layout.atlas.stamps` 有 3 处旧素材引用（1×town_02、2×island_rock，手工地图配置、不在抽取批次中）；用户确认同级替换（town_02→town_01、island_rock→reef_01）并重算 spatial checksum，使 build 前置校验通过。

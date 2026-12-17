@@ -8663,12 +8663,12 @@
   const ATLAS_AUTO_STAMP = {
     city: { asset: 'arch_city_wall_01', w: 3.6 },
     town: { asset: 'geo_l3_town_01', w: 3.4 },
-    hamlet: { asset: 'geo_l3_town_02', w: 3.0 },
+    hamlet: { asset: 'geo_l3_town_01', w: 3.0 },
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
     dock: { asset: 'arch_dock_01', w: 3.2 },
-    island: { asset: 'geo_l3_island_rock_01', w: 4.0 },
+    island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
     // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
     // 再贴一张岛图会和父级岛屿糊成「两块叠在一起」。
@@ -9346,18 +9346,6 @@
     // 山形类底件压在海面上时同样需要叠底，否则山体自带的水彩色会把海面盖成一块实色。
     if (asset.type === 'architecture' || asset.type === 'stamp' || (asset.type === 'terrain' && spec.attach)) {
       ctx.globalCompositeOperation = 'multiply';
-    }
-    // L4 建筑先垫一层台基，形成「院里有殿」的层叠感
-    const plinth = node && placeLevel(node.ref) === 4 && asset.type === 'architecture' && spec.plinth !== false
-      ? ATLAS_STAMP_BY_ID.geo_l4_plinth_01 : null;
-    if (plinth) {
-      const pi = mapAsset(plinth.src);
-      if (pi.complete && pi.naturalWidth) {
-        const pw = w * 1.24, ph = pw * img.naturalHeight / img.naturalWidth;
-        ctx.globalAlpha = 0.55;
-        ctx.drawImage(pi, -pw * pivot[0], -ph * pivot[1] + h * 0.04, pw, ph);
-        ctx.globalAlpha = atlasNum(spec.opacity, spec.attach ? 0.95 : 0.86);
-      }
     }
     ctx.drawImage(img, -w * pivot[0], -h * pivot[1], w, h);
     ctx.restore();
