@@ -229,6 +229,16 @@ class CatalogBudgetTest(unittest.TestCase):
             self.assertIn("catalog.md", line, rel)
             self.assertIn("catalog-full.md", line, rel)
 
+    def test_delegation_dispatch_is_rolling(self):
+        """批次发放是滚动补位：完成即验收并接下一批，不设波次栅栏。"""
+        for rel in ("skills/novel-atlas/SKILL.md",
+                    "skills/novel-atlas/references/analyze.md"):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            line = next((ln for ln in text.splitlines() if "滚动补位" in ln), "")
+            self.assertIn("不设波次栅栏", line, rel)
+            self.assertIn("验收", line, rel)
+            self.assertIn("下一", line, rel)
+
     def test_cli_exposes_budget_and_window_flags(self):
         parser = catalog.build_parser()
         dests = {action.dest for action in parser._actions}
