@@ -42,6 +42,8 @@
 
 同一条伏笔在后续批次**沿用首次的 id**：伏笔没有 id 映射，换了 id 就等于另起一条，章节里的 `new_foreshadows` 也会跟着断。措辞变了不要紧，`content` 会按内容相似度归并，id 是身份。
 
+- **目录里查不到的回收伏笔写「待归并记录」**：若本批原文明确回收了某条伏笔，但紧凑目录与 `catalog-full.md` 都查不到（它可能是并行在飞批次刚埋下的），照样要记回收。`id` 用本批唯一的临时 id（如 `f_pending_07_01`），`content` 按**埋设时读者可见的原文措辞**写（≤50 字，不要写回收期真相），`plant_ch` / `plant_evidence` 用本批可定位的坐标作临时值，`payoff_ch` / `payoff_evidence` 写真实回收章与原文；不要把这条临时 id 写进 `chapters[].new_foreshadows`。merge 会按内容相似度并回原条目、转移 `payoff_ch`，临时 id 由 `id_map` 改写；措辞对不上时合并后校验与人工复核会报出来。
+
 ## 本书图鉴（按声明收条目与字段；没有声明时本节为空）
 
 {{COLLECTIONS}}

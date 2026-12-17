@@ -233,8 +233,8 @@ class CatalogBudgetTest(unittest.TestCase):
         """分派 prompt 的路径清单只在 analyze.md 第 3 步有一份，SKILL.md 不复述。"""
         text = (ROOT / "skills/novel-atlas/references/analyze.md").read_text(encoding="utf-8")
         line = next(ln for ln in text.splitlines() if "prompt 必须自包含" in ln)
-        self.assertIn("catalog.md", line)
-        self.assertIn("catalog-full.md", line)
+        self.assertIn("catalog-batch-NN.md", line)
+        self.assertIn("catalog-batch-NN-full.md", line)
         section = self._delegation_section("skills/novel-atlas/SKILL.md")
         for dup in ("分派指令必须自包含", "catalog.md", "catalog-full.md"):
             self.assertNotIn(dup, section, "委派规则只能写在 analyze.md 第 3 步")
@@ -276,6 +276,26 @@ class CatalogBudgetTest(unittest.TestCase):
                 doc = json.loads(proc.stdout[proc.stdout.index("{"):])
                 self.assertEqual(doc["full_index"], "catalog-full.md")
                 self.assertTrue((Path(cwd) / "catalog-full.md").is_file())
+
+
+class ParallelDispatchDocTest(unittest.TestCase):
+    def test_dispatch_rules_are_documented(self):
+        """委派规则只在 analyze.md 一份；SKILL.md 只指路。"""
+        analyze = (ROOT / "skills/novel-atlas/references/analyze.md").read_text(encoding="utf-8")
+        for needle in ("每次派发前", "catalog-batch-NN.md", "lint_batch.py --all",
+                       "阻断后续派发"):
+            self.assertIn(needle, analyze)
+        template = (ROOT / "scripts/batch_template.md").read_text(encoding="utf-8")
+        self.assertIn("待归并记录", template)
+        self.assertIn("f_pending", template)
+        lines = (ROOT / "skills/novel-atlas/SKILL.md").read_text(encoding="utf-8").splitlines()
+        start = next(i for i, ln in enumerate(lines) if ln.startswith("## 拆书走委派"))
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+                   len(lines))
+        section = "\n".join(lines[start:end])
+        self.assertIn("references/analyze.md", section)
+        for dup in ("catalog-batch-NN.md", "每次派发前", "阻断后续派发"):
+            self.assertNotIn(dup, section, "委派规则只能写在 analyze.md")
 
 
 if __name__ == "__main__":
