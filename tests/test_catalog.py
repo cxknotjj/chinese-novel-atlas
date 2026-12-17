@@ -217,6 +217,18 @@ class CatalogBudgetTest(unittest.TestCase):
             self.assertLess(text.index("早期伏笔"), text.index("中期伏笔"))
             self.assertLess(text.index("中期伏笔"), text.index("后期伏笔"))
 
+    def test_default_budget_is_32k(self):
+        self.assertEqual(catalog.DEFAULT_MAX_CHARS, 32000)
+
+    def test_delegation_prompt_documents_catalog_paths(self):
+        for rel, needle in (
+                ("skills/novel-atlas/SKILL.md", "分派指令必须自包含"),
+                ("skills/novel-atlas/references/analyze.md", "prompt 必须自包含")):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            line = next(ln for ln in text.splitlines() if needle in ln)
+            self.assertIn("catalog.md", line, rel)
+            self.assertIn("catalog-full.md", line, rel)
+
     def test_cli_exposes_budget_and_window_flags(self):
         parser = catalog.build_parser()
         dests = {action.dest for action in parser._actions}

@@ -43,7 +43,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 `analyze` 的抽取阶段默认交给子智能体写，父 agent 只做分派、验收和合并，不一个人顺序抽完。
 
 - **先串行一趟再分发。** 第 1 批由父 agent 自己写，跑 `catalog.py` 冻结实体 id 与地名 id 目录，之后其余批次才分派；否则各批各起一套 id，合并期全是别名冲突。
-- **分派指令必须自包含。** 子 agent 看不到上下文，指令里要带：`<SKILL_DIR>` 绝对路径、批次号与章号范围、`scripts/batch_template.md` 路径、输出路径、`lint_batch.py` 自检命令，以及「只读本批 `chapters/`、不读其他批次、不调外部 API」。
+- **分派指令必须自包含。** 子 agent 看不到上下文，指令里要带：`<SKILL_DIR>` 绝对路径、批次号与章号范围、`scripts/batch_template.md` 路径、工作目录下的 `catalog.md` 与 `catalog-full.md` 全量索引的绝对路径、输出路径、`lint_batch.py` 自检命令，以及「只读本批 `chapters/`、不读其他批次、不调外部 API」。紧凑目录读进上下文；全量索引不注入，查不到 id 时按模板硬规则 grep。
 - **一批一个写者。** 每个 `batch-XX.json` 只交给一个子 agent，分派前先列出批次表，避免并发覆盖同一个文件。
 - **并行度 4–8。** 子 agent 之间不共享上下文，命名不一致属正常，交给 `merge.py` 归并；`merge.py` 只由父 agent 单点跑一次，不并行 merge。
 - **逐批验收。** JSON 可解析、章号齐全、`lint_batch.py` 无 error 才算收；失败批次回派重写，不写 `batch-XX.failed.json` 之类的失败留证。

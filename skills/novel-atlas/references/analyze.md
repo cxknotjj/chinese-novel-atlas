@@ -206,7 +206,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 每批 10 章是**正确性边界**，不是并发边界。100 章 / 20 批以上时把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。只有一个批次时父 agent 自己写，不为委派而委派。
 
 - **一批只有一个写者。** 每个 `batch-XX.json` 只能由一个子 agent 写，避免并发覆盖；分派前先列出批次表。
-- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。
+- **prompt 必须自包含。** 给子 agent 的指令带上：`<SKILL_DIR>` 绝对路径、批次号与章节范围、`scripts/batch_template.md` 路径、工作目录下 `catalog.md` 与 `catalog-full.md` 全量索引的绝对路径、输出路径、JSON 自检要求，以及「只读本批章节、不要读其他批次、不要调用外部 API」。紧凑目录读进上下文；全量索引不注入，查不到 id 时按模板硬规则 grep。
 - **并行度 4–8。** 按机器和额度调，不要一章开一个 agent；子 agent 之间不共享上下文，命名不一致属正常，交给 merge 归并。
 - **父 agent 只做四件事。** 拆批次表并分派 → 逐批验收（JSON 可解析、章号齐全）→ 汇总进度并重跑失败批次 → 单点执行第 4 步 merge，不要并行 merge。
 - **子 agent 同样受硬性约束。** 只读当前批次的 `chapters/`，写完落盘就丢弃原文；整本塞进子 agent 的上下文等于没拆。
