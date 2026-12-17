@@ -129,6 +129,9 @@ def main():
     meta = read_json(cm) if cm else {}
     chapters_dir = book / "chapters" if (book / "chapters").is_dir() else None
     declaration = load_declaration(book)
+    # realms.json 是抽取前的权威境界体系；没有时（如还没跑 realms.py write）
+    # 只跳过 note 与境界 id 的一致性提示，其它规则照常。
+    realms = read_json(book / "realms.json", None)
 
     if args.all:
         pairs = load_batches(book / "out")
@@ -139,7 +142,7 @@ def main():
         for name, batch in pairs:
             records = []
             errs, warns = check(batch, meta, chapters_dir, records, known=known,
-                                declaration=declaration)
+                                declaration=declaration, realms=realms)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -184,7 +187,7 @@ def main():
     known = EntityIndex.from_batches(load_batches(book / "out", allow_empty=True))
     records = []
     errors, warnings = check(batch, meta, chapters_dir, records, known=known,
-                             declaration=declaration)
+                             declaration=declaration, realms=realms)
     code = 1 if errors else 0
 
     if args.json:

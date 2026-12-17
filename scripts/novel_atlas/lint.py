@@ -18,6 +18,7 @@ from .evidence import EvidenceChecker
 from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm
 from .places_taxonomy import type_level as place_type_level
 from .refs import EntityIndex, resolve_value, spec_for
+from .spoilers import first_spoiler_mark
 
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -31,12 +32,38 @@ def _entity_parent_msg(name, parent):
             "必须写地点 id 或地名。势力归属放 attrs.所属势力（势力有驻地地点时挂驻地）")
 
 
+def _realm_index(realms):
+    """由 realms.json 建境界名索引：(id -> (主名, 名称集合), 名称 -> id 集合, id -> family)。
+
+    realms 接受 realms.json 的 dict（取其中的 realms 列表）或列表本身；
+    缺失/形状不对时返回 None（跳过 realm-note 规则）。
+    """
+    items = realms.get("realms") if isinstance(realms, dict) else realms
+    if not isinstance(items, list):
+        return None
+    own, by_name, families = {}, {}, {}
+    for r in items:
+        if not isinstance(r, dict) or not r.get("id"):
+            continue
+        rid = str(r["id"])
+        primary = str(r.get("name") or "").strip()
+        names = {primary} if primary else set()
+        names.update(str(a).strip() for a in (r.get("aliases") or [])
+                     if str(a or "").strip())
+        own[rid] = (primary or rid, names)
+        families[rid] = r.get("family")
+        for n in names:
+            by_name.setdefault(n, set()).add(rid)
+    return own, by_name, families
+
+
 # 目录索引沿用旧名字：设计文档与既有调用方按 KnownRefs 称呼它，实现已收敛到
 # refs.EntityIndex（引用解析的唯一出处）。
 KnownRefs = EntityIndex
 
 
-def check(batch, meta, chapters_dir, records=None, known=None, declaration=None):
+def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
+          realms=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known 是 EntityIndex：目录里已有的实体 id、类型、唯一正名与歧义正名。
@@ -44,6 +71,8 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None)
     new_entities 仍只认本批。known=None 表示只校验本批。
     declaration 是书根 collections.json 的归一化声明（没有声明书为 None）：
     给了就按声明校验 collection 标签与图鉴字段。
+    realms 是书根 realms.json（没有就 None）：给了就校验 power_history 的
+    note 里写的境界名与 realm id 是否对得上。
     """
     has_catalog = known is not None
 
@@ -99,6 +128,12 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None)
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
                 if len(item.get("desc") or "") > 100:
                     warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
+                hit = first_spoiler_mark(item.get("desc"))
+                if hit and not (item.get("desc_safe") or item.get("desc_by_ch")):
+                    warn("entity_desc_spoiler",
+                         f"实体 {ident or item.get('name') or '?'} 的 desc 含「{hit}」，"
+                         "且没有 desc_safe / desc_by_ch；页面会原样展示全书视角说明，"
+                         "改成登场时可见的信息")
                 # 职务/称谓不是这个人的名字：两个不同角色都可能被叫「大长老」，
                 # 共用它归并会把两个人并成一条，属性随之张冠李戴。抽取阶段就提醒。
                 for alias in item.get("aliases") or []:
@@ -413,6 +448,11 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None)
             if len(f.get("content") or "") > 50:
                 warn("foreshadow_content_too_long",
                     f"伏笔 {f.get('id')} 的 content 超过 50 字，页面台账会截断")
+            hit = first_spoiler_mark(f.get("content"))
+            if hit:
+                warn("foreshadow_spoiler",
+                     f"伏笔 {f.get('id')} 的 content 含「{hit}」，像回收期视角；"
+                     "页面按 plant_ch 原样显示，改成埋设时可见的信息（真相写 note）")
             if f.get("confidence") is not None and f["confidence"] not in CONFIDENCE_LEVELS:
                 err("foreshadow_confidence_invalid",
                     f"伏笔 {f.get('id')} 的 confidence 越界：{f['confidence']}"
@@ -440,7 +480,52 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None)
         EvidenceChecker(_LintReport(), chapters_total=chapters_total,
                         chapters_dir=chapters_dir).check(batch)
 
+    def _power_realm_notes():
+        # power_history.realm 的 id 与同条 note 里写的境界名对不上：抽取时最常见的是
+        # 照抄了相邻境界（note 写「三转」却配了五转的 id）。validate 只看 id 在不在
+        # 体系里，查不出这种错；批次阶段按 note 的措辞就能当场拦下。只提示不阻断：
+        # note 是自由文本，规则保持保守——note 含本境名、同名跨族、别族体系的名字、
+        # 单字别名一律不判。
+        idx = _realm_index(realms)
+        if not idx:
+            return
+        own, by_name, families = idx
+        names = sorted((n for n in by_name if len(n) >= 2), key=len, reverse=True)
+        for e in batch.get("entities") or []:
+            if not isinstance(e, dict):
+                continue
+            for item in e.get("power_history") or []:
+                if not isinstance(item, dict):
+                    continue
+                rid, note = item.get("realm"), item.get("note")
+                if not isinstance(rid, str) or rid not in own:
+                    continue
+                if not isinstance(note, str) or not note.strip():
+                    continue
+                own_name, own_names = own[rid]
+                if any(n in note for n in own_names):
+                    continue
+                hit = None
+                for name in names:
+                    if name not in note:
+                        continue
+                    ids = by_name[name]
+                    if len(ids) != 1:
+                        continue                      # 同名跨族：说不清指哪套体系
+                    other = next(iter(ids))
+                    if other == rid or families.get(other) != families.get(rid):
+                        continue                      # 本境名 / 别族体系（功法品阶等）
+                    hit = (name, other, own.get(other, (other, ""))[0])
+                    break
+                if hit:
+                    name, other, other_name = hit
+                    warn("power_history_realm_note",
+                         f"实体 {e.get('id') or e.get('name') or '?'} 的 power_history "
+                         f"ch{item.get('ch')} 的 note 提到「{name}」（{other_name}），"
+                         f"但 realm={rid}（{own_name}）：确认境界 id 与备注是否对应")
+
     _entities()
+    _power_realm_notes()
     _relations()
     _concepts()
     _collections()

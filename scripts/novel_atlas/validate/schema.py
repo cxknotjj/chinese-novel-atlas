@@ -11,13 +11,11 @@ from collections import Counter
 from novel_atlas.enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES,
                                HOOK_TYPES, RELATION_TYPES)
 from novel_atlas.foreshadow_rules import expected_status, threshold
+from novel_atlas.spoilers import first_spoiler_mark
 
 from .common import num
 
 FORESHADOW_STATUS = {"planted", "paid", "overdue", "dropped"}
-
-# 回收期视角的措辞：出现在 desc / content 里，页面无法按章改写文本，等于剧透。
-SPOILER_MARKS = ("后来", "后被", "最终", "结局", "其实是", "真相是")
 
 TOP_LEVEL = ("meta", "volumes", "realms", "entities", "relations",
              "chapters", "foreshadows", "knowledge", "places", "concepts")
@@ -205,13 +203,13 @@ def check_enums_and_lengths(data, report):
             report.err("枚举", f"伏笔 {f.get('id')} status 越界：{f.get('status')}")
         if len(f.get("content") or "") > 50:
             report.warn("长度", f"伏笔 {f.get('id')} content 超过 50 字")
-        hit = next((w for w in SPOILER_MARKS if w in (f.get("content") or "")), None)
+        hit = first_spoiler_mark(f.get("content"))
         if hit:
             report.warn("剧透", f"伏笔 {f.get('id')} content 含「{hit}」，像回收期视角；"
                                 f"reader 在 plant_ch 之后原样显示，改成埋设时可见的信息")
     for e in data.get("entities") or []:
         desc = e.get("desc") or ""
-        hit = next((w for w in SPOILER_MARKS if w in desc), None)
+        hit = first_spoiler_mark(desc)
         if hit and not (e.get("desc_safe") or e.get("desc_by_ch")):
             report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_safe；"
                                 f"页面会原样展示全书视角说明")
