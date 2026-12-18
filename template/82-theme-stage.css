@@ -3,6 +3,8 @@
     background:
       radial-gradient(90% 70% at 50% 0%, rgba(255,255,255,.6), transparent 62%),
       var(--paper);
+    /* 云纹框层用容器高度算九宫格角块尺寸，需要 #stage 作为尺寸容器 */
+    container-type: size;
   }
   #graphTools {
     left: 22px;
@@ -42,10 +44,18 @@
   /* 图例默认收起：桌面与手机共用「图例」按钮；展开时浮在按钮上方 */
   #legend:not(.mobile-open) { display: none; }
   #legend.mobile-open { display: flex; bottom: 54px; }
-  /* 画布下的极淡纸纹：素材由启动脚本经 FULL_D._assets 设置，缺图保持纯纸面 */
+  /* 画布下的极淡纸纹：素材由启动脚本经 FULL_D._assets 设置，缺图保持纯纸面。
+     云纹框走九宫格：四角按容器高度等比缩放（参数同地图 drawPaperNineSlice：横 17%、纵 26%），
+     只拉伸四边与中段，避免 cover 裁掉框线/角花或 100% 100% 压扁云纹。
+     角块宽 = 0.17 × 原图宽 ÷ 原图高 × 容器高（16:9 素材 → 30.22cqh），窄屏最多各占 30% 宽；
+     角块高按同一比例 0.8603 收，封顶 25.81cqw，保证角花不变形。 */
   #stage .graph-paper {
-    position: absolute; inset: 0; background-position: center; background-size: cover;
-    background-repeat: no-repeat; opacity: .13; mix-blend-mode: multiply;
+    position: absolute; inset: 0;
+    border-style: solid; border-color: transparent;
+    border-width: min(26cqh, 25.81cqw) min(30.22cqh, 30cqw);
+    border-image-slice: 26% 17% fill;
+    border-image-repeat: stretch;
+    opacity: .13; mix-blend-mode: multiply;
     pointer-events: none;
   }
   #hint { right: 22px; bottom: 18px; font-size: 14px; letter-spacing: .04em; }

@@ -94,6 +94,17 @@ class VisualPolishStructureTest(unittest.TestCase):
                       f"{label} 图例未默认收起")
         self.assertIn('class="graph-paper"', html, f"{label} 缺少画布纸纹层")
         self.assertIn("atlasAssetSrc('ui_paper_ornate')", boot, f"{label} 画布纸纹未取素材")
+        # 云纹框九宫格：不得再用 cover 裁掉框线，角块按容器高度等比缩放（参数同地图九宫格）
+        paper_block = re.search(r"#stage \.graph-paper \{[^}]*\}", css)
+        self.assertIsNotNone(paper_block, f"{label} 缺少画布云纹框样式")
+        paper_css = paper_block.group(0)
+        self.assertIn("container-type: size", css, f"{label} 缺少尺寸容器，角块无法按高度等比缩放")
+        self.assertIn("border-image-slice: 26% 17% fill", paper_css, f"{label} 云纹框未做九宫格切块")
+        self.assertIn("border-image-repeat: stretch", paper_css, f"{label} 九宫格边/中段未拉伸")
+        self.assertIn("border-width: min(26cqh, 25.81cqw) min(30.22cqh, 30cqw)", paper_css,
+                      f"{label} 云纹框角块尺寸未按高度等比缩放并限制不超过 30% 宽")
+        self.assertNotIn("background-size: cover", paper_css, f"{label} 云纹框仍被 cover 裁切")
+        self.assertIn("graphPaper.style.borderImageSource", boot, f"{label} 云纹框未走 border-image")
         self.assertRegex(css, r"\.legend-toggle \{[^}]*display: inline-flex",
                          f"{label} 图例按钮桌面仍不可见")
 
@@ -166,7 +177,7 @@ class VisualPolishStructureTest(unittest.TestCase):
         if not path.exists():
             self.skipTest("demo/index.html 尚未构建")
         text = path.read_text(encoding="utf-8")
-        for marker in ("atlasAssetSrc", "renderHeroArt", "rh-raw", "graph-paper",
+        for marker in ("atlasAssetSrc", "renderHeroArt", "rh-raw", "graph-paper", "borderImageSource",
                        "wk-ic", "geo-art", "power-meter"):
             self.assertIn(marker, text, f"demo 未包含新美化逻辑 {marker}")
 

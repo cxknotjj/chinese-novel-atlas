@@ -208,11 +208,11 @@
       legendToggle.textContent = open ? '收起图例' : '图例';
     });
   }
-  // 图谱画布纸纹：复用已内联的通用纸底素材，缺图时保持纯纸面
+  // 图谱画布纸纹（九宫格云纹框）：复用已内联的通用纸底素材，缺图时保持纯纸面
   const graphPaper = document.querySelector('#stage .graph-paper');
   if (graphPaper) {
     const paperSrc = atlasAssetSrc('ui_paper_ornate');
-    if (paperSrc) graphPaper.style.backgroundImage = `url("${paperSrc}")`;
+    if (paperSrc) graphPaper.style.borderImageSource = `url("${paperSrc}")`;
   }
 
   /* ================= 启动 ================= */
