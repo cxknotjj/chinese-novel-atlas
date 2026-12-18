@@ -1,4 +1,4 @@
 <!-- 由 scripts/sync_skills.py 生成，请勿手改。 -->
 <!-- 改逻辑请改仓库里的 scripts、template 或 atlas-kit，然后重跑同步脚本。 -->
 
-- 整体指纹：`05c4a4fedd1e`
+- 整体指纹：`f14b5c0da331`

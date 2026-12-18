@@ -3083,11 +3083,18 @@ body::before {
   pointer-events: none;
   background-image: url("assets/bg-afcaf3f9c9c1.jpg");
   background-size: cover;
-  background-position: center 22%;
+  background-position: center 4%;
   background-repeat: no-repeat;
   opacity: .2;
   mix-blend-mode: multiply;
   filter: saturate(.85) sepia(.2);
+  /* 图像靠右：固定层只占右侧 46%，左侧正文区保持干净；position 的 4% 控制纵向取景 */
+  left: auto;
+  right: 0;
+  width: 46%;
+}
+@media (max-width: 900px) {
+  body::before { left: 0; width: 100%; }
 }
 .rail, header, #readerBar, main { position: relative; z-index: 1; }
 </style>

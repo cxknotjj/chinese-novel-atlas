@@ -92,7 +92,7 @@ class BgImageBuildTest(unittest.TestCase):
             html = (out / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("__ATLAS_BG_IMAGE__", html)
             self.assertNotIn("body::before", html, "默认构建不应带整页背景功能")
-            self.assertNotIn("center 22%", html, "默认构建不应带背景图定位规则")
+            self.assertNotIn("center 4%", html, "默认构建不应带背景图定位规则")
 
     def test_bg_image_inline_single(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,6 +109,9 @@ class BgImageBuildTest(unittest.TestCase):
             self.assertIn("body::before", html, "启用后缺少背景层样式")
             self.assertIn("mix-blend-mode: multiply", html, "背景未用正片叠底")
             self.assertIn("opacity: .2", html, "背景透明度不是 20% 淡水墨")
+            self.assertIn("background-position: center 4%", html, "背景纵向定位不是 4%")
+            self.assertIn("left: auto", html, "背景层未靠右收窄")
+            self.assertIn("width: 46%", html, "背景右侧宽度不是 46%")
             self.assertNotIn("__ATLAS_BG_IMAGE__", html, "背景图占位未替换")
             self.assertIn("data:image/jpeg;base64,", html, "single 未内联背景图")
             payload = html.split("data:image/jpeg;base64,", 1)[1]
