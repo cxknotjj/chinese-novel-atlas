@@ -30,6 +30,18 @@
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36%);
     mask-image: linear-gradient(90deg, transparent 0, #000 36%);
   }
+  /* 卷首拼贴层：纸底暗纹在最下，云雾 / 远山 / 山脊由后向前叠放（素材来自 FULL_D._assets） */
+  #home .home-hero .hero-art .ha-img {
+    position: absolute; right: 0; bottom: 0; height: auto; display: block;
+    pointer-events: none; user-select: none;
+  }
+  #home .home-hero .hero-art .ha-paper {
+    width: 220%; right: -60%; top: 50%; bottom: auto;
+    transform: translateY(-50%); opacity: .22; mix-blend-mode: multiply;
+  }
+  #home .home-hero .hero-art .ha-cloud { width: 56%; right: 34%; bottom: 36%; opacity: .5; }
+  #home .home-hero .hero-art .ha-far { width: 62%; right: 24%; bottom: 6px; opacity: .62; }
+  #home .home-hero .hero-art .ha-near { width: 86%; right: -4%; bottom: 0; opacity: .88; }
   #home .home-hero .hero-body { position: relative; z-index: 2; }
   #home .home-hero:before {
     content: ""; position: absolute; inset: 9px; z-index: 1;
@@ -171,20 +183,10 @@
     width: 1px; height: 22px; margin-top: -11px;
     background: rgba(31,28,22,.13);
   }
-  #home .home-entries .he-ic {
-    position: absolute; left: 14px; top: 50%; margin-top: -15px;
-    width: 30px; height: 30px; padding: 6px; box-sizing: border-box;
-    border: 1px solid rgba(163,53,44,.26); background: rgba(250,246,236,.7);
-    color: var(--crimson);
-    transition: background .15s, color .15s, border-color .15s;
-  }
   #home .home-entries .home-card:hover {
     transform: none;
   }
   #home .home-entries .home-card:hover .hc-v { color: var(--crimson); }
-  #home .home-entries .home-card:hover .he-ic {
-    background: var(--crimson); border-color: var(--crimson); color: #F8F1DF;
-  }
   #home .home-entries .home-card .hc-v { font-size: 20px; margin: 7px 0 5px; }
   #home .home-entries .home-card .hc-k { font-size: 14px; letter-spacing: .12em; }
   #home .home-entries .home-card .hc-n { font-size: 14px; }

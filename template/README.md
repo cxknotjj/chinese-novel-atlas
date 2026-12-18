@@ -27,7 +27,7 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 | `90-flatten.css` | 去 AI 味压平：去阴影/圆角/底色、细线化 |
 | `95-typography.css` | 12/14/16 字号等级 |
 | `96-display-fix.css` | 窄桌面阶段条、宽表、阅读尺、移动标题 |
-| `99-shell-footer.css` | 侧栏底部 Star + 反馈按钮 |
+| `99-shell-footer.css` | 侧栏底部 Star + 反馈（细金线图标钮；桌面与手机样式唯一定义处） |
 
 ## JS 模块表
 
@@ -81,7 +81,7 @@ python -m unittest discover -s tests
 
 - `viewer.html` 顶部有一张内联 SVG 雪碧图（`<symbol id="i-*">`），卷目、指标卡、首页入口都用 `<use href="#i-*">` 引用；**不要引用外部图标文件、图标字体或 CDN**。
 - 首页入口的图标由 `30-views.js` 按 `data-home-view` 的视图 id 写入 `href`（`#i-` + 视图 id），新增视图时在雪碧图里补一个同名 symbol 即可。
-- 卷首的水墨远山是 `tpl-home` 里的一段通用山水 SVG，纸纹颗粒是 `viewer.css` 里的 data URI 噪点；两者都不含书名、地名、势力名，也不依赖 `assets/` 下的单书素材。
+- 首页 hero 的水墨拼贴、地点详情小插画与图谱画布纸纹，都由 `00-foundation.js` 的 `atlasAssetSrc(id)` 从构建注入的 `FULL_D._assets` 取通用素材（`terrain_far_02` / `terrain_ridge_01` / `water_cloud_01` / `ui_paper_ornate` / `arch_*` 等）；素材按 level/类型/地名通名映射，不绑定具体书名，缺图时逐层降级（hero 留纸面、地点详情只留层级印）。
 - 阅读尺的朱线进度由 `00-foundation.js` 把已读比例写进 `--rp`，样式只读这个变量，不要改回 `accent-color` 默认轨道。
 
 ## 界面风格约定（改前端前必读）
@@ -123,7 +123,7 @@ python -m unittest discover -s tests
 - **按钮选中态**：筛选/分类（`.power-filter.on`、`.wiki-tab.on` 等）是朱砂文字 + 2px 下划线；画布工具条（`#graphTools button.on`、`#map .map-mode button.on`）是朱砂底纸字。不要用基础区的纯黑底。
 - **卡片与列表**：正文里不要再造带底色、圆角或投影的卡片；疑点卡片、版图附加卡、地点志组织卡（`.anomaly-card` / `.power-extra-card` / `.geo-org-card`）都是透明底 + 1px 发丝线行，表格只留横线，指标条只留上下两条线。
 - **卷名题签**：每个内页题名是真实 `<h2 class="view-title">…</h2>`（静态页写在 `viewer.html` 模板里，动态页由渲染函数追加），样式由 `.view h2.view-title` 统一（朱砂竖线 + 宋体大字）；不要再用 `#xxx::before { content: "…" }` 画假标题。分区 `h2` 前仍有朱砂菱形小记，卷题通过 `.view h2.view-title:before { content: none }` 取消。
-- **浮层**：`#searchPanel` / `#graphTools` / `#legend` 为 `--paper-2` 底 + 1px 细线、无投影；`#legend` 限高 44vh 并可纵向滚动（手机展开 42vh），真实书 50+ 势力分组要能滚到底，不要改回裁切。
+- **浮层**：`#searchPanel` / `#graphTools` / `#legend` 为 `--paper-2` 底 + 1px 细线、无投影；`#legend` 默认收起为左下角「图例」细线按钮，展开后限高 44vh 并可纵向滚动（手机展开 42vh），真实书 50+ 势力分组要能滚到底，不要改回裁切；展开态复用 `mobile-open` 类名。
 - **图例圆点**：地图图例的「层外关联地点」用 `.dot.out` + `var(--ink-3)`，图谱无连线角色说明用 `.legend-isolated`；不要在模板里写 `style="background:#…"`。
 
 同一个视觉区域里（如一条分页条）的所有控件必须同风格；如果拿不准，宁可做成「透明底 + 细下划线 + 灰字」的低调样式，也不要白底凸起。

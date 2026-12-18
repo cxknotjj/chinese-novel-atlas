@@ -173,10 +173,45 @@
     font-size: 14px; color: var(--ink-3); line-height: 1.65;
   }
   .fs-evidence b { color: var(--ink-2); font-weight: 500; }
-  .fs-bar { position: relative; height: 6px; background: #F2EFE7; border-radius: 3px; }
-  .fs-bar .span { position: absolute; height: 6px; border-radius: 3px; }
-  .fs-bar .over { position: absolute; height: 6px; border-radius: 3px;
-    background: repeating-linear-gradient(45deg, #E8A79D, #E8A79D 3px, #F5D3CD 3px, #F5D3CD 6px); }
+  /* 章号轴：1→总章数；填色带=埋设→回收/当前，斜纹=沉默区，竖线/菱形标关键章 */
+  .fs-bar {
+    position: relative; height: 12px; margin-top: 3px; background: none;
+    background-image: linear-gradient(var(--line-2), var(--line-2));
+    background-size: 100% 1px; background-position: 0 50%; background-repeat: no-repeat;
+  }
+  .fs-bar .span {
+    position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 0; opacity: .8;
+  }
+  .fs-bar .over {
+    position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--crimson) 0 2px, transparent 2px 5px);
+    opacity: .38;
+  }
+  .fs-bar .fs-tick { position: absolute; top: 2px; width: 1px; height: 8px; transform: translateX(-.5px); }
+  .fs-bar .fs-tick.plant { background: var(--ink-2); }
+  .fs-bar .fs-tick.last { top: 3px; height: 6px; background: var(--gold-ink); }
+  .fs-bar .fs-tick.payoff {
+    top: 3px; width: 6px; height: 6px; background: var(--crimson);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .fs-bar .fs-tick.cut { top: 0; height: 12px; background: var(--ink-3); opacity: .4; }
+  .fs-axis-note { font-size: 14px; color: var(--ink-3); margin: -4px 0 10px; line-height: 1.8; }
+  .fs-axis-note b { color: var(--ink-2); font-weight: 500; font-family: var(--serif); }
+  .fs-axis-note .fs-key {
+    display: inline-block; width: 2px; height: 9px; margin: 0 4px 0 3px;
+    background: var(--ink-2); vertical-align: -1px;
+  }
+  .fs-axis-note .fs-key.last { background: var(--gold-ink); }
+  .fs-axis-note .fs-key.payoff {
+    width: 6px; height: 6px; margin: 0 7px 0 5px;
+    background: var(--crimson); transform: rotate(45deg);
+  }
+  .fs-axis-note .fs-key.cut { background: var(--ink-3); opacity: .45; }
+  .fs-axis-note .fs-key.silence {
+    width: 12px; height: 4px; margin: 0 4px 0 3px; vertical-align: 1px;
+    background: repeating-linear-gradient(90deg, var(--crimson) 0 2px, transparent 2px 4px);
+    opacity: .45;
+  }
   .fs-row:hover { background: #FCFBF7; }
 
   input[type=search] {
@@ -237,7 +272,6 @@
     /* 手机端图谱：画布优先，图例默认收起 */
     #graphTools { left: 10px; right: 10px; top: 10px; flex-wrap: wrap; }
     #hint { display: none; }
-    #legend { display: none; }
     #legend.mobile-open {
       display: flex; left: 10px; right: 10px; bottom: 54px;
       max-width: none; max-height: 42vh; overflow-y: auto;
@@ -245,13 +279,6 @@
       background: rgba(250,249,245,0.97); box-shadow: 0 8px 28px rgba(43,42,38,0.14);
       pointer-events: auto; z-index: 7;
     }
-    .legend-toggle {
-      display: inline-flex; align-items: center; justify-content: center;
-      position: absolute; left: 12px; bottom: 12px; z-index: 7;
-      height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px;
-      background: rgba(250,249,245,0.95); color: var(--ink-2);
-      font-size: 14px; font-family: inherit; line-height: 1; cursor: pointer;
-    }
-    .legend-toggle[aria-expanded="true"] { background: #2B2A26; color: #fff; border-color: #2B2A26; }
+    .legend-toggle { left: 12px; bottom: 12px; }
   }
 

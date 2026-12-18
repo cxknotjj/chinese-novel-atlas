@@ -48,8 +48,18 @@
     width: 15px; height: 0; border-radius: 0; background: none !important;
     border-top-width: 1.6px; border-top-style: solid;
   }
-  /* 桌面不显示移动端图例按钮；手机端图例默认收起，避免遮住图谱 */
-  .legend-toggle { display: none; }
+  /* 图例默认收起（桌面与手机一致）：左下角「图例」按钮展开，避免大块浮层压住画布 */
+  .legend-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; left: 22px; bottom: 20px; z-index: 7;
+    height: 28px; padding: 0 11px;
+    border: 1px solid var(--line); border-radius: 0;
+    background: var(--paper-2); color: var(--ink-2);
+    font-family: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .legend-toggle:hover { color: var(--crimson); border-color: var(--crimson); }
+  .legend-toggle[aria-expanded="true"] { color: var(--crimson); border-color: var(--crimson); }
 
   #hint {
     position: absolute;

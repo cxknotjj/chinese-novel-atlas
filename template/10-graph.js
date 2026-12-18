@@ -784,6 +784,14 @@
     const focus = hoverId || selectId;
     const hot = focus ? new Set([focus, ...(adj.get(focus) || [])]) : null;
 
+    // 默认只标度数最高的一小撮节点（桌面 18 / 手机 10）；选中或悬停必标，放大后看全
+    const topLabels = new Set();
+    {
+      const cap = W < 520 ? 10 : 18;
+      nodes.filter(visibleNode).sort((a, b) => b.d - a.d).slice(0, cap)
+        .forEach(n => topLabels.add(n.id));
+    }
+
     // 视口裁剪：屏幕外（含少量余量）的节点与连线不参与绘制
     const cullPad = 32 / Math.max(view.k, 0.05);
     const vx0 = -view.x / view.k - cullPad;
@@ -831,12 +839,15 @@
       const rr = Math.max(n.r * shape, 5.2 / Math.max(view.k, 0.1)) * breathe;
       ctx.globalAlpha = 1 - n.dimT * 0.72;
 
-      // 选中节点外圈呼吸环
-      if (n.selT > 0.015) {
+      // 选中 / 悬停的朱砂光环：选中带呼吸扩散，悬停只描一圈轻环
+      const isHover = n.id === hoverId;
+      if (n.selT > 0.015 || isHover) {
+        const hoverOnly = isHover && n.selT < 0.08;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, rr + 4 + 4 * n.selT, 0, Math.PI * 2);
-        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.16 * n.selT);
-        ctx.lineWidth = 1.1;
+        ctx.arc(n.x, n.y, rr + (hoverOnly ? 5.5 : 4 + 4 * n.selT), 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(CSS_VARS.crimson,
+          hoverOnly ? 0.42 : Math.min(0.62, 0.18 + 0.4 * n.selT));
+        ctx.lineWidth = hoverOnly ? 1.2 : 1.6;
         ctx.stroke();
       }
 
@@ -871,21 +882,20 @@
       if (n.selT > 0.05) {
         nodePath(n, rr);
         ctx.lineWidth = 1.4 + 1.1 * n.selT;
-        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.4 + 0.55 * n.selT);
+        ctx.strokeStyle = withAlpha(CSS_VARS.crimson, 0.35 + 0.55 * n.selT);
         ctx.stroke();
       } else if (n.id === selectId) {
         nodePath(n, rr);
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = CSS_VARS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = CSS_VARS.crimson;
         ctx.stroke();
       }
 
-      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
-        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
+      if (!targetDim && (n.selT > 0.2 || n.id === hoverId || view.k > 1.45 || topLabels.has(n.id))) {
         labelQueue.push({
           n, rr,
           alpha: (1 - n.dimT) * (0.55 + 0.45 * n.selT),
-          bold: n.selT > 0.2,
+          bold: n.selT > 0.2 || n.id === hoverId,
         });
       }
     });
@@ -931,7 +941,7 @@
       const n = r.n;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r + 5 + r.t * 34, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(CSS_VARS.ink, (1 - r.t) * 0.38);
+      ctx.strokeStyle = withAlpha(CSS_VARS.crimson, (1 - r.t) * 0.34);
       ctx.lineWidth = 1.4 * (1 - r.t) + 0.4;
       ctx.stroke();
     }

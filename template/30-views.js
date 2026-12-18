@@ -226,6 +226,28 @@
     return card;
   }
 
+  /* 卷首水墨拼贴：复用 atlas-kit 已内联的通用素材（不新增包体积），书无关。
+     素材缺失时逐层跳过，页面仍有纸面底；层级由 CSS 的 .ha-* 定位负责。 */
+  function renderHeroArt(host) {
+    if (!host) return;
+    host.replaceChildren();
+    [
+      ['ui_paper_ornate', 'ha-paper'],
+      ['water_cloud_01', 'ha-cloud'],
+      ['terrain_far_02', 'ha-far'],
+      ['terrain_ridge_01', 'ha-near']
+    ].forEach(([id, cls]) => {
+      const src = atlasAssetSrc(id);
+      if (!src) return;
+      const img = document.createElement('img');
+      img.className = 'ha-img ' + cls;
+      img.src = src;
+      img.alt = '';
+      img.decoding = 'async';
+      host.append(img);
+    });
+  }
+
   function renderHome() {
     const home = views.home;
     if (!home) return;
@@ -257,6 +279,7 @@
       ['foreshadow', '伏笔台账', `${st && !loaded('foreshadows') ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));
+    renderHeroArt(home.querySelector('.hero-art'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
     home.querySelector('.home-sub').textContent =
       String(meta.blurb || '').trim() || '把一本已完结的小说拆成可查询、可追溯的世界档案。';

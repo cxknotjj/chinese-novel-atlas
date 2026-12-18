@@ -66,33 +66,6 @@
       position: static; display: inline-block; margin-left: 4px;
       transform: none; vertical-align: 3px;
     }
-    /* 手机端 Star / 反馈并排成两枚常驻金色药丸 */
-    .rail-links {
-    align-self: center;
-  }
-    .rail-links .rail-gh { margin: 0; order: 0; }
-    .rail-gh {
-    display: flex;
-    width: auto;
-    height: 28px;
-    margin: 0 0 0 6px;
-    padding: 0 10px;
-    align-self: center;
-    gap: 5px;
-    font-size: 14px;
-    letter-spacing: .02em;
-    border-color: transparent;
-    color: #241E14;
-    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
-    order: 2;
-  }
-    .rail-gh .gh-star-text b { font-weight: 700; }
-    .rail-gh:hover { background: #F0D196; color: #241E14; }
-    .rail-gh svg { width: 14px; height: 14px; }
-    .rail-fb {
-    border-color: rgba(224,181,106,.66);
-  }
-    
 
     /* ---------- 顶栏 ---------- */
     header {
@@ -170,12 +143,6 @@
     .evidence-note { font-size: 14px; }
 
     #home .home-entries { grid-template-columns: 1fr; column-gap: 0; }
-    #home .home-entries .home-card { padding: 15px 48px 15px 48px; }
-    #home .home-entries .he-ic { width: 26px; height: 26px; left: 10px; margin-top: -13px; padding: 5px; }
-    #home .home-entries .home-card:before {
-    right: 10px;
-  }
-    #home .home-entries .home-card:after { right: 44px; height: 18px; margin-top: -9px; }
     #home .home-entries .home-card .hc-v { font-size: 16px; margin: 5px 0 3px; }
     .home-note { font-size: 14px; margin-top: 18px; }
 
@@ -220,6 +187,9 @@
     #geo .geo-layout { grid-template-columns: 1fr; gap: 14px; }
     #geo .geo-tree-panel { max-height: 48vh; overflow: auto; }
     #geo .geo-detail { padding: 18px 16px 20px; }
+    #geo .geo-detail-head { gap: 10px; }
+    #geo .geo-art { width: 82px; height: 82px; }
+    #geo .geo-art-lv { font-size: 12px; padding: 1px 5px; }
     
     #geo .geo-desc { font-size: 16px; }
 
@@ -339,8 +309,6 @@
     #map .map-legend { display: none; }
   }
   @media (max-width: 380px) {
-    .rail-gh .gh-star-text { display: none; }
-    .rail-gh { width: 30px; padding: 0; }
     input[type=search] { width: 96px; }
     #home > .home-grid:not(.home-entries) .home-card .hc-v { font-size: 20px; }
   }

@@ -1,0 +1,144 @@
+"""首页/侧栏与第二批视图级美化的结构契约（2026-12-18）。
+
+覆盖：hero 用 atlas-kit 内联素材拼贴；世界入口图标恢复为右侧淡水印；侧栏
+Star/反馈收口为细金线图标钮；图谱朱砂光环 + 默认 TopN 标签 + 桌面图例折叠 +
+画布纸纹；节奏 20 章均值/爽点/钩子/十字线；伏笔章号轴；地点详情插画与层级
+印；百科类型图标 + 首现章签；版图据点分布条。
+
+结构断言同时检查仓库源（template/）与 vendored 副本（skills/novel-atlas/template/），
+以及构建出的 demo 页面。
+"""
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+import sys as _sys
+_sys.path.insert(0, str(ROOT / "scripts"))
+from novel_atlas.export.assets import load_css_source as _load_css
+
+TEMPLATE_BASES = ("template", "skills/novel-atlas/template")
+
+
+def read_css(base):
+    return _load_css(Path(base) / "viewer.html")
+
+
+def module_js(base: Path, name: str) -> str:
+    path = base / name
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    return (base / "viewer.js").read_text(encoding="utf-8")
+
+
+class VisualPolishStructureTest(unittest.TestCase):
+    def _assert_base(self, base: Path, label: str) -> None:
+        html = (base / "viewer.html").read_text(encoding="utf-8")
+        css = read_css(base)
+        foundation = module_js(base, "00-foundation.js")
+        graph = module_js(base, "10-graph.js")
+        interaction = module_js(base, "20-graph-interaction.js")
+        views = module_js(base, "30-views.js")
+        wiki_geo = module_js(base, "40-wiki-geo.js")
+        analysis = module_js(base, "80-analysis.js")
+        boot = module_js(base, "90-search-boot.js")
+
+        # 共享素材取值：只认 FULL_D._assets 的通用 id
+        self.assertIn("function atlasAssetSrc(id)", foundation,
+                      f"{label} 缺少 atlasAssetSrc")
+        self.assertIn("FULL_D._assets", foundation,
+                      f"{label} atlasAssetSrc 未读 FULL_D._assets")
+
+        # hero：不再手绘渐变山形，改由 renderHeroArt 拼贴水墨素材
+        self.assertNotIn('id="hx-far"', html, f"{label} hero 仍残留渐变山形 SVG")
+        self.assertIn('<div class="hero-art" aria-hidden="true"></div>', html,
+                      f"{label} hero-art 未清空为空容器")
+        self.assertIn("function renderHeroArt(host)", views, f"{label} 缺少 renderHeroArt")
+        for aid in ("ui_paper_ornate", "water_cloud_01", "terrain_far_02", "terrain_ridge_01"):
+            self.assertIn(f"'{aid}'", views, f"{label} hero 拼贴未引用素材 {aid}")
+        self.assertIn("renderHeroArt(home.querySelector('.hero-art'))", views,
+                      f"{label} renderHome 未调用 renderHeroArt")
+
+        # 世界入口：图标恢复为右侧水印（无框无底，悬停朱砂）
+        self.assertNotIn("  #home .home-entries .he-ic { display: none; }", css,
+                         f"{label} 世界入口图标仍被隐藏")
+        self.assertRegex(css, r"#home \.home-entries \.he-ic \{[^}]*right: 14px",
+                         f"{label} 入口图标没有回到右侧水印位")
+        self.assertRegex(css, r"#home \.home-entries \.he-ic \{[^}]*background: none",
+                         f"{label} 入口图标仍有底色")
+        self.assertRegex(css, r"#home \.home-entries \.home-card:hover \.he-ic \{[^}]*var\(--crimson\)",
+                         f"{label} 入口图标悬停未变朱砂")
+
+        # 侧栏底部：样式收口到 99-shell-footer.css，桌面一行两个细金线图标钮
+        footer_path = base / "99-shell-footer.css"
+        footer = footer_path.read_text(encoding="utf-8") if footer_path.exists() else css
+        self.assertIn(".rail-links", footer, f"{label} 侧栏底部样式缺失")
+        self.assertIn("flex-direction: row", footer, f"{label} 侧栏底部未改为一行两个")
+        self.assertIn("border: 1px solid rgba(224,181,106,.42)", footer,
+                      f"{label} 侧栏底部不是细金线描边")
+        core_path = base / "80-theme-core.css"
+        if core_path.exists():
+            self.assertNotIn(".rail-gh {", core_path.read_text(encoding="utf-8"),
+                             f"{label} 80-theme-core 仍残留旧 rail-gh 样式")
+        self.assertIn('class="fb-ic"', html, f"{label} 反馈按钮未换图标")
+        self.assertIn('id="i-feedback"', html, f"{label} 缺少反馈图标 symbol")
+
+        # 图谱：朱砂光环、悬停重绘、TopN 标签、图例默认收起、纸纹
+        self.assertIn("withAlpha(CSS_VARS.crimson", graph, f"{label} 图谱节点未用朱砂光环")
+        self.assertIn("function setGraphHover(id, link)", interaction,
+                      f"{label} 缺少悬停重绘入口")
+        self.assertIn("const topLabels = new Set();", graph, f"{label} 缺少 TopN 标签集合")
+        self.assertIn("topLabels.has(n.id)", graph, f"{label} 标签条件未接 TopN")
+        self.assertIn("#legend:not(.mobile-open) { display: none; }", css,
+                      f"{label} 图例未默认收起")
+        self.assertIn('class="graph-paper"', html, f"{label} 缺少画布纸纹层")
+        self.assertIn("atlasAssetSrc('ui_paper_ornate')", boot, f"{label} 画布纸纹未取素材")
+        self.assertRegex(css, r"\.legend-toggle \{[^}]*display: inline-flex",
+                         f"{label} 图例按钮桌面仍不可见")
+
+        # 节奏：20 章均值 + 爽点/钩子 + 十字线
+        self.assertIn("function rhythmMean(win)", analysis, f"{label} 缺少滑动均值")
+        self.assertIn("rhythmMean(20)", analysis, f"{label} 均值窗口不是 20 章")
+        self.assertIn('class="rh-mean"', analysis, f"{label} 缺少均值折线")
+        self.assertIn('class="rh-shuang"', analysis, f"{label} 缺少爽点标记")
+        self.assertIn('class="rh-hooks"', analysis, f"{label} 缺少钩子刻度")
+        self.assertIn('class="rh-cross"', analysis, f"{label} 缺少悬停十字线")
+        self.assertIn("function bindRhythmChart(wrap)", analysis, f"{label} 缺少十字线绑定")
+        self.assertIn("bindRhythmChart(rhythmWrap)", analysis, f"{label} 未调用十字线绑定")
+
+        # 伏笔：章号轴与标记
+        self.assertIn('class="fs-axis-note"', html, f"{label} 缺少章号轴说明")
+        self.assertIn("const totalCh = Math.max(", analysis, f"{label} 缺总章数轴长")
+        for tick in ("plant", "last", "payoff"):
+            self.assertIn(f"addTick('{tick}'", analysis, f"{label} 缺少 {tick} 标记")
+        self.assertIn(".fs-bar .fs-tick.payoff", css, f"{label} 缺少回收菱形标记样式")
+
+        # 地点志 / 百科 / 版图
+        self.assertIn("function geoArtAsset(p)", wiki_geo, f"{label} 缺少地点插画映射")
+        self.assertIn("atlasAssetSrc(geoArtAsset(p))", wiki_geo, f"{label} 地点插画未用素材")
+        self.assertIn('class="geo-art"', html, f"{label} 缺少地点插画容器")
+        self.assertIn("function wikiTypeIcon(kind)", wiki_geo, f"{label} 缺少百科类型图标")
+        self.assertIn('class="wk-ic"', html, f"{label} 缺少百科左侧图标位")
+        self.assertIn("chTag.className = 'wk-ch'", wiki_geo, f"{label} 缺少首现章签")
+        self.assertIn('class="power-meter"', html, f"{label} 缺少版图分布条")
+        self.assertIn("const maxPlaces = Math.max(1", analysis, f"{label} 缺少据点最大值")
+        self.assertIn("meter.querySelector('.pm-track i').style.width", analysis,
+                      f"{label} 分布条未按据点比例设置宽度")
+
+    def test_shared_template_and_vendored_skill(self):
+        for rel in TEMPLATE_BASES:
+            with self.subTest(path=rel):
+                self._assert_base(ROOT / rel, rel)
+
+    def test_built_demo_page(self):
+        path = ROOT / "demo" / "index.html"
+        if not path.exists():
+            self.skipTest("demo/index.html 尚未构建")
+        text = path.read_text(encoding="utf-8")
+        for marker in ("atlasAssetSrc", "renderHeroArt", "rhythmMean", "graph-paper",
+                       "wk-ic", "geo-art", "power-meter"):
+            self.assertIn(marker, text, f"demo 未包含新美化逻辑 {marker}")
+
+
+if __name__ == "__main__":
+    unittest.main()

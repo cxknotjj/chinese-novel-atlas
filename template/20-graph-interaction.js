@@ -4,6 +4,14 @@
   function toScreen(n) { return { x: n.x * view.k + view.x, y: n.y * view.k + view.y }; }
   function relLabel(l) { return l.ref.label || REL_CN[l.type] || '关系'; }
 
+  /* 悬停状态变化时请求重绘：轻悬停也要画朱砂光环，不能等下一次选中/相机动画 */
+  function setGraphHover(id, link) {
+    if (hoverId === id && hoverLink === link) return;
+    hoverId = id; hoverLink = link;
+    needsDraw = true;
+    animUntil = performance.now() + 260;
+  }
+
   function pickLink(px, py) {
     let best = null, bestD = 5.5;
     links.forEach(l => {
@@ -65,7 +73,7 @@
     if (activePointers.size === 2) {
       endGesture();
       pinch = pinchAnchor();
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
       canvas.classList.add('dragging');
       return;
     }
@@ -85,12 +93,12 @@
       clickedEmpty = false; pressNode = n;
       dragNode = n; n.fixed = true; n._px = e.clientX; n._py = e.clientY;
       panning = false; last = null;
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
     } else {
       // 空白处：鼠标左键 / 单指平移
       clickedEmpty = true; pressNode = null;
       dragNode = null; panning = true; last = { x: e.clientX, y: e.clientY };
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
     }
     canvas.classList.add('dragging');
   });
@@ -133,12 +141,11 @@
       return;
     }
     // 以下只服务鼠标悬停：触屏没有 hover，别在拖动时反复算命中
-    if (e.pointerType !== 'mouse' || e.target !== canvas) { hoverId = null; hoverLink = null; return; }
+    if (e.pointerType !== 'mouse' || e.target !== canvas) { setGraphHover(null, null); return; }
     const p = canvasPos(e);
-    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) { hoverId = null; hoverLink = null; return; }
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) { setGraphHover(null, null); return; }
     const n = pick(p.x, p.y);
-    hoverId = n ? n.id : null;
-    hoverLink = n ? null : pickLink(p.x, p.y);
+    setGraphHover(n ? n.id : null, n ? null : pickLink(p.x, p.y));
     pointer = { x: p.x, y: p.y };
     canvas.style.cursor = (n || hoverLink) ? 'pointer' : 'grab';
   });

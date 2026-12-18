@@ -256,8 +256,18 @@
     width: 15px; height: 0; border-radius: 0; background: none !important;
     border-top-width: 1.6px; border-top-style: solid;
   }
-  /* 桌面不显示移动端图例按钮；手机端图例默认收起，避免遮住图谱 */
-  .legend-toggle { display: none; }
+  /* 图例默认收起（桌面与手机一致）：左下角「图例」按钮展开，避免大块浮层压住画布 */
+  .legend-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; left: 22px; bottom: 20px; z-index: 7;
+    height: 28px; padding: 0 11px;
+    border: 1px solid var(--line); border-radius: 0;
+    background: var(--paper-2); color: var(--ink-2);
+    font-family: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .legend-toggle:hover { color: var(--crimson); border-color: var(--crimson); }
+  .legend-toggle[aria-expanded="true"] { color: var(--crimson); border-color: var(--crimson); }
 
   #hint {
     position: absolute;
@@ -1044,10 +1054,45 @@
     font-size: 14px; color: var(--ink-3); line-height: 1.65;
   }
   .fs-evidence b { color: var(--ink-2); font-weight: 500; }
-  .fs-bar { position: relative; height: 6px; background: #F2EFE7; border-radius: 3px; }
-  .fs-bar .span { position: absolute; height: 6px; border-radius: 3px; }
-  .fs-bar .over { position: absolute; height: 6px; border-radius: 3px;
-    background: repeating-linear-gradient(45deg, #E8A79D, #E8A79D 3px, #F5D3CD 3px, #F5D3CD 6px); }
+  /* 章号轴：1→总章数；填色带=埋设→回收/当前，斜纹=沉默区，竖线/菱形标关键章 */
+  .fs-bar {
+    position: relative; height: 12px; margin-top: 3px; background: none;
+    background-image: linear-gradient(var(--line-2), var(--line-2));
+    background-size: 100% 1px; background-position: 0 50%; background-repeat: no-repeat;
+  }
+  .fs-bar .span {
+    position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 0; opacity: .8;
+  }
+  .fs-bar .over {
+    position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--crimson) 0 2px, transparent 2px 5px);
+    opacity: .38;
+  }
+  .fs-bar .fs-tick { position: absolute; top: 2px; width: 1px; height: 8px; transform: translateX(-.5px); }
+  .fs-bar .fs-tick.plant { background: var(--ink-2); }
+  .fs-bar .fs-tick.last { top: 3px; height: 6px; background: var(--gold-ink); }
+  .fs-bar .fs-tick.payoff {
+    top: 3px; width: 6px; height: 6px; background: var(--crimson);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .fs-bar .fs-tick.cut { top: 0; height: 12px; background: var(--ink-3); opacity: .4; }
+  .fs-axis-note { font-size: 14px; color: var(--ink-3); margin: -4px 0 10px; line-height: 1.8; }
+  .fs-axis-note b { color: var(--ink-2); font-weight: 500; font-family: var(--serif); }
+  .fs-axis-note .fs-key {
+    display: inline-block; width: 2px; height: 9px; margin: 0 4px 0 3px;
+    background: var(--ink-2); vertical-align: -1px;
+  }
+  .fs-axis-note .fs-key.last { background: var(--gold-ink); }
+  .fs-axis-note .fs-key.payoff {
+    width: 6px; height: 6px; margin: 0 7px 0 5px;
+    background: var(--crimson); transform: rotate(45deg);
+  }
+  .fs-axis-note .fs-key.cut { background: var(--ink-3); opacity: .45; }
+  .fs-axis-note .fs-key.silence {
+    width: 12px; height: 4px; margin: 0 4px 0 3px; vertical-align: 1px;
+    background: repeating-linear-gradient(90deg, var(--crimson) 0 2px, transparent 2px 4px);
+    opacity: .45;
+  }
   .fs-row:hover { background: #FCFBF7; }
 
   input[type=search] {
@@ -1108,7 +1153,6 @@
     /* 手机端图谱：画布优先，图例默认收起 */
     #graphTools { left: 10px; right: 10px; top: 10px; flex-wrap: wrap; }
     #hint { display: none; }
-    #legend { display: none; }
     #legend.mobile-open {
       display: flex; left: 10px; right: 10px; bottom: 54px;
       max-width: none; max-height: 42vh; overflow-y: auto;
@@ -1116,14 +1160,7 @@
       background: rgba(250,249,245,0.97); box-shadow: 0 8px 28px rgba(43,42,38,0.14);
       pointer-events: auto; z-index: 7;
     }
-    .legend-toggle {
-      display: inline-flex; align-items: center; justify-content: center;
-      position: absolute; left: 12px; bottom: 12px; z-index: 7;
-      height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px;
-      background: rgba(250,249,245,0.95); color: var(--ink-2);
-      font-size: 14px; font-family: inherit; line-height: 1; cursor: pointer;
-    }
-    .legend-toggle[aria-expanded="true"] { background: #2B2A26; color: #fff; border-color: #2B2A26; }
+    .legend-toggle { left: 12px; bottom: 12px; }
   }
 
   /* ============================================================
@@ -1264,61 +1301,6 @@
     transform: translateY(-50%);
   }
   .rail .tab.on .dot { background: #F6E3BE; }
-  /* Star 与「反馈」都指向仓库；栏宽只有 96px，桌面端竖排、移动端并排 */
-  .rail-links {
-    flex: none; align-self: stretch;
-    display: flex; flex-direction: column; gap: 6px;
-    margin: 14px 10px 4px;
-  }
-  .rail-links .rail-gh { margin: 0; }
-  .rail-gh {
-    flex: none;
-    margin: 14px 10px 4px;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    width: auto;
-    height: 33px;
-    padding: 0 6px;
-    border: 1px solid rgba(224,181,106,.88);
-    color: #F7E8C6;
-    text-decoration: none;
-    font-family: var(--sans);
-    font-size: 14px;
-    letter-spacing: .14em;
-    box-shadow: 0 0 0 3px rgba(224,181,106,.05), inset 0 1px 0 rgba(255,255,255,.10);
-    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
-  }
-  .rail-gh svg { width: 16px; height: 16px; color: currentColor; }
-  .rail-gh .gh-star-text { display: inline-flex; align-items: center; }
-  .rail-gh .gh-star-text b { font-weight: 600; }
-  .rail-gh:hover {
-    border-color: #E0B56A;
-    color: #241E14;
-    box-shadow: 0 0 0 4px rgba(224,181,106,.18);
-  }
-  .rail-fb {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    height: 28px;
-    padding: 0 6px;
-    border: 1px solid rgba(224,181,106,.62);
-    background: transparent;
-    color: #F7E8C6;
-    text-decoration: none;
-    font-family: var(--sans);
-    font-size: 14px;
-    letter-spacing: .14em;
-    transition: background .15s, border-color .15s, color .15s;
-  }
-  /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
-  .rail-fb .fb-gh-icon { display: none; width: 14px; height: 14px; flex: none; color: currentColor; }
-  .rail-fb:hover { background: #E0B56A; border-color: #E0B56A; color: #241E14; }
 
   /* ---------- 顶栏 ---------- */
   header {
@@ -1500,6 +1482,18 @@
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36%);
     mask-image: linear-gradient(90deg, transparent 0, #000 36%);
   }
+  /* 卷首拼贴层：纸底暗纹在最下，云雾 / 远山 / 山脊由后向前叠放（素材来自 FULL_D._assets） */
+  #home .home-hero .hero-art .ha-img {
+    position: absolute; right: 0; bottom: 0; height: auto; display: block;
+    pointer-events: none; user-select: none;
+  }
+  #home .home-hero .hero-art .ha-paper {
+    width: 220%; right: -60%; top: 50%; bottom: auto;
+    transform: translateY(-50%); opacity: .22; mix-blend-mode: multiply;
+  }
+  #home .home-hero .hero-art .ha-cloud { width: 56%; right: 34%; bottom: 36%; opacity: .5; }
+  #home .home-hero .hero-art .ha-far { width: 62%; right: 24%; bottom: 6px; opacity: .62; }
+  #home .home-hero .hero-art .ha-near { width: 86%; right: -4%; bottom: 0; opacity: .88; }
   #home .home-hero .hero-body { position: relative; z-index: 2; }
   #home .home-hero:before {
     content: ""; position: absolute; inset: 9px; z-index: 1;
@@ -1641,20 +1635,10 @@
     width: 1px; height: 22px; margin-top: -11px;
     background: rgba(31,28,22,.13);
   }
-  #home .home-entries .he-ic {
-    position: absolute; left: 14px; top: 50%; margin-top: -15px;
-    width: 30px; height: 30px; padding: 6px; box-sizing: border-box;
-    border: 1px solid rgba(163,53,44,.26); background: rgba(250,246,236,.7);
-    color: var(--crimson);
-    transition: background .15s, color .15s, border-color .15s;
-  }
   #home .home-entries .home-card:hover {
     transform: none;
   }
   #home .home-entries .home-card:hover .hc-v { color: var(--crimson); }
-  #home .home-entries .home-card:hover .he-ic {
-    background: var(--crimson); border-color: var(--crimson); color: #F8F1DF;
-  }
   #home .home-entries .home-card .hc-v { font-size: 20px; margin: 7px 0 5px; }
   #home .home-entries .home-card .hc-k { font-size: 14px; letter-spacing: .12em; }
   #home .home-entries .home-card .hc-n { font-size: 14px; }
@@ -1720,6 +1704,15 @@
   #legend::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
   #legend .legend-types { border-bottom: 1px solid var(--line-2); padding-bottom: 6px; }
   #legend .legend-isolated { color: var(--ink-3); }
+  /* 图例默认收起：桌面与手机共用「图例」按钮；展开时浮在按钮上方 */
+  #legend:not(.mobile-open) { display: none; }
+  #legend.mobile-open { display: flex; bottom: 54px; }
+  /* 画布下的极淡纸纹：素材由启动脚本经 FULL_D._assets 设置，缺图保持纯纸面 */
+  #stage .graph-paper {
+    position: absolute; inset: 0; background-position: center; background-size: cover;
+    background-repeat: no-repeat; opacity: .13; mix-blend-mode: multiply;
+    pointer-events: none;
+  }
   #hint { right: 22px; bottom: 18px; font-size: 14px; letter-spacing: .04em; }
   canvas { background: transparent; }
 
@@ -1757,6 +1750,27 @@
   #wiki .card {
     border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
     background: transparent; padding: 15px 0 14px;
+    display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 11px;
+    align-items: start;
+  }
+  #wiki .card > :not(.wk-ic) { grid-column: 2; }
+  /* 左侧类型线稿图标：细线方框，悬停朱砂 */
+  #wiki .card .wk-ic {
+    grid-column: 1; grid-row: 1 / span 3;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; margin-top: 1px;
+    border: 1px solid var(--line-2); color: var(--ink-3);
+    transition: color .15s, border-color .15s;
+  }
+  #wiki .card .wk-ic svg.ic { width: 16px; height: 16px; }
+  #wiki .card .wk-ic .entity-icon { width: 16px; height: 16px; }
+  #wiki .card:hover .wk-ic { color: var(--crimson); border-color: var(--crimson); }
+  #wiki .card .n { flex-wrap: wrap; gap: 4px 8px; }
+  #wiki .card .wk-ch {
+    font-family: var(--sans); font-size: 12px; font-weight: 400;
+    letter-spacing: .04em; color: var(--ink-3);
+    border: 1px solid var(--line-2); padding: 1px 5px; line-height: 1.4;
+    white-space: nowrap;
   }
   #wiki .card:hover { background: rgba(163,53,44,.03); transform: none; }
   #wiki .card .n {
@@ -1827,6 +1841,18 @@
   #geo .geo-detail {
     border-radius: 1px;
     padding: 28px 32px 32px;
+  }
+  #geo .geo-detail-head { display: flex; align-items: flex-start; gap: 16px; }
+  #geo .geo-head-main { flex: 1 1 auto; min-width: 0; }
+  #geo .geo-art {
+    position: relative; flex: none; width: 112px; height: 112px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #geo .geo-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #geo .geo-art-lv {
+    position: absolute; right: 0; bottom: 6px;
+    padding: 2px 6px; background: var(--crimson); color: var(--paper-2);
+    font-family: var(--serif); font-size: 13px; line-height: 1.3; letter-spacing: .04em;
   }
   #geo .geo-detail-title {
     font-family: var(--serif);
@@ -1910,6 +1936,11 @@
   }
   
   #power .power-org { font-family: var(--serif); font-size: 16px; letter-spacing: .04em; }
+  /* 每行据点微型分布条：条长=相对最多据点的比例，文字给出绝对值 */
+  #power .power-meter { display: flex; align-items: center; gap: 7px; margin-top: 7px; }
+  #power .power-meter .pm-v { font-size: 12px; color: var(--ink-3); letter-spacing: .02em; white-space: nowrap; }
+  #power .power-meter .pm-track { flex: 0 1 96px; height: 3px; background: var(--line-2); }
+  #power .power-meter .pm-track i { display: block; height: 100%; background: var(--crimson); opacity: .55; }
   #power .power-table th:nth-child(1) { width: 190px; }
   #power .power-place {
     border-radius: 1px;
@@ -1938,7 +1969,19 @@
   #rhythm .rhythm-wrap {
     border-radius: 1px;
     padding: 18px 16px 8px;
+    position: relative;
   }
+  /* 悬停十字线与章节提示（文本由 bindRhythmChart 生成） */
+  #rhythm .rhythm-wrap .rh-tip {
+    position: absolute; z-index: 3; pointer-events: none;
+    background: var(--paper-2); border: 1px solid var(--line);
+    padding: 6px 9px; min-width: 140px;
+    font-size: 14px; line-height: 1.5; color: var(--ink-3);
+  }
+  #rhythm .rhythm-wrap .rh-tip b { display: block; font-weight: 500; color: var(--ink); }
+  #rhythm .rhythm-wrap .rh-tip span { display: block; white-space: nowrap; }
+  #rhythm .rhythm-svg .rh-cross line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+  #rhythm .rhythm-svg .rh-cross-dot { fill: none; stroke: var(--crimson); stroke-width: 1.6; }
   /* 情绪色例：与张力曲线的散点同色，解释「颜色为情绪」 */
   #rhythm .rhythm-legend {
     display: flex; flex-wrap: wrap; gap: 4px 14px;
@@ -1948,6 +1991,17 @@
   }
   #rhythm .rhythm-legend span { display: inline-flex; align-items: center; gap: 5px; }
   #rhythm .rhythm-legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #rhythm .rhythm-legend i.rl-mean {
+    width: 16px; height: 0; border-radius: 0; background: none;
+    border-top: 2px solid var(--ink-2);
+  }
+  #rhythm .rhythm-legend i.rl-shuang {
+    width: 6px; height: 6px; border-radius: 0; background: var(--crimson);
+    transform: rotate(45deg);
+  }
+  #rhythm .rhythm-legend i.rl-hook {
+    width: 2px; height: 8px; border-radius: 0; background: var(--ink-3); opacity: .55;
+  }
   #rhythm .ch-sort {
     margin-left: auto; flex: none; max-width: 44vw; height: 28px; padding: 0 2px;
     border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
@@ -2022,8 +2076,6 @@
     line-height: 1.8;
     margin: 8px 0 10px;
   }
-  #foreshadow .fs-bar { height: 3px; background: rgba(217,206,185,.5); }
-  #foreshadow .fs-bar .span { height: 3px; }
 
   /* ---------- 面板统一层次：纸面高光 + 柔和投影 ---------- */
   .evidence-card, #home > .home-grid:not(.home-entries),
@@ -2175,33 +2227,6 @@
       position: static; display: inline-block; margin-left: 4px;
       transform: none; vertical-align: 3px;
     }
-    /* 手机端 Star / 反馈并排成两枚常驻金色药丸 */
-    .rail-links {
-    align-self: center;
-  }
-    .rail-links .rail-gh { margin: 0; order: 0; }
-    .rail-gh {
-    display: flex;
-    width: auto;
-    height: 28px;
-    margin: 0 0 0 6px;
-    padding: 0 10px;
-    align-self: center;
-    gap: 5px;
-    font-size: 14px;
-    letter-spacing: .02em;
-    border-color: transparent;
-    color: #241E14;
-    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
-    order: 2;
-  }
-    .rail-gh .gh-star-text b { font-weight: 700; }
-    .rail-gh:hover { background: #F0D196; color: #241E14; }
-    .rail-gh svg { width: 14px; height: 14px; }
-    .rail-fb {
-    border-color: rgba(224,181,106,.66);
-  }
-    
 
     /* ---------- 顶栏 ---------- */
     header {
@@ -2279,12 +2304,6 @@
     .evidence-note { font-size: 14px; }
 
     #home .home-entries { grid-template-columns: 1fr; column-gap: 0; }
-    #home .home-entries .home-card { padding: 15px 48px 15px 48px; }
-    #home .home-entries .he-ic { width: 26px; height: 26px; left: 10px; margin-top: -13px; padding: 5px; }
-    #home .home-entries .home-card:before {
-    right: 10px;
-  }
-    #home .home-entries .home-card:after { right: 44px; height: 18px; margin-top: -9px; }
     #home .home-entries .home-card .hc-v { font-size: 16px; margin: 5px 0 3px; }
     .home-note { font-size: 14px; margin-top: 18px; }
 
@@ -2329,6 +2348,9 @@
     #geo .geo-layout { grid-template-columns: 1fr; gap: 14px; }
     #geo .geo-tree-panel { max-height: 48vh; overflow: auto; }
     #geo .geo-detail { padding: 18px 16px 20px; }
+    #geo .geo-detail-head { gap: 10px; }
+    #geo .geo-art { width: 82px; height: 82px; }
+    #geo .geo-art-lv { font-size: 12px; padding: 1px 5px; }
     
     #geo .geo-desc { font-size: 16px; }
 
@@ -2448,8 +2470,6 @@
     #map .map-legend { display: none; }
   }
   @media (max-width: 380px) {
-    .rail-gh .gh-star-text { display: none; }
-    .rail-gh { width: 30px; padding: 0; }
     input[type=search] { width: 96px; }
     #home > .home-grid:not(.home-entries) .home-card .hc-v { font-size: 20px; }
   }
@@ -2478,9 +2498,6 @@
   .rail-seal { background: #A3352C; }
   .rail .tab.on { background: #A3352C; }
   .rail .tab.on:before { display: none; }
-  .rail-gh { background: transparent; border-radius: 0; }
-  .rail-gh:hover { background: #E0B56A; }
-  .rail-fb { border-radius: 0; }
 
   header { background: var(--paper-2); backdrop-filter: none; }
   #readerBar { background: transparent; }
@@ -2527,13 +2544,27 @@
   }
   .evidence-card.warn { border-color: var(--line); background: none; }
 
-  /* 入口：目录式，去掉图标方框 */
+  /* 入口：目录式，去掉图标方框；序号退为左侧小签，线稿图标放右侧作墨色水印 */
   #home .home-entries { border-top: 0; column-gap: 54px; }
-  #home .home-entries .home-card { padding-left: 10px; padding-right: 62px; }
-  #home .home-entries .he-ic { display: none; }
+  #home .home-entries .home-card { padding: 18px 68px 18px 44px; }
+  #home .home-entries .he-ic {
+    display: block; position: absolute; left: auto; right: 14px; top: 50%;
+    width: 36px; height: 36px; margin-top: -18px;
+    padding: 0; box-sizing: border-box;
+    border: 0; border-radius: 0; background: none;
+    color: var(--ink-3); opacity: .34;
+    transition: color .15s, opacity .15s;
+  }
   #home .home-entries .home-card:after { display: none; }
-  #home .home-entries .home-card:before { color: rgba(31,28,22,.13); font-size: 36px; right: 12px; }
+  #home .home-entries .home-card:before {
+    left: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 16px; color: var(--ink-3); opacity: .7;
+    font-family: var(--serif); letter-spacing: 0;
+  }
   #home .home-entries .home-card:hover { background: none; }
+  #home .home-entries .home-card:hover .he-ic {
+    color: var(--crimson); opacity: .92; background: none;
+  }
 
   /* 各类指标条：去掉方框，只留上下两条发丝线 */
   #power .power-metrics, #rhythm .metric-row,
@@ -2659,16 +2690,12 @@
   }
 
   @media (max-width: 900px) {
-    
-    #home .home-entries .home-card { padding-left: 12px; }
-    #home .home-entries .home-card:before { font-size: 30px; }
     #home > .home-grid .home-card { padding: 18px 14px 16px; }
     #anomalies .anomaly-summary .home-card { padding: 15px 13px 14px; }
     #anomalies .anomaly-summary .home-card .hc-v { font-size: 24px; margin: 6px 0 3px; }
     .anomaly-card { padding: 13px 2px 12px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
-    .rail-gh { background: #D9AE62; border-radius: 999px; }
   }
   @media (max-width: 600px) {
     /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */
@@ -2678,11 +2705,10 @@
 
   /* 第三轮：收掉残留的框与过重的山水 */
   #home .home-hero { padding: 28px 0 24px; }
-  #home .home-hero .hero-art { width: min(48%, 700px); opacity: .5; }
+  #home .home-hero .hero-art { width: min(48%, 700px); opacity: 1; }
   .home-sub { max-width: 620px; }
   #home .home-entries .home-card { padding-top: 18px; padding-bottom: 18px; }
   #geo .geo-detail { border: 0; border-top: 1px solid var(--line); padding-top: 18px; }
-  #foreshadow .fs-bar { opacity: .55; }
   #foreshadow .fs-evidence { background: none !important; }
 
   @media (max-width: 900px) {
@@ -2714,7 +2740,11 @@
   #home .evidence-pct { color: var(--ink); }
 
 
-  #home .home-hero .hero-art > svg { display: block; width: 100%; height: 100%; }
+  @media (max-width: 900px) {
+    #home .home-entries .home-card { padding: 15px 58px 15px 38px; }
+    #home .home-entries .he-ic { left: auto; right: 10px; width: 30px; height: 30px; margin-top: -15px; }
+    #home .home-entries .home-card:before { left: 10px; font-size: 14px; }
+  }
 
 
   /* ============================================================
@@ -2851,21 +2881,48 @@
   }
 
   /* ================================================================
-     侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
-     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
-     原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
+     侧栏底部：Star / 反馈
+     桌面端卷目栏只有 96px 宽，两个细金线描边小图标钮并排一行，
+     重量与上方卷目一致；文字保留在 DOM 供读屏与回归测试，视觉隐藏。
+     手机端首屏横向导航吃紧，只留「反馈」并保持同款描边（不再实心药丸）。
      ================================================================ */
+  .rail-links {
+    flex: none; align-self: stretch;
+    display: flex; flex-direction: row; gap: 6px;
+    margin: 12px 8px 6px;
+  }
+  .rail-links .rail-gh { margin: 0; }
+  .rail-gh, .rail-fb {
+    flex: 1 1 0; min-width: 0; height: 28px; padding: 0;
+    display: flex; align-items: center; justify-content: center; gap: 0;
+    border: 1px solid rgba(224,181,106,.42); border-radius: 0;
+    background: transparent; color: #E6D3AE;
+    box-shadow: none; text-decoration: none;
+    font-family: var(--sans); font-size: 14px; letter-spacing: .04em;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .rail-gh svg, .rail-fb svg {
+    width: 14px; height: 14px; flex: none; display: block; color: currentColor;
+  }
+  /* 桌面端只留图标；文字留在 DOM 里（aria-label 已给完整说明） */
+  .rail-gh .gh-star-text, .rail-fb > span { display: none; }
+  .rail-gh .gh-star-text b { font-weight: 600; }
+  .rail-gh:hover, .rail-fb:hover {
+    border-color: rgba(224,181,106,.92); background: rgba(224,181,106,.1);
+    color: #F3DCA8; box-shadow: none;
+  }
   @media (max-width: 900px) {
-    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
+    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {
-      gap: 5px; height: 28px; padding: 0 11px;
-      border: 1px solid transparent; border-radius: 999px;
-      color: #241E14; background: linear-gradient(180deg, #EAC884, #D2A355);
-      font-size: 14px; letter-spacing: .02em;
-      box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
+      flex: none; width: auto; height: 28px; padding: 0 9px; gap: 5px;
+      border: 1px solid rgba(224,181,106,.55); background: transparent;
+      color: #E6D3AE; letter-spacing: .02em;
     }
-    .rail-fb .fb-gh-icon { display: block; }
-    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
+    .rail-fb > span { display: inline; }
+    .rail-fb:hover {
+      background: rgba(224,181,106,.14); border-color: rgba(224,181,106,.95);
+      color: #F3DCA8;
+    }
   }
-  @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
+  @media (max-width: 380px) { .rail-fb { padding: 0 8px; } }

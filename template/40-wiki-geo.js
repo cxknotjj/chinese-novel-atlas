@@ -69,6 +69,21 @@
     return pager;
   }
 
+  /* 百科左侧类型图标：四类实体用模板线稿，地点/设定/境界用雪碧图通用图标 */
+  function wikiTypeIcon(kind) {
+    if (kind === 'place' || kind === 'concept' || kind === 'realm') {
+      const sym = { place: 'i-geo', concept: 'i-wiki', realm: 'i-realms' }[kind];
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'ic');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + sym);
+      svg.append(use);
+      return svg;
+    }
+    return entityIcon(kind, 'entity-icon-wk') || entityIcon('item', 'entity-icon-wk');
+  }
+
   function renderWiki() {
     const scrollTop = views.wiki.scrollTop;
     const chars = D.entities.filter(e => e.type === 'character');
@@ -78,7 +93,7 @@
       { key: 'other', title: '势力 / 器物 / 妖兽', items: others, total: others.length, attr: 'wother', showType: true },
       {
         key: 'realm', title: '境界体系', total: REALMS.length, showType: false,
-        items: REALMS.map(r => ({ id: r.id,
+        items: REALMS.map(r => ({ id: r.id, type: 'realm', first_ch: r.first_ch,
           name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
           desc: r.desc }))
       },
@@ -136,16 +151,24 @@
     items.forEach(it => {
       const card = tplEl('tpl-wiki-card');
       card.dataset.id = it.id;
+      const kind = it.type || (active.key === 'place' ? 'place'
+        : active.key === 'realm' ? 'realm'
+          : active.key === 'concept' ? 'concept' : 'character');
+      const icHost = card.querySelector('.wk-ic');
+      const ic = wikiTypeIcon(kind);
+      if (ic) icHost.append(ic);
+      else icHost.remove();
       const typeEl = card.querySelector('.card-type');
       if (active.showType && it.type) {
         typeEl.querySelector('.card-type-name').textContent = TYPE_NAME[it.type] || it.type;
-        typeEl.prepend(entityIcon(it.type));
       } else typeEl.remove();
       const nameEl = card.querySelector('.n');
-      nameEl.textContent = it.name;
-      if (!active.showType && it.type) {
-        const ic = entityIcon(it.type, 'entity-icon-sm');
-        if (ic) nameEl.prepend(ic);
+      nameEl.textContent = String(it.name || '');
+      if (typeof it.first_ch === 'number' && it.first_ch > 0) {
+        const chTag = document.createElement('span');
+        chTag.className = 'wk-ch';
+        chTag.textContent = `第 ${it.first_ch} 章`;
+        nameEl.append(chTag);
       }
       const descEl = card.querySelector('.d');
       descEl.textContent = (it.desc || '').slice(0, 64);
@@ -297,6 +320,23 @@
     return b;
   }
 
+  /* 地点详情插画：按层级与地名通名取通用件（书无关，不做具体地名映射）。 */
+  const GEO_ARCH_ASSETS = ['arch_sect_gate_01', 'arch_cave_01', 'arch_village_01', 'arch_city_wall_01', 'arch_pass_01'];
+  function geoArtAsset(p) {
+    const lv = placeLevel(p);
+    if (lv <= 1) return p && p.virtual ? 'terrain_far_02' : 'terrain_peak_01';
+    const name = String((p && p.name) || '');
+    if (/洞|窟|谷|秘境|遗迹|墓/.test(name)) return 'arch_cave_01';
+    if (/关|隘|渡|口|峡/.test(name)) return 'arch_pass_01';
+    if (/村|庄|集|镇|坊|寨|店/.test(name)) return 'arch_village_01';
+    if (/城|国|京|都|府|州/.test(name)) return 'arch_city_wall_01';
+    if (/宗|门|派|宫|殿|阁|楼|观|寺|山|峰/.test(name)) return 'arch_sect_gate_01';
+    let h = 0;
+    const key = String((p && p.id) || name);
+    for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) >>> 0;
+    return GEO_ARCH_ASSETS[h % GEO_ARCH_ASSETS.length];
+  }
+
   function fillGeoDetail(host, p) {
     const info = placeOwnerInfo(p);
     const kids = placeChildren.get(p.id) || [];
@@ -332,6 +372,21 @@
 
     const attrs = Object.entries(p.attrs || {});
     const frag = cloneTpl('tpl-geo-detail');
+    const art = frag.querySelector('.geo-art');
+    if (art) {
+      const src = atlasAssetSrc(geoArtAsset(p));
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        img.decoding = 'async';
+        art.append(img);
+      }
+      const seal = document.createElement('b');
+      seal.className = 'geo-art-lv l' + placeLevel(p);
+      seal.textContent = 'L' + placeLevel(p);
+      art.append(seal);
+    }
     frag.querySelector('.geo-detail-title').textContent = p.name;
     frag.querySelector('.geo-meta').textContent =
       `${placeGeoTag(p)} · 第 ${p.first_ch || '—'} 章首现${p.virtual ? ' · 地理分支容器' : ''}`;

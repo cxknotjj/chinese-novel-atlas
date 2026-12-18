@@ -350,6 +350,14 @@
     const n = parseInt(h, 16);
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
+  /* 页面素材取自构建注入的 FULL_D._assets（web=true 的条目自带 src，link/inline 通用）。
+     模板只按通用 id 取图，缺图返回空串由调用方降级；不写死任何书名或文件路径。 */
+  function atlasAssetSrc(id) {
+    const m = FULL_D._assets || {};
+    const hit = (m.assets || []).concat(m.support_assets || [])
+      .find(a => a.id === id && a.src);
+    return hit ? hit.src : '';
+  }
 
   /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 在 viewer.html 的模板里 */
   const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };
@@ -1797,6 +1805,14 @@
     const focus = hoverId || selectId;
     const hot = focus ? new Set([focus, ...(adj.get(focus) || [])]) : null;
 
+    // 默认只标度数最高的一小撮节点（桌面 18 / 手机 10）；选中或悬停必标，放大后看全
+    const topLabels = new Set();
+    {
+      const cap = W < 520 ? 10 : 18;
+      nodes.filter(visibleNode).sort((a, b) => b.d - a.d).slice(0, cap)
+        .forEach(n => topLabels.add(n.id));
+    }
+
     // 视口裁剪：屏幕外（含少量余量）的节点与连线不参与绘制
     const cullPad = 32 / Math.max(view.k, 0.05);
     const vx0 = -view.x / view.k - cullPad;
@@ -1844,12 +1860,15 @@
       const rr = Math.max(n.r * shape, 5.2 / Math.max(view.k, 0.1)) * breathe;
       ctx.globalAlpha = 1 - n.dimT * 0.72;
 
-      // 选中节点外圈呼吸环
-      if (n.selT > 0.015) {
+      // 选中 / 悬停的朱砂光环：选中带呼吸扩散，悬停只描一圈轻环
+      const isHover = n.id === hoverId;
+      if (n.selT > 0.015 || isHover) {
+        const hoverOnly = isHover && n.selT < 0.08;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, rr + 4 + 4 * n.selT, 0, Math.PI * 2);
-        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.16 * n.selT);
-        ctx.lineWidth = 1.1;
+        ctx.arc(n.x, n.y, rr + (hoverOnly ? 5.5 : 4 + 4 * n.selT), 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(CSS_VARS.crimson,
+          hoverOnly ? 0.42 : Math.min(0.62, 0.18 + 0.4 * n.selT));
+        ctx.lineWidth = hoverOnly ? 1.2 : 1.6;
         ctx.stroke();
       }
 
@@ -1884,21 +1903,20 @@
       if (n.selT > 0.05) {
         nodePath(n, rr);
         ctx.lineWidth = 1.4 + 1.1 * n.selT;
-        ctx.strokeStyle = withAlpha(CSS_VARS.ink, 0.4 + 0.55 * n.selT);
+        ctx.strokeStyle = withAlpha(CSS_VARS.crimson, 0.35 + 0.55 * n.selT);
         ctx.stroke();
       } else if (n.id === selectId) {
         nodePath(n, rr);
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = CSS_VARS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = CSS_VARS.crimson;
         ctx.stroke();
       }
 
-      if (!targetDim && (n.selT > 0.2 || view.k > 1.45 ||
-        (W < 520 ? (n.d >= 12 || (type === 'org' && n.d >= 8)) : (n.d >= 12 || (type === 'org' && n.d >= 8))))) {
+      if (!targetDim && (n.selT > 0.2 || n.id === hoverId || view.k > 1.45 || topLabels.has(n.id))) {
         labelQueue.push({
           n, rr,
           alpha: (1 - n.dimT) * (0.55 + 0.45 * n.selT),
-          bold: n.selT > 0.2,
+          bold: n.selT > 0.2 || n.id === hoverId,
         });
       }
     });
@@ -1944,7 +1962,7 @@
       const n = r.n;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r + 5 + r.t * 34, 0, Math.PI * 2);
-      ctx.strokeStyle = withAlpha(CSS_VARS.ink, (1 - r.t) * 0.38);
+      ctx.strokeStyle = withAlpha(CSS_VARS.crimson, (1 - r.t) * 0.34);
       ctx.lineWidth = 1.4 * (1 - r.t) + 0.4;
       ctx.stroke();
     }
@@ -2001,6 +2019,14 @@
   function toWorld(px, py) { return { x: (px - view.x) / view.k, y: (py - view.y) / view.k }; }
   function toScreen(n) { return { x: n.x * view.k + view.x, y: n.y * view.k + view.y }; }
   function relLabel(l) { return l.ref.label || REL_CN[l.type] || '关系'; }
+
+  /* 悬停状态变化时请求重绘：轻悬停也要画朱砂光环，不能等下一次选中/相机动画 */
+  function setGraphHover(id, link) {
+    if (hoverId === id && hoverLink === link) return;
+    hoverId = id; hoverLink = link;
+    needsDraw = true;
+    animUntil = performance.now() + 260;
+  }
 
   function pickLink(px, py) {
     let best = null, bestD = 5.5;
@@ -2063,7 +2089,7 @@
     if (activePointers.size === 2) {
       endGesture();
       pinch = pinchAnchor();
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
       canvas.classList.add('dragging');
       return;
     }
@@ -2083,12 +2109,12 @@
       clickedEmpty = false; pressNode = n;
       dragNode = n; n.fixed = true; n._px = e.clientX; n._py = e.clientY;
       panning = false; last = null;
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
     } else {
       // 空白处：鼠标左键 / 单指平移
       clickedEmpty = true; pressNode = null;
       dragNode = null; panning = true; last = { x: e.clientX, y: e.clientY };
-      hoverId = hoverLink = null;
+      setGraphHover(null, null);
     }
     canvas.classList.add('dragging');
   });
@@ -2131,12 +2157,11 @@
       return;
     }
     // 以下只服务鼠标悬停：触屏没有 hover，别在拖动时反复算命中
-    if (e.pointerType !== 'mouse' || e.target !== canvas) { hoverId = null; hoverLink = null; return; }
+    if (e.pointerType !== 'mouse' || e.target !== canvas) { setGraphHover(null, null); return; }
     const p = canvasPos(e);
-    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) { hoverId = null; hoverLink = null; return; }
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) { setGraphHover(null, null); return; }
     const n = pick(p.x, p.y);
-    hoverId = n ? n.id : null;
-    hoverLink = n ? null : pickLink(p.x, p.y);
+    setGraphHover(n ? n.id : null, n ? null : pickLink(p.x, p.y));
     pointer = { x: p.x, y: p.y };
     canvas.style.cursor = (n || hoverLink) ? 'pointer' : 'grab';
   });
@@ -2614,6 +2639,28 @@
     return card;
   }
 
+  /* 卷首水墨拼贴：复用 atlas-kit 已内联的通用素材（不新增包体积），书无关。
+     素材缺失时逐层跳过，页面仍有纸面底；层级由 CSS 的 .ha-* 定位负责。 */
+  function renderHeroArt(host) {
+    if (!host) return;
+    host.replaceChildren();
+    [
+      ['ui_paper_ornate', 'ha-paper'],
+      ['water_cloud_01', 'ha-cloud'],
+      ['terrain_far_02', 'ha-far'],
+      ['terrain_ridge_01', 'ha-near']
+    ].forEach(([id, cls]) => {
+      const src = atlasAssetSrc(id);
+      if (!src) return;
+      const img = document.createElement('img');
+      img.className = 'ha-img ' + cls;
+      img.src = src;
+      img.alt = '';
+      img.decoding = 'async';
+      host.append(img);
+    });
+  }
+
   function renderHome() {
     const home = views.home;
     if (!home) return;
@@ -2645,6 +2692,7 @@
       ['foreshadow', '伏笔台账', `${st && !loaded('foreshadows') ? st.foreshadows : D.foreshadows.length} 条`, '埋设、回收、沉默时长与原文证据']
     ];
     home.replaceChildren(cloneTpl('tpl-home'));
+    renderHeroArt(home.querySelector('.hero-art'));
     home.querySelector('.home-title').textContent = meta.title || '未命名';
     home.querySelector('.home-sub').textContent =
       String(meta.blurb || '').trim() || '把一本已完结的小说拆成可查询、可追溯的世界档案。';
@@ -2880,6 +2928,21 @@
     return pager;
   }
 
+  /* 百科左侧类型图标：四类实体用模板线稿，地点/设定/境界用雪碧图通用图标 */
+  function wikiTypeIcon(kind) {
+    if (kind === 'place' || kind === 'concept' || kind === 'realm') {
+      const sym = { place: 'i-geo', concept: 'i-wiki', realm: 'i-realms' }[kind];
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'ic');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + sym);
+      svg.append(use);
+      return svg;
+    }
+    return entityIcon(kind, 'entity-icon-wk') || entityIcon('item', 'entity-icon-wk');
+  }
+
   function renderWiki() {
     const scrollTop = views.wiki.scrollTop;
     const chars = D.entities.filter(e => e.type === 'character');
@@ -2889,7 +2952,7 @@
       { key: 'other', title: '势力 / 器物 / 妖兽', items: others, total: others.length, attr: 'wother', showType: true },
       {
         key: 'realm', title: '境界体系', total: REALMS.length, showType: false,
-        items: REALMS.map(r => ({ id: r.id,
+        items: REALMS.map(r => ({ id: r.id, type: 'realm', first_ch: r.first_ch,
           name: r.kind === 'technique_tier' ? `${r.name}（功法层级）` : r.name,
           desc: r.desc }))
       },
@@ -2947,16 +3010,24 @@
     items.forEach(it => {
       const card = tplEl('tpl-wiki-card');
       card.dataset.id = it.id;
+      const kind = it.type || (active.key === 'place' ? 'place'
+        : active.key === 'realm' ? 'realm'
+          : active.key === 'concept' ? 'concept' : 'character');
+      const icHost = card.querySelector('.wk-ic');
+      const ic = wikiTypeIcon(kind);
+      if (ic) icHost.append(ic);
+      else icHost.remove();
       const typeEl = card.querySelector('.card-type');
       if (active.showType && it.type) {
         typeEl.querySelector('.card-type-name').textContent = TYPE_NAME[it.type] || it.type;
-        typeEl.prepend(entityIcon(it.type));
       } else typeEl.remove();
       const nameEl = card.querySelector('.n');
-      nameEl.textContent = it.name;
-      if (!active.showType && it.type) {
-        const ic = entityIcon(it.type, 'entity-icon-sm');
-        if (ic) nameEl.prepend(ic);
+      nameEl.textContent = String(it.name || '');
+      if (typeof it.first_ch === 'number' && it.first_ch > 0) {
+        const chTag = document.createElement('span');
+        chTag.className = 'wk-ch';
+        chTag.textContent = `第 ${it.first_ch} 章`;
+        nameEl.append(chTag);
       }
       const descEl = card.querySelector('.d');
       descEl.textContent = (it.desc || '').slice(0, 64);
@@ -3108,6 +3179,23 @@
     return b;
   }
 
+  /* 地点详情插画：按层级与地名通名取通用件（书无关，不做具体地名映射）。 */
+  const GEO_ARCH_ASSETS = ['arch_sect_gate_01', 'arch_cave_01', 'arch_village_01', 'arch_city_wall_01', 'arch_pass_01'];
+  function geoArtAsset(p) {
+    const lv = placeLevel(p);
+    if (lv <= 1) return p && p.virtual ? 'terrain_far_02' : 'terrain_peak_01';
+    const name = String((p && p.name) || '');
+    if (/洞|窟|谷|秘境|遗迹|墓/.test(name)) return 'arch_cave_01';
+    if (/关|隘|渡|口|峡/.test(name)) return 'arch_pass_01';
+    if (/村|庄|集|镇|坊|寨|店/.test(name)) return 'arch_village_01';
+    if (/城|国|京|都|府|州/.test(name)) return 'arch_city_wall_01';
+    if (/宗|门|派|宫|殿|阁|楼|观|寺|山|峰/.test(name)) return 'arch_sect_gate_01';
+    let h = 0;
+    const key = String((p && p.id) || name);
+    for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) >>> 0;
+    return GEO_ARCH_ASSETS[h % GEO_ARCH_ASSETS.length];
+  }
+
   function fillGeoDetail(host, p) {
     const info = placeOwnerInfo(p);
     const kids = placeChildren.get(p.id) || [];
@@ -3143,6 +3231,21 @@
 
     const attrs = Object.entries(p.attrs || {});
     const frag = cloneTpl('tpl-geo-detail');
+    const art = frag.querySelector('.geo-art');
+    if (art) {
+      const src = atlasAssetSrc(geoArtAsset(p));
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        img.decoding = 'async';
+        art.append(img);
+      }
+      const seal = document.createElement('b');
+      seal.className = 'geo-art-lv l' + placeLevel(p);
+      seal.textContent = 'L' + placeLevel(p);
+      art.append(seal);
+    }
     frag.querySelector('.geo-detail-title').textContent = p.name;
     frag.querySelector('.geo-meta').textContent =
       `${placeGeoTag(p)} · 第 ${p.first_ch || '—'} 章首现${p.virtual ? ' · 地理分支容器' : ''}`;
@@ -8447,6 +8550,7 @@
     const powerPages = Math.max(1, Math.ceil(visibleRows.length / powerSize));
     powerPage = Math.min(powerPage, powerPages - 1);
     const pageRows = visibleRows.slice(powerPage * powerSize, (powerPage + 1) * powerSize);
+    const maxPlaces = Math.max(1, ...rows.map(r => r.places.length));
 
     const placeChip = p => {
       const info = placeOwnerInfo(p);
@@ -8501,6 +8605,14 @@
       if (r.subs.length) {
         subEl.textContent = `下辖：${r.subs.slice(0, 4).map(x => x.name).join('、')}${r.subs.length > 4 ? '…' : ''}`;
       } else subEl.remove();
+      const meter = tr.querySelector('.power-meter');
+      if (meter) {
+        const pmv = meter.querySelector('.pm-v');
+        pmv.textContent = `据点 ${r.places.length}` + (r.subs.length ? ` · 下辖 ${r.subs.length}` : '');
+        meter.title = `据点 ${r.places.length} 处` + (r.subs.length ? ` · 下辖 ${r.subs.length} 个` : '');
+        meter.querySelector('.pm-track i').style.width =
+          `${r.places.length ? Math.max(r.places.length / maxPlaces * 100, 5) : 0}%`;
+      }
       const placesHost = tr.querySelector('.power-places');
       if (r.places.length) r.places.slice().sort(byFirstCh).forEach(pl => placesHost.append(placeChip(pl)));
       else placesHost.append(gapNode('未记录据点（数据缺口）'));
@@ -8567,23 +8679,46 @@
   }
 
 
-  function svgLine() {
-    if (!CHAPTERS.length) return '';
+  /* 节奏曲线几何：SVG 生成与悬停十字线共用同一套坐标，避免两处各算一遍 */
+  function rhythmGeometry() {
     const compact = window.matchMedia('(max-width: 900px)').matches;
     const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
-    const FS = 12;
-    const minC = CHAPTERS[0].ch, maxC = CURRENT_CH;
+    const minC = CHAPTERS.length ? CHAPTERS[0].ch : 1;
+    const maxC = Math.max(CURRENT_CH, minC);
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
     const Y = t => H - P - t * (H - P * 2 - 8);
+    return { compact, W, H, P, FS: 12, minC, maxC, X, Y };
+  }
 
-    let path = '';
-    CHAPTERS.forEach((c, i) => {
-      path += (i === 0 ? 'M' : 'L') + X(c.ch).toFixed(1) + ' ' + Y(c.tension).toFixed(1) + ' ';
+  /* 20 章居中滑动均值：长书里逐章张力只会糊成噪点，均值折线给出走势 */
+  function rhythmMean(win) {
+    const n = CHAPTERS.length, half = Math.floor(win / 2);
+    return CHAPTERS.map((c, i) => {
+      const from = Math.max(0, i - half), to = Math.min(n, i + half + 1);
+      let sum = 0;
+      for (let j = from; j < to; j++) sum += CHAPTERS[j].tension || 0;
+      return sum / (to - from);
     });
-    const area = path + `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
-    const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
+  }
 
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
+  function svgLine() {
+    if (!CHAPTERS.length) return '';
+    const { W, H, P, FS, minC, maxC, X, Y } = rhythmGeometry();
+    const mean = rhythmMean(20);
+    const meanPath = mean.map((t, i) =>
+      (i === 0 ? 'M' : 'L') + X(CHAPTERS[i].ch).toFixed(1) + ' ' + Y(t).toFixed(1)).join(' ');
+    const meanArea = meanPath +
+      `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
+    const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
+    // 爽点用朱砂菱形标在点上；钩子章压成底部刻度带（整本书也只占一个 path）
+    const shuangPath = CHAPTERS.filter(c => c.emotion === '爽').map(c => {
+      const x = X(c.ch), y = Y(c.tension);
+      return `M${x.toFixed(1)} ${(y - 3).toFixed(1)}l3 3-3 3-3-3z`;
+    }).join('');
+    const hookPath = CHAPTERS.filter(c => c.hook).map(c =>
+      `M${X(c.ch).toFixed(1)} ${(Y(0) + 3).toFixed(1)}V${(Y(0) + 7).toFixed(1)}`).join('');
+
+    return `<svg class="rhythm-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.12"/>
         <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
@@ -8592,18 +8727,78 @@
         <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7"/>
         <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="var(--ink-3)" text-anchor="end">${t}</text>`).join('')}
       <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
-      <path d="${area}" fill="url(#g1)"/>
-      <path d="${path}" fill="none" stroke="var(--crimson)" stroke-width="1.1" stroke-linejoin="round" opacity="0.45"/>
-      ${CHAPTERS.map(c => `
-        <circle cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="2.1"
-          fill="${EMOTION_COLOR[c.emotion] || 'var(--ink-3)'}" fill-opacity="0.8">
-          <title>第${c.ch}章 ${c.title} · 张力${c.tension}</title>
-        </circle>`).join('')}
+      <path d="${meanArea}" fill="url(#g1)"/>
+      ${CHAPTERS.map((c, i) => `
+        <circle class="rh-dot" data-i="${i}" cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="1.8"
+          fill="${EMOTION_COLOR[c.emotion] || 'var(--ink-3)'}" fill-opacity="0.34"/>`).join('')}
+      <path class="rh-mean" d="${meanPath}" fill="none" stroke="var(--ink-2)" stroke-width="1.8"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.82"/>
+      <path class="rh-hooks" d="${hookPath}" fill="none" stroke="var(--ink-3)" stroke-width="1" opacity="0.42"/>
+      <path class="rh-shuang" d="${shuangPath}" fill="var(--crimson)" fill-opacity="0.72"/>
       ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
+      <g class="rh-cross" style="display:none">
+        <line class="rh-cross-v" x1="0" y1="0" x2="0" y2="0"/>
+        <line class="rh-cross-h" x1="0" y1="0" x2="0" y2="0"/>
+        <circle class="rh-cross-dot" cx="0" cy="0" r="3.4"/>
+      </g>
     </svg>`;
   }
 
-  /* 张力曲线的情绪色例：遍历 EMOTION_COLOR，不在模板里另抄一份情绪词 */
+  /* 张力曲线悬停：十字线 + 最近一章的浮层提示（文本用 textContent，不拼 HTML） */
+  function bindRhythmChart(wrap) {
+    const svg = wrap.querySelector('svg.rhythm-svg');
+    if (!svg || !CHAPTERS.length) return;
+    const geo = rhythmGeometry();
+    const cross = svg.querySelector('.rh-cross');
+    const vLine = svg.querySelector('.rh-cross-v');
+    const hLine = svg.querySelector('.rh-cross-h');
+    const dot = svg.querySelector('.rh-cross-dot');
+    let tip = wrap.querySelector('.rh-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'rh-tip';
+      tip.hidden = true;
+      wrap.append(tip);
+    }
+    const hide = () => {
+      cross.style.display = 'none';
+      tip.hidden = true;
+    };
+    const move = e => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const sx = (e.clientX - rect.left) / rect.width * geo.W;
+      const frac = (sx - geo.P) / (geo.W - geo.P * 2);
+      if (frac < -0.015 || frac > 1.015) { hide(); return; }
+      const idx = Math.max(0, Math.min(CHAPTERS.length - 1,
+        Math.round(frac * (CHAPTERS.length - 1))));
+      const c = CHAPTERS[idx];
+      const cx = geo.X(c.ch), cy = geo.Y(c.tension);
+      vLine.setAttribute('x1', cx); vLine.setAttribute('x2', cx);
+      vLine.setAttribute('y1', geo.Y(1)); vLine.setAttribute('y2', geo.Y(0));
+      hLine.setAttribute('x1', geo.P); hLine.setAttribute('x2', geo.W - geo.P);
+      hLine.setAttribute('y1', cy); hLine.setAttribute('y2', cy);
+      dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+      cross.style.display = '';
+      const title = document.createElement('b');
+      title.textContent = `第 ${c.ch} 章${c.title ? ' · ' + c.title : ''}`;
+      const meta = document.createElement('span');
+      meta.textContent = `张力 ${c.tension} · ${c.emotion || '—'}${c.hook ? ' · 有钩子' : ' · 无钩子'}`;
+      tip.replaceChildren(title, meta);
+      tip.hidden = false;
+      const wr = wrap.getBoundingClientRect();
+      let left = e.clientX - wr.left + 12;
+      if (left + tip.offsetWidth > wr.width - 6) {
+        left = Math.max(6, e.clientX - wr.left - tip.offsetWidth - 12);
+      }
+      tip.style.left = left + 'px';
+      tip.style.top = Math.max(6, e.clientY - wr.top - 46) + 'px';
+    };
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerleave', hide);
+  }
+
+  /* 张力曲线图例：情绪色例 + 均值折线 / 爽点 / 钩子章（与曲线同一套图形） */
   function rhythmLegend() {
     const box = document.createElement('div');
     box.className = 'rhythm-legend';
@@ -8612,6 +8807,14 @@
       const dot = document.createElement('i');
       dot.style.background = EMOTION_COLOR[name];
       item.append(dot, document.createTextNode(name));
+      box.append(item);
+    });
+    [['rl-mean', '20 章均值'], ['rl-shuang', '爽点'], ['rl-hook', '钩子章']].forEach(([cls, text]) => {
+      const item = document.createElement('span');
+      item.className = 'rl-item';
+      const mark = document.createElement('i');
+      mark.className = cls;
+      item.append(mark, document.createTextNode(text));
       box.append(item);
     });
     return box;
@@ -8680,7 +8883,10 @@
     // 张力曲线是动态 SVG 路径，保留字符串生成；图下附情绪色例（与散点同源）
     const rhythmWrap = views.rhythm.querySelector('.rhythm-wrap');
     rhythmWrap.innerHTML = svgLine();
-    if (rhythmWrap.firstChild) rhythmWrap.append(rhythmLegend());
+    if (rhythmWrap.firstChild) {
+      bindRhythmChart(rhythmWrap);
+      rhythmWrap.append(rhythmLegend());
+    }
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
       `第 ${chPage + 1} / ${chPages} 页`;
     const chList = views.rhythm.querySelector('.ch-list');
@@ -9036,6 +9242,8 @@
     const filterLabel = FS_FILTER_LABEL[fsFilter] || '全部';
 
     const maxC = Math.max(CURRENT_CH, ...FORESHADOWS.map(f => f.payoff_ch || 0));
+    const totalCh = Math.max(Number(D.meta && D.meta.chapters) || 0, maxC, CURRENT_CH);
+    const fsPct = ch => Math.max(0, Math.min(100, (Number(ch) || 0) / totalCh * 100));
 
     const doneTotal = (D.meta.coverage && D.meta.coverage.chapters_done) || CURRENT_CH;
     const partial = doneTotal < D.meta.chapters;
@@ -9071,16 +9279,14 @@
 
     views.foreshadow.querySelector('h2 .n').textContent =
       `${filterLabel} · ${sorted.length} 条 · 第 ${fsPage + 1} / ${pages} 页`;
+    const axisTotal = views.foreshadow.querySelector('.fs-axis-total');
+    if (axisTotal) axisTotal.textContent = String(totalCh);
     const list = views.foreshadow.querySelector('.fs-list');
     if (!pageRows.length) list.append(cloneTpl('tpl-fs-empty'));
     else {
       pageRows.forEach(f => {
         const st = fsStatus(f);
         const meta = STATUS_META[st];
-        const end = f.payoff_ch || CURRENT_CH;
-        const leftPct = (f.plant_ch / maxC) * 100;
-        const widthPct = Math.max(((end - f.plant_ch) / maxC) * 100, 1);
-        const overPct = f.payoff_ch ? 0 : Math.max(((CURRENT_CH - f.plant_ch) / maxC) * 100 - widthPct, 0);
         const row = tplEl('tpl-fs-row');
         row.querySelector('.fs-content').textContent = f.content;
         const badge = row.querySelector('.fs-badge');
@@ -9094,15 +9300,35 @@
             ? ` · 最后提及第 ${f.last_mention_ch} 章（沉默 ${fsSilent(f)} 章）`
             : !f.payoff_ch ? ' · 埋下后再未提及' : ''}${f.thread ? ` · 线索「${f.thread}」` : ''}`;
         fillFsEvidence(row.querySelector('.fs-evidence-host'), f);
-        const bar = row.querySelector('.fs-bar .span');
-        bar.style.left = leftPct + '%';
-        bar.style.width = widthPct + '%';
-        bar.style.background = meta.color;
-        const over = row.querySelector('.fs-bar .over');
-        if (overPct > 0 && st === 'overdue') {
-          over.style.left = (leftPct + widthPct) + '%';
-          over.style.width = overPct + '%';
+        // 章号轴：1→总章数；填色带=埋设→回收/当前，斜纹=沉默区，竖线/菱形标出关键章
+        const bar = row.querySelector('.fs-bar');
+        const span = bar.querySelector('.span');
+        const lastCh = f.last_mention_ch || 0;
+        const leftPct = fsPct(f.plant_ch);
+        // 填色带到回收章；未回收只画到最近提及（之后是沉默区斜纹，不和色带叠成实线）
+        const spanEnd = f.payoff_ch || Math.max(f.plant_ch, lastCh);
+        const widthPct = Math.max(fsPct(spanEnd) - leftPct, 0.8);
+        span.style.left = leftPct + '%';
+        span.style.width = widthPct + '%';
+        span.style.background = meta.color;
+        const over = bar.querySelector('.over');
+        const silenceFrom = Math.max(f.plant_ch, lastCh);
+        if (!f.payoff_ch && CURRENT_CH > silenceFrom) {
+          over.style.left = fsPct(silenceFrom) + '%';
+          over.style.width = Math.max(fsPct(CURRENT_CH) - fsPct(silenceFrom), 0.8) + '%';
         } else over.remove();
+        const addTick = (cls, ch, tip) => {
+          if (!(ch > 0)) return;
+          const tick = document.createElement('i');
+          tick.className = 'fs-tick ' + cls;
+          tick.style.left = fsPct(ch) + '%';
+          tick.title = tip;
+          bar.append(tick);
+        };
+        addTick('plant', f.plant_ch, `第 ${f.plant_ch} 章埋设`);
+        if (lastCh && lastCh !== f.plant_ch) addTick('last', lastCh, `第 ${lastCh} 章最近提及`);
+        if (f.payoff_ch) addTick('payoff', f.payoff_ch, `第 ${f.payoff_ch} 章回收`);
+        if (CURRENT_CH < totalCh) addTick('cut', CURRENT_CH, `当前进度第 ${CURRENT_CH} 章`);
         list.append(row);
       });
     }
@@ -9346,6 +9572,12 @@
       legendToggle.setAttribute('aria-expanded', String(open));
       legendToggle.textContent = open ? '收起图例' : '图例';
     });
+  }
+  // 图谱画布纸纹：复用已内联的通用纸底素材，缺图时保持纯纸面
+  const graphPaper = document.querySelector('#stage .graph-paper');
+  if (graphPaper) {
+    const paperSrc = atlasAssetSrc('ui_paper_ornate');
+    if (paperSrc) graphPaper.style.backgroundImage = `url("${paperSrc}")`;
   }
 
   /* ================= 启动 ================= */

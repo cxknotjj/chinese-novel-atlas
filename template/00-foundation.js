@@ -348,6 +348,14 @@
     const n = parseInt(h, 16);
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
+  /* 页面素材取自构建注入的 FULL_D._assets（web=true 的条目自带 src，link/inline 通用）。
+     模板只按通用 id 取图，缺图返回空串由调用方降级；不写死任何书名或文件路径。 */
+  function atlasAssetSrc(id) {
+    const m = FULL_D._assets || {};
+    const hit = (m.assets || []).concat(m.support_assets || [])
+      .find(a => a.id === id && a.src);
+    return hit ? hit.src : '';
+  }
 
   /* 实体类型图标：人物 / 势力 / 器物 / 妖兽，线稿 SVG 在 viewer.html 的模板里 */
   const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };

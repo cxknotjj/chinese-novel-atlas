@@ -22,9 +22,6 @@
   .rail-seal { background: #A3352C; }
   .rail .tab.on { background: #A3352C; }
   .rail .tab.on:before { display: none; }
-  .rail-gh { background: transparent; border-radius: 0; }
-  .rail-gh:hover { background: #E0B56A; }
-  .rail-fb { border-radius: 0; }
 
   header { background: var(--paper-2); backdrop-filter: none; }
   #readerBar { background: transparent; }
@@ -71,13 +68,27 @@
   }
   .evidence-card.warn { border-color: var(--line); background: none; }
 
-  /* 入口：目录式，去掉图标方框 */
+  /* 入口：目录式，去掉图标方框；序号退为左侧小签，线稿图标放右侧作墨色水印 */
   #home .home-entries { border-top: 0; column-gap: 54px; }
-  #home .home-entries .home-card { padding-left: 10px; padding-right: 62px; }
-  #home .home-entries .he-ic { display: none; }
+  #home .home-entries .home-card { padding: 18px 68px 18px 44px; }
+  #home .home-entries .he-ic {
+    display: block; position: absolute; left: auto; right: 14px; top: 50%;
+    width: 36px; height: 36px; margin-top: -18px;
+    padding: 0; box-sizing: border-box;
+    border: 0; border-radius: 0; background: none;
+    color: var(--ink-3); opacity: .34;
+    transition: color .15s, opacity .15s;
+  }
   #home .home-entries .home-card:after { display: none; }
-  #home .home-entries .home-card:before { color: rgba(31,28,22,.13); font-size: 36px; right: 12px; }
+  #home .home-entries .home-card:before {
+    left: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 16px; color: var(--ink-3); opacity: .7;
+    font-family: var(--serif); letter-spacing: 0;
+  }
   #home .home-entries .home-card:hover { background: none; }
+  #home .home-entries .home-card:hover .he-ic {
+    color: var(--crimson); opacity: .92; background: none;
+  }
 
   /* 各类指标条：去掉方框，只留上下两条发丝线 */
   #power .power-metrics, #rhythm .metric-row,
@@ -203,16 +214,12 @@
   }
 
   @media (max-width: 900px) {
-    
-    #home .home-entries .home-card { padding-left: 12px; }
-    #home .home-entries .home-card:before { font-size: 30px; }
     #home > .home-grid .home-card { padding: 18px 14px 16px; }
     #anomalies .anomaly-summary .home-card { padding: 15px 13px 14px; }
     #anomalies .anomaly-summary .home-card .hc-v { font-size: 24px; margin: 6px 0 3px; }
     .anomaly-card { padding: 13px 2px 12px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
-    .rail-gh { background: #D9AE62; border-radius: 999px; }
   }
   @media (max-width: 600px) {
     /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */
@@ -222,11 +229,10 @@
 
   /* 第三轮：收掉残留的框与过重的山水 */
   #home .home-hero { padding: 28px 0 24px; }
-  #home .home-hero .hero-art { width: min(48%, 700px); opacity: .5; }
+  #home .home-hero .hero-art { width: min(48%, 700px); opacity: 1; }
   .home-sub { max-width: 620px; }
   #home .home-entries .home-card { padding-top: 18px; padding-bottom: 18px; }
   #geo .geo-detail { border: 0; border-top: 1px solid var(--line); padding-top: 18px; }
-  #foreshadow .fs-bar { opacity: .55; }
   #foreshadow .fs-evidence { background: none !important; }
 
   @media (max-width: 900px) {
@@ -258,6 +264,10 @@
   #home .evidence-pct { color: var(--ink); }
 
 
-  #home .home-hero .hero-art > svg { display: block; width: 100%; height: 100%; }
+  @media (max-width: 900px) {
+    #home .home-entries .home-card { padding: 15px 58px 15px 38px; }
+    #home .home-entries .he-ic { left: auto; right: 10px; width: 30px; height: 30px; margin-top: -15px; }
+    #home .home-entries .home-card:before { left: 10px; font-size: 14px; }
+  }
 
 

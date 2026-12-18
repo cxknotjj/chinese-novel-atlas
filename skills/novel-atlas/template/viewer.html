@@ -59,6 +59,10 @@
     <circle cx="10" cy="10" r="7.2"/>
     <path d="M13.5 6.5 11.5 11.5 6.5 13.5 8.5 8.5z"/>
   </symbol>
+  <symbol id="i-feedback" viewBox="0 0 20 20">
+    <path d="M3.4 4.6h13.2v8.8H9.8l-3.6 2.6v-2.6H3.4z"/>
+    <path d="M6.6 8.6h6.8M6.6 10.9h4.2"/>
+  </symbol>
   <!--__ATLAS_FEATURE_COLLECTIONS_SPRITE__-->
 </svg>
 
@@ -86,7 +90,7 @@
       <span class="gh-star-text"><b>Star</b></span>
     </a>
     <a class="rail-fb" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="反馈：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
-      <svg class="fb-gh-icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>
+      <svg class="fb-ic" aria-hidden="true" focusable="false"><use href="#i-feedback"/></svg>
       <span>反馈</span>
     </a>
   </div>
@@ -121,6 +125,7 @@
 <main>
   <div id="home" class="view"></div>
   <div id="stage">
+    <div class="graph-paper" aria-hidden="true"></div>
     <canvas id="canvas"></canvas>
     <div id="graphTools">
       <span class="gt-label">范围</span>
@@ -226,26 +231,8 @@
 
 <template id="tpl-home">
   <section class="home-hero">
-    <!-- 卷首水墨远山：通用山水纹样，不含任何书名、地名或势力名 -->
-    <div class="hero-art" aria-hidden="true"><svg viewBox="0 0 900 280" preserveAspectRatio="xMidYMax slice" focusable="false">
-      <defs>
-        <linearGradient id="hx-far" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#2E5466" stop-opacity=".26"/>
-          <stop offset="1" stop-color="#2E5466" stop-opacity=".03"/>
-        </linearGradient>
-        <linearGradient id="hx-mid" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#2E5466" stop-opacity=".46"/>
-          <stop offset="1" stop-color="#2E5466" stop-opacity=".08"/>
-        </linearGradient>
-        <linearGradient id="hx-near" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#1F1C16" stop-opacity=".58"/>
-          <stop offset="1" stop-color="#1F1C16" stop-opacity=".16"/>
-        </linearGradient>
-      </defs>
-      <path d="M0 168C62 148 112 142 172 154S300 182 360 164 470 130 540 146 660 180 730 160 830 134 900 146V280H0Z" fill="url(#hx-far)"/>
-      <path d="M0 204C80 186 140 174 210 190S340 226 420 200 560 160 640 182 780 218 900 194V280H0Z" fill="url(#hx-mid)"/>
-      <path d="M0 244C90 226 160 234 240 248S400 272 480 254 620 216 700 236 820 266 900 248V280H0Z" fill="url(#hx-near)"/>
-    </svg></div>
+    <!-- 卷首水墨：由 renderHeroArt 用 atlas-kit 已内联的通用素材分层拼贴（书无关） -->
+    <div class="hero-art" aria-hidden="true"></div>
     <div class="hero-body">
       <div class="home-kicker"><i class="en">NOVEL ATLAS</i> · 小说设定地图集</div>
       <h1 class="home-title"></h1>
@@ -368,8 +355,9 @@
 </template>
 <template id="tpl-wiki-card">
   <div class="card">
-    <div class="card-type"><span class="card-type-name"></span></div>
+    <span class="wk-ic" aria-hidden="true"></span>
     <div class="n"></div>
+    <div class="card-type"><span class="card-type-name"></span></div>
     <div class="d"></div>
   </div>
 </template>
@@ -397,9 +385,14 @@
   </div>
 </template>
 <template id="tpl-geo-detail">
-  <h2 class="geo-detail-title"></h2>
-  <div class="geo-meta"></div>
-  <div class="geo-badges"><span class="geo-badge geo-child-count"></span></div>
+  <div class="geo-detail-head">
+    <div class="geo-head-main">
+      <h2 class="geo-detail-title"></h2>
+      <div class="geo-meta"></div>
+      <div class="geo-badges"><span class="geo-badge geo-child-count"></span></div>
+    </div>
+    <div class="geo-art" aria-hidden="true"></div>
+  </div>
   <p class="geo-desc"></p>
   <div class="geo-sec-title">位置档案</div>
   <div class="geo-kv">
@@ -475,7 +468,7 @@
 <template id="tpl-power-metric"><div class="power-metric"><div class="v"></div><div class="k"></div></div></template>
 <template id="tpl-power-row">
   <tr>
-    <td><button class="power-org"></button><span class="power-sub"></span></td>
+    <td><button class="power-org"></button><span class="power-sub"></span><div class="power-meter" aria-hidden="true"><span class="pm-v"></span><span class="pm-track"><i></i></span></div></td>
     <td><div class="power-places"></div></td>
     <td class="power-first"></td>
     <td><span class="power-status"></span></td>
@@ -580,6 +573,7 @@
   <div class="fs-summary"></div>
   <div class="fs-meta" style="margin:2px 0 10px">判定口径：<b>有回收章</b>只认明确的回收章；只有“再次提及”仍归入待回收/超期，并单列证据；<b>无后续提及</b>表示埋下后再没出现。点上方数字卡只看该状态，点「全部」恢复。</div>
   <h2><span class="h2-t">伏笔台账</span> <span class="n"></span></h2>
+  <div class="fs-axis-note">章号轴 第 1 → <b class="fs-axis-total"></b> 章：<i class="fs-key plant"></i>埋设 <i class="fs-key last"></i>最近提及 <i class="fs-key payoff"></i>回收 <i class="fs-key cut"></i>当前进度 <i class="fs-key silence"></i>沉默区</div>
   <div class="fs-list"></div>
   <div class="fs-pager"></div>
 </template>
