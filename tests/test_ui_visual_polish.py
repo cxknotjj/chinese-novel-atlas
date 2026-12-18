@@ -9,6 +9,7 @@
 以及构建出的 demo 页面。
 """
 
+import re
 import unittest
 from pathlib import Path
 
@@ -104,11 +105,24 @@ class VisualPolishStructureTest(unittest.TestCase):
         self.assertIn('class="rh-hooks"', analysis, f"{label} 缺少钩子刻度")
         self.assertIn('class="rh-dot"', analysis, f"{label} 缺少情绪散点")
         self.assertIn('class="rh-band"', analysis, f"{label} 缺少逐章情绪带")
-        self.assertIn('fill-opacity="0.82"', analysis, f"{label} 情绪散点透明度仍过低，颜色会糊掉")
+        self.assertIn('fill-opacity="0.86"', analysis, f"{label} 情绪散点透明度仍过低，颜色会糊掉")
         self.assertIn("emo !== '平'", analysis, f"{label} 未过滤「平」散点灰噪点")
         self.assertIn("emo === '爽'", analysis, f"{label} 未让爽点用菱形")
         self.assertIn("['rl-band', '逐章情绪带']", analysis, f"{label} 图例缺少逐章情绪带")
         self.assertNotIn("'爽点']", analysis, f"{label} 图例仍有重复的「爽点」项")
+        # 滚动曲线：逐章折线、横向滚动、固定 Y 轴、滚动提示、悬停同时给均值
+        self.assertIn('class="rh-raw"', analysis, f"{label} 缺少逐章张力折线")
+        self.assertIn("['rl-raw', '逐章张力']", analysis, f"{label} 图例缺少逐章张力")
+        self.assertIn("const perCh = compact ? 6 : 7;", analysis, f"{label} 曲线未按章宽拉宽")
+        self.assertIn('class="rh-scroll"', analysis, f"{label} 缺少横向滚动区")
+        self.assertIn('class="rh-yaxis"', analysis, f"{label} 缺少固定 Y 刻度")
+        self.assertIn("rh-scroll-hint", analysis, f"{label} 缺少滚动提示")
+        self.assertIn("scroller.scrollLeft = rhythmScrollX", analysis, f"{label} 未保留滚动位置")
+        self.assertIn("均值 ${mean[lo].toFixed(2)}", analysis, f"{label} 悬停未区分逐章张力与均值")
+        self.assertIn("rhythmXTicks", analysis, f"{label} 缺少多档章号刻度")
+        self.assertIn("#rhythm .rhythm-wrap .rh-scroll", css, f"{label} 缺少横向滚动样式")
+        self.assertIn("overflow-x: auto", re.search(r"#rhythm \.rhythm-wrap \.rh-scroll \{[^}]*\}", css).group(0),
+                      f"{label} 滚动区未设置横向滚动")
         self.assertIn('class="rh-cross"', analysis, f"{label} 缺少悬停十字线")
         self.assertIn("function bindRhythmChart(wrap)", analysis, f"{label} 缺少十字线绑定")
         self.assertIn("bindRhythmChart(rhythmWrap)", analysis, f"{label} 未调用十字线绑定")

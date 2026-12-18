@@ -8685,45 +8685,76 @@
   }
 
 
-  /* 节奏曲线几何：SVG 生成与悬停十字线共用同一套坐标，避免两处各算一遍 */
+  /* 节奏曲线几何：横向按章数拉宽（每章 7/6px）放进横向滚动容器，点与曲线一一对应 */
   function rhythmGeometry() {
     const compact = window.matchMedia('(max-width: 900px)').matches;
-    const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 30 : 42;
-    const minC = CHAPTERS.length ? CHAPTERS[0].ch : 1;
-    const maxC = Math.max(CURRENT_CH, minC);
-    const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
-    const Y = t => H - P - t * (H - P * 2 - 8);
-    return { compact, W, H, P, FS: 12, minC, maxC, X, Y };
+    const n = CHAPTERS.length;
+    let lo = n ? CHAPTERS[0].ch : 1, hi = lo;
+    for (let i = 1; i < n; i++) {
+      if (CHAPTERS[i].ch < lo) lo = CHAPTERS[i].ch;
+      if (CHAPTERS[i].ch > hi) hi = CHAPTERS[i].ch;
+    }
+    const minC = lo;
+    const maxC = Math.max(CURRENT_CH || 0, hi, minC);
+    const PAD = compact ? 22 : 34;
+    const TOP = compact ? 14 : 18;
+    const BOT = compact ? 44 : 64;
+    const H = compact ? 196 : 260;
+    const perCh = compact ? 6 : 7;
+    const W = Math.max((maxC - minC) * perCh + PAD * 2, compact ? 330 : 1180);
+    const X = c => PAD + ((c - minC) / Math.max(maxC - minC, 1)) * (W - PAD * 2);
+    const Y = t => (H - BOT) - t * (H - BOT - TOP);
+    return { compact, W, H, PAD, TOP, BOT, perCh, FS: 12, minC, maxC, X, Y };
   }
 
-  /* 20 章居中滑动均值：长书里逐章张力只会糊成噪点，均值折线给出走势 */
+  /* 章号升序：曲线、散点与悬停查询共用同一顺序 */
+  function orderedChapters() {
+    return CHAPTERS.slice().sort((a, b) => a.ch - b.ch);
+  }
+
+  /* 20 章居中滑动均值：逐章张力仍由折线表达，均值只给趋势参照 */
   function rhythmMean(win) {
-    const n = CHAPTERS.length, half = Math.floor(win / 2);
-    return CHAPTERS.map((c, i) => {
+    const list = orderedChapters();
+    const n = list.length, half = Math.floor(win / 2);
+    return list.map((c, i) => {
       const from = Math.max(0, i - half), to = Math.min(n, i + half + 1);
       let sum = 0;
-      for (let j = from; j < to; j++) sum += CHAPTERS[j].tension || 0;
+      for (let j = from; j < to; j++) sum += list[j].tension || 0;
       return sum / (to - from);
     });
   }
 
+  /* X 轴章号刻度：按总跨度取整百/整五十档，宽度大时也不至于只有首中尾三个标 */
+  const RHYTHM_TICK_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
+  function rhythmXTicks(minC, maxC) {
+    const span = Math.max(maxC - minC, 1);
+    const step = RHYTHM_TICK_STEPS.find(s => span / s <= 10) || 5000;
+    const ticks = [minC];
+    for (let c = Math.ceil((minC + 1) / step) * step; c < maxC; c += step) ticks.push(c);
+    if (maxC > minC) ticks.push(maxC);
+    return ticks;
+  }
+
   function svgLine() {
     if (!CHAPTERS.length) return '';
-    const { W, H, P, FS, compact, minC, maxC, X, Y } = rhythmGeometry();
+    const { W, H, PAD, FS, compact, minC, maxC, X, Y } = rhythmGeometry();
+    const pts = orderedChapters();
     const mean = rhythmMean(20);
     const meanPath = mean.map((t, i) =>
-      (i === 0 ? 'M' : 'L') + X(CHAPTERS[i].ch).toFixed(1) + ' ' + Y(t).toFixed(1)).join(' ');
+      (i === 0 ? 'M' : 'L') + X(pts[i].ch).toFixed(1) + ' ' + Y(t).toFixed(1)).join(' ');
     const meanArea = meanPath +
-      `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
-    const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
+      `L${X(pts[pts.length - 1].ch).toFixed(1)} ${Y(0)} L${X(pts[0].ch).toFixed(1)} ${Y(0)} Z`;
+    const rawPath = pts.map((c, i) =>
+      (i === 0 ? 'M' : 'L') + X(c.ch).toFixed(1) + ' ' + Y(c.tension || 0).toFixed(1)).join(' ');
+    const xTicks = rhythmXTicks(minC, maxC);
 
-    // 逐章情绪：只给非「平」章画散点——「平」占全书近半，画了只是铺一层灰噪点把情绪色糊掉。
-    // 同情绪的点聚合成一条 path（两三千章也不膨胀 DOM）；「爽」用菱形强调，其余用圆点。
-    const dotR = compact ? 1.9 : 2.1;
+    // 逐章情绪：只给非「平」章画散点——「平」占全书近半，画了只是铺一层灰噪点。
+    // 散点落在逐章张力折线（rh-raw）的顶点上，不再和曲线对不上；「爽」用菱形，其余用圆点。
+    const dotR = compact ? 2.1 : 2.3;
     const dotByEmo = {}, bandByEmo = {};
     let shuangPath = '';
     const bandY = Y(0) + 4, bandH = 4;
-    const step = (W - P * 2) / Math.max(maxC - minC, 1);
+    const step = (W - PAD * 2) / Math.max(maxC - minC, 1);
     const pushBand = (emo, c0, c1) => {
       const x0 = X(c0) - step / 2;
       const w = Math.max(X(c1) - X(c0) + step, 0.8);
@@ -8732,11 +8763,11 @@
     };
     let segEmo = null, segFrom = 0, segTo = 0;
     const flushSeg = () => { if (segEmo !== null) pushBand(segEmo, segFrom, segTo); };
-    CHAPTERS.forEach(c => {
+    pts.forEach(c => {
       const emo = EMOTION_COLOR[c.emotion] ? c.emotion : '平';
-      const x = X(c.ch), y = Y(c.tension);
+      const x = X(c.ch), y = Y(c.tension || 0);
       if (emo === '爽') {
-        const sz = compact ? 3.0 : 3.4;
+        const sz = compact ? 3.2 : 3.6;
         shuangPath += `M${x.toFixed(1)} ${(y - sz).toFixed(1)}l${sz} ${sz}-${sz} ${sz}-${sz}-${sz}z`;
       } else if (emo !== '平') {
         dotByEmo[emo] = (dotByEmo[emo] || '') +
@@ -8748,30 +8779,35 @@
       segEmo = emo; segFrom = c.ch; segTo = c.ch;
     });
     flushSeg();
-    const hookPath = compact ? '' : CHAPTERS.filter(c => c.hook).map(c =>
+    const hookPath = compact ? '' : pts.filter(c => c.hook).map(c =>
       `M${X(c.ch).toFixed(1)} ${(Y(0) + 11).toFixed(1)}V${(Y(0) + 17).toFixed(1)}`).join('');
     const dotEls = Object.keys(EMOTION_COLOR).map(emo => dotByEmo[emo]
-      ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.82"/>` : '').join('');
+      ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.86"/>` : '').join('');
     const bandEls = Object.keys(EMOTION_COLOR).map(emo => bandByEmo[emo]
       ? `<path class="rh-band" d="${bandByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="${emo === '平' ? '0.35' : '0.78'}"/>` : '').join('');
 
-    return `<svg class="rhythm-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
+    return `<svg class="rhythm-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:${W}px;height:${H}px;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.10"/>
         <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
       </linearGradient></defs>
-      ${[0.25, 0.5, 0.75, 1].map(t => `
-        <line x1="${P}" y1="${Y(t)}" x2="${W - P}" y2="${Y(t)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7"/>
-        <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="var(--ink-3)" text-anchor="end">${t}</text>`).join('')}
-      <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
+      ${[0.25, 0.5, 0.75, 1].map(t =>
+        `<line x1="${PAD}" y1="${Y(t)}" x2="${W - PAD}" y2="${Y(t)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7"/>`).join('')}
+      ${xTicks.map(c => {
+        const x = X(c).toFixed(1);
+        return `<line x1="${x}" y1="${Y(1)}" x2="${x}" y2="${Y(0)}" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="2 7" opacity="0.55"/>`;
+      }).join('')}
+      <line x1="${PAD}" y1="${Y(0)}" x2="${W - PAD}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
       <path d="${meanArea}" fill="url(#g1)"/>
       ${bandEls}
-      ${dotEls}
+      <path class="rh-raw" d="${rawPath}" fill="none" stroke="var(--ink-3)" stroke-width="1"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
       <path class="rh-mean" d="${meanPath}" fill="none" stroke="var(--ink-2)" stroke-width="1.8"
         stroke-linejoin="round" stroke-linecap="round" opacity="0.82"/>
+      ${dotEls}
       <path class="rh-hooks" d="${hookPath}" fill="none" stroke="var(--ink-3)" stroke-width="1" opacity="0.42"/>
-      <path class="rh-shuang" d="${shuangPath}" fill="${EMOTION_COLOR['爽']}" fill-opacity="0.9"/>
-      ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
+      <path class="rh-shuang" d="${shuangPath}" fill="${EMOTION_COLOR['爽']}" fill-opacity="0.92"/>
+      ${xTicks.map((c, i) => `<text x="${X(c).toFixed(1)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
       <g class="rh-cross" style="display:none">
         <line class="rh-cross-v" x1="0" y1="0" x2="0" y2="0"/>
         <line class="rh-cross-h" x1="0" y1="0" x2="0" y2="0"/>
@@ -8780,11 +8816,13 @@
     </svg>`;
   }
 
-  /* 张力曲线悬停：十字线 + 最近一章的浮层提示（文本用 textContent，不拼 HTML） */
+  /* 张力曲线悬停：十字线 + 最近一章的浮层提示（同时给出逐章张力与 20 章均值，说明两条线各是什么） */
   function bindRhythmChart(wrap) {
     const svg = wrap.querySelector('svg.rhythm-svg');
     if (!svg || !CHAPTERS.length) return;
     const geo = rhythmGeometry();
+    const pts = orderedChapters();
+    const mean = rhythmMean(20);
     const cross = svg.querySelector('.rh-cross');
     const vLine = svg.querySelector('.rh-cross-v');
     const hLine = svg.querySelector('.rh-cross-h');
@@ -8804,22 +8842,28 @@
       const rect = svg.getBoundingClientRect();
       if (!rect.width) return;
       const sx = (e.clientX - rect.left) / rect.width * geo.W;
-      const frac = (sx - geo.P) / (geo.W - geo.P * 2);
+      const frac = (sx - geo.PAD) / (geo.W - geo.PAD * 2);
       if (frac < -0.015 || frac > 1.015) { hide(); return; }
-      const idx = Math.max(0, Math.min(CHAPTERS.length - 1,
-        Math.round(frac * (CHAPTERS.length - 1))));
-      const c = CHAPTERS[idx];
-      const cx = geo.X(c.ch), cy = geo.Y(c.tension);
+      const chAt = geo.minC + Math.max(0, Math.min(1, frac)) * (geo.maxC - geo.minC);
+      // 章号可能不连续（抽样/缺号），二分找章号最近的章节
+      let lo = 0, hi = pts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid].ch < chAt) lo = mid + 1; else hi = mid;
+      }
+      if (lo > 0 && Math.abs(pts[lo - 1].ch - chAt) <= Math.abs(pts[lo].ch - chAt)) lo -= 1;
+      const c = pts[lo];
+      const cx = geo.X(c.ch), cy = geo.Y(c.tension || 0);
       vLine.setAttribute('x1', cx); vLine.setAttribute('x2', cx);
       vLine.setAttribute('y1', geo.Y(1)); vLine.setAttribute('y2', geo.Y(0));
-      hLine.setAttribute('x1', geo.P); hLine.setAttribute('x2', geo.W - geo.P);
+      hLine.setAttribute('x1', geo.PAD); hLine.setAttribute('x2', geo.W - geo.PAD);
       hLine.setAttribute('y1', cy); hLine.setAttribute('y2', cy);
       dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
       cross.style.display = '';
       const title = document.createElement('b');
       title.textContent = `第 ${c.ch} 章${c.title ? ' · ' + c.title : ''}`;
       const meta = document.createElement('span');
-      meta.textContent = `张力 ${c.tension} · ${c.emotion || '—'}${c.hook ? ' · 有钩子' : ' · 无钩子'}`;
+      meta.textContent = `张力 ${c.tension} · 均值 ${mean[lo].toFixed(2)} · ${c.emotion || '—'}${c.hook ? ' · 有钩子' : ' · 无钩子'}`;
       tip.replaceChildren(title, meta);
       tip.hidden = false;
       const wr = wrap.getBoundingClientRect();
@@ -8834,7 +8878,7 @@
     svg.addEventListener('pointerleave', hide);
   }
 
-  /* 张力曲线图例：情绪色例 + 均值折线 / 爽点 / 钩子章（与曲线同一套图形） */
+  /* 张力曲线图例：情绪色点 + 逐章张力 / 20 章均值 / 逐章情绪带 / 钩子章（与图同一套符号） */
   function rhythmLegend() {
     const box = document.createElement('div');
     box.className = 'rhythm-legend';
@@ -8846,7 +8890,7 @@
       item.append(dot, document.createTextNode(name));
       box.append(item);
     });
-    const legendItems = [['rl-mean', '20 章均值'], ['rl-band', '逐章情绪带']];
+    const legendItems = [['rl-raw', '逐章张力'], ['rl-mean', '20 章均值'], ['rl-band', '逐章情绪带']];
     if (!rhythmGeometry().compact) legendItems.push(['rl-hook', '钩子章']);
     legendItems.forEach(([cls, text]) => {
       const item = document.createElement('span');
@@ -8864,6 +8908,7 @@
 
   /* ================= 节奏 ================= */
   let chPage = 0;
+  let rhythmScrollX = 0; // 横向滚动位置：翻页/排序重建曲线时保留
   // 排序只在本次浏览内保持：翻页、开关详情不丢；刷新回到默认章号序，不写 localStorage。
   let chSort = 'ch';
 
@@ -8924,10 +8969,29 @@
 
     // 张力曲线是动态 SVG 路径，保留字符串生成；图下附情绪色例（与散点同源）
     const rhythmWrap = views.rhythm.querySelector('.rhythm-wrap');
-    rhythmWrap.innerHTML = svgLine();
-    if (rhythmWrap.firstChild) {
+    rhythmWrap.innerHTML = `<div class="rh-chart"><div class="rh-yaxis" aria-hidden="true"></div><div class="rh-scroll">${svgLine()}</div></div>`;
+    const rhSvg = rhythmWrap.querySelector('svg.rhythm-svg');
+    if (rhSvg) {
+      const geo = rhythmGeometry();
+      const yaxis = rhythmWrap.querySelector('.rh-yaxis');
+      yaxis.style.height = geo.H + 'px';
+      [1, 0.75, 0.5, 0.25].forEach(t => {
+        const v = document.createElement('span');
+        v.style.top = geo.Y(t) + 'px';
+        v.textContent = t;
+        yaxis.append(v);
+      });
       bindRhythmChart(rhythmWrap);
       rhythmWrap.append(rhythmLegend());
+      const scroller = rhythmWrap.querySelector('.rh-scroll');
+      scroller.scrollLeft = rhythmScrollX;
+      if (scroller.scrollWidth > scroller.clientWidth + 1) {
+        const hint = document.createElement('div');
+        hint.className = 'rh-scroll-hint';
+        hint.textContent = `左右滑动查看全书 · 共 ${CHAPTERS.length} 章`;
+        rhythmWrap.append(hint);
+        scroller.addEventListener('scroll', () => { rhythmScrollX = scroller.scrollLeft; }, { passive: true });
+      }
     }
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
       `第 ${chPage + 1} / ${chPages} 页`;

@@ -341,6 +341,27 @@
     padding: 18px 16px 8px;
     position: relative;
   }
+  /* 逐章拉宽的曲线放进横向滚动区，左侧 Y 刻度固定不随滚动消失 */
+  #rhythm .rhythm-wrap .rh-chart { display: flex; align-items: flex-start; }
+  #rhythm .rhythm-wrap .rh-yaxis {
+    position: relative; flex: none; width: 34px;
+    font-family: var(--sans); font-size: 12px; color: var(--ink-3);
+    user-select: none;
+  }
+  #rhythm .rhythm-wrap .rh-yaxis span {
+    position: absolute; right: 6px; transform: translateY(-50%); line-height: 1;
+  }
+  #rhythm .rhythm-wrap .rh-scroll {
+    flex: 1 1 auto; min-width: 0;
+    overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  #rhythm .rhythm-wrap .rh-scroll svg { display: block; }
+  #rhythm .rhythm-wrap .rh-scroll-hint {
+    margin-top: 2px; padding: 0 2px;
+    font-size: 12px; color: var(--ink-3); letter-spacing: .04em;
+  }
   /* 悬停十字线与章节提示（文本由 bindRhythmChart 生成） */
   #rhythm .rhythm-wrap .rh-tip {
     position: absolute; z-index: 3; pointer-events: none;
@@ -361,6 +382,10 @@
   }
   #rhythm .rhythm-legend span { display: inline-flex; align-items: center; gap: 5px; }
   #rhythm .rhythm-legend i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #rhythm .rhythm-legend i.rl-raw {
+    width: 16px; height: 0; border-radius: 0; background: none;
+    border-top: 1px solid var(--ink-3); opacity: .65;
+  }
   #rhythm .rhythm-legend i.rl-mean {
     width: 16px; height: 0; border-radius: 0; background: none;
     border-top: 2px solid var(--ink-2);
