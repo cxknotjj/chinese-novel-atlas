@@ -2084,8 +2084,9 @@
     flex: 1 1 auto; min-width: 0;
     overflow-x: auto; overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    scrollbar-width: none; -ms-overflow-style: none;
   }
+  #rhythm .rhythm-wrap .rh-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
   #rhythm .rhythm-wrap .rh-scroll svg { display: block; }
   #rhythm .rhythm-wrap .rh-scroll-hint {
     margin-top: 2px; padding: 0 2px;
