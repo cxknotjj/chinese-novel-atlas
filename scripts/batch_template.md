@@ -2,7 +2,7 @@
 
 - 先取目录：`python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，输出六节依次填下方 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（无 `collections.json` 时图鉴为空）。目录 id 是 merge 将采用的规范 id，后续沿用；同命令写出 `catalog-full.md`，紧凑目录省略条目时会标条数，**查不到就 grep 全量索引**并沿用其中 id。
 - 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已合并 10 章，一次 Read；没有则逐章读 `chapters/ch-XXXX.txt`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
-- 只写一个 JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀。
+- 只写一个**单行** JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀、不要缩进、不要换行、不要多余空白（下面的输出结构示例已压成单行，勿照抄换行）。
 
 ## 常见错（实测反复出现，写前先看）
 
@@ -62,30 +62,10 @@
 
 ## 输出结构
 
+（单行示例：实际输出也必须是一行，不要缩进、不要换行。）
+
 ```json
-{
-  "entities": [{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,
-    "aliases":["别名"],"collection":[],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,
-    "desc_safe":"到第1章为止可知","attrs":{"身份":"后期身份"},"attrs_safe":{"身份":"此刻身份"},
-    "lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],
-  "relations": [{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social",
-    "label":"师徒","weight":0.9,"first_ch":5,"confidence":"high",
-    "evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],
-  "chapters": [{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字",
-    "hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,
-    "new_entities":["e_xxx"],"battles":[]}],
-  "foreshadows": [{"id":null,"content":"≤50字","plant_ch":12,
-    "plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},
-    "payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜",
-    "importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],
-  "realms": [],
-  "places": [{"name":"示例宗","parent":null,"level":1,"branch":"continent","desc":"全书视角","first_ch":1,
-    "desc_safe":"到第1章为止可知","attrs":{"所属":"东域"},"attrs_safe":{"所属":"此刻已知"}}],
-  "concepts": [{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy",
-    "name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知",
-    "rules":["…"],"limits":["…"],"collection":[],
-    "attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}]
-}
+{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,"desc_safe":"到第1章为止可知","attrs":{"身份":"后期身份"},"attrs_safe":{"身份":"此刻身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":null,"level":1,"branch":"continent","desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知","attrs":{"所属":"东域"},"attrs_safe":{"所属":"此刻已知"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"desc_safe":"到第1章为止可知","rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}]}
 ```
 
 补充要求：

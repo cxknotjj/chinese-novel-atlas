@@ -1,5 +1,7 @@
-"""单批抽取输入优化的文档口径：模板常见错与精简、合并原文读法、失败回灌。"""
+"""单批抽取输入优化的文档口径：模板常见错与精简、合并原文读法、失败回灌、单行 JSON。"""
 
+import json
+import re
 import unittest
 from pathlib import Path
 
@@ -50,6 +52,21 @@ class BatchTemplateDocTest(unittest.TestCase):
         self.assertIn("不算段落、不是正文", text)
         self.assertIn("quote` 只摘正文、不带分隔行", text)
 
+    def test_single_line_json_rule_and_example(self):
+        text = TEMPLATE.read_text(encoding="utf-8")
+        line = next(ln for ln in text.splitlines() if "out/batch-XX.json" in ln)
+        self.assertIn("单行", line)
+        self.assertIn("不要缩进", line)
+        self.assertIn("不要换行", line)
+        match = re.search(r"```json\n(.*?)\n```", text, re.S)
+        self.assertIsNotNone(match, "模板缺少 ```json 输出结构示例")
+        block = match.group(1)
+        self.assertNotIn("\n", block, "输出结构示例必须是单行 JSON，与单行要求一致")
+        parsed = json.loads(block)
+        for key in ("entities", "relations", "chapters", "foreshadows",
+                    "realms", "places", "concepts"):
+            self.assertIn(key, parsed, f"输出结构示例缺少顶层键 {key}")
+
 
 class AnalyzeDispatchDocTest(unittest.TestCase):
     def test_merged_batch_text_documented(self):
@@ -69,6 +86,12 @@ class AnalyzeDispatchDocTest(unittest.TestCase):
         self.assertIn("hints", line)
         prompt = next(ln for ln in text.splitlines() if "prompt 必须自包含" in ln)
         self.assertIn("failures.py hints", prompt)
+
+    def test_single_line_output_in_dispatch_prompt(self):
+        line = next(ln for ln in ANALYZE.read_text(encoding="utf-8").splitlines()
+                    if "prompt 必须自包含" in ln)
+        self.assertIn("单行", line)
+        self.assertIn("不缩进", line)
 
     def test_skill_stays_pointer_only(self):
         section = delegation_section()
