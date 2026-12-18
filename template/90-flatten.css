@@ -22,6 +22,9 @@
   .rail-seal { background: #A3352C; }
   .rail .tab.on { background: #A3352C; }
   .rail .tab.on:before { display: none; }
+  .rail-gh { background: transparent; border-radius: 0; }
+  .rail-gh:hover { background: #E0B56A; }
+  .rail-fb { border-radius: 0; }
 
   header { background: var(--paper-2); backdrop-filter: none; }
   #readerBar { background: transparent; }
@@ -220,6 +223,7 @@
     .anomaly-card { padding: 13px 2px 12px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
+    .rail-gh { background: #D9AE62; border-radius: 999px; }
   }
   @media (max-width: 600px) {
     /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */

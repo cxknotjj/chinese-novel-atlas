@@ -1,9 +1,9 @@
 """首页/侧栏与第二批视图级美化的结构契约（2026-12-18）。
 
 覆盖：hero 用 atlas-kit 内联素材拼贴；世界入口图标恢复为右侧淡水印；侧栏
-Star/反馈收口为细金线图标钮；图谱朱砂光环 + 默认 TopN 标签 + 桌面图例折叠 +
-画布纸纹；节奏 20 章均值/爽点/钩子/十字线；伏笔章号轴；地点详情插画与层级
-印；百科类型图标 + 首现章签；版图据点分布条。
+底部 Star/反馈保持原版（细金线图标钮方案已按用户要求回滚）；图谱朱砂光环 +
+默认 TopN 标签 + 桌面图例折叠 + 画布纸纹；节奏 20 章均值/爽点/钩子/十字线；
+伏笔章号轴；地点详情插画与层级印；百科类型图标 + 首现章签；版图据点分布条。
 
 结构断言同时检查仓库源（template/）与 vendored 副本（skills/novel-atlas/template/），
 以及构建出的 demo 页面。
@@ -69,19 +69,19 @@ class VisualPolishStructureTest(unittest.TestCase):
         self.assertRegex(css, r"#home \.home-entries \.home-card:hover \.he-ic \{[^}]*var\(--crimson\)",
                          f"{label} 入口图标悬停未变朱砂")
 
-        # 侧栏底部：样式收口到 99-shell-footer.css，桌面一行两个细金线图标钮
-        footer_path = base / "99-shell-footer.css"
-        footer = footer_path.read_text(encoding="utf-8") if footer_path.exists() else css
-        self.assertIn(".rail-links", footer, f"{label} 侧栏底部样式缺失")
-        self.assertIn("flex-direction: row", footer, f"{label} 侧栏底部未改为一行两个")
-        self.assertIn("border: 1px solid rgba(224,181,106,.42)", footer,
-                      f"{label} 侧栏底部不是细金线描边")
-        core_path = base / "80-theme-core.css"
-        if core_path.exists():
-            self.assertNotIn(".rail-gh {", core_path.read_text(encoding="utf-8"),
-                             f"{label} 80-theme-core 仍残留旧 rail-gh 样式")
-        self.assertIn('class="fb-ic"', html, f"{label} 反馈按钮未换图标")
-        self.assertIn('id="i-feedback"', html, f"{label} 缺少反馈图标 symbol")
+        # 侧栏底部：按用户要求恢复原版 Star（GitHub 图标）/ 反馈按钮与手机端金色药丸
+        self.assertNotIn('class="fb-ic"', html, f"{label} 仍残留新版反馈图标")
+        self.assertNotIn('id="i-feedback"', html, f"{label} 仍残留新版反馈图标 symbol")
+        self.assertIn('<svg class="fb-gh-icon"', html, f"{label} 反馈按钮缺少原版 GitHub 图标")
+        if (base / "80-theme-core.css").exists():
+            core = (base / "80-theme-core.css").read_text(encoding="utf-8")
+            self.assertIn(".rail-gh {", core, f"{label} 原版 Star 样式未恢复")
+            self.assertIn(".rail-fb {", core, f"{label} 原版反馈样式未恢复")
+            footer = (base / "99-shell-footer.css").read_text(encoding="utf-8")
+            self.assertIn("linear-gradient(180deg, #EAC884, #D2A355)", footer,
+                          f"{label} 手机端反馈金色药丸未恢复")
+        else:
+            self.assertIn(".rail-gh {", css, f"{label} 原版 Star 样式未恢复")
 
         # 图谱：朱砂光环、悬停重绘、TopN 标签、图例默认收起、纸纹
         self.assertIn("withAlpha(CSS_VARS.crimson", graph, f"{label} 图谱节点未用朱砂光环")

@@ -1,46 +1,19 @@
   /* ================================================================
-     侧栏底部：Star / 反馈
-     桌面端卷目栏只有 96px 宽，两个细金线描边小图标钮并排一行，
-     重量与上方卷目一致；文字保留在 DOM 供读屏与回归测试，视觉隐藏。
-     手机端首屏横向导航吃紧，只留「反馈」并保持同款描边（不再实心药丸）。
+     侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
+     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
+     原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
      ================================================================ */
-  .rail-links {
-    flex: none; align-self: stretch;
-    display: flex; flex-direction: row; gap: 6px;
-    margin: 12px 8px 6px;
-  }
-  .rail-links .rail-gh { margin: 0; }
-  .rail-gh, .rail-fb {
-    flex: 1 1 0; min-width: 0; height: 28px; padding: 0;
-    display: flex; align-items: center; justify-content: center; gap: 0;
-    border: 1px solid rgba(224,181,106,.42); border-radius: 0;
-    background: transparent; color: #E6D3AE;
-    box-shadow: none; text-decoration: none;
-    font-family: var(--sans); font-size: 14px; letter-spacing: .04em;
-    transition: background .15s, border-color .15s, color .15s;
-  }
-  .rail-gh svg, .rail-fb svg {
-    width: 14px; height: 14px; flex: none; display: block; color: currentColor;
-  }
-  /* 桌面端只留图标；文字留在 DOM 里（aria-label 已给完整说明） */
-  .rail-gh .gh-star-text, .rail-fb > span { display: none; }
-  .rail-gh .gh-star-text b { font-weight: 600; }
-  .rail-gh:hover, .rail-fb:hover {
-    border-color: rgba(224,181,106,.92); background: rgba(224,181,106,.1);
-    color: #F3DCA8; box-shadow: none;
-  }
   @media (max-width: 900px) {
-    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; }
+    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {
-      flex: none; width: auto; height: 28px; padding: 0 9px; gap: 5px;
-      border: 1px solid rgba(224,181,106,.55); background: transparent;
-      color: #E6D3AE; letter-spacing: .02em;
+      gap: 5px; height: 28px; padding: 0 11px;
+      border: 1px solid transparent; border-radius: 999px;
+      color: #241E14; background: linear-gradient(180deg, #EAC884, #D2A355);
+      font-size: 14px; letter-spacing: .02em;
+      box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
     }
-    .rail-fb > span { display: inline; }
-    .rail-fb:hover {
-      background: rgba(224,181,106,.14); border-color: rgba(224,181,106,.95);
-      color: #F3DCA8;
-    }
+    .rail-fb .fb-gh-icon { display: block; }
+    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
   }
-  @media (max-width: 380px) { .rail-fb { padding: 0 8px; } }
+  @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }

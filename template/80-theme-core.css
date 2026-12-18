@@ -136,6 +136,61 @@
     transform: translateY(-50%);
   }
   .rail .tab.on .dot { background: #F6E3BE; }
+  /* Star 与「反馈」都指向仓库；栏宽只有 96px，桌面端竖排、移动端并排 */
+  .rail-links {
+    flex: none; align-self: stretch;
+    display: flex; flex-direction: column; gap: 6px;
+    margin: 14px 10px 4px;
+  }
+  .rail-links .rail-gh { margin: 0; }
+  .rail-gh {
+    flex: none;
+    margin: 14px 10px 4px;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: auto;
+    height: 33px;
+    padding: 0 6px;
+    border: 1px solid rgba(224,181,106,.88);
+    color: #F7E8C6;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 14px;
+    letter-spacing: .14em;
+    box-shadow: 0 0 0 3px rgba(224,181,106,.05), inset 0 1px 0 rgba(255,255,255,.10);
+    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+  }
+  .rail-gh svg { width: 16px; height: 16px; color: currentColor; }
+  .rail-gh .gh-star-text { display: inline-flex; align-items: center; }
+  .rail-gh .gh-star-text b { font-weight: 600; }
+  .rail-gh:hover {
+    border-color: #E0B56A;
+    color: #241E14;
+    box-shadow: 0 0 0 4px rgba(224,181,106,.18);
+  }
+  .rail-fb {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid rgba(224,181,106,.62);
+    background: transparent;
+    color: #F7E8C6;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 14px;
+    letter-spacing: .14em;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
+  .rail-fb .fb-gh-icon { display: none; width: 14px; height: 14px; flex: none; color: currentColor; }
+  .rail-fb:hover { background: #E0B56A; border-color: #E0B56A; color: #241E14; }
 
   /* ---------- 顶栏 ---------- */
   header {

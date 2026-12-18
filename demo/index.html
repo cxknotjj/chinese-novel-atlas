@@ -1307,6 +1307,61 @@
     transform: translateY(-50%);
   }
   .rail .tab.on .dot { background: #F6E3BE; }
+  /* Star 与「反馈」都指向仓库；栏宽只有 96px，桌面端竖排、移动端并排 */
+  .rail-links {
+    flex: none; align-self: stretch;
+    display: flex; flex-direction: column; gap: 6px;
+    margin: 14px 10px 4px;
+  }
+  .rail-links .rail-gh { margin: 0; }
+  .rail-gh {
+    flex: none;
+    margin: 14px 10px 4px;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: auto;
+    height: 33px;
+    padding: 0 6px;
+    border: 1px solid rgba(224,181,106,.88);
+    color: #F7E8C6;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 14px;
+    letter-spacing: .14em;
+    box-shadow: 0 0 0 3px rgba(224,181,106,.05), inset 0 1px 0 rgba(255,255,255,.10);
+    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+  }
+  .rail-gh svg { width: 16px; height: 16px; color: currentColor; }
+  .rail-gh .gh-star-text { display: inline-flex; align-items: center; }
+  .rail-gh .gh-star-text b { font-weight: 600; }
+  .rail-gh:hover {
+    border-color: #E0B56A;
+    color: #241E14;
+    box-shadow: 0 0 0 4px rgba(224,181,106,.18);
+  }
+  .rail-fb {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid rgba(224,181,106,.62);
+    background: transparent;
+    color: #F7E8C6;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 14px;
+    letter-spacing: .14em;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
+  .rail-fb .fb-gh-icon { display: none; width: 14px; height: 14px; flex: none; color: currentColor; }
+  .rail-fb:hover { background: #E0B56A; border-color: #E0B56A; color: #241E14; }
 
   /* ---------- 顶栏 ---------- */
   header {
@@ -2234,6 +2289,34 @@
       transform: none; vertical-align: 3px;
     }
 
+    /* 手机端 Star / 反馈并排成两枚常驻金色药丸 */
+    .rail-links {
+    align-self: center;
+  }
+    .rail-links .rail-gh { margin: 0; order: 0; }
+    .rail-gh {
+    display: flex;
+    width: auto;
+    height: 28px;
+    margin: 0 0 0 6px;
+    padding: 0 10px;
+    align-self: center;
+    gap: 5px;
+    font-size: 14px;
+    letter-spacing: .02em;
+    border-color: transparent;
+    color: #241E14;
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
+    order: 2;
+  }
+    .rail-gh .gh-star-text b { font-weight: 700; }
+    .rail-gh:hover { background: #F0D196; color: #241E14; }
+    .rail-gh svg { width: 14px; height: 14px; }
+    .rail-fb {
+    border-color: rgba(224,181,106,.66);
+  }
+    
+
     /* ---------- 顶栏 ---------- */
     header {
       grid-column: 1; grid-row: 2; height: 46px; padding: 0 12px;
@@ -2476,6 +2559,8 @@
     #map .map-legend { display: none; }
   }
   @media (max-width: 380px) {
+    .rail-gh .gh-star-text { display: none; }
+    .rail-gh { width: 30px; padding: 0; }
     input[type=search] { width: 96px; }
     #home > .home-grid:not(.home-entries) .home-card .hc-v { font-size: 20px; }
   }
@@ -2504,6 +2589,9 @@
   .rail-seal { background: #A3352C; }
   .rail .tab.on { background: #A3352C; }
   .rail .tab.on:before { display: none; }
+  .rail-gh { background: transparent; border-radius: 0; }
+  .rail-gh:hover { background: #E0B56A; }
+  .rail-fb { border-radius: 0; }
 
   header { background: var(--paper-2); backdrop-filter: none; }
   #readerBar { background: transparent; }
@@ -2702,6 +2790,7 @@
     .anomaly-card { padding: 13px 2px 12px; }
     .rail { background: #1B1813; }
     .rail .tab.on { background: #A3352C; box-shadow: none; }
+    .rail-gh { background: #D9AE62; border-radius: 999px; }
   }
   @media (max-width: 600px) {
     /* 三张计数卡并排一行，避免第三张单独落到第二行留下空位 */
@@ -2887,51 +2976,24 @@
   }
 
   /* ================================================================
-     侧栏底部：Star / 反馈
-     桌面端卷目栏只有 96px 宽，两个细金线描边小图标钮并排一行，
-     重量与上方卷目一致；文字保留在 DOM 供读屏与回归测试，视觉隐藏。
-     手机端首屏横向导航吃紧，只留「反馈」并保持同款描边（不再实心药丸）。
+     侧栏底部：桌面端 Star + 反馈；手机端只留「反馈」
+     手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
+     原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
      ================================================================ */
-  .rail-links {
-    flex: none; align-self: stretch;
-    display: flex; flex-direction: row; gap: 6px;
-    margin: 12px 8px 6px;
-  }
-  .rail-links .rail-gh { margin: 0; }
-  .rail-gh, .rail-fb {
-    flex: 1 1 0; min-width: 0; height: 28px; padding: 0;
-    display: flex; align-items: center; justify-content: center; gap: 0;
-    border: 1px solid rgba(224,181,106,.42); border-radius: 0;
-    background: transparent; color: #E6D3AE;
-    box-shadow: none; text-decoration: none;
-    font-family: var(--sans); font-size: 14px; letter-spacing: .04em;
-    transition: background .15s, border-color .15s, color .15s;
-  }
-  .rail-gh svg, .rail-fb svg {
-    width: 14px; height: 14px; flex: none; display: block; color: currentColor;
-  }
-  /* 桌面端只留图标；文字留在 DOM 里（aria-label 已给完整说明） */
-  .rail-gh .gh-star-text, .rail-fb > span { display: none; }
-  .rail-gh .gh-star-text b { font-weight: 600; }
-  .rail-gh:hover, .rail-fb:hover {
-    border-color: rgba(224,181,106,.92); background: rgba(224,181,106,.1);
-    color: #F3DCA8; box-shadow: none;
-  }
   @media (max-width: 900px) {
-    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; }
+    .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {
-      flex: none; width: auto; height: 28px; padding: 0 9px; gap: 5px;
-      border: 1px solid rgba(224,181,106,.55); background: transparent;
-      color: #E6D3AE; letter-spacing: .02em;
+      gap: 5px; height: 28px; padding: 0 11px;
+      border: 1px solid transparent; border-radius: 999px;
+      color: #241E14; background: linear-gradient(180deg, #EAC884, #D2A355);
+      font-size: 14px; letter-spacing: .02em;
+      box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
     }
-    .rail-fb > span { display: inline; }
-    .rail-fb:hover {
-      background: rgba(224,181,106,.14); border-color: rgba(224,181,106,.95);
-      color: #F3DCA8;
-    }
+    .rail-fb .fb-gh-icon { display: block; }
+    .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
   }
-  @media (max-width: 380px) { .rail-fb { padding: 0 8px; } }
+  @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
 </style>
 </head>
 <body>
@@ -2987,10 +3049,6 @@
     <circle cx="10" cy="10" r="7.2"/>
     <path d="M13.5 6.5 11.5 11.5 6.5 13.5 8.5 8.5z"/>
   </symbol>
-  <symbol id="i-feedback" viewBox="0 0 20 20">
-    <path d="M3.4 4.6h13.2v8.8H9.8l-3.6 2.6v-2.6H3.4z"/>
-    <path d="M6.6 8.6h6.8M6.6 10.9h4.2"/>
-  </symbol>
 </svg>
 
 <div class="rail" aria-label="全书视图">
@@ -3016,7 +3074,7 @@
       <span class="gh-star-text"><b>Star</b></span>
     </a>
     <a class="rail-fb" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="反馈：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
-      <svg class="fb-ic" aria-hidden="true" focusable="false"><use href="#i-feedback"/></svg>
+      <svg class="fb-gh-icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>
       <span>反馈</span>
     </a>
   </div>

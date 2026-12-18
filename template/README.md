@@ -27,7 +27,7 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 | `90-flatten.css` | 去 AI 味压平：去阴影/圆角/底色、细线化 |
 | `95-typography.css` | 12/14/16 字号等级 |
 | `96-display-fix.css` | 窄桌面阶段条、宽表、阅读尺、移动标题 |
-| `99-shell-footer.css` | 侧栏底部 Star + 反馈（细金线图标钮；桌面与手机样式唯一定义处） |
+| `99-shell-footer.css` | 侧栏底部 Star + 反馈按钮 |
 
 ## JS 模块表
 
