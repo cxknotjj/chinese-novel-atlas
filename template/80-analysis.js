@@ -226,19 +226,54 @@
     return ticks;
   }
 
+  /* 张力折线平滑：保单调三次插值（PCHIP），仍严格穿过每个章点、不超出相邻点的上下限 */
+  function rhythmSmoothPath(xs, ys) {
+    const n = xs.length;
+    if (!n) return '';
+    if (n === 1) return `M${xs[0].toFixed(1)} ${ys[0].toFixed(1)}`;
+    const h = [], d = [];
+    for (let i = 0; i < n - 1; i++) {
+      h[i] = xs[i + 1] - xs[i];
+      d[i] = h[i] > 0 ? (ys[i + 1] - ys[i]) / h[i] : 0;
+    }
+    const m = new Array(n);
+    for (let i = 1; i < n - 1; i++) {
+      if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }
+      const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+    }
+    const edge = (h0, h1, d0, d1) => {
+      let v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+      if (v * d0 <= 0) return 0;
+      if (d0 * d1 <= 0 && Math.abs(v) > 3 * Math.abs(d0)) return 3 * d0;
+      return v;
+    };
+    m[0] = n > 2 ? edge(h[0], h[1], d[0], d[1]) : d[0];
+    m[n - 1] = n > 2 ? edge(h[n - 2], h[n - 3], d[n - 2], d[n - 3]) : d[n - 2];
+    let path = `M${xs[0].toFixed(1)} ${ys[0].toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const dx = h[i] / 3;
+      const c1x = xs[i] + dx, c1y = ys[i] + m[i] * dx;
+      const c2x = xs[i + 1] - dx, c2y = ys[i + 1] - m[i + 1] * dx;
+      path += `C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${xs[i + 1].toFixed(1)} ${ys[i + 1].toFixed(1)}`;
+    }
+    return path;
+  }
+
   function svgLine() {
     if (!CHAPTERS.length) return '';
     const { W, H, PAD, FS, compact, minC, maxC, X, Y } = rhythmGeometry();
     const pts = orderedChapters();
-    const rawPath = pts.map((c, i) =>
-      (i === 0 ? 'M' : 'L') + X(c.ch).toFixed(1) + ' ' + Y(c.tension || 0).toFixed(1)).join(' ');
+    const rawXs = pts.map(c => X(c.ch));
+    const rawYs = pts.map(c => Y(c.tension || 0));
+    const rawPath = rhythmSmoothPath(rawXs, rawYs);
     const rawArea = rawPath +
-      `L${X(pts[pts.length - 1].ch).toFixed(1)} ${Y(0)} L${X(pts[0].ch).toFixed(1)} ${Y(0)} Z`;
+      `L${rawXs[rawXs.length - 1].toFixed(1)} ${Y(0)} L${rawXs[0].toFixed(1)} ${Y(0)} Z`;
     const xTicks = rhythmXTicks(minC, maxC);
 
     // 逐章情绪：只给非「平」章画散点——「平」占全书近半，画了只是铺一层灰噪点。
     // 散点落在逐章张力折线（rh-raw）的顶点上，不再和曲线对不上；「爽」用菱形，其余用圆点。
-    const dotR = compact ? 2.1 : 2.3;
+    const dotR = compact ? 2.0 : 2.4;
     const dotByEmo = {}, bandByEmo = {};
     let shuangPath = '';
     const bandY = Y(0) + 4, bandH = 4;
@@ -270,13 +305,14 @@
     const hookPath = compact ? '' : pts.filter(c => c.hook).map(c =>
       `M${X(c.ch).toFixed(1)} ${(Y(0) + 11).toFixed(1)}V${(Y(0) + 17).toFixed(1)}`).join('');
     const dotEls = Object.keys(EMOTION_COLOR).map(emo => dotByEmo[emo]
-      ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.86"/>` : '').join('');
+      ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.9"/>` : '').join('');
     const bandEls = Object.keys(EMOTION_COLOR).map(emo => bandByEmo[emo]
       ? `<path class="rh-band" d="${bandByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="${emo === '平' ? '0.35' : '0.78'}"/>` : '').join('');
 
     return `<svg class="rhythm-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:${W}px;height:${H}px;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.08"/>
+        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.13"/>
+        <stop offset="55%" stop-color="var(--crimson)" stop-opacity="0.04"/>
         <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t =>
@@ -288,8 +324,8 @@
       <line x1="${PAD}" y1="${Y(0)}" x2="${W - PAD}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
       <path d="${rawArea}" fill="url(#g1)"/>
       ${bandEls}
-      <path class="rh-raw" d="${rawPath}" fill="none" stroke="var(--ink-2)" stroke-width="1.2"
-        stroke-linejoin="round" stroke-linecap="round" opacity="0.72"/>
+      <path class="rh-raw" d="${rawPath}" fill="none" stroke="var(--ink-2)" stroke-width="1.4"
+        stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/>
       ${dotEls}
       <path class="rh-hooks" d="${hookPath}" fill="none" stroke="var(--ink-3)" stroke-width="1" opacity="0.42"/>
       <path class="rh-shuang" d="${shuangPath}" fill="${EMOTION_COLOR['爽']}" fill-opacity="0.92"/>
