@@ -44,17 +44,17 @@
 | 产出 | 一份 `atlas/` 档案：按域切片的实体、关系、地点、伏笔、境界与概念，数量以实际抽取为准 |
 | 抽取方式 | 80 批 × 10 章，8 并发 → 合并校验 |
 
-| 人物图谱：362 个角色按关系聚簇，点节点看档案 | 设定百科：306 条设定速查 |
+| 人物图谱：359 个角色按关系聚簇，点节点看档案 | 设定百科：306 条设定速查 |
 |---|---|
 | ![人物图谱：按关系网络聚簇，点节点看档案](docs/screenshots/graph-fanren.png) | ![设定百科：人物、势力、地点、概念、境界速查](docs/screenshots/wiki-fanren.png) |
 
-| 地点志：220 个地点按 L1–L4 组织层级树 | 势力版图：83 个势力的据点、同盟与敌对 |
+| 地点志：220 个地点按 L1–L4 组织层级树 | 势力版图：77 个势力的据点、同盟与敌对 |
 |---|---|
 | ![地点志：220 个地点按 L1–L4 组成层级树，右侧是首现章、归属与章节证据](docs/screenshots/geo-fanren.png) | ![势力版图：据点、首现、结局与关系边，未归属缺口单列](docs/screenshots/power-fanren.png) |
 
 | 伏笔台账：超期 / 待回收 / 有回收章分开计数 | 境界轨迹：同境界浅到深，突破换色 |
 |---|---|
-| ![伏笔台账：342 条伏笔里 92 条超期，每条带埋设章、最后提及与原文摘录](docs/screenshots/foreshadow-fanren.png) | ![境界轨迹：同境界内由浅到深，突破换色](docs/screenshots/realm-colors-fanren.png) |
+| ![伏笔台账：342 条伏笔里 89 条超期，每条带埋设章、最后提及与原文摘录](docs/screenshots/foreshadow-fanren.png) | ![境界轨迹：同境界内由浅到深，突破换色](docs/screenshots/realm-colors-fanren.png) |
 
 ![《凡人修仙传》多层地图：底件 webp + 代码/SVG 变量层，势力范围可叠加](docs/screenshots/map-fanren.png)
 
@@ -62,7 +62,7 @@
 
 | 手机端总览（390px） | 手机端地图（390px） |
 |---|---|
-| ![手机端总览：KPI 2 列，入口单列，阅读进度条两行](docs/screenshots/reader-home-mobile.png) | ![手机端地图：工具栏换行，画布单指拖拽平移](docs/screenshots/map-mobile.png) |
+| ![手机端总览：标题与阅读进度条、KPI 2 列、入口卡片](docs/screenshots/reader-home-mobile.png) | ![手机端地图：工具栏换行，画布单指拖拽平移](docs/screenshots/map-mobile.png) |
 
 每个视图都有独立地址：`?view=graph`、`?view=map`、`?view=foreshadow`……刷新或分享都停在同一页；再带上 `?cutoff=349` 就能连同阅读进度一起分享。
 
