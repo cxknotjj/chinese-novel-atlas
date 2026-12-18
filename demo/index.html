@@ -2029,6 +2029,25 @@
   }
   
   #power .power-extra-card h3 { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; }
+  /* 附注卡默认折叠：朱砂＋/－小记 + 标题 + 条数，细线风格不变 */
+  #power .power-extra { align-items: start; }
+  #power .power-extra-card summary {
+    display: flex; align-items: baseline; gap: 4px;
+    cursor: pointer; list-style: none; margin-bottom: 0;
+  }
+  #power .power-extra-card summary::-webkit-details-marker { display: none; }
+  #power .power-extra-card summary::before {
+    content: "＋"; flex: none; width: 14px; color: var(--crimson);
+    font-family: var(--sans); font-size: 14px; line-height: 1.2;
+  }
+  #power .power-extra-card[open] summary::before { content: "－"; }
+  #power .power-extra-card[open] summary { margin-bottom: 7px; }
+  #power .power-extra-card summary:focus-visible { outline: 1px solid var(--crimson); outline-offset: 2px; }
+  #power .power-extra-card summary h3 { margin: 0; }
+  #power .power-extra-card .pe-n {
+    font-family: var(--sans); font-size: 14px; font-weight: 400;
+    letter-spacing: .02em; color: var(--ink-3);
+  }
 
   /* ---------- 节奏 ---------- */
   #rhythm .sample-note {
@@ -3450,24 +3469,25 @@
       <tbody></tbody>
     </table>
   </div>
+  <div class="power-pager"></div>
+  <!-- 附注卡默认折叠：只露标题与条数，点开看明细；分页条在它们上方 -->
   <div class="power-extra">
-    <div class="power-extra-card">
-      <h3>交界与共管（不强行归给单方）</h3>
+    <details class="power-extra-card">
+      <summary><h3>交界与共管（不强行归给单方）<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>按原文描述标注：明确写「交界 / 争议」的地点列出双方，明确写「共管」的单列；其余不强行归给单一势力。</p>
-    </div>
-    <div class="power-extra-card">
-      <h3></h3>
+    </details>
+    <details class="power-extra-card">
+      <summary><h3>未归属地点<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>这些地点只有行政/地理 parent，没有可核实的势力归属；保留为数据缺口，不猜。</p>
-    </div>
-    <div class="power-extra-card">
-      <h3>势力关系摘录</h3>
+    </details>
+    <details class="power-extra-card">
+      <summary><h3>势力关系摘录<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>来自 relations 的 alliance / conflict 边；只展示势力顶层，不把人物关系混进来。</p>
-    </div>
+    </details>
   </div>
-  <div class="power-pager"></div>
 </template>
 <template id="tpl-power-metric"><div class="power-metric"><div class="v"></div><div class="k"></div></div></template>
 <template id="tpl-power-row">
@@ -12430,11 +12450,17 @@
     if (pager) views.power.querySelector('.power-pager').append(pager);
 
     const extras = views.power.querySelectorAll('.power-extra-card');
+    const extraCount = (host, n) => {
+      const el = host.querySelector('.pe-n');
+      if (el) el.textContent = `（${n}）`;
+    };
+    extraCount(extras[0], disputed.length + special.length);
+    extraCount(extras[1], unassigned.length);
+    extraCount(extras[2], relPairs.length);
     const disputeHost = extras[0].querySelector('.chips');
     if (disputed.length + special.length) {
       [...disputed, ...special].forEach(pl => disputeHost.append(placeChip(pl)));
     } else disputeHost.append(gapNode('无'));
-    extras[1].querySelector('h3').textContent = `未归属地点（${unassigned.length}）`;
     const unassignedHost = extras[1].querySelector('.chips');
     if (unassigned.length) unassigned.slice().sort(byFirstCh).forEach(pl => unassignedHost.append(placeChip(pl)));
     else unassignedHost.append(gapNode('无'));

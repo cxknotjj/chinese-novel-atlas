@@ -442,24 +442,25 @@
       <tbody></tbody>
     </table>
   </div>
+  <div class="power-pager"></div>
+  <!-- 附注卡默认折叠：只露标题与条数，点开看明细；分页条在它们上方 -->
   <div class="power-extra">
-    <div class="power-extra-card">
-      <h3>交界与共管（不强行归给单方）</h3>
+    <details class="power-extra-card">
+      <summary><h3>交界与共管（不强行归给单方）<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>按原文描述标注：明确写「交界 / 争议」的地点列出双方，明确写「共管」的单列；其余不强行归给单一势力。</p>
-    </div>
-    <div class="power-extra-card">
-      <h3></h3>
+    </details>
+    <details class="power-extra-card">
+      <summary><h3>未归属地点<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>这些地点只有行政/地理 parent，没有可核实的势力归属；保留为数据缺口，不猜。</p>
-    </div>
-    <div class="power-extra-card">
-      <h3>势力关系摘录</h3>
+    </details>
+    <details class="power-extra-card">
+      <summary><h3>势力关系摘录<span class="pe-n"></span></h3></summary>
       <div class="chips"></div>
       <p>来自 relations 的 alliance / conflict 边；只展示势力顶层，不把人物关系混进来。</p>
-    </div>
+    </details>
   </div>
-  <div class="power-pager"></div>
 </template>
 <template id="tpl-power-metric"><div class="power-metric"><div class="v"></div><div class="k"></div></div></template>
 <template id="tpl-power-row">

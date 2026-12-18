@@ -144,11 +144,17 @@
     if (pager) views.power.querySelector('.power-pager').append(pager);
 
     const extras = views.power.querySelectorAll('.power-extra-card');
+    const extraCount = (host, n) => {
+      const el = host.querySelector('.pe-n');
+      if (el) el.textContent = `（${n}）`;
+    };
+    extraCount(extras[0], disputed.length + special.length);
+    extraCount(extras[1], unassigned.length);
+    extraCount(extras[2], relPairs.length);
     const disputeHost = extras[0].querySelector('.chips');
     if (disputed.length + special.length) {
       [...disputed, ...special].forEach(pl => disputeHost.append(placeChip(pl)));
     } else disputeHost.append(gapNode('无'));
-    extras[1].querySelector('h3').textContent = `未归属地点（${unassigned.length}）`;
     const unassignedHost = extras[1].querySelector('.chips');
     if (unassigned.length) unassigned.slice().sort(byFirstCh).forEach(pl => unassignedHost.append(placeChip(pl)));
     else unassignedHost.append(gapNode('无'));

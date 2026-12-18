@@ -122,12 +122,20 @@ class PagerBottomLayoutTest(unittest.TestCase):
         self.assertRegex(css, r"#realms \.battle-pager \{ margin-top: auto; \}",
                          f"{label} 战斗记录分页未贴底")
 
-        # 版图分页移到附注卡之后，才能作为页面最后一个元素贴底
+        # 版图分页在附注卡上方；附注卡默认折叠（details 无 open）
         power = re.search(r'<template id="tpl-power-page">([\s\S]*?)</template>', html)
         self.assertIsNotNone(power, f"{label} 缺少 tpl-power-page")
         block = power.group(1)
-        self.assertLess(block.index('class="power-extra"'), block.index('class="power-pager"'),
-                        f"{label} 版图分页仍在附注卡之前，无法贴底")
+        self.assertLess(block.index('class="power-pager"'), block.index('class="power-extra"'),
+                        f"{label} 版图分页应在附注卡上方")
+        self.assertEqual(block.count('<details class="power-extra-card">'), 3,
+                         f"{label} 版图附注卡应为默认折叠的 details")
+        self.assertNotIn('<details class="power-extra-card" open', block,
+                         f"{label} 版图附注卡不应默认展开")
+        self.assertIn('summary::-webkit-details-marker', css,
+                      f"{label} 缺少附注折叠三角隐藏样式")
+        self.assertIn('#power .power-extra-card[open] summary::before', css,
+                      f"{label} 缺少附注展开态切换样式")
 
         # 可选「图鉴」视图同样是分页页脚
         feat_css = base / "collections.feature.css"

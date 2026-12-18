@@ -300,6 +300,25 @@
   }
   
   #power .power-extra-card h3 { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; }
+  /* 附注卡默认折叠：朱砂＋/－小记 + 标题 + 条数，细线风格不变 */
+  #power .power-extra { align-items: start; }
+  #power .power-extra-card summary {
+    display: flex; align-items: baseline; gap: 4px;
+    cursor: pointer; list-style: none; margin-bottom: 0;
+  }
+  #power .power-extra-card summary::-webkit-details-marker { display: none; }
+  #power .power-extra-card summary::before {
+    content: "＋"; flex: none; width: 14px; color: var(--crimson);
+    font-family: var(--sans); font-size: 14px; line-height: 1.2;
+  }
+  #power .power-extra-card[open] summary::before { content: "－"; }
+  #power .power-extra-card[open] summary { margin-bottom: 7px; }
+  #power .power-extra-card summary:focus-visible { outline: 1px solid var(--crimson); outline-offset: 2px; }
+  #power .power-extra-card summary h3 { margin: 0; }
+  #power .power-extra-card .pe-n {
+    font-family: var(--sans); font-size: 14px; font-weight: 400;
+    letter-spacing: .02em; color: var(--ink-3);
+  }
 
   /* ---------- 节奏 ---------- */
   #rhythm .sample-note {
