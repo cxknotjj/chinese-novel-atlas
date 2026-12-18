@@ -14,11 +14,24 @@
 
 **[Live demo](https://deerfect.me/chinese-novel-atlas/demo/)** — 800 chapters of a real 7.2M-character web novel · [中文版](README.md) · [Data contract](skills/novel-atlas/references/schema.md)
 
-Every view has its own address (`?view=graph`, `?view=map`, …) so refresh and shared links stay put; add `?cutoff=349` to pin the reading progress too. The home view reports evidence coverage — how many entities, relations, places and foreshadowings carry chapter coordinates, and how many are paragraph-precise.
+Every main view has its own address (`?view=graph`, `?view=map`, …) so refresh and shared links stay put; add `?cutoff=349` to pin the reading progress too. The home view reports evidence coverage — how many entities, relations, places and foreshadowings carry chapter coordinates, and how many are paragraph-precise.
 
-![Settings atlas: nine views over one atlas archive](docs/screenshots/reader-home-fanren.png)
+![Settings atlas: nine main views over one atlas archive](docs/screenshots/reader-home-fanren.png)
 
-One `atlas/` archive projects into nine views: overview, character graph, encyclopedia, gazetteer, world map, faction map, pacing curve, cultivation-realm timeline, and a foreshadowing ledger. Drag the progress bar and the whole archive truncates to the chapter you've read.
+One `atlas/` archive projects into nine main views — overview, character graph, encyclopedia, gazetteer, world map, faction map, pacing, cultivation realms and foreshadowing — plus an anomalies sub-page reachable from the overview (and an optional collections view when the book declares `collections.json`). Drag the progress bar and the whole archive truncates to the chapter you've read.
+
+### Page features at a glance
+
+- **Overview**: ink-wash hero collage assembled only from shipped `atlas-kit` assets, evidence-coverage summary and anomaly index card; world-entry icons act as faint ink watermarks that turn crimson on hover. When an optional full-page background is enabled, the hero ink-wash is hidden so the two do not stack.
+- **Character graph**: relation clusters; crimson hover/selection halo; top-N degree labels by default; legend collapsed by default; faint paper texture on the canvas.
+- **Encyclopedia**: top category tabs with counts (characters / factions, items & creatures / realms / places / concepts); type line icons and first-chapter tags on cards.
+- **Gazetteer**: L1–L4 hierarchy tree; detail view picks a generic illustration by level and place-name type, paired with a crimson level seal.
+- **World map**: multi-layer base art plus a two-scale view (L3 landmark stamps on the main map, a detail drawer for children), in-page layout editor, PNG/SVG export.
+- **Faction map**: faction × stronghold table with inline distribution bars; reference cards (disputed / unassigned / relations) collapsed by default, with the pager above them.
+- **Pacing**: one smoothed per-chapter tension curve with emotion-coloured points (爽 as a diamond), a per-chapter emotion ribbon, hook ticks and a hover crosshair; laid out at chapter width and pannable sideways across the whole book, with the Y axis pinned.
+- **Realms**: top navigation with「角色境界轨迹 / 战斗记录」(realm trajectories / battle log); realm ladder, per-character trajectory Gantt chart and paginated battle records.
+- **Foreshadowing**: chapter-number axis (1 → total chapters) marking plant, last mention and payoff positions, with hatched silence spans.
+- **Shared**: the reading `cutoff` applies to every view; 390px mobile layout; pagers sit at the bottom of paged views; optional full-page ink-wash background via `--bg-image <path>` (off by default, image supplied by the user, never bundled; multiply blend at 20% opacity, right-docked, hidden on narrow screens for full width, and hides the hero ink-wash).
 
 ---
 
@@ -35,7 +48,7 @@ The product is **one Agent Skill** (Claude Code / Codex / any agent that reads `
 - **Every claim carries a source coordinate.** People, places, relations, plot threads and map nodes all reference `chN:pM`. Inferences without textual evidence are not written into the archive.
 - **One dataset, many outputs.** Single-file settings atlas, map, setting compendium, character table, cross-book metrics.
 - **Reader-facing, spoiler-free.** A `cutoff_ch` truncates characters, relations, plot threads and map layers to your reading progress.
-- **Maps aren't stickers.** 21 hand-drawn webp base assets composited with 9 code/SVG variable layers.
+- **Maps aren't stickers.** Hand-drawn webp base art composited with code/SVG variable layers.
 - **Two-scale maps.** The main map keeps only landmark stamps, with regions sized by their landmarks rather than by artwork; click a landmark that has children to open a pixel-field detail drawer that splits it into its direct sub-places.
 
 ## Install
@@ -69,6 +82,8 @@ python scripts/merge.py --book "output/mybook" --genre xianxia --platform qidian
 python scripts/mentions.py --book "output/mybook" apply
 python scripts/validate.py --book "output/mybook"
 python scripts/build.py --book "output/mybook"
+# optional full-page ink-wash background (off by default; image supplied by the user)
+python scripts/build.py --book "output/mybook" --bg-image "path/to/art.jpg"
 ```
 
 For long books (100+ chapters), split the batches across 4–8 sub-agents in parallel: the parent only dispatches, validates each batch, and runs the final merge. Output is identical to serial extraction, just faster — rules in `skills/novel-atlas/references/analyze.md`, step 2.

@@ -66,6 +66,19 @@
 
 每个视图都有独立地址：`?view=graph`、`?view=map`、`?view=foreshadow`……刷新或分享都停在同一页；再带上 `?cutoff=349` 就能连同阅读进度一起分享。
 
+### 页面功能速览
+
+- **总览**：卷首水墨拼贴（只用 `atlas-kit` 已有通用素材）、证据覆盖率与疑点索引卡；世界入口右侧为淡墨色水印图标，悬停变朱砂；开启整页背景图时自动隐藏卷首水墨，避免叠图。
+- **图谱**：按关系聚簇；选中 / 悬停朱砂光环，默认只标 TopN 高度数节点；图例默认收起，画布叠极淡纸纹。
+- **百科**：顶部标签切换（角色 / 势力·器物·妖兽 / 境界体系 / 地点 / 设定，带条数）；卡片左侧类型线稿图标与首现章题签。
+- **地点志**：L1–L4 层级树；详情按层级与地名通名选通用插画，配朱砂层级印。
+- **地图**：多层底件 + 双尺度（主图 L3 地标 / 局部图抽屉）、网页编排器、PNG / SVG 导出。
+- **版图**：势力 × 据点表、据点分布微条；交界与共管 / 未归属 / 势力关系摘录默认折叠，分页条位于附注卡上方。
+- **节奏**：单条平滑逐章张力折线 + 六类情绪色散点（爽用菱形）+ 逐章情绪带 + 钩子章刻度 + 悬停十字线与章节提示；横向按章宽排布，支持按住左右拖动查看全书，左侧 Y 轴刻度固定。
+- **境界**：顶部导航「角色境界轨迹 / 战斗记录」；境界阶梯、角色轨迹甘特图与战斗记录分页。
+- **伏笔**：章号轴（1 → 总章数）标出埋设、最近提及、回收位置与沉默区斜纹。
+- **通用**：阅读进度 `cutoff` 全视图联动、移动端 390px 重排；分页视图撑满视口、分页条贴底；可选整页淡水墨背景（`--bg-image`，默认关闭）。书声明 `collections.json` 时另注入可选「图鉴」视图。
+
 ---
 
 ## ⚙️ 一个 Skill · 六个流程
@@ -196,7 +209,7 @@ python scripts/build.py --book "output/我的书" --delivery link  # 站点：in
 - 默认单文件，数据与素材全内嵌，双击即开；顶部进度条按章截断。
 - 只分析了前 N 章也能出页面；首页会标明「档案覆盖到第 N 章」。
 - 疑点视图要数据时加 `--with-anomalies`（读同目录 `anomalies.json`）。
-- 可选整页淡水墨背景：构建时加 `--bg-image <图片路径>`（JPG / PNG / WebP / GIF / SVG，图由使用者自备，不随 skill 内置；默认关闭，不传则页面与包体积完全不变；single 形态内联为 data URI，assets / link 形态拷到 `assets/bg-<hash>.<ext>`）。
+- 可选整页淡水墨背景：构建时加 `--bg-image <图片路径>`（JPG / PNG / WebP / GIF / SVG，图由使用者自备，不随 skill 内置；默认关闭，不传则页面与包体积完全不变；single 形态内联为 data URI，assets / link 形态拷到 `assets/bg-<hash>.<ext>`）。启用后为固定层正片叠底、20% 不透明度、固定层靠右 46%（窄屏全宽），纵向取景 `center 4%`，并隐藏首页卷首水墨山形。
 - 要真正只发布前 N 章，用 `project.py --cutoff N` 生成冻结副本，再对副本跑 `build.py`——页面进度条只是浏览器内投影，完整数据仍在文件里。
 
 ### 5. 地图
@@ -285,7 +298,7 @@ python scripts/snapshot.py --diff output/我的书/versions/v1.json output/我�
 python -m unittest discover -s tests -v
 ```
 
-覆盖 schema 校验、图片内联、模块拼装、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色，以及按域加载的域表与 atlas 迁移。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
+覆盖 schema 校验、图片内联、模块与多文件样式拼装、可选功能注入（图鉴 / 整页背景图）、导出、合并、章节投影、疑点规则、版本 diff、地图 M0–M4、地图拖拽/缩放百分比、伏笔状态筛选、境界配色与顶部导航、张力曲线滚动与交互，以及按域加载的域表与 atlas 迁移。CI 在 `.github/workflows/contract.yml` 跑样例校验、测试和构建。
 
 准确率用 gold set 量，不靠手感：`eval/gold/` 放人工标注（章节标题、实体、地点、关系、伏笔、境界），`scripts/accuracy.py` 拿它给一次拆书打分——召回、精确（扣过并/欠并/标注错误）、首现章偏差、证据有效率。改 prompt 或改规则前后各跑一次，指标掉了就是回归。`tests/test_accuracy.py` 守的是指标口径，不是分数。每次重跑数据后跑 `python eval/score.py`：它把 gold 与 `output/` 自动配对，复用同一套口径，把完整报告写进 `eval/runs/<书名>-<章数>.json`、摘要写进 `eval/runs/latest.json`（带候选文件 sha256），重跑前后 `git diff` 就是指标变化。这套是**仓库侧**的开发工具，不随 skill 包分发（gold 带原文内容、只对一本书有效；脚本单独进包只会让人撞上「找不到 gold set」）。
 
@@ -302,6 +315,8 @@ atlas-kit/            通用底件与 L1–L4 素材库（平铺 resource_*.webp
 template/             地图集渲染模板
 template/viewer.js    薄入口，只负责 IIFE 和模块占位
 template/*.js        按职责平铺的渲染模块（地图/图谱/百科/搜索等）
+template/*.css       按职责拆分的多文件样式（按文件名顺序拼接，前缀即优先级）
+template/*.feature.* 可选功能模块（图鉴 collections、整页背景 bgimage 等），未启用时不进页面
 atlas-kit/resource_*.webp 地图素材（平铺，清单见 atlas-kit/manifest.json）
 demo/                 线上演示站（GitHub Pages 发布面）
 eval/gold/            人工标注集与标注口径（accuracy.py 的对照答案）
