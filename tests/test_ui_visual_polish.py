@@ -122,6 +122,13 @@ class VisualPolishStructureTest(unittest.TestCase):
         self.assertIn('class="rh-yaxis"', analysis, f"{label} 缺少固定 Y 刻度")
         self.assertIn("rh-scroll-hint", analysis, f"{label} 缺少滚动提示")
         self.assertIn("scroller.scrollLeft = rhythmScrollX", analysis, f"{label} 未保留滚动位置")
+        self.assertIn("按住左右拖动查看全书", analysis, f"{label} 缺少拖动提示")
+        self.assertIn("scroller.setPointerCapture(e.pointerId)", analysis, f"{label} 未接入指针拖动")
+        self.assertIn("scroller.scrollLeft = startLeft - dx", analysis, f"{label} 未按拖动距离平移")
+        self.assertIn("scroller.classList.add('is-dragging')", analysis, f"{label} 缺少拖动中状态")
+        self.assertIn("#rhythm .rhythm-wrap .rh-scroll {", css, f"{label} 缺少滚动区样式")
+        self.assertIn("cursor: grab;", css, f"{label} 滚动区缺少 grab 光标")
+        self.assertIn(".rh-scroll.is-dragging { cursor: grabbing; }", css, f"{label} 缺少拖动中 grabbing 光标")
         self.assertIn("rhythmXTicks", analysis, f"{label} 缺少多档章号刻度")
         self.assertIn("#rhythm .rhythm-wrap .rh-scroll", css, f"{label} 缺少横向滚动样式")
         self.assertIn("overflow-x: auto", re.search(r"#rhythm \.rhythm-wrap \.rh-scroll \{[^}]*\}", css).group(0),

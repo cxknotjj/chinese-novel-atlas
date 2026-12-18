@@ -397,6 +397,7 @@
     };
     svg.addEventListener('pointermove', move);
     svg.addEventListener('pointerleave', hide);
+    return hide;
   }
 
   /* 张力曲线图例：情绪色点 + 逐章张力 / 逐章情绪带 / 钩子章（与图同一套符号） */
@@ -502,16 +503,42 @@
         v.textContent = t;
         yaxis.append(v);
       });
-      bindRhythmChart(rhythmWrap);
+      const hideTip = bindRhythmChart(rhythmWrap) || (() => {});
       rhythmWrap.append(rhythmLegend());
       const scroller = rhythmWrap.querySelector('.rh-scroll');
       scroller.scrollLeft = rhythmScrollX;
       if (scroller.scrollWidth > scroller.clientWidth + 1) {
         const hint = document.createElement('div');
         hint.className = 'rh-scroll-hint';
-        hint.textContent = `左右滑动查看全书 · 共 ${CHAPTERS.length} 章`;
+        hint.textContent = `按住左右拖动查看全书 · 共 ${CHAPTERS.length} 章`;
         rhythmWrap.append(hint);
         scroller.addEventListener('scroll', () => { rhythmScrollX = scroller.scrollLeft; }, { passive: true });
+        // 横向拖动平移：隐藏滚动条后鼠标也能拖动画布看后面章节（触摸沿用原生横向滑动）
+        let dragging = false, moved = false, startX = 0, startLeft = 0;
+        scroller.addEventListener('pointerdown', e => {
+          if (e.pointerType !== 'mouse' || e.button !== 0) return;
+          dragging = true; moved = false;
+          startX = e.clientX; startLeft = scroller.scrollLeft;
+          hideTip();
+          scroller.classList.add('is-dragging');
+          try { scroller.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+        });
+        scroller.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          const dx = e.clientX - startX;
+          if (!moved && Math.abs(dx) < 3) return;
+          moved = true;
+          scroller.scrollLeft = startLeft - dx;
+        });
+        const stopDrag = e => {
+          if (!dragging) return;
+          dragging = false;
+          scroller.classList.remove('is-dragging');
+          try { scroller.releasePointerCapture(e.pointerId); } catch (_) {}
+        };
+        scroller.addEventListener('pointerup', stopDrag);
+        scroller.addEventListener('pointercancel', stopDrag);
       }
     }
     views.rhythm.querySelectorAll('h2 .n')[1].textContent =
