@@ -112,6 +112,8 @@ class BgImageBuildTest(unittest.TestCase):
             self.assertIn("background-position: center 4%", html, "背景纵向定位不是 4%")
             self.assertIn("left: auto", html, "背景层未靠右收窄")
             self.assertIn("width: 46%", html, "背景右侧宽度不是 46%")
+            self.assertIn("#home .home-hero .hero-art { display: none; }", html,
+                          "有背景图时未隐藏首页水墨山形")
             self.assertNotIn("__ATLAS_BG_IMAGE__", html, "背景图占位未替换")
             self.assertIn("data:image/jpeg;base64,", html, "single 未内联背景图")
             payload = html.split("data:image/jpeg;base64,", 1)[1]

@@ -3096,6 +3096,8 @@ body::before {
 @media (max-width: 900px) {
   body::before { left: 0; width: 100%; }
 }
+/* 已有整页背景图时，首页 hero 的水墨山峦与人物背景叠在一起太乱：整块隐藏 */
+#home .home-hero .hero-art { display: none; }
 .rail, header, #readerBar, main { position: relative; z-index: 1; }
 </style>
 </head>
