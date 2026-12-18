@@ -1867,6 +1867,22 @@
   }
   .pager select.pager-size:hover { color: var(--crimson); border-bottom-color: var(--crimson); }
 
+  /* 分页贴底：分页视图撑满视口，列表不足一屏时页脚仍落在页面底部（列表够长时退回正常流） */
+  #wiki, #power, #rhythm, #realms, #foreshadow {
+    display: flex; flex-direction: column;
+  }
+  #wiki > *, #power > *, #rhythm > *, #realms > *, #foreshadow > * { flex-shrink: 0; }
+  #wiki .pager-host:not(:empty),
+  #power .power-pager,
+  #rhythm .rhythm-pager,
+  #realms .realm-pager,
+  #foreshadow .fs-pager { margin-top: auto; }
+  #realms .battle-section {
+    display: flex; flex-direction: column; flex: 1 0 auto;
+  }
+  #realms .battle-section > * { flex-shrink: 0; }
+  #realms .battle-pager { margin-top: auto; }
+
   /* ---------- 地点志 ---------- */
   #geo .geo-note { max-width: 1040px; font-size: 14px; color: var(--ink-3); }
   #geo .geo-stage-strip {

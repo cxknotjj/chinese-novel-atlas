@@ -90,3 +90,8 @@
   #collections .collection-bar { gap: 4px 10px; }
   #collections .collection-sort { margin-left: 0; max-width: 100%; }
 }
+
+/* 分页贴底：图鉴也是分页视图，列表不足一屏时页脚落在页面底部 */
+#collections { display: flex; flex-direction: column; }
+#collections > * { flex-shrink: 0; }
+#collections .pager-host:not(:empty) { margin-top: auto; }

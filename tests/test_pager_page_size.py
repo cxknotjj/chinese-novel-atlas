@@ -99,5 +99,60 @@ class PagerPageSizeTest(unittest.TestCase):
                 self.assertEqual(out["zero"], 5)
 
 
+class PagerBottomLayoutTest(unittest.TestCase):
+    """分页条贴底：分页视图撑满视口，列表不足一屏时分页仍落在页面底部。"""
+
+    def _assert_layout(self, base: Path, label: str) -> None:
+        html = (base / "viewer.html").read_text(encoding="utf-8")
+        css = read_css(base)
+
+        # 分页视图自身改成纵向 flex，并允许分页容器用 margin-top:auto 吃掉剩余高度
+        self.assertRegex(
+            css,
+            r"#wiki, #power, #rhythm, #realms, #foreshadow \{[^}]*display: flex; flex-direction: column;",
+            f"{label} 分页视图不是纵向 flex，页脚无法贴底")
+        group = re.search(
+            r"#wiki \.pager-host:not\(:empty\),[\s\S]*?#foreshadow \.fs-pager \{([^}]*)\}",
+            css)
+        self.assertIsNotNone(group, f"{label} 缺少分页容器贴底规则")
+        self.assertIn("margin-top: auto", group.group(1), f"{label} 分页容器未吃掉剩余高度")
+        # 境界页有两个分页：战斗区整体撑开，区内分页贴到页面底部
+        self.assertRegex(css, r"#realms \.battle-section \{[^}]*flex: 1 0 auto;",
+                         f"{label} 境界战斗区未撑开剩余高度")
+        self.assertRegex(css, r"#realms \.battle-pager \{ margin-top: auto; \}",
+                         f"{label} 战斗记录分页未贴底")
+
+        # 版图分页移到附注卡之后，才能作为页面最后一个元素贴底
+        power = re.search(r'<template id="tpl-power-page">([\s\S]*?)</template>', html)
+        self.assertIsNotNone(power, f"{label} 缺少 tpl-power-page")
+        block = power.group(1)
+        self.assertLess(block.index('class="power-extra"'), block.index('class="power-pager"'),
+                        f"{label} 版图分页仍在附注卡之前，无法贴底")
+
+        # 可选「图鉴」视图同样是分页页脚
+        feat_css = base / "collections.feature.css"
+        self.assertTrue(feat_css.exists(), f"{label} 缺少 collections.feature.css")
+        self.assertRegex(feat_css.read_text(encoding="utf-8"),
+                         r"#collections \{[^}]*display: flex; flex-direction: column;",
+                         f"{label} 图鉴视图不是纵向 flex")
+        self.assertRegex(feat_css.read_text(encoding="utf-8"),
+                         r"#collections \.pager-host:not\(:empty\) \{ margin-top: auto; \}",
+                         f"{label} 图鉴分页未贴底")
+
+    def test_shared_template_and_vendored_skill(self):
+        for rel in ("template", "skills/novel-atlas/template"):
+            with self.subTest(path=rel):
+                self._assert_layout(ROOT / rel, rel)
+
+    def test_built_demo_page(self):
+        path = ROOT / "demo" / "index.html"
+        if not path.exists():
+            self.skipTest("demo/index.html 尚未构建")
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("#wiki, #power, #rhythm, #realms, #foreshadow", text,
+                      "demo 未包含分页视图贴底规则")
+        self.assertIn("margin-top: auto", text, "demo 未包含分页贴底 margin")
+
+
 if __name__ == "__main__":
     unittest.main()
