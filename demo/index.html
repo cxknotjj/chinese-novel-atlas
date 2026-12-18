@@ -1135,8 +1135,8 @@
     
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     
-    #wiki .wiki-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
-    #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
+    #wiki .wiki-tabs, #realms .realm-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
+    #wiki .wiki-tab, #realms .realm-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) {  input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
@@ -1782,7 +1782,9 @@
 
   /* ---------- 百科 ---------- */
   /* 分类切换条：随内容正常排布，横向可滚动，移动端与桌面共用 */
-  #wiki .wiki-tabs {
+  /* 分类切换条（百科 / 境界共用）：随内容正常排布，横向可滚动，移动端与桌面共用 */
+  #wiki .wiki-tabs,
+  #realms .realm-tabs {
     display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 26px;
     margin: 0 0 2px; padding: 12px 0 0;
     overflow-x: auto; overflow-y: hidden;
@@ -1790,8 +1792,10 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
-  #wiki .wiki-tab {
+  #wiki .wiki-tabs::-webkit-scrollbar,
+  #realms .realm-tabs::-webkit-scrollbar { display: none; }
+  #wiki .wiki-tab,
+  #realms .realm-tab {
     flex: none; position: relative;
     border: 0; border-bottom: 1px solid transparent; background: none;
     padding: 0 0 9px; cursor: pointer; white-space: nowrap;
@@ -1799,14 +1803,19 @@
     color: var(--ink-3);
     transition: color .18s, border-color .18s;
   }
-  #wiki .wiki-tab .n {
+  #wiki .wiki-tab .n,
+  #realms .realm-tab .n {
     font-family: inherit; font-size: 12px; letter-spacing: .04em;
     margin-left: 6px; color: var(--ink-3);
   }
-  #wiki .wiki-tab:hover:not(:disabled) { color: var(--ink); }
-  #wiki .wiki-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
-  #wiki .wiki-tab.on .n { color: var(--crimson); }
-  #wiki .wiki-tab:disabled { opacity: .32; cursor: default; }
+  #wiki .wiki-tab:hover:not(:disabled),
+  #realms .realm-tab:hover:not(:disabled) { color: var(--ink); }
+  #wiki .wiki-tab.on,
+  #realms .realm-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
+  #wiki .wiki-tab.on .n,
+  #realms .realm-tab.on .n { color: var(--crimson); }
+  #wiki .wiki-tab:disabled,
+  #realms .realm-tab:disabled { opacity: .32; cursor: default; }
   #wiki .grid {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 0 46px;
@@ -1883,10 +1892,10 @@
   #rhythm .rhythm-pager,
   #realms .realm-pager,
   #foreshadow .fs-pager { margin-top: auto; }
-  #realms .battle-section {
+  #realms .realm-panel {
     display: flex; flex-direction: column; flex: 1 0 auto;
   }
-  #realms .battle-section > * { flex-shrink: 0; }
+  #realms .realm-panel > * { flex-shrink: 0; }
   #realms .battle-pager { margin-top: auto; }
 
   /* ---------- 地点志 ---------- */
@@ -2475,7 +2484,7 @@
     #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 42vh; }
 
     /* ---------- 百科 ---------- */
-    #wiki .wiki-tabs {
+    #wiki .wiki-tabs, #realms .realm-tabs {
       /* 右缘淡出，暗示还能继续横滑（与顶部卷目条同一处理） */
       -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
       mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
@@ -3570,16 +3579,19 @@
 
 <template id="tpl-realms-page">
   <h2 class="view-title">境界</h2>
-  <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
-  <div class="realm-ladder"></div>
-  <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
-  <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
-  <div class="gantt">
-    <div class="gantt-rows"></div>
-    <div class="gantt-axis" style="margin-left:78px"></div>
+  <div class="realm-tabs"></div>
+  <div class="realm-panel" data-realm-panel="gantt">
+    <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
+    <div class="realm-ladder"></div>
+    <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
+    <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
+    <div class="gantt">
+      <div class="gantt-rows"></div>
+      <div class="gantt-axis" style="margin-left:78px"></div>
+    </div>
+    <div class="realm-pager"></div>
   </div>
-  <div class="realm-pager"></div>
-  <div class="battle-section">
+  <div class="realm-panel battle-section" data-realm-panel="battle">
     <h2><span class="h2-t">战斗记录</span> <span class="n"></span></h2>
     <div class="battle-list"></div>
     <div class="battle-pager"></div>
@@ -4732,7 +4744,7 @@
     home: [], graph: ['entities', 'relations'], wiki: ['entities', 'places', 'concepts'],
     geo: ['entities', 'places'], map: ['entities', 'places', 'spatial'],
     power: ['entities', 'relations', 'places', 'spatial'], rhythm: ['chapters'],
-    realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
+    realms: ['entities', 'relations', 'chapters'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
   const sliceLoads = new Map();
@@ -12954,6 +12966,7 @@
   /* ================= 境界 ================= */
   let realmCharPage = 0;
   let realmBattlePage = 0;
+  let realmTab = 'gantt'; // 顶部标签：gantt 角色境界轨迹 / battle 战斗记录
 
   function renderRealms() {
     const scrollTop = views.realms.scrollTop;
@@ -13087,7 +13100,32 @@
     realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
     const pageBattles = battles.slice(realmBattlePage * battleSize, (realmBattlePage + 1) * battleSize);
 
+    const realmTabs = [
+      { key: 'gantt', title: '角色境界轨迹', total: chars.length },
+      { key: 'battle', title: '战斗记录', total: battles.length }
+    ];
+    // 当前标签没内容（如没有战斗记录）时临时落到有内容的标签，不覆盖用户的选择
+    const activeRealmTab = realmTabs.find(t => t.key === realmTab && t.total)
+      || realmTabs.find(t => t.total) || realmTabs[0];
+
     views.realms.replaceChildren(cloneTpl('tpl-realms-page'));
+    const realmTabBar = views.realms.querySelector('.realm-tabs');
+    realmTabs.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'realm-tab' + (t.key === activeRealmTab.key ? ' on' : '');
+      b.dataset.realmTab = t.key;
+      b.disabled = !t.total;
+      b.append(t.title);
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = t.total;
+      b.append(n);
+      realmTabBar.append(b);
+    });
+    views.realms.querySelectorAll('.realm-panel').forEach(p => {
+      p.hidden = p.dataset.realmPanel !== activeRealmTab.key;
+    });
     const h2ns = views.realms.querySelectorAll('h2 .n');
     h2ns[0].textContent = `${REALMS.length} 级`;
     views.realms.querySelector('.realm-ladder').append(ladder);
@@ -13162,6 +13200,12 @@
       renderRealms();
       const h = [...views.realms.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('战斗记录'));
       if (h) h.scrollIntoView({ block: 'start' });
+    }));
+    views.realms.querySelectorAll('[data-realm-tab]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled || b.dataset.realmTab === realmTab) return;
+      realmTab = b.dataset.realmTab;
+      renderRealms();
+      views.realms.scrollTop = 0;
     }));
     views.realms.scrollTop = scrollTop;
   }

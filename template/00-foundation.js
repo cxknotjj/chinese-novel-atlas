@@ -892,7 +892,7 @@
     home: [], graph: ['entities', 'relations'], wiki: ['entities', 'places', 'concepts'],
     geo: ['entities', 'places'], map: ['entities', 'places', 'spatial'],
     power: ['entities', 'relations', 'places', 'spatial'], rhythm: ['chapters'],
-    realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
+    realms: ['entities', 'relations', 'chapters'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
   const sliceLoads = new Map();

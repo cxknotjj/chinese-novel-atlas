@@ -117,8 +117,8 @@ class PagerBottomLayoutTest(unittest.TestCase):
         self.assertIsNotNone(group, f"{label} 缺少分页容器贴底规则")
         self.assertIn("margin-top: auto", group.group(1), f"{label} 分页容器未吃掉剩余高度")
         # 境界页有两个分页：战斗区整体撑开，区内分页贴到页面底部
-        self.assertRegex(css, r"#realms \.battle-section \{[^}]*flex: 1 0 auto;",
-                         f"{label} 境界战斗区未撑开剩余高度")
+        self.assertRegex(css, r"#realms \.realm-panel \{[^}]*flex: 1 0 auto;",
+                         f"{label} 境界面板未撑开剩余高度")
         self.assertRegex(css, r"#realms \.battle-pager \{ margin-top: auto; \}",
                          f"{label} 战斗记录分页未贴底")
 

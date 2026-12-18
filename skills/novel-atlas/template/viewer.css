@@ -1129,8 +1129,8 @@
     
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     
-    #wiki .wiki-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
-    #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
+    #wiki .wiki-tabs, #realms .realm-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
+    #wiki .wiki-tab, #realms .realm-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) {  input[type=search] { width: 110px; } }
   @media (max-width: 600px) {
@@ -1776,7 +1776,9 @@
 
   /* ---------- 百科 ---------- */
   /* 分类切换条：随内容正常排布，横向可滚动，移动端与桌面共用 */
-  #wiki .wiki-tabs {
+  /* 分类切换条（百科 / 境界共用）：随内容正常排布，横向可滚动，移动端与桌面共用 */
+  #wiki .wiki-tabs,
+  #realms .realm-tabs {
     display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 26px;
     margin: 0 0 2px; padding: 12px 0 0;
     overflow-x: auto; overflow-y: hidden;
@@ -1784,8 +1786,10 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  #wiki .wiki-tabs::-webkit-scrollbar { display: none; }
-  #wiki .wiki-tab {
+  #wiki .wiki-tabs::-webkit-scrollbar,
+  #realms .realm-tabs::-webkit-scrollbar { display: none; }
+  #wiki .wiki-tab,
+  #realms .realm-tab {
     flex: none; position: relative;
     border: 0; border-bottom: 1px solid transparent; background: none;
     padding: 0 0 9px; cursor: pointer; white-space: nowrap;
@@ -1793,14 +1797,19 @@
     color: var(--ink-3);
     transition: color .18s, border-color .18s;
   }
-  #wiki .wiki-tab .n {
+  #wiki .wiki-tab .n,
+  #realms .realm-tab .n {
     font-family: inherit; font-size: 12px; letter-spacing: .04em;
     margin-left: 6px; color: var(--ink-3);
   }
-  #wiki .wiki-tab:hover:not(:disabled) { color: var(--ink); }
-  #wiki .wiki-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
-  #wiki .wiki-tab.on .n { color: var(--crimson); }
-  #wiki .wiki-tab:disabled { opacity: .32; cursor: default; }
+  #wiki .wiki-tab:hover:not(:disabled),
+  #realms .realm-tab:hover:not(:disabled) { color: var(--ink); }
+  #wiki .wiki-tab.on,
+  #realms .realm-tab.on { color: var(--crimson); border-bottom-color: var(--crimson); }
+  #wiki .wiki-tab.on .n,
+  #realms .realm-tab.on .n { color: var(--crimson); }
+  #wiki .wiki-tab:disabled,
+  #realms .realm-tab:disabled { opacity: .32; cursor: default; }
   #wiki .grid {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 0 46px;
@@ -1877,10 +1886,10 @@
   #rhythm .rhythm-pager,
   #realms .realm-pager,
   #foreshadow .fs-pager { margin-top: auto; }
-  #realms .battle-section {
+  #realms .realm-panel {
     display: flex; flex-direction: column; flex: 1 0 auto;
   }
-  #realms .battle-section > * { flex-shrink: 0; }
+  #realms .realm-panel > * { flex-shrink: 0; }
   #realms .battle-pager { margin-top: auto; }
 
   /* ---------- 地点志 ---------- */
@@ -2469,7 +2478,7 @@
     #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 42vh; }
 
     /* ---------- 百科 ---------- */
-    #wiki .wiki-tabs {
+    #wiki .wiki-tabs, #realms .realm-tabs {
       /* 右缘淡出，暗示还能继续横滑（与顶部卷目条同一处理） */
       -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
       mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);

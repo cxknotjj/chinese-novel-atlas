@@ -248,8 +248,8 @@
     
     #readerBar .reader-hint { white-space: normal; font-size: 14px; width: 100%; }
     
-    #wiki .wiki-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
-    #wiki .wiki-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
+    #wiki .wiki-tabs, #realms .realm-tabs { flex-wrap: nowrap; gap: 0 17px; padding-top: 9px; overflow-x: auto; overflow-y: hidden; }
+    #wiki .wiki-tab, #realms .realm-tab { font-size: 14px; letter-spacing: .06em; padding-bottom: 7px; }
   }
   @media (max-width: 800px) {  input[type=search] { width: 110px; } }
   @media (max-width: 600px) {

@@ -107,7 +107,7 @@ class UiPolishStructureTest(unittest.TestCase):
         self.assertIn("#rhythm .rhythm-legend", css, f"{label} 缺少情绪色例样式")
 
         # 手机百科分类条右缘淡出
-        self.assertRegex(css, r"#wiki \.wiki-tabs \{[^}]*mask-image: linear-gradient",
+        self.assertRegex(css, r"#wiki \.wiki-tabs[^{]*\{[^}]*mask-image: linear-gradient",
                          f"{label} 手机百科分类条缺少右缘淡出")
 
         # 死代码清理

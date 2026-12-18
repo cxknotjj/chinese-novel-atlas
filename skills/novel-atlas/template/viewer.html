@@ -514,16 +514,19 @@
 
 <template id="tpl-realms-page">
   <h2 class="view-title">境界</h2>
-  <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
-  <div class="realm-ladder"></div>
-  <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
-  <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
-  <div class="gantt">
-    <div class="gantt-rows"></div>
-    <div class="gantt-axis" style="margin-left:78px"></div>
+  <div class="realm-tabs"></div>
+  <div class="realm-panel" data-realm-panel="gantt">
+    <h2><span class="h2-t">境界阶梯</span> <span class="n"></span></h2>
+    <div class="realm-ladder"></div>
+    <h2><span class="h2-t">各角色境界轨迹</span> <span class="n"></span></h2>
+    <div class="gantt-note">同一境界内由浅到深；突破到下一境界后换色、重新从浅色开始。未记录到的小阶不推断为巅峰。</div>
+    <div class="gantt">
+      <div class="gantt-rows"></div>
+      <div class="gantt-axis" style="margin-left:78px"></div>
+    </div>
+    <div class="realm-pager"></div>
   </div>
-  <div class="realm-pager"></div>
-  <div class="battle-section">
+  <div class="realm-panel battle-section" data-realm-panel="battle">
     <h2><span class="h2-t">战斗记录</span> <span class="n"></span></h2>
     <div class="battle-list"></div>
     <div class="battle-pager"></div>

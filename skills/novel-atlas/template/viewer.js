@@ -894,7 +894,7 @@
     home: [], graph: ['entities', 'relations'], wiki: ['entities', 'places', 'concepts'],
     geo: ['entities', 'places'], map: ['entities', 'places', 'spatial'],
     power: ['entities', 'relations', 'places', 'spatial'], rhythm: ['chapters'],
-    realms: ['entities', 'relations'], foreshadow: ['foreshadows', 'entities', 'chapters'],
+    realms: ['entities', 'relations', 'chapters'], foreshadow: ['foreshadows', 'entities', 'chapters'],
     anomalies: ['entities', 'relations', 'places', 'foreshadows']
   };
   const sliceLoads = new Map();
@@ -9116,6 +9116,7 @@
   /* ================= 境界 ================= */
   let realmCharPage = 0;
   let realmBattlePage = 0;
+  let realmTab = 'gantt'; // 顶部标签：gantt 角色境界轨迹 / battle 战斗记录
 
   function renderRealms() {
     const scrollTop = views.realms.scrollTop;
@@ -9249,7 +9250,32 @@
     realmBattlePage = Math.min(realmBattlePage, battlePages - 1);
     const pageBattles = battles.slice(realmBattlePage * battleSize, (realmBattlePage + 1) * battleSize);
 
+    const realmTabs = [
+      { key: 'gantt', title: '角色境界轨迹', total: chars.length },
+      { key: 'battle', title: '战斗记录', total: battles.length }
+    ];
+    // 当前标签没内容（如没有战斗记录）时临时落到有内容的标签，不覆盖用户的选择
+    const activeRealmTab = realmTabs.find(t => t.key === realmTab && t.total)
+      || realmTabs.find(t => t.total) || realmTabs[0];
+
     views.realms.replaceChildren(cloneTpl('tpl-realms-page'));
+    const realmTabBar = views.realms.querySelector('.realm-tabs');
+    realmTabs.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'realm-tab' + (t.key === activeRealmTab.key ? ' on' : '');
+      b.dataset.realmTab = t.key;
+      b.disabled = !t.total;
+      b.append(t.title);
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = t.total;
+      b.append(n);
+      realmTabBar.append(b);
+    });
+    views.realms.querySelectorAll('.realm-panel').forEach(p => {
+      p.hidden = p.dataset.realmPanel !== activeRealmTab.key;
+    });
     const h2ns = views.realms.querySelectorAll('h2 .n');
     h2ns[0].textContent = `${REALMS.length} 级`;
     views.realms.querySelector('.realm-ladder').append(ladder);
@@ -9324,6 +9350,12 @@
       renderRealms();
       const h = [...views.realms.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith('战斗记录'));
       if (h) h.scrollIntoView({ block: 'start' });
+    }));
+    views.realms.querySelectorAll('[data-realm-tab]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled || b.dataset.realmTab === realmTab) return;
+      realmTab = b.dataset.realmTab;
+      renderRealms();
+      views.realms.scrollTop = 0;
     }));
     views.realms.scrollTop = scrollTop;
   }

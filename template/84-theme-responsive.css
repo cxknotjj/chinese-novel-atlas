@@ -186,7 +186,7 @@
     #legend.mobile-open { left: 8px; right: 8px; bottom: 48px; max-height: 42vh; }
 
     /* ---------- 百科 ---------- */
-    #wiki .wiki-tabs {
+    #wiki .wiki-tabs, #realms .realm-tabs {
       /* 右缘淡出，暗示还能继续横滑（与顶部卷目条同一处理） */
       -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
       mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
