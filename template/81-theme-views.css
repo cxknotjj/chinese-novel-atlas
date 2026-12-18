@@ -30,10 +30,13 @@
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36%);
     mask-image: linear-gradient(90deg, transparent 0, #000 36%);
   }
-  /* 卷首拼贴层：纸底暗纹在最下，云雾 / 远山 / 山脊由后向前叠放（素材来自 FULL_D._assets） */
+  /* 卷首拼贴层：纸底暗纹在最下，云雾 / 远山 / 山脊由后向前叠放（素材来自 FULL_D._assets）
+     每层四缘（左/右/底）羽化，避免素材在容器边缘被裁成硬边 */
   #home .home-hero .hero-art .ha-img {
     position: absolute; right: 0; bottom: 0; height: auto; display: block;
     pointer-events: none; user-select: none;
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
   }
   #home .home-hero .hero-art .ha-paper {
     width: 220%; right: -60%; top: 50%; bottom: auto;
