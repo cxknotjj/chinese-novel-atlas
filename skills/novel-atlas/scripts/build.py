@@ -36,7 +36,7 @@ from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # no
                               emit_json, read_json)
 from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # noqa: E402
                                        ROOT, _inline_stats, asset_source,
-                                       inline_assets, inline_images,
+                                       bg_image_url, inline_assets, inline_images,
                                        load_asset_manifest, load_css_source,
                                        load_viewer_source, resolve_asset_manifest)
 from novel_atlas.export.web import _lazy_stats, _write_lazy_web  # noqa: E402
@@ -57,6 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--with-anomalies", action="store_true",
                     help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据"
                          "（地图等级始终计算，不依赖此开关）")
+    ap.add_argument("--bg-image", default="", metavar="PATH",
+                    help="可选：整页淡水墨背景图（图片路径，图由使用者自备；默认关闭，"
+                         "不传则页面与包体积完全不变）")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
@@ -141,14 +144,23 @@ def main():
                     for p in used_assets if asset_source(tpl_path, p).exists()), 0)
         print(f"素材    {len(used_assets)} 张随 {args.delivery} 形态外链到 assets/，"
               f"约 {size / 1024 / 1024:.2f} MB")
-    # 可选功能模块（图鉴）：只有 atlas 有 collections 切片时才注入样式/脚本/模板，
-    # 无声明书走原模板，页面输出与改动前逐字节一致。
-    features = ("collections",) if data.get("collections") else ()
-    tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir, features=features)
+    # 可选功能模块：图鉴只在 atlas 有 collections 切片时注入；整页背景图只在
+    # 显式传 --bg-image 时注入。都不启用时页面输出与改动前逐字节一致。
+    features = []
+    if data.get("collections"):
+        features.append("collections")
+    if args.bg_image:
+        features.append("bgimage")
+    tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir, features=tuple(features))
     if "collections" in features:
         # 首屏骨架脚本的视图标题表同步补上图鉴，刷新 ?view=collections 不闪总览
         tpl = tpl.replace("foreshadow: '伏笔', anomalies: '疑点' };",
                           "foreshadow: '伏笔', anomalies: '疑点', collections: '图鉴' };")
+    if "bgimage" in features:
+        if "__ATLAS_BG_IMAGE__" not in tpl:
+            raise SystemExit("模板缺少 bgimage.feature.css（__ATLAS_BG_IMAGE__ 占位），无法启用 --bg-image")
+        tpl = tpl.replace("__ATLAS_BG_IMAGE__",
+                          bg_image_url(args.bg_image, asset_mode, out_dir))
 
     if DATA_TAG not in tpl:
         raise SystemExit(f"模板里找不到数据占位 {DATA_TAG}，请检查 {tpl_path}")
@@ -235,6 +247,8 @@ def main():
         files = "、".join(f"{n}({b / 1024:.0f}KB)" for n, b in _inline_stats["files"])
         print(f"图片    内联 {_inline_stats['count']} 张 / 原始 {_inline_stats['bytes'] / 1024:.1f} KB"
               f"（base64 后约 {_inline_stats['bytes'] * 1.34 / 1024:.0f} KB）：{files}")
+    if args.bg_image:
+        print(f"背景    可选整页背景图已启用：{Path(args.bg_image).name}")
     print(f"内容    {data['meta']['title']} · {len(data.get('entities') or [])} 实体 · "
           f"{len(data.get('chapters') or [])} 章 · {len(data.get('foreshadows') or [])} 伏笔")
     if expired:

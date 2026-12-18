@@ -48,13 +48,14 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 | `80-analysis.js` | 势力版图、章节节奏、境界表、伏笔 |
 | `90-search-boot.js` | 全书搜索、启动参数、动画循环初始化 |
 | `85-collections.feature.js` | 可选功能：顶层「图鉴」视图（仅书声明 `collections.json` 时由 build 注入） |
+| `bgimage.feature.css` | 可选功能：整页淡水墨背景（仅 `build.py --bg-image <图片>` 时注入，图由使用者提供，默认关闭） |
 
 ## 修改约定
 
 1. 新逻辑先判断归哪个职责；不要把地图代码塞回 `00-foundation.js`。
 2. 新增模块用两位数字前缀保证拼装顺序，文件名保持小写短横线。
 3. 模块内不写 `(function () { ... })();`，入口已经提供闭包。
-4. 可选功能用 `*.feature.js` / `*.feature.css` / `*.feature.html` 平铺在 `template/`：基础加载器会跳过它们，`build.py` 只在数据里有对应切片（如 `collections`）时按 `viewer.html` 里的 `<!--__ATLAS_FEATURE_COLLECTIONS_*__-->` 占位行注入；无该数据的书占位行整行删除，页面输出与改动前逐字节一致。skill 包限制两级目录，不能把功能文件放进子目录。
+4. 可选功能用 `*.feature.js` / `*.feature.css` / `*.feature.html` 平铺在 `template/`：基础加载器会跳过它们，`build.py` 只在数据里有对应切片（如 `collections`）或显式启用构建参数（如 `--bg-image` 注入 `bgimage.feature.css`）时注入；未启用时页面输出与改动前逐字节一致。skill 包限制两级目录，不能把功能文件放进子目录。
 5. 改完跑：
 
 ```powershell

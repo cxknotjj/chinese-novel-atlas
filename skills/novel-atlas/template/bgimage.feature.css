@@ -1,0 +1,18 @@
+/* 可选功能：整页淡水墨背景（仅 build.py --bg-image 传入图片时注入）。
+   白底图用正片叠底融进纸面，固定层压在最底、不拦交互；内容容器抬到它上面。
+   图片占位由 build.py 替换为 data URI 或 assets/ 相对路径。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("__ATLAS_BG_IMAGE__");
+  background-size: cover;
+  background-position: center 22%;
+  background-repeat: no-repeat;
+  opacity: .2;
+  mix-blend-mode: multiply;
+  filter: saturate(.85) sepia(.2);
+}
+.rail, header, #readerBar, main { position: relative; z-index: 1; }

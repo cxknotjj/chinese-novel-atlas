@@ -2,6 +2,7 @@
 """页面素材：解析 __ASSET__ 占位、读素材清单、把图片/CSS/JS 内联进单文件页。"""
 
 import base64
+import hashlib
 import json
 import re
 import shutil
@@ -115,6 +116,35 @@ def inline_images(text, tpl_path, mode="inline", out_dir=None):
         return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
 
     return ASSET_RE.sub(repl, text)
+
+
+def bg_image_url(src, mode="inline", out_dir=None) -> str:
+    """可选整页背景图（--bg-image）的引用地址。
+
+    single 形态把图内联成 data URI；assets / link 形态拷进 <out>/assets/bg-<sha>.ext
+    并返回相对路径。文件与格式在写任何产物前先校验，避免构建到一半才失败。
+    """
+    p = Path(src)
+    if not p.is_file():
+        raise SystemExit(f"找不到背景图：{src}")
+    mime = MIME.get(p.suffix.lower())
+    if not mime:
+        allow = " / ".join(sorted(MIME))
+        raise SystemExit(f"不支持的背景图格式 {p.suffix}（可用：{allow}）")
+    raw = p.read_bytes()
+    if mode == "link":
+        if out_dir is None:
+            raise SystemExit("link 模式必须提供 out_dir")
+        digest = hashlib.sha1(raw).hexdigest()[:12]
+        rel = f"bg-{digest}{p.suffix.lower()}"
+        dst = Path(out_dir) / "assets" / rel
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(dst.name + ".tmp")
+            tmp.write_bytes(raw)
+            tmp.replace(dst)
+        return f"assets/{rel}"
+    return f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
 
 
 def load_css_source(tpl_path: Path, features=()) -> str:

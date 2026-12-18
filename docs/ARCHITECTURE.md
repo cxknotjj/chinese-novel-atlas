@@ -95,7 +95,7 @@
 2. `novel_atlas/merge/` 下加模块，由 `merge/pipeline.py` 调用
 3. `skills/novel-atlas/references/schema.md` —— 域结构
 4. `novel_atlas/export/` —— 若要进页面，补内联数据
-5. 可选视图功能：`template/<序号>-<name>.feature.js` / `<name>.feature.css` / `<name>.feature.html` + `viewer.html` 占位行，由 `build.py` 按数据注入，无该数据的书页面逐字节不变
+5. 可选功能：`template/<序号>-<name>.feature.js` / `<name>.feature.css` / `<name>.feature.html` + `viewer.html` 占位行，由 `build.py` 按数据注入（如 `collections`）或按构建参数注入（如 `--bg-image` → `bgimage.feature.css`），未启用时页面逐字节不变
 
 ## 4. 单点真相
 

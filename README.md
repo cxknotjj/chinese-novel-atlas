@@ -196,6 +196,7 @@ python scripts/build.py --book "output/我的书" --delivery link  # 站点：in
 - 默认单文件，数据与素材全内嵌，双击即开；顶部进度条按章截断。
 - 只分析了前 N 章也能出页面；首页会标明「档案覆盖到第 N 章」。
 - 疑点视图要数据时加 `--with-anomalies`（读同目录 `anomalies.json`）。
+- 可选整页淡水墨背景：构建时加 `--bg-image <图片路径>`（JPG / PNG / WebP / GIF / SVG，图由使用者自备，不随 skill 内置；默认关闭，不传则页面与包体积完全不变；single 形态内联为 data URI，assets / link 形态拷到 `assets/bg-<hash>.<ext>`）。
 - 要真正只发布前 N 章，用 `project.py --cutoff N` 生成冻结副本，再对副本跑 `build.py`——页面进度条只是浏览器内投影，完整数据仍在文件里。
 
 ### 5. 地图
