@@ -2,7 +2,7 @@
 
 覆盖：hero 用 atlas-kit 内联素材拼贴；世界入口图标恢复为右侧淡水印；侧栏
 底部 Star/反馈保持原版（细金线图标钮方案已按用户要求回滚）；图谱朱砂光环 +
-默认 TopN 标签 + 桌面图例折叠 + 画布纸纹；节奏 20 章均值/爽点/钩子/十字线；
+默认 TopN 标签 + 桌面图例折叠 + 画布纸纹；节奏逐章张力折线/情绪散点/情绪带/钩子/十字线；
 伏笔章号轴；地点详情插画与层级印；百科类型图标 + 首现章签；版图据点分布条。
 
 结构断言同时检查仓库源（template/）与 vendored 副本（skills/novel-atlas/template/），
@@ -97,10 +97,10 @@ class VisualPolishStructureTest(unittest.TestCase):
         self.assertRegex(css, r"\.legend-toggle \{[^}]*display: inline-flex",
                          f"{label} 图例按钮桌面仍不可见")
 
-        # 节奏：20 章均值 + 爽点/钩子 + 十字线
-        self.assertIn("function rhythmMean(win)", analysis, f"{label} 缺少滑动均值")
-        self.assertIn("rhythmMean(20)", analysis, f"{label} 均值窗口不是 20 章")
-        self.assertIn('class="rh-mean"', analysis, f"{label} 缺少均值折线")
+        # 节奏：单条逐章张力折线 + 爽点/钩子 + 十字线（不再叠 20 章均值线）
+        self.assertNotIn("rhythmMean", analysis, f"{label} 仍残留 20 章均值逻辑")
+        self.assertNotIn('class="rh-mean"', analysis, f"{label} 仍残留均值折线")
+        self.assertNotIn("rl-mean", analysis, f"{label} 图例仍残留均值项")
         self.assertIn('class="rh-shuang"', analysis, f"{label} 缺少爽点标记")
         self.assertIn('class="rh-hooks"', analysis, f"{label} 缺少钩子刻度")
         self.assertIn('class="rh-dot"', analysis, f"{label} 缺少情绪散点")
@@ -113,12 +113,13 @@ class VisualPolishStructureTest(unittest.TestCase):
         # 滚动曲线：逐章折线、横向滚动、固定 Y 轴、滚动提示、悬停同时给均值
         self.assertIn('class="rh-raw"', analysis, f"{label} 缺少逐章张力折线")
         self.assertIn("['rl-raw', '逐章张力']", analysis, f"{label} 图例缺少逐章张力")
+        self.assertIn("const rawArea", analysis, f"{label} 缺少逐章折线下方面积")
+        self.assertEqual(analysis.count("class=\"rh-raw\""), 1, f"{label} 逐章折线应唯一")
         self.assertIn("const perCh = compact ? 6 : 7;", analysis, f"{label} 曲线未按章宽拉宽")
         self.assertIn('class="rh-scroll"', analysis, f"{label} 缺少横向滚动区")
         self.assertIn('class="rh-yaxis"', analysis, f"{label} 缺少固定 Y 刻度")
         self.assertIn("rh-scroll-hint", analysis, f"{label} 缺少滚动提示")
         self.assertIn("scroller.scrollLeft = rhythmScrollX", analysis, f"{label} 未保留滚动位置")
-        self.assertIn("均值 ${mean[lo].toFixed(2)}", analysis, f"{label} 悬停未区分逐章张力与均值")
         self.assertIn("rhythmXTicks", analysis, f"{label} 缺少多档章号刻度")
         self.assertIn("#rhythm .rhythm-wrap .rh-scroll", css, f"{label} 缺少横向滚动样式")
         self.assertIn("overflow-x: auto", re.search(r"#rhythm \.rhythm-wrap \.rh-scroll \{[^}]*\}", css).group(0),
@@ -156,7 +157,7 @@ class VisualPolishStructureTest(unittest.TestCase):
         if not path.exists():
             self.skipTest("demo/index.html 尚未构建")
         text = path.read_text(encoding="utf-8")
-        for marker in ("atlasAssetSrc", "renderHeroArt", "rhythmMean", "graph-paper",
+        for marker in ("atlasAssetSrc", "renderHeroArt", "rh-raw", "graph-paper",
                        "wk-ic", "geo-art", "power-meter"):
             self.assertIn(marker, text, f"demo 未包含新美化逻辑 {marker}")
 
