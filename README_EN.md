@@ -77,6 +77,8 @@ Point your agent at `skills/novel-atlas/` (or read its `SKILL.md` directly). No 
 
 Cost reference: 720k characters (500 chapters) costs about ¥5 / $0.7 of model usage.
 
+Time reference (measured): a 10-chapter batch (~30k Chinese characters) takes about 5–8 minutes with DeepSeek-V4.1-Flash at max thinking effort (4 batches: 299–488 s, mean ~6 min); the Python scripts add only seconds.
+
 ## Design decisions worth arguing about
 
 **Foreshadowing staleness is measured by silence, not by age.**
