@@ -2089,8 +2089,11 @@
     border-top: 2px solid var(--ink-2);
   }
   #rhythm .rhythm-legend i.rl-shuang {
-    width: 6px; height: 6px; border-radius: 0; background: var(--crimson);
-    transform: rotate(45deg);
+    width: 8px; height: 8px; border-radius: 0;
+    transform: rotate(45deg) scale(.82);
+  }
+  #rhythm .rhythm-legend i.rl-band {
+    width: 16px; height: 4px; border-radius: 0;
   }
   #rhythm .rhythm-legend i.rl-hook {
     width: 2px; height: 8px; border-radius: 0; background: var(--ink-3); opacity: .55;

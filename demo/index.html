@@ -2095,8 +2095,11 @@
     border-top: 2px solid var(--ink-2);
   }
   #rhythm .rhythm-legend i.rl-shuang {
-    width: 6px; height: 6px; border-radius: 0; background: var(--crimson);
-    transform: rotate(45deg);
+    width: 8px; height: 8px; border-radius: 0;
+    transform: rotate(45deg) scale(.82);
+  }
+  #rhythm .rhythm-legend i.rl-band {
+    width: 16px; height: 4px; border-radius: 0;
   }
   #rhythm .rhythm-legend i.rl-hook {
     width: 2px; height: 8px; border-radius: 0; background: var(--ink-3); opacity: .55;
@@ -12497,7 +12500,7 @@
   /* 节奏曲线几何：SVG 生成与悬停十字线共用同一套坐标，避免两处各算一遍 */
   function rhythmGeometry() {
     const compact = window.matchMedia('(max-width: 900px)').matches;
-    const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 26 : 42;
+    const W = compact ? 372 : 1200, H = compact ? 196 : 260, P = compact ? 30 : 42;
     const minC = CHAPTERS.length ? CHAPTERS[0].ch : 1;
     const maxC = Math.max(CURRENT_CH, minC);
     const X = c => P + ((c - minC) / Math.max(maxC - minC, 1)) * (W - P * 2);
@@ -12518,24 +12521,55 @@
 
   function svgLine() {
     if (!CHAPTERS.length) return '';
-    const { W, H, P, FS, minC, maxC, X, Y } = rhythmGeometry();
+    const { W, H, P, FS, compact, minC, maxC, X, Y } = rhythmGeometry();
     const mean = rhythmMean(20);
     const meanPath = mean.map((t, i) =>
       (i === 0 ? 'M' : 'L') + X(CHAPTERS[i].ch).toFixed(1) + ' ' + Y(t).toFixed(1)).join(' ');
     const meanArea = meanPath +
       `L${X(CHAPTERS[CHAPTERS.length - 1].ch).toFixed(1)} ${Y(0)} L${X(CHAPTERS[0].ch).toFixed(1)} ${Y(0)} Z`;
     const xTicks = [minC, Math.round((minC + maxC) / 2), maxC];
-    // 爽点用朱砂菱形标在点上；钩子章压成底部刻度带（整本书也只占一个 path）
-    const shuangPath = CHAPTERS.filter(c => c.emotion === '爽').map(c => {
+
+    // 逐章情绪：只给非「平」章画散点——「平」占全书近半，画了只是铺一层灰噪点把情绪色糊掉。
+    // 同情绪的点聚合成一条 path（两三千章也不膨胀 DOM）；「爽」用菱形强调，其余用圆点。
+    const dotR = compact ? 1.9 : 2.1;
+    const dotByEmo = {}, bandByEmo = {};
+    let shuangPath = '';
+    const bandY = Y(0) + 4, bandH = 4;
+    const step = (W - P * 2) / Math.max(maxC - minC, 1);
+    const pushBand = (emo, c0, c1) => {
+      const x0 = X(c0) - step / 2;
+      const w = Math.max(X(c1) - X(c0) + step, 0.8);
+      bandByEmo[emo] = (bandByEmo[emo] || '') +
+        `M${x0.toFixed(1)} ${bandY}h${w.toFixed(1)}v${bandH}h${(-w).toFixed(1)}z`;
+    };
+    let segEmo = null, segFrom = 0, segTo = 0;
+    const flushSeg = () => { if (segEmo !== null) pushBand(segEmo, segFrom, segTo); };
+    CHAPTERS.forEach(c => {
+      const emo = EMOTION_COLOR[c.emotion] ? c.emotion : '平';
       const x = X(c.ch), y = Y(c.tension);
-      return `M${x.toFixed(1)} ${(y - 3).toFixed(1)}l3 3-3 3-3-3z`;
-    }).join('');
-    const hookPath = CHAPTERS.filter(c => c.hook).map(c =>
-      `M${X(c.ch).toFixed(1)} ${(Y(0) + 3).toFixed(1)}V${(Y(0) + 7).toFixed(1)}`).join('');
+      if (emo === '爽') {
+        const sz = compact ? 3.0 : 3.4;
+        shuangPath += `M${x.toFixed(1)} ${(y - sz).toFixed(1)}l${sz} ${sz}-${sz} ${sz}-${sz}-${sz}z`;
+      } else if (emo !== '平') {
+        dotByEmo[emo] = (dotByEmo[emo] || '') +
+          `M${(x - dotR).toFixed(1)} ${y.toFixed(1)}a${dotR} ${dotR} 0 1 0 ${dotR * 2} 0a${dotR} ${dotR} 0 1 0 ${-dotR * 2} 0`;
+      }
+      // 底部情绪带：数组相邻且章号连续的同情绪合并成一段
+      if (segEmo !== null && emo === segEmo && c.ch === segTo + 1) { segTo = c.ch; return; }
+      flushSeg();
+      segEmo = emo; segFrom = c.ch; segTo = c.ch;
+    });
+    flushSeg();
+    const hookPath = compact ? '' : CHAPTERS.filter(c => c.hook).map(c =>
+      `M${X(c.ch).toFixed(1)} ${(Y(0) + 11).toFixed(1)}V${(Y(0) + 17).toFixed(1)}`).join('');
+    const dotEls = Object.keys(EMOTION_COLOR).map(emo => dotByEmo[emo]
+      ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.82"/>` : '').join('');
+    const bandEls = Object.keys(EMOTION_COLOR).map(emo => bandByEmo[emo]
+      ? `<path class="rh-band" d="${bandByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="${emo === '平' ? '0.35' : '0.78'}"/>` : '').join('');
 
     return `<svg class="rhythm-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.12"/>
+        <stop offset="0%" stop-color="var(--crimson)" stop-opacity="0.10"/>
         <stop offset="100%" stop-color="var(--crimson)" stop-opacity="0"/>
       </linearGradient></defs>
       ${[0.25, 0.5, 0.75, 1].map(t => `
@@ -12543,13 +12577,12 @@
         <text x="${P - 8}" y="${Y(t) + 3}" font-size="${FS}" fill="var(--ink-3)" text-anchor="end">${t}</text>`).join('')}
       <line x1="${P}" y1="${Y(0)}" x2="${W - P}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1"/>
       <path d="${meanArea}" fill="url(#g1)"/>
-      ${CHAPTERS.map((c, i) => `
-        <circle class="rh-dot" data-i="${i}" cx="${X(c.ch).toFixed(1)}" cy="${Y(c.tension).toFixed(1)}" r="1.8"
-          fill="${EMOTION_COLOR[c.emotion] || 'var(--ink-3)'}" fill-opacity="0.34"/>`).join('')}
+      ${bandEls}
+      ${dotEls}
       <path class="rh-mean" d="${meanPath}" fill="none" stroke="var(--ink-2)" stroke-width="1.8"
         stroke-linejoin="round" stroke-linecap="round" opacity="0.82"/>
       <path class="rh-hooks" d="${hookPath}" fill="none" stroke="var(--ink-3)" stroke-width="1" opacity="0.42"/>
-      <path class="rh-shuang" d="${shuangPath}" fill="var(--crimson)" fill-opacity="0.72"/>
+      <path class="rh-shuang" d="${shuangPath}" fill="${EMOTION_COLOR['爽']}" fill-opacity="0.9"/>
       ${xTicks.map((c, i) => `<text x="${X(c)}" y="${H - 9}" font-size="${FS}" fill="var(--ink-3)" text-anchor="${i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}">第 ${c} 章</text>`).join('')}
       <g class="rh-cross" style="display:none">
         <line class="rh-cross-v" x1="0" y1="0" x2="0" y2="0"/>
@@ -12620,15 +12653,21 @@
     Object.keys(EMOTION_COLOR).forEach(name => {
       const item = document.createElement('span');
       const dot = document.createElement('i');
+      if (name === '爽') dot.className = 'rl-shuang';
       dot.style.background = EMOTION_COLOR[name];
       item.append(dot, document.createTextNode(name));
       box.append(item);
     });
-    [['rl-mean', '20 章均值'], ['rl-shuang', '爽点'], ['rl-hook', '钩子章']].forEach(([cls, text]) => {
+    const legendItems = [['rl-mean', '20 章均值'], ['rl-band', '逐章情绪带']];
+    if (!rhythmGeometry().compact) legendItems.push(['rl-hook', '钩子章']);
+    legendItems.forEach(([cls, text]) => {
       const item = document.createElement('span');
       item.className = 'rl-item';
       const mark = document.createElement('i');
       mark.className = cls;
+      if (cls === 'rl-band') {
+        mark.style.background = `linear-gradient(90deg, ${EMOTION_COLOR['压抑']}, ${EMOTION_COLOR['紧张']}, ${EMOTION_COLOR['爽']}, ${EMOTION_COLOR['平']})`;
+      }
       item.append(mark, document.createTextNode(text));
       box.append(item);
     });
