@@ -16,7 +16,11 @@
   #anomalies .anomaly-summary .home-card {
     box-shadow: none !important;
   }
-  #home .home-card:hover, .home-entries .home-card:hover { transform: none !important; }
+  /* 压平后悬停不留浮起卡片：只允许文字/图标变色，边框回到发丝线、无投影、无位移 */
+  #home .home-card:hover {
+    background: none; border-color: var(--line-2); box-shadow: none;
+    transform: none !important;
+  }
 
   .rail { background: #1B1813; }
   .rail-seal { background: #A3352C; }
@@ -61,7 +65,6 @@
   #home > .home-grid .home-card {
     border-right: 1px solid var(--line-2); padding: 24px 22px 22px;
   }
-  #home > .home-grid .home-card:hover { background: none; }
   .hc-ic { display: none; }
 
   /* 覆盖率：纸面上的一段量尺 */
@@ -88,7 +91,6 @@
     font-size: 16px; color: var(--ink-3); opacity: .7;
     font-family: var(--serif); letter-spacing: 0;
   }
-  #home .home-entries .home-card:hover { background: none; }
   #home .home-entries .home-card:hover .he-ic {
     color: var(--crimson); opacity: .92; background: none;
   }

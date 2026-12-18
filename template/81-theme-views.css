@@ -186,7 +186,7 @@
   #home .home-entries .home-card:hover {
     transform: none;
   }
-  #home .home-entries .home-card:hover .hc-v { color: var(--crimson); }
+  #home .home-entries .home-card:hover .hc-v { color: var(--crimson); text-decoration: none; }
   #home .home-entries .home-card .hc-v { font-size: 20px; margin: 7px 0 5px; }
   #home .home-entries .home-card .hc-k { font-size: 14px; letter-spacing: .12em; }
   #home .home-entries .home-card .hc-n { font-size: 14px; }
