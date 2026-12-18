@@ -466,7 +466,12 @@
 <template id="tpl-power-row">
   <tr>
     <td><button class="power-org"></button><span class="power-sub"></span><div class="power-meter" aria-hidden="true"><span class="pm-v"></span><span class="pm-track"><i></i></span></div></td>
-    <td><div class="power-places"></div></td>
+    <td class="power-places-cell">
+      <details class="power-places-fold">
+        <summary class="power-places-sum"></summary>
+        <div class="power-places"></div>
+      </details>
+    </td>
     <td class="power-first"></td>
     <td><span class="power-status"></span></td>
     <td><div class="power-rel"></div></td>

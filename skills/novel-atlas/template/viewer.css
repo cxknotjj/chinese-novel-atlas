@@ -2040,6 +2040,21 @@
     border-color: var(--line-2);
     font-size: 14px;
   }
+  /* 每行据点清单默认折叠：朱砂＋/－小记 + 条数（与附注卡同一套细节），点开才铺地名签 */
+  #power .power-places-fold summary {
+    display: inline-flex; align-items: baseline; gap: 4px;
+    cursor: pointer; list-style: none;
+    font-family: var(--serif); font-size: 14px; letter-spacing: .04em;
+    color: var(--ink-2);
+  }
+  #power .power-places-fold summary::-webkit-details-marker { display: none; }
+  #power .power-places-fold summary::before {
+    content: "＋"; flex: none; width: 14px; color: var(--crimson);
+    font-family: var(--sans); font-size: 14px; line-height: 1.2;
+  }
+  #power .power-places-fold[open] summary::before { content: "－"; }
+  #power .power-places-fold[open] summary { margin-bottom: 7px; }
+  #power .power-places-fold summary:focus-visible { outline: 1px solid var(--crimson); outline-offset: 2px; }
   
   #power .power-extra-card h3 { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; }
   /* 附注卡默认折叠：朱砂＋/－小记 + 标题 + 条数，细线风格不变 */

@@ -27,7 +27,7 @@ One `atlas/` archive projects into nine main views — overview, character graph
 - **Encyclopedia**: top category tabs with counts (characters / factions, items & creatures / realms / places / concepts); type line icons and first-chapter tags on cards.
 - **Gazetteer**: L1–L4 hierarchy tree; detail view picks a generic illustration by level and place-name type, paired with a crimson level seal.
 - **World map**: multi-layer base art plus a two-scale view (L3 landmark stamps on the main map, a detail drawer for children), in-page layout editor, PNG/SVG export.
-- **Faction map**: faction × stronghold table with inline distribution bars; reference cards (disputed / unassigned / relations) collapsed by default, with the pager above them.
+- **Faction map**: faction × stronghold table with inline distribution bars; each row's stronghold list is collapsed by default to a «+ 据点 N 处» toggle that expands to place names and first chapters; reference cards (disputed / unassigned / relations) collapsed by default, with the pager above them.
 - **Pacing**: one smoothed per-chapter tension curve with emotion-coloured points (爽 as a diamond), a per-chapter emotion ribbon, hook ticks and a hover crosshair; laid out at chapter width and pannable sideways across the whole book, with the Y axis pinned.
 - **Realms**: top navigation with「角色境界轨迹 / 战斗记录」(realm trajectories / battle log); realm ladder, per-character trajectory Gantt chart and paginated battle records.
 - **Foreshadowing**: chapter-number axis (1 → total chapters) marking plant, last mention and payoff positions, with hatched silence spans.

@@ -166,6 +166,22 @@ class VisualPolishStructureTest(unittest.TestCase):
         self.assertIn("const maxPlaces = Math.max(1", analysis, f"{label} 缺少据点最大值")
         self.assertIn("meter.querySelector('.pm-track i').style.width", analysis,
                       f"{label} 分布条未按据点比例设置宽度")
+        # 版图每行据点清单默认折叠：native details 不带 open，缺据点时直接给缺口文案
+        power_row = re.search(r'<template id="tpl-power-row">.*?</template>', html, re.S)
+        self.assertIsNotNone(power_row, f"{label} 缺少版图行模板")
+        self.assertIn('<details class="power-places-fold">', power_row.group(0),
+                      f"{label} 据点清单未用默认折叠的 details")
+        self.assertNotRegex(power_row.group(0), r'<details class="power-places-fold"[^>]*\bopen\b',
+                            f"{label} 据点清单不应默认展开")
+        self.assertIn('class="power-places-sum"', power_row.group(0), f"{label} 缺少据点折叠摘要")
+        self.assertIn("tr.querySelector('.power-places-sum').textContent", analysis,
+                      f"{label} 折叠摘要未写入据点数")
+        self.assertIn("tr.querySelector('.power-places-fold').remove()", analysis,
+                      f"{label} 无据点行应去掉折叠控件")
+        self.assertRegex(css, r"#power \.power-places-fold summary::before \{[^}]*content: \"＋\"",
+                         f"{label} 据点折叠缺少朱砂＋号")
+        self.assertRegex(css, r"#power \.power-places-fold\[open\] summary::before \{ content: \"－\"; \}",
+                         f"{label} 据点展开后未切成－号")
 
     def test_shared_template_and_vendored_skill(self):
         for rel in TEMPLATE_BASES:

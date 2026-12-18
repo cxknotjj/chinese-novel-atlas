@@ -123,6 +123,7 @@ python -m unittest discover -s tests
 - **标签/徽章**：`.chip` 是透明底 + `1px solid var(--line-2)` 直角细线；情绪/状态徽章（`.ch-badge` / `.fs-badge` / `.anomaly-sev`）是透明底 + `1px currentColor` 描边，状态色只留在字与线上。不要用基础区的圆角胶囊或任何填充底色。
 - **按钮选中态**：筛选/分类（`.power-filter.on`、`.wiki-tab.on` 等）是朱砂文字 + 2px 下划线；画布工具条（`#graphTools button.on`、`#map .map-mode button.on`）是朱砂底纸字。不要用基础区的纯黑底。
 - **卡片与列表**：正文里不要再造带底色、圆角或投影的卡片；疑点卡片、版图附加卡、地点志组织卡（`.anomaly-card` / `.power-extra-card` / `.geo-org-card`）都是透明底 + 1px 发丝线行，表格只留横线，指标条只留上下两条线。
+- **折叠明细**：版图每行据点清单（`.power-places-fold`）与附注卡（`.power-extra-card`）都用原生 `<details>` 默认收起，摘要前用朱砂 `＋` / 展开后 `－` 小记，不写 `open` 默认展开；需要铺开的明细列表先折叠，避免长表把页面拉成清单墙。
 - **卷名题签**：每个内页题名是真实 `<h2 class="view-title">…</h2>`（静态页写在 `viewer.html` 模板里，动态页由渲染函数追加），样式由 `.view h2.view-title` 统一（朱砂竖线 + 宋体大字）；不要再用 `#xxx::before { content: "…" }` 画假标题。分区 `h2` 前仍有朱砂菱形小记，卷题通过 `.view h2.view-title:before { content: none }` 取消。
 - **浮层**：`#searchPanel` / `#graphTools` / `#legend` 为 `--paper-2` 底 + 1px 细线、无投影；`#legend` 默认收起为左下角「图例」细线按钮，展开后限高 44vh 并可纵向滚动（手机展开 42vh），真实书 50+ 势力分组要能滚到底，不要改回裁切；展开态复用 `mobile-open` 类名。
 - **图例圆点**：地图图例的「层外关联地点」用 `.dot.out` + `var(--ink-3)`，图谱无连线角色说明用 `.legend-isolated`；不要在模板里写 `style="background:#…"`。

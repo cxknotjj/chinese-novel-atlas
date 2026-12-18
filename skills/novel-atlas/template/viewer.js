@@ -8613,9 +8613,16 @@
         meter.querySelector('.pm-track i').style.width =
           `${r.places.length ? Math.max(r.places.length / maxPlaces * 100, 5) : 0}%`;
       }
-      const placesHost = tr.querySelector('.power-places');
-      if (r.places.length) r.places.slice().sort(byFirstCh).forEach(pl => placesHost.append(placeChip(pl)));
-      else placesHost.append(gapNode('未记录据点（数据缺口）'));
+      // 据点清单默认折叠：只露「＋ 据点 N 处」，点开再列地名与首现章
+      const placesCell = tr.querySelector('.power-places-cell');
+      if (r.places.length) {
+        tr.querySelector('.power-places-sum').textContent = `据点 ${r.places.length} 处`;
+        const placesHost = tr.querySelector('.power-places');
+        r.places.slice().sort(byFirstCh).forEach(pl => placesHost.append(placeChip(pl)));
+      } else {
+        tr.querySelector('.power-places-fold').remove();
+        placesCell.append(gapNode('未记录据点（数据缺口）'));
+      }
       tr.querySelector('.power-first').textContent = r.first ? '第 ' + r.first + ' 章' : '—';
       const status = tr.querySelector('.power-status');
       status.title = r.org.desc || '';
