@@ -28,14 +28,17 @@ def node(pid, x, y, layer, **extra):
     return n
 
 
-def book(places, nodes, regions=None, routes=None):
+def book(places, nodes, regions=None, routes=None, terrain=None, atlas=None):
+    layout = {"mode": "schematic", "canvas": [100, 100],
+              "note": "示意坐标，非经纬度",
+              "regions": regions or [], "nodes": nodes,
+              "routes": routes or [], "atlas": atlas or {}}
+    if terrain is not None:
+        layout["terrain"] = terrain
     return {
         "meta": {"title": "测试书", "chapters": 100},
         "entities": [], "places": places, "spatial_relations": [], "relations": [],
-        "map_layout": {"mode": "schematic", "canvas": [100, 100],
-                       "note": "示意坐标，非经纬度",
-                       "regions": regions or [], "nodes": nodes,
-                       "routes": routes or [], "atlas": {}},
+        "map_layout": layout,
     }
 
 
@@ -165,6 +168,78 @@ class BlockDragModelTest(unittest.TestCase):
         self.assertEqual((out["a"]["x"], out["a"]["y"]), (70, 80))
         self.assertEqual(out["newX"], 10, "当前数据里新增、保存里没有的节点保持原样")
         self.assertEqual(out["poly0"], [5, 5])
+
+    def test_drag_moves_block_terrain_and_free_stamps(self):
+        land = {"id": "r_land", "name": "甲大陆", "shape": "land", "layer": "p_land",
+                "polygon": [[0, 0], [100, 0], [100, 100], [0, 100]]}
+        guo = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
+               "polygon": [[20, 20], [60, 20], [60, 60], [20, 60]]}
+        other = {"id": "r_other", "name": "乙国", "shape": "land", "layer": "p_other",
+                 "polygon": [[70, 70], [90, 70], [90, 90], [70, 90]]}
+        places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_city", "甲城", 3, "p_guo"), place("p_other", "乙国", 2, "p_land")]
+        nodes = [node("p_guo", 40, 40, "p_land"), node("p_city", 45, 45, "p_land"),
+                 node("p_other", 80, 80, "p_land")]
+        terrain = {
+            "ridges": [
+                {"points": [[18, 16], [25, 13]], "width": 1.8, "region": "r_guo", "name": "甲山"},
+                {"points": [[70, 15], [86, 16]], "width": 1.5, "region": "r_other", "name": "乙山"},
+                {"points": [[60, 12], [72, 12]], "width": 1.5, "name": "全局山"},
+            ],
+            "rivers": [{"points": [[17, 40], [23, 53]], "width": 1.2, "region": "r_guo", "name": "甲河"}],
+            "lakes": [{"polygon": [[30, 28], [36, 27], [37, 31]], "region": "r_guo", "name": "甲湖"}],
+        }
+        atlas = {"stamps": [
+            {"asset": "terrain_peak_02", "x": 28, "y": 32, "w": 13, "layer": "p_guo"},
+            {"asset": "terrain_peak_02", "x": 75, "y": 72, "w": 13, "layer": "p_other"},
+            {"asset": "terrain_peak_02", "x": 50, "y": 10, "w": 13},
+            {"asset": "arch_city_wall_01", "attach": "p_city", "w": 5},
+        ]}
+        data = book(places, nodes, regions=[land, guo, other], terrain=terrain, atlas=atlas)
+        out = self._run(data, """
+          api.build();
+          const raw = api.layout();
+          const snap = JSON.parse(JSON.stringify(raw));
+          api.translateLayout('p_guo', null, 5, -3);
+          const s = raw.atlas.stamps;
+          process.stdout.write(JSON.stringify({
+            ridgeIn: raw.terrain.ridges[0].points[0],
+            ridgeOther: raw.terrain.ridges[1].points[0],
+            ridgeGlobal: raw.terrain.ridges[2].points[0],
+            riverIn: raw.terrain.rivers[0].points[0],
+            lakeIn: raw.terrain.lakes[0].polygon[0],
+            stampIn: [s[0].x, s[0].y],
+            stampOther: [s[1].x, s[1].y],
+            stampGlobal: [s[2].x, s[2].y],
+            stampAttach: s[3],
+            oldStamp: [snap.atlas.stamps[0].x, snap.atlas.stamps[0].y]
+          }));
+        """)
+        self.assertEqual(out["ridgeIn"], [23, 13])
+        self.assertEqual(out["ridgeOther"], [70, 15])
+        self.assertEqual(out["ridgeGlobal"], [60, 12])
+        self.assertEqual(out["riverIn"], [22, 37])
+        self.assertEqual(out["lakeIn"], [35, 25])
+        self.assertEqual(out["stampIn"], [33, 29])
+        self.assertEqual(out["stampOther"], [75, 72])
+        self.assertEqual(out["stampGlobal"], [50, 10])
+        self.assertEqual(out["stampAttach"], {"asset": "arch_city_wall_01", "attach": "p_city", "w": 5})
+        self.assertEqual(out["oldStamp"], [28, 32], "拖拽前快照不被原地修改")
+
+    def test_bounds_include_block_terrain_and_free_stamps(self):
+        places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_city", "甲城", 3, "p_guo")]
+        nodes = [node("p_guo", 40, 40, "p_land"), node("p_city", 45, 45, "p_land")]
+        guo = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
+               "polygon": [[30, 30], [50, 30], [50, 50], [30, 50]]}
+        terrain = {"ridges": [{"points": [[18, 12], [25, 13]], "region": "r_guo"}]}
+        atlas = {"stamps": [{"asset": "terrain_peak_02", "x": 56, "y": 62, "w": 13, "layer": "p_guo"}]}
+        data = book(places, nodes, regions=[guo], terrain=terrain, atlas=atlas)
+        out = self._run(data, """
+          api.build();
+          process.stdout.write(JSON.stringify(api.blockBounds('p_guo', null)));
+        """)
+        self.assertEqual(out, {"minX": 18, "minY": 12, "maxX": 56, "maxY": 62})
 
     def test_bounds_cover_block_and_bake_writes_resolved_coords(self):
         places = [place("p_land", "甲大陆", 1), place("p_a", "甲城", 3, "p_land")]

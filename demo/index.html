@@ -7415,6 +7415,10 @@ body::before {
   // 显式 stamp 没写 w 时的默认宽度（画布宽百分比）：绘制、碰撞框、地图编辑器挂建筑共用。
   // 建筑与景物默认压小：8 叠加 attach 的 1.4 倍会占画布宽 11.2%，主图上容易压住周边地点。
   const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };
+  // 自由画布：canvasMode === 'free' 时坐标不再夹在 0–100 生成画布内（编排拖出后自动标记）。
+  function atlasFreeCanvas() {
+    return !!(MAP_LAYOUT && MAP_LAYOUT.canvasMode === 'free');
+  }
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
@@ -7428,6 +7432,12 @@ body::before {
   }
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
+
+  // 地形要素的 region 指向 regions[].id，先映射到该区域的 layer（地点 id）再判断是否在拖拽子树内。
+  function map2dRegionInBlock(layout, inBlock) {
+    const byId = new Map(((layout && layout.regions) || []).map(r => [r.id, r.layer]));
+    return rid => !!(rid && (inBlock(byId.get(rid)) || inBlock(rid)));
+  }
 
   function map2dRegionAtWorld(wx, wy) {
     if (!mapModel || !mapModel.map2d) return null;
@@ -7447,6 +7457,7 @@ body::before {
   function map2dBlockBounds(layout, rootId, regionId) {
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
+    const regionInBlock = map2dRegionInBlock(layout, inBlock);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const add = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -7473,6 +7484,15 @@ body::before {
         rt.curve.forEach(p => add(p[0], p[1]));
       }
     });
+    const terrain = layout.terrain || {};
+    const addPts = pts => (pts || []).forEach(p => { if (Array.isArray(p)) add(p[0], p[1]); });
+    (terrain.ridges || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
+    (terrain.rivers || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
+    (terrain.lakes || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.polygon); });
+    (terrain.islets || []).forEach(f => { if (f && regionInBlock(f.region)) add(f.x, f.y); });
+    ((layout.atlas || {}).stamps || []).forEach(s => {
+      if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
+    });
     return { minX, minY, maxX, maxY };
   }
 
@@ -7480,6 +7500,7 @@ body::before {
     if (!layout || (!dx && !dy)) return;
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
+    const regionInBlock = map2dRegionInBlock(layout, inBlock);
     (layout.nodes || []).forEach(n => {
       if (inBlock(n.place) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
     });
@@ -7500,6 +7521,25 @@ body::before {
       if (!(layerIn || (ps.length && ps.every(inBlock)))) return;
       if (Array.isArray(pr.polygon)) pr.polygon = pr.polygon.map(p => [p[0] + dx, p[1] + dy]);
       if (Array.isArray(pr.label_at)) pr.label_at = [pr.label_at[0] + dx, pr.label_at[1] + dy];
+    });
+    const terrain = layout.terrain || {};
+    const movePts = pts => pts.map(p => (Array.isArray(p) ? [p[0] + dx, p[1] + dy] : p));
+    const moveTerrain = (list, key) => (list || []).forEach(f => {
+      if (!f || !regionInBlock(f.region) || !Array.isArray(f[key])) return;
+      f[key] = movePts(f[key]);
+    });
+    moveTerrain(terrain.ridges, 'points');
+    moveTerrain(terrain.rivers, 'points');
+    moveTerrain(terrain.lakes, 'polygon');
+    (terrain.islets || []).forEach(f => {
+      if (f && regionInBlock(f.region) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
+        f.x += dx; f.y += dy;
+      }
+    });
+    ((layout.atlas || {}).stamps || []).forEach(s => {
+      if (s && !s.attach && inBlock(s.layer) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
+        s.x += dx; s.y += dy;
+      }
     });
   }
 
@@ -7548,6 +7588,10 @@ body::before {
   function mapLayoutSnapshot() {
     const ml = MAP_LAYOUT || {};
     return JSON.parse(JSON.stringify({
+      mode: ml.mode || 'schematic',
+      canvas: ml.canvas || [100, 100],
+      note: ml.note || '',
+      canvasMode: ml.canvasMode || 'bounded',
       nodes: ml.nodes || [],
       regions: ml.regions || [],
       routes: ml.routes || [],
@@ -7561,6 +7605,9 @@ body::before {
   function mapApplySavedLayout(saved) {
     if (!MAP_LAYOUT || !saved || typeof saved !== 'object') return false;
     let applied = false;
+    if (typeof saved.canvasMode === 'string') {
+      MAP_LAYOUT.canvasMode = saved.canvasMode; applied = true;
+    }
     if (Array.isArray(saved.nodes)) {
       const byPlace = new Map(saved.nodes.filter(n => n && n.place).map(n => [n.place, n]));
       (MAP_LAYOUT.nodes || []).forEach(n => {
@@ -8005,6 +8052,8 @@ body::before {
     // 形状跟着子地点的分布走（该凹就凹），并且只在自己的父级轮廓内取格。
     const byRegId = new Map(regions.map(r => [r.id, r]));
     const surfaceGrid = ATLAS_SURFACE_GRID;
+    const RB = atlas2dRegionWorld(allNodes, authored);
+    const SGRID = { grid: surfaceGrid, bounds: RB, gx: RB.gx, gy: RB.gy };
     const surfaceMasks = new Map();
     const groups = new Map();
     regions.forEach(r => {
@@ -8027,11 +8076,11 @@ body::before {
         kernels: c.kernels,
         clip: parent && parent.polygon ? parent.polygon : null
       }));
-      const got = atlas2dSurfaceMasks(items, { grid: surfaceGrid, spread: 1.12 });
+      const got = atlas2dSurfaceMasks(items, Object.assign({ spread: 1.12 }, SGRID));
       got.forEach((mask, id) => {
         surfaceMasks.set(id, mask);
         // 先按自身份额出一个初版轮廓，供下一层子区域当裁剪边界用
-        const s = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+        const s = atlas2dSurfaceFromMask(mask, SGRID);
         if (!s) return;
         const reg = byRegId.get(id);
         if (!reg) return;
@@ -8052,7 +8101,7 @@ body::before {
         if (!cm) return;
         for (let g = 0; g < mask.length; g++) if (cm[g]) mask[g] = 1;
       });
-      const got = atlas2dSurfaceFromMask(mask, { grid: surfaceGrid });
+      const got = atlas2dSurfaceFromMask(mask, SGRID);
       if (got && got.polygon && got.polygon.length >= 3) {
         r.polygon = got.polygon;
         r.holes = got.holes;
@@ -8112,10 +8161,51 @@ body::before {
         再裁回自己的地盘，外扩也不会压到兄弟。
      3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
      4. 派生的 L1 取子 L2 区域并集（节点外框只做兜底），不再包所有素材外框。 */
+  /* ---------- 自由画布：像素场世界范围（内容全在 0–100 时保持旧参数） ---------- */
+  function atlas2dRegionWorld(allNodes, authored) {
+    const G = ATLAS_SURFACE_GRID;
+    const base = { x0: 0, y0: 0, x1: 100, y1: 100, gx: G, gy: G };
+    let minX = 0, minY = 0, maxX = 100, maxY = 100, outside = false;
+    const add = (x, y, mark = true) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      // 只有源坐标越界才算自由画布；素材足迹会自然越出 0–100 一点，不能改变已有书的网格
+      if (mark && (x < 0 || x > 100 || y < 0 || y > 100)) outside = true;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    };
+    (allNodes || []).forEach(n => {
+      add(n.x, n.y);
+      const fp = n._fp;
+      if (fp) {
+        add(n.x - fp.w / 2 - 0.4, n.y - fp.h - 0.3, false);
+        add(n.x + fp.w / 2 + 0.4, n.y + fp.h * 0.25, false);
+      }
+    });
+    (authored || []).forEach(r => {
+      (r.polygon || []).forEach(p => add(p[0], p[1]));
+      if (Array.isArray(r.label_at)) add(r.label_at[0], r.label_at[1]);
+    });
+    if (!outside) return base;
+    // 只向越界的那一侧扩：内容 + 区域半径上限 + 外扩余量，网格密度保持约 0.667 世界单位/格
+    const R = Object.assign({ base: 3.2, step: 1.6, min: 3.2, max: 14 }, ATLAS.regionRadius || {});
+    const margin = Math.max(4, atlasNum(R.max, 14) + Math.max(0, atlasNum(ATLAS.regionPadding, 0.8)) + 2);
+    const x0 = minX < 0 ? minX - margin : 0;
+    const y0 = minY < 0 ? minY - margin : 0;
+    const x1 = maxX > 100 ? maxX + margin : 100;
+    const y1 = maxY > 100 ? maxY + margin : 100;
+    return {
+      x0, y0, x1, y1,
+      gx: Math.max(G, Math.min(360, Math.round(G * (x1 - x0) / 100))),
+      gy: Math.max(G, Math.min(360, Math.round(G * (y1 - y0) / 100))),
+    };
+  }
+
   function buildAtlasRegionsByLandmarks(allNodes, authored, sizing) {
     const G = ATLAS_SURFACE_GRID;
     const padding = Math.max(0, atlasNum(ATLAS.regionPadding, 0.8));
-    const CANVAS = [[0, 0], [100, 0], [100, 100], [0, 100]];
+    const RB = atlas2dRegionWorld(allNodes, authored);
+    const GRID = { grid: G, bounds: RB, gx: RB.gx, gy: RB.gy };
+    const CANVAS = [[RB.x0, RB.y0], [RB.x1, RB.y0], [RB.x1, RB.y1], [RB.x0, RB.y1]];
     const regions = [];
     const byPlace = new Map();
     const shapeOf = place => place.branch === 'ocean' ? 'sea' : place.branch === 'realm' ? 'void' : 'land';
@@ -8196,13 +8286,13 @@ body::before {
         const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
         // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
         const territory = atlas2dSurfaceMasks(
-          items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), { grid: G });
+          items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
         // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
         // 退回只按半径取格，以地标为准。
         const capped = atlas2dSurfaceMasks(
-          items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), { grid: G });
+          items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), GRID);
         const loose = atlas2dSurfaceMasks(
-          items.map(it => Object.assign(shape(it), { clip: it.parentClip || null })), { grid: G });
+          items.map(it => Object.assign(shape(it), { clip: it.parentClip || null })), GRID);
         items.forEach(it => {
           const mask = capped.get(it.id) || loose.get(it.id);
           if (!mask) return;
@@ -8233,18 +8323,18 @@ body::before {
           const km = finalMasks.get(k.id);
           if (!km) return;
           hasKid = true;
-          mask = atlas2dMaskUnion(mask || new Uint8Array(G * G), km);
+          mask = atlas2dMaskUnion(mask || new Uint8Array(RB.gx * RB.gy), km);
         });
         // 没有地标、子级也都没有面：不生成区域面
         if (!mask || !atlas2dMaskCount(mask)) { finalMasks.delete(reg.id); return; }
-        if (hasKid) mask = atlas2dMaskDilate(mask, G, padding);
+        if (hasKid) mask = atlas2dMaskDilate(mask, G, padding, GRID);
         if (reg._territory) {
           const cut = atlas2dMaskIntersect(mask.slice(), reg._territory);
           if (atlas2dMaskCount(cut)) mask = cut;
           // 整块落在父级手写轮廓之外：作者专门画了这块 L2，就以它为准，渲染时不再按父级裁
           else if (authoredPoly) reg.cap = 'authored';
         }
-        const s = atlas2dSurfaceFromMask(mask, { grid: G });
+        const s = atlas2dSurfaceFromMask(mask, GRID);
         if (!s || !s.polygon || s.polygon.length < 3) { finalMasks.delete(reg.id); return; }
         finalMasks.set(reg.id, mask);
         reg.polygon = s.polygon;
@@ -8494,10 +8584,13 @@ body::before {
         }
       });
     }
-    nodes.forEach(n => {
-      n.x = Math.max(2, Math.min(98, n.x));
-      n.y = Math.max(3, Math.min(97, n.y));
-    });
+    // 生成画布（bounded）仍把节点夹回 0–100；自由画布（canvasMode: free）不夹取，显示与编排不受边界限制
+    if (!atlasFreeCanvas()) {
+      nodes.forEach(n => {
+        n.x = Math.max(2, Math.min(98, n.x));
+        n.y = Math.max(3, Math.min(97, n.y));
+      });
+    }
     // L4 收进最近的锚点祖先：建筑要看起来在城/山里，而不是散在野外
     const nodeById = new Map(nodes.map(n => [n.id, n]));
     const chainLen = n => atlas2dAncestorChain(n.id).length;
@@ -8741,6 +8834,79 @@ body::before {
     return buildM1Model(ids, aux);
   }
 
+  /* ---------- 自由画布：内容包围盒、越界判定与取景 ---------- */
+  function map2dContentExtent(model) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    };
+    const addPoly = poly => (poly || []).forEach(p => add(p[0], p[1]));
+    ((model && model.nodes) || []).forEach(n => {
+      if (n.unknown) return;
+      add(n.x, n.y);
+      const fp = n._fp;
+      if (fp) {
+        add(n.x - fp.w / 2, n.y - fp.h);
+        add(n.x + fp.w / 2, n.y + fp.h * 0.25);
+      }
+    });
+    ((model && model.regions) || []).forEach(r => {
+      addPoly(r.polygon);
+      if (Array.isArray(r.label_at)) add(r.label_at[0], r.label_at[1]);
+    });
+    ((model && model.political) || []).forEach(pr => {
+      addPoly(pr.polygon);
+      if (Array.isArray(pr.label_at)) add(pr.label_at[0], pr.label_at[1]);
+    });
+    ((model && model.routes) || []).forEach(rt => addPoly(rt.curve));
+    const terrain = (model && model.terrain) || {};
+    ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => addPoly(f.points)));
+    (terrain.lakes || []).forEach(l => addPoly(l.polygon));
+    (terrain.islets || []).forEach(it => add(it.x, it.y));
+    ((ATLAS && ATLAS.stamps) || []).forEach(s => { if (!s.attach) add(s.x, s.y); });
+    return { minX, minY, maxX, maxY };
+  }
+  function map2dExtentOutside(ext) {
+    if (!ext || !Number.isFinite(ext.minX)) return false;
+    const eps = 0.01;
+    return ext.minX < -eps || ext.minY < -eps || ext.maxX > 100 + eps || ext.maxY > 100 + eps;
+  }
+  function map2dContentOutside(model) {
+    // 以源坐标为准：派生区域面/素材足迹会自然越出 0–100 一点，不算内容越界，
+    // 保证已有书在 0–100 内时取景与改动前逐像素一致。
+    return ((model && model.nodes) || []).some(n => !n.unknown
+      && (!Number.isFinite(n.x) || !Number.isFinite(n.y)
+          || n.x < -0.01 || n.x > 100.01 || n.y < -0.01 || n.y > 100.01));
+  }
+  // 布局原始数据里是否有坐标超出 0–100（编排导出时据此自动写 canvasMode: "free"）
+  function map2dLayoutOutside(layout) {
+    if (!layout) return false;
+    let out = false;
+    const chk = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < -0.01 || x > 100.01 || y < -0.01 || y > 100.01) out = true;
+    };
+    const chkPoly = poly => (poly || []).forEach(p => chk(p[0], p[1]));
+    (layout.nodes || []).forEach(n => chk(n.x, n.y));
+    (layout.regions || []).forEach(r => {
+      chkPoly(r.polygon);
+      if (Array.isArray(r.label_at)) chk(r.label_at[0], r.label_at[1]);
+    });
+    (layout.political_regions || []).forEach(pr => {
+      chkPoly(pr.polygon);
+      if (Array.isArray(pr.label_at)) chk(pr.label_at[0], pr.label_at[1]);
+    });
+    (layout.routes || []).forEach(rt => chkPoly(rt.curve));
+    const terrain = layout.terrain || {};
+    ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => chkPoly(f.points)));
+    (terrain.lakes || []).forEach(l => chkPoly(l.polygon));
+    (terrain.islets || []).forEach(it => chk(it.x, it.y));
+    (((layout.atlas || {}).stamps) || []).forEach(s => { if (!s.attach) chk(s.x, s.y); });
+    return out;
+  }
+
   /* ---------- 画布绘制 ---------- */
   function mapCanvas2d() {
     const canvas = document.getElementById('mapCanvas');
@@ -8790,10 +8956,26 @@ body::before {
         mapView.x = rect.width / 2 - (nMinX + nMaxX) / 2 * mapView.kx;
         mapView.y = rect.height / 2 - (nMinY + nMaxY) / 2 * mapView.ky;
       } else {
-        mapView.kx = baseKx;
-        mapView.ky = baseKy;
-        mapView.k = Math.min(mapView.kx, mapView.ky);
-        mapView.x = 0; mapView.y = 0;
+        const ext = map2dContentExtent(mapModel);
+        if (!map2dContentOutside(mapModel)) {
+          mapView.kx = baseKx;
+          mapView.ky = baseKy;
+          mapView.k = Math.min(mapView.kx, mapView.ky);
+          mapView.x = 0; mapView.y = 0;
+        } else {
+          // 自由画布：取「0–100 生成画布 ∪ 全部内容」的并集，按原横纵比例整体适配到舞台内
+          const x0 = Math.min(0, ext.minX), y0 = Math.min(0, ext.minY);
+          const x1 = Math.max(100, ext.maxX), y1 = Math.max(100, ext.maxY);
+          const pad = Math.max(14, Math.min(rect.width, rect.height) * 0.035);
+          const z = Math.max(0.05, Math.min(
+            (rect.width - pad * 2) / ((x1 - x0) * baseKx),
+            (rect.height - pad * 2) / ((y1 - y0) * baseKy)));
+          mapView.kx = baseKx * z;
+          mapView.ky = baseKy * z;
+          mapView.k = Math.min(mapView.kx, mapView.ky);
+          mapView.x = rect.width / 2 - (x0 + x1) / 2 * mapView.kx;
+          mapView.y = rect.height / 2 - (y0 + y1) / 2 * mapView.ky;
+        }
       }
       mapView.fitKx = mapView.kx; mapView.fitKy = mapView.ky;
     } else {
@@ -8967,30 +9149,43 @@ body::before {
   // 世界 y 的 1 单位在屏幕上只有 x 的 1/3，核的视觉圆在世界坐标里是竖椭圆
   const ATLAS_SURFACE_ASPECT = 3;
 
+  // 像素场网格参数：默认沿用 0–100 生成画布、G×G 方格；传入 bounds 与 gx/gy 时
+  // 把网格铺到更大的世界矩形（自由画布下内容拖出 0–100 后，区域面仍要跟过去）。
+  function atlas2dSurfaceGrid(o, G) {
+    const b = (o && o.bounds) || null;
+    const x0 = b && isFinite(b.x0) ? b.x0 : 0;
+    const y0 = b && isFinite(b.y0) ? b.y0 : 0;
+    const x1 = b && isFinite(b.x1) ? b.x1 : 100;
+    const y1 = b && isFinite(b.y1) ? b.y1 : 100;
+    const gx = (o && o.gx) || G;
+    const gy = (o && o.gy) || G;
+    return { x0, y0, x1, y1, gx, gy, cellX: (x1 - x0) / gx, cellY: (y1 - y0) / gy };
+  }
+
   // 在前景格与空白格之间收集有向边（顺时针绕前景），用于连成闭合环。
-  function atlas2dSurfaceEdges(mask, G) {
-    const key = (i, j) => j * (G + 1) + i;
+  function atlas2dSurfaceEdges(mask, gx, gy) {
+    const key = (i, j) => j * (gx + 1) + i;
     const map = new Map();
     const push = (i0, j0, i1, j1) => {
       const k = key(i0, j0);
       if (!map.has(k)) map.set(k, []);
       map.get(k).push({ to: key(i1, j1), dx: i1 - i0, dy: j1 - j0 });
     };
-    for (let j = 0; j < G; j++) {
-      for (let i = 0; i < G; i++) {
-        if (!mask[j * G + i]) continue;
-        if (!(j > 0 && mask[(j - 1) * G + i])) push(i, j, i + 1, j);
-        if (!(i < G - 1 && mask[j * G + i + 1])) push(i + 1, j, i + 1, j + 1);
-        if (!(j < G - 1 && mask[(j + 1) * G + i])) push(i + 1, j + 1, i, j + 1);
-        if (!(i > 0 && mask[j * G + i - 1])) push(i, j + 1, i, j);
+    for (let j = 0; j < gy; j++) {
+      for (let i = 0; i < gx; i++) {
+        if (!mask[j * gx + i]) continue;
+        if (!(j > 0 && mask[(j - 1) * gx + i])) push(i, j, i + 1, j);
+        if (!(i < gx - 1 && mask[j * gx + i + 1])) push(i + 1, j, i + 1, j + 1);
+        if (!(j < gy - 1 && mask[(j + 1) * gx + i])) push(i + 1, j + 1, i, j + 1);
+        if (!(i > 0 && mask[j * gx + i - 1])) push(i, j + 1, i, j);
       }
     }
     return map;
   }
 
   // 把有向边首尾相接成环；顶点处有多条出边时（对角相接）优先右转。
-  function atlas2dSurfaceLoops(mask, G) {
-    const edges = atlas2dSurfaceEdges(mask, G);
+  function atlas2dSurfaceLoops(mask, gx, gy) {
+    const edges = atlas2dSurfaceEdges(mask, gx, gy);
     const used = new Set();
     const loops = [];
     const turn = (inDx, inDy, dx, dy) => {
@@ -9004,7 +9199,7 @@ body::before {
       if (used.has(start)) return;
       const loop = [];
       let cur = start, inDx = 0, inDy = 0, first = true, guard = 0;
-      while (guard++ < G * G * 2) {
+      while (guard++ < gx * gy * 2) {
         const outs = edges.get(cur);
         if (!outs || !outs.length) break;
         let pick = null;
@@ -9075,11 +9270,13 @@ body::before {
   // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
   // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
   // opts.aspect：世界 y 的 1 单位在屏幕上等于 x 的 1/aspect（主图默认 3；局部图是正方形画布，传 1）
+  // opts.bounds / gx / gy：世界矩形与网格数；不传时等价于 0–100、G×G。
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
+    const gr = atlas2dSurfaceGrid(o, G);
+    const { x0, y0, gx, gy, cellX, cellY } = gr;
     const spread = o.spread || 1.1;
-    const cell = 100 / G;
     const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
     // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
@@ -9087,26 +9284,26 @@ body::before {
     // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
     // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
     const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
-    const owner = new Int16Array(G * G).fill(-1);
-    const best = new Float32Array(G * G).fill(Infinity);
+    const owner = new Int16Array(gx * gy).fill(-1);
+    const best = new Float32Array(gx * gy).fill(Infinity);
     // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
     // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
     const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
         const r = Math.max(0.4, k.r || 1);
-        const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread) / cell));
-        const i1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.x + r * spread) / cell));
-        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * aspect) / cell));
-        const j1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.y + r * spread * aspect) / cell));
+        const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread - x0) / cellX));
+        const i1 = scanAll ? gx - 1 : Math.min(gx - 1, Math.ceil((k.x + r * spread - x0) / cellX));
+        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * aspect - y0) / cellY));
+        const j1 = scanAll ? gy - 1 : Math.min(gy - 1, Math.ceil((k.y + r * spread * aspect - y0) / cellY));
         for (let j = j0; j <= j1; j++) {
-          const wy = (j + 0.5) * cell;
+          const wy = y0 + (j + 0.5) * cellY;
           const ny = (wy - k.y) / (r * aspect);
           for (let i = i0; i <= i1; i++) {
-            const wx = (i + 0.5) * cell;
+            const wx = x0 + (i + 0.5) * cellX;
             const nx = (wx - k.x) / r;
             const q = Math.hypot(nx, ny);
-            const g = j * G + i;
+            const g = j * gx + i;
             // 只在「更靠近自己的核」时才换归属，同级区域因此严格互斥
             if (q < best[g]) { best[g] = q; owner[g] = idx; }
           }
@@ -9115,20 +9312,20 @@ body::before {
     });
     const out = new Map();
     items.forEach((it, idx) => {
-      const mask = new Uint8Array(G * G);
+      const mask = new Uint8Array(gx * gy);
       let any = false;
       const hasClip = !!(it.clip && it.clip.length >= 3);
       const needSpread = !hasClip || !fill;
       const reach = reachOf(it);
       const kernels = it.kernels || [];
-      for (let j = 0; j < G; j++) {
-        const wy = (j + 0.5) * cell;
-        for (let i = 0; i < G; i++) {
-          const g = j * G + i;
+      for (let j = 0; j < gy; j++) {
+        const wy = y0 + (j + 0.5) * cellY;
+        for (let i = 0; i < gx; i++) {
+          const g = j * gx + i;
           if (owner[g] !== idx) continue;
           // 瓜分父级时不看距离，只要求这格离自己的核最近；否则限制在核的势力范围内
           if (needSpread && reach == null && best[g] > spread) continue;
-          const wx = (i + 0.5) * cell;
+          const wx = x0 + (i + 0.5) * cellX;
           // 超出自身半径的格子留空：辖区只在地标周围成形，不铺满父级
           if (reach != null) {
             let ad = Infinity;
@@ -9164,23 +9361,23 @@ body::before {
     for (let g = 0; g < target.length; g++) if (!src[g]) target[g] = 0;
     return target;
   }
-  function atlas2dMaskDilate(mask, G, radius) {
+  function atlas2dMaskDilate(mask, G, radius, opts) {
     const out = mask.slice();
     if (!(radius > 0)) return out;
-    const cell = 100 / G;
-    const rx = Math.max(1, Math.round(radius / cell));
-    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cell));
-    for (let j = 0; j < G; j++) {
-      for (let i = 0; i < G; i++) {
-        if (!mask[j * G + i]) continue;
+    const { gx, gy, cellX, cellY } = atlas2dSurfaceGrid(opts, G);
+    const rx = Math.max(1, Math.round(radius / cellX));
+    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cellY));
+    for (let j = 0; j < gy; j++) {
+      for (let i = 0; i < gx; i++) {
+        if (!mask[j * gx + i]) continue;
         for (let dj = -ry; dj <= ry; dj++) {
           const jj = j + dj;
-          if (jj < 0 || jj >= G) continue;
+          if (jj < 0 || jj >= gy) continue;
           const fy = dj / ry;
           for (let di = -rx; di <= rx; di++) {
             const ii = i + di;
-            if (ii < 0 || ii >= G) continue;
-            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * G + ii] = 1;
+            if (ii < 0 || ii >= gx) continue;
+            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * gx + ii] = 1;
           }
         }
       }
@@ -9192,13 +9389,14 @@ body::before {
   function atlas2dSurfaceFromMask(mask, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
-    const cell = 100 / G;
-    const rings = atlas2dSurfaceLoops(mask, G).map(loop => {
+    const { x0, y0, gx, gy, cellX, cellY } = atlas2dSurfaceGrid(o, G);
+    const tol = Math.min(cellX, cellY) * 2;
+    const rings = atlas2dSurfaceLoops(mask, gx, gy).map(loop => {
       const pts = loop.map(k => {
-        const i = k % (G + 1), j = Math.floor(k / (G + 1));
-        return [i * cell, j * cell];
+        const i = k % (gx + 1), j = Math.floor(k / (gx + 1));
+        return [x0 + i * cellX, y0 + j * cellY];
       });
-      return { pts: atlasChaikin(atlas2dSurfaceSimplify(pts, cell * 2), 3), area: Math.abs(atlas2dSurfaceRingArea(pts)) };
+      return { pts: atlasChaikin(atlas2dSurfaceSimplify(pts, tol), 3), area: Math.abs(atlas2dSurfaceRingArea(pts)) };
     }).filter(r => r.pts.length >= 4);
     if (!rings.length) return null;
     // 被别的环包住就加一层深度：偶数层是外轮廓，奇数层是洞
@@ -11008,6 +11206,9 @@ body::before {
 /* Novel Atlas viewer · 地图交互与编排器
    职责：命中 / 图层 / 时间切片 / 编排面板 / 缩放拖拽 */
 
+  // 编排拖拽到舞台边缘时自动平移视图：状态跨 pointermove 与 rAF 循环共享
+  let mapDragPointer = null, mapEdgePanRaf = 0;
+
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
@@ -11093,23 +11294,53 @@ body::before {
     const st = mapDragStart;
     if (!st) return;
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
-    let dx = (mx - mapView.x) / kx - st.startX;
-    let dy = (my - mapView.y) / ky - st.startY;
-    const b = st.bounds || {};
-    if (Number.isFinite(b.minX) && Number.isFinite(b.maxX)) {
-      dx = Math.max(-b.minX, Math.min(100 - b.maxX, dx));
-    }
-    if (Number.isFinite(b.minY) && Number.isFinite(b.maxY)) {
-      dy = Math.max(-b.minY, Math.min(100 - b.maxY, dy));
-    }
+    const dx = (mx - mapView.x) / kx - st.startX;
+    const dy = (my - mapView.y) / ky - st.startY;
     const stepX = dx - st.applied.x, stepY = dy - st.applied.y;
     if (!stepX && !stepY) return;
     map2dTranslateLayout(MAP_LAYOUT, st.rootId, st.regionId, stepX, stepY);
     map2dTranslateModel(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
+    // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
+    if (MAP_LAYOUT && !atlasFreeCanvas()) {
+      const b = map2dBlockBounds(MAP_LAYOUT, st.rootId, st.regionId);
+      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > 100.01 || b.maxY > 100.01) {
+        MAP_LAYOUT.canvasMode = 'free';
+      }
+    }
     mapDirty = true;
     const saveBtn = document.getElementById('mapEditSave');
     if (saveBtn) saveBtn.disabled = false;
+  }
+  // 拖到舞台边缘 42px 内按距离加速平移视图（最大约 14px/帧），松手即停
+  function mapEdgePanStep() {
+    mapEdgePanRaf = 0;
+    if (!mapDragStart || !mapDragPointer) return;
+    const stage = document.getElementById('mapStage');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const EDGE = 42, MAX_SPEED = 14;
+    const { x: mx, y: my } = mapDragPointer;
+    let vx = 0, vy = 0;
+    if (mx < EDGE) vx = -((EDGE - mx) / EDGE) * MAX_SPEED;
+    else if (mx > rect.width - EDGE) vx = ((mx - (rect.width - EDGE)) / EDGE) * MAX_SPEED;
+    if (my < EDGE) vy = -((EDGE - my) / EDGE) * MAX_SPEED;
+    else if (my > rect.height - EDGE) vy = ((my - (rect.height - EDGE)) / EDGE) * MAX_SPEED;
+    if (vx || vy) {
+      // 指针靠右/靠下时视图往左/往上平移，指针下的世界坐标继续增大，节点才能继续往外拖
+      mapView.x -= vx;
+      mapView.y -= vy;
+      mapApplyBlockDrag(mx, my);
+      drawMap();
+    }
+    mapEdgePanRaf = requestAnimationFrame(mapEdgePanStep);
+  }
+  function mapEdgePanStart() {
+    if (!mapEdgePanRaf) mapEdgePanRaf = requestAnimationFrame(mapEdgePanStep);
+  }
+  function mapEdgePanStop() {
+    if (mapEdgePanRaf) { cancelAnimationFrame(mapEdgePanRaf); mapEdgePanRaf = 0; }
+    mapDragPointer = null;
   }
   function mapPoliticalAt(px, py) {
     if (!mapPoliticalOn || !mapModel || !mapModel.map2d) return null;
@@ -11462,20 +11693,26 @@ body::before {
     if (editSave) editSave.addEventListener('click', () => {
       if (mapEditMode && mapModel && bakeResolvedLayout()) setMapDirty(true);
       const layout = (MAP_LAYOUT || D.map_layout || {});
+      const exported = {
+        mode: layout.mode || 'schematic',
+        canvas: layout.canvas || [100, 100],
+        note: layout.note || '示意坐标、非经纬度，0–100 归一化生成画布；仅作叙事导航，节点位置不代表原文方位与精确比例',
+        nodes: layout.nodes || [],
+        regions: layout.regions || [],
+        routes: layout.routes || [],
+        terrain: layout.terrain || {},
+        atlas: layout.atlas || {},
+        political_regions: layout.political_regions || [],
+        time_slices: layout.time_slices || []
+      };
+      // 编排把坐标拖出 0–100 后自动带 free 标记，apply-layout 与 audit 据此放宽坐标范围检查
+      if (layout.canvasMode === 'free' || map2dLayoutOutside(layout)) exported.canvasMode = 'free';
       const payload = {
         schema: 'novel-atlas/map-layout',
         title: D.meta.title,
         exported_at: new Date().toISOString(),
         note: '节点坐标为示意布局（已含渲染避让/收拢后的最终坐标）；可用 atlas_map.py apply-layout 写回 atlas/spatial.json 与源 spatial.json',
-        map_layout: {
-          nodes: layout.nodes || [],
-          regions: layout.regions || [],
-          routes: layout.routes || [],
-          terrain: layout.terrain || {},
-          atlas: layout.atlas || {},
-          political_regions: layout.political_regions || [],
-          time_slices: layout.time_slices || []
-        }
+        map_layout: exported
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -11750,6 +11987,10 @@ body::before {
         } else if (mapDragNode) {
           mapDragStart = mapBeginBlockDrag(px, py, mapDragNode, null);
         }
+        if (mapDragStart) {
+          mapDragPointer = { x: px, y: py };
+          mapEdgePanStart();
+        }
       }
       canvas.classList.add('dragging');
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
@@ -11761,6 +12002,7 @@ body::before {
       if (mapDragStart) {
         if (!mapEditMode) return;
         if (mapLast && Math.hypot(e.clientX - mapLast.x, e.clientY - mapLast.y) > 3) mapMoved = true;
+        mapDragPointer = { x: mx, y: my };
         mapApplyBlockDrag(mx, my);
         drawMap();
         return;
@@ -11787,6 +12029,7 @@ body::before {
     canvas.onpointerup = e => {
       if (mapDragStart) {
         const st = mapDragStart;
+        mapEdgePanStop();
         mapDragNode = null; mapDragRegion = null; mapDragStart = null;
         if (mapEditMode) {
           mapEditSelected = st.nodeId || null;
@@ -11794,6 +12037,8 @@ body::before {
           mapModel = computeMapModel();
           if (bakeResolvedLayout()) setMapDirty(true);
           refreshMapInspector();
+          // 松手后内容若已拖出 0–100，重新按「0–100 ∪ 内容」适配取景
+          if (map2dContentOutside(mapModel)) mapFit();
           drawMap();
         } else if (!mapMoved && st.nodeId) {
           activateMapNode(st.nodeId);
@@ -11813,6 +12058,7 @@ body::before {
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);
     };
     canvas.onpointercancel = e => {
+      mapEdgePanStop();
       mapDragNode = null; mapDragRegion = null; mapDragStart = null;
       mapPanning = false; mapLast = null; mapPressNode = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);

@@ -85,6 +85,12 @@
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
+  // 地形要素的 region 指向 regions[].id，先映射到该区域的 layer（地点 id）再判断是否在拖拽子树内。
+  function map2dRegionInBlock(layout, inBlock) {
+    const byId = new Map(((layout && layout.regions) || []).map(r => [r.id, r.layer]));
+    return rid => !!(rid && (inBlock(byId.get(rid)) || inBlock(rid)));
+  }
+
   function map2dRegionAtWorld(wx, wy) {
     if (!mapModel || !mapModel.map2d) return null;
     let best = null, bestLv = -1, bestArea = Infinity;
@@ -103,6 +109,7 @@
   function map2dBlockBounds(layout, rootId, regionId) {
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
+    const regionInBlock = map2dRegionInBlock(layout, inBlock);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const add = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -129,6 +136,15 @@
         rt.curve.forEach(p => add(p[0], p[1]));
       }
     });
+    const terrain = layout.terrain || {};
+    const addPts = pts => (pts || []).forEach(p => { if (Array.isArray(p)) add(p[0], p[1]); });
+    (terrain.ridges || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
+    (terrain.rivers || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
+    (terrain.lakes || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.polygon); });
+    (terrain.islets || []).forEach(f => { if (f && regionInBlock(f.region)) add(f.x, f.y); });
+    ((layout.atlas || {}).stamps || []).forEach(s => {
+      if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
+    });
     return { minX, minY, maxX, maxY };
   }
 
@@ -136,6 +152,7 @@
     if (!layout || (!dx && !dy)) return;
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
+    const regionInBlock = map2dRegionInBlock(layout, inBlock);
     (layout.nodes || []).forEach(n => {
       if (inBlock(n.place) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
     });
@@ -156,6 +173,25 @@
       if (!(layerIn || (ps.length && ps.every(inBlock)))) return;
       if (Array.isArray(pr.polygon)) pr.polygon = pr.polygon.map(p => [p[0] + dx, p[1] + dy]);
       if (Array.isArray(pr.label_at)) pr.label_at = [pr.label_at[0] + dx, pr.label_at[1] + dy];
+    });
+    const terrain = layout.terrain || {};
+    const movePts = pts => pts.map(p => (Array.isArray(p) ? [p[0] + dx, p[1] + dy] : p));
+    const moveTerrain = (list, key) => (list || []).forEach(f => {
+      if (!f || !regionInBlock(f.region) || !Array.isArray(f[key])) return;
+      f[key] = movePts(f[key]);
+    });
+    moveTerrain(terrain.ridges, 'points');
+    moveTerrain(terrain.rivers, 'points');
+    moveTerrain(terrain.lakes, 'polygon');
+    (terrain.islets || []).forEach(f => {
+      if (f && regionInBlock(f.region) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
+        f.x += dx; f.y += dy;
+      }
+    });
+    ((layout.atlas || {}).stamps || []).forEach(s => {
+      if (s && !s.attach && inBlock(s.layer) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
+        s.x += dx; s.y += dy;
+      }
     });
   }
 
