@@ -171,6 +171,23 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --bo
 
 只从 `atlas-kit/manifest.json` 中 `web: true` 的资产里选，景物素材作为 `stamps`，支撑素材由渲染器自动取用。
 
+**`place_type` 一览**：`places[].type` 与 manifest 可摆放素材的 `place_type` 共用以下 10 种枚举（L1 不写，继续用 `branch`；`base` 与 `support` 素材不写 `place_type`）：
+
+| `place_type` | 含义 | 对应素材（asset id） |
+|---|---|---|
+| `city` | 城郭 / 王都 | `arch_city_wall_01` |
+| `town` | 市镇 | `geo_l3_town_01` |
+| `village` | 村落 / 山寨 | `arch_village_01` |
+| `market` | 坊市 / 集市 / 商铺街 | `geo_l3_market_01` |
+| `sect` | 宗门 / 殿宇 | `arch_sect_gate_01`、`geo_l4_grand_hall_01` |
+| `cave` | 洞府 / 秘境 / 禁地 / 福地 | `arch_cave_01` |
+| `pass` | 关隘 / 要塞 | `arch_pass_01` |
+| `island` | 岛 / 礁 | `geo_l3_island_reef_01` |
+| `mountain` | 山 / 峰 / 岭 / 谷 / 林 / 沙漠 | `terrain_far_02`、`terrain_peak_01`、`terrain_ridge_01`、`terrain_slope_01` |
+| `water` | 湖 / 河 / 海 / 泉 / 潭 / 瀑布 | `water_cloud_01`、`water_bank_02` |
+
+自动配图优先读 `places[].type`，从同 `place_type` 素材池里按地点 id 确定性哈希挑一张；显式 `atlas.stamps` 仍优先，没有 `type` 时回退旧名称规则。具体清单以 `atlas-kit/manifest.json` 为准。
+
 摆放规则：
 
 - 建筑优先 `attach` 到地点节点，`markerOffset` 控制与标记的距离；节点被层筛选隐藏时，建筑自动不画。
