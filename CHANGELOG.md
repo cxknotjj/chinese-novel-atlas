@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.20.0 — 2026-12-19
+
+**地图区块大小 / 位置与同级重叠检查。**
+
+### 地图与数据
+
+- **编排检查器**：选中区块（或节点时取其所在最深区块）显示范围 `x/y`、宽高、中心点、面积与画布占比，以及与同级区块（同 `level`）的重叠列表和占较小块比例；重叠项用强调色标出，无重叠显示「无」。
+- **前端模型**：新增 `map2dRegionBounds` / `map2dRegionArea` / `map2dRegionOverlap` / `map2dBlockMetrics` / `map2dBlockRegionOf`，支持 `parts` 与 `holes`，包围盒快速排除后 64×64 采样求交。
+- **静态审计**：`atlas_map.py audit` 新增同级区块重叠检查（`novel_atlas/map/overlap.py`），同一 `level` 的手写 `regions` 重叠面积 ≥ 较小块 0.5% 时输出 warning，不阻断构建；阈值登记在 `map/contracts.py` 并生成到 `schema-spatial.md`。
+- **文档与测试**：`map.md`、`web-contract.md`、`功能文档.md`、`ARCHITECTURE.md` 同步；新增 `tests/test_map_block_metrics.py` 覆盖几何计算、审计 warning 与前端模型指标。
+
 ## 4.19.0 — 2026-12-19
 
 **地点新增语义类型 `places[].type`，自动配图按 manifest `place_type` 选素材。**

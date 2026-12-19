@@ -13,10 +13,11 @@ from ..diagnostics import Report
 from .common import _is_int, is_num, point_in_poly
 from .context import atlas_asset_ids, atlas_asset_types
 from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
-                        MARKER_TYPES, NOTE_MAX, REGION_RADIUS_DEFAULTS,
-                        REGION_RADIUS_WARN, REGION_SHAPES, REGION_SIZINGS,
-                        ROUTE_KINDS, STAMP_POLICIES, STAMP_W_RECOMMENDED,
-                        STAMP_W_WARN, TERRAIN_KEYS)
+                        MARKER_TYPES, NOTE_MAX, REGION_OVERLAP_MIN_RATIO,
+                        REGION_RADIUS_DEFAULTS, REGION_RADIUS_WARN, REGION_SHAPES,
+                        REGION_SIZINGS, ROUTE_KINDS, STAMP_POLICIES,
+                        STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS)
+from .overlap import find_region_overlaps
 from .spatial import check_spatial_relations
 
 
@@ -316,6 +317,13 @@ def audit_data(data: dict, root: Path) -> dict:
                     report.warn("map",
                         f"{where}.name「{r['name']}」与 layer 地点「{pname}」不一致；"
                         "区域名应与层根同名，不额外加大陆/海域/秘境等后缀")
+    for hit in find_region_overlaps(regions, levels, min_ratio=REGION_OVERLAP_MIN_RATIO):
+        a, b = hit["a"], hit["b"]
+        report.warn("map",
+                    f"同级区块重叠：{a.get('name') or a.get('id')}（{a.get('id')}）与 "
+                    f"{b.get('name') or b.get('id')}（{b.get('id')}）重叠约 "
+                    f"{hit['ratio'] * 100:.1f}%（占较小块，L{hit['level']}）；"
+                    "同级区块应互不覆盖，请调整区域多边形")
 
     node_places: set[str] = set()
     node_layers: set[str] = set()

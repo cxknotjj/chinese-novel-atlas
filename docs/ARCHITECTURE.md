@@ -88,7 +88,7 @@
 1. `template/50-map-model.js` —— 建模；`attrs` 里的布局类键要加进 `LAYOUT_ATTR_KEYS`，否则会被 `attrs_safe` 整体替换掉
 2. `template/60-map-surface.js` —— 绘制
 3. `skills/novel-atlas/references/web-contract.md` + `schema-spatial.md` —— 字段契约
-4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）
+4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同级区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning
 5. `tests/` —— 建模与审计各一条
 
 ### 加一个 atlas 域

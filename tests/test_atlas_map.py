@@ -26,9 +26,9 @@ def P(pid, name, level, parent=None, map_layer=False):
     return p
 
 
-def R(rid, name, layer, shape="land"):
+def R(rid, name, layer, shape="land", polygon=None):
     return {"id": rid, "name": name, "shape": shape, "layer": layer,
-            "polygon": [[0, 0], [10, 0], [10, 10]]}
+            "polygon": polygon or [[0, 0], [10, 0], [10, 10]]}
 
 
 def N(place, layer):
@@ -173,9 +173,10 @@ class MapLayerAuditTest(unittest.TestCase):
                 P("p_mijing", "某秘境", 2, "p_sea", map_layer=True),
             ],
             "map_layout": layout(
-                [R("r_yueguo", "甲国", "p_yueguo"),
-                 R("r_sea", "某海域", "p_sea", "sea"),
-                 R("r_mijing", "某秘境", "p_mijing", "void")],
+                [R("r_yueguo", "甲国", "p_yueguo", polygon=[[0, 0], [40, 0], [40, 40], [0, 40]]),
+                 R("r_sea", "某海域", "p_sea", "sea", [[0, 50], [100, 50], [100, 100], [0, 100]]),
+                 R("r_mijing", "某秘境", "p_mijing", "void",
+                   [[50, 0], [90, 0], [90, 40], [50, 40]])],
                 [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_yueguo"),
                  N("p_sea", "p_sea"), N("p_mijing", "p_mijing")]),
         }

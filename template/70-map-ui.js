@@ -355,6 +355,37 @@
         : '拖拽改坐标';
       if (tip) tip.textContent = '保存到本浏览器；导出 JSON 用 apply-layout 写回';
     }
+    const blockRegion = region || (nodeId ? map2dBlockRegionOf(nodeId) : null);
+    const metrics = blockRegion ? map2dBlockMetrics(blockRegion.id) : null;
+    const blockBox = document.getElementById('miBlock');
+    if (blockBox) {
+      if (!metrics || !metrics.bounds) {
+        blockBox.hidden = true;
+        blockBox.replaceChildren();
+      } else {
+        const b = metrics.bounds;
+        const pct = metrics.area / 100;
+        const line1 = document.createElement('div');
+        const prefix = region ? '' : `所在区块「${metrics.name}」 · `;
+        line1.textContent = `${prefix}范围 x ${b.minX.toFixed(1)}–${b.maxX.toFixed(1)}`
+          + ` · y ${b.minY.toFixed(1)}–${b.maxY.toFixed(1)}`
+          + ` · 大小 ${b.width.toFixed(1)}×${b.height.toFixed(1)}`
+          + ` · 中心 (${b.cx.toFixed(1)}, ${b.cy.toFixed(1)})`
+          + ` · 面积 ${metrics.area.toFixed(1)}（画布占比 ${pct.toFixed(1)}%）`;
+        const line2 = document.createElement('div');
+        if (metrics.overlaps.length) {
+          line2.className = 'mi-overlap';
+          const top = metrics.overlaps.slice(0, 3)
+            .map(o => `${o.name} ${(o.ratio * 100).toFixed(1)}%`).join('、');
+          const more = metrics.overlaps.length > 3 ? ` 等 ${metrics.overlaps.length} 个` : '';
+          line2.textContent = `与同级区块重叠（占较小块）：${top}${more}`;
+        } else {
+          line2.textContent = '与同级区块重叠（占较小块）：无';
+        }
+        blockBox.replaceChildren(line1, line2);
+        blockBox.hidden = false;
+      }
+    }
     host.querySelectorAll('.mi-node-only').forEach(el => { el.hidden = !!region; });
     const layerSel = document.getElementById('miLayer');
     layerSel.disabled = !place;

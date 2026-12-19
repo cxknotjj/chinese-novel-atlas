@@ -708,6 +708,11 @@
   .map-inspector .mi-head { display: inline-flex; align-items: baseline; gap: 7px; }
   .map-inspector .mi-head b { color: var(--ink); font-weight: 600; }
   .map-inspector .mi-head span, .map-inspector .mi-tip { color: var(--ink-3); font-size: 14px; }
+  .map-inspector .mi-block {
+    flex-basis: 100%; display: flex; flex-direction: column; gap: 2px;
+    color: var(--ink-2); font-size: 14px; line-height: 1.5;
+  }
+  .map-inspector .mi-block .mi-overlap { color: var(--crimson); }
   .map-inspector label { display: inline-flex; align-items: center; gap: 5px; }
   .map-inspector select {
     border: 1px solid var(--line); border-radius: 5px; background: #fff;
@@ -3799,6 +3804,7 @@ body::before {
       </label>
       <button id="miAttach" class="mi-node-only">挂到节点</button>
       <button id="miRemoveStamp" class="mi-node-only">移除该节点底件</button>
+      <div class="mi-block" id="miBlock" hidden></div>
       <span class="mi-tip">保存到本浏览器；导出 JSON 用 apply-layout 写回</span>
     </div>
     <div class="map-subbar">
@@ -7526,6 +7532,104 @@ body::before {
       if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
     });
     return { minX, minY, maxX, maxY };
+  }
+
+  /* ---------- 区块指标：大小 / 位置 / 同级重叠 ---------- */
+  // 与 scripts/novel_atlas/map/overlap.py 同口径：同级 = level 相同，重叠比例 = 交集 / 较小块。
+  const MAP_REGION_OVERLAP_MIN = 0.005;
+  const MAP_REGION_OVERLAP_GRID = 64;
+  function map2dRegionParts(r) {
+    if (!r) return [];
+    if (Array.isArray(r.parts) && r.parts.length) return r.parts;
+    if (Array.isArray(r.polygon) && r.polygon.length >= 3) {
+      return [{ polygon: r.polygon, holes: r.holes || [] }];
+    }
+    return [];
+  }
+  function map2dRegionBounds(r) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    };
+    map2dRegionParts(r).forEach(part => (part.polygon || []).forEach(p => add(p[0], p[1])));
+    if (!Number.isFinite(minX)) return null;
+    return {
+      minX, minY, maxX, maxY,
+      width: maxX - minX, height: maxY - minY,
+      cx: (minX + maxX) / 2, cy: (minY + maxY) / 2
+    };
+  }
+  function map2dRegionArea(r) {
+    let total = 0;
+    map2dRegionParts(r).forEach(part => {
+      let a = Math.abs(atlas2dArea(part.polygon || []));
+      (part.holes || []).forEach(h => { a -= Math.abs(atlas2dArea(h)); });
+      total += Math.max(0, a);
+    });
+    return total;
+  }
+  function map2dRegionContains(r, x, y) {
+    const pt = [x, y];
+    return map2dRegionParts(r).some(part =>
+      atlas2dPolyContains(pt, part.polygon || [])
+      && !(part.holes || []).some(h => atlas2dPolyContains(pt, h)));
+  }
+  function map2dRegionOverlap(a, b) {
+    const ba = map2dRegionBounds(a), bb = map2dRegionBounds(b);
+    if (!ba || !bb) return { area: 0, ratio: 0 };
+    const x0 = Math.max(ba.minX, bb.minX), x1 = Math.min(ba.maxX, bb.maxX);
+    const y0 = Math.max(ba.minY, bb.minY), y1 = Math.min(ba.maxY, bb.maxY);
+    if (x1 <= x0 || y1 <= y0) return { area: 0, ratio: 0 };
+    const denom = Math.min(map2dRegionArea(a), map2dRegionArea(b));
+    if (!(denom > 0)) return { area: 0, ratio: 0 };
+    const N = MAP_REGION_OVERLAP_GRID;
+    let hit = 0;
+    for (let j = 0; j < N; j++) {
+      const y = y0 + (j + 0.5) * (y1 - y0) / N;
+      for (let i = 0; i < N; i++) {
+        const x = x0 + (i + 0.5) * (x1 - x0) / N;
+        if (map2dRegionContains(a, x, y) && map2dRegionContains(b, x, y)) hit++;
+      }
+    }
+    // 采样在边界会有误差，交集面积不超过较小块本身
+    const area = Math.min((x1 - x0) * (y1 - y0) * hit / (N * N), denom);
+    return { area, ratio: area / denom };
+  }
+  function map2dBlockRegionOf(placeId) {
+    if (!placeId || !mapModel || !mapModel.map2d) return null;
+    const list = mapModel.regions || [];
+    let best = null;
+    atlas2dAncestorChain(placeId).forEach(p => {
+      const r = list.find(x => x.layer === p.id);
+      if (r && (!best || (r.level || 1) > (best.level || 1))) best = r;
+    });
+    return best;
+  }
+  function map2dBlockMetrics(regionId) {
+    const list = (mapModel && mapModel.regions) || [];
+    const region = list.find(r => r.id === regionId);
+    if (!region) return null;
+    const bounds = map2dRegionBounds(region);
+    const area = map2dRegionArea(region);
+    const level = region.level || 1;
+    const overlaps = [];
+    list.forEach(other => {
+      if (other === region || (other.level || 1) !== level) return;
+      const res = map2dRegionOverlap(region, other);
+      if (res.ratio >= MAP_REGION_OVERLAP_MIN) {
+        overlaps.push({
+          id: other.id, name: other.name || other.id, level: other.level || 1,
+          area: res.area, ratio: res.ratio
+        });
+      }
+    });
+    overlaps.sort((a, b) => b.ratio - a.ratio);
+    return {
+      id: region.id, name: region.name || region.id, level,
+      derived: !!region.derived, bounds, area, overlaps
+    };
   }
 
   function map2dTranslateLayout(layout, rootId, regionId, dx, dy) {
@@ -11590,6 +11694,37 @@ body::before {
         ? `最终坐标 (${modelNode.x.toFixed(1)}, ${modelNode.y.toFixed(1)}) · 拖拽改坐标`
         : '拖拽改坐标';
       if (tip) tip.textContent = '保存到本浏览器；导出 JSON 用 apply-layout 写回';
+    }
+    const blockRegion = region || (nodeId ? map2dBlockRegionOf(nodeId) : null);
+    const metrics = blockRegion ? map2dBlockMetrics(blockRegion.id) : null;
+    const blockBox = document.getElementById('miBlock');
+    if (blockBox) {
+      if (!metrics || !metrics.bounds) {
+        blockBox.hidden = true;
+        blockBox.replaceChildren();
+      } else {
+        const b = metrics.bounds;
+        const pct = metrics.area / 100;
+        const line1 = document.createElement('div');
+        const prefix = region ? '' : `所在区块「${metrics.name}」 · `;
+        line1.textContent = `${prefix}范围 x ${b.minX.toFixed(1)}–${b.maxX.toFixed(1)}`
+          + ` · y ${b.minY.toFixed(1)}–${b.maxY.toFixed(1)}`
+          + ` · 大小 ${b.width.toFixed(1)}×${b.height.toFixed(1)}`
+          + ` · 中心 (${b.cx.toFixed(1)}, ${b.cy.toFixed(1)})`
+          + ` · 面积 ${metrics.area.toFixed(1)}（画布占比 ${pct.toFixed(1)}%）`;
+        const line2 = document.createElement('div');
+        if (metrics.overlaps.length) {
+          line2.className = 'mi-overlap';
+          const top = metrics.overlaps.slice(0, 3)
+            .map(o => `${o.name} ${(o.ratio * 100).toFixed(1)}%`).join('、');
+          const more = metrics.overlaps.length > 3 ? ` 等 ${metrics.overlaps.length} 个` : '';
+          line2.textContent = `与同级区块重叠（占较小块）：${top}${more}`;
+        } else {
+          line2.textContent = '与同级区块重叠（占较小块）：无';
+        }
+        blockBox.replaceChildren(line1, line2);
+        blockBox.hidden = false;
+      }
     }
     host.querySelectorAll('.mi-node-only').forEach(el => { el.hidden = !!region; });
     const layerSel = document.getElementById('miLayer');

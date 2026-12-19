@@ -27,6 +27,9 @@ STAMP_W_BUILDING_STAMP_IDS = ("geo_l3_market_01", "geo_l3_town_01", "geo_l4_gran
 STAMP_W_BUILDING_DEFAULT = 2.25
 STAMP_W_RECOMMENDED = (3, 5.5)
 STAMP_W_WARN = 6
+# 同级区块重叠判定：交集面积 / 较小块面积 ≥ 0.5% 时审计 warning；64×64 网格采样。
+REGION_OVERLAP_MIN_RATIO = 0.005
+REGION_OVERLAP_GRID = 64
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
                  "travel_path", "road", "river", "separated_by", "in_between")
@@ -75,6 +78,8 @@ MAP_CONTRACT_ROWS = (
      + " / ".join(f"`{v}`" for v in STAMP_W_BUILDING_STAMP_IDS)
      + f"）默认 {STAMP_W_BUILDING_DEFAULT}",
      " / ".join(f"{k} {v}" for k, v in STAMP_W_DEFAULTS.items())),
+    ("同级区块重叠判定", f"同一 `level` 的手写区域多边形采样求交；交集面积 ≥ 较小块 "
+     f"{REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),
     ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",

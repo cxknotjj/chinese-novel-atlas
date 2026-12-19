@@ -25,6 +25,11 @@
   .map-inspector .mi-head { display: inline-flex; align-items: baseline; gap: 7px; }
   .map-inspector .mi-head b { color: var(--ink); font-weight: 600; }
   .map-inspector .mi-head span, .map-inspector .mi-tip { color: var(--ink-3); font-size: 14px; }
+  .map-inspector .mi-block {
+    flex-basis: 100%; display: flex; flex-direction: column; gap: 2px;
+    color: var(--ink-2); font-size: 14px; line-height: 1.5;
+  }
+  .map-inspector .mi-block .mi-overlap { color: var(--crimson); }
   .map-inspector label { display: inline-flex; align-items: center; gap: 5px; }
   .map-inspector select {
     border: 1px solid var(--line); border-radius: 5px; background: #fff;
