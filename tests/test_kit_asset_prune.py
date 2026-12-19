@@ -6,6 +6,7 @@
 """
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -56,6 +57,27 @@ class KitAssetPruneTest(unittest.TestCase):
             self.assertTrue((ROOT / "atlas-kit" / rel).is_file(), f"源 kit 缺 {rel}")
             self.assertTrue((ROOT / "skills" / "novel-atlas" / "atlas-kit" / rel).is_file(),
                             f"skill 副本缺 {rel}")
+
+    def test_auto_stamp_assets_exist(self):
+        """ATLAS_AUTO_STAMP 引用的每个素材 id 都必须是 manifest 里可用的 web 资产。
+
+        arch_dock_01 不在 manifest 里，dock 自动配图会静默失败（渡口类 L3 根拿到自动名额也画不出楼）。
+        """
+        for base in (ROOT, ROOT / "skills" / "novel-atlas"):
+            manifest = json.loads(
+                (base / "atlas-kit" / "manifest.json").read_text(encoding="utf-8"))
+            usable = {
+                a["id"] for a in (manifest.get("assets") or []) + (manifest.get("support_assets") or [])
+                if a.get("web") and a.get("type") not in ("support", "base")
+            }
+            js_path = base / "template" / "60-map-surface.js"
+            js = (js_path if js_path.exists() else base / "template" / "viewer.js").read_text(encoding="utf-8")
+            start = js.index("const ATLAS_AUTO_STAMP = {")
+            block = js[start:js.index("};", start)]
+            ids = re.findall(r"asset:\s*'([^']+)'", block)
+            self.assertTrue(ids, f"{base} 未解析到 ATLAS_AUTO_STAMP 资产")
+            missing = [i for i in ids if i not in usable]
+            self.assertEqual(missing, [], f"{base} ATLAS_AUTO_STAMP 引用了不可用素材：{missing}")
 
 
 if __name__ == "__main__":

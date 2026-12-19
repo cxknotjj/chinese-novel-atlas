@@ -5384,7 +5384,8 @@
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
-    dock: { asset: 'arch_dock_01', w: 3.2 },
+    // 素材库没有专用码头底件：渡口/港口按同级市镇底件画（arch_pass_01 是关隘，语义不符）
+    dock: { asset: 'geo_l3_town_01', w: 3.2 },
     island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
     // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
