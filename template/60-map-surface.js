@@ -389,6 +389,8 @@
     }
   }
 
+  // 区域面一律按逻辑多边形直接绘制，不再做 Chaikin 内缩平滑：矩形/多边形角部被切掉后，
+  // 逻辑上在区块内的节点会落到视觉底色之外（南疆四角的山就是这样跑出去的）。
   function drawAtlasRegionBase(ctx, reg, rect) {
     if (!reg || !reg.polygon) return;
     // 底形只属于 L1：子区域即使带了 base 字段、或 shape 恰好是 land，也不画大陆底图
@@ -401,7 +403,7 @@
       return;
     }
     const img = featheredImage(rawImg, atlasNum(reg.baseFeather, 0.16));
-    const pts = atlasChaikin(reg.polygon, 3).map(p => atlasWorldScreen(p));
+    const pts = reg.polygon.map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
     const box = atlasBBox(pts);
     ctx.save();
@@ -449,15 +451,15 @@
     const tint = atlasRegionTint(reg);
     const sea = reg.shape === 'sea';
     // 面积越大越淡，小州小国反而要实一点；上下级叠在一起时才看得出层次
-    const bb = atlasBBox(atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p)));
+    const bb = atlasBBox(reg.polygon.map(p => atlasWorldScreen(p)));
     const span = Math.max(60, Math.max(bb.w, bb.h));
     const a0 = (sea ? 0.12 : 0.15) + Math.min(0.12, 150 / span);
     // 一个区域可能由好几片组成（被兄弟顶开），每片都可带洞（内海被外海包住）
     const rings = [];
     (reg.parts && reg.parts.length ? reg.parts : [{ polygon: reg.polygon, holes: reg.holes || [] }])
       .forEach(part => {
-        rings.push(atlasChaikin(part.polygon, 2).map(p => atlasWorldScreen(p)));
-        (part.holes || []).forEach(h => rings.push(atlasChaikin(h, 2).map(p => atlasWorldScreen(p))));
+        rings.push(part.polygon.map(p => atlasWorldScreen(p)));
+        (part.holes || []).forEach(h => rings.push(h.map(p => atlasWorldScreen(p))));
       });
     if (!rings.length) return;
     const traceAll = () => {
@@ -472,7 +474,7 @@
     // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
     // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
     if (parentPoly && parentPoly.length >= 3) {
-      const outer = atlasChaikin(parentPoly, 3).map(p => atlasWorldScreen(p));
+      const outer = parentPoly.map(p => atlasWorldScreen(p));
       if (outer.length >= 3) {
         ctx.beginPath();
         ctx.moveTo(outer[0].x, outer[0].y);
@@ -529,7 +531,7 @@
 
   function drawAtlasLand(ctx, reg, rect) {
     if (!reg.polygon) return;
-    const pts = atlasChaikin(reg.polygon, 3).map(p => atlasWorldScreen(p));
+    const pts = reg.polygon.map(p => atlasWorldScreen(p));
     if (pts.length < 3) return;
     const b = atlasBBox(pts);
     ctx.save();
@@ -653,7 +655,8 @@
   }
 
   function drawAtlasSea(ctx, reg, rect) {
-    drawAtlasWaterPoly(ctx, atlasChaikin(reg.polygon, 3), rect, {
+    if (!reg.polygon) return;
+    drawAtlasWaterPoly(ctx, reg.polygon, rect, {
       top: 0.12, mid: 0.27, bottom: 0.36,
       coast: 0.48,
       texture: ATLAS.seaTexture === true
@@ -661,7 +664,7 @@
   }
   function drawAtlasVoid(ctx, reg, rect) {
     if (!reg.polygon) return;
-    const pts = atlasChaikin(reg.polygon, 2).map(p => atlasWorldScreen(p));
+    const pts = reg.polygon.map(p => atlasWorldScreen(p));
     ctx.save();
     atlasPath(ctx, pts);
     ctx.fillStyle = 'rgba(243,236,221,0.62)';
