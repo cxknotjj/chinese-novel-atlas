@@ -424,7 +424,7 @@
       if (!ATLAS.stamps) ATLAS.stamps = [];
       ATLAS.stamps.push({
         asset: assetId, attach: mapEditSelected,
-        w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5,
+        w: atlasStampDefaultW(asset),
         markerOffset: asset.type === 'architecture' ? 2.2 : undefined
       });
       setMapDirty(true);

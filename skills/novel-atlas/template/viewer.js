@@ -3500,8 +3500,16 @@
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
   // 显式 stamp 没写 w 时的默认宽度（画布宽百分比）：绘制、碰撞框、地图编辑器挂建筑共用。
-  // 建筑与景物默认压小：8 叠加 attach 的 1.4 倍会占画布宽 11.2%，主图上容易压住周边地点。
-  const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };
+  // 建筑类默认 2.25（attach 后约画布宽 3.15%）；其他景物保持 4.5。
+  const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 2.25, vegetation: 6, stamp: 4.5 };
+  const ATLAS_BUILDING_STAMP_IDS = new Set(['geo_l3_market_01', 'geo_l3_town_01', 'geo_l4_grand_hall_01']);
+  const ATLAS_BUILDING_STAMP_DEFAULT_W = 2.25;
+  function atlasStampDefaultW(asset) {
+    if (!asset) return 5;
+    if (asset.type === 'architecture') return ATLAS_STAMP_DEFAULT_W.architecture;
+    if (asset.type === 'stamp' && ATLAS_BUILDING_STAMP_IDS.has(asset.id)) return ATLAS_BUILDING_STAMP_DEFAULT_W;
+    return ATLAS_STAMP_DEFAULT_W[asset.type] || 5;
+  }
   // 自由画布：canvasMode === 'free' 时坐标不再夹在 0–100 生成画布内（编排拖出后自动标记）。
   function atlasFreeCanvas() {
     return !!(MAP_LAYOUT && MAP_LAYOUT.canvasMode === 'free');
@@ -4626,7 +4634,7 @@
       if (w == null && spec && !legacyMain) {
         // 新策略下显式条目没写 w 时按素材类型的默认宽度占位（编排器导出的条目都会带 w）
         const asset = ATLAS_STAMP_BY_ID[spec.asset];
-        if (asset) w = (ATLAS_STAMP_DEFAULT_W[asset.type] || 5) * ATLAS_STAMP_SCALE;
+        if (asset) w = atlasStampDefaultW(asset) * ATLAS_STAMP_SCALE;
       }
       if (w == null) {
         const pick = atlasAutoStamp(n);
@@ -6268,7 +6276,7 @@
       return false;
     }
     // 挂在节点上的建筑/岛屿整体放大一档；默认宽度与碰撞框（50-map-model）共用同一个常量。
-    const wWorld = atlasNum(spec.w, ATLAS_STAMP_DEFAULT_W[asset.type] || 5)
+    const wWorld = atlasNum(spec.w, atlasStampDefaultW(asset))
       * (spec.attach ? ATLAS_STAMP_SCALE : 1);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
@@ -7716,7 +7724,7 @@
       if (!ATLAS.stamps) ATLAS.stamps = [];
       ATLAS.stamps.push({
         asset: assetId, attach: mapEditSelected,
-        w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5,
+        w: atlasStampDefaultW(asset),
         markerOffset: asset.type === 'architecture' ? 2.2 : undefined
       });
       setMapDirty(true);

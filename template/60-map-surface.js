@@ -737,7 +737,7 @@
       return false;
     }
     // 挂在节点上的建筑/岛屿整体放大一档；默认宽度与碰撞框（50-map-model）共用同一个常量。
-    const wWorld = atlasNum(spec.w, ATLAS_STAMP_DEFAULT_W[asset.type] || 5)
+    const wWorld = atlasNum(spec.w, atlasStampDefaultW(asset))
       * (spec.attach ? ATLAS_STAMP_SCALE : 1);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;

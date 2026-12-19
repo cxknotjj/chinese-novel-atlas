@@ -263,7 +263,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `asset`                       | 必填，必须是 manifest 中 `web: true` 的资产之一                    |
 | `attach`                      | 可选，必须是已有 `places` id；吸附到节点坐标，节点被层筛选隐藏时整个 stamp 一并隐藏    |
 | `x` / `y`                     | 无 `attach` 时必填，0–100 绝对坐标                              |
-| `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 4.5 / 植被 6 / 景物 4.5）。`attach` 到节点时实际宽度 = `w` × 1.4；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
+| `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 2.25 / 植被 6 / 景物 4.5）；建筑类景物（`geo_l4_grand_hall_01`、`geo_l3_market_01`、`geo_l3_town_01`）默认 2.25。`attach` 到节点时实际宽度 = `w` × 1.4；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
 | `opacity`                     | 可选 0–1，默认 0.86                                         |
 | `rotation`                    | 可选，角度                                                  |
 | `flip`                        | 可选布尔，水平翻转                                              |
@@ -456,7 +456,7 @@ merge 行为：
 | `atlas.regionSizing` | `stamp-count` / `extent` / `content` / `authored` | `stamp-count`（`stampPolicy: all` 时 `content`） |
 | `atlas.regionRadius` | `{base, step, min, max}`；须 `min <= base <= max`、`step > 0` | `{base: 3.2, step: 1.6, min: 3.2, max: 14}` |
 | `atlas.regionPadding` | 非负数 | `0.8` |
-| `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大 | terrain 14 / water 10 / architecture 4.5 / vegetation 6 / stamp 4.5 |
+| `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | `atlas.detailView.mode` | `pixel-field` / `list` | `pixel-field` |
 | `atlas.detailView.grid` | 48–240 的整数 | `120` |
 

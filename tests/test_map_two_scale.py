@@ -115,19 +115,29 @@ class StampPolicyTest(unittest.TestCase):
         self.assertEqual(stamped(out, "p_e"), "auto", "首现章更早的优先")
 
     def test_default_stamp_width_is_small_and_matches_contract(self):
-        """显式 stamp 不写 w 时用建筑/景物默认 4.5；attach 后实际宽度 4.5×1.4，与契约常量一致。"""
-        stamps = [{"asset": "arch_city_wall_01", "attach": "p_a"}]
+        """显式 stamp 不写 w 时建筑默认 2.25、建筑类景物默认 2.25、其他景物默认 4.5；attach 后实际宽度与契约一致。"""
+        stamps = [{"asset": "arch_city_wall_01", "attach": "p_a"},
+                  {"asset": "geo_l4_grand_hall_01", "attach": "p_b"},
+                  {"asset": "geo_l3_island_reef_01", "attach": "p_c"}]
         data = book(FLAT, FLAT_NODES, {"stamps": stamps})
         full = dict(data, _assets={"assets": [
             {"id": "arch_city_wall_01", "type": "architecture", "web": True,
+             "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw="},
+            {"id": "geo_l4_grand_hall_01", "type": "stamp", "web": True,
+             "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw="},
+            {"id": "geo_l3_island_reef_01", "type": "stamp", "web": True,
              "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw="}], "support_assets": []})
         out = harness.run_viewer(data, """
           const m = api.build();
-          const n = m.nodes.find(x => x.id === 'p_a');
-          process.stdout.write(JSON.stringify({ fp: n._fp, defaults: api.defaults() }));
+          const fp = id => m.nodes.find(x => x.id === id)._fp;
+          process.stdout.write(JSON.stringify({ fp: {
+            arch: fp('p_a'), hall: fp('p_b'), island: fp('p_c')
+          }, defaults: api.defaults() }));
         """, full=full)
         self.assertEqual(out["defaults"], STAMP_W_DEFAULTS)
-        self.assertAlmostEqual(out["fp"]["w"], 4.5 * 1.4 + 0.3, places=2)
+        self.assertAlmostEqual(out["fp"]["arch"]["w"], 2.25 * 1.4 + 0.3, places=2)
+        self.assertAlmostEqual(out["fp"]["hall"]["w"], 2.25 * 1.4 + 0.3, places=2)
+        self.assertAlmostEqual(out["fp"]["island"]["w"], 4.5 * 1.4 + 0.3, places=2)
 
     def test_explicit_attach_always_wins_and_takes_a_slot(self):
         """显式 attach 任何层级都画，并且占掉所在 L2 的名额。"""
@@ -608,9 +618,10 @@ class StampDefaultContractTest(unittest.TestCase):
         model, surface, ui = (self._read("50-map-model.js"),
                               self._read("60-map-surface.js"),
                               self._read("70-map-ui.js"))
-        self.assertIn("const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };", model)
-        self.assertIn("ATLAS_STAMP_DEFAULT_W[asset.type]", surface)
-        self.assertIn("w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5", ui)
+        self.assertIn("const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 2.25, vegetation: 6, stamp: 4.5 };", model)
+        self.assertIn("atlasStampDefaultW(asset)", model)
+        self.assertIn("atlasStampDefaultW(asset)", surface)
+        self.assertIn("w: atlasStampDefaultW(asset)", ui)
         for name, src in (("50", model), ("60", surface), ("70", ui)):
             self.assertNotIn("architecture: 8", src, f"{name} 仍保留旧的建筑默认宽度 8")
 

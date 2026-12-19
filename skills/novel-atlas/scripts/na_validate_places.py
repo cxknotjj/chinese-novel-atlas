@@ -415,7 +415,7 @@ def check_map_layout(data, report, index):
                                     report.err("地图", f"{where} 缺少 attach 或合法 x/y")
                                 if st.get("layer") and st["layer"] not in place:
                                     report.err("地图", f"{where} layer 不存在：{st['layer']}")
-                                if st.get("w") is not None and not (num(st["w"]) and 1 <= st["w"] <= 40):
+                                if st.get("w") is not None and not (num(st["w"]) and 0 < st["w"] <= 100):
                                     report.err("地图", f"{where} w 越界：{st.get('w')}")
                                 if st.get("opacity") is not None and not (num(st["opacity"]) and 0 <= st["opacity"] <= 1):
                                     report.err("地图", f"{where} opacity 越界：{st.get('opacity')}")
