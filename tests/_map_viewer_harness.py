@@ -70,6 +70,12 @@ _EPILOGUE = r'''
     weight: atlasDetailWeight,
     setSlice: s => { mapSlice = s; },
     setAtlas(patch) { Object.assign(ATLAS, patch); refreshMapData(); },
+    setCanvasMode: m => { MAP_LAYOUT.canvasMode = m; },
+    free: atlasFreeCanvas,
+    extent: () => map2dContentExtent(mapModel),
+    outside: () => map2dContentOutside(mapModel),
+    layoutOutside: () => map2dLayoutOutside(MAP_LAYOUT),
+    regionWorld: () => atlas2dRegionWorld(mapModel.nodes || [], MAP_LAYOUT.regions || []),
     regionAt: (x, y) => { const r = map2dRegionAtWorld(x, y); return r ? r.id : null; },
     translateLayout: (rootId, regionId, dx, dy) => {
       map2dTranslateLayout(MAP_LAYOUT, rootId, regionId, dx, dy);

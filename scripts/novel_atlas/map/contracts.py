@@ -8,6 +8,7 @@ validate 与 map audit 共用这里的常量；`schema-spatial.md` 里的「契�
 
 MAP_MODE = "schematic"
 CANVAS = (100, 100)
+CANVAS_MODES = ("bounded", "free")
 NOTE_MAX = 120
 REGION_SHAPES = ("land", "sea", "void")
 ROUTE_KINDS = ("portal", "travel_path", "road", "river")
@@ -47,7 +48,9 @@ SPATIAL_FIELDS = (
 
 MAP_CONTRACT_ROWS = (
     ("`map_layout.mode`", f"固定 `{MAP_MODE}`", "—"),
-    ("`map_layout.canvas`", f"固定 `{list(CANVAS)}`（归一化画布）", "—"),
+    ("`map_layout.canvas`", f"固定 `{list(CANVAS)}`（生成画布基准）", "—"),
+    ("`map_layout.canvasMode`", " / ".join(f"`{v}`" for v in CANVAS_MODES)
+     + "；`free` 时坐标允许超出 0–100（只要求有限数字），编排导出越界时自动写入", "`bounded`"),
     ("`map_layout.note`", f"≤{NOTE_MAX} 字，含「示意」或「非经纬度」", "—"),
     ("`regions[].shape`", " / ".join(f"`{v}`" for v in REGION_SHAPES), "—"),
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),

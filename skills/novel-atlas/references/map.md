@@ -49,6 +49,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 - `places` 是节点来源；每个 `map_layout.nodes[].place` 必须存在。
 - `spatial_relations` 只记录原文有证据的方向/距离；没有原文句子就留空，不能反推经纬度。
 - `map_layout` 是示意 2D：允许只按 `places.parent` 的包含关系摆放；原文没写方位时可以随机/自动摆放，不必留空。
+- 生成阶段把初始坐标写在 0–100 生成画布内（默认 `canvasMode: "bounded"`，audit/validate 按 0–100 严格校验）；编排时把节点/区块拖出 0–100 后导出会自动写 `canvasMode: "free"`，此时页面取景按「0–100 ∪ 内容包围盒」适配、派生区域面随内容范围扩展，校验与 `apply-layout` 也不再按 0–100 拦截。
 - 随机摆放必须做碰撞避让，不得压住建筑 stamp、题签或其他节点标签；同一地点每次构建应使用稳定种子，避免刷新跳位。
 - 坐标仍是叙事示意，不是地理坐标或原文方位证据；题签免责声明写“示意舆图 · 方位与比例非精确”。
 
@@ -234,9 +235,9 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 
 `template/viewer.html` 的地图页内置轻量编排器：
 
-1. 切到「示意 2D」，点工具栏「编排」进入编辑：点节点/区块（空白处按最深层级命中 L2 优先 L1）选中；拖动节点或区块会按 `places.parent` 子树刚性平移（区块连同其下手写 polygon、`label_at`、子树节点、势力面与路线控制点），保持相对布局，坐标钳在 0–100 画布内。派生区块（`r_auto_*`）不写 polygon，拖动其成员节点后由渲染器重算。
-2. 编辑模式使用**渲染后的最终坐标**（碰撞避让、L4 收拢、clamp 之后）；选中节点时检查器显示最终 `(x, y)`，区块显示层级/手写或派生/影响节点数。选中节点后还可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
-3. 「保存」把当前编排存进本浏览器（localStorage，按书名 + `analyzed_at` 区分），刷新后自动恢复并提示；「重置」会清除本浏览器保存并重载。「导出」下载 `<书名>-map-layout.json`，包含最终节点坐标、区域、路线、地形、atlas、political_regions、time_slices；用 `atlas_map.py apply-layout --book "<书目录>" --in "<书名>-map-layout.json"` 校验后原子写回源 `spatial.json` 与 `atlas/spatial.json`（校验失败不改任何文件）。这是示意坐标，不是证据坐标；手工合并前先跑 `atlas_map.py audit`。
+1. 切到「示意 2D」，点工具栏「编排」进入编辑：点节点/区块（空白处按最深层级命中 L2 优先 L1）选中；拖动节点或区块会按 `places.parent` 子树刚性平移（区块连同其下手写 polygon、`label_at`、子树节点、势力面与路线控制点），保持相对布局。坐标不再夹在 0–100 内：拖到舞台边缘时视图自动平移，拖出 0–100 后自动切自由画布（`canvasMode: "free"`），松手后若内容越界会按「0–100 ∪ 内容」重新适配。派生区块（`r_auto_*`）不写 polygon，拖动其成员节点后由渲染器重算。
+2. 编辑模式使用**渲染后的最终坐标**（碰撞避让、L4 收拢之后；`bounded` 下仍夹回 0–100，`free` 不夹取）；选中节点时检查器显示最终 `(x, y)`，区块显示层级/手写或派生/影响节点数。选中节点后还可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
+3. 「保存」把当前编排存进本浏览器（localStorage，按书名 + `analyzed_at` 区分），刷新后自动恢复并提示；「重置」会清除本浏览器保存并重载。「导出」下载 `<书名>-map-layout.json`，包含 `mode/canvas/note`、最终节点坐标、区域、路线、地形、atlas、political_regions、time_slices；坐标有越界时自动带 `canvasMode: "free"`。用 `atlas_map.py apply-layout --book "<书目录>" --in "<书名>-map-layout.json"` 校验后原子写回源 `spatial.json` 与 `atlas/spatial.json`（校验失败不改任何文件）。这是示意坐标，不是证据坐标；手工合并前先跑 `atlas_map.py audit`。
 4. 「PNG / SVG」导出当前视图；SVG 当前是位图封装，不是矢量重绘。
 5. M3 用层筛选下钻；M4 数据出现 `时间切片` 下拉（全部 / 第 N 章），选中后按切片过滤。读者版地图受 `cutoff_ch` 约束，未来层/节点/路线/切片不画。
 6. 点有下辖的 L3 根打开**局部图抽屉**（桌面在右侧、手机在底部，工具栏照常可用）：像素场分地盘 + 几何符号 + 名字，不加载任何 stamp。抽屉里有面包屑、返回上一层、在主图中定位（关掉抽屉并把主图居中放大到这里）、局部图 PNG；嵌套 L3 还能继续展开。`Esc` 关闭、`Backspace` 返回上一层，手机按住抽屉头部下滑关闭。叶子点开是地点详情，共用同一个抽屉壳。

@@ -14,30 +14,43 @@
   // 世界 y 的 1 单位在屏幕上只有 x 的 1/3，核的视觉圆在世界坐标里是竖椭圆
   const ATLAS_SURFACE_ASPECT = 3;
 
+  // 像素场网格参数：默认沿用 0–100 生成画布、G×G 方格；传入 bounds 与 gx/gy 时
+  // 把网格铺到更大的世界矩形（自由画布下内容拖出 0–100 后，区域面仍要跟过去）。
+  function atlas2dSurfaceGrid(o, G) {
+    const b = (o && o.bounds) || null;
+    const x0 = b && isFinite(b.x0) ? b.x0 : 0;
+    const y0 = b && isFinite(b.y0) ? b.y0 : 0;
+    const x1 = b && isFinite(b.x1) ? b.x1 : 100;
+    const y1 = b && isFinite(b.y1) ? b.y1 : 100;
+    const gx = (o && o.gx) || G;
+    const gy = (o && o.gy) || G;
+    return { x0, y0, x1, y1, gx, gy, cellX: (x1 - x0) / gx, cellY: (y1 - y0) / gy };
+  }
+
   // 在前景格与空白格之间收集有向边（顺时针绕前景），用于连成闭合环。
-  function atlas2dSurfaceEdges(mask, G) {
-    const key = (i, j) => j * (G + 1) + i;
+  function atlas2dSurfaceEdges(mask, gx, gy) {
+    const key = (i, j) => j * (gx + 1) + i;
     const map = new Map();
     const push = (i0, j0, i1, j1) => {
       const k = key(i0, j0);
       if (!map.has(k)) map.set(k, []);
       map.get(k).push({ to: key(i1, j1), dx: i1 - i0, dy: j1 - j0 });
     };
-    for (let j = 0; j < G; j++) {
-      for (let i = 0; i < G; i++) {
-        if (!mask[j * G + i]) continue;
-        if (!(j > 0 && mask[(j - 1) * G + i])) push(i, j, i + 1, j);
-        if (!(i < G - 1 && mask[j * G + i + 1])) push(i + 1, j, i + 1, j + 1);
-        if (!(j < G - 1 && mask[(j + 1) * G + i])) push(i + 1, j + 1, i, j + 1);
-        if (!(i > 0 && mask[j * G + i - 1])) push(i, j + 1, i, j);
+    for (let j = 0; j < gy; j++) {
+      for (let i = 0; i < gx; i++) {
+        if (!mask[j * gx + i]) continue;
+        if (!(j > 0 && mask[(j - 1) * gx + i])) push(i, j, i + 1, j);
+        if (!(i < gx - 1 && mask[j * gx + i + 1])) push(i + 1, j, i + 1, j + 1);
+        if (!(j < gy - 1 && mask[(j + 1) * gx + i])) push(i + 1, j + 1, i, j + 1);
+        if (!(i > 0 && mask[j * gx + i - 1])) push(i, j + 1, i, j);
       }
     }
     return map;
   }
 
   // 把有向边首尾相接成环；顶点处有多条出边时（对角相接）优先右转。
-  function atlas2dSurfaceLoops(mask, G) {
-    const edges = atlas2dSurfaceEdges(mask, G);
+  function atlas2dSurfaceLoops(mask, gx, gy) {
+    const edges = atlas2dSurfaceEdges(mask, gx, gy);
     const used = new Set();
     const loops = [];
     const turn = (inDx, inDy, dx, dy) => {
@@ -51,7 +64,7 @@
       if (used.has(start)) return;
       const loop = [];
       let cur = start, inDx = 0, inDy = 0, first = true, guard = 0;
-      while (guard++ < G * G * 2) {
+      while (guard++ < gx * gy * 2) {
         const outs = edges.get(cur);
         if (!outs || !outs.length) break;
         let pick = null;
@@ -122,11 +135,13 @@
   // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
   // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
   // opts.aspect：世界 y 的 1 单位在屏幕上等于 x 的 1/aspect（主图默认 3；局部图是正方形画布，传 1）
+  // opts.bounds / gx / gy：世界矩形与网格数；不传时等价于 0–100、G×G。
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
+    const gr = atlas2dSurfaceGrid(o, G);
+    const { x0, y0, gx, gy, cellX, cellY } = gr;
     const spread = o.spread || 1.1;
-    const cell = 100 / G;
     const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
     // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
@@ -134,26 +149,26 @@
     // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
     // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
     const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
-    const owner = new Int16Array(G * G).fill(-1);
-    const best = new Float32Array(G * G).fill(Infinity);
+    const owner = new Int16Array(gx * gy).fill(-1);
+    const best = new Float32Array(gx * gy).fill(Infinity);
     // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
     // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
     const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
         const r = Math.max(0.4, k.r || 1);
-        const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread) / cell));
-        const i1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.x + r * spread) / cell));
-        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * aspect) / cell));
-        const j1 = scanAll ? G - 1 : Math.min(G - 1, Math.ceil((k.y + r * spread * aspect) / cell));
+        const i0 = scanAll ? 0 : Math.max(0, Math.floor((k.x - r * spread - x0) / cellX));
+        const i1 = scanAll ? gx - 1 : Math.min(gx - 1, Math.ceil((k.x + r * spread - x0) / cellX));
+        const j0 = scanAll ? 0 : Math.max(0, Math.floor((k.y - r * spread * aspect - y0) / cellY));
+        const j1 = scanAll ? gy - 1 : Math.min(gy - 1, Math.ceil((k.y + r * spread * aspect - y0) / cellY));
         for (let j = j0; j <= j1; j++) {
-          const wy = (j + 0.5) * cell;
+          const wy = y0 + (j + 0.5) * cellY;
           const ny = (wy - k.y) / (r * aspect);
           for (let i = i0; i <= i1; i++) {
-            const wx = (i + 0.5) * cell;
+            const wx = x0 + (i + 0.5) * cellX;
             const nx = (wx - k.x) / r;
             const q = Math.hypot(nx, ny);
-            const g = j * G + i;
+            const g = j * gx + i;
             // 只在「更靠近自己的核」时才换归属，同级区域因此严格互斥
             if (q < best[g]) { best[g] = q; owner[g] = idx; }
           }
@@ -162,20 +177,20 @@
     });
     const out = new Map();
     items.forEach((it, idx) => {
-      const mask = new Uint8Array(G * G);
+      const mask = new Uint8Array(gx * gy);
       let any = false;
       const hasClip = !!(it.clip && it.clip.length >= 3);
       const needSpread = !hasClip || !fill;
       const reach = reachOf(it);
       const kernels = it.kernels || [];
-      for (let j = 0; j < G; j++) {
-        const wy = (j + 0.5) * cell;
-        for (let i = 0; i < G; i++) {
-          const g = j * G + i;
+      for (let j = 0; j < gy; j++) {
+        const wy = y0 + (j + 0.5) * cellY;
+        for (let i = 0; i < gx; i++) {
+          const g = j * gx + i;
           if (owner[g] !== idx) continue;
           // 瓜分父级时不看距离，只要求这格离自己的核最近；否则限制在核的势力范围内
           if (needSpread && reach == null && best[g] > spread) continue;
-          const wx = (i + 0.5) * cell;
+          const wx = x0 + (i + 0.5) * cellX;
           // 超出自身半径的格子留空：辖区只在地标周围成形，不铺满父级
           if (reach != null) {
             let ad = Infinity;
@@ -211,23 +226,23 @@
     for (let g = 0; g < target.length; g++) if (!src[g]) target[g] = 0;
     return target;
   }
-  function atlas2dMaskDilate(mask, G, radius) {
+  function atlas2dMaskDilate(mask, G, radius, opts) {
     const out = mask.slice();
     if (!(radius > 0)) return out;
-    const cell = 100 / G;
-    const rx = Math.max(1, Math.round(radius / cell));
-    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cell));
-    for (let j = 0; j < G; j++) {
-      for (let i = 0; i < G; i++) {
-        if (!mask[j * G + i]) continue;
+    const { gx, gy, cellX, cellY } = atlas2dSurfaceGrid(opts, G);
+    const rx = Math.max(1, Math.round(radius / cellX));
+    const ry = Math.max(1, Math.round(radius * ATLAS_SURFACE_ASPECT / cellY));
+    for (let j = 0; j < gy; j++) {
+      for (let i = 0; i < gx; i++) {
+        if (!mask[j * gx + i]) continue;
         for (let dj = -ry; dj <= ry; dj++) {
           const jj = j + dj;
-          if (jj < 0 || jj >= G) continue;
+          if (jj < 0 || jj >= gy) continue;
           const fy = dj / ry;
           for (let di = -rx; di <= rx; di++) {
             const ii = i + di;
-            if (ii < 0 || ii >= G) continue;
-            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * G + ii] = 1;
+            if (ii < 0 || ii >= gx) continue;
+            if (di * di / (rx * rx) + fy * fy <= 1) out[jj * gx + ii] = 1;
           }
         }
       }
@@ -239,13 +254,14 @@
   function atlas2dSurfaceFromMask(mask, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
-    const cell = 100 / G;
-    const rings = atlas2dSurfaceLoops(mask, G).map(loop => {
+    const { x0, y0, gx, gy, cellX, cellY } = atlas2dSurfaceGrid(o, G);
+    const tol = Math.min(cellX, cellY) * 2;
+    const rings = atlas2dSurfaceLoops(mask, gx, gy).map(loop => {
       const pts = loop.map(k => {
-        const i = k % (G + 1), j = Math.floor(k / (G + 1));
-        return [i * cell, j * cell];
+        const i = k % (gx + 1), j = Math.floor(k / (gx + 1));
+        return [x0 + i * cellX, y0 + j * cellY];
       });
-      return { pts: atlasChaikin(atlas2dSurfaceSimplify(pts, cell * 2), 3), area: Math.abs(atlas2dSurfaceRingArea(pts)) };
+      return { pts: atlasChaikin(atlas2dSurfaceSimplify(pts, tol), 3), area: Math.abs(atlas2dSurfaceRingArea(pts)) };
     }).filter(r => r.pts.length >= 4);
     if (!rings.length) return null;
     // 被别的环包住就加一层深度：偶数层是外轮廓，奇数层是洞

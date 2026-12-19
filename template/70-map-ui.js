@@ -1,6 +1,9 @@
 /* Novel Atlas viewer · 地图交互与编排器
    职责：命中 / 图层 / 时间切片 / 编排面板 / 缩放拖拽 */
 
+  // 编排拖拽到舞台边缘时自动平移视图：状态跨 pointermove 与 rAF 循环共享
+  let mapDragPointer = null, mapEdgePanRaf = 0;
+
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
@@ -86,23 +89,53 @@
     const st = mapDragStart;
     if (!st) return;
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
-    let dx = (mx - mapView.x) / kx - st.startX;
-    let dy = (my - mapView.y) / ky - st.startY;
-    const b = st.bounds || {};
-    if (Number.isFinite(b.minX) && Number.isFinite(b.maxX)) {
-      dx = Math.max(-b.minX, Math.min(100 - b.maxX, dx));
-    }
-    if (Number.isFinite(b.minY) && Number.isFinite(b.maxY)) {
-      dy = Math.max(-b.minY, Math.min(100 - b.maxY, dy));
-    }
+    const dx = (mx - mapView.x) / kx - st.startX;
+    const dy = (my - mapView.y) / ky - st.startY;
     const stepX = dx - st.applied.x, stepY = dy - st.applied.y;
     if (!stepX && !stepY) return;
     map2dTranslateLayout(MAP_LAYOUT, st.rootId, st.regionId, stepX, stepY);
     map2dTranslateModel(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
+    // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
+    if (MAP_LAYOUT && !atlasFreeCanvas()) {
+      const b = map2dBlockBounds(MAP_LAYOUT, st.rootId, st.regionId);
+      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > 100.01 || b.maxY > 100.01) {
+        MAP_LAYOUT.canvasMode = 'free';
+      }
+    }
     mapDirty = true;
     const saveBtn = document.getElementById('mapEditSave');
     if (saveBtn) saveBtn.disabled = false;
+  }
+  // 拖到舞台边缘 42px 内按距离加速平移视图（最大约 14px/帧），松手即停
+  function mapEdgePanStep() {
+    mapEdgePanRaf = 0;
+    if (!mapDragStart || !mapDragPointer) return;
+    const stage = document.getElementById('mapStage');
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const EDGE = 42, MAX_SPEED = 14;
+    const { x: mx, y: my } = mapDragPointer;
+    let vx = 0, vy = 0;
+    if (mx < EDGE) vx = -((EDGE - mx) / EDGE) * MAX_SPEED;
+    else if (mx > rect.width - EDGE) vx = ((mx - (rect.width - EDGE)) / EDGE) * MAX_SPEED;
+    if (my < EDGE) vy = -((EDGE - my) / EDGE) * MAX_SPEED;
+    else if (my > rect.height - EDGE) vy = ((my - (rect.height - EDGE)) / EDGE) * MAX_SPEED;
+    if (vx || vy) {
+      // 指针靠右/靠下时视图往左/往上平移，指针下的世界坐标继续增大，节点才能继续往外拖
+      mapView.x -= vx;
+      mapView.y -= vy;
+      mapApplyBlockDrag(mx, my);
+      drawMap();
+    }
+    mapEdgePanRaf = requestAnimationFrame(mapEdgePanStep);
+  }
+  function mapEdgePanStart() {
+    if (!mapEdgePanRaf) mapEdgePanRaf = requestAnimationFrame(mapEdgePanStep);
+  }
+  function mapEdgePanStop() {
+    if (mapEdgePanRaf) { cancelAnimationFrame(mapEdgePanRaf); mapEdgePanRaf = 0; }
+    mapDragPointer = null;
   }
   function mapPoliticalAt(px, py) {
     if (!mapPoliticalOn || !mapModel || !mapModel.map2d) return null;
@@ -455,20 +488,26 @@
     if (editSave) editSave.addEventListener('click', () => {
       if (mapEditMode && mapModel && bakeResolvedLayout()) setMapDirty(true);
       const layout = (MAP_LAYOUT || D.map_layout || {});
+      const exported = {
+        mode: layout.mode || 'schematic',
+        canvas: layout.canvas || [100, 100],
+        note: layout.note || '示意坐标、非经纬度，0–100 归一化生成画布；仅作叙事导航，节点位置不代表原文方位与精确比例',
+        nodes: layout.nodes || [],
+        regions: layout.regions || [],
+        routes: layout.routes || [],
+        terrain: layout.terrain || {},
+        atlas: layout.atlas || {},
+        political_regions: layout.political_regions || [],
+        time_slices: layout.time_slices || []
+      };
+      // 编排把坐标拖出 0–100 后自动带 free 标记，apply-layout 与 audit 据此放宽坐标范围检查
+      if (layout.canvasMode === 'free' || map2dLayoutOutside(layout)) exported.canvasMode = 'free';
       const payload = {
         schema: 'novel-atlas/map-layout',
         title: D.meta.title,
         exported_at: new Date().toISOString(),
         note: '节点坐标为示意布局（已含渲染避让/收拢后的最终坐标）；可用 atlas_map.py apply-layout 写回 atlas/spatial.json 与源 spatial.json',
-        map_layout: {
-          nodes: layout.nodes || [],
-          regions: layout.regions || [],
-          routes: layout.routes || [],
-          terrain: layout.terrain || {},
-          atlas: layout.atlas || {},
-          political_regions: layout.political_regions || [],
-          time_slices: layout.time_slices || []
-        }
+        map_layout: exported
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -743,6 +782,10 @@
         } else if (mapDragNode) {
           mapDragStart = mapBeginBlockDrag(px, py, mapDragNode, null);
         }
+        if (mapDragStart) {
+          mapDragPointer = { x: px, y: py };
+          mapEdgePanStart();
+        }
       }
       canvas.classList.add('dragging');
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
@@ -754,6 +797,7 @@
       if (mapDragStart) {
         if (!mapEditMode) return;
         if (mapLast && Math.hypot(e.clientX - mapLast.x, e.clientY - mapLast.y) > 3) mapMoved = true;
+        mapDragPointer = { x: mx, y: my };
         mapApplyBlockDrag(mx, my);
         drawMap();
         return;
@@ -780,6 +824,7 @@
     canvas.onpointerup = e => {
       if (mapDragStart) {
         const st = mapDragStart;
+        mapEdgePanStop();
         mapDragNode = null; mapDragRegion = null; mapDragStart = null;
         if (mapEditMode) {
           mapEditSelected = st.nodeId || null;
@@ -787,6 +832,8 @@
           mapModel = computeMapModel();
           if (bakeResolvedLayout()) setMapDirty(true);
           refreshMapInspector();
+          // 松手后内容若已拖出 0–100，重新按「0–100 ∪ 内容」适配取景
+          if (map2dContentOutside(mapModel)) mapFit();
           drawMap();
         } else if (!mapMoved && st.nodeId) {
           activateMapNode(st.nodeId);
@@ -806,6 +853,7 @@
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);
     };
     canvas.onpointercancel = e => {
+      mapEdgePanStop();
       mapDragNode = null; mapDragRegion = null; mapDragStart = null;
       mapPanning = false; mapLast = null; mapPressNode = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);

@@ -10,9 +10,9 @@ import math
 from pathlib import Path
 
 from ..diagnostics import Report
-from .common import _is_int, in_pct, is_num, point_in_poly
+from .common import _is_int, is_num, point_in_poly
 from .context import atlas_asset_ids, atlas_asset_types
-from .contracts import (CANVAS, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
+from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
                         MARKER_TYPES, NOTE_MAX, REGION_RADIUS_DEFAULTS,
                         REGION_RADIUS_WARN, REGION_SHAPES, REGION_SIZINGS,
                         ROUTE_KINDS, STAMP_POLICIES, STAMP_W_RECOMMENDED,
@@ -241,6 +241,16 @@ def audit_data(data: dict, root: Path) -> dict:
         report.err("map", f"map_layout.mode 必须是 {MAP_MODE}")
     if ml.get("canvas") != list(CANVAS):
         report.err("map", f"map_layout.canvas 必须是 [{CANVAS[0]},{CANVAS[1]}]")
+    canvas_mode = ml.get("canvasMode", "bounded")
+    if canvas_mode not in CANVAS_MODES:
+        report.err("map", f"map_layout.canvasMode 必须是 {'/'.join(CANVAS_MODES)}")
+        canvas_mode = "bounded"
+    free_canvas = canvas_mode == "free"
+
+    def in_coord(v) -> bool:
+        # 生成态（bounded）仍严格 0–100；自由画布（free）只要求有限数字
+        return is_num(v) and (free_canvas or 0 <= v <= 100)
+
     note = ml.get("note") or ""
     if not isinstance(note, str) or len(note) > NOTE_MAX or ("示意" not in note and "非经纬度" not in note):
         report.err("map", f"map_layout.note 必须 ≤{NOTE_MAX} 字并含「示意/非经纬度」")
@@ -281,11 +291,11 @@ def audit_data(data: dict, root: Path) -> dict:
             report.err("map", f"{where}.baseOpacity 必须在 0–1")
         poly = r.get("polygon")
         if not isinstance(poly, list) or len(poly) < 3 or not all(
-            isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1]) for p in poly
+            isinstance(p, list) and len(p) == 2 and in_coord(p[0]) and in_coord(p[1]) for p in poly
         ):
             report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
         la = r.get("label_at")
-        if la is not None and not (isinstance(la, list) and len(la) == 2 and in_pct(la[0]) and in_pct(la[1])):
+        if la is not None and not (isinstance(la, list) and len(la) == 2 and in_coord(la[0]) and in_coord(la[1])):
             report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")
         layer = r.get("layer")
         if layer:
@@ -321,7 +331,7 @@ def audit_data(data: dict, root: Path) -> dict:
         if place in node_places:
             report.err("map", f"{where}.place 重复：{place}")
         node_places.add(place)
-        if not in_pct(n.get("x")) or not in_pct(n.get("y")):
+        if not in_coord(n.get("x")) or not in_coord(n.get("y")):
             report.err("map", f"{where}.x / y 必须是 0–100")
         if n.get("rank", 2) not in (1, 2, 3):
             report.err("map", f"{where}.rank 必须是 1/2/3")
@@ -372,12 +382,12 @@ def audit_data(data: dict, root: Path) -> dict:
                     report.err("map", f"{where}.layer 指向不存在的 place：{lid}")
             poly = pr.get("polygon")
             if poly is not None and (not isinstance(poly, list) or len(poly) < 3 or not all(
-                    isinstance(p, list) and len(p) == 2 and in_pct(p[0]) and in_pct(p[1])
+                    isinstance(p, list) and len(p) == 2 and in_coord(p[0]) and in_coord(p[1])
                     for p in poly)):
                 report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
             la = pr.get("label_at")
             if la is not None and not (isinstance(la, list) and len(la) == 2
-                                       and in_pct(la[0]) and in_pct(la[1])):
+                                       and in_coord(la[0]) and in_coord(la[1])):
                 report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")
             op = pr.get("opacity")
             if op is not None and (not is_num(op) or not 0 <= op <= 1):
@@ -463,7 +473,7 @@ def audit_data(data: dict, root: Path) -> dict:
                 return
             for pt in pts:
                 if (not isinstance(pt, (list, tuple)) or len(pt) != 2
-                        or not in_pct(pt[0]) or not in_pct(pt[1])):
+                        or not in_coord(pt[0]) or not in_coord(pt[1])):
                     report.err("map", f"{where} 的坐标必须是 [0–100, 0–100]")
                     break
 
@@ -498,7 +508,7 @@ def audit_data(data: dict, root: Path) -> dict:
         else:
             islets = islets or []
         for i, islet in enumerate(islets):
-            if not isinstance(islet, dict) or not in_pct(islet.get("x")) or not in_pct(islet.get("y")):
+            if not isinstance(islet, dict) or not in_coord(islet.get("x")) or not in_coord(islet.get("y")):
                 report.err("map", f"terrain.islets[{i}] 必须是 {{x,y,r}} 对象且坐标 0–100")
             elif not is_num(islet.get("r")) or islet["r"] <= 0:
                 report.err("map", f"terrain.islets[{i}].r 必须是正数")
@@ -534,7 +544,7 @@ def audit_data(data: dict, root: Path) -> dict:
         compass = atlas.get("compass")
         if compass not in (None, False) and not isinstance(compass, dict):
             report.err("map", "atlas.compass 必须是对象或 false")
-        if isinstance(compass, dict) and not (in_pct(compass.get("x")) and in_pct(compass.get("y"))):
+        if isinstance(compass, dict) and not (in_coord(compass.get("x")) and in_coord(compass.get("y"))):
             report.err("map", "atlas.compass.x/y 必须是 0–100")
 
         markers = atlas.get("markers", {})
@@ -580,7 +590,7 @@ def audit_data(data: dict, root: Path) -> dict:
                     if attach not in node_places:
                         report.err("map", f"{where}.attach 指向的 place 没有节点，无法定位：{attach}")
                 else:
-                    if not in_pct(s.get("x")) or not in_pct(s.get("y")):
+                    if not in_coord(s.get("x")) or not in_coord(s.get("y")):
                         report.err("map", f"{where} 无 attach 时 x/y 必须是 0–100")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):
                     report.err("map", f"{where}.w 必须是 (0,100] 的数字")

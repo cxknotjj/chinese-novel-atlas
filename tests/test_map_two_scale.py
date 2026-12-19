@@ -707,5 +707,106 @@ class TwoScaleAuditTest(unittest.TestCase):
                          "地形背景件允许较大宽度")
 
 
+@unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
+class FreeCanvasTest(unittest.TestCase):
+    """0–100 只限制生成；free 标记下显示、派生区域与校验都放开。"""
+
+    def _outside_data(self, mode="free"):
+        nodes = [dict(n) for n in FLAT_NODES]
+        for n in nodes:
+            if n["place"] == "p_a":
+                n["x"], n["y"] = 128, -12
+        # 不写手写 L1 轮廓：派生 L1 才能随内容扩展到 0–100 之外
+        data = book(FLAT, nodes, regions=[])
+        if mode:
+            data["map_layout"]["canvasMode"] = mode
+        return data
+
+    def _model(self, data):
+        body = r'''
+          const m = api.build();
+          const a = m.nodes.find(n => n.id === 'p_a');
+          process.stdout.write(JSON.stringify({
+            free: api.free(), a: { x: a.x, y: a.y },
+            extent: api.extent(), outside: api.outside(), layoutOutside: api.layoutOutside(),
+            world: api.regionWorld(),
+            regions: m.regions.map(r => ({ id: r.id, polygon: r.polygon }))
+          }));
+        '''
+        return run(data, body)
+
+    def test_bounded_clamps_outside_and_free_keeps_it(self):
+        bounded = self._model(self._outside_data("bounded"))
+        self.assertFalse(bounded["free"])
+        self.assertEqual(bounded["a"]["x"], 98)
+        self.assertEqual(bounded["a"]["y"], 3)
+        free = self._model(self._outside_data("free"))
+        self.assertTrue(free["free"])
+        self.assertEqual(free["a"]["x"], 128)
+        self.assertEqual(free["a"]["y"], -12)
+        self.assertTrue(free["outside"])
+        self.assertTrue(free["layoutOutside"])
+
+    def test_region_world_only_expands_when_needed(self):
+        inside = self._model(book(FLAT, FLAT_NODES))
+        self.assertEqual(inside["world"],
+                         {"x0": 0, "y0": 0, "x1": 100, "y1": 100, "gx": 150, "gy": 150})
+        out = self._model(self._outside_data("free"))["world"]
+        self.assertGreater(out["x1"], 128)
+        self.assertLess(out["y0"], -12)
+        self.assertGreater(out["gx"], 150)
+        self.assertGreater(out["gy"], 150)
+
+    def test_derived_regions_cover_outside_node(self):
+        out = self._model(self._outside_data("free"))
+        polys = [r["polygon"] for r in out["regions"] if r["id"].startswith("r_auto_")]
+        self.assertTrue(any(pt[0] > 100 for poly in polys for pt in poly),
+                        "派生区域面应跟着像素场扩展到 0–100 外")
+
+    def test_snapshot_keeps_canvas_mode_and_export_fields(self):
+        out = run(self._outside_data("free"), r'''
+          api.build();
+          const snap = api.snapshot();
+          process.stdout.write(JSON.stringify({
+            canvasMode: snap.canvasMode, mode: snap.mode, canvas: snap.canvas,
+            note: snap.note, layoutOutside: api.layoutOutside()
+          }));
+        ''')
+        self.assertEqual(out["canvasMode"], "free")
+        self.assertEqual(out["mode"], "schematic")
+        self.assertEqual(out["canvas"], [100, 100])
+        self.assertTrue(out["note"])
+        self.assertTrue(out["layoutOutside"])
+
+    def test_surface_masks_accept_expanded_bounds(self):
+        body = r'''
+          const bounds = { x0: 0, y0: 0, x1: 150, y1: 100 };
+          const got = api.masks([{ id: 'a', kernels: [{ x: 128, y: 50, r: 4 }], maxDistance: 4 }],
+                                { grid: 150, gx: 225, gy: 150, bounds: bounds });
+          const mask = got.get('a');
+          process.stdout.write(JSON.stringify({ has: !!mask, cells: mask ? mask.length : 0 }));
+        '''
+        out = run(book(FLAT, FLAT_NODES), body)
+        self.assertTrue(out["has"])
+        self.assertEqual(out["cells"], 225 * 150)
+
+
+class FreeCanvasAuditTest(unittest.TestCase):
+    def test_outside_coords_require_free_flag(self):
+        nodes = [dict(n) for n in FLAT_NODES]
+        nodes[0]["x"] = 128
+        data = book(FLAT, nodes)
+        self.assertTrue(any("x / y 必须是 0–100" in e
+                            for e in atlas_map.audit_data(data, ROOT)["errors"]))
+        data["map_layout"]["canvasMode"] = "free"
+        self.assertEqual(atlas_map.audit_data(data, ROOT)["errors"], [])
+
+    def test_bad_canvas_mode_is_rejected(self):
+        data = book(FLAT, FLAT_NODES)
+        data["map_layout"]["canvasMode"] = "nope"
+        self.assertTrue(any("canvasMode" in e
+                            for e in atlas_map.audit_data(data, ROOT)["errors"]))
+
+
 if __name__ == "__main__":
     unittest.main()
