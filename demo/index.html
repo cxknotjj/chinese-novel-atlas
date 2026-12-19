@@ -4142,8 +4142,7 @@ body::before {
         ml.terrain = {
           ridges: (ml.terrain.ridges || []).filter(keepRegion),
           rivers: (ml.terrain.rivers || []).filter(keepRegion),
-          lakes: (ml.terrain.lakes || []).filter(keepRegion),
-          islets: ml.terrain.islets || []
+          lakes: (ml.terrain.lakes || []).filter(keepRegion)
         };
       }
       if (ml.atlas && typeof ml.atlas === 'object') {
@@ -7433,10 +7432,35 @@ body::before {
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
-  // 地形要素的 region 指向 regions[].id，先映射到该区域的 layer（地点 id）再判断是否在拖拽子树内。
-  function map2dRegionInBlock(layout, inBlock) {
-    const byId = new Map(((layout && layout.regions) || []).map(r => [r.id, r.layer]));
-    return rid => !!(rid && (inBlock(byId.get(rid)) || inBlock(rid)));
+  // 地形归属只看地点层级：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
+  // 再沿 places.parent 判断该地点是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；
+  // 不读取 region 字段，匹配不到地点的地形视为全局装饰。
+  function map2dTerrainInBlock(inBlock) {
+    let nameIdx = null;
+    const nameIndex = () => {
+      if (nameIdx) return nameIdx;
+      nameIdx = new Map();
+      placeById.forEach(p => {
+        if (!p || !p.name) return;
+        if (!nameIdx.has(p.name)) nameIdx.set(p.name, []);
+        nameIdx.get(p.name).push(p.id);
+      });
+      return nameIdx;
+    };
+    return f => {
+      if (!f) return false;
+      const name = typeof f.name === 'string' ? f.name.trim() : '';
+      if (!name) return false;
+      const idx = nameIndex();
+      const exact = idx.get(name);
+      if (exact && exact.some(inBlock)) return true;
+      let hit = false;
+      idx.forEach((ids, pname) => {
+        if (hit || pname.length < 2 || !name.includes(pname)) return;
+        if (ids.some(inBlock)) hit = true;
+      });
+      return hit;
+    };
   }
 
   function map2dRegionAtWorld(wx, wy) {
@@ -7457,7 +7481,7 @@ body::before {
   function map2dBlockBounds(layout, rootId, regionId) {
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
-    const regionInBlock = map2dRegionInBlock(layout, inBlock);
+    const terrainInBlock = map2dTerrainInBlock(inBlock);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const add = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -7486,10 +7510,10 @@ body::before {
     });
     const terrain = layout.terrain || {};
     const addPts = pts => (pts || []).forEach(p => { if (Array.isArray(p)) add(p[0], p[1]); });
-    (terrain.ridges || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
-    (terrain.rivers || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
-    (terrain.lakes || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.polygon); });
-    (terrain.islets || []).forEach(f => { if (f && regionInBlock(f.region)) add(f.x, f.y); });
+    (terrain.ridges || []).forEach(f => { if (terrainInBlock(f)) addPts(f.points); });
+    (terrain.rivers || []).forEach(f => { if (terrainInBlock(f)) addPts(f.points); });
+    (terrain.lakes || []).forEach(f => { if (terrainInBlock(f)) addPts(f.polygon); });
+    (terrain.islets || []).forEach(f => { if (terrainInBlock(f)) add(f.x, f.y); });
     ((layout.atlas || {}).stamps || []).forEach(s => {
       if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
     });
@@ -7500,7 +7524,7 @@ body::before {
     if (!layout || (!dx && !dy)) return;
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
-    const regionInBlock = map2dRegionInBlock(layout, inBlock);
+    const terrainInBlock = map2dTerrainInBlock(inBlock);
     (layout.nodes || []).forEach(n => {
       if (inBlock(n.place) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
     });
@@ -7525,14 +7549,14 @@ body::before {
     const terrain = layout.terrain || {};
     const movePts = pts => pts.map(p => (Array.isArray(p) ? [p[0] + dx, p[1] + dy] : p));
     const moveTerrain = (list, key) => (list || []).forEach(f => {
-      if (!f || !regionInBlock(f.region) || !Array.isArray(f[key])) return;
+      if (!terrainInBlock(f) || !Array.isArray(f[key])) return;
       f[key] = movePts(f[key]);
     });
     moveTerrain(terrain.ridges, 'points');
     moveTerrain(terrain.rivers, 'points');
     moveTerrain(terrain.lakes, 'polygon');
     (terrain.islets || []).forEach(f => {
-      if (f && regionInBlock(f.region) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
+      if (terrainInBlock(f) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
         f.x += dx; f.y += dy;
       }
     });
@@ -8864,7 +8888,6 @@ body::before {
     const terrain = (model && model.terrain) || {};
     ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => addPoly(f.points)));
     (terrain.lakes || []).forEach(l => addPoly(l.polygon));
-    (terrain.islets || []).forEach(it => add(it.x, it.y));
     ((ATLAS && ATLAS.stamps) || []).forEach(s => { if (!s.attach) add(s.x, s.y); });
     return { minX, minY, maxX, maxY };
   }
@@ -8902,7 +8925,6 @@ body::before {
     const terrain = layout.terrain || {};
     ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => chkPoly(f.points)));
     (terrain.lakes || []).forEach(l => chkPoly(l.polygon));
-    (terrain.islets || []).forEach(it => chk(it.x, it.y));
     (((layout.atlas || {}).stamps) || []).forEach(s => { if (!s.attach) chk(s.x, s.y); });
     return out;
   }
@@ -10275,29 +10297,6 @@ body::before {
       });
     });
 
-    (terrain.islets || []).filter(() => map2dLayer === 'all' || !mapModel.regions.length || (mapModel.regions || []).some(r => r.shape === 'sea')).forEach(islet => {
-      const p = atlasWorldScreen([islet.x, islet.y]);
-      const x = p.x, y = p.y;
-      const r = Math.max(2.5, (islet.r || 1.2) / 100 * rect.width) * mapZoomScale();
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(x, y, r * 1.35, r * 0.78, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(232,220,197,0.86)';
-      ctx.shadowColor = 'rgba(90,70,40,0.22)';
-      ctx.shadowBlur = 6;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.32);
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - r * 0.45, y - r * 0.12);
-      ctx.lineTo(x, y - r * 0.62);
-      ctx.lineTo(x + r * 0.38, y - r * 0.08);
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.26);
-      ctx.stroke();
-      ctx.restore();
-    });
   }
 
 

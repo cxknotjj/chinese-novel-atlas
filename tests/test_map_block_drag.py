@@ -182,12 +182,13 @@ class BlockDragModelTest(unittest.TestCase):
                  node("p_other", 80, 80, "p_land")]
         terrain = {
             "ridges": [
-                {"points": [[18, 16], [25, 13]], "width": 1.8, "region": "r_guo", "name": "甲山"},
-                {"points": [[70, 15], [86, 16]], "width": 1.5, "region": "r_other", "name": "乙山"},
+                # region 故意写反：归属只看 name 匹配地点（甲国山脉 → 甲国），不看 region
+                {"points": [[18, 16], [25, 13]], "width": 1.8, "region": "r_other", "name": "甲国山脉"},
+                {"points": [[70, 15], [86, 16]], "width": 1.5, "region": "r_guo", "name": "乙国山脉"},
                 {"points": [[60, 12], [72, 12]], "width": 1.5, "name": "全局山"},
             ],
-            "rivers": [{"points": [[17, 40], [23, 53]], "width": 1.2, "region": "r_guo", "name": "甲河"}],
-            "lakes": [{"polygon": [[30, 28], [36, 27], [37, 31]], "region": "r_guo", "name": "甲湖"}],
+            "rivers": [{"points": [[17, 40], [23, 53]], "width": 1.2, "region": "r_other", "name": "甲国河"}],
+            "lakes": [{"polygon": [[30, 28], [36, 27], [37, 31]], "region": "r_other", "name": "甲国湖"}],
         }
         atlas = {"stamps": [
             {"asset": "terrain_peak_02", "x": 28, "y": 32, "w": 13, "layer": "p_guo"},
@@ -226,13 +227,56 @@ class BlockDragModelTest(unittest.TestCase):
         self.assertEqual(out["stampAttach"], {"asset": "arch_city_wall_01", "attach": "p_city", "w": 5})
         self.assertEqual(out["oldStamp"], [28, 32], "拖拽前快照不被原地修改")
 
+    def test_unbound_terrain_follows_place_hierarchy(self):
+        places = [
+            place("p_land", "甲大陆", 1),
+            place("p_guo", "甲国", 2, "p_land"),
+            place("p_lake", "甲湖", 3, "p_guo"),
+            place("p_other", "乙国", 2, "p_land"),
+            place("p_other_lake", "乙湖", 3, "p_other"),
+        ]
+        nodes = [node("p_guo", 40, 40, "p_land"), node("p_lake", 45, 45, "p_land"),
+                 node("p_other", 80, 80, "p_land"), node("p_other_lake", 85, 85, "p_land")]
+        terrain = {
+            "ridges": [{"points": [[38, 38], [42, 39]], "name": "甲国北岭"}],
+            "lakes": [
+                {"polygon": [[43, 45], [47, 44], [48, 48]], "name": "甲湖"},
+                {"polygon": [[83, 85], [87, 84], [88, 88]], "name": "乙湖"},
+                {"polygon": [[10, 10], [12, 10], [12, 12]], "name": "无名湖"},
+            ],
+        }
+        data = book(places, nodes, terrain=terrain)
+        out = self._run(data, """
+          api.build();
+          const raw = api.layout();
+          const bounds = api.blockBounds('p_guo', null);
+          api.translateLayout('p_guo', null, 5, -3);
+          const ridgeByCountry = raw.terrain.ridges[0].points[0];
+          const lakeByCountry = raw.terrain.lakes[0].polygon[0];
+          const otherLake = raw.terrain.lakes[1].polygon[0];
+          const globalLake = raw.terrain.lakes[2].polygon[0];
+          api.translateLayout('p_lake', null, 2, 1);
+          process.stdout.write(JSON.stringify({
+            bounds, ridgeByCountry, lakeByCountry, otherLake, globalLake,
+            lakeByNode: raw.terrain.lakes[0].polygon[0],
+            ridgeByNode: raw.terrain.ridges[0].points[0]
+          }));
+        """)
+        self.assertEqual(out["bounds"], {"minX": 38, "minY": 38, "maxX": 48, "maxY": 48})
+        self.assertEqual(out["ridgeByCountry"], [43, 35])
+        self.assertEqual(out["lakeByCountry"], [48, 42])
+        self.assertEqual(out["otherLake"], [83, 85])
+        self.assertEqual(out["globalLake"], [10, 10])
+        self.assertEqual(out["lakeByNode"], [50, 43])
+        self.assertEqual(out["ridgeByNode"], [43, 35], "拖单个湖节点不带动整个国家的山岭")
+
     def test_bounds_include_block_terrain_and_free_stamps(self):
         places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
                   place("p_city", "甲城", 3, "p_guo")]
         nodes = [node("p_guo", 40, 40, "p_land"), node("p_city", 45, 45, "p_land")]
         guo = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
                "polygon": [[30, 30], [50, 30], [50, 50], [30, 50]]}
-        terrain = {"ridges": [{"points": [[18, 12], [25, 13]], "region": "r_guo"}]}
+        terrain = {"ridges": [{"points": [[18, 12], [25, 13]], "name": "甲国山岭"}]}
         atlas = {"stamps": [{"asset": "terrain_peak_02", "x": 56, "y": 62, "w": 13, "layer": "p_guo"}]}
         data = book(places, nodes, regions=[guo], terrain=terrain, atlas=atlas)
         out = self._run(data, """

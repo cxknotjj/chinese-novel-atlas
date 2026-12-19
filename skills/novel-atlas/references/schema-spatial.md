@@ -164,7 +164,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `rivers[]` | 可选河流：`points` 折线点 0–100；`width` 线宽；`region` 可空；`name` 可空                                         |
 | `lakes[]`  | 可选湖泊：`polygon` ≥3 个 `[x,y]`，0–100；`region` 可空                                                    |
 
-`terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。
+`terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。编排拖拽时地形归属只看地点层级：按 `name` 匹配同名或包含完整地点名（≥2 字）的地点，再沿 `places.parent` 判断是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；不读取 `region` 判断拖拽归属，匹配不到地点的地形视为全局装饰。`region` 仍可写，用于图层过滤与校验。
 
 #### routes（弯曲航路，可选）
 

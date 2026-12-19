@@ -3520,10 +3520,35 @@
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
-  // 地形要素的 region 指向 regions[].id，先映射到该区域的 layer（地点 id）再判断是否在拖拽子树内。
-  function map2dRegionInBlock(layout, inBlock) {
-    const byId = new Map(((layout && layout.regions) || []).map(r => [r.id, r.layer]));
-    return rid => !!(rid && (inBlock(byId.get(rid)) || inBlock(rid)));
+  // 地形归属只看地点层级：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
+  // 再沿 places.parent 判断该地点是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；
+  // 不读取 region 字段，匹配不到地点的地形视为全局装饰。
+  function map2dTerrainInBlock(inBlock) {
+    let nameIdx = null;
+    const nameIndex = () => {
+      if (nameIdx) return nameIdx;
+      nameIdx = new Map();
+      placeById.forEach(p => {
+        if (!p || !p.name) return;
+        if (!nameIdx.has(p.name)) nameIdx.set(p.name, []);
+        nameIdx.get(p.name).push(p.id);
+      });
+      return nameIdx;
+    };
+    return f => {
+      if (!f) return false;
+      const name = typeof f.name === 'string' ? f.name.trim() : '';
+      if (!name) return false;
+      const idx = nameIndex();
+      const exact = idx.get(name);
+      if (exact && exact.some(inBlock)) return true;
+      let hit = false;
+      idx.forEach((ids, pname) => {
+        if (hit || pname.length < 2 || !name.includes(pname)) return;
+        if (ids.some(inBlock)) hit = true;
+      });
+      return hit;
+    };
   }
 
   function map2dRegionAtWorld(wx, wy) {
@@ -3544,7 +3569,7 @@
   function map2dBlockBounds(layout, rootId, regionId) {
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
-    const regionInBlock = map2dRegionInBlock(layout, inBlock);
+    const terrainInBlock = map2dTerrainInBlock(inBlock);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const add = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -3573,9 +3598,10 @@
     });
     const terrain = layout.terrain || {};
     const addPts = pts => (pts || []).forEach(p => { if (Array.isArray(p)) add(p[0], p[1]); });
-    (terrain.ridges || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
-    (terrain.rivers || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
-    (terrain.lakes || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.polygon); });
+    (terrain.ridges || []).forEach(f => { if (terrainInBlock(f)) addPts(f.points); });
+    (terrain.rivers || []).forEach(f => { if (terrainInBlock(f)) addPts(f.points); });
+    (terrain.lakes || []).forEach(f => { if (terrainInBlock(f)) addPts(f.polygon); });
+    (terrain.islets || []).forEach(f => { if (terrainInBlock(f)) add(f.x, f.y); });
     ((layout.atlas || {}).stamps || []).forEach(s => {
       if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
     });
@@ -3586,7 +3612,7 @@
     if (!layout || (!dx && !dy)) return;
     const places = mapSubtree(rootId);
     const inBlock = id => !!(id && places.has(id));
-    const regionInBlock = map2dRegionInBlock(layout, inBlock);
+    const terrainInBlock = map2dTerrainInBlock(inBlock);
     (layout.nodes || []).forEach(n => {
       if (inBlock(n.place) || inBlock(n.layer)) { n.x += dx; n.y += dy; }
     });
@@ -3611,12 +3637,17 @@
     const terrain = layout.terrain || {};
     const movePts = pts => pts.map(p => (Array.isArray(p) ? [p[0] + dx, p[1] + dy] : p));
     const moveTerrain = (list, key) => (list || []).forEach(f => {
-      if (!f || !regionInBlock(f.region) || !Array.isArray(f[key])) return;
+      if (!terrainInBlock(f) || !Array.isArray(f[key])) return;
       f[key] = movePts(f[key]);
     });
     moveTerrain(terrain.ridges, 'points');
     moveTerrain(terrain.rivers, 'points');
     moveTerrain(terrain.lakes, 'polygon');
+    (terrain.islets || []).forEach(f => {
+      if (terrainInBlock(f) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
+        f.x += dx; f.y += dy;
+      }
+    });
     ((layout.atlas || {}).stamps || []).forEach(s => {
       if (s && !s.attach && inBlock(s.layer) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
         s.x += dx; s.y += dy;
