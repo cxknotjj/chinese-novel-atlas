@@ -17,7 +17,7 @@ from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, M
                         REGION_RADIUS_DEFAULTS, REGION_RADIUS_WARN, REGION_SHAPES,
                         REGION_SIZINGS, ROUTE_KINDS, STAMP_POLICIES,
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS)
-from .derived import derive_l1_regions
+from .derived import derive_l1_regions, find_nodes_outside_regions
 from .overlap import find_region_overlaps, is_descendant
 from .spatial import check_spatial_relations
 
@@ -337,6 +337,15 @@ def audit_data(data: dict, root: Path) -> dict:
         report.warn("map",
                     f"同级区块重叠：{_label(a)}与 {_label(b)}重叠约 "
                     f"{hit['ratio'] * 100:.1f}%（占较小块，L{hit['level']}）；{hint}")
+    for hit in find_nodes_outside_regions(data, list(regions) + derived_regions,
+                                          levels, asset_types):
+        n, r = hit["node"], hit["region"]
+        tag = "，派生" if r.get("derived") else ""
+        report.warn("map",
+                    f"节点不在所属区块边界内：{n.get('name') or n.get('id')}（{n.get('id')}，"
+                    f"L{n.get('level')}）渲染位置 ({n.get('x', 0):.1f}, {n.get('y', 0):.1f}) "
+                    f"不在区块「{r.get('name') or r.get('id')}」（{r.get('id')}{tag}）边界内；"
+                    "请调整节点/区块轮廓，或减少同级素材拥挤")
 
     node_places: set[str] = set()
     node_layers: set[str] = set()

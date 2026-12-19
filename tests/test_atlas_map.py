@@ -31,8 +31,8 @@ def R(rid, name, layer, shape="land", polygon=None):
             "polygon": polygon or [[0, 0], [10, 0], [10, 10]]}
 
 
-def N(place, layer):
-    return {"place": place, "x": 5, "y": 5, "layer": layer, "rank": 1}
+def N(place, layer, x=5, y=5):
+    return {"place": place, "x": x, "y": y, "layer": layer, "rank": 1}
 
 
 def layout(regions, nodes):
@@ -178,7 +178,7 @@ class MapLayerAuditTest(unittest.TestCase):
                  R("r_mijing", "某秘境", "p_mijing", "void",
                    [[50, 0], [90, 0], [90, 40], [50, 40]])],
                 [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_yueguo"),
-                 N("p_sea", "p_sea"), N("p_mijing", "p_mijing")]),
+                 N("p_sea", "p_sea", 5, 60), N("p_mijing", "p_mijing", 60, 5)]),
         }
         data["entities"] = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org"}]
         data["map_layout"]["political_regions"] = [{

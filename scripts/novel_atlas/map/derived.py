@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import math
 
+from .common import point_in_poly
 from .contracts import STAMP_POLICIES
+from .overlap import _region_place
 
 STAMP_SCALE = 1.4
 STAMP_DEFAULT_W = {"terrain": 14, "water": 10, "architecture": 2.25,
@@ -174,11 +176,14 @@ def _chain_ids(pid: str, place_by_id: dict) -> list:
     return out
 
 
-def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None) -> list:
-    """返回渲染期会生成的派生 L1 区块（不含已有手写 L1 轮廓的层）。"""
+def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
+    """复刻 `buildMap2dModel` 的最终节点位置（配图、避让、画布夹取、L4 收拢）。
+
+    返回 `(nodes, by_id, levels, map_layout)`；节点字典含 `id/name/ref/x/y/level/chain/fp`。
+    """
     ml = data.get("map_layout")
     if not isinstance(ml, dict):
-        return []
+        return [], {}, {}, None
     places = [p for p in data.get("places") or [] if isinstance(p, dict) and p.get("id")]
     by_id = {p["id"]: p for p in places}
     levels = levels or _place_levels(data, by_id)
@@ -230,7 +235,7 @@ def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None)
             "main_hidden": False, "fp": None, "chain": chain,
         })
     if not nodes:
-        return []
+        return [], by_id, levels, ml
 
     # 主图 stamp 决策（atlasStampPlan）
     groups: dict = {}
@@ -365,7 +370,10 @@ def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None)
         ang = math.atan2(dy, dx) if d > 0.01 else 0.6
         n["x"] = anchor["x"] + math.cos(ang) * 2.2
         n["y"] = anchor["y"] + math.sin(ang) * 2.2
+    return nodes, by_id, levels, ml
 
+
+def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
     # L1 节点 + 素材外框点；有手写 L1 轮廓的层不派生
     authored_l1 = set()
     for r in ml.get("regions") or []:
@@ -407,4 +415,85 @@ def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None)
             "layer": l1_id, "level": 1, "derived": True, "surface": True,
             "polygon": poly,
         })
+    return out
+
+
+def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None) -> list:
+    """返回渲染期会生成的派生 L1 区块（不含已有手写 L1 轮廓的层）。"""
+    nodes, by_id, levels, ml = resolve_nodes(data, levels, asset_types)
+    if not nodes:
+        return []
+    return _derive_l1_from_nodes(nodes, by_id, levels, ml)
+
+
+def _region_contains(r: dict, x: float, y: float) -> bool:
+    """区块是否包含点；与 viewer 的 `map2dRegionContains` 一样支持 parts 与 holes。"""
+    parts = r.get("parts") if isinstance(r.get("parts"), list) and r.get("parts") else None
+    if not parts:
+        poly = r.get("polygon")
+        if not isinstance(poly, list) or len(poly) < 3:
+            return False
+        holes = r.get("holes") if isinstance(r.get("holes"), list) else []
+        parts = [{"polygon": poly, "holes": holes}]
+    for part in parts:
+        poly = part.get("polygon") if isinstance(part, dict) else None
+        if not isinstance(poly, list) or len(poly) < 3:
+            continue
+        if not point_in_poly(x, y, poly):
+            continue
+        holes = part.get("holes") if isinstance(part, dict) and isinstance(part.get("holes"), list) else []
+        if any(point_in_poly(x, y, h) for h in holes if isinstance(h, list) and len(h) >= 3):
+            continue
+        return True
+    return False
+
+
+def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = None,
+                               asset_types: dict = None) -> list:
+    """找出最终渲染位置不在所属区块边界内的节点。
+
+    所属区块沿用 viewer 的 `map2dBlockRegionOf`：自身或祖先地点匹配到的最深区块
+    （按解析后的区域地点层级）。`regions` 省略时使用手写 `regions` + 派生 L1。
+    """
+    nodes, by_id, levels, ml = resolve_nodes(data, levels, asset_types)
+    if not nodes or ml is None:
+        return []
+    places_list = list(by_id.values())
+    if regions is None:
+        authored = [r for r in ml.get("regions") or [] if isinstance(r, dict)]
+        regions = authored + _derive_l1_from_nodes(nodes, by_id, levels, ml)
+    candidates = []
+    for r in regions or []:
+        if not isinstance(r, dict):
+            continue
+        own = _region_place(r, by_id, places_list)
+        lv = own.get("level") if own else None
+        if own and lv is None:
+            lv = levels.get(own.get("id"))
+        if not own:
+            lv = r.get("level") or levels.get(r.get("layer"))
+        if lv not in (1, 2, 3, 4):
+            continue
+        has_poly = isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3
+        has_parts = any(isinstance(part, dict) and isinstance(part.get("polygon"), list)
+                        and len(part["polygon"]) >= 3 for part in (r.get("parts") or []))
+        if not (has_poly or has_parts):
+            continue
+        candidates.append((r, own, lv))
+    out = []
+    for n in nodes:
+        chain = set(n["chain"])
+        best, best_lv = None, -1
+        for r, own, lv in candidates:
+            hit = r.get("layer") == n["id"] or (own and own.get("id") in chain)
+            if not hit:
+                continue
+            if lv > best_lv:
+                best, best_lv = (r, own, lv), lv
+        if not best:
+            continue
+        r, own, lv = best
+        if _region_contains(r, n["x"], n["y"]):
+            continue
+        out.append({"node": n, "region": r, "region_place": own, "level": lv})
     return out

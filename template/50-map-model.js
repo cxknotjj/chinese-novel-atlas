@@ -283,6 +283,18 @@
     });
     return best;
   }
+  function map2dNodeRegionStatus(placeId) {
+    if (!placeId || !mapModel || !mapModel.map2d) return null;
+    const n = (mapModel.nodes || []).find(x => x.id === placeId);
+    if (!n) return null;
+    const r = map2dBlockRegionOf(placeId);
+    if (!r) return null;
+    return {
+      regionId: r.id, regionName: r.name || r.id,
+      level: map2dRegionGeoLevel(r), derived: !!r.derived,
+      inside: map2dRegionContains(r, n.x, n.y), x: n.x, y: n.y
+    };
+  }
   function map2dBlockMetrics(regionId) {
     const list = (mapModel && mapModel.regions) || [];
     const region = list.find(r => r.id === regionId);

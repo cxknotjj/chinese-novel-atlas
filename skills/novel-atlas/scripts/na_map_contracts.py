@@ -81,6 +81,8 @@ MAP_CONTRACT_ROWS = (
     ("同级区块重叠判定", f"同一 `level` 的手写区域多边形与渲染期派生 L1 区块（节点/素材外框凸包）"
      f"采样求交；交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning"
      "（占较小块比例）", "—"),
+    ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块多边形内；"
+     "不在时审计 warning、编排检查器提示", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),
     ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",

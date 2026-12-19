@@ -186,6 +186,25 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("派生", msg)
         self.assertIn("71.5%", msg)
 
+    def test_audit_warns_when_node_outside_owning_region(self):
+        places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]
+        regions = [region("r_a", "甲洲", "p_a", 10, 10, 40, 40)]
+        for xy, expect in (((20, 20), False), ((50, 50), True)):
+            data = {
+                "meta": {"chapters": 5},
+                "places": places,
+                "entities": [],
+                "map_layout": layout(regions, [node("p_a1", "p_a", xy[0], xy[1])]),
+            }
+            result = atlas_map.audit_data(data, ROOT_DIR)
+            warnings = [w for w in result["warnings"] if "不在所属区块边界内" in w]
+            self.assertEqual(bool(warnings), expect, result["warnings"])
+            if expect:
+                self.assertEqual(len(warnings), 1, warnings)
+                self.assertIn("甲点", warnings[0])
+                self.assertIn("甲洲", warnings[0])
+                self.assertIn("(50.0, 50.0)", warnings[0])
+
     def test_audit_reports_derived_vs_authored_l1_overlap(self):
         data = {
             "meta": {"chapters": 5},
@@ -300,6 +319,42 @@ class BlockMetricsModelTest(unittest.TestCase):
         self.assertEqual(out["child"]["overlaps"], [])
         self.assertEqual(out["childLevel"], 3)
         self.assertEqual(out["nodeBlock"], "r_qingmaoshan")
+
+    def test_node_region_status_inside_outside_and_missing(self):
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [],
+            "places": [
+                P("p_land", "大陆", 1),
+                P("p_in", "内点", 3, "p_land"),
+                P("p_out", "外点", 3, "p_land"),
+                P("p_free", "无区块", 3),
+            ],
+            "relations": [],
+            "spatial_relations": [],
+            "map_layout": layout(
+                [region("r_land", "大陆", "p_land", 10, 10, 40, 40)],
+                [node("p_in", "p_land", 20, 20), node("p_out", "p_land", 50, 50),
+                 node("p_free", "p_free", 80, 80)],
+            ),
+        }
+        body = r'''
+          api.build();
+          process.stdout.write(JSON.stringify({
+            inside: api.nodeRegionStatus('p_in'),
+            outside: api.nodeRegionStatus('p_out'),
+            free: api.nodeRegionStatus('p_free'),
+            missing: api.nodeRegionStatus('p_ghost')
+          }));
+        '''
+        out = harness.run_viewer(data, body)
+        self.assertTrue(out["inside"]["inside"])
+        self.assertEqual(out["inside"]["regionId"], "r_land")
+        self.assertFalse(out["outside"]["inside"])
+        self.assertEqual(out["outside"]["regionId"], "r_land")
+        self.assertAlmostEqual(out["outside"]["x"], 50, delta=0.01)
+        self.assertIsNone(out["free"])
+        self.assertIsNone(out["missing"])
 
     def test_derived_l1_matches_viewer_model(self):
         """Python 审计复刻的派生 L1 凸包必须与 viewer 实际渲染结果一致。"""
