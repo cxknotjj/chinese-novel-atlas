@@ -12,6 +12,7 @@
 - **前端模型**：新增 `map2dRegionBounds` / `map2dRegionArea` / `map2dRegionOverlap` / `map2dBlockMetrics` / `map2dBlockRegionOf`，支持 `parts` 与 `holes`，包围盒快速排除后 64×64 采样求交。
 - **静态审计**：`atlas_map.py audit` 新增同级区块重叠检查（`novel_atlas/map/overlap.py` + `derived.py`），同一 `level` 且无祖先/后代关系的手写 `regions` 与渲染期派生 L1 区块（按节点与素材外框凸包）重叠面积 ≥ 较小块 0.5% 时输出 warning，不阻断构建；派生项在 warning 里标注「派生」；`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较；阈值登记在 `map/contracts.py` 并生成到 `schema-spatial.md`。
 - **节点越界检测**：节点最终渲染位置（配图避让、L4 收拢、画布夹取后）不在所属最深区块多边形内时，`atlas_map.py audit` 逐条输出 warning；编排检查器选中该节点时显示「不在所属区块边界内（位置 x, y）」。所属区块与检查器「所在区块」同口径，派生 L1 在审计 warning 里标注「派生」；派生 L2 像素场仍不在静态审计内。
+- **避让边界约束**：素材框同级避让、画布夹取与 L4 收拢把节点限制在所属手写区块多边形内，无手写区块或原始坐标已在区块外时用所属 L1 原始节点凸包兜底；主轴被边界挡住时改推另一轴。节点不再被避让推出区块，原始已越界节点保持原样并由越界检测报告。
 - **文档与测试**：`map.md`、`web-contract.md`、`功能文档.md`、`ARCHITECTURE.md` 同步；新增 `tests/test_map_block_metrics.py` 覆盖几何计算、审计 warning 与前端模型指标。
 
 ## 4.19.0 — 2026-12-19

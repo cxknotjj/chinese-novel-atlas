@@ -13,7 +13,8 @@ import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
 from novel_atlas.map.audit import _place_levels  # noqa: E402
 from novel_atlas.map.context import atlas_asset_types  # noqa: E402
-from novel_atlas.map.derived import derive_l1_regions  # noqa: E402
+from novel_atlas.map.derived import (derive_l1_regions, find_nodes_outside_regions,  # noqa: E402
+                                     resolve_nodes)
 from novel_atlas.map.overlap import (find_region_overlaps, overlap_ratio,  # noqa: E402
                                      polygon_area)
 
@@ -184,7 +185,7 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("r_auto_p_a", msg)
         self.assertIn("r_auto_p_b", msg)
         self.assertIn("派生", msg)
-        self.assertIn("71.5%", msg)
+        self.assertIn("86.7%", msg)
 
     def test_audit_warns_when_node_outside_owning_region(self):
         places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]
@@ -355,6 +356,45 @@ class BlockMetricsModelTest(unittest.TestCase):
         self.assertAlmostEqual(out["outside"]["x"], 50, delta=0.01)
         self.assertIsNone(out["free"])
         self.assertIsNone(out["missing"])
+
+    def test_avoidance_clamps_nodes_inside_authored_region(self):
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [],
+            "places": [
+                typed_place("p_land", "甲洲", 1),
+                typed_place("p_a", "甲山", 3, "p_land", "mountain"),
+                typed_place("p_b", "乙城", 3, "p_land", "city"),
+                typed_place("p_c", "丙城", 3, "p_land", "city"),
+            ],
+            "relations": [],
+            "spatial_relations": [],
+            "map_layout": layout(
+                [region("r_land", "甲洲", "p_land", 20, 20, 30, 30)],
+                [node("p_a", "p_land", 24, 24), node("p_b", "p_land", 25, 25),
+                 node("p_c", "p_land", 26, 24)],
+            ),
+        }
+        levels = _place_levels(data)
+        nodes, _, _, _ = resolve_nodes(data, levels, atlas_asset_types(ROOT_DIR))
+        self.assertEqual(
+            find_nodes_outside_regions(data, None, levels, atlas_asset_types(ROOT_DIR)), [])
+        self.assertEqual(len(nodes), 3)
+        js_data = dict(data)
+        js_data["_assets"] = manifest_for_viewer()
+        body = r'''
+          api.build();
+          process.stdout.write(JSON.stringify({
+            nodes: api.nodes().map(n => ({ id: n.id, x: n.x, y: n.y })),
+            status: api.nodes().map(n => api.nodeRegionStatus(n.id))
+          }));
+        '''
+        out = harness.run_viewer(js_data, body)
+        self.assertTrue(all(s and s["inside"] for s in out["status"]), out["status"])
+        js_nodes = {n["id"]: n for n in out["nodes"]}
+        for n in nodes:
+            self.assertAlmostEqual(n["x"], js_nodes[n["id"]]["x"], delta=0.05)
+            self.assertAlmostEqual(n["y"], js_nodes[n["id"]]["y"], delta=0.05)
 
     def test_derived_l1_matches_viewer_model(self):
         """Python 审计复刻的派生 L1 凸包必须与 viewer 实际渲染结果一致。"""

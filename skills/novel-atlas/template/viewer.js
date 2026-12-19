@@ -3718,6 +3718,20 @@
     });
     return best;
   }
+  // 素材框避让时把节点限制在所属手写区块内：从旧位置（在区块内）到新位置二分找边界，
+  // 只允许沿这条线段走到仍落在多边形内的最远点；无手写区块的节点不受此约束。
+  function map2dClampPointToPoly(poly, oldX, oldY, newX, newY) {
+    if (!Array.isArray(poly) || poly.length < 3) return [newX, newY];
+    if (atlas2dPolyContains([newX, newY], poly)) return [newX, newY];
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      const x = oldX + (newX - oldX) * mid;
+      const y = oldY + (newY - oldY) * mid;
+      if (atlas2dPolyContains([x, y], poly)) lo = mid; else hi = mid;
+    }
+    return [oldX + (newX - oldX) * lo, oldY + (newY - oldY) * lo];
+  }
   function map2dNodeRegionStatus(placeId) {
     if (!placeId || !mapModel || !mapModel.map2d) return null;
     const n = (mapModel.nodes || []).find(x => x.id === placeId);
@@ -4723,6 +4737,8 @@
     const sliceRegions = new Set((slice && slice.regions) || []);
     const sliceRoutes = new Set((slice && slice.routes) || []);
     const sliceFiltered = !!(slice && (sliceNodes.size || sliceRegions.size));
+    const authoredRegions = (MAP_LAYOUT.regions || []).filter(r =>
+      !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id));
     const rawNodes = (MAP_LAYOUT.nodes || []).filter(n => placeById.has(n.place)).filter(n => {
       if (!sliceFiltered) return true;
       if (sliceNodes.has(n.place)) return true;
@@ -4759,6 +4775,81 @@
         mainStamp: null, mainHidden: false
       };
     });
+    // 避让约束：节点只允许留在自己所属的区块内。有手写区块且原始坐标在区块内时用
+    // 手写多边形；其余节点用所属 L1 原始节点凸包兜底，防止被推到别的区块里。
+    const rawL1Points = new Map();
+    nodes.forEach(n => {
+      const l1 = atlas2dAncestorChain(n.id).find(a => placeLevel(a) === 1);
+      if (!l1) return;
+      if (!rawL1Points.has(l1.id)) rawL1Points.set(l1.id, []);
+      rawL1Points.get(l1.id).push([n.x, n.y]);
+    });
+    const rawL1Bounds = new Map();
+    rawL1Points.forEach((pts, id) => rawL1Bounds.set(id, atlas2dBufferedHull(pts, 0)));
+    const nodeBounds = new Map();
+    nodes.forEach(n => {
+      const chain = atlas2dAncestorChain(n.id);
+      let best = null, bestLv = -1;
+      authoredRegions.forEach(r => {
+        if (!Array.isArray(r.polygon) || r.polygon.length < 3) return;
+        const rp = map2dRegionPlace(r);
+        if (!rp) return;
+        if (!(r.layer === n.id || chain.some(a => a.id === rp.id))) return;
+        const lv = placeLevel(rp);
+        if (lv > bestLv) { best = r; bestLv = lv; }
+      });
+      if (best && atlas2dPolyContains([n.x, n.y], best.polygon)) {
+        nodeBounds.set(n.id, best.polygon);
+      } else {
+        const l1 = chain.find(a => placeLevel(a) === 1);
+        if (l1 && rawL1Bounds.has(l1.id)) nodeBounds.set(n.id, rawL1Bounds.get(l1.id));
+      }
+    });
+    const moveClamped = (n, nx, ny) => {
+      const poly = nodeBounds.get(n.id);
+      if (poly) {
+        const p = map2dClampPointToPoly(poly, n.x, n.y, nx, ny);
+        nx = p[0]; ny = p[1];
+      }
+      n.x = nx; n.y = ny;
+    };
+    // 优先重叠更小的轴；被边界挡住就换另一轴，避免在区块边缘卡死。
+    const applyPair = (a, b, candX, candY, ox, oy) => {
+      const ax0 = a.x, ay0 = a.y, bx0 = b.x, by0 = b.y;
+      const run = cand => {
+        a.x = ax0; a.y = ay0; b.x = bx0; b.y = by0;
+        moveClamped(a, ax0 + cand[0], ay0 + cand[1]);
+        moveClamped(b, bx0 + cand[2], by0 + cand[3]);
+        return [Math.abs(a.x - ax0) + Math.abs(a.y - ay0)
+                + Math.abs(b.x - bx0) + Math.abs(b.y - by0), [a.x, a.y, b.x, b.y]];
+      };
+      const wantX = Math.abs(candX[0]) + Math.abs(candX[2]);
+      const wantY = Math.abs(candY[0]) + Math.abs(candY[2]);
+      const first = ox <= oy ? [candX, wantX] : [candY, wantY];
+      const second = ox <= oy ? [candY, wantY] : [candX, wantX];
+      const r1 = run(first[0]);
+      if (r1[0] >= first[1] * 0.98) return;
+      const r2 = run(second[0]);
+      const chosen = r2[0] > r1[0] ? r2[1] : r1[1];
+      a.x = chosen[0]; a.y = chosen[1]; b.x = chosen[2]; b.y = chosen[3];
+    };
+    const applySingle = (small, big, candX, candY, ox, oy) => {
+      const x0 = small.x, y0 = small.y;
+      const run = cand => {
+        small.x = x0; small.y = y0;
+        moveClamped(small, x0 + cand[0], y0 + cand[1]);
+        return [Math.abs(small.x - x0) + Math.abs(small.y - y0), [small.x, small.y]];
+      };
+      const wantX = Math.abs(candX[0]) + Math.abs(candX[1]);
+      const wantY = Math.abs(candY[0]) + Math.abs(candY[1]);
+      const first = ox <= oy ? [candX, wantX] : [candY, wantY];
+      const second = ox <= oy ? [candY, wantY] : [candX, wantX];
+      const r1 = run(first[0]);
+      if (r1[0] >= first[1] * 0.98) return;
+      const r2 = run(second[0]);
+      const chosen = r2[0] > r1[0] ? r2[1] : r1[1];
+      small.x = chosen[0]; small.y = chosen[1];
+    };
     // 主图 stamp 决策：显式 attach 永远优先，自动配图按 stampPolicy / maxPerRegion 取舍
     atlasStampPlan(nodes, new Set((((MAP_LAYOUT.atlas || {}).stamps) || [])
       .map(s => s.attach).filter(Boolean)));
@@ -4820,13 +4911,9 @@
       const list = pairConflicts();
       if (!list.length) break;
       list.forEach(c => {
-        if (c.ox <= c.oy) {
-          const s = (c.dx >= 0 ? 1 : -1) * (c.ox / 2 + 0.02);
-          c.a.x -= s; c.b.x += s;
-        } else {
-          const s = (c.dy >= 0 ? 1 : -1) * (c.oy / 2 + 0.02);
-          c.a.y -= s; c.b.y += s;
-        }
+        const sx = (c.dx >= 0 ? 1 : -1) * (c.ox / 2 + 0.02);
+        const sy = (c.dy >= 0 ? 1 : -1) * (c.oy / 2 + 0.02);
+        applyPair(c.a, c.b, [-sx, 0, sx, 0], [0, -sy, 0, sy], c.ox, c.oy);
       });
     }
     // 第二步：对称松弛在密集簇里会互相顶住、原地打转，剩下的重叠改成
@@ -4838,11 +4925,9 @@
         const aBig = c.fa.w * c.fa.h >= c.fb.w * c.fb.h;
         const big = aBig ? c.a : c.b;
         const small = aBig ? c.b : c.a;
-        if (c.ox <= c.oy) {
-          small.x += (small.x >= big.x ? 1 : -1) * (c.ox + 0.02);
-        } else {
-          small.y += (small.y >= big.y ? 1 : -1) * (c.oy + 0.02);
-        }
+        const candX = [(small.x >= big.x ? 1 : -1) * (c.ox + 0.02), 0];
+        const candY = [0, (small.y >= big.y ? 1 : -1) * (c.oy + 0.02)];
+        applySingle(small, big, candX, candY, c.ox, c.oy);
       });
     }
     // 生成画布（bounded）仍把节点夹回 0–100；自由画布（canvasMode: free）不夹取，显示与编排不受边界限制
@@ -4867,16 +4952,13 @@
         const limit = 2.2;
         if (d <= limit) return;
         const ang = d > 0.01 ? Math.atan2(dy, dx) : 0.6;
-        n.x = anchor.x + Math.cos(ang) * limit;
-        n.y = anchor.y + Math.sin(ang) * limit;
+        moveClamped(n, anchor.x + Math.cos(ang) * limit, anchor.y + Math.sin(ang) * limit);
       });
     const availLayers = new Set();
     nodes.forEach(n => { if (n.layer) availLayers.add(n.layer); });
     (MAP_LAYOUT.regions || []).forEach(r => { if (r.layer) availLayers.add(r.layer); });
     // 当前选中层在本数据中不存在时，回退「全部」，不得整层隐藏成空
     const layerFilter = (map2dLayer === 'all' || availLayers.has(map2dLayer)) ? map2dLayer : 'all';
-    const authoredRegions = (MAP_LAYOUT.regions || []).filter(r =>
-      !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id));
     let regions = buildAtlasRegions(nodes, authoredRegions);
     if (layerFilter !== 'all') {
       // 选中某层时，祖先容器必须保留，否则 L1 底形会整块消失

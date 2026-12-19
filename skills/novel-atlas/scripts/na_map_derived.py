@@ -29,6 +29,8 @@ AUTO_STAMP_W = {"dock": 3.2, "reef": 3.2, "island": 4.0, "seaPeak": 4.2,
                 "village": 3.2, "hamlet": 3.0, "city": 3.6, "town": 3.4,
                 "sect": 3.6, "secret": 3.2}
 L1_MARGIN = 0.9
+# 没有手写区块的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
+DERIVED_BOUND_MARGIN = 0.0
 
 
 def _is_num(v) -> bool:
@@ -55,6 +57,24 @@ def _hull(points):
             upper.pop()
         upper.append(p)
     return lower[:-1] + upper[:-1]
+
+
+def _clamp_move(poly, old_x, old_y, new_x, new_y):
+    """与 `map2dClampPointToPoly` 同口径：从旧位置到新位置二分找多边形内的最远点。"""
+    if not isinstance(poly, list) or len(poly) < 3:
+        return new_x, new_y
+    if point_in_poly(new_x, new_y, poly):
+        return new_x, new_y
+    lo, hi = 0.0, 1.0
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        x = old_x + (new_x - old_x) * mid
+        y = old_y + (new_y - old_y) * mid
+        if point_in_poly(x, y, poly):
+            lo = mid
+        else:
+            hi = mid
+    return old_x + (new_x - old_x) * lo, old_y + (new_y - old_y) * lo
 
 
 def _buffered_hull(points, margin):
@@ -238,6 +258,42 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
     if not nodes:
         return [], by_id, levels, ml
 
+    # 避让约束：节点只允许留在自己所属的手写区块多边形内（原始坐标已在区块外的不约束）
+    authored_regions = [r for r in ml.get("regions") or []
+                        if isinstance(r, dict) and isinstance(r.get("polygon"), list)
+                        and len(r["polygon"]) >= 3]
+    places_list = list(by_id.values())
+    raw_l1_points: dict = {}
+    for n in nodes:
+        l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
+        if l1:
+            raw_l1_points.setdefault(l1, []).append([n["x"], n["y"]])
+    raw_l1_bounds = {l1: _buffered_hull(pts, DERIVED_BOUND_MARGIN)
+                     for l1, pts in raw_l1_points.items()}
+    for n in nodes:
+        chain_set = set(n["chain"])
+        best, best_lv = None, -1
+        for r in authored_regions:
+            own = _region_place(r, by_id, places_list)
+            if not own:
+                continue
+            if not (r.get("layer") == n["id"] or own.get("id") in chain_set):
+                continue
+            lv = levels.get(own.get("id")) or own.get("level")
+            if lv and lv > best_lv:
+                best, best_lv = r, lv
+        if best and point_in_poly(n["x"], n["y"], best["polygon"]):
+            n["bound"] = best["polygon"]
+        else:
+            l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
+            n["bound"] = raw_l1_bounds.get(l1) if l1 else None
+
+    def move_clamped(n, nx, ny):
+        poly = n.get("bound")
+        if poly:
+            nx, ny = _clamp_move(poly, n["x"], n["y"], nx, ny)
+        n["x"], n["y"] = nx, ny
+
     # 主图 stamp 决策（atlasStampPlan）
     groups: dict = {}
     for n in nodes:
@@ -327,19 +383,56 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
                 out.append((a, fa, b, fb, dx, dy, ox, oy))
         return out
 
+    def apply_pair(a, b, cand_x, cand_y):
+        """尝试一对节点的两种推动方向；优先重叠更小的轴，被边界挡住就换另一轴。"""
+        ax0, ay0, bx0, by0 = a["x"], a["y"], b["x"], b["y"]
+
+        def run(cand):
+            a["x"], a["y"], b["x"], b["y"] = ax0, ay0, bx0, by0
+            ax, ay, bx, by = cand
+            move_clamped(a, ax0 + ax, ay0 + ay)
+            move_clamped(b, bx0 + bx, by0 + by)
+            return (abs(a["x"] - ax0) + abs(a["y"] - ay0)
+                    + abs(b["x"] - bx0) + abs(b["y"] - by0)), (a["x"], a["y"], b["x"], b["y"])
+
+        want_x = abs(cand_x[0]) + abs(cand_x[2])
+        want_y = abs(cand_y[0]) + abs(cand_y[2])
+        first, second = ((cand_x, want_x), (cand_y, want_y)) if ox <= oy else ((cand_y, want_y), (cand_x, want_x))
+        moved1, pos1 = run(first[0])
+        if moved1 >= first[1] * 0.98:
+            return
+        moved2, pos2 = run(second[0])
+        chosen = pos2 if moved2 > moved1 else pos1
+        a["x"], a["y"], b["x"], b["y"] = chosen
+
     for _ in range(80):
         lst = conflicts()
         if not lst:
             break
         for a, fa, b, fb, dx, dy, ox, oy in lst:
-            if ox <= oy:
-                s = (1 if dx >= 0 else -1) * (ox / 2 + 0.02)
-                a["x"] -= s
-                b["x"] += s
-            else:
-                s = (1 if dy >= 0 else -1) * (oy / 2 + 0.02)
-                a["y"] -= s
-                b["y"] += s
+            sx = (1 if dx >= 0 else -1) * (ox / 2 + 0.02)
+            sy = (1 if dy >= 0 else -1) * (oy / 2 + 0.02)
+            apply_pair(a, b, (-sx, 0, sx, 0), (0, -sy, 0, sy))
+
+    def apply_single(small, big, cand_x, cand_y):
+        """小框让大框：优先重叠更小的轴，被边界挡住就换另一轴。"""
+        x0, y0 = small["x"], small["y"]
+
+        def run(cand):
+            small["x"], small["y"] = x0, y0
+            move_clamped(small, x0 + cand[0], y0 + cand[1])
+            return abs(small["x"] - x0) + abs(small["y"] - y0), (small["x"], small["y"])
+
+        want_x = abs(cand_x[0]) + abs(cand_x[1])
+        want_y = abs(cand_y[0]) + abs(cand_y[1])
+        first, second = ((cand_x, want_x), (cand_y, want_y)) if ox <= oy else ((cand_y, want_y), (cand_x, want_x))
+        moved1, pos1 = run(first[0])
+        if moved1 >= first[1] * 0.98:
+            return
+        moved2, pos2 = run(second[0])
+        chosen = pos2 if moved2 > moved1 else pos1
+        small["x"], small["y"] = chosen
+
     for _ in range(80):
         lst = conflicts()
         if not lst:
@@ -347,10 +440,9 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
         for a, fa, b, fb, dx, dy, ox, oy in lst:
             a_big = fa["w"] * fa["h"] >= fb["w"] * fb["h"]
             big, small = (a, b) if a_big else (b, a)
-            if ox <= oy:
-                small["x"] += (1 if small["x"] >= big["x"] else -1) * (ox + 0.02)
-            else:
-                small["y"] += (1 if small["y"] >= big["y"] else -1) * (oy + 0.02)
+            cand_x = ((1 if small["x"] >= big["x"] else -1) * (ox + 0.02), 0)
+            cand_y = (0, (1 if small["y"] >= big["y"] else -1) * (oy + 0.02))
+            apply_single(small, big, cand_x, cand_y)
 
     if ml.get("canvasMode", "bounded") != "free":
         for n in nodes:
@@ -369,8 +461,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
         if d <= 2.2:
             continue
         ang = math.atan2(dy, dx) if d > 0.01 else 0.6
-        n["x"] = anchor["x"] + math.cos(ang) * 2.2
-        n["y"] = anchor["y"] + math.sin(ang) * 2.2
+        move_clamped(n, anchor["x"] + math.cos(ang) * 2.2, anchor["y"] + math.sin(ang) * 2.2)
     return nodes, by_id, levels, ml
 
 
