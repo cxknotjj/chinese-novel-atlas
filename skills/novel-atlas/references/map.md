@@ -211,7 +211,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 
 - `mode/canvas/note`
 - 区域、节点、地形、路线引用
-- 同级区块重叠：同一 `level` 的手写 `regions` 多边形两两求交，重叠面积 ≥ 较小块 0.5% 时输出 warning（占较小块比例；派生 L2 由像素场保证互斥，不在静态审计内）
+- 同级区块重叠：同一 `level` 且无祖先/后代关系的手写 `regions` 多边形两两求交，重叠面积 ≥ 较小块 0.5% 时输出 warning（占较小块比例；派生 L2 由像素场保证互斥，不在静态审计内）。`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较
 - `atlas.markers` 类型
 - `atlas.stamps.asset` 是否属于 manifest 的 web 资产，`atlas.stamps[].w` 是否偏大（建筑/景物 > 6）
 - `attach` 是否有对应节点
@@ -254,7 +254,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 `template/viewer.html` 的地图页内置轻量编排器：
 
 1. 切到「示意 2D」，点工具栏「编排」进入编辑：点节点/区块（空白处按最深层级命中 L2 优先 L1）选中；拖动节点或区块会按 `places.parent` 子树刚性平移（区块连同其下手写 polygon、`label_at`、子树节点、势力面、路线控制点，以及按地点层级归属该区块的 `terrain` 山脊河流湖泊与按 `layer` 归属的自由摆放 `atlas.stamps`；`terrain` 归属只看 `name` 匹配地点（同名或包含完整地点名，如「月牙湖」归北原）并沿 `places.parent` 判断，不读取 `region`），保持相对布局；匹配不到地点的全局地形与无归属自由素材不随区块移动。坐标不再夹在 0–100 内：拖到舞台边缘时视图自动平移，拖出 0–100 后自动切自由画布（`canvasMode: "free"`），松手后若内容越界会按「0–100 ∪ 内容」重新适配。派生区块（`r_auto_*`）不写 polygon，拖动其成员节点后由渲染器重算。
-2. 编辑模式使用**渲染后的最终坐标**（碰撞避让、L4 收拢之后；`bounded` 下仍夹回 0–100，`free` 不夹取）；选中节点时检查器显示最终 `(x, y)` 和所在区块指标，区块显示层级/手写或派生/影响节点数。区块指标包括：范围 `x min–max / y min–max`、宽高、中心点、面积与画布占比，以及与同级区块（同 `level`）的重叠列表和占较小块比例（≥ 0.5% 才列出，无重叠显示「无」）。选中节点后还可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
+2. 编辑模式使用**渲染后的最终坐标**（碰撞避让、L4 收拢之后；`bounded` 下仍夹回 0–100，`free` 不夹取）；选中节点时检查器显示最终 `(x, y)` 和所在区块指标，区块显示层级/手写或派生/影响节点数。区块指标包括：范围 `x min–max / y min–max`、宽高、中心点、面积与画布占比，以及与同级区块（同 `level` 且无祖先/后代关系）的重叠列表和占较小块比例（≥ 0.5% 才列出，无重叠显示「无」；`layer` 指向父层、`name` 指向层内子地点的子区域按子地点层级算，不把父区块当同级）。选中节点后还可改 `layer`、从清单资产里选一件 `attach` 到该节点，或移除该节点的底件。
 3. 「保存」把当前编排存进本浏览器（localStorage，按书名 + `analyzed_at` 区分），刷新后自动恢复并提示；「重置」会清除本浏览器保存并重载。「导出」下载 `<书名>-map-layout.json`，包含 `mode/canvas/note`、最终节点坐标、区域、路线、地形、atlas、political_regions、time_slices；坐标有越界时自动带 `canvasMode: "free"`。用 `atlas_map.py apply-layout --book "<书目录>" --in "<书名>-map-layout.json"` 校验后原子写回源 `spatial.json` 与 `atlas/spatial.json`（校验失败不改任何文件）。这是示意坐标，不是证据坐标；手工合并前先跑 `atlas_map.py audit`。
 4. 「PNG / SVG」导出当前视图；SVG 当前是位图封装，不是矢量重绘。
 5. M3 用层筛选下钻；M4 数据出现 `时间切片` 下拉（全部 / 第 N 章），选中后按切片过滤。读者版地图受 `cutoff_ch` 约束，未来层/节点/路线/切片不画。

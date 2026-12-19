@@ -89,6 +89,32 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("乙国", msg)
         self.assertIn("25.0%", msg)
 
+    def test_nested_subregion_inside_parent_layer_is_not_sibling_overlap(self):
+        """青茅山这类 `layer` 指向父层、区域名指向层内子地点的区域，不算与父块同级重叠。"""
+        places = [
+            P("p_nanjiang", "南疆", 1),
+            P("p_qingmaoshan", "青茅山", 3, "p_nanjiang"),
+        ]
+        regions = [
+            region("r_nanjiang", "南疆", "p_nanjiang", 10, 10, 60, 60),
+            region("r_qingmaoshan", "青茅山", "p_nanjiang", 16, 13, 34, 34),
+        ]
+        self.assertEqual(find_region_overlaps(regions, {"p_nanjiang": 1}, places=places), [])
+        data = {
+            "meta": {"chapters": 5},
+            "places": places,
+            "entities": [],
+            "map_layout": layout(
+                regions,
+                [node("p_nanjiang", "p_nanjiang", 30, 30),
+                 node("p_qingmaoshan", "p_nanjiang", 20, 20)],
+            ),
+        }
+        result = atlas_map.audit_data(data, ROOT_DIR)
+        self.assertFalse([w for w in result["warnings"] if "同级区块重叠" in w], result["warnings"])
+        self.assertFalse([w for w in result["warnings"] if "不一致" in w and "青茅山" in w],
+                         result["warnings"])
+
     def test_audit_clean_when_siblings_disjoint(self):
         data = {
             "meta": {"chapters": 5},
@@ -171,6 +197,38 @@ class BlockMetricsModelTest(unittest.TestCase):
         # 带洞区域与洞内区域不算重叠
         self.assertAlmostEqual(out["holeOverlap"]["ratio"], 0.0, delta=0.001)
         self.assertIsNone(out["missing"])
+
+    def test_nested_subregion_not_counted_as_overlap(self):
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [],
+            "places": [
+                P("p_nanjiang", "南疆", 1),
+                P("p_qingmaoshan", "青茅山", 3, "p_nanjiang"),
+            ],
+            "relations": [],
+            "spatial_relations": [],
+            "map_layout": layout(
+                [region("r_nanjiang", "南疆", "p_nanjiang", 10, 10, 60, 60),
+                 region("r_qingmaoshan", "青茅山", "p_nanjiang", 16, 13, 34, 34)],
+                [node("p_nanjiang", "p_nanjiang", 30, 30),
+                 node("p_qingmaoshan", "p_nanjiang", 20, 20)],
+            ),
+        }
+        body = r'''
+          api.build();
+          process.stdout.write(JSON.stringify({
+            parent: api.blockMetrics('r_nanjiang'),
+            child: api.blockMetrics('r_qingmaoshan'),
+            childLevel: api.regionLevel('r_qingmaoshan'),
+            nodeBlock: api.blockRegionOf('p_qingmaoshan')
+          }));
+        '''
+        out = harness.run_viewer(data, body)
+        self.assertEqual(out["parent"]["overlaps"], [])
+        self.assertEqual(out["child"]["overlaps"], [])
+        self.assertEqual(out["childLevel"], 3)
+        self.assertEqual(out["nodeBlock"], "r_qingmaoshan")
 
 
 if __name__ == "__main__":

@@ -74,14 +74,15 @@
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
 | 前端模型 | `python -m unittest tests.test_map_block_metrics -q` | bounds/面积/带洞/重叠/节点所属区块断言通过 | 通过：`Ran 6 tests ... OK`，覆盖 bounds/宽高/中心/面积、带洞区域不重叠、L1/L2 分组、节点所属最深区块、缺失区块返回 null |
-| 审计 | `python -m unittest tests.test_map_block_metrics tests.test_atlas_map -q` | 重叠区域出 `同级区块重叠` warning，不重叠不出 | 通过：`Ran 16 tests ... OK`；真实书审计 fictional 0 条、凡人 1 条（天南/乱星海 1.1%）、蛊真人 1 条（南疆/青茅山 100%，同层重复区域），均为真实数据提示 |
+| 审计 | `python -m unittest tests.test_map_block_metrics tests.test_atlas_map -q` | 重叠区域出 `同级区块重叠` warning，不重叠不出 | 通过：`Ran 18 tests ... OK`；真实书审计 fictional 0 条、凡人 1 条（天南/乱星海 1.1%）、蛊真人 0 条（南疆/青茅山按父子区域解析后不再误报） |
 | 文档门禁 | `python -m unittest tests.test_contract_docs tests.test_design_docs -q` | 生成契约块与方案门禁通过 | 通过 |
-| 全量测试 | `python -m unittest discover -s tests -q` | 全绿 | 通过：`Ran 875 tests in 64.125s, OK (skipped=1)` |
+| 全量测试 | `python -m unittest discover -s tests -q` | 全绿 | 通过：`Ran 877 tests in 59.546s, OK (skipped=1)` |
 | 页面重建 | 按既有参数重建 `demo/index.html` 与真实书页面 | 退出 0，控制台无新错误 | 通过：demo 602.1 KB，凡人 3995.3 KB，蛊真人 6247.7 KB，均退出 0 |
-| 同步校验 | `sync_skills.py --check`、`sync_version.py --check` | 一致 | 通过：指纹 `026550bebfc5`，版本标记 4.20.0 一致；skill 包 1.85 MB / 解压 2.89 MiB / 149 文件 |
+| 同步校验 | `sync_skills.py --check`、`sync_version.py --check` | 一致 | 通过：指纹 `632f3bc0604b`，版本标记 4.20.0 一致；skill 包 1.85 MB / 解压 2.89 MiB / 149 文件 |
 
 ## 7. 决策记录
 
 - 2026-12-19：用户确认展示位置为「两者都加」（编排检查器 + audit 静态检查）。
 - 2026-12-19：口径确定：同级按 `level`；重叠比例占较小块；阈值 0.5%；采样网格 64×64；编辑器算解析后模型（含派生），审计只查手写区域。
 - 2026-12-19：实现偏离——网格采样在边界会高估交集面积（相同多边形曾算出 101.6%），前后端都把交集面积夹到较小块面积上限；旧测试 `test_clean_layers_have_no_warnings` 的多个 L2 区域共用同一三角形，按新规则会重叠，已改为互不相交的多边形。
+- 2026-12-19：修正误报——`r_qingmaoshan` 的 `layer` 指向父层 `p_nanjiang`、`name` 是层内 L3 子地点青茅山，按 layer 层级算会被当成 L1 与南疆比较并误报 100% 重叠；改为按区域名解析层内子地点、用子地点层级分组，并跳过祖先/后代关系（父区块包住子区域不算同级重叠），同时不再对指向层内子地点的区域名报「与 layer 不一致」。

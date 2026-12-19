@@ -64,16 +64,71 @@ def overlap_ratio(poly_a, poly_b, grid: int = REGION_OVERLAP_GRID):
     return inter, inter / denom
 
 
-def find_region_overlaps(regions, levels: dict, min_ratio: float = REGION_OVERLAP_MIN_RATIO,
+def is_descendant(place_id: str, ancestor_id: str, place_by_id: dict) -> bool:
+    """place_id 是否在 ancestor_id 的子树里（严格后代，不含自身）。"""
+    cur = place_by_id.get(place_id)
+    seen = set()
+    while cur and cur.get("parent") and cur["parent"] in place_by_id and cur["parent"] not in seen:
+        if cur["parent"] == ancestor_id:
+            return True
+        seen.add(cur["parent"])
+        cur = place_by_id[cur["parent"]]
+    return False
+
+
+def _region_place(r: dict, place_by_id: dict, places: list):
+    """区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
+    （例如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域）。"""
+    layer = r.get("layer")
+    layer_p = place_by_id.get(layer)
+    if not layer_p:
+        return None
+    name = r.get("name")
+    if not name or name == layer_p.get("name"):
+        return layer_p
+    cands = [p for p in places
+             if isinstance(p, dict) and p.get("name") == name
+             and (p.get("id") == layer or is_descendant(p.get("id"), layer, place_by_id))]
+    if not cands:
+        return layer_p
+    cands.sort(key=lambda p: (p.get("level") or 0,
+                              len(_ancestors(p.get("id"), place_by_id))))
+    return cands[-1]
+
+
+def _ancestors(place_id: str, place_by_id: dict) -> list:
+    out, seen = [], set()
+    cur = place_by_id.get(place_id)
+    while cur and cur.get("parent") and cur["parent"] in place_by_id and cur["parent"] not in seen:
+        seen.add(cur["parent"])
+        cur = place_by_id[cur["parent"]]
+        out.append(cur.get("id"))
+    return out
+
+
+def find_region_overlaps(regions, levels: dict = None, places: list = None,
+                         min_ratio: float = REGION_OVERLAP_MIN_RATIO,
                          grid: int = REGION_OVERLAP_GRID):
-    """同一 level 的手写区域两两检查，返回超过阈值的重叠对（按区域顺序稳定输出）。"""
+    """同一 level 且无祖先/后代关系的手写区域两两检查，返回超过阈值的重叠对。
+
+    传 `places` 时按区域名解析它自己的地点（同 layer 的子区域按子地点层级算，
+    父区块包住子区域不算重叠）；不传时退回按 layer 的 level 分组。
+    """
+    place_by_id = {p.get("id"): p for p in places or [] if isinstance(p, dict) and p.get("id")}
+    levels = levels or {}
     items = []
     for r in regions or []:
         if not isinstance(r, dict):
             continue
         layer = r.get("layer")
-        lv = levels.get(layer)
-        if lv not in (1, 2):
+        if places is not None:
+            own = _region_place(r, place_by_id, places)
+            lv = own.get("level") if own else None
+            if own and lv is None and levels:
+                lv = levels.get(own.get("id"))
+        else:
+            own, lv = None, levels.get(layer)
+        if lv not in (1, 2, 3, 4):
             continue
         poly = r.get("polygon")
         if not _valid_poly(poly):
@@ -81,13 +136,17 @@ def find_region_overlaps(regions, levels: dict, min_ratio: float = REGION_OVERLA
         area = polygon_area(poly)
         if area <= 0:
             continue
-        items.append((r, lv, poly, area, polygon_bbox(poly)))
+        items.append((r, lv, own, poly, area, polygon_bbox(poly)))
     out = []
     for i in range(len(items)):
-        a, lv_a, pa, area_a, bb_a = items[i]
+        a, lv_a, own_a, pa, area_a, bb_a = items[i]
         for j in range(i + 1, len(items)):
-            b, lv_b, pb, area_b, bb_b = items[j]
+            b, lv_b, own_b, pb, area_b, bb_b = items[j]
             if lv_a != lv_b:
+                continue
+            if own_a and own_b and (own_a.get("id") == own_b.get("id")
+                                    or is_descendant(own_a.get("id"), own_b.get("id"), place_by_id)
+                                    or is_descendant(own_b.get("id"), own_a.get("id"), place_by_id)):
                 continue
             if (min(bb_a[2], bb_b[2]) <= max(bb_a[0], bb_b[0])
                     or min(bb_a[3], bb_b[3]) <= max(bb_a[1], bb_b[1])):

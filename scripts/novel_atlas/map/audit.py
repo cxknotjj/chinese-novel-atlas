@@ -17,7 +17,7 @@ from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, M
                         REGION_RADIUS_DEFAULTS, REGION_RADIUS_WARN, REGION_SHAPES,
                         REGION_SIZINGS, ROUTE_KINDS, STAMP_POLICIES,
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS)
-from .overlap import find_region_overlaps
+from .overlap import find_region_overlaps, is_descendant
 from .spatial import check_spatial_relations
 
 
@@ -314,10 +314,16 @@ def audit_data(data: dict, root: Path) -> dict:
                         "要画这个区域请指向它的 L1/L2 祖先，或改用 nodes/stamp")
                 pname = place_by_id[layer].get("name")
                 if r.get("name") and pname and r["name"] != pname:
-                    report.warn("map",
-                        f"{where}.name「{r['name']}」与 layer 地点「{pname}」不一致；"
-                        "区域名应与层根同名，不额外加大陆/海域/秘境等后缀")
-    for hit in find_region_overlaps(regions, levels, min_ratio=REGION_OVERLAP_MIN_RATIO):
+                    # 允许区域名指向层内子地点（如南疆层里的青茅山子区域），不算错名
+                    sub_match = any(
+                        p.get("name") == r["name"] and is_descendant(p.get("id"), layer, place_by_id)
+                        for p in place_by_id.values())
+                    if not sub_match:
+                        report.warn("map",
+                            f"{where}.name「{r['name']}」与 layer 地点「{pname}」不一致；"
+                            "区域名应与层根同名，不额外加大陆/海域/秘境等后缀")
+    for hit in find_region_overlaps(regions, levels, places=list(place_by_id.values()),
+                                    min_ratio=REGION_OVERLAP_MIN_RATIO):
         a, b = hit["a"], hit["b"]
         report.warn("map",
                     f"同级区块重叠：{a.get('name') or a.get('id')}（{a.get('id')}）与 "

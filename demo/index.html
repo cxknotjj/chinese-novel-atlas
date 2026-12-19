@@ -7597,13 +7597,42 @@ body::before {
     const area = Math.min((x1 - x0) * (y1 - y0) * hit / (N * N), denom);
     return { area, ratio: area / denom };
   }
+  // 区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
+  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同级重叠。
+  function map2dRegionPlace(r) {
+    if (!r || !r.layer) return null;
+    const layerP = placeById.get(r.layer);
+    if (!layerP) return null;
+    if (!r.name || r.name === layerP.name) return layerP;
+    const cands = PLACES.filter(p => p && p.name === r.name
+      && (p.id === layerP.id || atlas2dAncestorChain(p.id).some(a => a.id === layerP.id)));
+    if (!cands.length) return layerP;
+    cands.sort((a, b) => (placeLevel(b) - placeLevel(a))
+      || (atlas2dAncestorChain(b.id).length - atlas2dAncestorChain(a.id).length));
+    return cands[0];
+  }
+  function map2dRegionGeoLevel(r) {
+    const p = map2dRegionPlace(r);
+    return p ? placeLevel(p) : ((r && r.level) || 1);
+  }
+  function map2dRegionPlacesRelated(a, b) {
+    if (!a || !b) return false;
+    if (a.id === b.id) return true;
+    const chainA = atlas2dAncestorChain(a.id).map(x => x.id);
+    const chainB = atlas2dAncestorChain(b.id).map(x => x.id);
+    return chainA.includes(b.id) || chainB.includes(a.id);
+  }
   function map2dBlockRegionOf(placeId) {
     if (!placeId || !mapModel || !mapModel.map2d) return null;
     const list = mapModel.regions || [];
-    let best = null;
-    atlas2dAncestorChain(placeId).forEach(p => {
-      const r = list.find(x => x.layer === p.id);
-      if (r && (!best || (r.level || 1) > (best.level || 1))) best = r;
+    const chain = atlas2dAncestorChain(placeId);
+    let best = null, bestLv = -1;
+    list.forEach(r => {
+      const p = map2dRegionPlace(r);
+      const hit = r.layer === placeId || (p && chain.some(a => a.id === p.id));
+      if (!hit) return;
+      const lv = map2dRegionGeoLevel(r);
+      if (lv > bestLv) { best = r; bestLv = lv; }
     });
     return best;
   }
@@ -7613,15 +7642,17 @@ body::before {
     if (!region) return null;
     const bounds = map2dRegionBounds(region);
     const area = map2dRegionArea(region);
-    const level = region.level || 1;
+    const level = map2dRegionGeoLevel(region);
+    const myPlace = map2dRegionPlace(region);
     const overlaps = [];
     list.forEach(other => {
-      if (other === region || (other.level || 1) !== level) return;
+      if (other === region || map2dRegionGeoLevel(other) !== level) return;
+      if (map2dRegionPlacesRelated(myPlace, map2dRegionPlace(other))) return;
       const res = map2dRegionOverlap(region, other);
       if (res.ratio >= MAP_REGION_OVERLAP_MIN) {
         overlaps.push({
-          id: other.id, name: other.name || other.id, level: other.level || 1,
-          area: res.area, ratio: res.ratio
+          id: other.id, name: other.name || other.id,
+          level: map2dRegionGeoLevel(other), area: res.area, ratio: res.ratio
         });
       }
     });
@@ -11685,7 +11716,7 @@ body::before {
       const subtree = region.layer ? mapSubtree(region.layer) : new Set();
       const affected = ((mapModel && mapModel.nodes) || []).filter(n => subtree.has(n.id)).length;
       headB.textContent = region.name || (layerPlace && layerPlace.name) || region.id;
-      headSpan.textContent = `区块 · L${region.level || 1} · ${region.derived ? '派生' : '手写'}`
+      headSpan.textContent = `区块 · L${map2dRegionGeoLevel(region)} · ${region.derived ? '派生' : '手写'}`
         + ` · 影响 ${affected} 个节点 · 拖动移动整块`;
       if (tip) tip.textContent = '拖动区块会同时移动其下节点/手写子区块；保存到本浏览器，导出写回书目录';
     } else {

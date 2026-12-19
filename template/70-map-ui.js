@@ -345,7 +345,7 @@
       const subtree = region.layer ? mapSubtree(region.layer) : new Set();
       const affected = ((mapModel && mapModel.nodes) || []).filter(n => subtree.has(n.id)).length;
       headB.textContent = region.name || (layerPlace && layerPlace.name) || region.id;
-      headSpan.textContent = `区块 · L${region.level || 1} · ${region.derived ? '派生' : '手写'}`
+      headSpan.textContent = `区块 · L${map2dRegionGeoLevel(region)} · ${region.derived ? '派生' : '手写'}`
         + ` · 影响 ${affected} 个节点 · 拖动移动整块`;
       if (tip) tip.textContent = '拖动区块会同时移动其下节点/手写子区块；保存到本浏览器，导出写回书目录';
     } else {

@@ -90,6 +90,7 @@ _EPILOGUE = r'''
     blockMetrics: id => map2dBlockMetrics(id),
     blockRegionOf: id => { const r = map2dBlockRegionOf(id); return r ? r.id : null; },
     regionOverlap: (a, b) => map2dRegionOverlap(a, b),
+    regionLevel: id => { const r = (mapModel.regions || []).find(x => x.id === id); return r ? map2dRegionGeoLevel(r) : null; },
     bake: () => bakeResolvedLayout(),
     layout: () => MAP_LAYOUT,
     snapshot: () => mapLayoutSnapshot(),
