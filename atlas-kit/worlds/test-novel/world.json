@@ -40,8 +40,7 @@
       {"asset": "arch_cave_01", "x": 0.58, "y": 0.56, "w": 0.070},
       {"asset": "arch_city_wall_01", "x": 0.33, "y": 0.56, "w": 0.075},
       {"asset": "arch_sect_gate_01", "x": 0.54, "y": 0.44, "w": 0.060},
-      {"asset": "arch_village_01", "x": 0.48, "y": 0.68, "w": 0.060},
-      {"asset": "arch_dock_01", "x": 0.78, "y": 0.66, "w": 0.070}
+      {"asset": "arch_village_01", "x": 0.48, "y": 0.68, "w": 0.060}
     ],
     "vegetation": [
       {"asset": "veg_pine_01", "x": 0.65, "y": 0.53, "w": 0.055},
