@@ -64,6 +64,9 @@
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
+  // 显式 stamp 没写 w 时的默认宽度（画布宽百分比）：绘制、碰撞框、地图编辑器挂建筑共用。
+  // 建筑与景物默认压小：8 叠加 attach 的 1.4 倍会占画布宽 11.2%，主图上容易压住周边地点。
+  const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
@@ -1073,8 +1076,7 @@
       if (w == null && spec && !legacyMain) {
         // 新策略下显式条目没写 w 时按素材类型的默认宽度占位（编排器导出的条目都会带 w）
         const asset = ATLAS_STAMP_BY_ID[spec.asset];
-        const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
-        if (asset) w = (defaults[asset.type] || 8) * ATLAS_STAMP_SCALE;
+        if (asset) w = (ATLAS_STAMP_DEFAULT_W[asset.type] || 5) * ATLAS_STAMP_SCALE;
       }
       if (w == null) {
         const pick = atlasAutoStamp(n);

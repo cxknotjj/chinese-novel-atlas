@@ -396,11 +396,16 @@
   }
   .attrs b { color: var(--ink); font-weight: 500; }
 
-  .power-list { font-size: 16px; }
-  .power-row {
+  .power-list {
     display: grid;
-    grid-template-columns: 56px auto minmax(0, 1fr);
-    gap: 8px;
+    grid-template-columns: minmax(56px, max-content) auto minmax(0, 1fr);
+    column-gap: 8px;
+    font-size: 16px;
+  }
+  .power-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
     padding: 5px 0;
   }
   .power-ch { color: var(--ink-3); font-size: 14px; white-space: nowrap; }
@@ -7407,6 +7412,9 @@ body::before {
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
+  // 显式 stamp 没写 w 时的默认宽度（画布宽百分比）：绘制、碰撞框、地图编辑器挂建筑共用。
+  // 建筑与景物默认压小：8 叠加 attach 的 1.4 倍会占画布宽 11.2%，主图上容易压住周边地点。
+  const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
@@ -8416,8 +8424,7 @@ body::before {
       if (w == null && spec && !legacyMain) {
         // 新策略下显式条目没写 w 时按素材类型的默认宽度占位（编排器导出的条目都会带 w）
         const asset = ATLAS_STAMP_BY_ID[spec.asset];
-        const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
-        if (asset) w = (defaults[asset.type] || 8) * ATLAS_STAMP_SCALE;
+        if (asset) w = (ATLAS_STAMP_DEFAULT_W[asset.type] || 5) * ATLAS_STAMP_SCALE;
       }
       if (w == null) {
         const pick = atlasAutoStamp(n);
@@ -9291,7 +9298,8 @@ body::before {
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
-    dock: { asset: 'arch_dock_01', w: 3.2 },
+    // 素材库没有专用码头底件：渡口/港口按同级市镇底件画（arch_pass_01 是关隘，语义不符）
+    dock: { asset: 'geo_l3_town_01', w: 3.2 },
     island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
     // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
@@ -9951,10 +9959,9 @@ body::before {
     } else if (spec.layer && map2dLayer !== 'all' && spec.layer !== map2dLayer) {
       return false;
     }
-    const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
-    // 挂在节点上的建筑/岛屿整体放大一档：原来只有画布宽的 2.6%–4.8%，宽屏上只有 30px 左右。
-    // 模型里的碰撞框（50-map-model 的 stampWorldSize）用的是同一个倍数。
-    const wWorld = atlasNum(spec.w, defaults[asset.type] || 8) * (spec.attach ? ATLAS_STAMP_SCALE : 1);
+    // 挂在节点上的建筑/岛屿整体放大一档；默认宽度与碰撞框（50-map-model）共用同一个常量。
+    const wWorld = atlasNum(spec.w, ATLAS_STAMP_DEFAULT_W[asset.type] || 5)
+      * (spec.attach ? ATLAS_STAMP_SCALE : 1);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
@@ -11389,9 +11396,9 @@ body::before {
       if (src) delete src.stamp;          // 显式指定后不再走自动兜底
       if (!MAP_LAYOUT.atlas) MAP_LAYOUT.atlas = ATLAS;
       if (!ATLAS.stamps) ATLAS.stamps = [];
-      const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6 };
       ATLAS.stamps.push({
-        asset: assetId, attach: mapEditSelected, w: defaults[asset.type] || 8,
+        asset: assetId, attach: mapEditSelected,
+        w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5,
         markerOffset: asset.type === 'architecture' ? 2.2 : undefined
       });
       setMapDirty(true);

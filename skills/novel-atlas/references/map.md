@@ -173,6 +173,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --bo
 摆放规则：
 
 - 建筑优先 `attach` 到地点节点，`markerOffset` 控制与标记的距离；节点被层筛选隐藏时，建筑自动不画。
+- 建筑/景物 `w` 建议 3–5.5：`attach` 后实际宽度 = `w` × 1.4，超过 6（占画布宽 8.4%）会压住周边地点，审计会提示偏大；不写 `w` 时建筑/景物默认 4.5。
 - 无方位证据的节点可以随机/自动摆放：先按 `places.parent` 放进父区域，再做碰撞检测；节点标记、标签、建筑 stamp 与题签之间至少留一个标记半径的间距。随机数用固定种子，保证同一数据每次构建位置一致。
 - 一级地区不靠入口点标记表达：区域面负责轮廓；区域名固定在面的视觉中心（有 `label_at` 用 `label_at`），地点名固定在建筑/标记底边中轴线下方。两者都只保留一个固定位，被占用时隐藏，不在缩放或避让时换到上方/左右侧。
 - 山体/云雾/植被用 `x/y` 自由摆放，`w` 是画布宽度百分比；山不要大到压住全部节点。
@@ -193,16 +194,17 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 - `mode/canvas/note`
 - 区域、节点、地形、路线引用
 - `atlas.markers` 类型
-- `atlas.stamps.asset` 是否属于 manifest 的 web 资产
+- `atlas.stamps.asset` 是否属于 manifest 的 web 资产，`atlas.stamps[].w` 是否偏大（建筑/景物 > 6）
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
 - 双尺度字段的取值：`stampPolicy`、`maxPerRegion`、`regionSizing`、`regionRadius`、`regionPadding`、`detailView`
 - L1/L2 地点的归属线索（`attrs` 点名 org）是否有势力面覆盖；漏了会提示「地图不会显示这块势力」
 
-除归属线索外，双尺度还有三类 warning，都是「不阻断构建、但主图可能不是你要的样子」：
+除归属线索外，双尺度还有四类 warning，都是「不阻断构建、但主图可能不是你要的样子」：
 
 - 显式 `attach` 了 L4 或嵌套 L3（`stampPolicy: all`、标了 `attrs.mainStamp: true` 的除外）——显式配置永远优先，楼会照画，想干净就删掉这条 attach；
 - 同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`——自动配图有名额上限、显式的不受限，主图偏密多半出在这里；
+- 显式建筑/景物 stamp 的 `w` > 6——`attach` 后实际宽度超过画布宽 8.4%，容易压住周边地点，建议改到 3–5.5；
 - 区域半径被 `regionRadius.max` 截断，或超过画布宽度的四分之一。
 
 另外 `places[].attrs.mainStamp: true`（强制嵌套 L3 / L4 上主图）本身也会留一条提示：这类例外多了主图又会变密。

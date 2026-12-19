@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.17.0 — 2026-12-19
+
+**地图 stamp 默认尺寸压小，显式配图过大时审计提示。**
+
+### 地图
+
+- **默认宽度压小**：显式 stamp 未写 `w` 时，建筑与景物默认 4.5（地形 14 / 水 10 / 植被 6 不变）；地图编辑器挂建筑、渲染默认宽度与碰撞/避让默认宽度共用 `ATLAS_STAMP_DEFAULT_W`，避免新书沿用旧的 `architecture: 8`（`attach` 后占画布宽 11.2%）。
+- **文档与样例**：`schema-spatial.md`、`web-contract.md`、`map.md` 写明建筑/景物 `attach` 建议 `w` 3–5.5，示例从 8.4/8.5 改为 5.0；虚构样例同步调整并更新切片校验和。
+- **审计提示**：`atlas_map.py audit` 对建筑/景物类显式 stamp 的 `w > 6` 给出 warning（不阻断构建）；`map/contracts.py` 增加 `STAMP_W_DEFAULTS` / `STAMP_W_RECOMMENDED` / `STAMP_W_WARN` 与契约速查行；`map/context.py` 新增 `atlas_asset_types()`。
+
 ## 4.16.0 — 2026-12-18
 
 **批次 JSON 改为单行输出：模板与派发要求去掉缩进，降低每批输出 token。**

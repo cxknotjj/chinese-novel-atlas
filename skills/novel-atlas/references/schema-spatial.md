@@ -231,7 +231,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
   "titleByLayer": { "p_luanxinghai": { "text": "乱星海舆图", "sealCh": "乱" } },
   "stamps": [
     { "asset": "terrain_peak_02", "x": 28, "y": 32, "w": 13, "opacity": 0.6, "layer": "p_yueguo" },
-    { "asset": "arch_city_wall_01", "attach": "p_yuejing", "w": 8.5, "markerOffset": 2.2 }
+    { "asset": "arch_city_wall_01", "attach": "p_yuejing", "w": 5.0, "markerOffset": 2.2 }
   ],
   "seaTexture": false,
   "terrainStamps": true
@@ -264,7 +264,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `asset`                       | 必填，必须是 manifest 中 `web: true` 的资产之一                    |
 | `attach`                      | 可选，必须是已有 `places` id；吸附到节点坐标，节点被层筛选隐藏时整个 stamp 一并隐藏    |
 | `x` / `y`                     | 无 `attach` 时必填，0–100 绝对坐标                              |
-| `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 8 / 植被 6）。`attach` 到节点时实际宽度 = `w` × 1.4，自动配图另乘 rank / L4 系数 |
+| `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 4.5 / 植被 6 / 景物 4.5）。`attach` 到节点时实际宽度 = `w` × 1.4；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
 | `opacity`                     | 可选 0–1，默认 0.86                                         |
 | `rotation`                    | 可选，角度                                                  |
 | `flip`                        | 可选布尔，水平翻转                                              |
@@ -274,7 +274,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **显式优先**：`atlas.stamps[].attach` 的条目任何层级都画，不受 `stampPolicy` 影响，也不参与自动名额的淘汰。`nodes[].stamp: false` 只关掉自动配图，不影响显式条目。
 
-**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出三类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
+**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出四类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后超过画布宽 8.4%，建议 3–5.5）；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
 
 #### 主图双尺度（stamp 策略 / 区域面积 / 局部图）
 
@@ -454,6 +454,7 @@ merge 行为：
 | `atlas.regionSizing` | `stamp-count` / `extent` / `content` / `authored` | `stamp-count`（`stampPolicy: all` 时 `content`） |
 | `atlas.regionRadius` | `{base, step, min, max}`；须 `min <= base <= max`、`step > 0` | `{base: 3.2, step: 1.6, min: 3.2, max: 14}` |
 | `atlas.regionPadding` | 非负数 | `0.8` |
+| `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大 | terrain 14 / water 10 / architecture 4.5 / vegetation 6 / stamp 4.5 |
 | `atlas.detailView.mode` | `pixel-field` / `list` | `pixel-field` |
 | `atlas.detailView.grid` | 48–240 的整数 | `120` |
 

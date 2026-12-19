@@ -64,6 +64,7 @@ _EPILOGUE = r'''
     maskCount: atlas2dMaskCount,
     area: atlas2dArea,
     glyph: atlasGlyphOf,
+    defaults: () => ATLAS_STAMP_DEFAULT_W,
     detail: id => buildDetailModel(id),
     drillable: id => atlasDetailDrillable(placeById.get(id)),
     weight: atlasDetailWeight,

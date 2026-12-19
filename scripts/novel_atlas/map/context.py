@@ -38,3 +38,11 @@ def atlas_asset_ids(root: Path) -> tuple[set[str], set[str]]:
     png_ids = {a["id"] for a in web}
     support_ids = {a["id"] for a in web if a.get("type") == "support" or a.get("role")}
     return png_ids, support_ids
+
+
+def atlas_asset_types(root: Path) -> dict[str, str]:
+    """manifest 里 web 资产的 id → type，供地图审计区分建筑/景物与背景件。"""
+    kit = read_json(root / "atlas-kit" / "manifest.json")
+    web = [a for a in (kit.get("assets", []) + kit.get("support_assets", []))
+           if a.get("web")]
+    return {a["id"]: a.get("type", "") for a in web if a.get("id")}

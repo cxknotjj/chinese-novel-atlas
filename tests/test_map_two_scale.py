@@ -12,8 +12,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import _bootstrap  # noqa: E402,F401
 import atlas_map  # noqa: E402
 import _map_viewer_harness as harness  # noqa: E402
+from novel_atlas.map.contracts import STAMP_W_DEFAULTS, STAMP_W_WARN  # noqa: E402
 
 NODE = harness.NODE
 LAND = {"id": "r_land", "name": "甲大陆", "shape": "land", "layer": "p_land",
@@ -111,6 +113,21 @@ class StampPolicyTest(unittest.TestCase):
         places[-1]["first_ch"] = 4
         out = run(book(places, nodes, {"maxPerRegion": 1}))
         self.assertEqual(stamped(out, "p_e"), "auto", "首现章更早的优先")
+
+    def test_default_stamp_width_is_small_and_matches_contract(self):
+        """显式 stamp 不写 w 时用建筑/景物默认 4.5；attach 后实际宽度 4.5×1.4，与契约常量一致。"""
+        stamps = [{"asset": "arch_city_wall_01", "attach": "p_a"}]
+        data = book(FLAT, FLAT_NODES, {"stamps": stamps})
+        full = dict(data, _assets={"assets": [
+            {"id": "arch_city_wall_01", "type": "architecture", "web": True,
+             "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw="}], "support_assets": []})
+        out = harness.run_viewer(data, """
+          const m = api.build();
+          const n = m.nodes.find(x => x.id === 'p_a');
+          process.stdout.write(JSON.stringify({ fp: n._fp, defaults: api.defaults() }));
+        """, full=full)
+        self.assertEqual(out["defaults"], STAMP_W_DEFAULTS)
+        self.assertAlmostEqual(out["fp"]["w"], 4.5 * 1.4 + 0.3, places=2)
 
     def test_explicit_attach_always_wins_and_takes_a_slot(self):
         """显式 attach 任何层级都画，并且占掉所在 L2 的名额。"""
@@ -581,6 +598,23 @@ class DetailShellContractTest(unittest.TestCase):
         self.assertIn("bindMapDetailGesture(drawer);", detail_src)
 
 
+class StampDefaultContractTest(unittest.TestCase):
+    """默认宽度在绘制、碰撞框、地图编辑器三处必须共用同一个常量。"""
+
+    def _read(self, name):
+        return (ROOT / "template" / name).read_text(encoding="utf-8")
+
+    def test_defaults_are_shared_across_draw_collision_and_editor(self):
+        model, surface, ui = (self._read("50-map-model.js"),
+                              self._read("60-map-surface.js"),
+                              self._read("70-map-ui.js"))
+        self.assertIn("const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 4.5, vegetation: 6, stamp: 4.5 };", model)
+        self.assertIn("ATLAS_STAMP_DEFAULT_W[asset.type]", surface)
+        self.assertIn("w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5", ui)
+        for name, src in (("50", model), ("60", surface), ("70", ui)):
+            self.assertNotIn("architecture: 8", src, f"{name} 仍保留旧的建筑默认宽度 8")
+
+
 class TwoScaleAuditTest(unittest.TestCase):
     def _audit(self, atlas=None, places=None, nodes=None):
         data = book(places or FLAT, nodes or FLAT_NODES, atlas or {})
@@ -659,6 +693,18 @@ class TwoScaleAuditTest(unittest.TestCase):
         joined = "\n".join(self._audit(places=places)["warnings"])
         self.assertIn("attrs.extent 应为正数", joined)
         self.assertIn("attrs.mainStamp 只认 true", joined)
+
+    def test_oversized_building_stamp_warns(self):
+        big = [{"asset": "arch_city_wall_01", "attach": "p_a", "w": 8}]
+        joined = "\n".join(self._audit({"stamps": big})["warnings"])
+        self.assertIn("偏大", joined)
+        self.assertIn("11.2%", joined)
+        self.assertIn("建议 3–5.5", joined)
+        self.assertEqual(self._audit({"stamps": [{"asset": "arch_city_wall_01", "attach": "p_a", "w": STAMP_W_WARN}]})["warnings"], [],
+                         "阈值边界 w=6 不提示")
+        terrain = [{"asset": "terrain_peak_01", "x": 30, "y": 36, "w": 13}]
+        self.assertEqual(self._audit({"stamps": terrain})["warnings"], [],
+                         "地形背景件允许较大宽度")
 
 
 if __name__ == "__main__":

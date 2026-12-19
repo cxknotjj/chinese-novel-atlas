@@ -12,11 +12,12 @@ from pathlib import Path
 
 from ..diagnostics import Report
 from .common import _is_int, in_pct, is_num, point_in_poly
-from .context import atlas_asset_ids
+from .context import atlas_asset_ids, atlas_asset_types
 from .contracts import (CANVAS, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
                         MARKER_TYPES, NOTE_MAX, REGION_RADIUS_DEFAULTS,
                         REGION_RADIUS_WARN, REGION_SHAPES, REGION_SIZINGS,
-                        ROUTE_KINDS, STAMP_POLICIES, TERRAIN_KEYS)
+                        ROUTE_KINDS, STAMP_POLICIES, STAMP_W_RECOMMENDED,
+                        STAMP_W_WARN, TERRAIN_KEYS)
 from .spatial import check_spatial_relations
 
 
@@ -258,6 +259,7 @@ def audit_data(data: dict, root: Path) -> dict:
     region_ids: set[str] = set()
     region_layers: set[str] = set()
     png_ids, support_ids = atlas_asset_ids(root)
+    asset_types = atlas_asset_types(root)
     for i, r in enumerate(regions):
         where = f"regions[{i}]"
         if not isinstance(r, dict):
@@ -583,6 +585,15 @@ def audit_data(data: dict, root: Path) -> dict:
                         report.err("map", f"{where} 无 attach 时 x/y 必须是 0–100")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):
                     report.err("map", f"{where}.w 必须是 (0,100] 的数字")
+                w = s.get("w")
+                if (asset in asset_types and asset_types[asset] in ("architecture", "stamp")
+                        and is_num(w) and 0 < w <= 100 and w > STAMP_W_WARN):
+                    detail = (f"attach 后实际占画布宽 {w * 1.4:.1f}%" if attach
+                              else f"占画布宽 {w}%")
+                    report.warn("map",
+                        f"{where}.w={w} 偏大（{detail}）：建筑/景物建议 "
+                        f"{STAMP_W_RECOMMENDED[0]}–{STAMP_W_RECOMMENDED[1]}，"
+                        f"超过 {STAMP_W_WARN} 容易压住周边地点")
                 if "opacity" in s and (not is_num(s["opacity"]) or not 0 <= s["opacity"] <= 1):
                     report.err("map", f"{where}.opacity 必须在 0–1")
                 layer = s.get("layer")

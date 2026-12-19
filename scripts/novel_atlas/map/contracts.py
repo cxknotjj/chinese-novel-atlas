@@ -19,6 +19,10 @@ DETAIL_MODES = ("pixel-field", "list")
 REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
 DETAIL_GRID_RANGE = (48, 240)
 REGION_RADIUS_WARN = 25
+# 显式 stamp 未写 w 时的默认宽度（与 template/50-map-model.js 的 ATLAS_STAMP_DEFAULT_W 同值）
+STAMP_W_DEFAULTS = {"terrain": 14, "water": 10, "architecture": 4.5, "vegetation": 6, "stamp": 4.5}
+STAMP_W_RECOMMENDED = (3, 5.5)
+STAMP_W_WARN = 6
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
                  "travel_path", "road", "river", "separated_by", "in_between")
@@ -60,6 +64,9 @@ MAP_CONTRACT_ROWS = (
      f"`{{base: {REGION_RADIUS_DEFAULTS['base']}, step: {REGION_RADIUS_DEFAULTS['step']}, "
      f"min: {REGION_RADIUS_DEFAULTS['min']}, max: {REGION_RADIUS_DEFAULTS['max']}}}`"),
     ("`atlas.regionPadding`", "非负数", "`0.8`"),
+    ("`atlas.stamps[].w`", f"`(0,100]`；attach 建筑/景物建议 {STAMP_W_RECOMMENDED[0]}–"
+     f"{STAMP_W_RECOMMENDED[1]}，> {STAMP_W_WARN} 审计提示偏大",
+     " / ".join(f"{k} {v}" for k, v in STAMP_W_DEFAULTS.items())),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),
     ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",

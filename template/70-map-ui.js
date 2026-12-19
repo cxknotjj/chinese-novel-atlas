@@ -389,9 +389,9 @@
       if (src) delete src.stamp;          // 显式指定后不再走自动兜底
       if (!MAP_LAYOUT.atlas) MAP_LAYOUT.atlas = ATLAS;
       if (!ATLAS.stamps) ATLAS.stamps = [];
-      const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6 };
       ATLAS.stamps.push({
-        asset: assetId, attach: mapEditSelected, w: defaults[asset.type] || 8,
+        asset: assetId, attach: mapEditSelected,
+        w: ATLAS_STAMP_DEFAULT_W[asset.type] || 5,
         markerOffset: asset.type === 'architecture' ? 2.2 : undefined
       });
       setMapDirty(true);

@@ -736,10 +736,9 @@
     } else if (spec.layer && map2dLayer !== 'all' && spec.layer !== map2dLayer) {
       return false;
     }
-    const defaults = { terrain: 14, water: 10, architecture: 8, vegetation: 6, stamp: 7 };
-    // 挂在节点上的建筑/岛屿整体放大一档：原来只有画布宽的 2.6%–4.8%，宽屏上只有 30px 左右。
-    // 模型里的碰撞框（50-map-model 的 stampWorldSize）用的是同一个倍数。
-    const wWorld = atlasNum(spec.w, defaults[asset.type] || 8) * (spec.attach ? ATLAS_STAMP_SCALE : 1);
+    // 挂在节点上的建筑/岛屿整体放大一档；默认宽度与碰撞框（50-map-model）共用同一个常量。
+    const wWorld = atlasNum(spec.w, ATLAS_STAMP_DEFAULT_W[asset.type] || 5)
+      * (spec.attach ? ATLAS_STAMP_SCALE : 1);
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
