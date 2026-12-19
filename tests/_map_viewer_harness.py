@@ -65,6 +65,10 @@ _EPILOGUE = r'''
     area: atlas2dArea,
     glyph: atlasGlyphOf,
     defaults: () => ATLAS_STAMP_DEFAULT_W,
+    autoStamp: n => atlasAutoStamp(n),
+    placeTypeWidths: () => ATLAS_PLACE_TYPE_W,
+    placeTypePools: () => Object.fromEntries(Object.entries(ATLAS_PLACE_TYPE_STAMPS)
+      .map(([k, v]) => [k, v.map(x => x.id)])),
     detail: id => buildDetailModel(id),
     drillable: id => atlasDetailDrillable(placeById.get(id)),
     weight: atlasDetailWeight,

@@ -19,6 +19,7 @@ SUB_ENTRIES = [
     ("audit.py", "stats"),
     ("realms.py", "check"),
     ("place_levels.py", "check"),
+    ("place_types.py", "check"),
     ("slices.py", "list"),
     ("failures.py", "stats"),
     ("mentions.py", "places"),

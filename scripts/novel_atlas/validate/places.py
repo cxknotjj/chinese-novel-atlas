@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from novel_atlas.enums import GEO_BRANCHES
+from novel_atlas.enums import GEO_BRANCHES, PLACE_TYPES
 
 from .common import num
 
@@ -31,6 +31,9 @@ def check_levels(data, report, index):
                 report.err("规则9", f"地点 {p.get('id')} 的 level 必须是 1–4：{lv}")
         if branch is not None and branch not in GEO_BRANCHES:
             report.err("规则9", f"地点 {p.get('id')} 的 branch 越界：{branch}")
+        ptype = p.get("type")
+        if ptype is not None and ptype not in PLACE_TYPES:
+            report.err("规则9", f"地点 {p.get('id')} 的 type 越界：{ptype}")
         if lv == 1 and p.get("parent"):
             report.err("规则9", f"L1 地点 {p.get('id')} 不应有 parent：{p['parent']}")
         if isinstance(lv, int) and not isinstance(lv, bool) and lv > 1 and not p.get("parent"):

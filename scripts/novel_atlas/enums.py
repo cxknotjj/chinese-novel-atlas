@@ -24,3 +24,8 @@ EMOTIONS = {"爽", "压抑", "紧张", "温情", "悲", "平"}
 
 # 地点的 branch 取值：陆地 / 海域 / 界域。缺省按 continent 处理。
 GEO_BRANCHES = {"continent", "ocean", "realm"}
+
+# 地点的语义类型：与 atlas-kit/manifest.json 的 place_type 共用同一套枚举，
+# 用于按类型挑自动配图素材。L1 的 continent / ocean / realm 仍由 branch 表达。
+PLACE_TYPES = ("city", "town", "village", "market", "sect", "cave",
+               "pass", "island", "mountain", "water")

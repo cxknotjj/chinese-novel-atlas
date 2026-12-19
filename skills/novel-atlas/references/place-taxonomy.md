@@ -102,16 +102,39 @@
 |---|---|---|
 | `level` | int 1–4 | 地理类型层级；不是 parent 深度，因此国下挂州仍为 L2 |
 | `branch` | enum | `continent` / `ocean` / `realm`；子地点继承 L1 |
+| `type` | enum | 可选；地点语义类型，见下「语义类型」 |
 | `virtual` | bool | 可选；地理分支容器，不是剧情地点 |
 | `map_layer` | bool | 可选；该地点仍是地图层根，计算层时停止上溯 |
 | `geo_order` | int | 可选；同层 L1 的阅读顺序（大陆→海洋→界面），不参与层级判定 |
+
+## 语义类型 `places[].type`
+
+`type` 表达地点「是什么」，与 `atlas-kit/manifest.json` 中可摆放素材的 `place_type` 共用同一套枚举；地图自动配图会从同 `place_type` 的素材里按地点 id 确定性挑一张。`branch` 仍表达一级分支，L1 不写 `type`（continent / ocean / realm 不在这套枚举里）。
+
+| `type` | 典型地名 | 对应素材 `place_type` |
+|---|---|---|
+| `city` | 城、京城、王都 | `arch_city_wall_01` |
+| `town` | 镇、堡 | `geo_l3_town_01` |
+| `village` | 村、庄、寨、乡 | `arch_village_01` |
+| `market` | 坊市、集市、街、商铺 | `geo_l3_market_01` |
+| `sect` | 宗、门、派、殿、阁、院、府 | `arch_sect_gate_01`、`geo_l4_grand_hall_01` |
+| `cave` | 洞府、洞天、洞、秘境、禁地、福地 | `arch_cave_01` |
+| `pass` | 关、关隘、要塞 | `arch_pass_01` |
+| `island` | 岛、屿、礁、群岛 | `geo_l3_island_reef_01` |
+| `mountain` | 山、峰、岭、崖、谷、原、林、沙漠 | `terrain_far_02`、`terrain_peak_01`、`terrain_ridge_01`、`terrain_slope_01` |
+| `water` | 湖、河、江、海、泉、潭、渊、瀑布 | `water_cloud_01`、`water_bank_02` |
+
+- 抽取时能判断就写；拿不准可留空，merge 后由 `place_types.py write` 按显式配图素材与地名规则回填。
+- 显式 `atlas.stamps[].attach` 仍优先于 `type` 自动选图；`type` 只影响没有显式配图的地点。
+- `lint_batch.py` / `validate.py` 对越界 `type` 报错；缺省不报错。
 
 ## 抽取时的判定顺序
 
 1. 这条地点属于大陆、海洋还是界面？先定 `branch`。
 2. 它最像 L1 总览、L2 区域/州/国、L3 城池/山脉/坊市，还是 L4 宗门/家族/洞府？定 `level`。
-3. 找原文写明的上位地点；找不到就挂最近的已知 L1/L2，不要留 `parent: null`。
-4. 如果只有“所属势力”没有地理上级：先看该势力有没有驻地地点（`entities[].attrs` 的 `驻地` / `山门` / `所在地`），有就挂驻地；没有才把势力写进 `attrs`。`parent` 永远写地点 id，不写实体 id。`place_levels.py write` 会按这条规则把缺父级的结构回挂到驻地。
+3. 能看出语义类型就写 `type`（L1 留空），口径见上表。
+4. 找原文写明的上位地点；找不到就挂最近的已知 L1/L2，不要留 `parent: null`。
+5. 如果只有“所属势力”没有地理上级：先看该势力有没有驻地地点（`entities[].attrs` 的 `驻地` / `山门` / `所在地`），有就挂驻地；没有才把势力写进 `attrs`。`parent` 永远写地点 id，不写实体 id。`place_levels.py write` 会按这条规则把缺父级的结构回挂到驻地。
 
 ## 审计（agent 主导）
 

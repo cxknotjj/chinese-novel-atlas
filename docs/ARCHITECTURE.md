@@ -14,6 +14,7 @@
                   └─ merge.py → atlas/*.json + merge-log.json（合并成唯一数据目录）
                        ├─ realms.py      → realms.scan.json / realms.json
                        ├─ place_levels.py → atlas/places.json + place_levels.overrides.json
+                       ├─ place_types.py  → atlas/places.json（回填 places[].type）
                        └─ validate.py     → 终端 + 退出码
                             ├─ anomalies.py → anomalies.json
                             ├─ audit.py     → review/
@@ -27,7 +28,7 @@
 
 入口只做参数解析与输出分发；规则都在 `novel_atlas/` 包内。`_bootstrap.py` 是导入垫片，不是入口。类别按用途分：产出数据与页面的是 **skill 主流程**，查数据与预览原文的是 **查询与预览**，只在发版和维护时用的是 **维护与发布**。
 
-退出码约定：`0` 成功；`1` 校验有发现或需处理（`lint_batch` / `validate` / `audit` / `place_levels` 用）；`2` 用法错误（参数缺失或非法——`ap.error` 与 argparse 的缺必填参数都走这个）。
+退出码约定：`0` 成功；`1` 校验有发现或需处理（`lint_batch` / `validate` / `audit` / `place_levels` / `place_types` 用）；`2` 用法错误（参数缺失或非法——`ap.error` 与 argparse 的缺必填参数都走这个）。
 
 | 入口 | 类别 | 委托给 | 读 | 写 |
 |---|---|---|---|---|
@@ -37,6 +38,7 @@
 | `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块 | `out/batch-*.json`、`chapters/` | `atlas/*.json`、`merge-log.json` |
 | `realms.py` | skill 主流程 | `novel_atlas/realms/` | `chapters/` | `realms.scan.json`、`realms.json` |
 | `place_levels.py` | skill 主流程 | `novel_atlas/places/` | `atlas/` | `atlas/places.json`、`place_levels.overrides.json` |
+| `place_types.py` | skill 主流程 | `novel_atlas/places/place_types.py`、`novel_atlas/places_taxonomy.py` | `atlas/`、`atlas-kit/manifest.json` | `atlas/places.json` |
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
@@ -103,7 +105,8 @@
 
 | 事实 | 唯一来源 |
 |---|---|
-| 实体类型、关系类型、概念类别、阵营、地理分支 | `novel_atlas/enums.py` |
+| 实体类型、关系类型、概念类别、阵营、地理分支、地点语义类型 | `novel_atlas/enums.py` |
+| 素材类别与地点语义类型对应（`type` / `place_type`） | `atlas-kit/manifest.json` |
 | 图鉴声明 / 请求解析、校验、快照 | `novel_atlas/collections.py` |
 | 错误码与 `Diagnostic` / `Report` | `novel_atlas/diagnostics.py` |
 | 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |

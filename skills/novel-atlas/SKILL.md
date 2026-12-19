@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 4.18.0
+version: 4.19.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -79,6 +79,7 @@ output/{书名}/             ← --book 就是这一层
 | 人物/势力误并、漏并、主记录选错 | `merge_overrides.json` 的 `merge` / `split` / `canonical` |
 | 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
 | 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
+| 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `place_types.py write` 回填 |
 | 地图布局、地点与空间关系 | 书目录 `spatial.json`（不是 `atlas/spatial.json`） |
 | 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
 | 书名、作者、题材、平台、状态 | `meta.json` |
@@ -105,7 +106,7 @@ output/{书名}/             ← --book 就是这一层
 
 ## `--json`：给程序读的输出
 
-13 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+14 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `place_types` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -136,6 +137,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/place_types.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 

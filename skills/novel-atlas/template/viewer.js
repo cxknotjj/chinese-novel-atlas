@@ -5601,11 +5601,26 @@
   const assetObj = a => a ? { id: a.id, src: a.src } : null;
   const ATLAS_STAMPS = ASSET_LIST
     .filter(a => !a.role && a.type !== 'support' && a.type !== 'base')
-    .map(a => ({ id: a.id, type: a.type,
+    .map(a => ({ id: a.id, type: a.type, place_type: a.place_type || '',
                  pivot: a.pivot || ASSET_MANIFEST.pivot_default || [0.5, 0.875],
                  src: a.src }));
   const ATLAS_STAMP_BY_ID = Object.create(null);
   ATLAS_STAMPS.forEach(a => { ATLAS_STAMP_BY_ID[a.id] = a; });
+  // 地点语义类型（places[].type）→ 同 place_type 的素材池；按 id 排序保证
+  // 同一地点在任意 manifest 顺序下都挑到同一张。
+  const ATLAS_PLACE_TYPE_STAMPS = Object.create(null);
+  ATLAS_STAMPS.forEach(a => {
+    if (!a.place_type) return;
+    (ATLAS_PLACE_TYPE_STAMPS[a.place_type] = ATLAS_PLACE_TYPE_STAMPS[a.place_type] || []).push(a);
+  });
+  Object.keys(ATLAS_PLACE_TYPE_STAMPS).forEach(k => {
+    ATLAS_PLACE_TYPE_STAMPS[k].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  });
+  // 按地点类型自动配图时的默认宽度（画布宽百分比），沿用旧 ATLAS_AUTO_STAMP 的档位。
+  const ATLAS_PLACE_TYPE_W = {
+    city: 3.6, town: 3.4, village: 3.2, market: 3.4, sect: 3.6,
+    cave: 3.2, pass: 3.4, island: 4.0, mountain: 4.2, water: 4.0
+  };
   // 没被显式配图的节点，按标记类型挑一张通用 kit；山脉、谷、岛这类地理实体不配建筑。
   const ATLAS_AUTO_STAMP = {
     city: { asset: 'arch_city_wall_01', w: 3.6 },
@@ -5624,6 +5639,15 @@
   };
   function atlasAutoStamp(n) {
     if (!n || n.unknown || n.stamp === false) return null;
+    // 地点写了语义类型时，从 manifest 同 place_type 的素材里按地点 id 固定随机挑一张；
+    // 没有 type 或该类型暂无素材时回退下面的名称正则（兼容未回填的旧书）。
+    const placeType = n.ref && n.ref.type;
+    const pool = placeType && ATLAS_PLACE_TYPE_STAMPS[placeType];
+    if (pool && pool.length) {
+      const hv = atlasHash(String(n.id || (n.ref && n.ref.id) || n.name || ''));
+      return { asset: pool[hv % pool.length].id,
+               w: ATLAS_PLACE_TYPE_W[placeType] || 3.4 };
+    }
     const name = String(n.name || '');
     if (/渡|港|埠|码头|船/.test(name)) return ATLAS_AUTO_STAMP.dock;
     // 岛礁必须用岛屿底件：没有这条规则时，未显式配图的海岛只能画成一个空心圆点

@@ -48,6 +48,7 @@
 - `chapter_battle_not_character`（error）：章节 battles 的一方不是人物
 - `place_taxonomy_missing`（warning）：地点缺 level / branch
 - `place_branch_invalid`（error）：地点 branch 越界
+- `place_type_invalid`（error）：地点 type 越界
 - `place_branch_parent_mismatch`（error）：子地点 branch 与父级不一致
 - `place_parent_missing`（error）：L2+ 地点没有 parent
 - `place_parent_entity_id`（error）：地点 parent 写成了实体 id
@@ -90,7 +91,7 @@
 - `规则6`（error）：章节战斗/战力时间线的引用类型或阶段错误
 - `规则7`（error）：地点或实体 parent 链成环
 - `规则8`（error / warning）：章节号、摘要、覆盖范围问题
-- `规则9`（error / warning）：地点地理层级 level / branch / parent 问题
+- `规则9`（error / warning）：地点地理层级 level / branch / type / parent 问题
 - `规则10`（error）：coverage 与 meta.chapters 不一致
 - `字段`（error / warning）：字段缺失、类型或内容问题
 - `枚举`（error）：枚举值越界

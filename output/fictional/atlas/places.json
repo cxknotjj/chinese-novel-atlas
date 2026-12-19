@@ -18,7 +18,8 @@
   "first_ch": 1,
   "attrs": {},
   "level": 2,
-  "branch": "continent"
+  "branch": "continent",
+  "type": "sect"
  },
  {
   "id": "p_zayiyuan",
@@ -30,7 +31,8 @@
    "主人": "杂役"
   },
   "level": 3,
-  "branch": "continent"
+  "branch": "continent",
+  "type": "sect"
  },
  {
   "id": "p_yanwuchang",
@@ -52,7 +54,8 @@
    "禁令": "非宗主不得入"
   },
   "level": 3,
-  "branch": "continent"
+  "branch": "continent",
+  "type": "cave"
  },
  {
   "id": "p_jishiji",
@@ -62,6 +65,7 @@
   "first_ch": 5,
   "attrs": {},
   "level": 3,
-  "branch": "continent"
+  "branch": "continent",
+  "type": "village"
  }
 ]

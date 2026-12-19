@@ -38,7 +38,7 @@ if str(_HERE) not in sys.path:
 
 #: 六个流程里实际会跑的脚本（对应 SKILL.md 的最短路径）
 FLOW_SCRIPTS = ("chunk", "catalog", "lint_batch", "merge", "realms", "mentions",
-                "place_levels", "validate", "build", "audit")
+                "place_levels", "place_types", "validate", "build", "audit")
 #: 其余用户可见脚本
 #: accuracy 是仓库侧的评测工具（需要 gold set，且只对已标注的书有意义），不随包分发。
 EXTRA_SCRIPTS = ("anomalies", "compare", "export", "failures", "project",

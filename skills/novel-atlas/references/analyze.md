@@ -197,6 +197,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到），错误必须当场修，非零退出码表示不可用；`--batch` 只查本批、只报本批问题，给子 agent 自检用；所有批次写完后由父 agent 用 `--all` 归口（`--all` 只给父 agent 用）。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；剧透词（伏笔 `content`、实体 `desc` 且无 `desc_safe` / `desc_by_ch`）与 `power_history` 的 `note` 境界名同 `realm` id 对不上也在批次阶段给 warning，不等 merge 后 validate。`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id** 可留空（`merge` 按规范地名确定性派生，同名跨批同 id），也可以照抄 `{{PLACES}}` 里的首次 id，但不要自造 slug 或 `p_new_001` 这类流水号——自造 id 撞车时 `lint_batch.py --all` 会报「地点 id 冲突」error，merge 会拒绝合并（详见 `batch_template.md`）；**伏笔 id** 同样可留空（`merge` 按 `content` 确定性派生），回收时照抄 `{{OPEN_FORESHADOWS}}` 里的 id，或留空靠内容相似度并回原条目
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
+- **`places[].type` 写地点语义类型**（`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`）：决定地图自动配图从哪类素材里挑图；L1 不写（由 `branch` 表达），拿不准留空，merge 后由 `place_types.py write` 按显式配图素材与地名规则回填
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
@@ -309,6 +310,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}" --first-ch   #
 ```bash
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/place_types.py" --book "output/{书名}" write --report "output/{书名}/place-types.md"
 ```
 
 `audit` 给三样东西：
@@ -369,6 +371,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 - `realms.py --book "<书目录>" [scan|write|synthesize|review|check]`：不带子命令 = `scan` 只打印；`write` 扫描并写出 `realms.scan.json` + 权威 `realms.json`；`synthesize` 只按 scan + overrides 重新合成；`review` 列待确认项；`check <体系文件>` 分级校验（缺 atlas 时只校验体系文件）。
 - `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
 - `place_levels.py --book "<书目录>" [check|write|audit]`：默认 `check`（有地点定不了级退出码 1）、`write`（写回可确定的推导）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；前两者通用 `--report <md>`（逐条推导清单，供复核）、`--quiet`，`audit` 也接受 `--report <md>` / `--quiet`。
+- `place_types.py --book "<书目录>" [check|write]`：默认 `check`（只读体检地点语义类型）、`write`（按显式配图素材与地名规则回填 `places[].type` 并更新切片校验和）；接受 `--report <md>`，`check` 另有 `--quiet`。
 - `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
 - `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`，不能是书目录本身）、`--text safe|strict|raw`（默认 safe）、`--name <文件>`（另存一份单文件 JSON，默认只出 `atlas/`）、`--skip-validate`。
 - `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--allow-stale`（atlas 比批次旧时仍构建）。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。

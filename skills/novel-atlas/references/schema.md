@@ -611,7 +611,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 ```json
 { "id": "p_qingniuzhen", "name": "青牛镇", "parent": "p_jingzhou",
-  "level": 3, "branch": "continent",
+  "level": 3, "branch": "continent", "type": "town",
   "desc": "……", "first_ch": 2, "attrs": { "所属": "七玄门" } }
 ```
 
@@ -627,6 +627,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | ---------------------------- | --------------- | --------------------------------------------------------- |
 | `level`                      | int 1–4         | L1 大陆/海洋/界面；L2 区域/州/国/内海；L3 城池/山脉/坊市/群岛；L4 宗门/家族/洞府/岛屿/秘境 |
 | `branch`                     | enum            | `continent` / `ocean` / `realm`；子地点继承 L1                  |
+| `type`                       | enum            | 可选。`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`；地图自动配图按它从 manifest 同 `place_type` 素材中挑图；L1 留空（由 `branch` 表达），缺省由 `place_types.py` 推断 |
 | `virtual`                    | bool            | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0`                |
 | `map_layer`                  | bool            | 可选。该地点仍是地图层根；地图层计算到这里停止上溯                                 |
 | `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与层级判定                                    |
@@ -783,6 +784,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 地理上级的地点 id 或地名，不写实体 id |
 | `level` | int | ✓ | 1–4，口径见 references/place-taxonomy.md |
 | `branch` | enum | ✓ | continent / ocean / realm |
+| `type` | enum | — | city / town / village / market / sect / cave / pass / island / mountain / water；L1 留空用 branch；缺省由 place_types.py 推断 |
 | `desc` | str | — | 全书视角 |
 | `desc_safe` | str | — | 到 first_ch 为止可知的描述 |
 | `first_ch` | int | — | 地名首次出现章 |

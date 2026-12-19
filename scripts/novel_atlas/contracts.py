@@ -101,6 +101,9 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "parent": FieldSpec("str | null", False, "地理上级的地点 id 或地名，不写实体 id"),
         "level": FieldSpec("int", True, "1–4，口径见 references/place-taxonomy.md"),
         "branch": FieldSpec("enum", True, "continent / ocean / realm"),
+        "type": FieldSpec("enum", False, "city / town / village / market / sect / cave / "
+                                        "pass / island / mountain / water；L1 留空用 branch；"
+                                        "缺省由 place_types.py 推断"),
         "desc": FieldSpec("str", False, "全书视角"),
         "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知的描述"),
         "first_ch": FieldSpec("int", False, "地名首次出现章"),

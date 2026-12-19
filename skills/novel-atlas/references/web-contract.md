@@ -117,6 +117,8 @@
 
 **显式优先规则**：`attach` 的条目任何层级都画，不受 `stampPolicy` 约束；所以显式给 L4 / 嵌套 L3 配图时审计只警告、不拦截，楼会照画。
 
+**按地点类型自动选图**：没有显式条目的地点，自动配图先读 `places[].type`（`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`），从 manifest 同 `place_type` 的素材池里按地点 id 确定性哈希挑一张；默认宽度按类型 3.2–4.2，再乘 rank / L4 系数。没有 `type` 时回退按地名正则选图。
+
 ## 主图双尺度
 
 主图与局部图各回答一个问题，渲染侧的分工是固定的（取值与审计见 [schema-spatial.md](schema-spatial.md)）：
@@ -129,7 +131,7 @@
 
 ## 网页资产
 
-资产清单见 `atlas-kit/manifest.json`，代码只按 `web/type/role` 取用。
+资产清单见 `atlas-kit/manifest.json`，代码只按 `web/type/role/place_type` 取用；`type` 是素材类别（terrain / water / architecture / stamp / base / support），`place_type` 是地点语义类型，只有可摆放素材才有。
 
 ## 颜色 token
 

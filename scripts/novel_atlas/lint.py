@@ -13,7 +13,7 @@ from .book import CONFIDENCE_RANK
 from .collections import GENERIC_ATTR_KEYS, field_value
 from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
-                    HOOK_TYPES, RELATION_TYPES)
+                    HOOK_TYPES, PLACE_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
 from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm, place_id
 from .places_taxonomy import type_level as place_type_level
@@ -408,6 +408,12 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                     and p["branch"] not in GEO_BRANCHES):
                 err("place_branch_invalid",
                     f"地点 {p.get('name') or p.get('id')} 的 branch 越界：{p['branch']}")
+        # type 是可选字段，写错时才报错；L1 不写（由 branch 表达），缺省由 place_types.py 推断。
+        for p in batch.get("places") or []:
+            if (isinstance(p, dict) and p.get("type")
+                    and p["type"] not in PLACE_TYPES):
+                err("place_type_invalid",
+                    f"地点 {p.get('name') or p.get('id')} 的 type 越界：{p['type']}")
         # 批内父级也在时，顺手把「子 branch == 父 branch」判掉；父级在别的批次时
         # 由 check_cross_batch 统一判。
         places = [p for p in batch.get("places") or [] if isinstance(p, dict)]

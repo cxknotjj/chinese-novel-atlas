@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.19.0 — 2026-12-19
+
+**地点新增语义类型 `places[].type`，自动配图按 manifest `place_type` 选素材。**
+
+### 地图与数据
+
+- **素材清单**：`atlas-kit/manifest.json` 保留原 `type` 类别，为全部可摆放素材新增 `place_type`（`mountain` / `water` / `sect` / `city` / `pass` / `cave` / `village` / `market` / `island` / `town`）；`base` 与 `support` 不写。
+- **地点字段**：`places[]` 新增可选 `type`，枚举与素材 `place_type` 共用 `PLACE_TYPES`；L1 继续由 `branch` 表达；`merge` 归并时补 `type`，`validate` / `lint_batch` 校验越界（新错误码 `place_type_invalid`）。
+- **自动配图**：`atlasAutoStamp` 优先读 `places[].type`，从同 `place_type` 素材池按地点 id 确定性哈希挑一张，宽度按 `ATLAS_PLACE_TYPE_W`；显式 `atlas.stamps` 仍优先，无 `type` 回退旧名称规则。
+- **推断脚本**：新增 `place_types.py`（`check` / `write`），按显式配图素材与地名规则回填 `places[].type` 并同步切片校验和；三本存量书已回填并重建。
+- **抽取规范**：`batch_template.md`、`schema.md`、`place-taxonomy.md`、`analyze.md`、`web-contract.md`、`schema-spatial.md` 同步说明；新增测试覆盖清单、规则、校验、推断与前端选图。
+
 ## 4.18.0 — 2026-12-19
 
 **示意 2D 地图：0–100 只约束生成，显示与编排不再受边界限制。**

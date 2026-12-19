@@ -20,6 +20,7 @@
       "name": "远山 B",
       "file": "resource_terrain_far_02.webp",
       "type": "terrain",
+      "place_type": "mountain",
       "tags": [
         "terrain",
         "mountain",
@@ -46,6 +47,7 @@
       "name": "主峰 A",
       "file": "resource_terrain_peak_01.webp",
       "type": "terrain",
+      "place_type": "mountain",
       "tags": [
         "terrain",
         "mountain",
@@ -71,6 +73,7 @@
       "name": "山脊 A",
       "file": "resource_terrain_ridge_01.webp",
       "type": "terrain",
+      "place_type": "mountain",
       "tags": [
         "terrain",
         "mountain",
@@ -96,6 +99,7 @@
       "name": "坡脚",
       "file": "resource_terrain_slope_01.webp",
       "type": "terrain",
+      "place_type": "mountain",
       "tags": [
         "terrain",
         "mountain",
@@ -121,6 +125,7 @@
       "name": "云雾 A",
       "file": "resource_water_cloud_01.webp",
       "type": "water",
+      "place_type": "water",
       "tags": [
         "water",
         "cloud",
@@ -146,6 +151,7 @@
       "name": "水岸 B",
       "file": "resource_water_bank_02.webp",
       "type": "water",
+      "place_type": "water",
       "tags": [
         "water",
         "bank",
@@ -171,6 +177,7 @@
       "name": "山门",
       "file": "resource_arch_sect_gate_01.webp",
       "type": "architecture",
+      "place_type": "sect",
       "tags": [
         "architecture",
         "sect",
@@ -196,6 +203,7 @@
       "name": "城郭",
       "file": "resource_arch_city_wall_01.webp",
       "type": "architecture",
+      "place_type": "city",
       "tags": [
         "architecture",
         "city",
@@ -221,6 +229,7 @@
       "name": "关隘",
       "file": "resource_arch_pass_01.webp",
       "type": "architecture",
+      "place_type": "pass",
       "tags": [
         "architecture",
         "pass",
@@ -246,6 +255,7 @@
       "name": "洞府",
       "file": "resource_arch_cave_01.webp",
       "type": "architecture",
+      "place_type": "cave",
       "tags": [
         "architecture",
         "cave",
@@ -271,6 +281,7 @@
       "name": "村落",
       "file": "resource_arch_village_01.webp",
       "type": "architecture",
+      "place_type": "village",
       "tags": [
         "architecture",
         "village"
@@ -383,6 +394,7 @@
       "name": "集市",
       "file": "resource_geo_l3_market_01.webp",
       "type": "stamp",
+      "place_type": "market",
       "pivot": [
         0.5,
         0.875
@@ -404,6 +416,7 @@
       "name": "礁岛",
       "file": "resource_geo_l3_island_reef_01.webp",
       "type": "stamp",
+      "place_type": "island",
       "pivot": [
         0.5,
         0.78
@@ -425,6 +438,7 @@
       "name": "大型殿宇",
       "file": "resource_geo_l4_grand_hall_01.webp",
       "type": "stamp",
+      "place_type": "sect",
       "pivot": [
         0.5,
         0.875
@@ -484,6 +498,7 @@
       "name": "市镇 A",
       "file": "resource_geo_l3_town_01.webp",
       "type": "architecture",
+      "place_type": "town",
       "tags": [
         "town",
         "settlement"

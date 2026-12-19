@@ -87,6 +87,10 @@ class JsonContract(unittest.TestCase):
         self.assert_envelope(run("place_levels.py", "--book", str(SAMPLE), "check", "--json"),
                              "place_levels")
 
+    def test_place_types(self):
+        self.assert_envelope(run("place_types.py", "--book", str(SAMPLE), "check", "--json"),
+                             "place_types")
+
     def test_realms_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
             book = make_book(Path(tmp))
