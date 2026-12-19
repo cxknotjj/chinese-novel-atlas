@@ -141,7 +141,6 @@
     (terrain.ridges || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
     (terrain.rivers || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.points); });
     (terrain.lakes || []).forEach(f => { if (f && regionInBlock(f.region)) addPts(f.polygon); });
-    (terrain.islets || []).forEach(f => { if (f && regionInBlock(f.region)) add(f.x, f.y); });
     ((layout.atlas || {}).stamps || []).forEach(s => {
       if (s && !s.attach && inBlock(s.layer)) add(s.x, s.y);
     });
@@ -183,11 +182,6 @@
     moveTerrain(terrain.ridges, 'points');
     moveTerrain(terrain.rivers, 'points');
     moveTerrain(terrain.lakes, 'polygon');
-    (terrain.islets || []).forEach(f => {
-      if (f && regionInBlock(f.region) && Number.isFinite(f.x) && Number.isFinite(f.y)) {
-        f.x += dx; f.y += dy;
-      }
-    });
     ((layout.atlas || {}).stamps || []).forEach(s => {
       if (s && !s.attach && inBlock(s.layer) && Number.isFinite(s.x) && Number.isFinite(s.y)) {
         s.x += dx; s.y += dy;
@@ -1516,7 +1510,6 @@
     const terrain = (model && model.terrain) || {};
     ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => addPoly(f.points)));
     (terrain.lakes || []).forEach(l => addPoly(l.polygon));
-    (terrain.islets || []).forEach(it => add(it.x, it.y));
     ((ATLAS && ATLAS.stamps) || []).forEach(s => { if (!s.attach) add(s.x, s.y); });
     return { minX, minY, maxX, maxY };
   }
@@ -1554,7 +1547,6 @@
     const terrain = layout.terrain || {};
     ['ridges', 'rivers'].forEach(k => (terrain[k] || []).forEach(f => chkPoly(f.points)));
     (terrain.lakes || []).forEach(l => chkPoly(l.polygon));
-    (terrain.islets || []).forEach(it => chk(it.x, it.y));
     (((layout.atlas || {}).stamps) || []).forEach(s => { if (!s.attach) chk(s.x, s.y); });
     return out;
   }

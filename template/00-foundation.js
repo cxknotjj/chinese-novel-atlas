@@ -228,8 +228,7 @@
         ml.terrain = {
           ridges: (ml.terrain.ridges || []).filter(keepRegion),
           rivers: (ml.terrain.rivers || []).filter(keepRegion),
-          lakes: (ml.terrain.lakes || []).filter(keepRegion),
-          islets: ml.terrain.islets || []
+          lakes: (ml.terrain.lakes || []).filter(keepRegion)
         };
       }
       if (ml.atlas && typeof ml.atlas === 'object') {

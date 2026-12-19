@@ -76,7 +76,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域**必填** `id`（`r_` 开头）、`name`、`shape`、`polygon`，`layer` 指向入口地点 id，`label_at` 可选。漏写 `name` 时审计会直接报 `regions[0].name 不能为空`。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画点；区域名固定在面的视觉中心（一级地区有 `label_at` 就用它），固定位被占用时隐藏，不换位、不压建筑。
 2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
-3. **地形**：`terrain.ridges / rivers / lakes / islets` 只做水洗与氛围，不承担精确地理。`islets` 必须是 `{x,y,r}` 对象，不能写成数组。
+3. **地形**：`terrain.ridges / rivers / lakes` 只做水洗与氛围，不承担精确地理。
 4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离；可选 `routes[].id` 供 `time_slices[].routes` 引用。
 5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。L1 底形按 `regions[].shape` 或 `regions[].base` 从 manifest 的 `role/type` 选取；景物通过 `atlas.stamps[].asset` 引用 asset id，不写文件路径。
 

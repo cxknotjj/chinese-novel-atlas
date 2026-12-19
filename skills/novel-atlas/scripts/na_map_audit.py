@@ -502,17 +502,6 @@ def audit_data(data: dict, root: Path) -> dict:
                 if name is not None and (not isinstance(name, str) or len(name) > 20):
                     report.err("map", f"{where} name 超过 20 字或类型错误：{name}")
 
-        islets = terrain.get("islets")
-        if islets is not None and not isinstance(islets, list):
-            report.err("map", "terrain.islets 必须是 list")
-            islets = []
-        else:
-            islets = islets or []
-        for i, islet in enumerate(islets):
-            if not isinstance(islet, dict) or not in_coord(islet.get("x")) or not in_coord(islet.get("y")):
-                report.err("map", f"terrain.islets[{i}] 必须是 {{x,y,r}} 对象且坐标 0–100")
-            elif not is_num(islet.get("r")) or islet["r"] <= 0:
-                report.err("map", f"terrain.islets[{i}].r 必须是正数")
 
     for i, rt in enumerate(routes):
         where = f"routes[{i}]"

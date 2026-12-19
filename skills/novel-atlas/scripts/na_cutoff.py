@@ -266,7 +266,6 @@ def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int,
             "ridges": [x for x in (terrain.get("ridges") or []) if keeps_region(x)],
             "rivers": [x for x in (terrain.get("rivers") or []) if keeps_region(x)],
             "lakes": [x for x in (terrain.get("lakes") or []) if keeps_region(x)],
-            "islets": terrain.get("islets") or [],
         }
         out["terrain"] = terrain
 

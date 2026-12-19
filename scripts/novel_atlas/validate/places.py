@@ -301,28 +301,6 @@ def check_map_layout(data, report, index):
                             check_points(item.get("polygon"), f"{where} polygon", 3)
                             check_ref_region(item.get("region"), where)
 
-                islets = terrain.get("islets")
-                if islets is not None:
-                    if not isinstance(islets, list):
-                        report.err("地图", "terrain.islets 必须是 list")
-                    else:
-                        for i, item in enumerate(islets):
-                            where = f"terrain.islets[{i}]"
-                            if not isinstance(item, dict):
-                                report.err("地图", f"{where} 条目必须是对象")
-                                continue
-                            if not in_coord(item.get("x")):
-                                report.err("地图", f"{where} x 越界：{item.get('x')}")
-                            if not in_coord(item.get("y")):
-                                report.err("地图", f"{where} y 越界：{item.get('y')}")
-                            r = item.get("r")
-                            if not (num(r) and 0 < r <= 5):
-                                report.err("地图", f"{where} r 越界：{r}")
-                        seaish = any(
-                            isinstance(r, dict) and r.get("shape") in ("sea", "void")
-                            for r in (regions or []))
-                        if seaish and len(islets) < 4:
-                            report.warn("地图", "岛链偏少，海面会显得空")
 
             # ---------- routes（弯曲航路，可选；缺失不告警） ----------
             routes = layout.get("routes")

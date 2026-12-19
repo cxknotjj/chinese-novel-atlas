@@ -289,7 +289,7 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 前置：`atlas/places.json` 与 `atlas/spatial.json`。所有 `atlas_map.py` 命令带 `--project-root "<SKILL_DIR>"`（或先 cd 到 skill 目录 / 设 `NOVEL_ATLAS_ROOT`）。**不要用图片生成模型画地图**——改的是 `atlas/spatial.json` 的 `map_layout`，由渲染器画。
 
 1. **读世界数据**：places 是节点来源；`spatial_relations` 只记原文有证据的方向/距离（没有就留空，不反推经纬度）；map_layout 是示意 2D，只按 parent 包含关系摆放。
-2. **写 map_layout**（骨架见 `references/map.md`）：`mode/canvas/note/regions/nodes/terrain/routes/atlas`。至少 1 个区域、主要地点各一条 node。`terrain.islets` 必须是 `{x,y,r}` 对象不能是数组。
+2. **写 map_layout**（骨架见 `references/map.md`）：`mode/canvas/note/regions/nodes/terrain/routes/atlas`。至少 1 个区域、主要地点各一条 node。
 3. **可选 · 补节点**：
 
    ```bash

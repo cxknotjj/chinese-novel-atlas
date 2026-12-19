@@ -155,7 +155,6 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
   "ridges": [ { "points": [[x,y],...], "width": 2.4, "region": "r_yueguo", "name": "太岳山脉" } ],
   "rivers": [ { "points": [[x,y],...], "width": 1.1, "region": "r_yueguo", "name": "…" } ],
   "lakes":  [ { "polygon": [[x,y],...], "region": "r_yueguo" } ],
-  "islets": [ { "x": 70, "y": 34, "r": 1.6 } ]
 }
 ```
 
@@ -164,7 +163,6 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `ridges[]` | 可选山脉脊线：`points` 为 ≥2 个 `[x,y]` 折线点，0–100；`width` 线宽；`region` 可空，若有必须是已有 `regions[].id`；`name` 可空 |
 | `rivers[]` | 可选河流：`points` 折线点 0–100；`width` 线宽；`region` 可空；`name` 可空                                         |
 | `lakes[]`  | 可选湖泊：`polygon` ≥3 个 `[x,y]`，0–100；`region` 可空                                                    |
-| `islets[]` | 可选岛链：`x` / `y` 0–100；`r` 半径；必须是对象，不能写成 `[x,y,r]` 数组                                              |
 
 `terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。
 
@@ -373,8 +371,8 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 规则标签「地图」。规则类别如下（error/warning 具体条数以 `validate.py` 实际实现为准）：
 
-- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[100,100]`；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或坐标越出 0–100；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–100；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`islets` 必须是 `{x,y,r}` 对象且坐标/半径越界、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出 0–100；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
-- **warning 类别**：`label_at` 坐标越界或格式异常；`rank` / `label` 取值非法；`islets` 少于 4 个时海面可能偏空（以实现为准）。`terrain` 缺失不触发回退告警。
+- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[100,100]`；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或坐标越出 0–100；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–100；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出 0–100；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
+- **warning 类别**：`label_at` 坐标越界或格式异常；`rank` / `label` 取值非法。`terrain` 缺失不触发回退告警。
 
 ### validate 空间规则
 
@@ -451,7 +449,7 @@ merge 行为：
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
 | `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
-| `terrain` 子键 | `ridges` / `rivers` / `lakes` / `islets` | — |
+| `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
 | `atlas.stampPolicy` | `all` / `landmarks` / `containers` / `none` | `landmarks` |
 | `atlas.maxPerRegion` | 非负整数 | `2` |

@@ -55,7 +55,6 @@
 | `ridges` | `{points:[[x,y]...], width, region, name}` |
 | `rivers` | 同上，`width` 是线宽                             |
 | `lakes`  | `{polygon:[[x,y]...], region}`             |
-| `islets` | **必须是对象** `{x,y,r}`，不能写成 `[x,y,r]` 数组      |
 
 `terrain` 只表达氛围和叙事方位，不是精确地形测绘。
 
