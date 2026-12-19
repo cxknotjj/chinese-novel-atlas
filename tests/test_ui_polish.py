@@ -71,10 +71,17 @@ class UiPolishStructureTest(unittest.TestCase):
         self.assertRegex(css, r"#anomalies \.power-filter \{[^}]*background: none",
                          f"{label} 疑点筛选按钮仍有填充底色")
 
-        # 实体面板境界轨迹：三列，章号列最少 56px 且按内容增长（4 位数章号不压到境界列），章号不折行
+        # 实体面板境界轨迹：三列共用一套列宽（subgrid），章号列最少 56px 且按全列表最宽章号定宽
+        # （4 位数章号不压到境界列，各行境界列仍对齐），章号不折行
+        list_rule = rule_body(css, r"\.power-list")
+        self.assertIn("display: grid", list_rule, f"{label} .power-list 不是列宽共享容器")
+        self.assertIn("minmax(56px, max-content) auto minmax(0, 1fr)", list_rule,
+                      f"{label} .power-list 章号列未按内容定宽，长章号会与境界列重叠")
         row = rule_body(css, r"\.power-row")
-        self.assertIn("minmax(56px, max-content) auto minmax(0, 1fr)", row,
-                      f"{label} .power-row 首列未按内容定宽，长章号会与境界列重叠")
+        self.assertIn("grid-template-columns: subgrid", row,
+                      f"{label} .power-row 未继承共享列宽，各行境界列会错位")
+        self.assertIn("grid-column: 1 / -1", row,
+                      f"{label} .power-row 未横跨全部列，无法参与共享列宽")
         self.assertIn("white-space: nowrap", rule_body(css, r"\.power-ch"),
                       f"{label} .power-ch 未禁止折行")
 
