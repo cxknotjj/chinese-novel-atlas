@@ -71,9 +71,10 @@ class UiPolishStructureTest(unittest.TestCase):
         self.assertRegex(css, r"#anomalies \.power-filter \{[^}]*background: none",
                          f"{label} 疑点筛选按钮仍有填充底色")
 
-        # 实体面板境界轨迹：三列，章号不折行
+        # 实体面板境界轨迹：三列，章号列最少 56px 且按内容增长（4 位数章号不压到境界列），章号不折行
         row = rule_body(css, r"\.power-row")
-        self.assertIn("56px auto minmax(0, 1fr)", row, f"{label} .power-row 不是三列布局")
+        self.assertIn("minmax(56px, max-content) auto minmax(0, 1fr)", row,
+                      f"{label} .power-row 首列未按内容定宽，长章号会与境界列重叠")
         self.assertIn("white-space: nowrap", rule_body(css, r"\.power-ch"),
                       f"{label} .power-ch 未禁止折行")
 
