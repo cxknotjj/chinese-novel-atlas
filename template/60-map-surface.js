@@ -854,28 +854,5 @@
       });
     });
 
-    (terrain.islets || []).filter(() => map2dLayer === 'all' || !mapModel.regions.length || (mapModel.regions || []).some(r => r.shape === 'sea')).forEach(islet => {
-      const p = atlasWorldScreen([islet.x, islet.y]);
-      const x = p.x, y = p.y;
-      const r = Math.max(2.5, (islet.r || 1.2) / 100 * rect.width) * mapZoomScale();
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(x, y, r * 1.35, r * 0.78, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(232,220,197,0.86)';
-      ctx.shadowColor = 'rgba(90,70,40,0.22)';
-      ctx.shadowBlur = 6;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.32);
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - r * 0.45, y - r * 0.12);
-      ctx.lineTo(x, y - r * 0.62);
-      ctx.lineTo(x + r * 0.38, y - r * 0.08);
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.26);
-      ctx.stroke();
-      ctx.restore();
-    });
   }
 
