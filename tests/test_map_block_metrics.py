@@ -185,7 +185,7 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("r_auto_p_a", msg)
         self.assertIn("r_auto_p_b", msg)
         self.assertIn("派生", msg)
-        self.assertIn("86.7%", msg)
+        self.assertIn("12.0%", msg)
 
     def test_audit_warns_when_node_outside_owning_region(self):
         places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]

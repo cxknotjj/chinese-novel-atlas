@@ -332,8 +332,8 @@ def audit_data(data: dict, root: Path) -> dict:
         def _label(r):
             tag = "，派生" if r.get("derived") else ""
             return f"{r.get('name') or r.get('id')}（{r.get('id')}{tag}）"
-        hint = ("同级区块应互不覆盖；派生区块按节点与素材外框生成，"
-                "请调整节点/素材布局或补充手写区域" if (a.get("derived") or b.get("derived"))
+        hint = ("同级区块应互不覆盖；派生区块按子树节点坐标生成，"
+                "请调整节点布局或补充手写区域" if (a.get("derived") or b.get("derived"))
                 else "同级区块应互不覆盖，请调整区域多边形")
         report.warn("map",
                     f"同级区块重叠：{_label(a)}与 {_label(b)}重叠约 "

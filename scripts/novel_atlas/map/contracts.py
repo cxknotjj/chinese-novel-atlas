@@ -77,7 +77,7 @@ MAP_CONTRACT_ROWS = (
      + " / ".join(f"`{v}`" for v in STAMP_W_BUILDING_STAMP_IDS)
      + f"）默认 {STAMP_W_BUILDING_DEFAULT}",
      " / ".join(f"{k} {v}" for k, v in STAMP_W_DEFAULTS.items())),
-    ("同级区块重叠判定", f"同一 `level` 的手写区域多边形与渲染期派生 L1 区块（节点/素材外框凸包）"
+    ("同级区块重叠判定", f"同一 `level` 的手写区域多边形与渲染期派生 L1 区块（子树节点坐标凸包）"
      f"采样求交；交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning"
      "（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块多边形内；"

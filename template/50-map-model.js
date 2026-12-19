@@ -1053,7 +1053,7 @@
     const depthOf = pid => chainOf(pid).length;
     const l1Of = id => chainOf(id).find(p => placeLevel(p) === 1) || null;
     const push = (map, key, v) => { if (!map.has(key)) map.set(key, []); map.get(key).push(v); };
-    // L2 place id → 直接归属它的地标（嵌套在子 L2 里的不算）；L1 place id → 子树节点的外框点
+    // L2 place id → 直接归属它的地标（嵌套在子 L2 里的不算）；L1 place id → 子树节点坐标
     const landmarks = new Map();
     const l1Points = new Map();
     allNodes.forEach(n => {
@@ -1065,12 +1065,6 @@
       const l1 = l1Of(n.id);
       if (!l1) return;
       push(l1Points, l1.id, [n.x, n.y]);
-      const fp = n._fp;
-      if (!fp) return;
-      const hw = fp.w / 2 + 0.4, h = fp.h + 0.3;
-      [[n.x - hw, n.y], [n.x + hw, n.y], [n.x - hw, n.y - h], [n.x + hw, n.y - h], [n.x, n.y - h],
-       [n.x - hw, n.y + fp.h * 0.25], [n.x + hw, n.y + fp.h * 0.25]]
-        .forEach(q => push(l1Points, l1.id, q));
     });
 
     authored.forEach(r => {
@@ -1185,7 +1179,8 @@
         if (!regions.includes(reg)) regions.push(reg);
       });
 
-    // L1：手写轮廓保留；派生的取子 L2 区域并集，节点外框只做兜底
+    // L1：手写轮廓保留；派生的只用子树节点坐标凸包，不把素材外框/子 L2 面撑进去，
+    // 否则大素材的凸包会把相邻 L1 区块顶在一起。
     l1Points.forEach((pts, pid) => {
       let reg = byPlace.get(pid);
       if (reg && Array.isArray(reg.polygon) && reg.polygon.length >= 3) return;
@@ -1195,12 +1190,7 @@
           shape: shapeOf(place), derived: true, surface: true, polygon: null };
         byPlace.set(pid, reg);
       }
-      const verts = [];
-      regions.forEach(r => {
-        const l1 = r.level === 2 && r.polygon ? l1Of(r.layer) : null;
-        if (l1 && l1.id === pid) r.polygon.forEach(q => verts.push(q));
-      });
-      const hull = atlas2dBufferedHull(verts.concat(pts), atlas2dRegionMargin({ level: 1 }));
+      const hull = atlas2dBufferedHull(pts, atlas2dRegionMargin({ level: 1 }));
       if (hull.length < 3) return;
       reg.polygon = hull;
       if (!regions.includes(reg)) regions.push(reg);

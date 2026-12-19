@@ -47,7 +47,7 @@
 2. **编排检查器**（`template/70-map-ui.js`、`viewer.html`、`60-map.css`）：新增 `#miBlock`，区域选中显示该区块指标；节点选中显示「所在区块」指标；有重叠时用主题强调色标出，无重叠显示「无」。
 3. **审计**（`scripts/novel_atlas/map/overlap.py` + `derived.py` + `audit.py` + `contracts.py`）：
    - 纯函数 `region_overlap(a, b)`、`find_region_overlaps(regions, levels)`；
-   - `derived.py` 复刻渲染期 `buildAtlasRegionsByLandmarks` 生成 L1 凸包所需的最小链路：主图 stamp 策略与宽度、同级素材框避让、L4 收拢、节点/素材外框点与 0.9 外扩；已有手写 L1 轮廓的层不派生；
+   - `derived.py` 复刻渲染期 `buildAtlasRegionsByLandmarks` 生成 L1 凸包所需的最小链路：主图 stamp 策略与宽度、同级素材框避让、L4 收拢、子树节点坐标与 0.9 外扩（不含素材外框）；已有手写 L1 轮廓的层不派生；
    - 同 `level` 且 `layer` 合法的区域（手写 + 派生 L1）两两检查；包围盒不相交跳过；相交区域 64×64 采样；
    - 重叠比例 ≥ `REGION_OVERLAP_MIN_RATIO`（0.5%）时 `report.warn("map", "同级区块重叠：...")`，派生项标注「派生」并给出对应处理建议；
    - `map/contracts.py` 登记阈值并生成契约速查行。
@@ -90,3 +90,4 @@
 - 2026-12-19：实现偏离——网格采样在边界会高估交集面积（相同多边形曾算出 101.6%），前后端都把交集面积夹到较小块面积上限；旧测试 `test_clean_layers_have_no_warnings` 的多个 L2 区域共用同一三角形，按新规则会重叠，已改为互不相交的多边形。
 - 2026-12-19：修正误报——`r_qingmaoshan` 的 `layer` 指向父层 `p_nanjiang`、`name` 是层内 L3 子地点青茅山，按 layer 层级算会被当成 L1 与南疆比较并误报 100% 重叠；改为按区域名解析层内子地点、用子地点层级分组，并跳过祖先/后代关系（父区块包住子区域不算同级重叠），同时不再对指向层内子地点的区域名报「与 layer 不一致」。
 - 2026-12-19：用户反馈——蛊真人地图里西漠、南疆、北原、中洲的区块面明显重叠，但审计一条没报。原因是这些 L1 没有手写 `regions`，由渲染期 `buildAtlasRegionsByLandmarks` 按节点/素材外框凸包派生，而审计只查手写 `regions`。修订：新增 `map/derived.py` 复刻主图 stamp 策略、素材框避让、L4 收拢与 L1 凸包；审计把手写区域与派生 L1 一起做同级重叠检查。蛊真人实测命中 5 对：南疆/中洲 7.4%、南疆/北原 0.6%、南疆/西漠 82.0%、中洲/北原 16.3%、中洲/西漠 38.1%，与 viewer 的 `map2dBlockMetrics` 完全一致；跨语言契约测试锁住 Python 凸包与 viewer 渲染结果。
+- 2026-12-19：后续修复——避让约束落地后仍有 3 对派生 L1 重叠（南疆/西漠、中洲/北原、中洲/西漠），根因是 L1 凸包把素材外框（大素材高 13–20）和子 L2 面顶点撑进去。改为只用子树节点坐标凸包 + 0.9 外扩后，蛊真人派生重叠降为 0；Python `derived.py` 同步修改，跨语言测试继续锁定一致。

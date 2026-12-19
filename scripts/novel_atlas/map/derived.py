@@ -2,11 +2,12 @@
 
 `template/50-map-model.js` 的 `buildAtlasRegionsByLandmarks` 在渲染时会给没有手写
 `regions` 的 L1 地点生成一个凸包面：先把节点按主图 stamp 策略配素材框、做同级
-避让，再把子树所有节点与素材外框点做凸包并外扩 0.9。这些派生面之间、派生面与
-手写面之间同样可能重叠；审计需要看到它们，否则只看 `map_layout.regions` 会漏报。
+避让，再把子树所有节点坐标做凸包并外扩 0.9。这里刻意不把素材外框算进凸包，否则
+大素材会把相邻 L1 区块顶在一起。这些派生面之间、派生面与手写面之间仍可能重叠；
+审计需要看到它们，否则只看 `map_layout.regions` 会漏报。
 
 这里只复刻计算 L1 凸包所需的最小链路：stamp 策略与宽度、同级避让、L4 收拢、
-节点/素材外框点。派生 L2 的像素场仍不在审计范围内。
+子树节点坐标。派生 L2 的像素场仍不在审计范围内。
 """
 
 from __future__ import annotations
@@ -465,7 +466,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
 
 
 def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
-    # L1 节点 + 素材外框点；有手写 L1 轮廓的层不派生
+    # L1 节点坐标（不含素材外框）；有手写 L1 轮廓的层不派生
     authored_l1 = set()
     for r in ml.get("regions") or []:
         if not isinstance(r, dict):
@@ -479,17 +480,7 @@ def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
         l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
         if not l1:
             continue
-        pts = l1_points.setdefault(l1, [])
-        pts.append([n["x"], n["y"]])
-        fp = n["fp"]
-        if fp:
-            hw = fp["w"] / 2 + 0.4
-            h = fp["h"] + 0.3
-            pts.extend([[n["x"] - hw, n["y"]], [n["x"] + hw, n["y"]],
-                        [n["x"] - hw, n["y"] - h], [n["x"] + hw, n["y"] - h],
-                        [n["x"], n["y"] - h],
-                        [n["x"] - hw, n["y"] + fp["h"] * 0.25],
-                        [n["x"] + hw, n["y"] + fp["h"] * 0.25]])
+        l1_points.setdefault(l1, []).append([n["x"], n["y"]])
 
     out = []
     for l1_id, pts in l1_points.items():
