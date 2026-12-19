@@ -10,7 +10,7 @@
 
 - **编排检查器**：选中区块（或节点时取其所在最深区块）显示范围 `x/y`、宽高、中心点、面积与画布占比，以及与同级区块（同 `level`）的重叠列表和占较小块比例；重叠项用强调色标出，无重叠显示「无」。
 - **前端模型**：新增 `map2dRegionBounds` / `map2dRegionArea` / `map2dRegionOverlap` / `map2dBlockMetrics` / `map2dBlockRegionOf`，支持 `parts` 与 `holes`，包围盒快速排除后 64×64 采样求交。
-- **静态审计**：`atlas_map.py audit` 新增同级区块重叠检查（`novel_atlas/map/overlap.py`），同一 `level` 且无祖先/后代关系的手写 `regions` 重叠面积 ≥ 较小块 0.5% 时输出 warning，不阻断构建；`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较；阈值登记在 `map/contracts.py` 并生成到 `schema-spatial.md`。
+- **静态审计**：`atlas_map.py audit` 新增同级区块重叠检查（`novel_atlas/map/overlap.py` + `derived.py`），同一 `level` 且无祖先/后代关系的手写 `regions` 与渲染期派生 L1 区块（按节点与素材外框凸包）重叠面积 ≥ 较小块 0.5% 时输出 warning，不阻断构建；派生项在 warning 里标注「派生」；`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较；阈值登记在 `map/contracts.py` 并生成到 `schema-spatial.md`。
 - **文档与测试**：`map.md`、`web-contract.md`、`功能文档.md`、`ARCHITECTURE.md` 同步；新增 `tests/test_map_block_metrics.py` 覆盖几何计算、审计 warning 与前端模型指标。
 
 ## 4.19.0 — 2026-12-19

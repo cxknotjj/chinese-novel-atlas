@@ -1,5 +1,6 @@
 """区块大小 / 位置 / 同级重叠：前端模型指标与 audit 静态检查。"""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401
 import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
+from novel_atlas.map.audit import _place_levels  # noqa: E402
+from novel_atlas.map.context import atlas_asset_types  # noqa: E402
+from novel_atlas.map.derived import derive_l1_regions  # noqa: E402
 from novel_atlas.map.overlap import (find_region_overlaps, overlap_ratio,  # noqa: E402
                                      polygon_area)
 
@@ -35,6 +39,42 @@ def node(place, layer, x, y, rank=1):
 def layout(regions, nodes):
     return {"mode": "schematic", "canvas": [100, 100],
             "note": "示意坐标，非经纬度", "regions": regions, "nodes": nodes}
+
+
+def typed_place(pid, name, level, parent=None, ptype=None):
+    p = P(pid, name, level, parent)
+    if ptype:
+        p["type"] = ptype
+    return p
+
+
+def derived_fixture(regions=None):
+    """两个 L1 都没有手写区域，L3 节点带类型会触发自动配图与同级避让。"""
+    return {
+        "meta": {"title": "测试书", "chapters": 10},
+        "entities": [],
+        "places": [
+            typed_place("p_a", "甲洲", 1),
+            typed_place("p_a1", "甲城", 3, "p_a", "city"),
+            typed_place("p_a2", "甲山", 3, "p_a", "mountain"),
+            typed_place("p_b", "乙洲", 1),
+            typed_place("p_b1", "乙城", 3, "p_b", "city"),
+            typed_place("p_b2", "乙镇", 3, "p_b", "town"),
+        ],
+        "relations": [],
+        "spatial_relations": [],
+        "map_layout": layout(regions or [], [
+            node("p_a1", "p_a", 40, 40), node("p_a2", "p_a", 42, 41),
+            node("p_b1", "p_b", 41, 40), node("p_b2", "p_b", 39, 41),
+        ]),
+    }
+
+
+def manifest_for_viewer():
+    manifest = json.loads((ROOT_DIR / "atlas-kit" / "manifest.json").read_text(encoding="utf-8"))
+    for asset in (manifest.get("assets") or []) + (manifest.get("support_assets") or []):
+        asset["src"] = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+    return manifest
 
 
 class OverlapGeometryTest(unittest.TestCase):
@@ -135,6 +175,37 @@ class OverlapGeometryTest(unittest.TestCase):
         result = atlas_map.audit_data(data, ROOT_DIR)
         self.assertFalse([w for w in result["warnings"] if "同级区块重叠" in w], result["warnings"])
 
+    def test_audit_reports_derived_l1_overlap(self):
+        data = derived_fixture()
+        result = atlas_map.audit_data(data, ROOT_DIR)
+        warnings = [w for w in result["warnings"] if "同级区块重叠" in w]
+        self.assertTrue(any("甲洲" in w and "乙洲" in w for w in warnings), result["warnings"])
+        msg = next(w for w in warnings if "甲洲" in w and "乙洲" in w)
+        self.assertIn("r_auto_p_a", msg)
+        self.assertIn("r_auto_p_b", msg)
+        self.assertIn("派生", msg)
+        self.assertIn("71.5%", msg)
+
+    def test_audit_reports_derived_vs_authored_l1_overlap(self):
+        data = {
+            "meta": {"chapters": 5},
+            "places": [P("p_a", "甲洲", 1), P("p_b", "乙洲", 1),
+                       P("p_b1", "乙点", 3, "p_b")],
+            "entities": [],
+            "map_layout": layout(
+                [region("r_a", "甲洲", "p_a", 10, 10, 40, 40)],
+                [node("p_b1", "p_b", 30, 30)],
+            ),
+        }
+        derived = derive_l1_regions(data, _place_levels(data), atlas_asset_types(ROOT_DIR))
+        self.assertEqual([r["id"] for r in derived], ["r_auto_p_b"])
+        result = atlas_map.audit_data(data, ROOT_DIR)
+        warnings = [w for w in result["warnings"] if "同级区块重叠" in w]
+        self.assertEqual(len(warnings), 1, result["warnings"])
+        self.assertIn("甲洲", warnings[0])
+        self.assertIn("r_auto_p_b", warnings[0])
+        self.assertIn("派生", warnings[0])
+
 
 @unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")
 class BlockMetricsModelTest(unittest.TestCase):
@@ -229,6 +300,32 @@ class BlockMetricsModelTest(unittest.TestCase):
         self.assertEqual(out["child"]["overlaps"], [])
         self.assertEqual(out["childLevel"], 3)
         self.assertEqual(out["nodeBlock"], "r_qingmaoshan")
+
+    def test_derived_l1_matches_viewer_model(self):
+        """Python 审计复刻的派生 L1 凸包必须与 viewer 实际渲染结果一致。"""
+        data = derived_fixture()
+        js_data = dict(data)
+        js_data["_assets"] = manifest_for_viewer()
+        py_regions = derive_l1_regions(data, _place_levels(data), atlas_asset_types(ROOT_DIR))
+        body = r'''
+          api.build();
+          process.stdout.write(JSON.stringify(api.regions()
+            .filter(r => r.derived && r.level === 1)
+            .map(r => {
+              const xs = r.polygon.map(q => q[0]), ys = r.polygon.map(q => q[1]);
+              return { id: r.id, name: r.name,
+                       bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+            })));
+        '''
+        js_regions = harness.run_viewer(js_data, body)
+        self.assertEqual([r["id"] for r in py_regions], [r["id"] for r in js_regions])
+        self.assertEqual([r["name"] for r in py_regions], [r["name"] for r in js_regions])
+        for py, js in zip(py_regions, js_regions):
+            xs = [p[0] for p in py["polygon"]]
+            ys = [p[1] for p in py["polygon"]]
+            bbox = [min(xs), min(ys), max(xs), max(ys)]
+            for got, want in zip(bbox, js["bbox"]):
+                self.assertAlmostEqual(got, want, delta=0.01, msg=f"{py['id']} bbox 不一致")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,410 @@
+"""派生 L1 区块：在 Python 侧复刻渲染期的节点避让与 L1 凸包。
+
+`template/50-map-model.js` 的 `buildAtlasRegionsByLandmarks` 在渲染时会给没有手写
+`regions` 的 L1 地点生成一个凸包面：先把节点按主图 stamp 策略配素材框、做同级
+避让，再把子树所有节点与素材外框点做凸包并外扩 0.9。这些派生面之间、派生面与
+手写面之间同样可能重叠；审计需要看到它们，否则只看 `map_layout.regions` 会漏报。
+
+这里只复刻计算 L1 凸包所需的最小链路：stamp 策略与宽度、同级避让、L4 收拢、
+节点/素材外框点。派生 L2 的像素场仍不在审计范围内。
+"""
+
+from __future__ import annotations
+
+import math
+
+from .contracts import STAMP_POLICIES
+
+STAMP_SCALE = 1.4
+STAMP_DEFAULT_W = {"terrain": 14, "water": 10, "architecture": 2.25,
+                   "vegetation": 6, "stamp": 4.5}
+BUILDING_STAMP_IDS = {"geo_l3_market_01", "geo_l3_town_01", "geo_l4_grand_hall_01"}
+PLACE_TYPE_W = {"city": 3.6, "town": 3.4, "village": 3.2, "market": 3.4,
+                "sect": 3.6, "cave": 3.2, "pass": 3.4, "island": 4.0,
+                "mountain": 4.2, "water": 4.0}
+AUTO_STAMP_W = {"dock": 3.2, "reef": 3.2, "island": 4.0, "seaPeak": 4.2,
+                "village": 3.2, "hamlet": 3.0, "city": 3.6, "town": 3.4,
+                "sect": 3.6, "secret": 3.2}
+L1_MARGIN = 0.9
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _hull(points):
+    """Andrew monotone chain，与 `atlas2dHull` 同序。"""
+    pts = sorted([[p[0], p[1]] for p in points], key=lambda p: (p[0], p[1]))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _buffered_hull(points, margin):
+    hull = _hull(points)
+    if not hull:
+        return []
+    if len(hull) == 1:
+        cx, cy = hull[0]
+        r = max(1.2, margin)
+        return [[cx + math.cos(2 * math.pi * i / 14) * r,
+                 cy + math.sin(2 * math.pi * i / 14) * r] for i in range(14)]
+    if len(hull) == 2:
+        a, b = hull
+        ang = math.atan2(b[1] - a[1], b[0] - a[0])
+        r = max(0.9, margin)
+        out = []
+        for i in range(7):
+            t = ang - math.pi / 2 + math.pi * i / 6
+            out.append([b[0] + math.cos(t) * r, b[1] + math.sin(t) * r])
+        for i in range(7):
+            t = ang + math.pi / 2 + math.pi * i / 6
+            out.append([a[0] + math.cos(t) * r, a[1] + math.sin(t) * r])
+        return out
+    cx = sum(p[0] for p in hull) / len(hull)
+    cy = sum(p[1] for p in hull) / len(hull)
+    out = []
+    for x, y in hull:
+        dx, dy = x - cx, y - cy
+        d = math.hypot(dx, dy) or 1
+        t = (d + margin) / d
+        out.append([cx + dx * t, cy + dy * t])
+    return out
+
+
+def _default_asset_w(asset_id, asset_types):
+    kind = asset_types.get(asset_id)
+    if kind is None:
+        return None
+    if kind == "architecture":
+        return STAMP_DEFAULT_W["architecture"]
+    if kind == "stamp" and asset_id in BUILDING_STAMP_IDS:
+        return STAMP_DEFAULT_W["architecture"]
+    return STAMP_DEFAULT_W.get(kind, 5)
+
+
+def _auto_stamp_w(n, atlas):
+    """对应 `atlasAutoStamp` 的宽度；配不出图返回 None。"""
+    ref = n["ref"]
+    place_type = ref.get("type")
+    if place_type in PLACE_TYPE_W:
+        return PLACE_TYPE_W[place_type]
+    name = n["name"] or ""
+    if any(k in name for k in ("渡", "港", "埠", "码头", "船")):
+        return AUTO_STAMP_W["dock"]
+    if any(k in name for k in ("岛", "屿", "礁")):
+        return AUTO_STAMP_W["reef"] if n["rank"] == 3 else AUTO_STAMP_W["island"]
+    if ref.get("branch") == "ocean" and any(k in name for k in ("山", "峰", "崖", "岭")):
+        return AUTO_STAMP_W["seaPeak"]
+    marker = n["marker"]
+    if marker == "none":
+        return None
+    explicit = (atlas.get("markers") or {}).get(n["id"])
+    if explicit:
+        marker = explicit
+    elif not marker:
+        if any(k in name for k in ("禁地", "秘境", "遗迹", "洞府", "古墓", "深渊", "墟")):
+            marker = "secret"
+        elif any(k in name for k in ("险", "魔", "绝", "死", "断魂", "血", "凶", "禁")):
+            marker = "danger"
+        elif any(k in name for k in ("宗", "门", "派", "阁", "殿", "寺", "观", "山门", "道观")):
+            marker = "sect"
+        elif any(k in name for k in ("城", "京", "都", "镇", "堡", "关", "州", "国",
+                                     "村", "寨", "集", "市", "街")):
+            marker = "city"
+        else:
+            marker = "place"
+    if marker == "city":
+        if any(k in name for k in ("村", "寨", "集", "乡")):
+            return AUTO_STAMP_W["village"]
+        if any(k in name for k in ("堡", "镇", "街")) or n["rank"] == 3:
+            return AUTO_STAMP_W["hamlet"]
+        return AUTO_STAMP_W["city"] if n["rank"] == 1 else AUTO_STAMP_W["town"]
+    if marker == "sect":
+        return AUTO_STAMP_W["sect"]
+    if marker == "secret":
+        return AUTO_STAMP_W["secret"]
+    return None
+
+
+def _place_levels(data: dict, place_by_id: dict) -> dict:
+    levels: dict = {}
+
+    def level_of(pid: str, seen: tuple = ()) -> int:
+        if pid in levels:
+            return levels[pid]
+        p = place_by_id.get(pid)
+        if not p:
+            return 0
+        lv = p.get("level")
+        if isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= 4:
+            levels[pid] = lv
+            return lv
+        parent = p.get("parent")
+        depth = level_of(parent, seen + (pid,)) if parent and parent in place_by_id and parent not in seen else 0
+        levels[pid] = min(4, depth + 1)
+        return levels[pid]
+
+    for pid in place_by_id:
+        level_of(pid)
+    return levels
+
+
+def _chain_ids(pid: str, place_by_id: dict) -> list:
+    out, seen = [], set()
+    cur = place_by_id.get(pid)
+    while cur and cur.get("id") not in seen:
+        seen.add(cur.get("id"))
+        out.append(cur["id"])
+        cur = place_by_id.get(cur.get("parent"))
+    return out
+
+
+def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None) -> list:
+    """返回渲染期会生成的派生 L1 区块（不含已有手写 L1 轮廓的层）。"""
+    ml = data.get("map_layout")
+    if not isinstance(ml, dict):
+        return []
+    places = [p for p in data.get("places") or [] if isinstance(p, dict) and p.get("id")]
+    by_id = {p["id"]: p for p in places}
+    levels = levels or _place_levels(data, by_id)
+    asset_types = asset_types or {}
+    children: dict = {}
+    for p in places:
+        parent = p.get("parent")
+        if parent in by_id:
+            children[parent] = children.get(parent, 0) + 1
+    chains = {pid: _chain_ids(pid, by_id) for pid in by_id}
+    atlas = ml.get("atlas") if isinstance(ml.get("atlas"), dict) else {}
+    policy = atlas.get("stampPolicy") if atlas.get("stampPolicy") in STAMP_POLICIES else "landmarks"
+    max_per = atlas.get("maxPerRegion")
+    max_per = math.floor(max_per) if _is_num(max_per) and max_per >= 0 else 2
+    explicit_map: dict = {}
+    for spec in atlas.get("stamps") or []:
+        if isinstance(spec, dict) and spec.get("attach"):
+            explicit_map.setdefault(spec["attach"], spec)
+    explicit = set(explicit_map)
+
+    nodes = []
+    for n in ml.get("nodes") or []:
+        if not isinstance(n, dict):
+            continue
+        pid = n.get("place")
+        if pid not in by_id or not _is_num(n.get("x")) or not _is_num(n.get("y")):
+            continue
+        p = by_id[pid]
+        chain = chains.get(pid) or [pid]
+        level = levels.get(pid)
+        if not level:
+            continue
+        l3_depth = sum(1 for a in chain[1:] if levels.get(a) == 3)
+        is_l3_root = level == 3 and l3_depth == 0
+        attrs = p.get("attrs") if isinstance(p.get("attrs"), dict) else {}
+        forced = attrs.get("mainStamp") is True
+        owner = next((a for a in chain if levels.get(a) == 2), None)
+        if owner is None:
+            owner = next((a for a in chain if levels.get(a) == 1), None)
+        rank = n.get("rank") or 2
+        kids = children.get(pid, 0)
+        nodes.append({
+            "id": pid, "ref": p, "name": p.get("name") or "", "x": float(n["x"]), "y": float(n["y"]),
+            "rank": rank, "stamp": n.get("stamp"), "marker": n.get("marker"),
+            "level": level, "is_l3_root": is_l3_root, "forced": forced,
+            "landmark": is_l3_root or (forced and level >= 3),
+            "is_container": (is_l3_root or (forced and level == 3)) and kids > 0,
+            "kids": kids, "parent_l2": owner or "@root", "main_stamp": None,
+            "main_hidden": False, "fp": None, "chain": chain,
+        })
+    if not nodes:
+        return []
+
+    # 主图 stamp 决策（atlasStampPlan）
+    groups: dict = {}
+    for n in nodes:
+        if n["id"] in explicit:
+            n["main_stamp"] = "explicit"
+            continue
+        if n["stamp"] is False:
+            continue
+        if policy == "none":
+            continue
+        if policy == "all":
+            if _auto_stamp_w(n, atlas) is not None:
+                n["main_stamp"] = "auto"
+            continue
+        if not n["landmark"] or (policy == "containers" and not n["is_container"]):
+            continue
+        if _auto_stamp_w(n, atlas) is None:
+            continue
+        groups.setdefault(n["parent_l2"], []).append(n)
+    for key, items in groups.items():
+        used = sum(1 for x in nodes if x["parent_l2"] == key and x["landmark"]
+                   and x["main_stamp"] == "explicit")
+
+        def priority(x):
+            ch = x["ref"].get("first_ch")
+            ch = 0 if ch == 0 else (ch if _is_num(ch) else 9999)
+            return (0 if x["rank"] == 1 else 1, -(1 if x["kids"] > 0 else 0), ch, x["id"])
+
+        items.sort(key=priority)
+        for n in items[:max(0, max_per - used)]:
+            n["main_stamp"] = "auto"
+
+    legacy = policy == "all"
+    for n in nodes:
+        n["main_hidden"] = (not legacy and n["level"] == 3 and not n["landmark"]
+                            and n["main_stamp"] != "explicit")
+
+    # 素材外框（stampWorldSize）
+    for n in nodes:
+        if legacy and n["level"] < 3:
+            continue
+        if not legacy and (not n["main_stamp"] or n["level"] < 2):
+            continue
+        spec = explicit_map.get(n["id"])
+        w = None
+        if spec and _is_num(spec.get("w")):
+            w = spec["w"] * STAMP_SCALE
+        if w is None and spec and not legacy:
+            asset_id = spec.get("asset")
+            if asset_id:
+                dw = _default_asset_w(asset_id, asset_types)
+                if dw is not None:
+                    w = dw * STAMP_SCALE
+        if w is None:
+            aw = _auto_stamp_w(n, atlas)
+            if aw is None:
+                continue
+            rank_scale = 1.1 if n["rank"] == 1 else (0.85 if n["rank"] == 3 else 1)
+            level_scale = 0.62 if n["level"] == 4 else 1
+            w = aw * rank_scale * level_scale * STAMP_SCALE
+        n["fp"] = {"w": w + 0.3, "h": w * 3.03 + 0.9}
+
+    # 同级素材框避让（与 buildMap2dModel 的两步松弛一致）
+    stamped = [n for n in nodes if n["fp"]]
+    chain_sets = {n["id"]: set(n["chain"]) for n in nodes}
+    pairs = []
+    for i in range(len(stamped)):
+        a = stamped[i]
+        for j in range(i + 1, len(stamped)):
+            b = stamped[j]
+            if a["level"] != b["level"]:
+                continue
+            if b["id"] in chain_sets[a["id"]] or a["id"] in chain_sets[b["id"]]:
+                continue
+            pairs.append((a, b))
+
+    def conflicts():
+        out = []
+        for a, b in pairs:
+            fa, fb = a["fp"], b["fp"]
+            cax, cay = a["x"], a["y"] - fa["h"] * 0.28
+            cbx, cby = b["x"], b["y"] - fb["h"] * 0.28
+            dx, dy = cbx - cax, cby - cay
+            ox = (fa["w"] + fb["w"]) / 2 + 0.2 - abs(dx)
+            oy = (fa["h"] + fb["h"]) / 2 + 0.2 - abs(dy)
+            if ox > 0 and oy > 0:
+                out.append((a, fa, b, fb, dx, dy, ox, oy))
+        return out
+
+    for _ in range(80):
+        lst = conflicts()
+        if not lst:
+            break
+        for a, fa, b, fb, dx, dy, ox, oy in lst:
+            if ox <= oy:
+                s = (1 if dx >= 0 else -1) * (ox / 2 + 0.02)
+                a["x"] -= s
+                b["x"] += s
+            else:
+                s = (1 if dy >= 0 else -1) * (oy / 2 + 0.02)
+                a["y"] -= s
+                b["y"] += s
+    for _ in range(80):
+        lst = conflicts()
+        if not lst:
+            break
+        for a, fa, b, fb, dx, dy, ox, oy in lst:
+            a_big = fa["w"] * fa["h"] >= fb["w"] * fb["h"]
+            big, small = (a, b) if a_big else (b, a)
+            if ox <= oy:
+                small["x"] += (1 if small["x"] >= big["x"] else -1) * (ox + 0.02)
+            else:
+                small["y"] += (1 if small["y"] >= big["y"] else -1) * (oy + 0.02)
+
+    if ml.get("canvasMode", "bounded") != "free":
+        for n in nodes:
+            n["x"] = max(2.0, min(98.0, n["x"]))
+            n["y"] = max(3.0, min(97.0, n["y"]))
+
+    # L4 收进最近的 L3+ 祖先
+    node_by_id = {n["id"]: n for n in nodes}
+    for n in sorted((x for x in nodes if x["level"] == 4), key=lambda x: len(x["chain"])):
+        anchor = next((node_by_id[a] for a in n["chain"][1:]
+                       if a in node_by_id and node_by_id[a]["level"] >= 3), None)
+        if not anchor:
+            continue
+        dx, dy = n["x"] - anchor["x"], n["y"] - anchor["y"]
+        d = math.hypot(dx, dy)
+        if d <= 2.2:
+            continue
+        ang = math.atan2(dy, dx) if d > 0.01 else 0.6
+        n["x"] = anchor["x"] + math.cos(ang) * 2.2
+        n["y"] = anchor["y"] + math.sin(ang) * 2.2
+
+    # L1 节点 + 素材外框点；有手写 L1 轮廓的层不派生
+    authored_l1 = set()
+    for r in ml.get("regions") or []:
+        if not isinstance(r, dict):
+            continue
+        layer = r.get("layer")
+        poly = r.get("polygon")
+        if layer in by_id and levels.get(layer) == 1 and isinstance(poly, list) and len(poly) >= 3:
+            authored_l1.add(layer)
+    l1_points: dict = {}
+    for n in nodes:
+        l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
+        if not l1:
+            continue
+        pts = l1_points.setdefault(l1, [])
+        pts.append([n["x"], n["y"]])
+        fp = n["fp"]
+        if fp:
+            hw = fp["w"] / 2 + 0.4
+            h = fp["h"] + 0.3
+            pts.extend([[n["x"] - hw, n["y"]], [n["x"] + hw, n["y"]],
+                        [n["x"] - hw, n["y"] - h], [n["x"] + hw, n["y"] - h],
+                        [n["x"], n["y"] - h],
+                        [n["x"] - hw, n["y"] + fp["h"] * 0.25],
+                        [n["x"] + hw, n["y"] + fp["h"] * 0.25]])
+
+    out = []
+    for l1_id, pts in l1_points.items():
+        if l1_id in authored_l1:
+            continue
+        poly = _buffered_hull(pts, L1_MARGIN)
+        if len(poly) < 3:
+            continue
+        place = by_id[l1_id]
+        branch = place.get("branch")
+        out.append({
+            "id": "r_auto_" + l1_id, "name": place.get("name") or l1_id,
+            "shape": "sea" if branch == "ocean" else ("void" if branch == "realm" else "land"),
+            "layer": l1_id, "level": 1, "derived": True, "surface": True,
+            "polygon": poly,
+        })
+    return out

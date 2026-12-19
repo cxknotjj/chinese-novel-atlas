@@ -211,7 +211,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 
 - `mode/canvas/note`
 - 区域、节点、地形、路线引用
-- 同级区块重叠：同一 `level` 且无祖先/后代关系的手写 `regions` 多边形两两求交，重叠面积 ≥ 较小块 0.5% 时输出 warning（占较小块比例；派生 L2 由像素场保证互斥，不在静态审计内）。`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较
+- 同级区块重叠：同一 `level` 且无祖先/后代关系的手写 `regions` 多边形、以及渲染期派生 L1 区块（按节点与素材外框凸包）两两求交，重叠面积 ≥ 较小块 0.5% 时输出 warning（占较小块比例；派生 L1 会在 warning 里标注「派生」；派生 L2 由像素场保证互斥，不在静态审计内）。`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点层级算，不与父区块比较
 - `atlas.markers` 类型
 - `atlas.stamps.asset` 是否属于 manifest 的 web 资产，`atlas.stamps[].w` 是否偏大（建筑/景物 > 6）
 - `attach` 是否有对应节点
