@@ -101,6 +101,7 @@ class OrganicBoundaryTest(unittest.TestCase):
         bb = region_bbox(derived[0])
         self.assertGreaterEqual(bb[2] - bb[0], 8.0 - 0.01)
         self.assertGreaterEqual(bb[3] - bb[1], 8.0 - 0.01)
+        self.assertGreater(len(poly), 8, "最小尺寸补齐应是圆润有机轮廓，不是 4 角矩形")
         self.assertTrue(region_contains({"polygon": poly}, 50, 50))
 
     def test_audit_rejects_invalid_parts(self):

@@ -4109,7 +4109,7 @@
   const ATLAS_REGION_ROUND_RADIUS = 2.2;
   const ATLAS_REGION_MIN_W = 8;
   const ATLAS_REGION_MIN_H = 8;
-  function atlasEnsureMinSize(poly, minW = ATLAS_REGION_MIN_W, minH = ATLAS_REGION_MIN_H) {
+  function atlasEnsureMinSize(poly, minW = ATLAS_REGION_MIN_W, minH = ATLAS_REGION_MIN_H, key = '') {
     if (!Array.isArray(poly) || poly.length < 3) return poly;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     poly.forEach(p => {
@@ -4119,11 +4119,34 @@
     const w = x1 - x0, h = y1 - y0;
     if (w >= minW && h >= minH) return poly;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const hw = Math.max(w, minW) / 2, hh = Math.max(h, minH) / 2;
-    const pts = poly.map(p => [p[0], p[1]]).concat([
-      [cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]
+    const tw = Math.max(w, minW), th = Math.max(h, minH);
+    const rx = tw / 2, ry = th / 2;
+    let hv = 2166136261;
+    for (let i = 0; i < String(key || '').length; i++) {
+      hv ^= String(key || '').charCodeAt(i);
+      hv = Math.imul(hv, 16777619);
+    }
+    hv = hv >>> 0;
+    const ph1 = (hv % 6283) / 1000, ph2 = ((hv >>> 8) % 6283) / 1000;
+    const ph3 = ((hv >>> 16) % 6283) / 1000;
+    const raw = [];
+    let nx0 = Infinity, ny0 = Infinity, nx1 = -Infinity, ny1 = -Infinity;
+    for (let i = 0; i < 48; i++) {
+      const a = Math.PI * 2 * i / 48;
+      const f = 1 + 0.10 * Math.sin(3 * a + ph1) + 0.06 * Math.sin(5 * a + ph2)
+        + 0.03 * Math.sin(7 * a + ph3);
+      const x = cx + Math.cos(a) * rx * f, y = cy + Math.sin(a) * ry * f;
+      raw.push([x, y]);
+      nx0 = Math.min(nx0, x); nx1 = Math.max(nx1, x);
+      ny0 = Math.min(ny0, y); ny1 = Math.max(ny1, y);
+    }
+    const rw = nx1 - nx0 || 1, rh = ny1 - ny0 || 1;
+    const rcx = (nx0 + nx1) / 2, rcy = (ny0 + ny1) / 2;
+    const pts = raw.map(p => [
+      cx + (p[0] - rcx) * tw / rw,
+      cy + (p[1] - rcy) * th / rh
     ]);
-    return atlas2dHull(pts);
+    return atlas2dHull(pts.concat(poly.map(p => [p[0], p[1]])));
   }
   // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
   // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
@@ -4696,7 +4719,7 @@
       }
       const hull = atlasEnsureMinSize(atlasRoundPolygon(
         atlas2dBufferedHull(pts, atlas2dRegionMargin({ level: 1 })),
-        ATLAS_REGION_ROUND_RADIUS));
+        ATLAS_REGION_ROUND_RADIUS), ATLAS_REGION_MIN_W, ATLAS_REGION_MIN_H, pid);
       if (hull.length < 3) return;
       reg.polygon = hull;
       if (!regions.includes(reg)) regions.push(reg);

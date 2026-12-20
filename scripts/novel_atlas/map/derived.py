@@ -122,10 +122,11 @@ def _clamp_move(poly, old_x, old_y, new_x, new_y):
     return old_x + (new_x - old_x) * lo, old_y + (new_y - old_y) * lo
 
 
-def ensure_min_size(poly, min_w: float = REGION_MIN_WIDTH, min_h: float = REGION_MIN_HEIGHT):
-    """包围盒不足最小宽高时，用原多边形 + 最小宽高外框的凸包补到最小尺寸。
+def ensure_min_size(poly, min_w: float = REGION_MIN_WIDTH, min_h: float = REGION_MIN_HEIGHT, key: str = ""):
+    """包围盒不足最小宽高时，生成一个带噪声的椭圆有机外轮廓补到最小尺寸。
 
-    凸包包含原多边形全部顶点，所以区块内节点不会因为补尺寸被切出去。
+    外轮廓归一化到目标宽高并与原多边形取凸包：包含原多边形全部顶点（节点不被切出），
+    轮廓是不规则圆润形状而不是矩形。
     """
     if not isinstance(poly, list) or len(poly) < 3:
         return poly
@@ -136,10 +137,27 @@ def ensure_min_size(poly, min_w: float = REGION_MIN_WIDTH, min_h: float = REGION
     if w >= min_w and h >= min_h:
         return poly
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    hw, hh = max(w, min_w) / 2, max(h, min_h) / 2
-    pts = [list(p) for p in poly] + [[cx - hw, cy - hh], [cx + hw, cy - hh],
-                                     [cx + hw, cy + hh], [cx - hw, cy + hh]]
-    return _hull(pts)
+    tw, th = max(w, min_w), max(h, min_h)
+    rx, ry = tw / 2, th / 2
+    hv = 2166136261
+    for ch in str(key or ""):
+        hv ^= ord(ch)
+        hv = (hv * 16777619) & 0xFFFFFFFF
+    ph1 = (hv % 6283) / 1000
+    ph2 = ((hv >> 8) % 6283) / 1000
+    ph3 = ((hv >> 16) % 6283) / 1000
+    raw = []
+    for i in range(48):
+        a = math.tau * i / 48
+        f = (1 + 0.10 * math.sin(3 * a + ph1) + 0.06 * math.sin(5 * a + ph2)
+             + 0.03 * math.sin(7 * a + ph3))
+        raw.append([cx + math.cos(a) * rx * f, cy + math.sin(a) * ry * f])
+    nx0 = min(p[0] for p in raw); nx1 = max(p[0] for p in raw)
+    ny0 = min(p[1] for p in raw); ny1 = max(p[1] for p in raw)
+    rw, rh = (nx1 - nx0) or 1.0, (ny1 - ny0) or 1.0
+    rcx, rcy = (nx0 + nx1) / 2, (ny0 + ny1) / 2
+    pts = [[cx + (p[0] - rcx) * tw / rw, cy + (p[1] - rcy) * th / rh] for p in raw]
+    return _hull(pts + [[p[0], p[1]] for p in poly])
 
 
 def canonical_region(r: dict) -> dict:
@@ -566,7 +584,8 @@ def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
     for l1_id, pts in l1_points.items():
         if l1_id in authored_l1:
             continue
-        poly = ensure_min_size(round_region_polygon(_buffered_hull(pts, L1_MARGIN)))
+        poly = ensure_min_size(round_region_polygon(_buffered_hull(pts, L1_MARGIN)),
+                               REGION_MIN_WIDTH, REGION_MIN_HEIGHT, l1_id)
         if len(poly) < 3:
             continue
         place = by_id[l1_id]
