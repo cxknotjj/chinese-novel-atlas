@@ -37,6 +37,73 @@ def _valid_poly(poly) -> bool:
                     for p in poly))
 
 
+def region_parts(r: dict) -> list:
+    """区块的片列表：优先 `parts`，否则退回单个 `polygon`（可带 holes）。"""
+    if not isinstance(r, dict):
+        return []
+    parts = r.get("parts")
+    if isinstance(parts, list) and parts:
+        return [p for p in parts if isinstance(p, dict) and _valid_poly(p.get("polygon"))]
+    poly = r.get("polygon")
+    if _valid_poly(poly):
+        holes = r.get("holes") if isinstance(r.get("holes"), list) else []
+        return [{"polygon": poly, "holes": [h for h in holes if _valid_poly(h)]}]
+    return []
+
+
+def region_contains(r: dict, x: float, y: float) -> bool:
+    for part in region_parts(r):
+        if not point_in_poly(x, y, part["polygon"]):
+            continue
+        if any(point_in_poly(x, y, h) for h in part.get("holes") or [] if _valid_poly(h)):
+            continue
+        return True
+    return False
+
+
+def region_area(r: dict) -> float:
+    total = 0.0
+    for part in region_parts(r):
+        a = polygon_area(part["polygon"])
+        for h in part.get("holes") or []:
+            if _valid_poly(h):
+                a -= polygon_area(h)
+        total += max(0.0, a)
+    return total
+
+
+def region_bbox(r: dict):
+    pts = [p for part in region_parts(r) for p in part["polygon"]]
+    if not pts:
+        return None
+    return polygon_bbox(pts)
+
+
+def region_overlap_ratio(ra: dict, rb: dict, grid: int = REGION_OVERLAP_GRID):
+    """多片区块的并集求交：返回 (交集面积, 交集面积 / 较小块面积)。"""
+    area_a, area_b = region_area(ra), region_area(rb)
+    denom = min(area_a, area_b)
+    if denom <= 0:
+        return 0.0, 0.0
+    bb_a, bb_b = region_bbox(ra), region_bbox(rb)
+    if not bb_a or not bb_b:
+        return 0.0, 0.0
+    x0, y0 = max(bb_a[0], bb_b[0]), max(bb_a[1], bb_b[1])
+    x1, y1 = min(bb_a[2], bb_b[2]), min(bb_a[3], bb_b[3])
+    if x1 <= x0 or y1 <= y0:
+        return 0.0, 0.0
+    dx, dy = (x1 - x0) / grid, (y1 - y0) / grid
+    hit = 0
+    for j in range(grid):
+        y = y0 + (j + 0.5) * dy
+        for i in range(grid):
+            x = x0 + (i + 0.5) * dx
+            if region_contains(ra, x, y) and region_contains(rb, x, y):
+                hit += 1
+    inter = min(hit * dx * dy, denom)
+    return inter, inter / denom
+
+
 def overlap_ratio(poly_a, poly_b, grid: int = REGION_OVERLAP_GRID):
     """返回 (交集面积, 交集面积 / 较小块面积)。包围盒不相交时直接返回 0。"""
     if not _valid_poly(poly_a) or not _valid_poly(poly_b):
@@ -130,13 +197,13 @@ def find_region_overlaps(regions, levels: dict = None, places: list = None,
             own, lv = None, levels.get(layer)
         if lv not in (1, 2, 3, 4):
             continue
-        poly = r.get("polygon")
-        if not _valid_poly(poly):
+        if not region_parts(r):
             continue
-        area = polygon_area(poly)
-        if area <= 0:
+        area = region_area(r)
+        bb = region_bbox(r)
+        if area <= 0 or not bb:
             continue
-        items.append((r, lv, own, poly, area, polygon_bbox(poly)))
+        items.append((r, lv, own, r, area, bb))
     out = []
     for i in range(len(items)):
         a, lv_a, own_a, pa, area_a, bb_a = items[i]
@@ -151,7 +218,7 @@ def find_region_overlaps(regions, levels: dict = None, places: list = None,
             if (min(bb_a[2], bb_b[2]) <= max(bb_a[0], bb_b[0])
                     or min(bb_a[3], bb_b[3]) <= max(bb_a[1], bb_b[1])):
                 continue
-            inter, ratio = overlap_ratio(pa, pb, grid=grid)
+            inter, ratio = region_overlap_ratio(pa, pb, grid=grid)
             if ratio >= min_ratio:
                 out.append({"a": a, "b": b, "level": lv_a, "area": inter, "ratio": ratio})
     return out

@@ -449,6 +449,7 @@ merge 行为：
 | `regions[].shape` | `land` / `sea` / `void` | — |
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
 | `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
+| `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |

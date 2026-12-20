@@ -124,9 +124,14 @@ def _clamp_move(poly, old_x, old_y, new_x, new_y):
 
 
 def canonical_region(r: dict) -> dict:
-    """返回带圆角 polygon 的区域副本（手写区域进入模型/审计的统一几何）。"""
+    """返回带圆角 polygon 的区域副本（手写区域进入模型/审计的统一几何）。
+
+    已带 `parts` 的有机边界不再做圆角平滑，保持生成结果原样。
+    """
     if not isinstance(r, dict):
         return r
+    if isinstance(r.get("parts"), list) and r["parts"]:
+        return dict(r)
     poly = r.get("polygon")
     if not isinstance(poly, list) or len(poly) < 3:
         return r

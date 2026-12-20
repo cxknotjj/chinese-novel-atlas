@@ -348,6 +348,10 @@
       const own = regionId && r.id === regionId;
       if (!own && !inBlock(r.layer)) return;
       if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      (r.parts || []).forEach(part => {
+        if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
+      });
       if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
     });
     (layout.routes || []).forEach(rt => {
@@ -394,6 +398,10 @@
       const own = regionId && r.id === regionId;
       if (!own && !inBlock(r.layer)) return;
       if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      (r.parts || []).forEach(part => {
+        if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
+      });
       if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
     });
     (mapModel.political || []).forEach(pr => {
@@ -1340,7 +1348,8 @@
     const authoredRegions = (MAP_LAYOUT.regions || [])
       .filter(r => !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id))
       .map(r => Object.assign({}, r, {
-        polygon: Array.isArray(r.polygon) ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
+        polygon: (Array.isArray(r.polygon) && !(Array.isArray(r.parts) && r.parts.length))
+          ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
       }));
     const rawNodes = (MAP_LAYOUT.nodes || []).filter(n => placeById.has(n.place)).filter(n => {
       if (!sliceFiltered) return true;

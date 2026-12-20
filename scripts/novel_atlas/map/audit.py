@@ -296,6 +296,18 @@ def audit_data(data: dict, root: Path) -> dict:
             isinstance(p, list) and len(p) == 2 and in_coord(p[0]) and in_coord(p[1]) for p in poly
         ):
             report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
+        if "parts" in r:
+            parts = r.get("parts")
+            if not isinstance(parts, list) or not parts:
+                report.err("map", f"{where}.parts 必须是非空数组")
+            else:
+                for pi, part in enumerate(parts):
+                    ppoly = part.get("polygon") if isinstance(part, dict) else None
+                    if not isinstance(ppoly, list) or len(ppoly) < 3 or not all(
+                        isinstance(p, list) and len(p) == 2 and in_coord(p[0]) and in_coord(p[1])
+                        for p in ppoly
+                    ):
+                        report.err("map", f"{where}.parts[{pi}].polygon 至少 3 个 0–100 的 [x,y] 点")
         la = r.get("label_at")
         if la is not None and not (isinstance(la, list) and len(la) == 2 and in_coord(la[0]) and in_coord(la[1])):
             report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")

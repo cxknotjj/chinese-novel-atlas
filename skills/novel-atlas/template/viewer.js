@@ -3783,6 +3783,10 @@
       const own = regionId && r.id === regionId;
       if (!own && !inBlock(r.layer)) return;
       if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      (r.parts || []).forEach(part => {
+        if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
+      });
       if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
     });
     (layout.routes || []).forEach(rt => {
@@ -3829,6 +3833,10 @@
       const own = regionId && r.id === regionId;
       if (!own && !inBlock(r.layer)) return;
       if (Array.isArray(r.polygon)) r.polygon = r.polygon.map(p => [p[0] + dx, p[1] + dy]);
+      (r.parts || []).forEach(part => {
+        if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
+      });
       if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
     });
     (mapModel.political || []).forEach(pr => {
@@ -4775,7 +4783,8 @@
     const authoredRegions = (MAP_LAYOUT.regions || [])
       .filter(r => !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id))
       .map(r => Object.assign({}, r, {
-        polygon: Array.isArray(r.polygon) ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
+        polygon: (Array.isArray(r.polygon) && !(Array.isArray(r.parts) && r.parts.length))
+          ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
       }));
     const rawNodes = (MAP_LAYOUT.nodes || []).filter(n => placeById.has(n.place)).filter(n => {
       if (!sliceFiltered) return true;
@@ -6204,18 +6213,22 @@
       return;
     }
     const img = featheredImage(rawImg, atlasNum(reg.baseFeather, 0.16));
-    const pts = reg.polygon.map(p => atlasWorldScreen(p));
-    if (pts.length < 3) return;
-    const box = atlasBBox(pts);
-    ctx.save();
-    // 按本级轮廓裁切：底图仍 contain 完整展示、不缩放裁边，只在本级区域内显形；
-    // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
-    atlasPath(ctx, pts);
-    ctx.clip();
-    // 大陆底图只当纹理：0.42 的墨色底图会把上面的分区色洗盖成灰蒙蒙一片
-    ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.26 : 0.5);
-    drawContain(ctx, img, box.x, box.y, box.w, box.h);
-    ctx.restore();
+    map2dRegionParts(reg).forEach(part => {
+      const poly = part && part.polygon;
+      if (!Array.isArray(poly) || poly.length < 3) return;
+      const pts = poly.map(p => atlasWorldScreen(p));
+      if (pts.length < 3) return;
+      const box = atlasBBox(pts);
+      ctx.save();
+      // 按本级轮廓裁切：底图仍 contain 完整展示、不缩放裁边，只在本级区域内显形；
+      // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
+      atlasPath(ctx, pts);
+      ctx.clip();
+      // 大陆底图只当纹理：0.42 的墨色底图会把上面的分区色洗盖成灰蒙蒙一片
+      ctx.globalAlpha = atlasNum(reg.baseOpacity, reg.shape === 'land' ? 0.26 : 0.5);
+      drawContain(ctx, img, box.x, box.y, box.w, box.h);
+      ctx.restore();
+    });
   }
 
   // 嵌套区域配色：按嵌套深度分「色系」，同系内再按区域 id 选一个变体。
@@ -6331,50 +6344,53 @@
   }
 
   function drawAtlasLand(ctx, reg, rect) {
-    if (!reg.polygon) return;
-    const pts = reg.polygon.map(p => atlasWorldScreen(p));
-    if (pts.length < 3) return;
-    const b = atlasBBox(pts);
-    ctx.save();
-    atlasPath(ctx, pts);
-    // 陆块要有可辨识的底色：只靠底形图时，大陆在纸上几乎和空白纸一样
-    const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-    g.addColorStop(0, 'rgba(214,193,157,0.12)');
-    g.addColorStop(0.55, 'rgba(208,186,148,0.17)');
-    g.addColorStop(1, 'rgba(196,172,132,0.21)');
-    ctx.fillStyle = g;
-    ctx.fill();
-    // 低频水彩斑驳，避免整块死板
-    ctx.save();
-    atlasPath(ctx, pts);
-    ctx.clip();
-    [
-      [0.30, 0.30, 0.40, 0.26, 0.035],
-      [0.62, 0.52, 0.30, 0.20, 0.028],
-      [0.44, 0.76, 0.36, 0.16, 0.024]
-    ].forEach(([fx, fy, fw, fh, a], i) => {
-      ctx.beginPath();
-      ctx.ellipse(b.x + b.w * fx, b.y + b.h * fy, b.w * fw, b.h * fh, 0.2, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? `rgba(246,241,228,${a})` : `rgba(150,120,80,${a})`;
+    map2dRegionParts(reg).forEach(part => {
+      const poly = part && part.polygon;
+      if (!Array.isArray(poly) || poly.length < 3) return;
+      const pts = poly.map(p => atlasWorldScreen(p));
+      if (pts.length < 3) return;
+      const b = atlasBBox(pts);
+      ctx.save();
+      atlasPath(ctx, pts);
+      // 陆块要有可辨识的底色：只靠底形图时，大陆在纸上几乎和空白纸一样
+      const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+      g.addColorStop(0, 'rgba(214,193,157,0.12)');
+      g.addColorStop(0.55, 'rgba(208,186,148,0.17)');
+      g.addColorStop(1, 'rgba(196,172,132,0.21)');
+      ctx.fillStyle = g;
       ctx.fill();
+      // 低频水彩斑驳，避免整块死板
+      ctx.save();
+      atlasPath(ctx, pts);
+      ctx.clip();
+      [
+        [0.30, 0.30, 0.40, 0.26, 0.035],
+        [0.62, 0.52, 0.30, 0.20, 0.028],
+        [0.44, 0.76, 0.36, 0.16, 0.024]
+      ].forEach(([fx, fy, fw, fh, a], i) => {
+        ctx.beginPath();
+        ctx.ellipse(b.x + b.w * fx, b.y + b.h * fy, b.w * fw, b.h * fh, 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 ? `rgba(246,241,228,${a})` : `rgba(150,120,80,${a})`;
+        ctx.fill();
+      });
+      ctx.restore();
+      // 海岸湿边：宽描边 + 阴影把边界化开，再压一条很淡的墨线收形
+      ctx.save();
+      atlasPath(ctx, pts);
+      ctx.strokeStyle = 'rgba(150,124,86,0.16)';
+      ctx.lineWidth = Math.max(8, rect.width * 0.007);
+      ctx.shadowColor = 'rgba(120,96,64,0.22)';
+      ctx.shadowBlur = Math.max(10, rect.width * 0.009);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      atlasPath(ctx, pts);
+      ctx.strokeStyle = 'rgba(96,78,54,0.15)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
     });
-    ctx.restore();
-    // 海岸湿边：宽描边 + 阴影把边界化开，再压一条很淡的墨线收形
-    ctx.save();
-    atlasPath(ctx, pts);
-    ctx.strokeStyle = 'rgba(150,124,86,0.16)';
-    ctx.lineWidth = Math.max(8, rect.width * 0.007);
-    ctx.shadowColor = 'rgba(120,96,64,0.22)';
-    ctx.shadowBlur = Math.max(10, rect.width * 0.009);
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    atlasPath(ctx, pts);
-    ctx.strokeStyle = 'rgba(96,78,54,0.15)';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.restore();
-    ctx.restore();
   }
 
   function drawAtlasWaterPoly(ctx, pts, rect, opt) {
@@ -6456,32 +6472,38 @@
   }
 
   function drawAtlasSea(ctx, reg, rect) {
-    if (!reg.polygon) return;
-    drawAtlasWaterPoly(ctx, reg.polygon, rect, {
-      top: 0.12, mid: 0.27, bottom: 0.36,
-      coast: 0.48,
-      texture: ATLAS.seaTexture === true
+    map2dRegionParts(reg).forEach(part => {
+      const poly = part && part.polygon;
+      if (!Array.isArray(poly) || poly.length < 3) return;
+      drawAtlasWaterPoly(ctx, poly, rect, {
+        top: 0.12, mid: 0.27, bottom: 0.36,
+        coast: 0.48,
+        texture: ATLAS.seaTexture === true
+      });
     });
   }
   function drawAtlasVoid(ctx, reg, rect) {
-    if (!reg.polygon) return;
-    const pts = reg.polygon.map(p => atlasWorldScreen(p));
-    ctx.save();
-    atlasPath(ctx, pts);
-    ctx.fillStyle = 'rgba(243,236,221,0.62)';
-    ctx.shadowColor = 'rgba(90,70,40,0.20)';
-    ctx.shadowBlur = 18;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(201,185,143,0.80)';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([7, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(59,51,42,0.20)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
+    map2dRegionParts(reg).forEach(part => {
+      const poly = part && part.polygon;
+      if (!Array.isArray(poly) || poly.length < 3) return;
+      const pts = poly.map(p => atlasWorldScreen(p));
+      ctx.save();
+      atlasPath(ctx, pts);
+      ctx.fillStyle = 'rgba(243,236,221,0.62)';
+      ctx.shadowColor = 'rgba(90,70,40,0.20)';
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(201,185,143,0.80)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(59,51,42,0.20)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   // 势力面：半透明色块 + 虚线边界 + 层名标签。画在底图/地形之后、建筑与路线之前。
