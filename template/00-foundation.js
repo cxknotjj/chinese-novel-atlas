@@ -480,7 +480,7 @@
     return el;
   }
 
-  /* 地点层级树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
+  /* 地点归属树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
   const byFirstCh = (a, b) => {
     const ac = a.first_ch === 0 ? 0 : (a.first_ch || 9999);
     const bc = b.first_ch === 0 ? 0 : (b.first_ch || 9999);
@@ -642,7 +642,7 @@
     }
     return path;
   }
-  /** 地理层级：优先用数据里的 L1–L4，旧数据按 parent 深度退化。 */
+  /** 地理类型：优先用数据里的 L1–L4，旧数据按 parent 深度退化。 */
   const GEO_BRANCH_CN = { continent: '大陆', ocean: '海洋', realm: '界面' };
   function placeLevel(p) {
     const n = p && Number(p.level);

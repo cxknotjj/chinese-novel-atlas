@@ -360,11 +360,11 @@
 
 <template id="tpl-geo-page">
   <h2 class="view-title">地点志</h2>
-  <div class="geo-note"><span class="geo-note-real"></span> 个地点 + <span class="geo-note-virtual"></span> 个地理容器按 <b>L1–L4</b> 组成层级，按卷/首现章分 <span class="geo-note-stages"></span> 个阶段。数据只有层级、归属和出现章号，没有坐标；这张页面不画地图，也不猜方位。</div>
+  <div class="geo-note"><span class="geo-note-real"></span> 个地点 + <span class="geo-note-virtual"></span> 个地理容器按 <b>L1–L4</b> 地理类型组织，按卷/首现章分 <span class="geo-note-stages"></span> 个阶段。数据只有 level、归属和出现章号，没有坐标；这张页面不画地图，也不猜方位。</div>
   <div class="geo-stage-strip"></div>
   <div class="geo-layout">
     <div class="geo-tree-panel">
-      <div class="geo-tree-head"><b>地点层级树</b><span></span></div>
+      <div class="geo-tree-head"><b>地点归属树</b><span></span></div>
       <div class="geo-tree"></div>
     </div>
     <div class="geo-detail"></div>
@@ -408,7 +408,7 @@
   <div class="geo-sec-title">档案关联人物</div>
   <div class="geo-chip-row geo-people"></div>
   <div class="geo-empty geo-people-note" style="margin-top:6px"></div>
-  <div class="geo-empty" style="margin-top:12px">本页只用层级、归属和首现章；数据没有坐标，不虚构方位。</div>
+  <div class="geo-empty" style="margin-top:12px">本页只用 level、归属和首现章；数据没有坐标，不虚构方位。</div>
 </template>
 <template id="tpl-geo-owner-badge"><button class="geo-badge geo-jump" title="查看势力档案"></button></template>
 <template id="tpl-geo-warn-badge"><span class="geo-badge warn"></span></template>
@@ -698,7 +698,7 @@
       <!-- 局部图抽屉：有下辖的 L3 根点开是像素场局部图，叶子点开是地点详情，共用这个壳 -->
       <aside class="map-drawer" id="mapDrawer" hidden aria-label="局部图">
         <div class="md-head">
-          <nav class="md-crumbs" aria-label="层级路径"></nav>
+          <nav class="md-crumbs" aria-label="归属路径"></nav>
           <button class="md-close" id="mapDetailClose" type="button" title="关闭（Esc）" aria-label="关闭局部图">×</button>
         </div>
         <div class="md-tools">
@@ -724,7 +724,7 @@
 <template id="tpl-map-fallback"><div class="fb-card"><div class="fb-title"></div><div class="fb-body"></div><button id="mapFallbackBtn">切到拓扑</button></div></template>
 <template id="tpl-map-fallback-empty"><div class="fb-card"><div class="fb-body">本层没有地点数据。</div></div></template>
 <template id="tpl-map-legend-topo">
-  <span><i class="lg-line"></i>父子层级</span>
+  <span><i class="lg-line"></i>父子归属</span>
   <span><i class="lg-line dashed"></i>传送 / 航线等辅助边</span>
   <span><i class="dot"></i>按根层着色</span>
 </template>
@@ -735,7 +735,7 @@
   <span><i class="dot out"></i>层外关联地点</span>
 </template>
 <template id="tpl-map-footer-2d"><span class="map-help"></span><span class="map-level"></span></template>
-<template id="tpl-map-footer-topo"><span>拓扑只表达包含、传送、航线等层级关系；不画指北针、比例尺、经纬网。</span></template>
+<template id="tpl-map-footer-topo"><span>拓扑只表达包含、传送、航线等归属关系；不画指北针、比例尺、经纬网。</span></template>
 <template id="tpl-map-footer-m2">
   <div class="sat"><span class="sat-dir"></span><span class="sat-dist"></span><span class="sat-region"></span></div>
   <span>示意坐标，非真实经纬度；局部位置不可精确到里</span>

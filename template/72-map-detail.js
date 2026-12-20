@@ -1,6 +1,6 @@
 /* Novel Atlas viewer · 局部图（双尺度的第二尺度）
    职责：buildDetailModel / drawDetailMap / 抽屉壳 / 下钻与返回 / 主图定位
-   主图看关系，局部图看层级：这里只处理「一个容器的直接子地点」，
+   主图看关系，局部图看下辖：这里只处理「一个容器的直接子地点」，
    不加载任何 stamp 素材，用像素场划分地盘 + 几何符号 + 名字表达嵌套 L3 与 L4。 */
 
   let mapDetailStack = [];       // 抽屉里面包屑的地点 id，从外到内；栈顶是正在展示的
@@ -98,7 +98,7 @@
                      没坐标的进「未定位」列表；
         uniform：一个坐标都没有（或全挤在同一点）时按数量均匀铺开，只表达隶属，不表达方位；
         list：没有子地点、只有一个子地点，或 detailView.mode=list，不画伪分区。
-      地盘用像素场在父级轮廓内瓜分，同级严格互斥；局部图不套主图的 L3 stamp 计数。 */
+      地盘用像素场在父级轮廓内瓜分，同父区域严格互斥；局部图不套主图的 L3 stamp 计数。 */
   function buildDetailModel(placeId) {
     const cfg = atlasDetailView();
     const place = placeById.get(placeId);

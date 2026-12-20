@@ -174,7 +174,7 @@
     const path = placePath(p);
     const kids = placeChildren.get(id) || [];
     const rels = SPATIAL.filter(r => r.s === id || r.t === id);
-    let coordNote = '', badgeNote = '', sourceNote = '层级拓扑，无坐标';
+    let coordNote = '', badgeNote = '', sourceNote = '归属拓扑，无坐标';
     if (mapMode === 'm2' && mapModel && !mapModel.fallback) {
       const n = mapModel.nodes.find(x => x.id === id);
       if (n) coordNote = n.unknown ? '方位未知（无方向/距离证据）'
@@ -190,7 +190,7 @@
     host.querySelector('.ent-name-text').textContent = p.name;
     host.querySelector('.ent-meta').textContent =
       `地点 · 第 ${p.first_ch || '—'} 章首现${coordNote ? ` · ${coordNote}` : ''}${badgeNote}`;
-    host.querySelector('.map-path-levels').textContent = `${path.length} 级层级`;
+    host.querySelector('.map-path-levels').textContent = `${path.length} 级路径`;
     host.querySelector('.map-kids-count').textContent = `${kids.length} 个下级地点`;
     host.querySelector('.map-source').textContent = sourceNote;
     const descEl = host.querySelector('.ent-desc');
@@ -378,9 +378,9 @@
           const top = metrics.overlaps.slice(0, 3)
             .map(o => `${o.name} ${(o.ratio * 100).toFixed(1)}%`).join('、');
           const more = metrics.overlaps.length > 3 ? ` 等 ${metrics.overlaps.length} 个` : '';
-          line2.textContent = `与同级区块重叠（占较小块）：${top}${more}`;
+          line2.textContent = `与同 level 区块重叠（占较小块）：${top}${more}`;
         } else {
-          line2.textContent = '与同级区块重叠（占较小块）：无';
+          line2.textContent = '与同 level 区块重叠（占较小块）：无';
         }
         const lines = [line1, line2];
         const status = !region && nodeId ? map2dNodeRegionStatus(nodeId) : null;
@@ -647,7 +647,7 @@
       const is2d = mapMode === 'map2d';
       note.textContent = is2d
         ? `地图 ${((D._mapLevels || {}).global || 'M1')} · 示意布局，不是精确经纬度；节点位置用于叙事导航`
-        : `地图 ${((D._mapLevels || {}).global || 'M1')} · 层级/拓扑关系图 · 节点位置仅用于避让`;
+        : `地图 ${((D._mapLevels || {}).global || 'M1')} · 归属/拓扑关系图 · 节点位置仅用于避让`;
       fallback.hidden = false;
       fallback.replaceChildren();
       const card = tplEl('tpl-map-fallback');
@@ -664,7 +664,7 @@
     if (!mapModel.nodes.length && !(mapModel.regions && mapModel.regions.length)) {
       note.textContent = mapMode === 'map2d'
         ? '示意布局，不是精确经纬度；当前进度下没有可见地点'
-        : '层级/拓扑关系图 · 当前进度下没有可见地点';
+        : '归属/拓扑关系图 · 当前进度下没有可见地点';
       fallback.hidden = false;
       fallback.replaceChildren(cloneTpl('tpl-map-fallback-empty'));
       legend.replaceChildren();
@@ -687,7 +687,7 @@
       footer.querySelector('.map-level').textContent =
         `地图证据等级 ${ml.global || 'M1'} · ${ml.reason || ''}`;
     } else if (mapMode === 'topo') {
-      note.textContent = '层级/拓扑关系图 · 节点位置仅用于避让，不代表原文方位';
+      note.textContent = '归属/拓扑关系图 · 节点位置仅用于避让，不代表原文方位';
       legend.style.display = '';
       const lf = cloneTpl('tpl-map-legend-topo');
       lf.querySelector('.dot').style.background = PALETTE[0];

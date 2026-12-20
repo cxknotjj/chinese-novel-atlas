@@ -93,7 +93,7 @@
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
-  // 地形归属只看地点层级：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
+  // 地形归属只看地点 level：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
   // 再沿 places.parent 判断该地点是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；
   // 不读取 region 字段，匹配不到地点的地形视为全局装饰。
   function map2dTerrainInBlock(inBlock) {
@@ -181,8 +181,8 @@
     return { minX, minY, maxX, maxY };
   }
 
-  /* ---------- 区块指标：大小 / 位置 / 同级重叠 ---------- */
-  // 与 scripts/novel_atlas/map/overlap.py 同口径：同级 = level 相同，重叠比例 = 交集 / 较小块。
+  /* ---------- 区块指标：大小 / 位置 / 同 level 重叠 ---------- */
+  // 与 scripts/novel_atlas/map/overlap.py 同口径：同 level = level 相同，重叠比例 = 交集 / 较小块。
   const MAP_REGION_OVERLAP_MIN = 0.005;
   const MAP_REGION_OVERLAP_GRID = 64;
   function map2dRegionParts(r) {
@@ -528,7 +528,7 @@
     mapRefreshLocalRegions(rootId, regionId);
   }
   // 区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
-  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同级重叠。
+  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同 level 重叠。
   function map2dRegionPlace(r) {
     if (!r || !r.layer) return null;
     const layerP = placeById.get(r.layer);
@@ -1061,7 +1061,7 @@
   }
 
   /** 主图 stamp 决策：给每个节点定 mainStamp = 'explicit' | 'auto' | null。
-      显式 atlas.stamps[].attach 永远优先，任何层级都画；
+      显式 atlas.stamps[].attach 永远优先，任何 level 都画；
       自动配图按 stampPolicy：
         all        改动前的行为——L3/L4 等一律尝试自动配图；
         landmarks  只给 L3 根（没有 L3 祖先；attrs.mainStamp 可强制），同一 L2 下与显式合计最多 maxPerRegion 张；
@@ -1112,7 +1112,7 @@
      素材大小 ≠ 辖区大小：stamp.w 只是画布视觉宽度，不进 kernel.r。
      1. 每个区域的地标各出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，
         超出半径的格子留空，归父级底图/水洗——区域不再铺满父级。
-     2. 同级区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
+     2. 同父区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
         再裁回自己的地盘，外扩也不会压到兄弟。
      3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
      4. 固定底形只来自 map_layout.regions；这里不再自动补 L1 面。 */
@@ -1245,7 +1245,7 @@
       const items = groups.get(key);
       // 辖域：只在地标周围 r(n) 内取格
       const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
-      // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
+      // 地盘：同父区域加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
       const territory = atlas2dSurfaceMasks(
         items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
       // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
@@ -1397,7 +1397,7 @@
       const p = placeById.get(n.place);
       const layer = n.layer || map2dRegionLayerOf(n.place);
       const kids = (placeChildren.get(n.place) || []).length;
-      // 层级语义：level 是地理类型，不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
+      // 地理类型：level 不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
       // 为 0 的 L3 才是「L3 根」——主图只认它，嵌套 L3 只进父级的局部图。
       const chain = atlas2dAncestorChain(n.place);
       const level = placeLevel(p);
@@ -1508,7 +1508,7 @@
       // 显式 attach 了素材的例外——显式配置永远优先，要不要留由审计提示作者。
       n.mainHidden = !legacyMain && n.level === 3 && !n.landmark && n.mainStamp !== 'explicit';
     });
-    // 同级建筑不重叠：把同级节点的素材框轻微推开；父子嵌套不算冲突
+    // 同父节点素材不重叠：把同父节点的素材框轻微推开；父子嵌套不算冲突
     const stampWorldSize = n => {
       const spec = ((MAP_LAYOUT.atlas || {}).stamps || []).find(s => s.attach === n.id);
       let w = spec && typeof spec.w === 'number' ? spec.w * ATLAS_STAMP_SCALE : null;
@@ -1630,7 +1630,7 @@
       if (!sliceRoutes.size) return true;
       return sliceRoutes.has(r.id) || (!r.id && visibleIds.has(r.s) && visibleIds.has(r.t));
     });
-    // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的层级计算。
+    // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的归属计算。
     const political = (MAP_LAYOUT.political_regions || []).map((pr, i) => {
       const layers = Array.isArray(pr.layers) ? pr.layers : (pr.layer ? [pr.layer] : []);
       if (layerFilter !== 'all' && layers.length && !layers.includes(layerFilter)) return null;
@@ -1654,7 +1654,7 @@
     };
   }
 
-  /* ---------- 拓扑：places.parent 层级树（次要视图，不做美化） ---------- */
+  /* ---------- 拓扑：places.parent 归属树（次要视图，不做美化） ---------- */
   function buildM1Model(ids, aux) {
     const nodes = [...ids].map(id => {
       const p = placeById.get(id);
@@ -2114,7 +2114,7 @@
       const n = mapHoverNode;
       const extra = mapMode === 'm2'
         ? (n.unknown ? '方位未知（无方向/距离证据）' : '示意坐标（非真实经纬度）')
-        : '层级/拓扑位置，仅用于避让';
+        : '归属/拓扑位置，仅用于避让';
       drawMapTooltip(ctx, `${n.name} · ${extra}`);
     }
   }

@@ -82,7 +82,7 @@ python -m unittest discover -s tests
 
 - `viewer.html` 顶部有一张内联 SVG 雪碧图（`<symbol id="i-*">`），卷目、指标卡、首页入口都用 `<use href="#i-*">` 引用；**不要引用外部图标文件、图标字体或 CDN**。
 - 首页入口的图标由 `30-views.js` 按 `data-home-view` 的视图 id 写入 `href`（`#i-` + 视图 id），新增视图时在雪碧图里补一个同名 symbol 即可。
-- 首页 hero 的水墨拼贴、地点详情小插画与图谱画布纸纹，都由 `00-foundation.js` 的 `atlasAssetSrc(id)` 从构建注入的 `FULL_D._assets` 取通用素材（`terrain_far_02` / `terrain_ridge_01` / `water_cloud_01` / `ui_paper_ornate` / `arch_*` 等）；素材按 level/类型/地名通名映射，不绑定具体书名，缺图时逐层降级（hero 留纸面、地点详情只留层级印）。
+- 首页 hero 的水墨拼贴、地点详情小插画与图谱画布纸纹，都由 `00-foundation.js` 的 `atlasAssetSrc(id)` 从构建注入的 `FULL_D._assets` 取通用素材（`terrain_far_02` / `terrain_ridge_01` / `water_cloud_01` / `ui_paper_ornate` / `arch_*` 等）；素材按 level/类型/地名通名映射，不绑定具体书名，缺图时逐层降级（hero 留纸面、地点详情只留地理类型印）。
 - 阅读尺的朱线进度由 `00-foundation.js` 把已读比例写进 `--rp`，样式只读这个变量，不要改回 `accent-color` 默认轨道。
 
 ## 界面风格约定（改前端前必读）

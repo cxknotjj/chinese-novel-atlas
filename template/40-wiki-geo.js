@@ -320,7 +320,7 @@
     return b;
   }
 
-  /* 地点详情插画：按层级与地名通名取通用件（书无关，不做具体地名映射）。 */
+  /* 地点详情插画：按 level 与地名通名取通用件（书无关，不做具体地名映射）。 */
   const GEO_ARCH_ASSETS = ['arch_sect_gate_01', 'arch_cave_01', 'arch_village_01', 'arch_city_wall_01', 'arch_pass_01'];
   function geoArtAsset(p) {
     const lv = placeLevel(p);
