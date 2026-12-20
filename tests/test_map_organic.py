@@ -11,8 +11,7 @@ import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
 from novel_atlas.map.audit import _place_levels  # noqa: E402
 from novel_atlas.map.context import atlas_asset_types  # noqa: E402
-from novel_atlas.map.derived import (apply_local_bulges, derive_l1_regions,  # noqa: E402
-                                     find_nodes_outside_regions)
+from novel_atlas.map.derived import apply_local_bulges, find_nodes_outside_regions  # noqa: E402
 from novel_atlas.map.organic import (apply_organic_layout, generate_region_organic)  # noqa: E402
 from novel_atlas.map.overlap import find_region_overlaps, region_bbox, region_contains  # noqa: E402
 
@@ -91,20 +90,21 @@ class OrganicBoundaryTest(unittest.TestCase):
         self.assertEqual(find_nodes_outside_regions(data, None, _place_levels(data),
                                                     atlas_asset_types(ROOT)), [])
 
-    def test_derived_l1_expands_to_min_size_and_keeps_node_inside(self):
-        places = [place("p_land", "甲洲", 1), place("p_a", "甲点", 3, "p_land")]
-        data = {"meta": {"chapters": 5}, "places": places, "entities": [],
-                "map_layout": {"mode": "schematic", "canvas": [100, 100],
-                               "note": "示意坐标，非经纬度", "regions": [],
-                               "nodes": [node("p_a", 50, 50, "p_land")]}}
-        derived = derive_l1_regions(data, _place_levels(data), atlas_asset_types(ROOT))
-        self.assertEqual(len(derived), 1)
-        poly = derived[0]["polygon"]
-        bb = region_bbox(derived[0])
+    def test_organic_l1_expands_tiny_cluster_to_min_size(self):
+        places = [place("p_land", "甲洲", 1), place("p_a", "甲点", 3, "p_land"),
+                  place("p_b", "乙点", 3, "p_land"), place("p_c", "丙点", 3, "p_land")]
+        nodes = [node("p_a", 50, 50, "p_land"), node("p_b", 51, 50, "p_land"),
+                 node("p_c", 50, 51, "p_land")]
+        layout = {"mode": "schematic", "canvas": [100, 100],
+                  "note": "示意坐标，非经纬度", "regions": [], "nodes": nodes}
+        apply_organic_layout(layout, places)
+        self.assertEqual(len(layout["regions"]), 1)
+        r = layout["regions"][0]
+        bb = region_bbox(r)
         self.assertGreaterEqual(bb[2] - bb[0], 8.0 - 0.01)
         self.assertGreaterEqual(bb[3] - bb[1], 8.0 - 0.01)
-        self.assertGreater(len(poly), 8, "最小尺寸补齐应是圆润有机轮廓，不是 4 角矩形")
-        self.assertTrue(region_contains({"polygon": poly}, 50, 50))
+        for x, y in ((50, 50), (51, 50), (50, 51)):
+            self.assertTrue(region_contains(r, x, y))
 
     def test_audit_rejects_invalid_parts(self):
         places, layout = self._fixture()

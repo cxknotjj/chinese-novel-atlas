@@ -58,7 +58,6 @@ _EPILOGUE = r'''
     nodes: () => mapModel.nodes,
     regions: () => mapModel.regions,
     policy: atlasStampPolicy,
-    sizing: atlasRegionSizing,
     radiusOf: atlasRegionRadiusOf,
     masks: atlas2dSurfaceMasks,
     maskCount: atlas2dMaskCount,
@@ -128,7 +127,7 @@ def summary(api) -> str:
     return r'''
       const m = api.build();
       process.stdout.write(JSON.stringify({
-        policy: api.policy(), sizing: api.sizing(),
+        policy: api.policy(),
         nodes: Object.fromEntries(m.nodes.map(n => [n.id, {
           level: n.level, l3Depth: n.l3Depth, landmark: n.landmark, isContainer: n.isContainer,
           parentL2: n.parentL2, mainStamp: n.mainStamp, mainHidden: n.mainHidden, x: n.x, y: n.y

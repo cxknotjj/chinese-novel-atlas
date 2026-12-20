@@ -15,9 +15,9 @@ from .context import atlas_asset_ids, atlas_asset_types
 from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, MAP_MODE,
                         MARKER_TYPES, NOTE_MAX, REGION_OVERLAP_MIN_RATIO,
                         REGION_RADIUS_DEFAULTS, REGION_RADIUS_WARN, REGION_SHAPES,
-                        REGION_SIZINGS, ROUTE_KINDS, STAMP_POLICIES,
+                        ROUTE_KINDS, STAMP_POLICIES,
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS)
-from .derived import (apply_local_bulges_to_regions, canonical_region, derive_l1_regions,
+from .derived import (apply_local_bulges_to_regions, canonical_region,
                       find_nodes_outside_regions, resolve_nodes)
 from .overlap import find_region_overlaps, is_descendant
 from .spatial import check_spatial_relations
@@ -78,7 +78,7 @@ def _place_facts(data: dict) -> dict:
 
 
 def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) -> dict:
-    """主图双尺度：stamp 策略 / 区域面积口径 / 局部图的取值校验与提示。
+    """主图双尺度：stamp 策略 / 区域半径 / 局部图的取值校验与提示。
 
     只看数据、不重算渲染：自动配图的名额由 viewer 运行时决定（还取决于名字能不能配出图），
     这里能确定的是显式配置有没有把主图重新塞满。返回归一后的配置。
@@ -91,13 +91,6 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
     if not _is_int(max_per) or max_per < 0:
         report.err("map", "atlas.maxPerRegion 必须是非负整数")
         max_per = 2
-    sizing = atlas.get("regionSizing")
-    if sizing is None:
-        # all 是完整回退：没写区域口径时沿用旧的按素材内容撑开
-        sizing = "content" if policy == "all" else "stamp-count"
-    elif sizing not in REGION_SIZINGS:
-        report.err("map", f"atlas.regionSizing 必须是 stamp-count/extent/content/authored：{sizing}")
-        sizing = "stamp-count"
 
     radius = atlas.get("regionRadius", {})
     if not isinstance(radius, dict):
@@ -144,7 +137,6 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
 
     stats["stampPolicy"] = policy
     stats["maxPerRegion"] = max_per
-    stats["regionSizing"] = sizing
     stats["detailView"] = detail.get("mode", "pixel-field") if detail.get("enabled", True) else "off"
 
     place_by_id = {p.get("id"): p for p in data.get("places") or [] if p.get("id")}
@@ -170,7 +162,7 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
                             "这类例外多了主图又会变密")
         if "extent" in attrs and not (is_num(attrs["extent"]) and attrs["extent"] > 0):
             report.warn("map", f"地点「{name_of(pid)}」({pid}) 的 attrs.extent 应为正数"
-                            "（顶替 L3 根数量参与区域半径），当前值已被忽略")
+                            "（用于局部图地盘权重），当前值已被忽略")
 
     # 显式 attach 永远优先：L4 / 嵌套 L3 的楼会照画，这里只提醒作者
     if policy != "all":
@@ -201,27 +193,22 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
                     f"（{'、'.join(name_of(i) for i in ids)}）：显式配置不受上限约束，这一块的主图仍会偏密")
 
     # 区域半径只跟可见 L3 根数量走：被 max 截断、或大到会互相挤压时提示
-    if sizing in ("stamp-count", "extent") and radius_ok:
+    if radius_ok:
         counts: dict = {}
         for pid in node_places:
             f = facts.get(pid)
             if f and f["level"] == 3 and f["l3_depth"] == 0 and f["owner"]:
                 counts[f["owner"]] = counts.get(f["owner"], 0) + 1
         for owner, n in counts.items():
-            count, ext = n, None
-            attrs = attrs_of(owner)
-            if sizing == "extent" and is_num(attrs.get("extent")) and attrs["extent"] > 0:
-                count = ext = attrs["extent"]
-            raw = rr["base"] + rr["step"] * math.sqrt(count)
+            raw = rr["base"] + rr["step"] * math.sqrt(n)
             r = min(max(raw, rr["min"]), rr["max"])
-            why = f"按 extent={ext}" if ext else f"有 {n} 个 L3 根地标"
             if raw > rr["max"] * 1.1:
-                report.warn("map", f"区域「{name_of(owner)}」{why}，区域半径 {raw:.1f} 被 "
+                report.warn("map", f"区域「{name_of(owner)}」有 {n} 个 L3 根地标，区域半径 {raw:.1f} 被 "
                                 f"regionRadius.max={rr['max']} 截断：再多地标区域也不再变大")
             elif r > REGION_RADIUS_WARN:
-                report.warn("map", f"区域「{name_of(owner)}」{why}，区域半径 {r:.1f} 超过画布宽度的 "
+                report.warn("map", f"区域「{name_of(owner)}」有 {n} 个 L3 根地标，区域半径 {r:.1f} 超过画布宽度的 "
                                 f"{REGION_RADIUS_WARN}%：相邻区域会被互相截断，建议调小 regionRadius.base/step")
-    return {"stampPolicy": policy, "maxPerRegion": max_per, "regionSizing": sizing,
+    return {"stampPolicy": policy, "maxPerRegion": max_per,
             "regionRadius": rr, "regionPadding": padding if is_num(padding) else 0.8}
 
 
@@ -339,29 +326,23 @@ def audit_data(data: dict, root: Path) -> dict:
     canonical_regions = [canonical_region(r) for r in regions]
     resolved_nodes, resolved_by_id, _, _ = resolve_nodes(data, levels, asset_types)
     effective_regions = apply_local_bulges_to_regions(canonical_regions, resolved_nodes, resolved_by_id)
-    derived_regions = derive_l1_regions(data, levels, asset_types)
-    all_regions = effective_regions + derived_regions
-    for hit in find_region_overlaps(all_regions, levels,
+    for hit in find_region_overlaps(effective_regions, levels,
                                     places=list(place_by_id.values()),
                                     min_ratio=REGION_OVERLAP_MIN_RATIO):
         a, b = hit["a"], hit["b"]
         def _label(r):
-            tag = "，派生" if r.get("derived") else ""
-            return f"{r.get('name') or r.get('id')}（{r.get('id')}{tag}）"
-        hint = ("同级区块应互不覆盖；派生区块按子树节点坐标生成，"
-                "请调整节点布局或补充手写区域" if (a.get("derived") or b.get("derived"))
-                else "同级区块应互不覆盖，请调整区域多边形")
+            return f"{r.get('name') or r.get('id')}（{r.get('id')}）"
         report.warn("map",
                     f"同级区块重叠：{_label(a)}与 {_label(b)}重叠约 "
-                    f"{hit['ratio'] * 100:.1f}%（占较小块，L{hit['level']}）；{hint}")
-    for hit in find_nodes_outside_regions(data, all_regions,
+                    f"{hit['ratio'] * 100:.1f}%（占较小块，L{hit['level']}）；"
+                    "同级区块应互不覆盖，请调整区域多边形")
+    for hit in find_nodes_outside_regions(data, effective_regions,
                                           levels, asset_types):
         n, r = hit["node"], hit["region"]
-        tag = "，派生" if r.get("derived") else ""
         report.warn("map",
                     f"节点不在所属区块边界内：{n.get('name') or n.get('id')}（{n.get('id')}，"
                     f"L{n.get('level')}）渲染位置 ({n.get('x', 0):.1f}, {n.get('y', 0):.1f}) "
-                    f"不在区块「{r.get('name') or r.get('id')}」（{r.get('id')}{tag}）边界内；"
+                    f"不在区块「{r.get('name') or r.get('id')}」（{r.get('id')}）边界内；"
                     "请调整节点/区块轮廓，或减少同级素材拥挤")
 
     node_places: set[str] = set()
@@ -397,7 +378,7 @@ def audit_data(data: dict, root: Path) -> dict:
         else:
             report.warn("map", "places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
 
-    # 势力面：org 必须是实体，places/layer 必须存在；没有 polygon 时要用 places 算凸包。
+    # 势力面：org 必须是实体，places/layer 必须存在，polygon 必填。
     political = ml.get("political_regions")
     if political is not None and not isinstance(political, list):
         report.err("map", "map_layout.political_regions 必须是数组")
@@ -428,9 +409,9 @@ def audit_data(data: dict, root: Path) -> dict:
                 if lid not in places:
                     report.err("map", f"{where}.layer 指向不存在的 place：{lid}")
             poly = pr.get("polygon")
-            if poly is not None and (not isinstance(poly, list) or len(poly) < 3 or not all(
+            if not isinstance(poly, list) or len(poly) < 3 or not all(
                     isinstance(p, list) and len(p) == 2 and in_coord(p[0]) and in_coord(p[1])
-                    for p in poly)):
+                    for p in poly):
                 report.err("map", f"{where}.polygon 至少 3 个 0–100 的 [x,y] 点")
             la = pr.get("label_at")
             if la is not None and not (isinstance(la, list) and len(la) == 2
@@ -439,8 +420,6 @@ def audit_data(data: dict, root: Path) -> dict:
             op = pr.get("opacity")
             if op is not None and (not is_num(op) or not 0 <= op <= 1):
                 report.err("map", f"{where}.opacity 必须在 0–1")
-            if not ids and not (isinstance(poly, list) and len(poly) >= 3):
-                report.warn("map", f"{where} 既没有 places 也没有 polygon：势力面没有几何，画不出来")
         stats["political_regions"] = len(political)
 
         # 势力漏图检查：L1/L2 地点在 attrs 里点名了某个 org，却没有任何势力面覆盖它。

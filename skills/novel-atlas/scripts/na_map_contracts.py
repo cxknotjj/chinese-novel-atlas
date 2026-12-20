@@ -16,7 +16,6 @@ ROUTE_KINDS = ("portal", "travel_path", "road", "river")
 MARKER_TYPES = ("city", "sect", "secret", "danger", "place", "none")
 TERRAIN_KEYS = ("ridges", "rivers", "lakes")
 STAMP_POLICIES = ("all", "landmarks", "containers", "none")
-REGION_SIZINGS = ("stamp-count", "extent", "content", "authored")
 DETAIL_MODES = ("pixel-field", "list")
 REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
 DETAIL_GRID_RANGE = (48, 240)
@@ -76,8 +75,6 @@ MAP_CONTRACT_ROWS = (
     ("`atlas.stampPolicy`", " / ".join(f"`{v}`" for v in STAMP_POLICIES),
      "`landmarks`"),
     ("`atlas.maxPerRegion`", "非负整数", "`2`"),
-    ("`atlas.regionSizing`", " / ".join(f"`{v}`" for v in REGION_SIZINGS),
-     "`stamp-count`（`stampPolicy: all` 时 `content`）"),
     ("`atlas.regionRadius`", "`{base, step, min, max}`；须 `min <= base <= max`、`step > 0`",
      f"`{{base: {REGION_RADIUS_DEFAULTS['base']}, step: {REGION_RADIUS_DEFAULTS['step']}, "
      f"min: {REGION_RADIUS_DEFAULTS['min']}, max: {REGION_RADIUS_DEFAULTS['max']}}}`"),
@@ -95,12 +92,11 @@ MAP_CONTRACT_ROWS = (
     ("`map_organic.py` 底形生成", "为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + "
      "固定种子径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区、同级互收边；"
      "直接覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`", "—"),
-    ("同级区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界；无底形的派生 L1 区块"
-     "按子树节点坐标凸包）采样求交；交集面积 ≥ 较小块 "
-     f"{REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
+    ("同级区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；"
+     f"交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"
      "有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示", "—"),
-    ("派生 L1 最小宽高", f"派生 L1 区块包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
+    ("L1 固定底形最小宽高", f"L1 区块底形包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
      "生成带固定种子噪声的椭圆有机外轮廓归一化到最小宽高，再与原多边形取凸包", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),

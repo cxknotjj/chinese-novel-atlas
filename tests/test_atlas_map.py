@@ -184,6 +184,7 @@ class MapLayerAuditTest(unittest.TestCase):
         data["map_layout"]["political_regions"] = [{
             "id": "pr_qixuanmen", "org": "e_qixuanmen", "name": "甲宗",
             "layer": "p_yueguo", "places": ["p_yueguo", "p_lingguo"],
+            "polygon": [[10, 10], [30, 10], [30, 30], [10, 30]],
             "color": "#8A6A4A", "opacity": 0.16, "label_at": [20, 40],
         }]
         result = atlas_map.audit_data(data, ROOT)
@@ -229,6 +230,7 @@ class MapLayerAuditTest(unittest.TestCase):
         data["map_layout"]["political_regions"] = [{
             "id": "pr_x", "org": "e_guilingmen", "name": "鬼灵门",
             "layer": "p_dalu", "places": ["p_dalu"],
+            "polygon": [[10, 10], [30, 10], [30, 30], [10, 30]],
         }]
         joined = "\n".join(atlas_map.audit_data(data, ROOT)["warnings"])
         self.assertIn("归属线索", joined)

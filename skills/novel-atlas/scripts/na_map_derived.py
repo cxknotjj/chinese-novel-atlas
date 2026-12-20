@@ -1,14 +1,9 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/map/derived.py 生成，请勿手改。
-"""派生 L1 区块：在 Python 侧复刻渲染期的节点避让与 L1 凸包。
+"""地图区块模型在 Python 侧的复刻：节点最终位置、固定底形有效边界与局部鼓包。
 
-`template/50-map-model.js` 的 `buildAtlasRegionsByLandmarks` 在渲染时会给没有手写
-`regions` 的 L1 地点生成一个凸包面：先把节点按主图 stamp 策略配素材框、做同级
-避让，再把子树所有节点坐标做凸包并外扩 0.9。这里刻意不把素材外框算进凸包，否则
-大素材会把相邻 L1 区块顶在一起。这些派生面之间、派生面与手写面之间仍可能重叠；
-审计需要看到它们，否则只看 `map_layout.regions` 会漏报。
-
-这里只复刻计算 L1 凸包所需的最小链路：stamp 策略与宽度、同级避让、L4 收拢、
-子树节点坐标。派生 L2 的像素场仍不在审计范围内。
+`template/50-map-model.js` 的 `buildMap2dModel` 在渲染时先把节点按主图 stamp 策略
+配素材框、做同级避让、L4 收拢，再以 `map_layout.regions` 的固定底形叠加节点局部鼓包。
+这里复刻同一链路供审计使用；L2 像素场仍不在审计范围内。
 """
 
 from __future__ import annotations
@@ -31,8 +26,7 @@ PLACE_TYPE_W = {"city": 3.6, "town": 3.4, "village": 3.2, "market": 3.4,
 AUTO_STAMP_W = {"dock": 3.2, "reef": 3.2, "island": 4.0, "seaPeak": 4.2,
                 "village": 3.2, "hamlet": 3.0, "city": 3.6, "town": 3.4,
                 "sect": 3.6, "secret": 3.2}
-L1_MARGIN = 0.9
-# 没有手写区块的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
+# 没有固定底形的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
 DERIVED_BOUND_MARGIN = 0.0
 REGION_ROUND_RADIUS = 2.2
 # 固定底形 + 运行时局部鼓包（常数来自 contracts.py，与 template/50-map-model.js 同值）
@@ -807,50 +801,6 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
     return nodes, by_id, levels, ml
 
 
-def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
-    # L1 节点坐标（不含素材外框）；有手写 L1 轮廓的层不派生
-    authored_l1 = set()
-    for r in ml.get("regions") or []:
-        if not isinstance(r, dict):
-            continue
-        layer = r.get("layer")
-        poly = r.get("polygon")
-        if layer in by_id and levels.get(layer) == 1 and isinstance(poly, list) and len(poly) >= 3:
-            authored_l1.add(layer)
-    l1_points: dict = {}
-    for n in nodes:
-        l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
-        if not l1:
-            continue
-        l1_points.setdefault(l1, []).append([n["x"], n["y"]])
-
-    out = []
-    for l1_id, pts in l1_points.items():
-        if l1_id in authored_l1:
-            continue
-        poly = ensure_min_size(round_region_polygon(_buffered_hull(pts, L1_MARGIN)),
-                               REGION_MIN_WIDTH, REGION_MIN_HEIGHT, l1_id)
-        if len(poly) < 3:
-            continue
-        place = by_id[l1_id]
-        branch = place.get("branch")
-        out.append({
-            "id": "r_auto_" + l1_id, "name": place.get("name") or l1_id,
-            "shape": "sea" if branch == "ocean" else ("void" if branch == "realm" else "land"),
-            "layer": l1_id, "level": 1, "derived": True, "surface": True,
-            "polygon": poly,
-        })
-    return out
-
-
-def derive_l1_regions(data: dict, levels: dict = None, asset_types: dict = None) -> list:
-    """返回渲染期会生成的派生 L1 区块（不含已有手写 L1 轮廓的层）。"""
-    nodes, by_id, levels, ml = resolve_nodes(data, levels, asset_types)
-    if not nodes:
-        return []
-    return _derive_l1_from_nodes(nodes, by_id, levels, ml)
-
-
 def _region_contains(r: dict, x: float, y: float) -> bool:
     """区块是否包含点；与 viewer 的 `map2dRegionContains` 一样支持 parts 与 holes。"""
     parts = r.get("parts") if isinstance(r.get("parts"), list) and r.get("parts") else None
@@ -878,7 +828,7 @@ def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = 
     """找出最终渲染位置不在所属区块边界内的节点。
 
     所属区块沿用 viewer 的 `map2dBlockRegionOf`：自身或祖先地点匹配到的最深区块
-    （按解析后的区域地点层级）。`regions` 省略时使用手写 `regions` + 派生 L1。
+    （按解析后的区域地点层级）。`regions` 省略时使用 `map_layout.regions` 的有效边界。
     """
     nodes, by_id, levels, ml = resolve_nodes(data, levels, asset_types)
     if not nodes or ml is None:
@@ -886,8 +836,7 @@ def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = 
     places_list = list(by_id.values())
     if regions is None:
         authored = [canonical_region(r) for r in ml.get("regions") or [] if isinstance(r, dict)]
-        authored = apply_local_bulges_to_regions(authored, nodes, by_id)
-        regions = authored + _derive_l1_from_nodes(nodes, by_id, levels, ml)
+        regions = apply_local_bulges_to_regions(authored, nodes, by_id)
     candidates = []
     for r in regions or []:
         if not isinstance(r, dict):

@@ -4390,56 +4390,7 @@
       return [cx + dx * t, cy + dy * t];
     });
   }
-  // 区域外扩量：按「容器里最大的素材」和「子地点数量」定，而不是一刀切。
-  // 素材大、子地点多，区块才需要更多呼吸；单点小素材就贴着外框走。
-  function atlas2dRegionMargin(c) {
-    if (c.level === 1) return 0.9;
-    const n = Math.max(1, c.count || 1);
-    const maxW = Math.max(1.6, c.maxW || 1.6);
-    return Math.min(1.2, 0.4 + maxW * 0.06 + Math.sqrt(n) * 0.06);
-  }
   const ATLAS_REGION_ROUND_RADIUS = 2.2;
-  const ATLAS_REGION_MIN_W = 8;
-  const ATLAS_REGION_MIN_H = 8;
-  function atlasEnsureMinSize(poly, minW = ATLAS_REGION_MIN_W, minH = ATLAS_REGION_MIN_H, key = '') {
-    if (!Array.isArray(poly) || poly.length < 3) return poly;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    poly.forEach(p => {
-      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
-      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
-    });
-    const w = x1 - x0, h = y1 - y0;
-    if (w >= minW && h >= minH) return poly;
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const tw = Math.max(w, minW), th = Math.max(h, minH);
-    const rx = tw / 2, ry = th / 2;
-    let hv = 2166136261;
-    for (let i = 0; i < String(key || '').length; i++) {
-      hv ^= String(key || '').charCodeAt(i);
-      hv = Math.imul(hv, 16777619);
-    }
-    hv = hv >>> 0;
-    const ph1 = (hv % 6283) / 1000, ph2 = ((hv >>> 8) % 6283) / 1000;
-    const ph3 = ((hv >>> 16) % 6283) / 1000;
-    const raw = [];
-    let nx0 = Infinity, ny0 = Infinity, nx1 = -Infinity, ny1 = -Infinity;
-    for (let i = 0; i < 48; i++) {
-      const a = Math.PI * 2 * i / 48;
-      const f = 1 + 0.10 * Math.sin(3 * a + ph1) + 0.06 * Math.sin(5 * a + ph2)
-        + 0.03 * Math.sin(7 * a + ph3);
-      const x = cx + Math.cos(a) * rx * f, y = cy + Math.sin(a) * ry * f;
-      raw.push([x, y]);
-      nx0 = Math.min(nx0, x); nx1 = Math.max(nx1, x);
-      ny0 = Math.min(ny0, y); ny1 = Math.max(ny1, y);
-    }
-    const rw = nx1 - nx0 || 1, rh = ny1 - ny0 || 1;
-    const rcx = (nx0 + nx1) / 2, rcy = (ny0 + ny1) / 2;
-    const pts = raw.map(p => [
-      cx + (p[0] - rcx) * tw / rw,
-      cy + (p[1] - rcy) * th / rh
-    ]);
-    return atlas2dHull(pts.concat(poly.map(p => [p[0], p[1]])));
-  }
   // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
   // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
   function atlasRoundPolygon(poly, radius = ATLAS_REGION_ROUND_RADIUS) {
@@ -4513,59 +4464,13 @@
     const cen = [cx / (6 * a), cy / (6 * a)];
     return atlas2dPolyContains(cen, poly) ? cen : null;
   }
-  function atlas2dConvex(poly) {
-    if (!poly || poly.length < 3) return false;
-    let sign = 0;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length], c = poly[(i + 2) % poly.length];
-      const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-      if (Math.abs(cr) < 1e-9) continue;
-      const s = cr > 0 ? 1 : -1;
-      if (!sign) sign = s; else if (s !== sign) return false;
-    }
-    return true;
-  }
-  // 两凸多边形求交（Sutherland–Hodgman），用于给兄弟区域挖重叠洞
-  function atlas2dIntersect(subject, clip) {
-    if (!subject || !clip || subject.length < 3 || clip.length < 3) return [];
-    const hull = atlas2dArea(clip) < 0 ? clip.slice().reverse() : clip;
-    let out = subject.slice();
-    for (let i = 0; i < hull.length && out.length >= 3; i++) {
-      const a = hull[i], b = hull[(i + 1) % hull.length];
-      const side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-      const next = [];
-      for (let j = 0; j < out.length; j++) {
-        const cur = out[j], prev = out[(j + out.length - 1) % out.length];
-        const sc = side(cur), sp = side(prev);
-        if (sc >= 0) {
-          if (sp < 0) {
-            const t = sp / (sp - sc);
-            next.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
-          }
-          next.push(cur);
-        } else if (sp >= 0) {
-          const t = sp / (sp - sc);
-          next.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
-        }
-      }
-      out = next;
-    }
-    return out;
-  }
-
-  /* ---------- 主图双尺度：stamp 策略 / 区域面积口径 ---------- */
+  /* ---------- 主图双尺度：stamp 策略 ---------- */
   const ATLAS_STAMP_POLICIES = ['all', 'landmarks', 'containers', 'none'];
-  const ATLAS_REGION_SIZINGS = ['stamp-count', 'extent', 'content', 'authored'];
-  // all 是完整回退：主图保持双尺度之前的全部行为（L3/L4 自动配图、嵌套 L3 可见、区域铺满父级）
+  // all 保留旧配图策略：L3/L4 等一律尝试自动配图；区块仍按固定底形 + L2 像素场生成
   function atlasStampPolicy() {
     return ATLAS_STAMP_POLICIES.includes(ATLAS.stampPolicy) ? ATLAS.stampPolicy : 'landmarks';
   }
   function atlasMainIsLegacy() { return atlasStampPolicy() === 'all'; }
-  // 区域面积口径单独一个开关；all 下没显式写时沿用旧的「按素材内容撑开」
-  function atlasRegionSizing() {
-    return ATLAS_REGION_SIZINGS.includes(ATLAS.regionSizing) ? ATLAS.regionSizing
-      : (atlasMainIsLegacy() ? 'content' : 'stamp-count');
-  }
   function atlasMaxPerRegion() {
     const v = ATLAS.maxPerRegion;
     return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : 2;
@@ -4611,215 +4516,22 @@
   }
 
   /** 辖区半径：只看这片区域里有几个可见的 L3 根地标，不看 stamp 画多大。
-      r(n) = clamp(base + step × √n, min, max)；extent 口径下 attrs.extent 顶替 n。 */
+      r(n) = clamp(base + step × √n, min, max)。 */
   function atlasRegionRadiusOf(place, n) {
     const R = Object.assign({ base: 3.2, step: 1.6, min: 3.2, max: 14 }, ATLAS.regionRadius || {});
-    let count = Math.max(0, n);
-    const ext = place && place.attrs && place.attrs.extent;
-    if (atlasRegionSizing() === 'extent' && typeof ext === 'number' && ext > 0) count = ext;
+    const count = Math.max(0, n);
     const r = atlasNum(R.base, 3.2) + atlasNum(R.step, 1.6) * Math.sqrt(count);
     return Math.max(atlasNum(R.min, 3.2), Math.min(atlasNum(R.max, 14), r));
   }
 
-  function buildAtlasRegions(allNodes, authored) {
-    const sizing = atlasRegionSizing();
-    if (sizing !== 'content') return buildAtlasRegionsByLandmarks(allNodes, authored, sizing);
-    const containers = new Map();
-    const touch = place => {
-      if (!containers.has(place.id)) {
-        containers.set(place.id, {
-          place, points: [], kernels: [], level: placeLevel(place), count: 0, maxW: 0
-        });
-      }
-      return containers.get(place.id);
-    };
-    const collectAncestors = pid => atlas2dAncestorChain(pid)
-      .filter(p => { const lv = placeLevel(p); return lv === 1 || lv === 2; });
-    allNodes.forEach(n => {
-      // 容器面不仅包住节点坐标，还要包住该节点建筑的可见外框，
-      // 否则城楼/岛石会从所属区块的边缘探出去。
-      const fp = n._fp;
-      const pts = [[n.x, n.y]];
-      if (fp) {
-        const hw = fp.w / 2 + 0.4, h = fp.h + 0.3;
-        pts.push([n.x - hw, n.y], [n.x + hw, n.y]);
-        pts.push([n.x - hw, n.y - h], [n.x + hw, n.y - h], [n.x, n.y - h]);
-        // 岛屿等素材的锚点不在底边，图会向下探出一截，容器面也要跟着包住
-        const down = fp.h * 0.25;
-        pts.push([n.x - hw, n.y + down], [n.x + hw, n.y + down]);
-      }
-      // 素材核：像素场生成区块面时，每个地点按自己的素材宽度撑开一块
-      const kernel = { x: n.x, y: n.y, r: fp ? fp.w * 0.5 + 0.25 : 1.2 };
-      collectAncestors(n.id).forEach(p => {
-        const c = touch(p);
-        pts.forEach(q => c.points.push(q));
-        c.kernels.push(kernel);
-        c.count += 1;
-        c.maxW = Math.max(c.maxW, fp ? fp.w : 1.6);
-      });
-    });
-    const regions = [];
-    const byPlace = new Map();
-    authored.forEach(r => {
-      if (!r.layer || !placeById.has(r.layer)) return;
-      const place = placeById.get(r.layer);
-      const lv = placeLevel(place);
-      if (lv !== 1 && lv !== 2) return;
-      const reg = Object.assign({}, r, { level: lv, derived: false });
-      // L1 的面积就是底形，沿用数据里的手绘轮廓；缺轮廓时按子级包络补一个。
-      // L2 不在这里定形状，交给下面的像素场生成器。
-      if (lv === 1 && (!Array.isArray(r.polygon) || r.polygon.length < 3)) {
-        const c = touch(place);
-        const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
-        if (hull.length >= 3) {
-          reg.derived = true;
-          reg.polygon = hull;
-        }
-      }
-      regions.push(reg);
-      byPlace.set(r.layer, reg);
-      touch(place);
-    });
-    containers.forEach((c, pid) => {
-      if (byPlace.has(pid) || !c.points.length) return;
-      // 只放了一个节点的 L2（邻国、单点州）不生成子区域水洗：它们只是地图上的
-      // 上下文节点，不是需要独立色块的下级行政区。否则大陆层会挤出一堆孤立色块。
-      if (c.level === 2 && c.kernels.length < 2) return;
-      const branch = c.place.branch || '';
-      const shape = branch === 'ocean' ? 'sea' : branch === 'realm' ? 'void' : 'land';
-      const reg = {
-        id: 'r_auto_' + pid, name: c.place.name, layer: pid, level: c.level,
-        shape, derived: true, polygon: null
-      };
-      if (c.level === 1) {
-        const hull = atlas2dBufferedHull(c.points, atlas2dRegionMargin(c));
-        if (hull.length < 3) return;
-        reg.polygon = hull;
-      }
-      regions.push(reg);
-      byPlace.set(pid, reg);
-    });
-    const depthOf = reg => atlas2dAncestorChain(reg.layer).length;
-    regions.sort((a, b) => depthOf(a) - depthOf(b) || (a.level || 1) - (b.level || 1));
-    regions.forEach(r => {
-      const parentPlace = atlas2dAncestorChain(r.layer).slice(1).find(p => byPlace.has(p.id));
-      if (parentPlace) r.parentId = byPlace.get(parentPlace.id).id;
-    });
-
-    // ——— L2 区块面：像素场生成 ———
-    // 每个子地点的素材核在网格上竞争归属：同级严格互斥（没有交集可挖），
-    // 形状跟着子地点的分布走（该凹就凹），并且只在自己的父级轮廓内取格。
-    const byRegId = new Map(regions.map(r => [r.id, r]));
-    const surfaceGrid = ATLAS_SURFACE_GRID;
-    const RB = atlas2dRegionWorld(allNodes, authored);
-    const SGRID = { grid: surfaceGrid, bounds: RB, gx: RB.gx, gy: RB.gy };
-    const surfaceMasks = new Map();
-    const groups = new Map();
-    regions.forEach(r => {
-      if ((r.level || 1) !== 2) return;
-      const c = containers.get(r.layer);
-      if (!c || !c.kernels.length) return;
-      const key = r.parentId || '@root';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ reg: r, c });
-    });
-    const groupKeys = Array.from(groups.keys()).sort((a, b) => {
-      if (a === '@root') return -1;
-      if (b === '@root') return 1;
-      return depthOf(byRegId.get(a) || { layer: a }) - depthOf(byRegId.get(b) || { layer: b });
-    });
-    groupKeys.forEach(key => {
-      const parent = byRegId.get(key);
-      const items = groups.get(key).map(({ reg, c }) => ({
-        id: reg.id,
-        kernels: c.kernels,
-        clip: parent && parent.polygon ? parent.polygon : null
-      }));
-      const got = atlas2dSurfaceMasks(items, Object.assign({ spread: 1.12 }, SGRID));
-      got.forEach((mask, id) => {
-        surfaceMasks.set(id, mask);
-        // 先按自身份额出一个初版轮廓，供下一层子区域当裁剪边界用
-        const s = atlas2dSurfaceFromMask(mask, SGRID);
-        if (!s) return;
-        const reg = byRegId.get(id);
-        if (!reg) return;
-        reg.polygon = s.polygon;
-        reg.holes = s.holes;
-        reg.parts = s.parts;
-        reg.derived = true;
-        reg.surface = true;
-      });
-    });
-    // 自深向浅合并：父级辖域并入所有子区域的格，父子才是真包裹
-    regions.slice().sort((a, b) => depthOf(b) - depthOf(a)).forEach(r => {
-      const mask = surfaceMasks.get(r.id);
-      if (!mask) return;
-      regions.forEach(k => {
-        if (k.parentId !== r.id) return;
-        const cm = surfaceMasks.get(k.id);
-        if (!cm) return;
-        for (let g = 0; g < mask.length; g++) if (cm[g]) mask[g] = 1;
-      });
-      const got = atlas2dSurfaceFromMask(mask, SGRID);
-      if (got && got.polygon && got.polygon.length >= 3) {
-        r.polygon = got.polygon;
-        r.holes = got.holes;
-        r.parts = got.parts;
-        r.derived = true;
-        r.surface = true;
-      } else {
-        // 没有核或太小：退回凸包，保证不会出现空区块
-        const c = containers.get(r.layer);
-        const hull = c ? atlas2dBufferedHull(c.points, atlas2dRegionMargin(c)) : [];
-        if (hull.length >= 3) { r.polygon = hull; r.derived = true; }
-      }
-    });
-    // 像素场已经保证同级互斥；这里只兜底「退回凸包」的那几个区域。
-    const sib = new Map();
-    regions.forEach(r => {
-      if (r.surface || !r.parentId || !r.polygon || r.polygon.length < 3) return;
-      if (!sib.has(r.parentId)) sib.set(r.parentId, []);
-      sib.get(r.parentId).push(r);
-    });
-    sib.forEach(list => {
-      if (list.length < 2) return;
-      for (let i = 0; i < list.length; i++) {
-        for (let j = i + 1; j < list.length; j++) {
-          const a = list[i], b = list[j];
-          if (b.surface) continue;
-          if (!atlas2dConvex(a.polygon) || !atlas2dConvex(b.polygon)) continue;
-          const inter = atlas2dIntersect(a.polygon, b.polygon);
-          if (inter.length < 3) continue;
-          const areaA = Math.abs(atlas2dArea(a.polygon));
-          const areaB = Math.abs(atlas2dArea(b.polygon));
-          const ia = Math.abs(atlas2dArea(inter));
-          if (ia < Math.min(areaA, areaB) * 0.008) continue;
-          if (ia > Math.min(areaA, areaB) * 0.5) {
-            // 一方基本落在另一方里面（典型：内海被外星海包住）：
-            // 把小区整块挖成大区的洞，形成真正的嵌套，不再让两片色块压在一起。
-            const small = areaA <= areaB ? a : b;
-            const large = small === a ? b : a;
-            large.holes = large.holes || [];
-            large.holes.push(small.polygon);
-          } else {
-            // 只是边缘相交：两边各挖掉交集，交界处只剩一条共用边线
-            a.holes = a.holes || []; a.holes.push(inter);
-            b.holes = b.holes || []; b.holes.push(inter);
-          }
-        }
-      }
-    });
-    return regions;
-  }
-
-  /* ---------- 区域面：按可见 L3 根地标推导（stamp-count / extent / authored） ----------
+  /* ---------- L2 区域面：按可见 L3 根地标推导 ----------
      素材大小 ≠ 辖区大小：stamp.w 只是画布视觉宽度，不进 kernel.r。
      1. 每个区域的地标各出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，
         超出半径的格子留空，归父级底图/水洗——区域不再铺满父级。
      2. 同级区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
         再裁回自己的地盘，外扩也不会压到兄弟。
      3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
-     4. 派生的 L1 取子 L2 区域并集（节点外框只做兜底），不再包所有素材外框。 */
+     4. 固定底形只来自 map_layout.regions；这里不再自动补 L1 面。 */
   /* ---------- 自由画布：像素场世界范围（内容全在 0–100 时保持旧参数） ---------- */
   function atlas2dRegionWorld(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
@@ -4859,7 +4571,7 @@
     };
   }
 
-  function buildAtlasRegionsByLandmarks(allNodes, authored, sizing) {
+  function buildAtlasRegions(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
     const padding = Math.max(0, atlasNum(ATLAS.regionPadding, 0.8));
     const RB = atlas2dRegionWorld(allNodes, authored);
@@ -4870,20 +4582,15 @@
     const shapeOf = place => place.branch === 'ocean' ? 'sea' : place.branch === 'realm' ? 'void' : 'land';
     const chainOf = id => atlas2dAncestorChain(id);
     const depthOf = pid => chainOf(pid).length;
-    const l1Of = id => chainOf(id).find(p => placeLevel(p) === 1) || null;
     const push = (map, key, v) => { if (!map.has(key)) map.set(key, []); map.get(key).push(v); };
-    // L2 place id → 直接归属它的地标（嵌套在子 L2 里的不算）；L1 place id → 子树节点坐标
+    // L2 place id → 直接归属它的地标（嵌套在子 L2 里的不算）
     const landmarks = new Map();
-    const l1Points = new Map();
     allNodes.forEach(n => {
       if (placeLevel(n.ref) === 3 && n.landmark && !n.mainHidden) {
         const owner = chainOf(n.id).find(p => placeLevel(p) === 2);
         // 核放在素材的视觉中心而不是落脚点：建筑向上长，放在脚底会让楼顶探出辖区
         if (owner) push(landmarks, owner.id, n._fp ? [n.x, n.y - n._fp.h * 0.28] : [n.x, n.y]);
       }
-      const l1 = l1Of(n.id);
-      if (!l1) return;
-      push(l1Points, l1.id, [n.x, n.y]);
     });
 
     authored.forEach(r => {
@@ -4903,58 +4610,54 @@
       byPlace.set(pid, reg);
       return reg;
     };
-    if (sizing !== 'authored') {
-      landmarks.forEach((_, pid) => {
-        ensure(pid);
-        chainOf(pid).slice(1).forEach(p => { if (placeLevel(p) === 2) ensure(p.id); });
-      });
-    }
+    landmarks.forEach((_, pid) => {
+      ensure(pid);
+      chainOf(pid).slice(1).forEach(p => { if (placeLevel(p) === 2) ensure(p.id); });
+    });
     const parentOf = pid => chainOf(pid).slice(1).map(p => byPlace.get(p.id)).find(Boolean) || null;
     const finalMasks = new Map();
     const byRegId = new Map();
 
-    if (sizing !== 'authored') {
-      // 同一个父级下的 L2 一组：组内按加权 Voronoi 竞争
-      const groups = new Map();
-      landmarks.forEach((pts, pid) => {
-        const radius = atlasRegionRadiusOf(placeById.get(pid), pts.length);
-        const parent = parentOf(pid);
-        // 只有手写的 L1 轮廓当裁剪边界：派生父级的面要等子级算完才有
-        const parentClip = parent && parent.level === 1 && !parent.derived && Array.isArray(parent.polygon) &&
-          parent.polygon.length >= 3 ? parent.polygon : null;
-        const reg = byPlace.get(pid);
-        byRegId.set(reg.id, reg);
-        // 作者手写的 L2 轮廓当上限：面仍由地标半径决定，只是不超出作者画的范围
-        const ownClip = !reg.derived && Array.isArray(reg.polygon) && reg.polygon.length >= 3 ? reg.polygon : null;
-        push(groups, parent, { id: reg.id, parentClip, ownClip, radius,
-          kernels: pts.map(([x, y]) => ({ x, y, r: radius })) });
+    // 同一个父级下的 L2 一组：组内按加权 Voronoi 竞争
+    const groups = new Map();
+    landmarks.forEach((pts, pid) => {
+      const radius = atlasRegionRadiusOf(placeById.get(pid), pts.length);
+      const parent = parentOf(pid);
+      // 只有固定 L1 轮廓当裁剪边界：派生父级的面要等子级算完才有
+      const parentClip = parent && parent.level === 1 && !parent.derived && Array.isArray(parent.polygon) &&
+        parent.polygon.length >= 3 ? parent.polygon : null;
+      const reg = byPlace.get(pid);
+      byRegId.set(reg.id, reg);
+      // 作者手写的 L2 轮廓当上限：面仍由地标半径决定，只是不超出作者画的范围
+      const ownClip = !reg.derived && Array.isArray(reg.polygon) && reg.polygon.length >= 3 ? reg.polygon : null;
+      push(groups, parent, { id: reg.id, parentClip, ownClip, radius,
+        kernels: pts.map(([x, y]) => ({ x, y, r: radius })) });
+    });
+    Array.from(groups.keys()).sort((a, b) => {
+      if (!a) return -1;
+      if (!b) return 1;
+      return depthOf(a.layer) - depthOf(b.layer);
+    }).forEach(key => {
+      const items = groups.get(key);
+      // 辖域：只在地标周围 r(n) 内取格
+      const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
+      // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
+      const territory = atlas2dSurfaceMasks(
+        items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
+      // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
+      // 退回只按半径取格，以地标为准。
+      const capped = atlas2dSurfaceMasks(
+        items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), GRID);
+      const loose = atlas2dSurfaceMasks(
+        items.map(it => Object.assign(shape(it), { clip: it.parentClip || null })), GRID);
+      items.forEach(it => {
+        const mask = capped.get(it.id) || loose.get(it.id);
+        if (!mask) return;
+        finalMasks.set(it.id, mask);
+        const reg = byRegId.get(it.id);
+        reg._territory = territory.get(it.id) || null;
       });
-      Array.from(groups.keys()).sort((a, b) => {
-        if (!a) return -1;
-        if (!b) return 1;
-        return depthOf(a.layer) - depthOf(b.layer);
-      }).forEach(key => {
-        const items = groups.get(key);
-        // 辖域：只在地标周围 r(n) 内取格
-        const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
-        // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
-        const territory = atlas2dSurfaceMasks(
-          items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
-        // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
-        // 退回只按半径取格，以地标为准。
-        const capped = atlas2dSurfaceMasks(
-          items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), GRID);
-        const loose = atlas2dSurfaceMasks(
-          items.map(it => Object.assign(shape(it), { clip: it.parentClip || null })), GRID);
-        items.forEach(it => {
-          const mask = capped.get(it.id) || loose.get(it.id);
-          if (!mask) return;
-          finalMasks.set(it.id, mask);
-          const reg = byRegId.get(it.id);
-          reg._territory = territory.get(it.id) || null;
-        });
-      });
-    }
+    });
 
     // 自深向浅合并：父级 = 自身 ∪ 子级并集，外扩 padding 后裁回地盘
     const kidsOf = new Map();
@@ -4998,25 +4701,6 @@
         if (!regions.includes(reg)) regions.push(reg);
       });
 
-    // L1：手写轮廓保留；派生的只用子树节点坐标凸包，不把素材外框/子 L2 面撑进去，
-    // 否则大素材的凸包会把相邻 L1 区块顶在一起。
-    l1Points.forEach((pts, pid) => {
-      let reg = byPlace.get(pid);
-      if (reg && Array.isArray(reg.polygon) && reg.polygon.length >= 3) return;
-      if (!reg) {
-        const place = placeById.get(pid);
-        reg = { id: 'r_auto_' + pid, name: place.name, layer: pid, level: 1,
-          shape: shapeOf(place), derived: true, surface: true, polygon: null };
-        byPlace.set(pid, reg);
-      }
-      const hull = atlasEnsureMinSize(atlasRoundPolygon(
-        atlas2dBufferedHull(pts, atlas2dRegionMargin({ level: 1 })),
-        ATLAS_REGION_ROUND_RADIUS), ATLAS_REGION_MIN_W, ATLAS_REGION_MIN_H, pid);
-      if (hull.length < 3) return;
-      reg.polygon = hull;
-      if (!regions.includes(reg)) regions.push(reg);
-    });
-
     const listed = new Map(regions.map(r => [r.layer, r]));
     regions.forEach(r => {
       const parentPlace = chainOf(r.layer).slice(1).find(p => listed.has(p.id));
@@ -5027,44 +4711,6 @@
     regions.sort((a, b) => depthOf(a.layer) - depthOf(b.layer) || (a.level || 1) - (b.level || 1));
     return regions;
   }
-  // 势力面没有节点时，用所属地点的节点坐标算一个外扩凸包；只有一个点时给一个小方块。
-  function politicalHull(ids, nodes) {
-    const pts = (nodes || []).filter(n => (ids || []).includes(n.id)).map(n => [n.x, n.y]);
-    if (!pts.length) return [];
-    if (pts.length === 1) {
-      const [x, y] = pts[0], r = 2.4;
-      return [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
-    }
-    if (pts.length === 2) {
-      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-      const pad = 2.2;
-      return [[Math.min(...xs) - pad, Math.min(...ys) - pad],
-              [Math.max(...xs) + pad, Math.min(...ys) - pad],
-              [Math.max(...xs) + pad, Math.max(...ys) + pad],
-              [Math.min(...xs) - pad, Math.max(...ys) + pad]];
-    }
-    const sorted = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const lower = [], upper = [];
-    sorted.forEach(p => {
-      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-      lower.push(p);
-    });
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      const p = sorted[i];
-      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-      upper.push(p);
-    }
-    const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
-    if (hull.length < 3) return [];
-    const cx = hull.reduce((s, p) => s + p[0], 0) / hull.length;
-    const cy = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-    return hull.map(([x, y]) => {
-      const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
-      return [x + dx / d * 2.2, y + dy / d * 2.2];
-    });
-  }
-
   function politicalCenter(poly) {
     if (!poly || !poly.length) return null;
     return [poly.reduce((s, p) => s + p[0], 0) / poly.length,
@@ -5372,8 +5018,7 @@
     const political = (MAP_LAYOUT.political_regions || []).map((pr, i) => {
       const layers = Array.isArray(pr.layers) ? pr.layers : (pr.layer ? [pr.layer] : []);
       if (layerFilter !== 'all' && layers.length && !layers.includes(layerFilter)) return null;
-      const polygon = (Array.isArray(pr.polygon) && pr.polygon.length >= 3)
-        ? pr.polygon : politicalHull(pr.places || [], nodes);
+      const polygon = Array.isArray(pr.polygon) ? pr.polygon : [];
       if (polygon.length < 3) return null;
       const org = byId.get(pr.org);
       const name = pr.name || (org && org.name) || '未命名势力';
@@ -7919,7 +7564,6 @@
       glyphCount: nodes.filter(n => !n._hidden && !n._hasStamp && atlasMarkerTypeOf(n) !== 'none').length,
       mainHiddenCount: nodes.filter(n => n.mainHidden).length,
       stampPolicy: atlasStampPolicy(),
-      regionSizing: atlasRegionSizing(),
       zoomZ: +zoomZ.toFixed(2),
       fitKx: +(mapView.fitKx || 0).toFixed(2),
       kx: +(mapView.kx || 0).toFixed(2),

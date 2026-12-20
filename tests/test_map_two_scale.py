@@ -80,7 +80,6 @@ class StampPolicyTest(unittest.TestCase):
         """不写 stampPolicy 时按 landmarks 走：L4 与嵌套 L3 不贴 stamp，嵌套 L3 不上主图。"""
         out = run(book(FLAT, FLAT_NODES))
         self.assertEqual(out["policy"], "landmarks")
-        self.assertEqual(out["sizing"], "stamp-count")
         self.assertFalse(out["nodes"]["p_c_cun"]["landmark"])
         self.assertIsNone(stamped(out, "p_c_cun"), "L4 不该在主图贴 stamp")
         self.assertTrue(out["nodes"]["p_c_jie"]["mainHidden"], "嵌套 L3 只进父级的局部图")
@@ -184,11 +183,10 @@ class StampPolicyTest(unittest.TestCase):
         out = run(book(FLAT, FLAT_NODES, {"stampPolicy": "none"}))
         self.assertEqual([pid for pid, n in out["nodes"].items() if n["mainStamp"]], [])
 
-    def test_all_policy_is_the_full_rollback(self):
-        """all 保持双尺度之前的行为：L4、嵌套 L3 照样自动配图且可见，区域按素材内容铺满。"""
+    def test_all_policy_auto_stamps_all_levels(self):
+        """all 保留旧配图策略：L4、嵌套 L3 照样自动配图且可见。"""
         out = run(book(FLAT, FLAT_NODES, {"stampPolicy": "all"}))
         self.assertEqual(out["policy"], "all")
-        self.assertEqual(out["sizing"], "content")
         self.assertEqual(stamped(out, "p_c_cun"), "auto")
         self.assertEqual(stamped(out, "p_c_jie"), "auto")
         self.assertFalse(out["nodes"]["p_c_jie"]["mainHidden"])
@@ -281,36 +279,6 @@ class RegionByLandmarksTest(unittest.TestCase):
                   """)]
         self.assertTrue(all(2 <= x <= 98 and 2 <= y <= 98 for x, y in points))
 
-    def test_extent_sizing_uses_attrs_extent(self):
-        places = [place("p_land", "甲大陆", 1),
-                  place("p_guo", "甲国", 2, "p_land", attrs={"extent": 16}),
-                  place("p_a", "甲城", 3, "p_guo")]
-        nodes = [node("p_guo", 50, 50), node("p_a", 40, 45)]
-        small = self._region(run(book(places, nodes)), "p_guo")["area"]
-        big = self._region(run(book(places, nodes, {"regionSizing": "extent"})), "p_guo")["area"]
-        self.assertLess(small * 2, big, "extent=16 顶替地标数：半径从 4.8 变成 9.6")
-        # stamp-count 口径忽略 extent
-        self.assertAlmostEqual(small, self._region(
-            run(book(places, nodes, {"regionSizing": "stamp-count"})), "p_guo")["area"], delta=2)
-
-    def test_authored_sizing_keeps_authored_polygons(self):
-        square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
-                  "polygon": [[10, 10], [90, 10], [90, 90], [10, 90]]}
-        out = run(book(FLAT, FLAT_NODES, {"regionSizing": "authored"}, regions=[LAND, square]))
-        guo = self._region(out, "p_guo")
-        self.assertFalse(guo["derived"], "authored 口径不做像素场推导")
-        self.assertAlmostEqual(guo["area"], 6400.0, delta=5.0)
-
-    def test_authored_sizing_still_adds_auto_l1_base(self):
-        """authored 只停用 L2 推导；没手写 L1 时仍按节点/子区域补 L1 底形。"""
-        square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
-                  "polygon": [[10, 10], [90, 10], [90, 90], [10, 90]]}
-        out = run(book(FLAT, FLAT_NODES, {"regionSizing": "authored"}, regions=[square]))
-        land = self._region(out, "p_land")
-        self.assertIsNotNone(land, "authored 下没手写 L1 仍要补 L1 底形")
-        self.assertEqual(land["id"], "r_auto_p_land")
-        self.assertTrue(land["derived"])
-
     def test_authored_l2_polygon_caps_the_face(self):
         """作者手写的 L2 轮廓当上限：面由地标半径决定，但不超出作者画的范围。"""
         square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
@@ -353,12 +321,11 @@ class RegionByLandmarksTest(unittest.TestCase):
         body = """
           process.stdout.write(JSON.stringify({
             one: api.radiusOf({ attrs: {} }, 1), four: api.radiusOf({ attrs: {} }, 4),
-            big: api.radiusOf({ attrs: {} }, 100), ext: api.radiusOf({ attrs: { extent: 9 } }, 1)
+            big: api.radiusOf({ attrs: {} }, 100)
           }));
         """
-        out = run(book(FLAT, FLAT_NODES, {"regionRadius": {"base": 2, "step": 1, "min": 1, "max": 5},
-                                          "regionSizing": "extent"}), body)
-        self.assertEqual(out, {"one": 3, "four": 4, "big": 5, "ext": 5})
+        out = run(book(FLAT, FLAT_NODES, {"regionRadius": {"base": 2, "step": 1, "min": 1, "max": 5}}), body)
+        self.assertEqual(out, {"one": 3, "four": 4, "big": 5})
 
 
 @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
@@ -647,22 +614,16 @@ class TwoScaleAuditTest(unittest.TestCase):
         self.assertEqual(result["errors"], [])
         self.assertEqual(result["warnings"], [])
         self.assertEqual(result["stats"]["stampPolicy"], "landmarks")
-        self.assertEqual(result["stats"]["regionSizing"], "stamp-count")
         self.assertEqual(result["stats"]["detailView"], "pixel-field")
-
-    def test_all_policy_defaults_to_content_sizing(self):
-        result = self._audit({"stampPolicy": "all"})
-        self.assertEqual(result["warnings"], [])
-        self.assertEqual(result["stats"]["regionSizing"], "content")
 
     def test_config_values_are_validated(self):
         result = self._audit({
-            "stampPolicy": "everything", "maxPerRegion": -1, "regionSizing": "guess",
+            "stampPolicy": "everything", "maxPerRegion": -1,
             "regionRadius": {"base": 20, "step": 0, "min": 5, "max": 10}, "regionPadding": -1,
             "detailView": {"mode": "3d", "grid": 12, "maxDepth": 9, "enabled": "yes"},
         })
         joined = "\n".join(result["errors"])
-        for fragment in ("stampPolicy 必须是", "maxPerRegion 必须是非负整数", "regionSizing 必须是",
+        for fragment in ("stampPolicy 必须是", "maxPerRegion 必须是非负整数",
                          "min <= base <= max", "step 必须 > 0", "regionPadding 必须", "detailView.mode 必须是",
                          "detailView.grid 必须是 48–240", "detailView.maxDepth 必须是 1–4", "enabled 必须是布尔"):
             self.assertIn(fragment, joined)
@@ -705,9 +666,6 @@ class TwoScaleAuditTest(unittest.TestCase):
         self.assertIn("被 regionRadius.max=5 截断", joined)
         joined = "\n".join(self._audit({"regionRadius": {"base": 24, "min": 24, "max": 30}})["warnings"])
         self.assertIn("超过画布宽度的 25%", joined)
-        self.assertEqual(self._audit({"regionRadius": {"base": 24, "min": 24, "max": 30},
-                                      "regionSizing": "content"})["warnings"], [],
-                         "content 口径不用这个半径")
 
     def test_bad_attrs_are_reported_not_fatal(self):
         places = [dict(p) for p in FLAT]
@@ -738,7 +696,7 @@ class FreeCanvasTest(unittest.TestCase):
         for n in nodes:
             if n["place"] == "p_a":
                 n["x"], n["y"] = 128, -12
-        # 不写手写 L1 轮廓：派生 L1 才能随内容扩展到 0–100 之外
+        # 不写手写 L1 轮廓：L2 像素场仍会随内容扩展到 0–100 之外
         data = book(FLAT, nodes, regions=[])
         if mode:
             data["map_layout"]["canvasMode"] = mode
@@ -752,7 +710,7 @@ class FreeCanvasTest(unittest.TestCase):
             free: api.free(), a: { x: a.x, y: a.y },
             extent: api.extent(), outside: api.outside(), layoutOutside: api.layoutOutside(),
             world: api.regionWorld(),
-            regions: m.regions.map(r => ({ id: r.id, polygon: r.polygon }))
+            regions: m.regions.map(r => ({ id: r.id, polygon: r.polygon, parts: r.parts || [] }))
           }));
         '''
         return run(data, body)
@@ -779,11 +737,16 @@ class FreeCanvasTest(unittest.TestCase):
         self.assertGreater(out["gx"], 150)
         self.assertGreater(out["gy"], 150)
 
-    def test_derived_regions_cover_outside_node(self):
+    def test_auto_regions_cover_outside_node(self):
         out = self._model(self._outside_data("free"))
-        polys = [r["polygon"] for r in out["regions"] if r["id"].startswith("r_auto_")]
+        polys = []
+        for r in out["regions"]:
+            if not r["id"].startswith("r_auto_"):
+                continue
+            polys.append(r["polygon"])
+            polys.extend(part.get("polygon", []) for part in r.get("parts") or [])
         self.assertTrue(any(pt[0] > 100 for poly in polys for pt in poly),
-                        "派生区域面应跟着像素场扩展到 0–100 外")
+                        "L2 像素场区域面应跟着内容扩展到 0–100 外")
 
     def test_snapshot_keeps_canvas_mode_and_export_fields(self):
         out = run(self._outside_data("free"), r'''
