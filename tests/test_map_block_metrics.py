@@ -14,7 +14,7 @@ import atlas_map  # noqa: E402
 from novel_atlas.map.audit import _place_levels  # noqa: E402
 from novel_atlas.map.context import atlas_asset_types  # noqa: E402
 from novel_atlas.map.derived import (derive_l1_regions, find_nodes_outside_regions,  # noqa: E402
-                                     resolve_nodes)
+                                     resolve_nodes, round_region_polygon)
 from novel_atlas.map.overlap import (find_region_overlaps, overlap_ratio,  # noqa: E402
                                      polygon_area)
 
@@ -128,7 +128,7 @@ class OverlapGeometryTest(unittest.TestCase):
         msg = overlap_warnings[0]
         self.assertIn("甲国", msg)
         self.assertIn("乙国", msg)
-        self.assertIn("25.0%", msg)
+        self.assertIn("25.7%", msg)
 
     def test_nested_subregion_inside_parent_layer_is_not_sibling_overlap(self):
         """青茅山这类 `layer` 指向父层、区域名指向层内子地点的区域，不算与父块同级重叠。"""
@@ -185,7 +185,7 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("r_auto_p_a", msg)
         self.assertIn("r_auto_p_b", msg)
         self.assertIn("派生", msg)
-        self.assertIn("12.0%", msg)
+        self.assertIn("12.1%", msg)
 
     def test_audit_warns_when_node_outside_owning_region(self):
         places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]
@@ -273,14 +273,14 @@ class BlockMetricsModelTest(unittest.TestCase):
         m = out["m"]
         self.assertIsNotNone(m)
         self.assertEqual(m["level"], 2)
-        self.assertAlmostEqual(m["bounds"]["minX"], 20, delta=0.01)
-        self.assertAlmostEqual(m["bounds"]["maxX"], 60, delta=0.01)
-        self.assertAlmostEqual(m["bounds"]["width"], 40, delta=0.01)
+        self.assertAlmostEqual(m["bounds"]["minX"], 20, delta=0.3)
+        self.assertAlmostEqual(m["bounds"]["maxX"], 60, delta=0.3)
+        self.assertAlmostEqual(m["bounds"]["width"], 40, delta=0.5)
         self.assertAlmostEqual(m["bounds"]["cx"], 40, delta=0.01)
-        self.assertAlmostEqual(m["area"], 1600, delta=1)
+        self.assertAlmostEqual(m["area"], 1600, delta=5)
         self.assertEqual(len(m["overlaps"]), 1)
         self.assertEqual(m["overlaps"][0]["id"], "r_b")
-        self.assertAlmostEqual(m["overlaps"][0]["ratio"], 0.25, delta=0.01)
+        self.assertAlmostEqual(m["overlaps"][0]["ratio"], 0.25, delta=0.02)
         # L1 只有自己一个同级块
         self.assertEqual(out["l1"]["overlaps"], [])
         # 节点取所在最深区块（L2 优先于 L1）
@@ -386,7 +386,8 @@ class BlockMetricsModelTest(unittest.TestCase):
           api.build();
           process.stdout.write(JSON.stringify({
             nodes: api.nodes().map(n => ({ id: n.id, x: n.x, y: n.y })),
-            status: api.nodes().map(n => api.nodeRegionStatus(n.id))
+            status: api.nodes().map(n => api.nodeRegionStatus(n.id)),
+            region: api.regions().find(r => r.id === 'r_land').polygon
           }));
         '''
         out = harness.run_viewer(js_data, body)
@@ -395,6 +396,11 @@ class BlockMetricsModelTest(unittest.TestCase):
         for n in nodes:
             self.assertAlmostEqual(n["x"], js_nodes[n["id"]]["x"], delta=0.05)
             self.assertAlmostEqual(n["y"], js_nodes[n["id"]]["y"], delta=0.05)
+        py_poly = round_region_polygon([[20, 20], [30, 20], [30, 30], [20, 30]])
+        self.assertEqual(len(py_poly), len(out["region"]))
+        for a, b in zip(py_poly, out["region"]):
+            self.assertAlmostEqual(a[0], b[0], delta=0.01)
+            self.assertAlmostEqual(a[1], b[1], delta=0.01)
 
     def test_derived_l1_matches_viewer_model(self):
         """Python 审计复刻的派生 L1 凸包必须与 viewer 实际渲染结果一致。"""

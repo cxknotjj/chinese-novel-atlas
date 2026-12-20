@@ -31,6 +31,51 @@ AUTO_STAMP_W = {"dock": 3.2, "reef": 3.2, "island": 4.0, "seaPeak": 4.2,
 L1_MARGIN = 0.9
 # 没有手写区块的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
 DERIVED_BOUND_MARGIN = 0.0
+REGION_ROUND_RADIUS = 2.2
+
+
+def round_region_polygon(poly, radius: float = REGION_ROUND_RADIUS):
+    """与 `atlasRoundPolygon` 同口径的区域边界圆角。
+
+    只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形、不切掉内部节点）；
+    圆角后的多边形是渲染、描边、重叠与包含检测共用的唯一几何。
+    """
+    if not isinstance(poly, list) or len(poly) < 3:
+        return [[p[0], p[1]] for p in poly] if isinstance(poly, list) else []
+    n = len(poly)
+    area = 0.0
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        area += a[0] * b[1] - b[0] * a[1]
+    if abs(area) < 1e-9:
+        return [[p[0], p[1]] for p in poly]
+    sign = 1 if area > 0 else -1
+    out = []
+    for i in range(n):
+        A, B, C = poly[(i - 1 + n) % n], poly[i], poly[(i + 1) % n]
+        bax, bay = A[0] - B[0], A[1] - B[1]
+        bcx, bcy = C[0] - B[0], C[1] - B[1]
+        la, lc = math.hypot(bax, bay), math.hypot(bcx, bcy)
+        cross = bax * bcy - bay * bcx
+        if la < 1e-9 or lc < 1e-9 or cross * sign >= -1e-9:
+            out.append([B[0], B[1]])
+            continue
+        d = min(radius, la * 0.25, lc * 0.25)
+        if d < 0.05:
+            out.append([B[0], B[1]])
+            continue
+        uax, uay, ucx, ucy = bax / la, bay / la, bcx / lc, bcy / lc
+        px, py = B[0] + uax * d, B[1] + uay * d
+        qx, qy = B[0] + ucx * d, B[1] + ucy * d
+        rx, ry = B[0] - 0.5 * d * (uax + ucx), B[1] - 0.5 * d * (uay + ucy)
+        for k in range(7):
+            t = k / 6
+            mt = 1 - t
+            out.append([
+                mt * mt * px + 2 * mt * t * rx + t * t * qx,
+                mt * mt * py + 2 * mt * t * ry + t * t * qy,
+            ])
+    return out
 
 
 def _is_num(v) -> bool:
@@ -75,6 +120,16 @@ def _clamp_move(poly, old_x, old_y, new_x, new_y):
         else:
             hi = mid
     return old_x + (new_x - old_x) * lo, old_y + (new_y - old_y) * lo
+
+
+def canonical_region(r: dict) -> dict:
+    """返回带圆角 polygon 的区域副本（手写区域进入模型/审计的统一几何）。"""
+    if not isinstance(r, dict):
+        return r
+    poly = r.get("polygon")
+    if not isinstance(poly, list) or len(poly) < 3:
+        return r
+    return dict(r, polygon=round_region_polygon(poly))
 
 
 def _buffered_hull(points, margin):
@@ -259,7 +314,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
         return [], by_id, levels, ml
 
     # 避让约束：节点只允许留在自己所属的手写区块多边形内（原始坐标已在区块外的不约束）
-    authored_regions = [r for r in ml.get("regions") or []
+    authored_regions = [canonical_region(r) for r in ml.get("regions") or []
                         if isinstance(r, dict) and isinstance(r.get("polygon"), list)
                         and len(r["polygon"]) >= 3]
     places_list = list(by_id.values())
@@ -268,7 +323,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
         l1 = next((a for a in n["chain"] if levels.get(a) == 1), None)
         if l1:
             raw_l1_points.setdefault(l1, []).append([n["x"], n["y"]])
-    raw_l1_bounds = {l1: _buffered_hull(pts, DERIVED_BOUND_MARGIN)
+    raw_l1_bounds = {l1: round_region_polygon(_buffered_hull(pts, DERIVED_BOUND_MARGIN))
                      for l1, pts in raw_l1_points.items()}
     for n in nodes:
         chain_set = set(n["chain"])
@@ -486,7 +541,7 @@ def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
     for l1_id, pts in l1_points.items():
         if l1_id in authored_l1:
             continue
-        poly = _buffered_hull(pts, L1_MARGIN)
+        poly = round_region_polygon(_buffered_hull(pts, L1_MARGIN))
         if len(poly) < 3:
             continue
         place = by_id[l1_id]
@@ -542,7 +597,7 @@ def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = 
         return []
     places_list = list(by_id.values())
     if regions is None:
-        authored = [r for r in ml.get("regions") or [] if isinstance(r, dict)]
+        authored = [canonical_region(r) for r in ml.get("regions") or [] if isinstance(r, dict)]
         regions = authored + _derive_l1_from_nodes(nodes, by_id, levels, ml)
     candidates = []
     for r in regions or []:

@@ -8016,6 +8016,49 @@ body::before {
     const maxW = Math.max(1.6, c.maxW || 1.6);
     return Math.min(1.2, 0.4 + maxW * 0.06 + Math.sqrt(n) * 0.06);
   }
+  const ATLAS_REGION_ROUND_RADIUS = 2.2;
+  // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
+  // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
+  function atlasRoundPolygon(poly, radius = ATLAS_REGION_ROUND_RADIUS) {
+    if (!Array.isArray(poly) || poly.length < 3) return Array.isArray(poly) ? poly.map(p => [p[0], p[1]]) : [];
+    const n = poly.length;
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    if (Math.abs(area) < 1e-9) return poly.map(p => [p[0], p[1]]);
+    const sign = area > 0 ? 1 : -1;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const A = poly[(i - 1 + n) % n], B = poly[i], C = poly[(i + 1) % n];
+      const bax = A[0] - B[0], bay = A[1] - B[1];
+      const bcx = C[0] - B[0], bcy = C[1] - B[1];
+      const la = Math.hypot(bax, bay), lc = Math.hypot(bcx, bcy);
+      const cross = bax * bcy - bay * bcx;
+      if (la < 1e-9 || lc < 1e-9 || cross * sign >= -1e-9) {
+        out.push([B[0], B[1]]);
+        continue;
+      }
+      const d = Math.min(radius, la * 0.25, lc * 0.25);
+      if (d < 0.05) {
+        out.push([B[0], B[1]]);
+        continue;
+      }
+      const uax = bax / la, uay = bay / la, ucx = bcx / lc, ucy = bcy / lc;
+      const px = B[0] + uax * d, py = B[1] + uay * d;
+      const qx = B[0] + ucx * d, qy = B[1] + ucy * d;
+      const rx = B[0] - 0.5 * d * (uax + ucx), ry = B[1] - 0.5 * d * (uay + ucy);
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6, mt = 1 - t;
+        out.push([
+          mt * mt * px + 2 * mt * t * rx + t * t * qx,
+          mt * mt * py + 2 * mt * t * ry + t * t * qy
+        ]);
+      }
+    }
+    return out;
+  }
   function atlas2dArea(poly) {
     let a = 0;
     for (let i = 0; i < poly.length; i++) {
@@ -8543,7 +8586,9 @@ body::before {
           shape: shapeOf(place), derived: true, surface: true, polygon: null };
         byPlace.set(pid, reg);
       }
-      const hull = atlas2dBufferedHull(pts, atlas2dRegionMargin({ level: 1 }));
+      const hull = atlasRoundPolygon(
+        atlas2dBufferedHull(pts, atlas2dRegionMargin({ level: 1 })),
+        ATLAS_REGION_ROUND_RADIUS);
       if (hull.length < 3) return;
       reg.polygon = hull;
       if (!regions.includes(reg)) regions.push(reg);
@@ -8645,8 +8690,11 @@ body::before {
     const sliceRegions = new Set((slice && slice.regions) || []);
     const sliceRoutes = new Set((slice && slice.routes) || []);
     const sliceFiltered = !!(slice && (sliceNodes.size || sliceRegions.size));
-    const authoredRegions = (MAP_LAYOUT.regions || []).filter(r =>
-      !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id));
+    const authoredRegions = (MAP_LAYOUT.regions || [])
+      .filter(r => !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id))
+      .map(r => Object.assign({}, r, {
+        polygon: Array.isArray(r.polygon) ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
+      }));
     const rawNodes = (MAP_LAYOUT.nodes || []).filter(n => placeById.has(n.place)).filter(n => {
       if (!sliceFiltered) return true;
       if (sliceNodes.has(n.place)) return true;
@@ -8693,7 +8741,8 @@ body::before {
       rawL1Points.get(l1.id).push([n.x, n.y]);
     });
     const rawL1Bounds = new Map();
-    rawL1Points.forEach((pts, id) => rawL1Bounds.set(id, atlas2dBufferedHull(pts, 0)));
+    rawL1Points.forEach((pts, id) => rawL1Bounds.set(
+      id, atlasRoundPolygon(atlas2dBufferedHull(pts, 0), ATLAS_REGION_ROUND_RADIUS)));
     const nodeBounds = new Map();
     nodes.forEach(n => {
       const chain = atlas2dAncestorChain(n.id);

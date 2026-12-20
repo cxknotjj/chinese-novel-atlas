@@ -299,7 +299,7 @@ class RegionByLandmarksTest(unittest.TestCase):
         out = run(book(FLAT, FLAT_NODES, {"regionSizing": "authored"}, regions=[LAND, square]))
         guo = self._region(out, "p_guo")
         self.assertFalse(guo["derived"], "authored 口径不做像素场推导")
-        self.assertAlmostEqual(guo["area"], 6400.0, delta=1.0)
+        self.assertAlmostEqual(guo["area"], 6400.0, delta=5.0)
 
     def test_authored_sizing_still_adds_auto_l1_base(self):
         """authored 只停用 L2 推导；没手写 L1 时仍按节点/子区域补 L1 底形。"""
