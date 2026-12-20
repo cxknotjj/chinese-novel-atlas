@@ -130,7 +130,7 @@ def _make_island(cx, cy, size, rng):
 def generate_region_organic(region, nodes, places, by_id, *,
                             amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
                             pad=2.4, max_bays=3, max_islands=4,
-                            islands=None,
+                            islands=None, seed=None,
                             avoid_polys=None, main_avoid_polys=None,
                             contain_poly=None, n_ang=360):
     """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
@@ -159,7 +159,9 @@ def generate_region_organic(region, nodes, places, by_id, *,
     amp = max(amp_min, min(amp_max, span * amp_ratio))
     bays = max_bays if span >= 34 else min(max_bays, 2)
     islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
-    seed = int(hashlib.md5(str(region.get("id") or own["id"]).encode("utf-8")).hexdigest()[:8], 16)
+    rid = str(region.get("id") or own["id"])
+    seed_key = rid if seed in (None, "") else f"{rid}:{seed}"
+    seed_val = int(hashlib.md5(seed_key.encode("utf-8")).hexdigest()[:8], 16)
     cx = sum(p[0] for p in pts) / len(pts)
     cy = sum(p[1] for p in pts) / len(pts)
     anchors = sorted((math.atan2(y - cy, x - cx) % math.tau, math.hypot(x - cx, y - cy))
@@ -199,13 +201,13 @@ def generate_region_organic(region, nodes, places, by_id, *,
     for i in range(n_ang):
         th = math.tau * i / n_ang
         base = envelope(th) + pad
-        nz = _periodic_noise(th, seed, (2, 4, 8, 15, 27, 43),
+        nz = _periodic_noise(th, seed_val, (2, 4, 8, 15, 27, 43),
                              (0.34, 0.24, 0.17, 0.11, 0.08, 0.05))
         radii.append(max(4.0, base + amp * nz))
     radii = [(radii[(i - 1) % n_ang] + 2 * radii[i] + radii[(i + 1) % n_ang]) / 4
              for i in range(n_ang)]
 
-    rng = random.Random(seed ^ 0x5EAF00D)
+    rng = random.Random(seed_val ^ 0x5EAF00D)
     slack = sorted(((radii[i] - need_at(math.tau * i / n_ang), i) for i in range(n_ang)),
                    reverse=True)
     bay_centers = []
@@ -269,7 +271,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     others = list(avoid_polys or [])
     parts = [{"polygon": main_ring}]
     islands = []
-    rng2 = random.Random(seed ^ 0x151A7D)
+    rng2 = random.Random(seed_val ^ 0x151A7D)
     tries = 0
     while len(islands) < islands_n and tries < 240:
         tries += 1
@@ -341,7 +343,7 @@ def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
 
 
 def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True,
-                         islands=None, **options):
+                         islands=None, seed=None, **options):
     """把 layout 中指定区域替换成生成的有机底形；返回变更的 region id 列表。"""
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
@@ -435,15 +437,17 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 avoid.append(pr["polygon"])
                 main_avoid.append(pr["polygon"])
         out = generate_region_organic(r, nodes, places, by_id,
-                                      islands=islands,
+                                      islands=islands, seed=seed,
                                       avoid_polys=avoid, main_avoid_polys=main_avoid,
                                       contain_poly=contain_poly, **options)
         if not out:
             continue
+        old_poly, old_parts = r.get("polygon"), r.get("parts")
         r["polygon"] = out["polygon"]
         r["parts"] = out["parts"]
         generated[r.get("id")] = out
-        changed.append(r.get("id"))
+        if r["polygon"] != old_poly or r.get("parts") != old_parts:
+            changed.append(r.get("id"))
     # 同级无祖先关系区块互相收边：消除径向取整、凹湾弦切造成的残余重叠
     def level_of(reg):
         o = _region_place(reg, by_id, places)

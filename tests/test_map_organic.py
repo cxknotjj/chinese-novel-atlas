@@ -68,6 +68,29 @@ class OrganicBoundaryTest(unittest.TestCase):
         self.assertGreaterEqual(len(r["parts"]), 2)
         self.assertNotIn("source_polygon", r)
 
+    def test_seed_changes_shape_deterministically(self):
+        places, layout = self._fixture()
+        by_id = {p["id"]: p for p in places}
+        r = layout["regions"][0]
+        a = generate_region_organic(r, layout["nodes"], places, by_id, seed="alpha")
+        b = generate_region_organic(r, layout["nodes"], places, by_id, seed="alpha")
+        c = generate_region_organic(r, layout["nodes"], places, by_id, seed="beta")
+        d = generate_region_organic(r, layout["nodes"], places, by_id)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a["polygon"], c["polygon"])
+        self.assertNotEqual(a["polygon"], d["polygon"])
+        for out in (a, c):
+            for x, y in [(25, 25), (30, 28), (28, 35)]:
+                self.assertTrue(region_contains(out, x, y), (x, y))
+
+    def test_apply_reports_only_actual_changes(self):
+        places, layout = self._fixture()
+        self.assertEqual(apply_organic_layout(layout, places), ["r_land"])
+        self.assertEqual(apply_organic_layout(layout, places), [])
+        first = layout["regions"][0]["polygon"]
+        self.assertEqual(apply_organic_layout(layout, places, seed="alt"), ["r_land"])
+        self.assertNotEqual(layout["regions"][0]["polygon"], first)
+
     def test_overlap_and_containment_use_parts(self):
         places = [place("p_land", "甲洲", 1),
                   place("p_a", "甲城", 2, "p_land"),
