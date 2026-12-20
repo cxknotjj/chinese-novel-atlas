@@ -327,6 +327,39 @@ class RegionByLandmarksTest(unittest.TestCase):
         out = run(book(FLAT, FLAT_NODES, {"regionRadius": {"base": 2, "step": 1, "min": 1, "max": 5}}), body)
         self.assertEqual(out, {"one": 3, "four": 4, "big": 5})
 
+    def test_l2_region_avoids_sibling_branch_nodes(self):
+        """L2 像素场区块只覆盖归属地点子树；同父其他分支（含其子地点）的节点要被清出安全区。"""
+        places = [
+            place("p_land", "甲大陆", 1),
+            place("p_guo", "甲国", 2, "p_land"),
+            place("p_zhou", "甲州", 2, "p_guo"),
+            place("p_a", "甲城", 3, "p_zhou"),
+            place("p_b", "乙城", 3, "p_guo"),
+            place("p_sib", "邻国", 2, "p_land"),
+            place("p_sib_city", "邻城", 4, "p_sib"),
+            place("p_sib_town", "邻镇", 3, "p_land"),
+        ]
+        nodes = [
+            node("p_guo", 50, 45, rank=1), node("p_zhou", 40, 40),
+            node("p_a", 40, 45), node("p_b", 60, 45),
+            node("p_sib", 42, 43), node("p_sib_city", 43, 46), node("p_sib_town", 58, 43),
+        ]
+        body = r'''
+          const m = api.build();
+          const reg = m.regions.find(r => r.layer === 'p_guo');
+          const byId = Object.fromEntries(m.nodes.map(n => [n.id, n]));
+          const inside = id => api.regionContains(reg.id, byId[id].x, byId[id].y);
+          process.stdout.write(JSON.stringify({
+            overlaps: api.blockMetrics(reg.id).nodeOverlaps.map(n => n.id),
+            own: ['p_zhou', 'p_a', 'p_b'].map(id => [id, inside(id)]),
+            siblings: ['p_sib', 'p_sib_city', 'p_sib_town'].map(id => [id, inside(id)])
+          }));
+        '''
+        out = run(book(places, nodes), body)
+        self.assertEqual(out["overlaps"], [])
+        self.assertTrue(all(flag for _, flag in out["own"]), out["own"])
+        self.assertFalse(any(flag for _, flag in out["siblings"]), out["siblings"])
+
 
 @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
 class SurfaceMaskTest(unittest.TestCase):

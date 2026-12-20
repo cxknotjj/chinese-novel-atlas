@@ -4001,6 +4001,21 @@
     });
     return best;
   }
+  // 区块归属地点的同父其他分支节点：地点链包含父地点、但不在归属地点子树内（排除父地点自身）。
+  function map2dRegionForbiddenNodes(region, nodes) {
+    const own = map2dRegionPlace(region);
+    if (!own) return [];
+    const ownSub = mapSubtree(own.id);
+    const parentId = own.parent && placeById.has(own.parent) ? own.parent : null;
+    const out = [];
+    (nodes || []).forEach(n => {
+      if (!n || ownSub.has(n.id)) return;
+      if (!parentId) { out.push(n); return; }
+      if (n.id === parentId) return;
+      if (atlas2dAncestorChain(n.id).some(p => p.id === parentId)) out.push(n);
+    });
+    return out;
+  }
   // 素材框避让时把节点限制在所属手写区块内：从旧位置（在区块内）到新位置二分找边界，
   // 只允许沿这条线段走到仍落在多边形内的最远点；无手写区块的节点不受此约束。
   function map2dClampPointToPoly(poly, oldX, oldY, newX, newY) {
@@ -4048,9 +4063,12 @@
       }
     });
     overlaps.sort((a, b) => b.ratio - a.ratio);
+    const nodeOverlaps = map2dRegionForbiddenNodes(region, (mapModel && mapModel.nodes) || [])
+      .filter(n => map2dRegionContains(region, n.x, n.y))
+      .map(n => ({ id: n.id, name: n.name || n.id, x: n.x, y: n.y }));
     return {
       id: region.id, name: region.name || region.id, level,
-      derived: !!region.derived, bounds, area, overlaps
+      derived: !!region.derived, bounds, area, overlaps, nodeOverlaps
     };
   }
 
@@ -4391,6 +4409,7 @@
     });
   }
   const ATLAS_REGION_ROUND_RADIUS = 2.2;
+  const ATLAS_REGION_NODE_CLEAR = 1.0;
   // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
   // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
   function atlasRoundPolygon(poly, radius = ATLAS_REGION_ROUND_RADIUS) {
@@ -4571,6 +4590,26 @@
     };
   }
 
+  // 在像素场掩码上清掉指定节点周围 radius 世界单位的格子（兼容自由画布扩展网格）
+  function atlas2dMaskClearNodes(mask, nodes, radius, RB) {
+    if (!mask || !nodes || !nodes.length) return;
+    const gx = RB.gx, gy = RB.gy;
+    const cellX = (RB.x1 - RB.x0) / gx, cellY = (RB.y1 - RB.y0) / gy;
+    nodes.forEach(n => {
+      const i0 = Math.max(0, Math.floor((n.x - radius - RB.x0) / cellX));
+      const i1 = Math.min(gx - 1, Math.floor((n.x + radius - RB.x0) / cellX));
+      const j0 = Math.max(0, Math.floor((n.y - radius - RB.y0) / cellY));
+      const j1 = Math.min(gy - 1, Math.floor((n.y + radius - RB.y0) / cellY));
+      for (let j = j0; j <= j1; j++) {
+        const wy = RB.y0 + (j + 0.5) * cellY;
+        for (let i = i0; i <= i1; i++) {
+          const wx = RB.x0 + (i + 0.5) * cellX;
+          if (Math.hypot(wx - n.x, wy - n.y) <= radius) mask[j * gx + i] = 0;
+        }
+      }
+    });
+  }
+
   function buildAtlasRegions(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
     const padding = Math.max(0, atlasNum(ATLAS.regionPadding, 0.8));
@@ -4690,7 +4729,19 @@
           // 整块落在父级手写轮廓之外：作者专门画了这块 L2，就以它为准，渲染时不再按父级裁
           else if (authoredPoly) reg.cap = 'authored';
         }
-        const s = atlas2dSurfaceFromMask(mask, GRID);
+        // 同父其他分支地点：清出安全区，区块只覆盖归属地点子树。
+        // 边界处的缺口会被简化/Chaikin 平滑吃掉一点，必要时加大清格半径重算，保证节点最终不在面内。
+        const forbidden = map2dRegionForbiddenNodes(reg, allNodes);
+        const baseMask = mask;
+        const cell = Math.min((RB.x1 - RB.x0) / RB.gx, (RB.y1 - RB.y0) / RB.gy);
+        let s = null;
+        for (let pass = 0; pass < 5; pass++) {
+          mask = baseMask.slice();
+          atlas2dMaskClearNodes(mask, forbidden, ATLAS_REGION_NODE_CLEAR + pass * 2 * cell, RB);
+          s = atlas2dSurfaceFromMask(mask, GRID);
+          if (!s || !s.polygon || s.polygon.length < 3) break;
+          if (!forbidden.some(n => map2dRegionContains(s, n.x, n.y))) break;
+        }
         if (!s || !s.polygon || s.polygon.length < 3) { finalMasks.delete(reg.id); return; }
         finalMasks.set(reg.id, mask);
         reg.polygon = s.polygon;
@@ -7980,16 +8031,25 @@
         } else {
           line2.textContent = '与同级区块重叠（占较小块）：无';
         }
+        const lines = [line1, line2];
         const status = !region && nodeId ? map2dNodeRegionStatus(nodeId) : null;
         if (status && !status.inside) {
           const line3 = document.createElement('div');
           line3.className = 'mi-overlap';
           line3.textContent = `不在所属区块「${status.regionName}」边界内`
             + `（位置 ${status.x.toFixed(1)}, ${status.y.toFixed(1)}）`;
-          blockBox.replaceChildren(line1, line2, line3);
-        } else {
-          blockBox.replaceChildren(line1, line2);
+          lines.push(line3);
         }
+        if (metrics.nodeOverlaps && metrics.nodeOverlaps.length) {
+          const line4 = document.createElement('div');
+          line4.className = 'mi-overlap';
+          const top = metrics.nodeOverlaps.slice(0, 3)
+            .map(n => n.name).join('、');
+          const more = metrics.nodeOverlaps.length > 3 ? ` 等 ${metrics.nodeOverlaps.length} 个` : '';
+          line4.textContent = `覆盖了其他分支地点：${top}${more}`;
+          lines.push(line4);
+        }
+        blockBox.replaceChildren(...lines);
         blockBox.hidden = false;
       }
     }

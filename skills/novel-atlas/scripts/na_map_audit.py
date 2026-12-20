@@ -20,7 +20,7 @@ from .contracts import (CANVAS, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES, M
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS)
 from .derived import (apply_local_bulges_to_regions, canonical_region,
                       find_nodes_outside_regions, resolve_nodes)
-from .overlap import find_region_overlaps, is_descendant
+from .overlap import _region_place, find_region_overlaps, is_descendant, region_contains
 from .spatial import check_spatial_relations
 
 
@@ -46,6 +46,25 @@ def _place_levels(data: dict) -> dict:
 
     for pid in by_id:
         level_of(pid)
+    return out
+
+
+def _region_forbidden_nodes(own: dict | None, nodes: list, by_id: dict) -> list:
+    """区块归属地点的同父其他分支节点：地点链含父地点、不在归属地点子树内（排除父地点自身）。"""
+    if not own:
+        return []
+    oid = own.get("id")
+    parent = own.get("parent")
+    parent_id = parent if parent in by_id else None
+    out = []
+    for n in nodes:
+        chain = n.get("chain") or []
+        if oid in chain:
+            continue
+        if parent_id is None:
+            out.append(n)
+        elif n.get("id") != parent_id and parent_id in chain:
+            out.append(n)
     return out
 
 
@@ -347,6 +366,17 @@ def audit_data(data: dict, root: Path) -> dict:
                     f"L{n.get('level')}）渲染位置 ({n.get('x', 0):.1f}, {n.get('y', 0):.1f}) "
                     f"不在区块「{r.get('name') or r.get('id')}」（{r.get('id')}）边界内；"
                     "请调整节点/区块轮廓，或减少同级素材拥挤")
+    for r in effective_regions:
+        own = _region_place(r, place_by_id, list(place_by_id.values()))
+        for n in _region_forbidden_nodes(own, resolved_nodes, resolved_by_id):
+            if not region_contains(r, n.get("x", 0), n.get("y", 0)):
+                continue
+            report.warn("map",
+                        f"区块覆盖了同父其他分支地点：区块「{r.get('name') or r.get('id')}」"
+                        f"（{r.get('id')}）覆盖了「{n.get('name') or n.get('id')}」"
+                        f"（{n.get('id')}，L{n.get('level')}）渲染位置 "
+                        f"({n.get('x', 0):.1f}, {n.get('y', 0):.1f})；"
+                        "区块只应覆盖归属地点子树内的地点")
 
     node_places: set[str] = set()
     node_layers: set[str] = set()

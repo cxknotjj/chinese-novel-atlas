@@ -37,6 +37,8 @@ REGION_BULGE_HALF_WIDTH = 0.32
 REGION_BULGE_PLATEAU = 0.06
 REGION_BULGE_GRID = 720
 REGION_BULGE_STEP_DEG = 1.0
+# 区块与地点安全区（世界单位）：L1 有机底形避让其他 L1 分支节点，L2 像素场避让同父其他分支节点
+REGION_NODE_CLEAR = 1.0
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
                  "travel_path", "road", "river", "separated_by", "in_between")
@@ -97,6 +99,9 @@ MAP_CONTRACT_ROWS = (
      f"交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"
      "有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示", "—"),
+    ("区块与地点避让", f"区块只覆盖归属地点子树内的节点；L2 像素场生成时对同父其他分支节点清出 "
+     f"{REGION_NODE_CLEAR:g} 世界单位安全区（L1 有机底形同样避让其他 L1 分支节点）；"
+     "审计对固定底形区块覆盖同父其他分支节点给 warning", "—"),
     ("L1 固定底形最小宽高", f"L1 区块底形包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
      "生成带固定种子噪声的椭圆有机外轮廓归一化到最小宽高，再与原多边形取凸包", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),

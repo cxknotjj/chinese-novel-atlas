@@ -91,6 +91,10 @@ _EPILOGUE = r'''
     blockRegionOf: id => { const r = map2dBlockRegionOf(id); return r ? r.id : null; },
     nodeRegionStatus: id => map2dNodeRegionStatus(id),
     regionOverlap: (a, b) => map2dRegionOverlap(a, b),
+    regionContains: (rid, px, py) => {
+      const r = (mapModel.regions || []).find(x => x.id === rid);
+      return r ? map2dRegionContains(r, px, py) : false;
+    },
     regionLevel: id => { const r = (mapModel.regions || []).find(x => x.id === id); return r ? map2dRegionGeoLevel(r) : null; },
     bake: () => bakeResolvedLayout(),
     layout: () => MAP_LAYOUT,

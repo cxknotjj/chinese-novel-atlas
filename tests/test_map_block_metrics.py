@@ -134,6 +134,38 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertFalse([w for w in result["warnings"] if "不一致" in w and "青茅山" in w],
                          result["warnings"])
 
+    def test_audit_warns_when_region_covers_sibling_branch_node(self):
+        """固定底形区块覆盖同父其他分支节点（含兄弟地点的后代）要告警，本区块子树节点不报。"""
+        places = [
+            P("p_land", "大陆", 1),
+            P("p_a", "甲国", 2, "p_land"),
+            P("p_sib", "乙国", 2, "p_land"),
+            P("p_sib_city", "乙城", 3, "p_sib"),
+            P("p_a_city", "甲城", 3, "p_a"),
+        ]
+        data = {
+            "meta": {"chapters": 5},
+            "places": places,
+            "entities": [],
+            "map_layout": layout(
+                [region("r_land", "大陆", "p_land", 0, 0, 100, 100),
+                 region("r_a", "甲国", "p_a", 20, 20, 60, 60)],
+                [node("p_land", "p_land", 50, 50),
+                 node("p_a", "p_land", 40, 40),
+                 node("p_a_city", "p_land", 45, 45),
+                 node("p_sib", "p_land", 30, 30),
+                 node("p_sib_city", "p_land", 35, 35)],
+            ),
+        }
+        result = atlas_map.audit_data(data, ROOT_DIR)
+        self.assertEqual(result["errors"], [])
+        sib_warnings = [w for w in result["warnings"] if "同父其他分支" in w]
+        self.assertEqual(len(sib_warnings), 2, result["warnings"])
+        joined = "\n".join(sib_warnings)
+        self.assertIn("乙国", joined)
+        self.assertIn("乙城", joined)
+        self.assertNotIn("甲城", joined)
+
     def test_audit_clean_when_siblings_disjoint(self):
         data = {
             "meta": {"chapters": 5},

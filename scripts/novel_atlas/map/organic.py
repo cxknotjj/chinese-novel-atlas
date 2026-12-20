@@ -13,11 +13,11 @@ import math
 import random
 
 from .common import point_in_poly, poly_centroid, ray_poly_radius
-from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH
+from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH, REGION_NODE_CLEAR
 from .derived import ensure_min_size
 from .overlap import _region_place, is_descendant
 
-OTHER_NODE_CLEAR = 1.0
+OTHER_NODE_CLEAR = REGION_NODE_CLEAR
 
 
 def _hull(points):

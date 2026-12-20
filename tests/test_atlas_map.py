@@ -177,7 +177,7 @@ class MapLayerAuditTest(unittest.TestCase):
                  R("r_sea", "某海域", "p_sea", "sea", [[0, 50], [100, 50], [100, 100], [0, 100]]),
                  R("r_mijing", "某秘境", "p_mijing", "void",
                    [[50, 0], [90, 0], [90, 40], [50, 40]])],
-                [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_yueguo"),
+                [N("p_yueguo", "p_yueguo"), N("p_lingguo", "p_yueguo", 45, 5),
                  N("p_sea", "p_sea", 5, 60), N("p_mijing", "p_mijing", 60, 5)]),
         }
         data["entities"] = [{"id": "e_qixuanmen", "name": "甲宗", "type": "org"}]

@@ -382,16 +382,25 @@
         } else {
           line2.textContent = '与同级区块重叠（占较小块）：无';
         }
+        const lines = [line1, line2];
         const status = !region && nodeId ? map2dNodeRegionStatus(nodeId) : null;
         if (status && !status.inside) {
           const line3 = document.createElement('div');
           line3.className = 'mi-overlap';
           line3.textContent = `不在所属区块「${status.regionName}」边界内`
             + `（位置 ${status.x.toFixed(1)}, ${status.y.toFixed(1)}）`;
-          blockBox.replaceChildren(line1, line2, line3);
-        } else {
-          blockBox.replaceChildren(line1, line2);
+          lines.push(line3);
         }
+        if (metrics.nodeOverlaps && metrics.nodeOverlaps.length) {
+          const line4 = document.createElement('div');
+          line4.className = 'mi-overlap';
+          const top = metrics.nodeOverlaps.slice(0, 3)
+            .map(n => n.name).join('、');
+          const more = metrics.nodeOverlaps.length > 3 ? ` 等 ${metrics.nodeOverlaps.length} 个` : '';
+          line4.textContent = `覆盖了其他分支地点：${top}${more}`;
+          lines.push(line4);
+        }
+        blockBox.replaceChildren(...lines);
         blockBox.hidden = false;
       }
     }
