@@ -82,7 +82,7 @@
 - 主要风险：
   - 懒加载时序：章节未就绪时渲染 → 沿用现有空数组行为，不新增请求；`renderRhythm` 现有调用入口不变。
   - 同步漂移：只改源模板会导致 `test_skill_vendor` 失败 → 已跑 `sync_skills.py`，`--check` 为 0 漂移。
-  - 标题布局：`h2` 为 flex，新增 select 可能在窄屏挤压 → 复用既有 `flex-wrap` 与 `max-width:44vw`；未做真机浏览器截图，列为遗留验证项。
+  - 标题布局：`h2` 为 flex，新增 select 可能在窄屏挤压 → 复用既有 `flex-wrap` 与 `max-width:44vw`；已在 390 宽无头 Chrome 实测下拉可见且 h2 无横向溢出。
 - 回滚：纯前端改动，revert 对应 commit 即可；无数据迁移、无存储键，无残留状态。
 
 ## 6. 测试计划与结果
@@ -95,7 +95,7 @@
 | 同步校验 | `python scripts/sync_skills.py` 后 `--check` | 缺 0 · 旧 0 · 余 0，指纹 `5fde82c14f24` | 通过（写入 3 个模板文件） |
 | 真实书构建 | `python scripts/build.py --book "output/遮天"` | 退出 0，产物内含 `ch-sort` / `sortChapters` | 通过：2772.8 KB 模板输出，75 实体 / 100 章 / 48 伏笔；产物中命中新代码 |
 | 干净包装机 | `pack_skill.py` 解压到临时目录，用副本 `scripts/build.py --book <遮天> --out <tmp>` | 包内 `viewer.js` 含 `let chSort = 'ch'`，副本构建退出 0 并产出 index.html | 通过：140 文件 / 2.04 MB；临时目录已清理 |
-| 浏览器交互 | 打开重建后的 `output/遮天/index.html` 节奏页，切换下拉、翻页、点章节行 | 默认章号序；切张力后回第 1 页；翻页保持排序；详情正常 | 待人工肉眼确认（自动化未覆盖 DOM 事件与样式） |
+| 浏览器交互 | 打开重建后的 `output/遮天/index.html` 节奏页，切换下拉、翻页、点章节行；1440 与 390 宽度 | 默认章号序；切张力后回第 1 页；翻页保持排序；详情正常；窄屏下拉不溢出 | 通过：无头 Chrome（CDP）实测默认 `ch` 第 1 页 1–5 章、第 2 页 6–10 章；切 `tension` 回第 1 页且按张力序（8/20/21/16/17…）、第 2 页保持排序；点章节行打开详情且章号一致；390 宽下拉可见且 h2 无横向溢出 |
 
 ## 7. 决策记录
 
