@@ -6231,7 +6231,9 @@
       return;
     }
     const img = featheredImage(rawImg, atlasNum(reg.baseFeather, 0.16));
-    map2dRegionParts(reg).forEach(part => {
+    map2dRegionParts(reg).forEach((part, idx) => {
+      // 岛链（parts 里主岛之后的离岸小岛）只保留陆块底色与描边，不再铺底图
+      if (idx > 0) return;
       const poly = part && part.polygon;
       if (!Array.isArray(poly) || poly.length < 3) return;
       const pts = poly.map(p => atlasWorldScreen(p));
