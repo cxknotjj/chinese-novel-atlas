@@ -123,6 +123,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id，且只接受 **L1/L2**（`layer` 是层归属，不是包含关系）；指向 L3+ 的整条区域会被丢弃、`atlas_map.py audit` 报 error |
 | `regions[].polygon`     | ≥3 个 `[x,y]`，每点 0–100（`canvasMode: free` 时为任意有限数字）                                                          |
+| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`，`--islands on/off` 可覆盖 |
 | `regions[].label_at`    | 可选 `[x,y]`，0–100；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
 | `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 的面默认由可见 L3 根地标推导，手写 `polygon` 只当上限与兜底（见下「主图双尺度」） |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
@@ -305,7 +306,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **固定底形、局部鼓包与 L2 像素场**：
 
-- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。
+- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。岛链默认仅 L1 生成，可由 `regions[].islands` 或 `--islands on/off` 覆盖。
 - 局部鼓包：节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器、重叠、包含与审计共用有效边界。
 - L2 像素场：区域半径 `r(n) = clamp(base + step × √n, min, max)`，`n` 是该区域子树内主图可见的 L3 根地标数（有没有楼都算；嵌套 L3、L4 不算）。素材宽度（`stamp.w`）只是画布视觉宽度，不代表辖区大小，不参与区域面积。
   - 像素场只在 `r(n)` 内取格，超出半径的格子留空，归父级底图/水洗——区域不再铺满父级；
@@ -442,6 +443,7 @@ merge 行为：
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
 | `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
+| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`；`--islands on/off` 可覆盖 | 按层级 |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |

@@ -113,6 +113,39 @@ class OrganicBoundaryTest(unittest.TestCase):
         result = atlas_map.audit_data(data, ROOT)
         self.assertTrue(any(".parts[0].polygon" in e for e in result["errors"]), result["errors"])
 
+    def test_audit_rejects_non_bool_islands_flag(self):
+        places, layout = self._fixture()
+        layout["regions"][0]["islands"] = "yes"
+        data = {"meta": {"chapters": 5}, "places": places, "entities": [], "map_layout": layout}
+        result = atlas_map.audit_data(data, ROOT)
+        self.assertTrue(any(".islands 必须是布尔" in e for e in result["errors"]), result["errors"])
+
+    def test_island_chain_modes_default_to_l1_only(self):
+        places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_a", "甲城", 3, "p_guo"), place("p_b", "乙城", 3, "p_guo"),
+                  place("p_c", "丙城", 3, "p_guo")]
+        nodes = [node("p_a", 25, 25, "p_land"), node("p_b", 30, 28, "p_land"),
+                 node("p_c", 28, 35, "p_land")]
+        by_id = {p["id"]: p for p in places}
+        l1 = region("r_land", "甲洲", "p_land", [[18, 18], [38, 18], [38, 40], [18, 40]])
+        sub = region("r_guo", "甲国", "p_guo", [[18, 18], [38, 18], [38, 40], [18, 40]])
+        self.assertGreaterEqual(len(generate_region_organic(l1, nodes, places, by_id)["parts"]), 2,
+                                "L1 默认应有岛链")
+        self.assertEqual(len(generate_region_organic(sub, nodes, places, by_id)["parts"]), 1,
+                         "非 L1 默认不应有岛链")
+        l1_off = dict(l1, islands=False)
+        self.assertEqual(len(generate_region_organic(l1_off, nodes, places, by_id)["parts"]), 1)
+        sub_on = dict(sub, islands=True)
+        self.assertGreaterEqual(len(generate_region_organic(sub_on, nodes, places, by_id)["parts"]), 2)
+        self.assertEqual(len(generate_region_organic(l1, nodes, places, by_id, islands=False)["parts"]), 1)
+        self.assertGreaterEqual(len(generate_region_organic(sub, nodes, places, by_id, islands=True)["parts"]), 2)
+
+    def test_apply_islands_option_overrides_all_targets(self):
+        places, layout = self._fixture()
+        apply_organic_layout(layout, places, islands=False)
+        self.assertEqual(len(layout["regions"][0]["parts"]), 1)
+        self.assertNotIn("source_polygon", layout["regions"][0])
+
 
 class LocalBulgeTest(unittest.TestCase):
     def _base(self):

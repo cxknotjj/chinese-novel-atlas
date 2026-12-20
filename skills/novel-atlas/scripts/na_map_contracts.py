@@ -69,6 +69,7 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
     ("`regions[].polygon`", "≥3 个 0–100 的 `[x,y]`", "—"),
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
+    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`；`--islands on/off` 可覆盖", "按层级"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
     ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),

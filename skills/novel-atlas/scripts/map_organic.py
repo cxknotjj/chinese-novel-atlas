@@ -29,6 +29,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="生成 L1 固定有机底形（覆盖 polygon，写入 parts）")
     add_book(ap)
     ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域（缺失 L1 自动补壳）")
+    ap.add_argument("--islands", choices=["auto", "on", "off"], default="auto",
+                    help="岛链生成：auto 按区域层级/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出结果")
     return ap
 
@@ -53,7 +55,8 @@ def main() -> int:
         print(f"{sp_path} 里没有 map_layout", file=sys.stderr)
         return 2
     ids = {x.strip() for x in args.regions.split(",") if x.strip()} or None
-    changed = apply_organic_layout(layout, places, region_ids=ids)
+    islands = {"auto": None, "on": True, "off": False}[args.islands]
+    changed = apply_organic_layout(layout, places, region_ids=ids, islands=islands)
     if changed:
         atomic_write_text(sp_path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     result = {"ok": True, "path": str(sp_path), "changed": changed}

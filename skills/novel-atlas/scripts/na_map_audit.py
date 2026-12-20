@@ -297,6 +297,8 @@ def audit_data(data: dict, root: Path) -> dict:
                         for p in ppoly
                     ):
                         report.err("map", f"{where}.parts[{pi}].polygon 至少 3 个 0–100 的 [x,y] 点")
+        if "islands" in r and not isinstance(r["islands"], bool):
+            report.err("map", f"{where}.islands 必须是布尔")
         la = r.get("label_at")
         if la is not None and not (isinstance(la, list) and len(la) == 2 and in_coord(la[0]) and in_coord(la[1])):
             report.err("map", f"{where}.label_at 必须是 0–100 的 [x,y]")

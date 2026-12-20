@@ -130,12 +130,23 @@ def _make_island(cx, cy, size, rng):
 def generate_region_organic(region, nodes, places, by_id, *,
                             amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
                             pad=2.4, max_bays=3, max_islands=4,
+                            islands=None,
                             avoid_polys=None, main_avoid_polys=None,
                             contain_poly=None, n_ang=360):
-    """为一个手写区域生成不规则主岛 + 离岸小岛；返回 `{polygon, parts}` 或 None。"""
+    """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
+
+    `islands` 为 None 时按区域自身地点层级判断：仅 L1 生成岛链，其余层级不生成；
+    区域数据里的可选布尔字段 `islands` 可覆盖该默认。`True/False` 则强制开启/关闭。
+    """
     own = _region_place(region, by_id, places)
     if not own:
         return None
+    own_level = own.get("level") or 1
+    if islands is None:
+        flag = region.get("islands")
+        with_islands = flag if isinstance(flag, bool) else own_level == 1
+    else:
+        with_islands = bool(islands)
     pts = _subtree_nodes(own["id"], nodes, by_id)
     if len(pts) < 3:
         return None
@@ -147,7 +158,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     span = max(max(xs) - min(xs), max(ys) - min(ys))
     amp = max(amp_min, min(amp_max, span * amp_ratio))
     bays = max_bays if span >= 34 else min(max_bays, 2)
-    islands_n = max_islands if span >= 34 else min(max_islands, 2)
+    islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
     seed = int(hashlib.md5(str(region.get("id") or own["id"]).encode("utf-8")).hexdigest()[:8], 16)
     cx = sum(p[0] for p in pts) / len(pts)
     cy = sum(p[1] for p in pts) / len(pts)
@@ -249,7 +260,6 @@ def generate_region_organic(region, nodes, places, by_id, *,
                     hi = mid
             main_ring[idx] = [round(cx + dx * lo, 2), round(cy + dy * lo, 2)]
 
-    own_level = own.get("level") or 1
     if own_level == 1:
         main_ring = ensure_min_size(main_ring, REGION_MIN_WIDTH, REGION_MIN_HEIGHT,
                                     region.get("id") or own["id"])
@@ -330,7 +340,8 @@ def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
     return regions
 
 
-def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True, **options):
+def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True,
+                         islands=None, **options):
     """把 layout 中指定区域替换成生成的有机底形；返回变更的 region id 列表。"""
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
@@ -424,6 +435,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 avoid.append(pr["polygon"])
                 main_avoid.append(pr["polygon"])
         out = generate_region_organic(r, nodes, places, by_id,
+                                      islands=islands,
                                       avoid_polys=avoid, main_avoid_polys=main_avoid,
                                       contain_poly=contain_poly, **options)
         if not out:
