@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -216,6 +217,29 @@ class MapRegenTest(unittest.TestCase):
                 ((pos[child][0] - pos[parent][0]) ** 2
                  + (pos[child][1] - pos[parent][1]) ** 2) ** 0.5, 2.3,
                 f"L4 节点 {child} 应贴近父级锚点 {parent}")
+
+    def test_sibling_nodes_are_scattered_not_grid_aligned(self):
+        places = [place("p_land", "甲洲", 1)]
+        nodes = []
+        for i in range(15):
+            pid = f"p_n{i}"
+            places.append(place(pid, f"地点{i}", 3, "p_land"))
+            nodes.append(node(pid, 10 + i, 10 + i, "p_land", 2))
+        layout = {
+            "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+            "regions": [region("r_land", "甲洲", "p_land", rect(5, 5, 95, 95))],
+            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {"markers": {}},
+        }
+        out = regenerate_map_layout(layout, places, seed="scatter")
+        pos = [(n["x"], n["y"]) for n in out["nodes"]]
+        self.assertEqual(len(set(pos)), len(pos))
+        self.assertLessEqual(max(Counter(x for x, _ in pos).values()), 2, "不应出现规则竖列")
+        self.assertLessEqual(max(Counter(y for _, y in pos).values()), 2, "不应出现规则横排")
+        nearest = []
+        for i, (x, y) in enumerate(pos):
+            nearest.append(min(((x - ox) ** 2 + (y - oy) ** 2) ** 0.5
+                               for j, (ox, oy) in enumerate(pos) if i != j))
+        self.assertGreater(len({round(d, 1) for d in nearest}), 5, "相邻间距应自然变化而非等距")
 
     def test_cli_all_writes_atlas_and_rebuilds_page(self):
         src = ROOT / "output" / "fictional"

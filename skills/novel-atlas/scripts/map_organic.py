@@ -86,23 +86,15 @@ def _run_full(args, book, layout, places, islands) -> int:
     changed = [r.get("id") for r in new_layout.get("regions") or []
                if isinstance(r, dict) and r != old_regions.get(r.get("id"))]
     out_path = root_sp if root_sp.is_file() else atlas_sp
-    result = {
-        "ok": True,
-        "path": str(out_path),
-        "full": True,
-        "changed": changed,
-        "regions": len(new_layout.get("regions") or []),
-        "nodes": len(new_layout.get("nodes") or []),
-        "warnings": len(report["warnings"]),
-        "built": True,
-    }
+    result = {"ok": True, "path": str(out_path), "full": True, "changed": changed,
+              "regions": len(new_layout.get("regions") or []),
+              "nodes": len(new_layout.get("nodes") or []),
+              "warnings": len(report["warnings"]), "built": True}
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"已重生成整张地图：{result['regions']} 个区块 · {result['nodes']} 个节点 · "
-              f"变更区块 {len(changed)}")
-        print(f"写入 {out_path}")
-        print(f"重建页面 {book / 'index.html'}")
+        print(f"已重生成 {result['regions']} 区块 / {result['nodes']} 节点，变更 {len(changed)} 区块")
+        print(f"写入 {out_path}\n重建页面 {book / 'index.html'}")
     return 0
 
 

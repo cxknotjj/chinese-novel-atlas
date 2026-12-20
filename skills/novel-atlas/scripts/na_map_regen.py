@@ -80,8 +80,7 @@ def _treemap(rect, items, rng, gutter):
         return max(a, b) / max(min(a, b), 1e-9)
 
     vs, hs = split(True), split(False)
-    va, ha = max(map(asp, vs)), max(map(asp, hs))
-    rs = vs if (rng.random() < 0.5 if abs(va - ha) / max(va, ha, 1e-9) < 0.15 else va <= ha) else hs
+    rs = vs if max(map(asp, vs)) <= max(map(asp, hs)) else hs
     out = _treemap(rs[0], g[0], rng, gutter)
     out.update(_treemap(rs[1], g[1], rng, gutter))
     return out
@@ -122,8 +121,9 @@ def _around(ax, ay, rect, placed, md, rng, avoid=None):
     for r in (2.4, 3.4, 4.6, 6.0, 7.6, 9.5, 11.8, 14.5, 17.5, 21.0, 25.0, 30.0, 36.0):
         n = min(28, max(8, int(math.tau * r / max(md, 1.2))))
         for k in range(n):
-            ang = base + k * math.tau / n + rng.uniform(-0.12, 0.12)
-            x, y = ax + math.cos(ang) * r, ay + math.sin(ang) * r
+            ang = base + k * math.tau / n + rng.uniform(-0.18, 0.18)
+            rr = r * rng.uniform(0.85, 1.15)
+            x, y = ax + math.cos(ang) * rr, ay + math.sin(ang) * rr
             if ix0 <= x <= ix1 and iy0 <= y <= iy1 and _far_enough(x, y, placed, md, avoid):
                 return x, y
     return None
@@ -168,21 +168,17 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
         if par(n) in ids:
             kids[par(n)].append(n)
     ix0, iy0, ix1, iy1 = _inner_rect(rect, NODE_INSET)
-    step = max(3.0, math.sqrt(max(1.0, (ix1 - ix0) * (iy1 - iy0)) / max(len(roots), 1)) * 0.85)
-    cols, rows = max(1, int(math.ceil((ix1 - ix0) / step))), max(1, int(math.ceil((iy1 - iy0) / step)))
-    grid = [(ix0 + (c + 0.5) * (ix1 - ix0) / cols, iy0 + (r + 0.5) * (iy1 - iy0) / rows)
-            for r in range(rows) for c in range(cols)]
-    rng.shuffle(grid)
 
     def put(n):
         md = _min_dist(n, stamped)
         if anchor and _place_level(by_id.get(n["place"], {}), by_id) == 4 and \
                 _around_anchor(n, anchor[0], anchor[1], placed, rng, avoid):
             return
-        for x, y in grid:
-            if _far_enough(x, y, placed, md, avoid):
+        for i in range(240):
+            x, y = rng.uniform(ix0, ix1), rng.uniform(iy0, iy1)
+            if _far_enough(x, y, placed, md * (1.0 if i < 120 else 0.7), avoid):
                 placed[n["place"]] = (_r(x), _r(y)); return
-        placed[n["place"]] = tuple(_r(v) for v in _random_in_rect(rect, placed, md, rng, avoid, 400))
+        placed[n["place"]] = tuple(_r(v) for v in _random_in_rect(rect, placed, md * 0.5, rng, avoid))
 
     for n in roots:
         put(n)
@@ -200,6 +196,25 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
     for n in nodes:
         if n["place"] not in placed:
             put(n)
+    # 轻量斥力松弛：同组非 L4 节点过近时推开一点，仍限制在矩形内并避开安全区
+    relax = [n for n in nodes if _place_level(by_id.get(n["place"], {}), by_id) != 4]
+    for _ in range(2):
+        for i, a in enumerate(relax):
+            ax, ay = placed[a["place"]]
+            for b in relax[i + 1:]:
+                bx, by = placed[b["place"]]
+                dx, dy = bx - ax, by - ay
+                d = math.hypot(dx, dy)
+                lim = max(_min_dist(a, stamped), _min_dist(b, stamped)) * 0.9
+                if lim <= d or d < 1e-6:
+                    continue
+                ux, uy = dx / d * (lim - d) / 2, dy / d * (lim - d) / 2
+                na = (min(max(ax - ux, ix0), ix1), min(max(ay - uy, iy0), iy1))
+                nb = (min(max(bx + ux, ix0), ix1), min(max(by + uy, iy0), iy1))
+                if not _in_avoid(na[0], na[1], avoid):
+                    placed[a["place"]] = ax, ay = _r(na[0]), _r(na[1])
+                if not _in_avoid(nb[0], nb[1], avoid):
+                    placed[b["place"]] = _r(nb[0]), _r(nb[1])
 
 
 def _place_level(place, by_id):
@@ -213,13 +228,9 @@ def _place_level(place, by_id):
 
 
 def _region_places(nodes, by_id, atlas):
-    R = dict(RADIUS_DEFAULTS)
-    raw = atlas.get("regionRadius")
-    if isinstance(raw, dict):
-        for k in R:
-            v = raw.get(k)
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                R[k] = float(v)
+    raw = atlas.get("regionRadius") if isinstance(atlas.get("regionRadius"), dict) else {}
+    R = {k: float(raw[k]) if isinstance(raw.get(k), (int, float)) and not isinstance(raw.get(k), bool) else v
+         for k, v in RADIUS_DEFAULTS.items()}
     owners = defaultdict(list)
     for n in nodes:
         p = by_id.get(n["place"])
@@ -287,8 +298,7 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
         ix0, iy0, ix1, iy1 = _inner_rect(rect, NODE_INSET)
         cx, cy = (ix0 + ix1) / 2, (iy0 + iy1) / 2
         if not _far_enough(cx, cy, placed, md, avoid):
-            cx, cy = _around(cx, cy, rect, placed, md, rng, avoid) or \
-                _random_in_rect(rect, placed, md, rng, avoid)
+            cx, cy = _around(cx, cy, rect, placed, md, rng, avoid) or _random_in_rect(rect, placed, md, rng, avoid)
         placed[pid] = (_r(cx), _r(cy))
     if not desc:
         return
@@ -304,18 +314,18 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
     groups = defaultdict(list)
     for n in desc:
         groups[_branch_of(n["place"], place_id, by_id) or n["place"]].append(n)
+    area = lambda b: _subtree_region_area(b, ctx, by_id)
     clusters, leaves = [], []
     for b, ns in groups.items():
-        if len(ns) >= 3 or _subtree_region_area(b, ctx, by_id) > 0:
+        if len(ns) >= 3 or area(b) > 0:
             clusters.append((b, ns))
         else:
             leaves += ns
     if not clusters:
         _place_nodes(leaves, rect, by_id, placed, rng, stamped, avoid, anchor)
         return
-    clusters.sort(key=lambda it: (0 if _subtree_region_area(it[0], ctx, by_id) > 0 else 1, it[0]))
-    items = [(("c", b), max(_nodes_area(ns, stamped), 120.0) + _subtree_region_area(b, ctx, by_id))
-             for b, ns in clusters]
+    clusters.sort(key=lambda it: (0 if area(it[0]) > 0 else 1, it[0]))
+    items = [(("c", b), max(_nodes_area(ns, stamped), 120.0) + area(b)) for b, ns in clusters]
     if leaves:
         items.append((("l", place_id), _nodes_area(leaves, stamped)))
     cells = {items[0][0]: rect} if len(items) == 1 else _treemap(rect, items, rng, CLUSTER_GUTTER)
@@ -331,13 +341,12 @@ def _layout_nodes(layout, by_id, seed):
     if not nodes:
         return
     atlas = layout.get("atlas") if isinstance(layout.get("atlas"), dict) else {}
-    stamped = {s.get("attach") for s in atlas.get("stamps") or []
+    stamped = {s["attach"] for s in atlas.get("stamps") or []
                if isinstance(s, dict) and s.get("attach")}
     pad = atlas.get("regionPadding", 0.8)
-    pad = pad if isinstance(pad, (int, float)) and not isinstance(pad, bool) and pad >= 0 else 0.8
     ctx = {"by_id": by_id, "stamped": stamped, "placed": {},
-           "region_places": _region_places(nodes, by_id, atlas),
-           "excluded": set(), "padding": float(pad)}
+           "region_places": _region_places(nodes, by_id, atlas), "excluded": set(),
+           "padding": float(pad) if isinstance(pad, (int, float)) and not isinstance(pad, bool) and pad >= 0 else 0.8}
     groups = defaultdict(list)
     for n in nodes:
         groups[_l1_of(n.get("place"), by_id) or n.get("layer") or "@all"].append(n)
@@ -378,6 +387,7 @@ def _clamp_region_polygons(layout):
             r["polygon"] = cp(r["polygon"])
 
 
+
 def _update_region_labels(layout):
     for r in layout.get("regions") or []:
         if isinstance(r, dict):
@@ -405,16 +415,13 @@ def _terrain_region(item, regions, places, by_id, rng):
     best = max((p for p in places if p.get("name") and p["name"] in name),
                key=lambda p: len(p["name"]), default=None)
     if best:
-        pid = best.get("id")
-        cands = []
-        for r in regions:
-            own = _region_place(r, by_id, places)
-            if own and (pid == own.get("id") or is_descendant(pid, own.get("id"), by_id)):
-                cands.append((own.get("level") or 1, r.get("id")))
+        pid = best["id"]
+        cands = [(own.get("level") or 1, r.get("id")) for r in regions
+                 for own in [_region_place(r, by_id, places)]
+                 if own and (pid == own.get("id") or is_descendant(pid, own.get("id"), by_id))]
         if cands:
             return max(cands)[1]
-    valid = [r.get("id") for r in regions
-             if isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3]
+    valid = [r.get("id") for r in regions if isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3]
     return rng.choice(valid) if valid else None
 
 
@@ -440,22 +447,16 @@ def _layout_terrain(layout, places, by_id, seed):
                 cx, cy = _sample_interior(poly, rng)
                 xs, ys = [p[0] for p in poly], [p[1] for p in poly]
                 rad = max(1.2, min(3.2, min(max(xs) - min(xs), max(ys) - min(ys)) * 0.12))
-                ph = [rng.uniform(0, math.tau) for _ in range(3)]
-                am = [rng.uniform(0.08, 0.22) for _ in range(3)]
                 item["polygon"] = []
-                for j in range(9):
-                    a = math.tau * j / 9
-                    rr = rad * (1 + sum(am[n] * math.sin((n + 2) * a + ph[n]) for n in range(3)))
+                for j in range(8):
+                    a = math.tau * j / 8
+                    rr = rad * rng.uniform(0.85, 1.15)
                     item["polygon"].append([_r(cx + math.cos(a) * rr), _r(cy + math.sin(a) * rr)])
             else:
                 th = rng.uniform(0, math.tau)
-                pts = sorted((_sample_interior(poly, rng) for _ in range(5)),
+                pts = sorted((_sample_interior(poly, rng) for _ in range(4)),
                              key=lambda p: p[0] * math.cos(th) + p[1] * math.sin(th))
-                if len(pts) < 2:
-                    cx, cy = poly_centroid(poly)
-                    pts = [(cx, cy), (_clamp(cx + 2), cy)]
                 item["points"] = [[_r(x), _r(y)] for x, y in pts]
-                item["width"] = item.get("width") if isinstance(item.get("width"), (int, float)) else 1.5
             if rid:
                 item["region"] = rid
 
@@ -490,16 +491,13 @@ def _layout_political(layout, places, by_id, seed):
     xy = {n["place"]: (n["x"], n["y"]) for n in layout.get("nodes") or []
           if isinstance(n, dict) and n.get("place") in by_id}
     for pr in pol:
-        if not isinstance(pr, dict):
-            continue
-        pts = [xy[pid] for pid in pr.get("places") or [] if pid in xy]
+        pts = [xy[pid] for pid in pr.get("places") or [] if pid in xy] if isinstance(pr, dict) else []
         if not pts:
             continue
         cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
         hull = _hull(pts) if len(pts) >= 3 else []
         if len(hull) < 3:
-            hull = [(cx + 4 * math.cos(math.tau * j / 8), cy + 4 * math.sin(math.tau * j / 8))
-                    for j in range(8)]
+            hull = [(cx + 4 * math.cos(math.tau * j / 8), cy + 4 * math.sin(math.tau * j / 8)) for j in range(8)]
         pr["polygon"] = [[_r(x + (x - cx) * 3 / (math.hypot(x - cx, y - cy) or 1)),
                           _r(y + (y - cy) * 3 / (math.hypot(x - cx, y - cy) or 1))] for x, y in hull]
         pr["label_at"] = [_r(cx), _r(cy)]
@@ -522,6 +520,7 @@ def _layout_free_stamps(layout, places, by_id, seed):
         x, y = (_sample_interior(poly, rng) if isinstance(poly, list) and len(poly) >= 3
                 else (rng.uniform(8, 92), rng.uniform(8, 92)))
         s["x"], s["y"] = _r(x), _r(y)
+
 
 
 def regenerate_map_layout(layout, places, *, seed=None, islands=None):
