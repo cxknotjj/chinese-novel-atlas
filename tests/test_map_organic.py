@@ -1,3 +1,4 @@
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -10,7 +11,8 @@ import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
 from novel_atlas.map.audit import _place_levels  # noqa: E402
 from novel_atlas.map.context import atlas_asset_types  # noqa: E402
-from novel_atlas.map.derived import derive_l1_regions, find_nodes_outside_regions  # noqa: E402
+from novel_atlas.map.derived import (apply_local_bulges, derive_l1_regions,  # noqa: E402
+                                     find_nodes_outside_regions)
 from novel_atlas.map.organic import (apply_organic_layout, generate_region_organic)  # noqa: E402
 from novel_atlas.map.overlap import find_region_overlaps, region_bbox, region_contains  # noqa: E402
 
@@ -110,6 +112,148 @@ class OrganicBoundaryTest(unittest.TestCase):
         data = {"meta": {"chapters": 5}, "places": places, "entities": [], "map_layout": layout}
         result = atlas_map.audit_data(data, ROOT)
         self.assertTrue(any(".parts[0].polygon" in e for e in result["errors"]), result["errors"])
+
+
+class LocalBulgeTest(unittest.TestCase):
+    def _base(self):
+        main = [[20, 20], [40, 20], [40, 40], [20, 40]]
+        island = [[50, 20], [56, 20], [56, 26], [50, 26]]
+        return {"id": "r_a", "name": "甲洲", "shape": "land", "layer": "p_a",
+                "polygon": main, "parts": [{"polygon": main}, {"polygon": island}]}
+
+    def test_no_bulge_when_nodes_inside_and_island_nodes_do_not_bulge_main(self):
+        r = self._base()
+        out = apply_local_bulges(r, [(25, 25), (35, 35), (53, 23)])
+        self.assertEqual(out["polygon"], r["polygon"])
+        self.assertEqual(out["parts"], r["parts"])
+
+    def test_outside_node_bulges_locally_and_keeps_other_vertices_and_islands(self):
+        r = self._base()
+        node = (48, 30)
+        out = apply_local_bulges(r, [(30, 30), node])
+        self.assertNotEqual(out["polygon"], r["polygon"])
+        self.assertTrue(region_contains(out, node[0], node[1]))
+        self.assertEqual(out["parts"][1], r["parts"][1])
+        # 节点在正右方；矩形四角都在 lobe 角度之外，原顶点应原样保留
+        out_pts = [tuple(p) for p in out["polygon"]]
+        for p in r["polygon"]:
+            self.assertIn(tuple(p), out_pts)
+        self.assertGreater(max(p[0] for p in out["polygon"]), node[0])
+
+    def test_far_drag_has_no_limit_and_returns_to_base_when_back_inside(self):
+        r = self._base()
+        far = (160, 30)
+        out = apply_local_bulges(r, [far])
+        self.assertTrue(region_contains(out, far[0], far[1]))
+        self.assertGreater(max(p[0] for p in out["polygon"]), far[0])
+        back = apply_local_bulges(r, [(30, 30)])
+        self.assertEqual(back["polygon"], r["polygon"])
+
+    def test_bulge_on_organic_base_only_changes_local_arc(self):
+        places, layout = OrganicBoundaryTest()._fixture()
+        by_id = {p["id"]: p for p in places}
+        base = generate_region_organic(layout["regions"][0], layout["nodes"], places, by_id)
+        r = {"id": "r_land", "name": "甲洲", "shape": "land", "layer": "p_land", **base}
+        far = (60, 30)
+        out = apply_local_bulges(r, [(25, 25), (30, 28), (28, 35), far])
+        self.assertTrue(region_contains(out, far[0], far[1]))
+        self.assertEqual(out["parts"][1:], r["parts"][1:])
+        # 与节点方向夹角超过 lobe 半宽的底形顶点保持不变
+        cx = sum(p[0] for p in base["polygon"]) / len(base["polygon"])
+        cy = sum(p[1] for p in base["polygon"]) / len(base["polygon"])
+        th0 = math.atan2(far[1] - cy, far[0] - cx)
+        out_set = {tuple(p) for p in out["polygon"]}
+        kept = 0
+        for x, y in base["polygon"]:
+            d = abs((math.atan2(y - cy, x - cx) - th0 + math.pi) % (2 * math.pi) - math.pi)
+            if d > 0.5:
+                self.assertIn((x, y), out_set)
+                kept += 1
+        self.assertGreater(kept, 100)
+
+
+@unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")
+class LocalBulgeViewerTest(unittest.TestCase):
+    def test_viewer_bulge_matches_python_and_restores_on_drag(self):
+        main = [[20, 20], [40, 20], [40, 40], [20, 40]]
+        island = [[50, 20], [56, 20], [56, 26], [50, 26]]
+        region_a = {"id": "r_a", "name": "甲洲", "shape": "land", "layer": "p_land",
+                    "polygon": main, "parts": [{"polygon": main}, {"polygon": island}]}
+        region_b = {"id": "r_b", "name": "乙洲", "shape": "land", "layer": "p_other",
+                    "polygon": [[70, 70], [85, 70], [85, 85], [70, 85]]}
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [],
+            "places": [place("p_land", "甲洲", 1), place("p_city", "甲城", 3, "p_land"),
+                       place("p_other", "乙洲", 1), place("p_other_city", "乙城", 3, "p_other")],
+            "relations": [], "spatial_relations": [],
+            "map_layout": {"mode": "schematic", "canvas": [100, 100],
+                           "note": "示意坐标，非经纬度",
+                           "regions": [region_a, region_b],
+                           "nodes": [node("p_city", 30, 30, "p_land"),
+                                     node("p_other_city", 78, 78, "p_other")]},
+        }
+        body = r'''
+          const m = api.build();
+          const regA = m.regions.find(r => r.id === 'r_a');
+          const regB = m.regions.find(r => r.id === 'r_b');
+          const basePoly = JSON.parse(JSON.stringify(regA.polygon));
+          const otherPoly = JSON.parse(JSON.stringify(regB.polygon));
+          const baseIsland = JSON.parse(JSON.stringify(regA.parts[1]));
+          api.blockMove('p_city', null, 12, 0);
+          const moved = JSON.parse(JSON.stringify(regA.polygon));
+          const statusMoved = api.nodeRegionStatus('p_city');
+          const otherAfter = JSON.parse(JSON.stringify(regB.polygon));
+          const islandAfter = JSON.parse(JSON.stringify(regA.parts[1]));
+          api.blockMove('p_city', null, -12, 0);
+          const restored = JSON.parse(JSON.stringify(regA.polygon));
+          process.stdout.write(JSON.stringify({
+            basePoly, moved, restored, otherPoly, otherAfter,
+            baseIsland, islandAfter, statusMoved
+          }));
+        '''
+        out = harness.run_viewer(data, body)
+        self.assertEqual(out["basePoly"], main)
+        self.assertEqual(out["restored"], main)
+        self.assertEqual(out["otherAfter"], out["otherPoly"])
+        self.assertEqual(out["islandAfter"], out["baseIsland"])
+        self.assertTrue(out["statusMoved"]["inside"])
+        self.assertEqual(out["statusMoved"]["regionId"], "r_a")
+        self.assertGreater(max(p[0] for p in out["moved"]), 42)
+        py = apply_local_bulges(region_a, [(42, 30)])["polygon"]
+        self.assertEqual(len(out["moved"]), len(py))
+        for a, b in zip(out["moved"], py):
+            self.assertAlmostEqual(a[0], b[0], delta=0.01)
+            self.assertAlmostEqual(a[1], b[1], delta=0.01)
+
+    def test_viewer_far_drag_has_no_distance_limit(self):
+        main = [[20, 20], [40, 20], [40, 40], [20, 40]]
+        region_a = {"id": "r_a", "name": "甲洲", "shape": "land", "layer": "p_land",
+                    "polygon": main}
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [],
+            "places": [place("p_land", "甲洲", 1), place("p_city", "甲城", 3, "p_land")],
+            "relations": [], "spatial_relations": [],
+            "map_layout": {"mode": "schematic", "canvas": [100, 100],
+                           "note": "示意坐标，非经纬度",
+                           "regions": [region_a],
+                           "nodes": [node("p_city", 30, 30, "p_land")]},
+        }
+        out = harness.run_viewer(data, r'''
+          api.setCanvasMode('free');
+          const m = api.build();
+          const reg = m.regions.find(r => r.id === 'r_a');
+          api.blockMove('p_city', null, 140, 0);
+          const status = api.nodeRegionStatus('p_city');
+          const xs = reg.polygon.map(p => p[0]);
+          process.stdout.write(JSON.stringify({
+            status, maxX: Math.max(...xs), nodeX: api.nodes()[0].x
+          }));
+        ''')
+        self.assertAlmostEqual(out["nodeX"], 170, delta=0.01)
+        self.assertTrue(out["status"]["inside"])
+        self.assertGreater(out["maxX"], 170)
 
 
 @unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")

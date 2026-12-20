@@ -43,7 +43,7 @@
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
 | `atlas_map.py` | skill 主流程 | `novel_atlas/map/` | `atlas/` | `atlas/spatial.json`、`site/index.html` |
-| `map_organic.py` | skill 主流程 | `novel_atlas/map/organic.py` | 书根 `spatial.json`、`atlas/places.json` | 书根 `spatial.json`（`regions[].polygon` / `parts`） |
+| `map_organic.py` | skill 主流程 | `novel_atlas/map/organic.py` | 书根 `spatial.json`、`atlas/places.json` | 书根 `spatial.json`（为有节点的 L1 补固定有机底形：`regions[].polygon` / `parts`） |
 | `build.py` | skill 主流程 | `novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `site/index.html` |
 | `export.py` | skill 主流程 | `novel_atlas/export/` | `atlas/` | `export/` |
 | `slices.py` | 查询与预览 | `novel_atlas/store.py` | `atlas/` | 终端 |
@@ -89,7 +89,7 @@
 1. `template/50-map-model.js` —— 建模；`attrs` 里的布局类键要加进 `LAYOUT_ATTR_KEYS`，否则会被 `attrs_safe` 整体替换掉
 2. `template/60-map-surface.js` —— 绘制
 3. `skills/novel-atlas/references/web-contract.md` + `schema-spatial.md` —— 字段契约
-4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同级区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，派生 L1 区块与节点最终位置由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/凸包；节点不在所属区块边界内也由该模块判定
+4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同级区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，节点最终位置与固定底形 + 局部鼓包的有效边界由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/凸包/鼓包（无底形书的派生 L1 也由该模块生成）；节点不在所属区块有效边界内也由该模块判定
 5. `tests/` —— 建模与审计各一条
 
 ### 加一个 atlas 域

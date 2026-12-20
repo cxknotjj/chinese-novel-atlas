@@ -73,7 +73,8 @@
   }
   function mapBeginBlockDrag(px, py, node, region) {
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
-    const rootId = node ? node.id : (region ? (region.layer || null) : null);
+    const regionPlace = region ? map2dRegionPlace(region) : null;
+    const rootId = node ? node.id : (region ? ((regionPlace && regionPlace.id) || region.layer || null) : null);
     const regionId = node ? null : (region ? region.id : null);
     return {
       nodeId: node ? node.id : null,
@@ -93,8 +94,7 @@
     const dy = (my - mapView.y) / ky - st.startY;
     const stepX = dx - st.applied.x, stepY = dy - st.applied.y;
     if (!stepX && !stepY) return;
-    map2dTranslateLayout(MAP_LAYOUT, st.rootId, st.regionId, stepX, stepY);
-    map2dTranslateModel(st.rootId, st.regionId, stepX, stepY);
+    map2dApplyBlockMove(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
     // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
     if (MAP_LAYOUT && !atlasFreeCanvas()) {

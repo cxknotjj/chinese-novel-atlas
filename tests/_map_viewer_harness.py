@@ -86,6 +86,7 @@ _EPILOGUE = r'''
       return MAP_LAYOUT;
     },
     translateModel: (rootId, regionId, dx, dy) => map2dTranslateModel(rootId, regionId, dx, dy),
+    blockMove: (rootId, regionId, dx, dy) => map2dApplyBlockMove(rootId, regionId, dx, dy),
     blockBounds: (rootId, regionId) => map2dBlockBounds(MAP_LAYOUT, rootId, regionId),
     blockMetrics: id => map2dBlockMetrics(id),
     blockRegionOf: id => { const r = map2dBlockRegionOf(id); return r ? r.id : null; },

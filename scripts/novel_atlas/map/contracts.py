@@ -31,6 +31,12 @@ REGION_OVERLAP_MIN_RATIO = 0.005
 REGION_OVERLAP_GRID = 64
 REGION_MIN_WIDTH = 8.0
 REGION_MIN_HEIGHT = 8.0
+# 固定底形 + 运行时局部鼓包（与 template/50-map-model.js 的 ATLAS_LOCAL_BULGE_* 同值）
+REGION_BULGE_MARGIN = 0.9
+REGION_BULGE_HALF_WIDTH = 0.32
+REGION_BULGE_PLATEAU = 0.06
+REGION_BULGE_GRID = 720
+REGION_BULGE_STEP_DEG = 1.0
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
                  "travel_path", "road", "river", "separated_by", "in_between")
@@ -80,13 +86,21 @@ MAP_CONTRACT_ROWS = (
      + " / ".join(f"`{v}`" for v in STAMP_W_BUILDING_STAMP_IDS)
      + f"）默认 {STAMP_W_BUILDING_DEFAULT}",
      " / ".join(f"{k} {v}" for k, v in STAMP_W_DEFAULTS.items())),
-    ("同级区块重叠判定", f"同一 `level` 的手写区域多边形与渲染期派生 L1 区块（子树节点坐标凸包）"
-     f"经向外圆角后采样求交；交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning"
-     "（占较小块比例）", "—"),
-    ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的圆角边界内；"
-     "不在时审计 warning、编排检查器提示", "—"),
+    ("区块固定底形与局部鼓包", "`regions[].polygon/parts` 为固定有机底形；运行时节点落在底形"
+     f"（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 {REGION_BULGE_PLATEAU:g} rad、"
+     f"半宽 {REGION_BULGE_HALF_WIDTH:g} rad、节点外留 {REGION_BULGE_MARGIN:g} 余量，"
+     f"{REGION_BULGE_STEP_DEG:g}° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；"
+     "节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界", "—"),
+    ("`map_organic.py` 底形生成", "为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + "
+     "固定种子径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区、同级互收边；"
+     "直接覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`", "—"),
+    ("同级区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界；无底形的派生 L1 区块"
+     "按子树节点坐标凸包）采样求交；交集面积 ≥ 较小块 "
+     f"{REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
+    ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"
+     "有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示", "—"),
     ("派生 L1 最小宽高", f"派生 L1 区块包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
-     "以包围盒中心为轴放大到最小宽高", "—"),
+     "生成带固定种子噪声的椭圆有机外轮廓归一化到最小宽高，再与原多边形取凸包", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),
     ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",

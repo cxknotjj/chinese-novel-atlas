@@ -323,8 +323,8 @@ class RegionByLandmarksTest(unittest.TestCase):
         self.assertLess(guo["area"], 60 * 40, "上限之内仍按半径成形，不照搬手写的长方形")
         self.assertGreater(guo["area"], 200)
 
-    def test_authored_l2_outside_parent_is_kept(self):
-        """手写的 L2 整体落在父级手写轮廓之外：以作者画的为准，不再被父级裁没。"""
+    def test_l1_parent_bulges_to_include_l2_outside_parent(self):
+        """子区域节点在父级底形外：父级 L1 局部鼓包把子节点包进来，子区域仍按手写轮廓成形。"""
         places = [place("p_sea", "甲海", 1, branch="ocean"), place("p_dian", "甲秘境", 2, "p_sea", branch="realm"),
                   place("p_nei", "甲内殿", 3, "p_dian", branch="realm")]
         sea = {"id": "r_sea", "name": "甲海", "shape": "sea", "layer": "p_sea",
@@ -332,11 +332,22 @@ class RegionByLandmarksTest(unittest.TestCase):
         mine = {"id": "r_dian", "name": "甲秘境", "shape": "void", "layer": "p_dian",
                 "polygon": [[40, 80], [60, 80], [60, 95], [40, 95]]}
         nodes = [node("p_dian", 50, 88, layer="p_sea"), node("p_nei", 50, 88, layer="p_sea")]
-        out = run(book(places, nodes, regions=[sea, mine]))
-        dian = self._region(out, "p_dian")
-        self.assertEqual(dian["cap"], "authored")
-        self.assertGreater(dian["area"], 60, "面没有被父级海域裁空：半径 4.8 的椭圆与手写轮廓的交集还在")
-        self.assertLess(dian["area"], 20 * 15, "仍受手写轮廓约束，没有超出作者画的那块")
+        body = r'''
+          const m = api.build();
+          const seaR = m.regions.find(r => r.layer === 'p_sea');
+          const dianR = m.regions.find(r => r.layer === 'p_dian');
+          process.stdout.write(JSON.stringify({
+            seaMaxY: Math.max(...seaR.polygon.map(p => p[1])),
+            dianCap: dianR.cap || null,
+            dianArea: Math.abs(api.area(dianR.polygon))
+          }));
+        '''
+        out = harness.run_viewer(book(places, nodes, regions=[sea, mine]), body)
+        self.assertGreater(out["seaMaxY"], 88, "父级底形在子节点方向局部鼓包")
+        self.assertIsNone(out["dianCap"], "父级已包住子节点，不再需要 authored 越界兜底")
+        self.assertGreater(out["dianArea"], 60,
+                           "面没有被父级海域裁空：半径 4.8 的椭圆与手写轮廓的交集还在")
+        self.assertLess(out["dianArea"], 20 * 15, "仍受手写轮廓约束，没有超出作者画的那块")
 
     def test_radius_follows_region_radius_config(self):
         body = """

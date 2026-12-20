@@ -7597,6 +7597,289 @@ body::before {
     const area = Math.min((x1 - x0) * (y1 - y0) * hit / (N * N), denom);
     return { area, ratio: area / denom };
   }
+  /* ---------- 固定有机底形 + 运行时局部鼓包 ----------
+     底形存在 regions[].polygon/parts；节点在底形外时，只在该方向做一个平顶余弦窗 lobe，
+     其他底形顶点保持原样；节点回到/拖进底形内时恢复底形。与 Python derived.py 同口径。 */
+  const ATLAS_LOCAL_BULGE_MARGIN = 0.9;
+  const ATLAS_LOCAL_BULGE_HALF_WIDTH = 0.32;
+  const ATLAS_LOCAL_BULGE_PLATEAU = 0.06;
+  const ATLAS_LOCAL_BULGE_GRID = 720;
+  const ATLAS_LOCAL_BULGE_STEP = Math.PI * 2 / 360;
+  const ATLAS_LOCAL_BULGE_TAU = Math.PI * 2;
+  function atlasRound2(v) { return Math.floor(v * 100 + 0.5) / 100; }
+  function atlasClonePoly(poly) {
+    return Array.isArray(poly) ? poly.map(p => [p[0], p[1]]) : [];
+  }
+  function atlasClonePart(part) {
+    const out = Object.assign({}, part, { polygon: atlasClonePoly(part && part.polygon) });
+    if (part && Array.isArray(part.holes)) out.holes = part.holes.map(atlasClonePoly);
+    return out;
+  }
+  function atlasPolyCentroid(poly) {
+    let area = 0, cx = 0, cy = 0;
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const x1 = poly[i][0], y1 = poly[i][1];
+      const x2 = poly[(i + 1) % n][0], y2 = poly[(i + 1) % n][1];
+      const cr = x1 * y2 - x2 * y1;
+      area += cr; cx += (x1 + x2) * cr; cy += (y1 + y2) * cr;
+    }
+    if (Math.abs(area) < 1e-9) {
+      let sx = 0, sy = 0;
+      poly.forEach(p => { sx += p[0]; sy += p[1]; });
+      return [sx / n, sy / n];
+    }
+    return [cx / (3 * area), cy / (3 * area)];
+  }
+  function atlasRayPolyRadius(poly, cx, cy, dx, dy) {
+    let best = Infinity;
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const ax = poly[i][0], ay = poly[i][1];
+      const bx = poly[(i + 1) % n][0], by = poly[(i + 1) % n][1];
+      const ex = bx - ax, ey = by - ay;
+      const den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-12) continue;
+      const qx = ax - cx, qy = ay - cy;
+      const t = (qx * ey - qy * ex) / den;
+      const u = (qx * dy - qy * dx) / den;
+      if (t > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 && t < best) best = t;
+    }
+    return Number.isFinite(best) ? best : 0;
+  }
+  function atlasRegionBaseContains(basePoly, baseParts, pt) {
+    const parts = (Array.isArray(baseParts) && baseParts.length)
+      ? baseParts : [{ polygon: basePoly, holes: [] }];
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const poly = part && part.polygon;
+      if (!Array.isArray(poly) || poly.length < 3) continue;
+      if (!atlas2dPolyContains(pt, poly)) continue;
+      const holes = Array.isArray(part.holes) ? part.holes : [];
+      if (holes.some(h => Array.isArray(h) && h.length >= 3 && atlas2dPolyContains(pt, h))) continue;
+      return true;
+    }
+    return false;
+  }
+  function atlasLocalBulgeGeometry(basePoly, baseParts, nodePts) {
+    if (!Array.isArray(basePoly) || basePoly.length < 3) return null;
+    const c = atlasPolyCentroid(basePoly);
+    const cx = c[0], cy = c[1];
+    let area = 0;
+    for (let i = 0; i < basePoly.length; i++) {
+      const a = basePoly[i], b = basePoly[(i + 1) % basePoly.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    const reversed = area < 0;
+    const ring = (reversed ? basePoly.slice().reverse() : basePoly).map(p => [p[0], p[1]]);
+    const n = ring.length;
+    const rayR = th => atlasRayPolyRadius(ring, cx, cy, Math.cos(th), Math.sin(th));
+    const lobes = [];
+    (nodePts || []).forEach(pt => {
+      const dx = pt[0] - cx, dy = pt[1] - cy;
+      const r = Math.hypot(dx, dy);
+      if (r < 1e-9) return;
+      const th = ((Math.atan2(dy, dx) % ATLAS_LOCAL_BULGE_TAU) + ATLAS_LOCAL_BULGE_TAU) % ATLAS_LOCAL_BULGE_TAU;
+      // 只在节点确实落在底形（含离岸小岛）之外时鼓包：拖动中仍在底形内则边界保持不变
+      if (!atlasRegionBaseContains(basePoly, baseParts, [pt[0], pt[1]])) {
+        lobes.push([th, r + ATLAS_LOCAL_BULGE_MARGIN]);
+      }
+    });
+    if (!lobes.length) return null;
+    const angDiff = (a, b) => {
+      const d = Math.abs(a - b) % ATLAS_LOCAL_BULGE_TAU;
+      return d > Math.PI ? ATLAS_LOCAL_BULGE_TAU - d : d;
+    };
+    const win = d => {
+      if (d <= ATLAS_LOCAL_BULGE_PLATEAU) return 1;
+      if (d >= ATLAS_LOCAL_BULGE_HALF_WIDTH) return 0;
+      return 0.5 * (1 + Math.cos(Math.PI * (d - ATLAS_LOCAL_BULGE_PLATEAU)
+        / (ATLAS_LOCAL_BULGE_HALF_WIDTH - ATLAS_LOCAL_BULGE_PLATEAU)));
+    };
+    const lobeR = th => {
+      let best = 0;
+      for (let i = 0; i < lobes.length; i++) {
+        const v = lobes[i][1] * win(angDiff(th, lobes[i][0]));
+        if (v > best) best = v;
+      }
+      return best;
+    };
+    const fAt = th => lobeR(th) - rayR(th);
+    const M = ATLAS_LOCAL_BULGE_GRID;
+    const step = ATLAS_LOCAL_BULGE_TAU / M;
+    const fs = new Array(M);
+    let any = false;
+    for (let k = 0; k < M; k++) {
+      fs[k] = fAt(k * step);
+      if (fs[k] > 0) any = true;
+    }
+    if (!any) return null;
+    const intervals = [];
+    let k0 = -1;
+    for (let k = 0; k < M; k++) if (fs[k] <= 0) { k0 = k; break; }
+    if (k0 === -1) {
+      intervals.push([0, ATLAS_LOCAL_BULGE_TAU]);
+    } else {
+      let t = 0;
+      while (t < M) {
+        if (fs[(k0 + t) % M] <= 0) { t++; continue; }
+        const start = t;
+        while (t < M && fs[(k0 + t) % M] > 0) t++;
+        let a0 = (k0 + start - 1) * step, a1 = (k0 + start) * step;
+        let lo = 0, hi = 1;
+        for (let it = 0; it < 30; it++) {
+          const mid = (lo + hi) / 2;
+          if (fAt(a0 + (a1 - a0) * mid) > 0) hi = mid; else lo = mid;
+        }
+        const left = a0 + (a1 - a0) * hi;
+        let b0 = (k0 + t - 1) * step, b1 = (k0 + t) * step;
+        lo = 0; hi = 1;
+        for (let it = 0; it < 30; it++) {
+          const mid = (lo + hi) / 2;
+          if (fAt(b0 + (b1 - b0) * mid) > 0) lo = mid; else hi = mid;
+        }
+        const right = b0 + (b1 - b0) * lo;
+        intervals.push([left, right]);
+      }
+    }
+    const samples = [];
+    intervals.forEach(([a, b]) => {
+      const span = b - a;
+      const cnt = Math.max(2, Math.ceil(span / ATLAS_LOCAL_BULGE_STEP));
+      for (let i = 0; i <= cnt; i++) {
+        const th = a + span * i / cnt;
+        const R = Math.max(rayR(th), lobeR(th));
+        samples.push({
+          th: ((th % ATLAS_LOCAL_BULGE_TAU) + ATLAS_LOCAL_BULGE_TAU) % ATLAS_LOCAL_BULGE_TAU,
+          pt: [atlasRound2(cx + Math.cos(th) * R), atlasRound2(cy + Math.sin(th) * R)]
+        });
+      }
+    });
+    const verts = [];
+    for (let i = 0; i < n; i++) {
+      const x = ring[i][0], y = ring[i][1];
+      const dx = x - cx, dy = y - cy;
+      const r = Math.hypot(dx, dy);
+      const th = ((Math.atan2(dy, dx) % ATLAS_LOCAL_BULGE_TAU) + ATLAS_LOCAL_BULGE_TAU) % ATLAS_LOCAL_BULGE_TAU;
+      const lr = r > 1e-9 ? lobeR(th) : 0;
+      let vx = x, vy = y;
+      if (lr > r + 1e-9) {
+        vx = atlasRound2(cx + Math.cos(th) * lr);
+        vy = atlasRound2(cy + Math.sin(th) * lr);
+      }
+      verts.push({ th, pt: [vx, vy] });
+    }
+    const buckets = Array.from({ length: n }, () => []);
+    samples.forEach(s => {
+      let bestEdge = -1, bestDelta = Infinity, bestT = 0;
+      for (let i = 0; i < n; i++) {
+        const th0 = verts[i].th, th1 = verts[(i + 1) % n].th;
+        let delta = (th1 - th0 + ATLAS_LOCAL_BULGE_TAU) % ATLAS_LOCAL_BULGE_TAU;
+        if (delta < 1e-9) delta = ATLAS_LOCAL_BULGE_TAU;
+        if (delta > Math.PI) continue;
+        const tt = (s.th - th0 + ATLAS_LOCAL_BULGE_TAU) % ATLAS_LOCAL_BULGE_TAU;
+        if (tt <= delta + 1e-9 && delta < bestDelta) {
+          bestDelta = delta; bestEdge = i; bestT = tt;
+        }
+      }
+      if (bestEdge < 0) {
+        let bd = Infinity;
+        for (let i = 0; i < n; i++) {
+          const d = Math.abs((s.th - verts[i].th + Math.PI) % ATLAS_LOCAL_BULGE_TAU - Math.PI);
+          if (d < bd) { bd = d; bestEdge = i; bestT = 0; }
+        }
+      }
+      buckets[bestEdge].push({ t: bestT, pt: s.pt });
+    });
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push(verts[i].pt);
+      buckets[i].sort((a, b) => a.t - b.t).forEach(s => out.push(s.pt));
+    }
+    if (reversed) out.reverse();
+    let partsOut = null;
+    if (Array.isArray(baseParts) && baseParts.length) {
+      partsOut = baseParts.map((part, idx) => {
+        const np = Object.assign({}, part);
+        if (idx === 0) np.polygon = out.map(p => [p[0], p[1]]);
+        else if (Array.isArray(part.polygon)) np.polygon = atlasClonePoly(part.polygon);
+        if (Array.isArray(part.holes)) np.holes = part.holes.map(atlasClonePoly);
+        return np;
+      });
+    }
+    return { polygon: out, parts: partsOut };
+  }
+  function atlasRegionBaseGeometry(r) {
+    const hasParts = Array.isArray(r.parts) && r.parts.length > 0;
+    const rawPoly = (Array.isArray(r.polygon) && r.polygon.length >= 3)
+      ? r.polygon : (hasParts && r.parts[0] ? r.parts[0].polygon : r.polygon);
+    const poly = hasParts
+      ? atlasClonePoly(rawPoly)
+      : atlasClonePoly(atlasRoundPolygon(rawPoly || [], ATLAS_REGION_ROUND_RADIUS));
+    let parts = null;
+    if (hasParts) {
+      parts = r.parts.map(atlasClonePart);
+      parts[0].polygon = atlasClonePoly(poly);
+    }
+    return { polygon: poly, parts };
+  }
+  function map2dRegionNodePoints(r, nodes) {
+    const own = map2dRegionPlace(r);
+    if (!own) return [];
+    const sub = mapSubtree(own.id);
+    const pts = [];
+    (nodes || []).forEach(n => { if (sub.has(n.id)) pts.push([n.x, n.y]); });
+    return pts;
+  }
+  function atlasRegionWithLocalBulges(r, nodes) {
+    const base = r._base;
+    if (!base || !Array.isArray(base.polygon) || base.polygon.length < 3) return r;
+    const out = atlasLocalBulgeGeometry(base.polygon, base.parts, map2dRegionNodePoints(r, nodes));
+    const reg = Object.assign({}, r);
+    if (!out) {
+      reg.polygon = atlasClonePoly(base.polygon);
+      if (base.parts) reg.parts = base.parts.map(atlasClonePart);
+      else delete reg.parts;
+      return reg;
+    }
+    reg.polygon = out.polygon;
+    if (out.parts) reg.parts = out.parts;
+    else if (base.parts) reg.parts = base.parts.map(atlasClonePart);
+    return reg;
+  }
+  function mapRefreshLocalRegions(rootId, regionId) {
+    if (!mapModel || !mapModel.map2d) return;
+    const moved = mapSubtree(rootId);
+    const movedNodeIds = new Set();
+    (mapModel.nodes || []).forEach(n => {
+      if (moved.has(n.id) || (n.layer && moved.has(n.layer))) movedNodeIds.add(n.id);
+    });
+    (mapModel.regions || []).forEach(r => {
+      if (!r._base || r.derived) return;
+      const own = map2dRegionPlace(r);
+      let affected = !!(regionId && r.id === regionId) || !!(r.layer && moved.has(r.layer));
+      if (!affected && own) {
+        const sub = mapSubtree(own.id);
+        movedNodeIds.forEach(nid => { if (sub.has(nid)) affected = true; });
+      }
+      if (!affected) return;
+      const out = atlasLocalBulgeGeometry(r._base.polygon, r._base.parts,
+        map2dRegionNodePoints(r, mapModel.nodes));
+      if (!out) {
+        r.polygon = atlasClonePoly(r._base.polygon);
+        if (r._base.parts) r.parts = r._base.parts.map(atlasClonePart);
+      } else {
+        r.polygon = out.polygon;
+        if (out.parts) r.parts = out.parts;
+        else if (r._base.parts) r.parts = r._base.parts.map(atlasClonePart);
+      }
+    });
+  }
+  function map2dApplyBlockMove(rootId, regionId, dx, dy) {
+    map2dTranslateLayout(MAP_LAYOUT, rootId, regionId, dx, dy);
+    map2dTranslateModel(rootId, regionId, dx, dy);
+    mapRefreshLocalRegions(rootId, regionId);
+  }
   // 区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
   // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同级重叠。
   function map2dRegionPlace(r) {
@@ -7755,6 +8038,15 @@ body::before {
         if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
         (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
       });
+      if (r._base) {
+        if (Array.isArray(r._base.polygon)) {
+          r._base.polygon = r._base.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        }
+        (r._base.parts || []).forEach(part => {
+          if (part && Array.isArray(part.polygon)) part.polygon = part.polygon.map(p => [p[0] + dx, p[1] + dy]);
+          (part && part.holes || []).forEach(h => { if (Array.isArray(h)) h.forEach(p => { p[0] += dx; p[1] += dy; }); });
+        });
+      }
       if (Array.isArray(r.label_at)) r.label_at = [r.label_at[0] + dx, r.label_at[1] + dy];
     });
     (mapModel.political || []).forEach(pr => {
@@ -8741,10 +9033,16 @@ body::before {
     const sliceFiltered = !!(slice && (sliceNodes.size || sliceRegions.size));
     const authoredRegions = (MAP_LAYOUT.regions || [])
       .filter(r => !sliceRegions.size || !sliceFiltered || sliceRegions.has(r.id))
-      .map(r => Object.assign({}, r, {
-        polygon: (Array.isArray(r.polygon) && !(Array.isArray(r.parts) && r.parts.length))
-          ? atlasRoundPolygon(r.polygon, ATLAS_REGION_ROUND_RADIUS) : r.polygon
-      }));
+      .map(r => {
+        const base = atlasRegionBaseGeometry(r);
+        const reg = Object.assign({}, r, {
+          polygon: atlasClonePoly(base.polygon),
+          _base: base
+        });
+        if (base.parts) reg.parts = base.parts.map(atlasClonePart);
+        else delete reg.parts;
+        return reg;
+      });
     const rawNodes = (MAP_LAYOUT.nodes || []).filter(n => placeById.has(n.place)).filter(n => {
       if (!sliceFiltered) return true;
       if (sliceNodes.has(n.place)) return true;
@@ -8966,7 +9264,9 @@ body::before {
     (MAP_LAYOUT.regions || []).forEach(r => { if (r.layer) availLayers.add(r.layer); });
     // 当前选中层在本数据中不存在时，回退「全部」，不得整层隐藏成空
     const layerFilter = (map2dLayer === 'all' || availLayers.has(map2dLayer)) ? map2dLayer : 'all';
-    let regions = buildAtlasRegions(nodes, authoredRegions);
+    // 固定底形 + 节点局部鼓包：节点都在底形内时结果与底形逐点一致
+    const effectiveAuthored = authoredRegions.map(r => atlasRegionWithLocalBulges(r, nodes));
+    let regions = buildAtlasRegions(nodes, effectiveAuthored);
     if (layerFilter !== 'all') {
       // 选中某层时，祖先容器必须保留，否则 L1 底形会整块消失
       const keep = new Set([layerFilter]);
@@ -11645,7 +11945,8 @@ body::before {
   }
   function mapBeginBlockDrag(px, py, node, region) {
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
-    const rootId = node ? node.id : (region ? (region.layer || null) : null);
+    const regionPlace = region ? map2dRegionPlace(region) : null;
+    const rootId = node ? node.id : (region ? ((regionPlace && regionPlace.id) || region.layer || null) : null);
     const regionId = node ? null : (region ? region.id : null);
     return {
       nodeId: node ? node.id : null,
@@ -11665,8 +11966,7 @@ body::before {
     const dy = (my - mapView.y) / ky - st.startY;
     const stepX = dx - st.applied.x, stepY = dy - st.applied.y;
     if (!stepX && !stepY) return;
-    map2dTranslateLayout(MAP_LAYOUT, st.rootId, st.regionId, stepX, stepY);
-    map2dTranslateModel(st.rootId, st.regionId, stepX, stepY);
+    map2dApplyBlockMove(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
     // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
     if (MAP_LAYOUT && !atlasFreeCanvas()) {

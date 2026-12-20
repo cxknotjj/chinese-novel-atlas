@@ -1,7 +1,9 @@
-"""代码生成不规则区块边界：节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛。
+"""代码生成不规则区块底形：节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛。
 
-输出直接覆盖 `regions[].polygon`（主岛）并写入 `regions[].parts`（主岛 + 小岛），
-不保留原始多边形。固定种子来自 region id，结果可复现；生成后由审计验证重叠与节点包含。
+为所有有节点的 L1 地点补齐固定底形（缺区域时自动补壳），输出直接覆盖
+`regions[].polygon`（主岛）并写入 `regions[].parts`（主岛 + 小岛），不保留原始多边形。
+固定种子来自 region id，结果可复现；生成后由审计验证重叠与节点包含。
+运行时在底形上按节点位置做局部鼓包（见 `derived.py::local_bulge_geometry`）。
 """
 
 from __future__ import annotations
@@ -10,8 +12,12 @@ import hashlib
 import math
 import random
 
-from .common import point_in_poly
+from .common import point_in_poly, poly_centroid, ray_poly_radius
+from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH
+from .derived import ensure_min_size
 from .overlap import _region_place, is_descendant
+
+OTHER_NODE_CLEAR = 1.0
 
 
 def _hull(points):
@@ -62,11 +68,49 @@ def _subtree_nodes(place_id, nodes, by_id):
             and isinstance(n.get("y"), (int, float))]
 
 
-def _region_inside_other(x, y, others):
-    for poly in others:
-        if point_in_poly(x, y, poly):
+def _poly_bbox(poly):
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _inside_any(x, y, items):
+    for (x0, y0, x1, y1), poly in items:
+        if x0 <= x <= x1 and y0 <= y <= y1 and point_in_poly(x, y, poly):
             return True
     return False
+
+
+def _shrink_out_of_avoid(ring, cx, cy, avoid_polys):
+    """把落入其他 L1 底形/节点安全区的顶点沿质心方向收回，保持不重叠。"""
+    if not avoid_polys:
+        return ring
+    items = [(_poly_bbox(poly), poly) for poly in avoid_polys]
+    if _inside_any(cx, cy, items):
+        return ring
+    out = []
+    for x, y in ring:
+        if not _inside_any(x, y, items):
+            out.append([x, y])
+            continue
+        lo, hi = 0.0, 1.0
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            if _inside_any(cx + (x - cx) * mid, cy + (y - cy) * mid, items):
+                hi = mid
+            else:
+                lo = mid
+        # 取整可能把点推回边界内，向质心再收一点直到确实在外
+        t = lo
+        px = py = 0.0
+        for _ in range(12):
+            px = round(cx + (x - cx) * t, 2)
+            py = round(cy + (y - cy) * t, 2)
+            if not _inside_any(px, py, items):
+                break
+            t *= 0.995
+        out.append([px, py])
+    return out
 
 
 def _make_island(cx, cy, size, rng):
@@ -85,7 +129,8 @@ def _make_island(cx, cy, size, rng):
 def generate_region_organic(region, nodes, places, by_id, *,
                             amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
                             pad=2.4, max_bays=3, max_islands=4,
-                            avoid_polys=None, contain_poly=None, n_ang=360):
+                            avoid_polys=None, main_avoid_polys=None,
+                            contain_poly=None, n_ang=360):
     """为一个手写区域生成不规则主岛 + 离岸小岛；返回 `{polygon, parts}` 或 None。"""
     own = _region_place(region, by_id, places)
     if not own:
@@ -203,6 +248,13 @@ def generate_region_organic(region, nodes, places, by_id, *,
                     hi = mid
             main_ring[idx] = [round(cx + dx * lo, 2), round(cy + dy * lo, 2)]
 
+    own_level = own.get("level") or 1
+    if own_level == 1:
+        main_ring = ensure_min_size(main_ring, REGION_MIN_WIDTH, REGION_MIN_HEIGHT,
+                                    region.get("id") or own["id"])
+    if main_avoid_polys:
+        main_ring = _shrink_out_of_avoid(main_ring, cx, cy, main_avoid_polys)
+
     others = list(avoid_polys or [])
     parts = [{"polygon": main_ring}]
     islands = []
@@ -211,9 +263,8 @@ def generate_region_organic(region, nodes, places, by_id, *,
     while len(islands) < islands_n and tries < 240:
         tries += 1
         th = rng2.uniform(0, math.tau)
-        idx = int(round(th / math.tau * n_ang)) % n_ang
         size = rng2.uniform(1.6, 3.2)
-        dist = radii[idx] + rng2.uniform(2.2, 4.5) + size
+        dist = ray_poly_radius(main_ring, cx, cy, math.cos(th), math.sin(th)) + rng2.uniform(2.2, 4.5) + size
         x = cx + math.cos(th) * dist
         y = cy + math.sin(th) * dist
         if not (3.5 <= x <= 96.5 and 3.5 <= y <= 96.5):
@@ -235,14 +286,60 @@ def generate_region_organic(region, nodes, places, by_id, *,
     return {"polygon": main_ring, "parts": parts}
 
 
-def apply_organic_layout(layout, places, region_ids=None, **options):
-    """把 layout 中指定手写区域替换成生成的有机边界；返回变更的 region id 列表。"""
-    by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
+def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
+    """给还没有区域的 L1 地点补一个区域壳，后续统一生成有机底形。"""
     regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
+    existing_own = set()
+    for r in regions:
+        own = _region_place(r, by_id, places)
+        if own:
+            existing_own.add(own.get("id"))
+    l1_with_nodes = set()
+    for n in nodes:
+        cur = by_id.get(n.get("place"))
+        seen = set()
+        while cur and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            if cur.get("level") == 1:
+                l1_with_nodes.add(cur.get("id"))
+                break
+            cur = by_id.get(cur.get("parent"))
+    for l1 in sorted(l1_with_nodes):
+        if l1 in existing_own:
+            continue
+        place = by_id.get(l1)
+        if not place:
+            continue
+        pid = l1
+        rid = "r_" + (pid[2:] if pid.startswith("p_") else pid)
+        base_rid = rid
+        n = 1
+        while any(r.get("id") == rid for r in regions):
+            rid = f"{base_rid}_l1" if n == 1 else f"{base_rid}_l1{n}"
+            n += 1
+        if region_ids and rid not in region_ids:
+            continue
+        branch = place.get("branch")
+        regions.append({
+            "id": rid, "name": place.get("name") or pid,
+            "shape": "sea" if branch == "ocean" else ("void" if branch == "realm" else "land"),
+            "layer": pid,
+        })
+    layout["regions"] = regions
+    return regions
+
+
+def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True, **options):
+    """把 layout 中指定区域替换成生成的有机底形；返回变更的 region id 列表。"""
+    by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
+    regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
+    if include_missing_l1:
+        regions = _ensure_l1_regions(layout, places, nodes, by_id, region_ids)
     targets = [r for r in regions
                if (not region_ids or r.get("id") in region_ids)
-               and isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3]
+               and ((isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3)
+                    or not r.get("polygon"))]
     # 先大区域后小区域，方便子区域拿到父区块范围
     def own_level(r):
         own = _region_place(r, by_id, places)
@@ -271,6 +368,7 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
                         [max(xs) + pad, max(ys) + pad], [min(xs) - pad, max(ys) + pad]]
     changed = []
     generated = {}
+    target_ids = {r.get("id") for r in targets}
     for r in targets:
         own = _region_place(r, by_id, places)
         if not own:
@@ -287,8 +385,6 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
                              or pown.get("id") == own.get("id")):
                     contain_poly = (generated.get(pr.get("id")) or {}).get("polygon") or pr.get("polygon")
                     break
-        # 避让其他区域已有轮廓（含已生成的）
-        avoid = []
         cur = own
         own_l1 = None
         seen = set()
@@ -298,9 +394,17 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
                 own_l1 = cur.get("id")
                 break
             cur = by_id.get(cur.get("parent"))
-        for l1, box in l1_boxes.items():
-            if l1 != own_l1:
-                avoid.append(box)
+        # 离岸小岛避让：其他 L1 节点簇外框 + 其他区域轮廓（含已生成的）
+        avoid = [box for l1, box in l1_boxes.items() if l1 != own_l1]
+        # 主岛避让：其他 L1 节点的安全区（保证对方底形能包住自己的节点）+ 其他区域轮廓
+        main_avoid = []
+        for l1, pts in l1_nodes.items():
+            if l1 == own_l1:
+                continue
+            for x, y in pts:
+                h = OTHER_NODE_CLEAR
+                main_avoid.append([[x - h, y - h], [x + h, y - h],
+                                   [x + h, y + h], [x - h, y + h]])
         for pr in regions:
             if pr is r:
                 continue
@@ -314,15 +418,57 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
                 for part in g.get("parts") or []:
                     if isinstance(part.get("polygon"), list):
                         avoid.append(part["polygon"])
-            elif isinstance(pr.get("polygon"), list):
+                        main_avoid.append(part["polygon"])
+            elif pr.get("id") not in target_ids and isinstance(pr.get("polygon"), list):
                 avoid.append(pr["polygon"])
+                main_avoid.append(pr["polygon"])
         out = generate_region_organic(r, nodes, places, by_id,
-                                      avoid_polys=avoid, contain_poly=contain_poly,
-                                      **options)
+                                      avoid_polys=avoid, main_avoid_polys=main_avoid,
+                                      contain_poly=contain_poly, **options)
         if not out:
             continue
         r["polygon"] = out["polygon"]
         r["parts"] = out["parts"]
         generated[r.get("id")] = out
         changed.append(r.get("id"))
+    # 同级无祖先关系区块互相收边：消除径向取整、凹湾弦切造成的残余重叠
+    def level_of(reg):
+        o = _region_place(reg, by_id, places)
+        return (o.get("level") if o else None) or 1
+
+    def related(a, b):
+        oa = _region_place(a, by_id, places)
+        ob = _region_place(b, by_id, places)
+        if not oa or not ob:
+            return False
+        return (oa.get("id") == ob.get("id")
+                or is_descendant(oa.get("id"), ob.get("id"), by_id)
+                or is_descendant(ob.get("id"), oa.get("id"), by_id))
+
+    for _ in range(4):
+        moved = False
+        for r in targets:
+            if not isinstance(r.get("polygon"), list) or len(r["polygon"]) < 3:
+                continue
+            lv = level_of(r)
+            avoids = []
+            for o in regions:
+                if o is r or not isinstance(o.get("polygon"), list):
+                    continue
+                if level_of(o) != lv or related(r, o):
+                    continue
+                for part in o.get("parts") or [{"polygon": o["polygon"]}]:
+                    if isinstance(part.get("polygon"), list):
+                        avoids.append(part["polygon"])
+            if not avoids:
+                continue
+            cx, cy = poly_centroid(r["polygon"])
+            new_ring = _shrink_out_of_avoid(r["polygon"], cx, cy, avoids)
+            if new_ring != r["polygon"]:
+                r["polygon"] = new_ring
+                if isinstance(r.get("parts"), list) and r["parts"]:
+                    r["parts"][0]["polygon"] = new_ring
+                moved = True
+        if not moved:
+            break
     return changed

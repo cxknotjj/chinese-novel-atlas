@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import math
 
-from .common import point_in_poly
-from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH, STAMP_POLICIES
+from .common import point_in_poly, poly_centroid, ray_poly_radius
+from .contracts import (REGION_BULGE_GRID, REGION_BULGE_HALF_WIDTH, REGION_BULGE_MARGIN,
+                        REGION_BULGE_PLATEAU, REGION_BULGE_STEP_DEG, REGION_MIN_HEIGHT,
+                        REGION_MIN_WIDTH, STAMP_POLICIES)
 from .overlap import _region_place
 
 STAMP_SCALE = 1.4
@@ -33,6 +35,12 @@ L1_MARGIN = 0.9
 # 没有手写区块的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
 DERIVED_BOUND_MARGIN = 0.0
 REGION_ROUND_RADIUS = 2.2
+# 固定底形 + 运行时局部鼓包（常数来自 contracts.py，与 template/50-map-model.js 同值）
+LOCAL_BULGE_MARGIN = REGION_BULGE_MARGIN
+LOCAL_BULGE_HALF_WIDTH = REGION_BULGE_HALF_WIDTH
+LOCAL_BULGE_PLATEAU = REGION_BULGE_PLATEAU
+LOCAL_BULGE_GRID = REGION_BULGE_GRID
+LOCAL_BULGE_STEP = math.tau / (360.0 / REGION_BULGE_STEP_DEG)
 
 
 def round_region_polygon(poly, radius: float = REGION_ROUND_RADIUS):
@@ -174,6 +182,241 @@ def canonical_region(r: dict) -> dict:
     if not isinstance(poly, list) or len(poly) < 3:
         return r
     return dict(r, polygon=round_region_polygon(poly))
+
+
+def _round2(v: float) -> float:
+    """与 JS `Math.floor(v * 100 + 0.5) / 100` 同取整。"""
+    return math.floor(v * 100 + 0.5) / 100
+
+
+def _region_base_contains(base_poly, base_parts, x: float, y: float) -> bool:
+    if isinstance(base_parts, list) and base_parts:
+        for part in base_parts:
+            if not isinstance(part, dict):
+                continue
+            poly = part.get("polygon")
+            if not isinstance(poly, list) or len(poly) < 3 or not point_in_poly(x, y, poly):
+                continue
+            holes = part.get("holes") if isinstance(part.get("holes"), list) else []
+            if any(point_in_poly(x, y, h) for h in holes
+                   if isinstance(h, list) and len(h) >= 3):
+                continue
+            return True
+        return False
+    return point_in_poly(x, y, base_poly)
+
+
+def local_bulge_geometry(region: dict, node_points):
+    """固定底形 + 节点局部鼓包；无鼓包返回 None，否则返回 `{polygon, parts}`。
+
+    以主岛面积质心为极点：底形半径 base_r(θ)；每个节点在 (r, θ) 上若
+    `r + 0.9 > base_r(θ)` 就产生一个平顶余弦窗 lobe（平顶 0.06、半宽 0.32 rad）。
+    只重采样 `lobe_r > base_r` 的角度区间，未受影响的底形顶点原样保留；
+    `parts` 里主岛之外的小岛保持不变。
+    """
+    if not isinstance(region, dict):
+        return None
+    base_poly = region.get("polygon")
+    if not isinstance(base_poly, list) or len(base_poly) < 3:
+        parts = region.get("parts")
+        if isinstance(parts, list) and parts and isinstance(parts[0], dict):
+            base_poly = parts[0].get("polygon")
+    if not isinstance(base_poly, list) or len(base_poly) < 3:
+        return None
+    cx, cy = poly_centroid(base_poly)
+    area = 0.0
+    for i in range(len(base_poly)):
+        a, b = base_poly[i], base_poly[(i + 1) % len(base_poly)]
+        area += a[0] * b[1] - b[0] * a[1]
+    reversed_flag = area < 0
+    ring = [list(p) for p in (reversed(base_poly) if reversed_flag else base_poly)]
+    n = len(ring)
+
+    def ray_r(th):
+        return ray_poly_radius(ring, cx, cy, math.cos(th), math.sin(th))
+
+    base_parts = region.get("parts") if isinstance(region.get("parts"), list) and region.get("parts") else None
+    lobes = []
+    for pt in node_points or []:
+        dx, dy = pt[0] - cx, pt[1] - cy
+        r = math.hypot(dx, dy)
+        if r < 1e-9:
+            continue
+        th = math.atan2(dy, dx) % math.tau
+        # 只在节点确实落在底形（含离岸小岛）之外时鼓包：拖动中仍在底形内则边界保持不变
+        if not _region_base_contains(base_poly, base_parts, pt[0], pt[1]):
+            lobes.append((th, r + LOCAL_BULGE_MARGIN))
+    if not lobes:
+        return None
+
+    def ang_diff(a, b):
+        d = abs(a - b) % math.tau
+        return min(d, math.tau - d)
+
+    def win(d):
+        if d <= LOCAL_BULGE_PLATEAU:
+            return 1.0
+        if d >= LOCAL_BULGE_HALF_WIDTH:
+            return 0.0
+        return 0.5 * (1 + math.cos(math.pi * (d - LOCAL_BULGE_PLATEAU)
+                                   / (LOCAL_BULGE_HALF_WIDTH - LOCAL_BULGE_PLATEAU)))
+
+    def lobe_r(th):
+        best = 0.0
+        for thc, need in lobes:
+            v = need * win(ang_diff(th, thc))
+            if v > best:
+                best = v
+        return best
+
+    def f_at(th):
+        return lobe_r(th) - ray_r(th)
+
+    M = LOCAL_BULGE_GRID
+    step = math.tau / M
+    fs = [f_at(k * step) for k in range(M)]
+    if not any(v > 0 for v in fs):
+        return None
+    k0 = next((k for k in range(M) if fs[k] <= 0), None)
+    intervals = []
+    if k0 is None:
+        intervals.append((0.0, math.tau))
+    else:
+        t = 0
+        while t < M:
+            if fs[(k0 + t) % M] <= 0:
+                t += 1
+                continue
+            start = t
+            while t < M and fs[(k0 + t) % M] > 0:
+                t += 1
+            a0, a1 = (k0 + start - 1) * step, (k0 + start) * step
+            lo, hi = 0.0, 1.0
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                if f_at(a0 + (a1 - a0) * mid) > 0:
+                    hi = mid
+                else:
+                    lo = mid
+            left = a0 + (a1 - a0) * hi
+            b0, b1 = (k0 + t - 1) * step, (k0 + t) * step
+            lo, hi = 0.0, 1.0
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                if f_at(b0 + (b1 - b0) * mid) > 0:
+                    lo = mid
+                else:
+                    hi = mid
+            right = b0 + (b1 - b0) * lo
+            intervals.append((left, right))
+
+    samples = []
+    for a, b in intervals:
+        span = b - a
+        cnt = max(2, math.ceil(span / LOCAL_BULGE_STEP))
+        for i in range(cnt + 1):
+            th = a + span * i / cnt
+            R = max(ray_r(th), lobe_r(th))
+            samples.append({
+                "th": th % math.tau,
+                "pt": [_round2(cx + math.cos(th) * R), _round2(cy + math.sin(th) * R)],
+            })
+
+    verts = []
+    for x, y in ring:
+        dx, dy = x - cx, y - cy
+        r = math.hypot(dx, dy)
+        th = math.atan2(dy, dx) % math.tau
+        lr = lobe_r(th) if r > 1e-9 else 0.0
+        if lr > r + 1e-9:
+            vx = _round2(cx + math.cos(th) * lr)
+            vy = _round2(cy + math.sin(th) * lr)
+        else:
+            vx, vy = x, y
+        verts.append((th, [vx, vy]))
+
+    buckets = [[] for _ in range(n)]
+    for s in samples:
+        best_edge = -1
+        best_delta = float("inf")
+        best_t = 0.0
+        for i in range(n):
+            th0 = verts[i][0]
+            th1 = verts[(i + 1) % n][0]
+            delta = (th1 - th0 + math.tau) % math.tau
+            if delta < 1e-9:
+                delta = math.tau
+            if delta > math.pi:
+                continue
+            tt = (s["th"] - th0 + math.tau) % math.tau
+            if tt <= delta + 1e-9 and delta < best_delta:
+                best_delta = delta
+                best_edge = i
+                best_t = tt
+        if best_edge < 0:
+            bd = float("inf")
+            for i in range(n):
+                d = abs((s["th"] - verts[i][0] + math.pi) % math.tau - math.pi)
+                if d < bd:
+                    bd = d
+                    best_edge = i
+                    best_t = 0.0
+        buckets[best_edge].append((best_t, s["pt"]))
+
+    out = []
+    for i in range(n):
+        out.append(verts[i][1])
+        buckets[i].sort(key=lambda item: item[0])
+        out.extend(pt for _, pt in buckets[i])
+    if reversed_flag:
+        out.reverse()
+
+    parts_out = None
+    parts = region.get("parts")
+    if isinstance(parts, list) and parts:
+        parts_out = []
+        for idx, part in enumerate(parts):
+            if not isinstance(part, dict):
+                continue
+            np = dict(part)
+            if idx == 0:
+                np["polygon"] = [list(p) for p in out]
+            elif isinstance(part.get("polygon"), list):
+                np["polygon"] = [list(p) for p in part["polygon"]]
+            if isinstance(part.get("holes"), list):
+                np["holes"] = [[list(p) for p in h] for h in part["holes"]]
+            parts_out.append(np)
+    return {"polygon": out, "parts": parts_out}
+
+
+def apply_local_bulges(region: dict, node_points) -> dict:
+    """返回带有效边界的区域副本；没有鼓包时原样返回副本。"""
+    if not isinstance(region, dict):
+        return region
+    out = local_bulge_geometry(region, node_points)
+    if out is None:
+        return dict(region)
+    res = dict(region)
+    res["polygon"] = out["polygon"]
+    if out.get("parts") is not None:
+        res["parts"] = out["parts"]
+    return res
+
+
+def apply_local_bulges_to_regions(regions, nodes, by_id: dict):
+    """为每个区域按子树最终节点计算有效边界（审计与默认越界检查共用）。"""
+    places_list = list(by_id.values())
+    out = []
+    for r in regions or []:
+        if not isinstance(r, dict):
+            continue
+        own = _region_place(r, by_id, places_list)
+        pts = []
+        if own:
+            oid = own.get("id")
+            pts = [(n["x"], n["y"]) for n in nodes if oid in (n.get("chain") or [])]
+        out.append(apply_local_bulges(r, pts))
+    return out
 
 
 def _buffered_hull(points, margin):
@@ -643,6 +886,7 @@ def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = 
     places_list = list(by_id.values())
     if regions is None:
         authored = [canonical_region(r) for r in ml.get("regions") or [] if isinstance(r, dict)]
+        authored = apply_local_bulges_to_regions(authored, nodes, by_id)
         regions = authored + _derive_l1_from_nodes(nodes, by_id, levels, ml)
     candidates = []
     for r in regions or []:

@@ -187,24 +187,26 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("派生", msg)
         self.assertIn("47.5%", msg)
 
-    def test_audit_warns_when_node_outside_owning_region(self):
+    def test_outside_node_is_covered_by_local_bulge(self):
         places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]
         regions = [region("r_a", "甲洲", "p_a", 10, 10, 40, 40)]
-        for xy, expect in (((20, 20), False), ((50, 50), True)):
-            data = {
-                "meta": {"chapters": 5},
-                "places": places,
-                "entities": [],
-                "map_layout": layout(regions, [node("p_a1", "p_a", xy[0], xy[1])]),
-            }
-            result = atlas_map.audit_data(data, ROOT_DIR)
-            warnings = [w for w in result["warnings"] if "不在所属区块边界内" in w]
-            self.assertEqual(bool(warnings), expect, result["warnings"])
-            if expect:
-                self.assertEqual(len(warnings), 1, warnings)
-                self.assertIn("甲点", warnings[0])
-                self.assertIn("甲洲", warnings[0])
-                self.assertIn("(50.0, 50.0)", warnings[0])
+        data = {
+            "meta": {"chapters": 5},
+            "places": places,
+            "entities": [],
+            "map_layout": layout(regions, [node("p_a1", "p_a", 50, 50)]),
+        }
+        levels = _place_levels(data)
+        types = atlas_asset_types(ROOT_DIR)
+        # 显式传入未鼓包的底形区域时，越界检测本身仍能报出节点在边界外
+        outside = find_nodes_outside_regions(data, regions, levels, types)
+        self.assertEqual(len(outside), 1)
+        self.assertIn("甲点", outside[0]["node"]["name"])
+        # 默认与审计使用有效边界：局部鼓包把节点包进来，不再告警
+        self.assertEqual(find_nodes_outside_regions(data, None, levels, types), [])
+        result = atlas_map.audit_data(data, ROOT_DIR)
+        warnings = [w for w in result["warnings"] if "不在所属区块边界内" in w]
+        self.assertEqual(warnings, [])
 
     def test_audit_reports_derived_vs_authored_l1_overlap(self):
         data = {
@@ -321,7 +323,7 @@ class BlockMetricsModelTest(unittest.TestCase):
         self.assertEqual(out["childLevel"], 3)
         self.assertEqual(out["nodeBlock"], "r_qingmaoshan")
 
-    def test_node_region_status_inside_outside_and_missing(self):
+    def test_node_region_status_bulges_outside_node_and_missing(self):
         data = {
             "meta": {"title": "测试书", "chapters": 10},
             "entities": [],
@@ -351,7 +353,8 @@ class BlockMetricsModelTest(unittest.TestCase):
         out = harness.run_viewer(data, body)
         self.assertTrue(out["inside"]["inside"])
         self.assertEqual(out["inside"]["regionId"], "r_land")
-        self.assertFalse(out["outside"]["inside"])
+        # 节点在底形外时，运行时局部鼓包把它包进有效边界
+        self.assertTrue(out["outside"]["inside"])
         self.assertEqual(out["outside"]["regionId"], "r_land")
         self.assertAlmostEqual(out["outside"]["x"], 50, delta=0.01)
         self.assertIsNone(out["free"])

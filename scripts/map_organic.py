@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""map_organic.py — 为手写地图区块生成不规则有机边界（海湾 + 离岸小岛）。
+"""map_organic.py — 为地图 L1 区块生成固定有机底形（海湾 + 离岸小岛）。
 
 直接覆盖书根 `spatial.json` 的 `map_layout.regions[].polygon`，并写入 `regions[].parts`
-（主岛 + 离岸小岛）；不保留原始多边形。生成后请重跑 merge.py / validate.py / atlas_map.py audit。
+（主岛 + 离岸小岛）；缺失区域的 L1 地点会自动补区域壳，不保留原始多边形。
+生成后请重跑 merge.py / validate.py / atlas_map.py audit；运行时节点拖出底形会做局部鼓包。
 
 用法：
     python "<SKILL_DIR>/scripts/map_organic.py" --book "output/我的书"
@@ -24,9 +25,9 @@ from novel_atlas.store import atomic_write_text  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="生成不规则区块边界（覆盖 polygon，写入 parts）")
+    ap = argparse.ArgumentParser(description="生成 L1 固定有机底形（覆盖 polygon，写入 parts）")
     add_book(ap)
-    ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部手写区域")
+    ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域（缺失 L1 自动补壳）")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出结果")
     return ap
 
