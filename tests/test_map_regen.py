@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401
+import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
 from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
 from novel_atlas.map.overlap import region_contains  # noqa: E402
@@ -153,6 +154,68 @@ class MapRegenTest(unittest.TestCase):
         self.assertEqual(report["errors"], [])
         self.assertFalse([w for w in report["warnings"]
                           if "区块" in w or "节点" in w], report["warnings"])
+
+    @unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")
+    def test_l2_region_stays_single_part_and_clear_of_sibling_branches(self):
+        places = [
+            place("p_land", "甲洲", 1),
+            place("p_fudi", "甲福地", 2, "p_land"),
+            place("p_sheng", "圣殿", 3, "p_fudi"),
+            place("p_feng", "高峰", 3, "p_fudi"),
+            place("p_qiu", "土丘", 3, "p_fudi"),
+            place("p_sheng1", "圣殿偏殿", 4, "p_sheng"),
+            place("p_dong", "乙洞天", 2, "p_land"),
+            place("p_nuan", "暖谷", 3, "p_land"),
+            place("p_huang", "荒山", 3, "p_land"),
+            place("p_huang1", "荒山小径", 4, "p_huang"),
+            place("p_bing", "冰原", 3, "p_land"),
+            place("p_bing1", "冰原小屋", 4, "p_bing"),
+        ]
+        nodes = [
+            node("p_fudi", 30, 30, "p_land", 1), node("p_sheng", 31, 30, "p_land", 1),
+            node("p_feng", 32, 31, "p_land", 2), node("p_qiu", 29, 31, "p_land", 2),
+            node("p_sheng1", 31, 29, "p_land", 3, False),
+            node("p_dong", 30, 29, "p_land", 2), node("p_nuan", 29, 30, "p_land", 2),
+            node("p_huang", 31, 32, "p_land", 2), node("p_huang1", 32, 32, "p_land", 3, False),
+            node("p_bing", 28, 29, "p_land", 2), node("p_bing1", 28, 28, "p_land", 3, False),
+        ]
+        layout = {
+            "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+            "regions": [region("r_land", "甲洲", "p_land", rect(5, 5, 95, 95))],
+            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {"markers": {}},
+        }
+        data = {"meta": {"title": "测试书", "chapters": 10}, "entities": [],
+                "places": places, "relations": [], "spatial_relations": [],
+                "map_layout": layout}
+        out = regenerate_map_layout(layout, places, seed="l2-cluster")
+        data["map_layout"] = out
+        report = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(report["errors"], [])
+        self.assertFalse([w for w in report["warnings"] if "区块" in w or "节点" in w],
+                         report["warnings"])
+        got = harness.run_viewer(data, r'''
+          const m = api.build();
+          const r = m.regions.find(x => x.layer === 'p_fudi');
+          const bm = r ? api.blockMetrics(r.id) : null;
+          process.stdout.write(JSON.stringify({
+            found: !!r,
+            parts: r ? (r.parts || []).length : 0,
+            holes: r ? (r.holes || []).length : 0,
+            overlaps: bm && bm.nodeOverlaps ? bm.nodeOverlaps.length : -1,
+            nodes: m.nodes.map(n => ({ id: n.id, x: n.x, y: n.y }))
+          }));
+        ''')
+        self.assertTrue(got["found"])
+        self.assertEqual(got["parts"], 1, "L2 区块不应被兄弟分支节点切成多块")
+        self.assertEqual(got["holes"], 0, "L2 区块不应被兄弟分支节点挖洞")
+        self.assertEqual(got["overlaps"], 0, "L2 区块不应覆盖同父其他分支节点")
+        pos = {n["id"]: (n["x"], n["y"]) for n in got["nodes"]}
+        for child, parent in (("p_sheng1", "p_sheng"), ("p_huang1", "p_huang"),
+                              ("p_bing1", "p_bing")):
+            self.assertLessEqual(
+                ((pos[child][0] - pos[parent][0]) ** 2
+                 + (pos[child][1] - pos[parent][1]) ** 2) ** 0.5, 2.3,
+                f"L4 节点 {child} 应贴近父级锚点 {parent}")
 
     def test_cli_all_writes_atlas_and_rebuilds_page(self):
         src = ROOT / "output" / "fictional"

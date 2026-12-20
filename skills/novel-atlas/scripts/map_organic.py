@@ -1,21 +1,14 @@
 #!/usr/bin/env python3
 # 由 scripts/sync_skills.py 从 scripts/map_organic.py 生成，请勿手改。
-"""map_organic.py — 为地图 L1 区块生成固定有机底形（海湾 + 离岸小岛）。
+"""map_organic.py — 生成 L1 固定有机底形（覆盖 polygon，写入 parts）。
 
-直接覆盖书根 `spatial.json` 的 `map_layout.regions[].polygon`，并写入 `regions[].parts`
-（主岛 + 离岸小岛）；缺失区域的 L1 地点会自动补区域壳，不保留原始多边形。
-生成后请重跑 merge.py / validate.py / atlas_map.py audit；运行时节点拖出底形会做局部鼓包。
-
-可选 `--all` 一键重生成整张 2D 地图：重排全部节点、重生成区块底形/地形/路线曲线/标签，
-写回书根 `spatial.json`、`atlas/spatial.json` 与 manifest，并重建页面。
+直接覆盖书根 `spatial.json` 的 `map_layout.regions[].polygon`，并写入 `regions[].parts`；
+缺失区域的 L1 地点自动补区域壳。可选 `--all` 一键重生成整张 2D 地图并写回 atlas、重建页面。
 
 用法：
     python "<SKILL_DIR>/scripts/map_organic.py" --book "output/我的书"
-    python "<SKILL_DIR>/scripts/map_organic.py" --book "output/我的书" --regions r_nanjiang,r_qingmaoshan
     python "<SKILL_DIR>/scripts/map_organic.py" --book "output/我的书" --seed 20261221 --all
 """
-
-from __future__ import annotations
 
 import argparse
 import json
@@ -38,14 +31,13 @@ from novel_atlas.validate import validate  # noqa: E402
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="生成 L1 固定有机底形（覆盖 polygon，写入 parts）")
     add_book(ap)
-    ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域（缺失 L1 自动补壳）")
+    ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域")
     ap.add_argument("--islands", choices=["auto", "on", "off"], default="auto",
-                    help="岛链生成：auto 按区域层级/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
+                    help="岛链：auto 按层级/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
     ap.add_argument("--seed", default=None,
-                    help="底形生成种子盐值；不传沿用按 region id 派生的固定默认种子，传入后改变主岛/海湾/小岛形状")
+                    help="底形种子盐值；不传沿用 region id 派生种子，传入后改变主岛/海湾/小岛形状")
     ap.add_argument("--all", dest="full", action="store_true",
-                    help="可选：一键重新生成整张 2D 地图（节点坐标、区块底形、地形、路线曲线、标签位置），"
-                         "写回 atlas 并重建页面；不传只生成区块底形")
+                    help="可选：一键重生成整张 2D 地图（节点/区块/地形/路线/标签），写回 atlas 并重建页面")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出结果")
     return ap
 
