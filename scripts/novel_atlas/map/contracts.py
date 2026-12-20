@@ -29,6 +29,8 @@ STAMP_W_WARN = 6
 # 同级区块重叠判定：交集面积 / 较小块面积 ≥ 0.5% 时审计 warning；64×64 网格采样。
 REGION_OVERLAP_MIN_RATIO = 0.005
 REGION_OVERLAP_GRID = 64
+REGION_MIN_WIDTH = 8.0
+REGION_MIN_HEIGHT = 8.0
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
                  "travel_path", "road", "river", "separated_by", "in_between")
@@ -83,6 +85,8 @@ MAP_CONTRACT_ROWS = (
      "（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的圆角边界内；"
      "不在时审计 warning、编排检查器提示", "—"),
+    ("派生 L1 最小宽高", f"派生 L1 区块包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
+     "以包围盒中心为轴放大到最小宽高", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),
      "`pixel-field`"),
     ("`atlas.detailView.grid`", f"{DETAIL_GRID_RANGE[0]}–{DETAIL_GRID_RANGE[1]} 的整数",

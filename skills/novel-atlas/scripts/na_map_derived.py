@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 
 from .common import point_in_poly
-from .contracts import STAMP_POLICIES
+from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH, STAMP_POLICIES
 from .overlap import _region_place
 
 STAMP_SCALE = 1.4
@@ -121,6 +121,26 @@ def _clamp_move(poly, old_x, old_y, new_x, new_y):
         else:
             hi = mid
     return old_x + (new_x - old_x) * lo, old_y + (new_y - old_y) * lo
+
+
+def ensure_min_size(poly, min_w: float = REGION_MIN_WIDTH, min_h: float = REGION_MIN_HEIGHT):
+    """包围盒不足最小宽高时，用原多边形 + 最小宽高外框的凸包补到最小尺寸。
+
+    凸包包含原多边形全部顶点，所以区块内节点不会因为补尺寸被切出去。
+    """
+    if not isinstance(poly, list) or len(poly) < 3:
+        return poly
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    w, h = x1 - x0, y1 - y0
+    if w >= min_w and h >= min_h:
+        return poly
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    hw, hh = max(w, min_w) / 2, max(h, min_h) / 2
+    pts = [list(p) for p in poly] + [[cx - hw, cy - hh], [cx + hw, cy - hh],
+                                     [cx + hw, cy + hh], [cx - hw, cy + hh]]
+    return _hull(pts)
 
 
 def canonical_region(r: dict) -> dict:
@@ -547,7 +567,7 @@ def _derive_l1_from_nodes(nodes, by_id, levels, ml) -> list:
     for l1_id, pts in l1_points.items():
         if l1_id in authored_l1:
             continue
-        poly = round_region_polygon(_buffered_hull(pts, L1_MARGIN))
+        poly = ensure_min_size(round_region_polygon(_buffered_hull(pts, L1_MARGIN)))
         if len(poly) < 3:
             continue
         place = by_id[l1_id]

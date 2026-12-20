@@ -461,6 +461,7 @@ merge 行为：
 | `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 同级区块重叠判定 | 同一 `level` 的手写区域多边形与渲染期派生 L1 区块（子树节点坐标凸包）经向外圆角后采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |
 | 节点所属区块边界判定 | 节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的圆角边界内；不在时审计 warning、编排检查器提示 | — |
+| 派生 L1 最小宽高 | 派生 L1 区块包围盒不足 8×8 时，以包围盒中心为轴放大到最小宽高 | — |
 | `atlas.detailView.mode` | `pixel-field` / `list` | `pixel-field` |
 | `atlas.detailView.grid` | 48–240 的整数 | `120` |
 

@@ -249,6 +249,27 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
         own = _region_place(r, by_id, places)
         return own.get("level") or 1 if own else 1
     targets.sort(key=lambda r: (own_level(r), r.get("id") or ""))
+    # 其他 L1 子树的节点簇外框：离岸小岛不要落在别的 L1 节点附近
+    l1_nodes = {}
+    for n in nodes:
+        cur = by_id.get(n.get("place"))
+        seen = set()
+        l1 = None
+        while cur and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            if cur.get("level") == 1:
+                l1 = cur.get("id")
+                break
+            cur = by_id.get(cur.get("parent"))
+        if l1 and isinstance(n.get("x"), (int, float)) and isinstance(n.get("y"), (int, float)):
+            l1_nodes.setdefault(l1, []).append((n["x"], n["y"]))
+    l1_boxes = {}
+    for l1, pts in l1_nodes.items():
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        pad = 5.0
+        l1_boxes[l1] = [[min(xs) - pad, min(ys) - pad], [max(xs) + pad, min(ys) - pad],
+                        [max(xs) + pad, max(ys) + pad], [min(xs) - pad, max(ys) + pad]]
     changed = []
     generated = {}
     for r in targets:
@@ -269,6 +290,18 @@ def apply_organic_layout(layout, places, region_ids=None, **options):
                     break
         # 避让其他区域已有轮廓（含已生成的）
         avoid = []
+        cur = own
+        own_l1 = None
+        seen = set()
+        while cur and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            if cur.get("level") == 1:
+                own_l1 = cur.get("id")
+                break
+            cur = by_id.get(cur.get("parent"))
+        for l1, box in l1_boxes.items():
+            if l1 != own_l1:
+                avoid.append(box)
         for pr in regions:
             if pr is r:
                 continue
