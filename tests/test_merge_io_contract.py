@@ -1,7 +1,7 @@
-"""merge 输入输出契约：字节级幂等 + 地点层级人工结论（bug.md #32、#34、#36）。
+"""merge 输入输出契约：字节级幂等 + 地点 level 人工结论（bug.md #32、#34、#36）。
 
 - 同一输入连续 merge，atlas 与三份日志逐字节一致，时间戳由内容哈希代替；
-- 地点层级结论写进书目录 place_levels.overrides.json：write 的推导结果落进去供
+- 地点 level 结论写进书目录 place_levels.overrides.json：write 的推导结果落进去供
   下次 merge 读回，已有的人工条目不被覆盖。
 """
 

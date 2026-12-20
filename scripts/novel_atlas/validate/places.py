@@ -1,4 +1,4 @@
-"""地点域：规则9 地理层级、first_ch 语义、空间关系与 2D 示意布局。"""
+"""地点域：规则9 地理类型、first_ch 语义、空间关系与 2D 示意布局。"""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from novel_atlas.map.spatial import check_spatial_relations
 
 
 def check_levels(data, report, index):
-    """规则9 地理层级 L1–L4。
+    """规则9 地理类型 L1–L4。
 
     level 表示地理类型而不是 parent 深度；旧档案没有这两个字段时跳过。
     """

@@ -195,7 +195,7 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
     for n in nodes:
         if n["place"] not in placed:
             put(n)
-    # 轻量斥力松弛：同组非 L4 节点过近时推开一点，仍限制在矩形内并避开安全区
+    # 轻量斥力松弛：同组非 L4 节点过近时推开，限制在矩形内并避开安全区
     relax = [n for n in nodes if _place_level(by_id.get(n["place"], {}), by_id) != 4]
     for _ in range(2):
         for i, a in enumerate(relax):

@@ -27,7 +27,7 @@ def validate(data, report, chunk_meta=None, book=None):
     # 引用（规则1）
     refs.check_relation_refs(data, report, index)
     refs.check_place_refs(data, report, index)
-    # 地理层级与地点首现章
+    # 地理类型与地点首现章
     places.check_levels(data, report, index)
     places.check_first_ch(data, report, index)
     realms.check_first_ch_groups(data, report)

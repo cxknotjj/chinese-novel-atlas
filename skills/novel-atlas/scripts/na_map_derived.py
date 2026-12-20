@@ -2,7 +2,7 @@
 """地图区块模型在 Python 侧的复刻：节点最终位置、固定底形有效边界与局部鼓包。
 
 `template/50-map-model.js` 的 `buildMap2dModel` 在渲染时先把节点按主图 stamp 策略
-配素材框、做同级避让、L4 收拢，再以 `map_layout.regions` 的固定底形叠加节点局部鼓包。
+配素材框、做同父避让、L4 收拢，再以 `map_layout.regions` 的固定底形叠加节点局部鼓包。
 这里复刻同一链路供审计使用；L2 像素场仍不在审计范围内。
 """
 
@@ -29,7 +29,7 @@ AUTO_STAMP_W = {"dock": 3.2, "reef": 3.2, "island": 4.0, "seaPeak": 4.2,
 # 没有固定底形的节点，避让时限制在其 L1 原始节点凸包外扩这么多，防止跨区块推挤。
 DERIVED_BOUND_MARGIN = 0.0
 REGION_ROUND_RADIUS = 2.2
-# 固定底形 + 运行时局部鼓包（常数来自 contracts.py，与 template/50-map-model.js 同值）
+# 固定底形 + 局部鼓包常数（与 contracts.py / 50-map-model.js 同值）
 LOCAL_BULGE_MARGIN = REGION_BULGE_MARGIN
 LOCAL_BULGE_HALF_WIDTH = REGION_BULGE_HALF_WIDTH
 LOCAL_BULGE_PLATEAU = REGION_BULGE_PLATEAU
@@ -237,7 +237,7 @@ def local_bulge_geometry(region: dict, node_points):
         if r < 1e-9:
             continue
         th = math.atan2(dy, dx) % math.tau
-        # 只在节点确实落在底形（含离岸小岛）之外时鼓包：拖动中仍在底形内则边界保持不变
+        # 节点落在底形（含小岛）外才鼓包：拖动中仍在底形内则边界不变
         if not _region_base_contains(base_poly, base_parts, pt[0], pt[1]):
             lobes.append((th, r + LOCAL_BULGE_MARGIN))
     if not lobes:
@@ -594,7 +594,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
     if not nodes:
         return [], by_id, levels, ml
 
-    # 避让约束：节点只允许留在自己所属的手写区块多边形内（原始坐标已在区块外的不约束）
+    # 避让约束：节点留在所属手写区块内（原始坐标已在区块外的不约束）
     authored_regions = [canonical_region(r) for r in ml.get("regions") or []
                         if isinstance(r, dict) and isinstance(r.get("polygon"), list)
                         and len(r["polygon"]) >= 3]
@@ -692,7 +692,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
             w = aw * rank_scale * level_scale * STAMP_SCALE
         n["fp"] = {"w": w + 0.3, "h": w * 3.03 + 0.9}
 
-    # 同级素材框避让（与 buildMap2dModel 的两步松弛一致）
+    # 同父素材框避让（与 buildMap2dModel 的两步松弛一致）
     stamped = [n for n in nodes if n["fp"]]
     chain_sets = {n["id"]: set(n["chain"]) for n in nodes}
     pairs = []
@@ -828,7 +828,7 @@ def find_nodes_outside_regions(data: dict, regions: list = None, levels: dict = 
     """找出最终渲染位置不在所属区块边界内的节点。
 
     所属区块沿用 viewer 的 `map2dBlockRegionOf`：自身或祖先地点匹配到的最深区块
-    （按解析后的区域地点层级）。`regions` 省略时使用 `map_layout.regions` 的有效边界。
+    （按解析后的区域地点 level）。`regions` 省略时使用 `map_layout.regions` 的有效边界。
     """
     nodes, by_id, levels, ml = resolve_nodes(data, levels, asset_types)
     if not nodes or ml is None:

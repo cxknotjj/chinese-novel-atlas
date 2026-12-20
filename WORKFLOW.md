@@ -37,7 +37,7 @@ output/{书名}/
 ├── chapters/ch-*.txt    分章原文
 ├── out/batch-*.json     抽取批次
 ├── chunk-meta.json / realms.json / anomalies.json
-├── place_levels.overrides.json  地点层级的人工结论（优先级高于脚本推导）
+├── place_levels.overrides.json  地点 level 的人工结论（优先级高于脚本推导）
 └── index.html           单页地图集（build 产出）
 ```
 
@@ -100,7 +100,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
    python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md
    ```
 
-   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/层级、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。境界段还会列出体系外、尚未结论的名字——这是只读预演，不写 `atlas/`、不改批次。上面的 `--out catalog.md` 落在**当前工作目录**：`--out` 的相对路径不跟 `--book` 走。
+   从已写批次 dry-run merge 给出 merge 将采用的实体 id/正名/别名、地点 id/名称/level、未回收伏笔、境界体系；填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{OPEN_FORESHADOWS}}`，后续批次复用这些 id（尤其地点 id 必须沿用首次的，同名换新 id 会让父级引用漂移）。境界段还会列出体系外、尚未结论的名字——这是只读预演，不写 `atlas/`、不改批次。上面的 `--out catalog.md` 落在**当前工作目录**：`--out` 的相对路径不跟 `--book` 走。
 
 2. **写批次**：只读当前批次的 `chapters/ch-XXXX.txt`，按 `scripts/batch_template.md` 写成 `out/batch-XX.json`。要点：
 
@@ -174,7 +174,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 
 **可选**：`--first-ch` 用 chapters 原文反查地点首现章（与标注不符进「首现」警告，逐条核对回写，不整批替换）；`--json` 给程序读。
 
-## 阶段 7 · 地点层级审计（必做，agent 主导）
+## 阶段 7 · 地点 level 审计（必做，agent 主导）
 
 ```bash
 python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
@@ -185,7 +185,7 @@ validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊�
 
 **验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后把结论写进书目录的 **`place_levels.overrides.json`**（按地点 id 写 `level` / `branch` / `parent`；人工条目盖过脚本推导），按 `merge → place_levels write → audit → validate` 重跑。只改 atlas 会被下次 merge 冲掉。
 
-**可选**：`write` 把结构上无争议的层级推导写回 atlas（拿不准的留空列清单，别为过校验硬凑深度）；`check --report` 导出逐条清单。
+**可选**：`write` 把结构上无争议的 level 推导写回 atlas（拿不准的留空列清单，别为过校验硬凑深度）；`check --report` 导出逐条清单。
 
 ## 阶段 8 · 构建视图（必做，出页面）
 

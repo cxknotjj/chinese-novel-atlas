@@ -1,4 +1,4 @@
-"""区块大小 / 位置 / 同级重叠：前端模型指标与 audit 静态检查。"""
+"""区块大小 / 位置 / 同 level 重叠：前端模型指标与 audit 静态检查。"""
 
 import json
 import sys
@@ -101,7 +101,7 @@ class OverlapGeometryTest(unittest.TestCase):
             ),
         }
         result = atlas_map.audit_data(data, ROOT_DIR)
-        overlap_warnings = [w for w in result["warnings"] if "同级区块重叠" in w]
+        overlap_warnings = [w for w in result["warnings"] if "同 level 区块重叠" in w]
         self.assertEqual(len(overlap_warnings), 1, result["warnings"])
         msg = overlap_warnings[0]
         self.assertIn("甲国", msg)
@@ -109,7 +109,7 @@ class OverlapGeometryTest(unittest.TestCase):
         self.assertIn("25.7%", msg)
 
     def test_nested_subregion_inside_parent_layer_is_not_sibling_overlap(self):
-        """青茅山这类 `layer` 指向父层、区域名指向层内子地点的区域，不算与父块同级重叠。"""
+        """青茅山这类 `layer` 指向父层、区域名指向层内子地点的区域，不算与父块同 level 重叠。"""
         places = [
             P("p_nanjiang", "南疆", 1),
             P("p_qingmaoshan", "青茅山", 3, "p_nanjiang"),
@@ -130,7 +130,7 @@ class OverlapGeometryTest(unittest.TestCase):
             ),
         }
         result = atlas_map.audit_data(data, ROOT_DIR)
-        self.assertFalse([w for w in result["warnings"] if "同级区块重叠" in w], result["warnings"])
+        self.assertFalse([w for w in result["warnings"] if "同 level 区块重叠" in w], result["warnings"])
         self.assertFalse([w for w in result["warnings"] if "不一致" in w and "青茅山" in w],
                          result["warnings"])
 
@@ -184,7 +184,7 @@ class OverlapGeometryTest(unittest.TestCase):
             ),
         }
         result = atlas_map.audit_data(data, ROOT_DIR)
-        self.assertFalse([w for w in result["warnings"] if "同级区块重叠" in w], result["warnings"])
+        self.assertFalse([w for w in result["warnings"] if "同 level 区块重叠" in w], result["warnings"])
 
     def test_outside_node_is_covered_by_local_bulge(self):
         places = [P("p_a", "甲洲", 1), P("p_a1", "甲点", 3, "p_a")]
@@ -261,7 +261,7 @@ class BlockMetricsModelTest(unittest.TestCase):
         self.assertEqual(len(m["overlaps"]), 1)
         self.assertEqual(m["overlaps"][0]["id"], "r_b")
         self.assertAlmostEqual(m["overlaps"][0]["ratio"], 0.25, delta=0.02)
-        # L1 只有自己一个同级块
+        # L1 只有自己一个同 level 区块
         self.assertEqual(out["l1"]["overlaps"], [])
         # 节点取所在最深区块（L2 优先于 L1）
         self.assertEqual(out["nodeBlock"], "r_a")

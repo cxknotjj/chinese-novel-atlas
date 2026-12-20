@@ -1,4 +1,4 @@
-"""把可推导的层级写回两处：atlas 供本轮用，overrides 供下次 merge 重建。"""
+"""把可推导的 level 写回两处：atlas 供本轮用，overrides 供下次 merge 重建。"""
 
 from __future__ import annotations
 

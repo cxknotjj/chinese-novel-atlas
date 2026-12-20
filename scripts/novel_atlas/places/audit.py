@@ -12,7 +12,7 @@ from ..places_taxonomy import type_level
 
 # ---------- 地点树审计 ----------
 # 简介里出现另一个地点名时，用相邻词判断它是在说「包含」还是「相邻/方向」。
-# 脚本只把同级或更上位的「包含」语气列成较可能线索，邻近/方向另列参考；
+# 脚本只把同 level 或更高 level 的「包含」语气列成较可能线索，邻近/方向另列参考；
 # 是否真的改 parent，由 agent 回原文判断。
 CONTAIN_AFTER = (
     "内", "中", "里", "上", "下", "边缘", "境内", "地界", "深处", "腹内",
@@ -104,7 +104,7 @@ def audit_places(data: dict) -> dict:
                        data={"place": p.get("name")})
             continue
         if not isinstance(lv, int) or isinstance(lv, bool) or lv not in (1, 2, 3, 4):
-            report.err("缺层级", f"level={lv!r}", data={"place": p.get("name")})
+            report.err("缺 level", f"level={lv!r}", data={"place": p.get("name")})
             continue
         if lv == 1 and p.get("parent"):
             report.err("L1有父级", p["parent"], data={"place": p.get("name")})
@@ -118,7 +118,7 @@ def audit_places(data: dict) -> dict:
             plv = parent.get("level")
             if isinstance(plv, int) and lv < plv:
                 # 子级类型低于父级：多半是类型标反，但不阻断（taxonomy 允许跨级）。
-                report.warn("层级倒挂",
+                report.warn("level 倒挂",
                             f"L{lv} 低于父级 {parent.get('name')} L{plv}，"
                             "检查是否标反（不阻断）",
                             data={"place": p.get("name")})
@@ -138,7 +138,7 @@ def audit_places(data: dict) -> dict:
             if hit["kind"] == "其他" or hit["id"] in anc or hit["name"] == current:
                 continue
             qlv = hit["level"]
-            # 只列同级或更上位的地点；更下位的多半是简介在描述子地点。
+            # 只列同 level 或更高 level 的地点；更下位的多半是简介在描述子地点。
             if isinstance(qlv, int) and isinstance(lv, int) and qlv > lv:
                 continue
             detail = (f"当前父级 {current or '—'}；简介提到 {hit['name']}"

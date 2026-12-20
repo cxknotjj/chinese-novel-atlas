@@ -1,4 +1,4 @@
-"""地点 L1–L4 地理层级回归测试。
+"""地点 L1–L4 地理类型回归测试。
 
 数据契约见 `references/place-taxonomy.md`。输出目录不进 git，所以在只 clone
 代码的环境里跳过真实书数据，只校验仓库里的 sample。

@@ -164,11 +164,11 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         taken_ids={e["id"] for e in ents} | {f["id"] for f in fores},
         entity_names={e["id"]: e["name"] for e in ents},
     )
-    # 地点层级审计的人工结论优先级最高（阶段 7 写，merge 每次读回）。
+    # 地点 level 审计的人工结论优先级最高（阶段 7 写，merge 每次读回）。
     place_overrides = read_place_overrides(root)
     overridden = apply_place_overrides(places, place_overrides)
     if overridden:
-        print(f"  地点层级人工结论 {overridden} 条（来自 place_levels.overrides.json）")
+        print(f"  地点 level 人工结论 {overridden} 条（来自 place_levels.overrides.json）")
 
     # 人工证据化空间数据：补充地点（id 已存在则跳过，不覆盖批次抽取结果），
     # 空间关系原样挂到顶层；无 spatial.json 时关系为空 list，字段保持存在。

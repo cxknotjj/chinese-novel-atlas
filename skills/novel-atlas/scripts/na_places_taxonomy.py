@@ -1,5 +1,5 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/places_taxonomy.py 生成，请勿手改。
-"""地点名称 → 地理层级 / 分支的推导规则。
+"""地点名称 → 地理类型 / 分支的推导规则。
 
 `level` 表示**地理类型**（大陆 > 国/州 > 城/山 > 门派/洞府），不是 parent 的
 深度；`branch` 是陆地/海域/界域的粗分类。规则出处是

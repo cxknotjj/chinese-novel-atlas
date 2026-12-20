@@ -36,7 +36,7 @@ def compute_map_levels(data: dict) -> dict:
         has_topology = any(p.get("parent") in places for p in places.values())
         if has_topology:
             return {"global": "M1", "layers": [], "reason": "没有示意布局，按 places.parent 做拓扑"}
-        return {"global": "M0", "layers": [], "reason": "只有地点索引，没有坐标或层级"}
+        return {"global": "M0", "layers": [], "reason": "只有地点索引，没有坐标或地图级别"}
 
     # 层：根地点 + 有地图节点/区域的层
     layers = sorted({

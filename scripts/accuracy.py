@@ -220,7 +220,7 @@ def compare_place_hierarchy(gold_items, candidates, idx_by_id, limit):
     """地点的 level / branch / parent 三项匹配，以及「无依据处硬填」的臆造。
 
     gold 标 undetermined 的地点不进分母：那里没有可判的正确答案，但候选如果
-    填了层级，要单独记为臆造——这是评估「agent 会不会在没有线索时编关系」。
+    填了 level，要单独记为臆造——这是评估「agent 会不会在没有线索时编关系」。
     候选的 parent 是 id，按候选数据的 places 还原成名字再比。
     """
     by_name = {}
@@ -650,7 +650,7 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
         pn = ph["parent_compared"]
         parent_txt = fmt(ph["parent"]["ok"], pn) if pn else "无可判定"
         all_txt = fmt(ph["all_ok"], pn) if pn else "无可判定"
-        print(f"地点层级   level {fmt(ph['level']['ok'], n)}"
+        print(f"地点 level   level {fmt(ph['level']['ok'], n)}"
               f"   branch {fmt(ph['branch']['ok'], n)}"
               f"   parent {parent_txt}"
               f"   三项全对 {all_txt}"
@@ -688,9 +688,9 @@ def print_text(gold: Gold, data_path: Path, rep: dict, verbose=False):
          lambda r: f"ch{r['ch']:03d} gold「{r['gold']}」vs 候选「{r['candidate']}」")
     show("实体漏项", ent["misses"], lambda r: f"{r['gold']}（首现 ch{r['first_ch']}）")
     show("地点漏项", plc["misses"], lambda r: f"{r['gold']}（首现 ch{r['first_ch']}）")
-    show("层级不符", ph["bad"],
+    show("level 不符", ph["bad"],
          lambda r: f"{r['gold']} gold{r['gold_triple']} vs 候选{r['candidate_triple']}")
-    show("层级臆造", ph["invented"],
+    show("level 臆造", ph["invented"],
          lambda r: f"{r['gold']}（gold 不可判定，候选填了 {r['candidate_level']}/{r['candidate_branch']}）")
     show("关系漏项", rel["misses"], lambda r: f"{r['s']} —{r['type']}→ {r['t']}")
     show("关系类型不符", rel["type_diff"],

@@ -1,5 +1,5 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/places/report.py 生成，请勿手改。
-"""地点层级的终端渲染与报告文件（措辞是对外契约，改动会影响用户脚本的 grep）。"""
+"""地点 level 的终端渲染与报告文件（措辞是对外契约，改动会影响用户脚本的 grep）。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def print_audit(result: dict, quiet: bool = False) -> None:
-    print(f"地点层级审计：{result['total']} 个地点 · {len(result['roots'])} 个根"
+    print(f"地点 level 审计：{result['total']} 个地点 · {len(result['roots'])} 个根"
           f" · 结构问题 {len(result['issues'])} · 较可能线索 {len(result['hints'])}"
           f" · 邻接参考 {len(result['neighbors'])}")
     print("  根：" + "、".join(f"{r['name']}(L{r['level']})" for r in result["roots"]))
@@ -23,7 +23,7 @@ def print_audit(result: dict, quiet: bool = False) -> None:
 
 
 def audit_report(result: dict, path: Path) -> None:
-    lines = ["# 地点层级审计报告", "",
+    lines = ["# 地点 level 审计报告", "",
              f"- 地点 {result['total']} · 根 {len(result['roots'])}"
              f" · 结构问题 {len(result['issues'])}"
              f" · 较可能线索 {len(result['hints'])}"
@@ -34,7 +34,7 @@ def audit_report(result: dict, path: Path) -> None:
     lines += ([f"- **{x['code']}** {x['place']}：{x['detail']}" for x in result["issues"]]
               or ["- 无"])
     lines += ["", "## 较可能线索（简介 / 首现 / 重名）", "",
-              "> 简介只按「包含」语气和层级筛候选；是否改 `parent` 要回原文确认。", ""]
+              "> 简介只按「包含」语气和 level 筛候选；是否改 `parent` 要回原文确认。", ""]
     if result["hints"]:
         lines += ["| 类型 | 地点 | 说明 |", "|---|---|---|"]
         for x in result["hints"]:
@@ -69,7 +69,7 @@ def print_summary(todo, filled, unknown, broken, root_suspects, total):
               "、".join(f"{p.get('name')}({why})" for p, why in unknown[:8]) +
               ("…" if len(unknown) > 8 else ""))
     if broken:
-        print("  层级结构错误：" +
+        print("  level 结构错误：" +
               "、".join(f"{p.get('name')}({p.get('id')}) L{p['level']} 没有 parent"
                        for p in broken[:8]) +
               ("…" if len(broken) > 8 else ""))
@@ -81,10 +81,10 @@ def print_summary(todo, filled, unknown, broken, root_suspects, total):
 
 def write_derive_report(path: Path, data_path: Path, todo, filled, unknown,
                         broken, root_suspects, rows) -> None:
-    lines = ["# 地点层级推导报告", "",
+    lines = ["# 地点 level 推导报告", "",
              f"- 数据：`{data_path.as_posix()}`",
              f"- 待补 {len(todo)} · 可推导 {len(filled)} · 需人工 {len(unknown)}"
-             f" · 层级结构错误 {len(broken)} · L1 结构 {len(root_suspects)}", "",
+             f" · level 结构错误 {len(broken)} · L1 结构 {len(root_suspects)}", "",
              "| id | 名称 | 父级 | 推导 level | 推导 branch | 依据 | 状态 |",
              "|---|---|---|---|---|---|---|"]
     for p, got, why, ok in rows:

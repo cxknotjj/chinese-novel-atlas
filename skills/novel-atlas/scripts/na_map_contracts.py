@@ -26,7 +26,7 @@ STAMP_W_BUILDING_STAMP_IDS = ("geo_l3_market_01", "geo_l3_town_01", "geo_l4_gran
 STAMP_W_BUILDING_DEFAULT = 2.25
 STAMP_W_RECOMMENDED = (3, 5.5)
 STAMP_W_WARN = 6
-# 同级区块重叠判定：交集面积 / 较小块面积 ≥ 0.5% 时审计 warning；64×64 网格采样。
+# 同 level 区块重叠判定：交集面积 / 较小块面积 ≥ 0.5% 时审计 warning；64×64 网格采样。
 REGION_OVERLAP_MIN_RATIO = 0.005
 REGION_OVERLAP_GRID = 64
 REGION_MIN_WIDTH = 8.0
@@ -71,7 +71,7 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
     ("`regions[].polygon`", "≥3 个 0–100 的 `[x,y]`", "—"),
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
-    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`；`--islands on/off` 可覆盖", "按层级"),
+    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖", "按 level"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
     ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),
@@ -93,11 +93,11 @@ MAP_CONTRACT_ROWS = (
      f"{REGION_BULGE_STEP_DEG:g}° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；"
      "节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界", "—"),
     ("`map_organic.py` 底形生成", "为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + "
-     "径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同级互收边；"
+     "径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；"
      "种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 "
      "`regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图"
      "（节点/区块/地形/路线/标签，写回 atlas 并重建页面）", "—"),
-    ("同级区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；"
+    ("同 level 区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；"
      f"交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"
      "有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示", "—"),

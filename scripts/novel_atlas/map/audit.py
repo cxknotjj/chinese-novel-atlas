@@ -24,7 +24,7 @@ from .spatial import check_spatial_relations
 
 
 def _place_levels(data: dict) -> dict:
-    """地点的地理层级：优先数据里的 level，旧数据按 parent 深度退化（与 viewer 的 placeLevel 同口径）。"""
+    """地点的地理类型：优先数据里的 level，旧数据按 parent 深度退化（与 viewer 的 placeLevel 同口径）。"""
     by_id = {p.get("id"): p for p in data.get("places") or [] if p.get("id")}
     out: dict = {}
 
@@ -68,7 +68,7 @@ def _region_forbidden_nodes(own: dict | None, nodes: list, by_id: dict) -> list:
 
 
 def _place_facts(data: dict) -> dict:
-    """每个地点的层级事实：level / l3Depth / 所在的 L2（没有 L2 时退到 L1）/ 直接子地点数。
+    """每个地点的 level 事实：level / l3Depth / 所在的 L2（没有 L2 时退到 L1）/ 直接子地点数。
 
     viewer 的主图规则靠这几个量：L3 根 = level 3 且 l3Depth 0；maxPerRegion 按所在 L2 分组。
     """
@@ -354,9 +354,9 @@ def audit_data(data: dict, root: Path) -> dict:
         def _label(r):
             return f"{r.get('name') or r.get('id')}（{r.get('id')}）"
         report.warn("map",
-                    f"同级区块重叠：{_label(a)}与 {_label(b)}重叠约 "
+                    f"同 level 区块重叠：{_label(a)}与 {_label(b)}重叠约 "
                     f"{hit['ratio'] * 100:.1f}%（占较小块，L{hit['level']}）；"
-                    "同级区块应互不覆盖，请调整区域多边形")
+                    "同 level 区块应互不覆盖，请调整区域多边形")
     for hit in find_nodes_outside_regions(data, effective_regions,
                                           levels, asset_types):
         n, r = hit["node"], hit["region"]
@@ -364,7 +364,7 @@ def audit_data(data: dict, root: Path) -> dict:
                     f"节点不在所属区块边界内：{n.get('name') or n.get('id')}（{n.get('id')}，"
                     f"L{n.get('level')}）渲染位置 ({n.get('x', 0):.1f}, {n.get('y', 0):.1f}) "
                     f"不在区块「{r.get('name') or r.get('id')}」（{r.get('id')}）边界内；"
-                    "请调整节点/区块轮廓，或减少同级素材拥挤")
+                    "请调整节点/区块轮廓，或减少同父素材拥挤")
     for r in effective_regions:
         own = _region_place(r, place_by_id, list(place_by_id.values()))
         for n in _region_forbidden_nodes(own, resolved_nodes, resolved_by_id):

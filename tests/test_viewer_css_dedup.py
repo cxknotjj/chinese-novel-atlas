@@ -146,7 +146,7 @@ class ViewerCssDedupTest(unittest.TestCase):
                     elif c and not imp:
                         pass  # 被后续 !important 覆盖
                     elif c == imp:
-                        pass  # 同级后者胜
+                        pass  # 同优先级后者胜
                     else:
                         cov[prop] = True
                         can_drop_all = False

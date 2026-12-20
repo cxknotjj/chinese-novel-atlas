@@ -1,5 +1,5 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/places/derive.py 生成，请勿手改。
-"""地点层级推导：父级 +1 收窄到名称类型，拿不准的不猜。
+"""地点 level 推导：父级 +1 收窄到名称类型，拿不准的不猜。
 
 规则出处 `references/place-taxonomy.md`（level 表示地理类型，不是 parent 深度）。
 """
@@ -57,7 +57,7 @@ def derive(place: dict, by_id: dict[str, dict],
 
     `level` 表示地理类型，不是 parent 深度：名称能看出类型时直接用名称类型，
     允许跨级（城池 L3 直接挂大陆 L1，不虚构中间的 L2）；名称没有类型词时才
-    退回「父级 + 1」做保守推导。同级嵌套（国下挂州）同样由名称类型自然得出。
+    退回「父级 + 1」做保守推导。同 level 嵌套（国下挂州）同样由名称类型自然得出。
 
     没有 `parent` 时先看 `attrs` 的所属势力：势力在 `places` 里有驻地地点，
     就用驻地当父级（结果里带 `parent`）；否则仍按根节点处理并标复核。
@@ -109,7 +109,7 @@ def derive(place: dict, by_id: dict[str, dict],
                 out["level"] = min(pl + 1, 4)
                 why.append("父级 L%d→L%d（名称无类型词，按结构取）" % (pl, out["level"]))
         else:
-            why.append("父级 %s 自己也缺层级" % parent.get("id"))
+            why.append("父级 %s 自己也缺 level" % parent.get("id"))
 
     if "branch" not in out:
         b = type_branch(name)

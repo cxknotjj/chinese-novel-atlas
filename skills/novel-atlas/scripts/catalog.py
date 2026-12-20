@@ -287,7 +287,7 @@ def _legacy_body(data):
         lines.append("（暂无已登场实体）")
     lines.append("")
 
-    lines.append("## 已登场地点目录（id｜名称｜层级）")
+    lines.append("## 已登场地点目录（id｜名称｜level）")
     root_line = _place_root_line(data["places"])
     if root_line:
         lines.append(root_line)
@@ -354,7 +354,7 @@ def _budget_body(data, window, max_chars):
             lines.append("（暂无已登场实体）")
         lines.append("")
 
-        lines.append("## 已登场地点目录（id｜名称｜层级）")
+        lines.append("## 已登场地点目录（id｜名称｜level）")
         root_line = _place_root_line(places)
         if root_line:
             lines.append(root_line)
@@ -412,7 +412,7 @@ def _full_body(data):
     for e in data["ents"]:
         lines.append(_entity_line(e, None))
     lines.append("")
-    lines.append("## 已登场地点目录（id｜名称｜层级）")
+    lines.append("## 已登场地点目录（id｜名称｜level）")
     root_line = _place_root_line(data["places"])
     if root_line:
         lines.append(root_line)

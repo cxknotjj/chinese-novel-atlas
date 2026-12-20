@@ -1,4 +1,4 @@
-"""本轮审查修复的回归：mentions 地名、lint 层级、terrain 审计、实体 parent 闭包、境界首现汇总。"""
+"""本轮审查修复的回归：mentions 地名、lint level、terrain 审计、实体 parent 闭包、境界首现汇总。"""
 
 import copy
 import sys

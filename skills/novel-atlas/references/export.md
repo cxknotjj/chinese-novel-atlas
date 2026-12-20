@@ -117,7 +117,7 @@ export/site/
 
 - **示意 2D（默认）**：`map_layout` 的近似坐标叠加在 manifest 的纸底与景物 stamp 上；坐标是 0–100 归一化的**示意坐标，非经纬度、非原文证据**。原文没写方位时可按 `places.parent` 包含关系随机/自动摆放并避开建筑，题签/印章/免责文案保留。
 - **证据方位**：只画带 `direction / distance / contain / adjacent` 证据的关系；层内 direction+distance 约束 <3 条时自动回退拓扑，导出物显示回退原因，不画假坐标。
-- **拓扑**：`places.parent` 层级/拓扑树，节点位置仅用于避让，不代表原文方位。
+- **拓扑**：`places.parent` 归属/拓扑树，节点位置仅用于避让，不代表原文方位。
 - 每个层显示 M0–M4；M4 只在 `map_layout.time_slices` 有数据时出现，不硬造时间切片。
 - `map_layout` 缺失时 2D 回退拓扑并显示原因；`spatial_relations` 的 `evidence.ch` 与 `quote`（≤120 字）用于溯源。
 - `fs` / `md` / `csv` / `site` 不展开空间关系正文与示意坐标，也不携带位图资源。

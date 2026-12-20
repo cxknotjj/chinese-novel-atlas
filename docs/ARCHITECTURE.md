@@ -89,7 +89,7 @@
 1. `template/50-map-model.js` —— 建模；`attrs` 里的布局类键要加进 `LAYOUT_ATTR_KEYS`，否则会被 `attrs_safe` 整体替换掉
 2. `template/60-map-surface.js` —— 绘制
 3. `skills/novel-atlas/references/web-contract.md` + `schema-spatial.md` —— 字段契约
-4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同级区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，节点最终位置与固定底形 + 局部鼓包的有效边界由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/鼓包；节点不在所属区块有效边界内也由该模块判定
+4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同 level 区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，节点最终位置与固定底形 + 局部鼓包的有效边界由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/鼓包；节点不在所属区块有效边界内也由该模块判定
 5. `tests/` —— 建模与审计各一条
 
 ### 加一个 atlas 域
@@ -110,7 +110,7 @@
 | 素材类别与地点语义类型对应（`type` / `place_type`） | `atlas-kit/manifest.json` |
 | 图鉴声明 / 请求解析、校验、快照 | `novel_atlas/collections.py` |
 | 错误码与 `Diagnostic` / `Report` | `novel_atlas/diagnostics.py` |
-| 地点层级（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
+| 地点 level（L1–L4）与名称类型判定 | `novel_atlas/places_taxonomy.py` |
 | 引用解析：id、派生 id、正名、歧义 | `novel_atlas/refs.py` 的 `EntityIndex` |
 | 每个引用字段的范围与允许写法 | `novel_atlas/refs.py` 的 `REFERENCES`（lint 与 merge 读同一张表） |
 | 合并期「旧 id → 最终 id」 | 实体在 `merge_entities` 的 `id_map`，伏笔在 `merge_foreshadows(with_map=True)` 的 `id_map`（章节按它重映射引用） |

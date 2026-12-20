@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(ap)
     ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域")
     ap.add_argument("--islands", choices=["auto", "on", "off"], default="auto",
-                    help="岛链：auto 按层级/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
+                    help="岛链：auto 按 level/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
     ap.add_argument("--seed", default=None,
                     help="底形种子盐值；不传沿用 region id 派生种子，传入后改变主岛/海湾/小岛形状")
     ap.add_argument("--all", dest="full", action="store_true",

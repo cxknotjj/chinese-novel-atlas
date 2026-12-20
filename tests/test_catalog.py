@@ -195,14 +195,14 @@ class CatalogBudgetTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_window_book(tmp)
             self._force_budgeted()
-            text, full, counts, _ = catalog.build_with_index(root, "batch-02", max_chars=425)
+            text, full, counts, _ = catalog.build_with_index(root, "batch-02", max_chars=430)
             for pid in ("p_a", "p_b", "p_c"):
                 self.assertIn(pid, text, "地点 id 不能被预算静默省略")
                 self.assertIn(pid, full)
             for fid in ("f_early", "f_mid", "f_late"):
                 self.assertIn(fid, full)
             self.assertIn("完整见 catalog-full.md", text)
-            self.assertLessEqual(len(text), 425)
+            self.assertLessEqual(len(text), 430)
             self.assertEqual(counts["places"], 3)
             self.assertEqual(counts["open_foreshadows"], 3)
 

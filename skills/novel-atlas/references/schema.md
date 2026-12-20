@@ -27,7 +27,7 @@
   "chapters":    [ /* 逐章摘要，全量覆盖 */ ],
   "foreshadows": [ /* 伏笔台账 */ ],
   "knowledge":   [ /* 三界认知：谁知道什么 */ ],
-  "places":      [ /* 地点，支持层级 */ ],
+  "places":      [ /* 地点，支持地理类型（level） */ ],
   "spatial_relations": [ /* 空间关系，可选；每条带原文证据 */ ],
   "map_layout":  { /* 2D 示意坐标，可选；人工/自动近似摆放，非经纬度、非证据 */ },
   "concepts":    [ /* 世界观 / 金手指 / 功法 / 品阶 */ ]
@@ -615,11 +615,11 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
   "desc": "……", "first_ch": 2, "attrs": { "所属": "七玄门" } }
 ```
 
-网文常见多层级：`大陆 → 区域/州/国 → 城池/山脉/坊市 → 宗门/家族/洞府`。`parent` 链任意深，但**不能成环**。
+网文常见多级包含：`大陆 → 区域/州/国 → 城池/山脉/坊市 → 宗门/家族/洞府`。`parent` 链任意深，但**不能成环**。
 
 `places` 只有 `parent` 包含关系，**没有坐标、方位、距离字段**。示意 2D 的布局坐标可以按包含关系随机/自动摆放，只用于叙事导航，不写回 `atlas/places.json`，也不写进地点数据。
 
-### 地理层级 L1–L4
+### 地理类型 L1–L4
 
 `level` 表示**地理类型**，不是 `parent` 深度；`branch` 表示一级分支。完整口径见 `references/place-taxonomy.md`。
 
@@ -630,7 +630,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `type`                       | enum            | 可选。`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`；地图自动配图按它从 manifest 同 `place_type` 素材中挑图；L1 留空（由 `branch` 表达），缺省由 `place_types.py` 推断 |
 | `virtual`                    | bool            | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0`                |
 | `map_layer`                  | bool            | 可选。该地点仍是地图层根；地图层计算到这里停止上溯                                 |
-| `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与层级判定                                    |
+| `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与 level 判定                                    |
 | `desc_safe` / `attrs_safe`   | string / object | 到 `first_ch` 为止可知的描述/属性，投影优先使用                            |
 | `desc_by_ch` / `attrs_by_ch` | object          | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章                             |
 | `_structure_only`            | bool            | 派生。投影时为补齐祖先后链加入的节点，只有结构没有文字                               |
@@ -639,7 +639,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 - 除 L1 外必须有 `parent`；沿 `parent` 上溯必须终止在 `level=1` 的地点。**L1 不能空**。单一场景作品（短篇、都市单城、悬疑一镇）可以把唯一场景记为 L1 范围根，不必虚构上位大陆。
 - `first_ch` 取地名/别名在原文**首次出现**的章，不是条目建立章或详写章；父级 `first_ch` 不得晚于子级。校验器会对此出警告，`mentions.py --book "<书目录>" places` 可反查原文首现章交叉核对。
-- 子级 `level` 是地理类型，可以跨级（L3 城池直接挂 L1 大陆），不要为了补级虚构中间层；允许同级嵌套：国下挂州仍是 L2，岛上城池与岛同为 L3，宗门下堂口同为 L4。
+- 子级 `level` 是地理类型，可以跨级（L3 城池直接挂 L1 大陆），不要为了补级虚构中间层；允许同 level 嵌套：国下挂州仍是 L2，岛上城池与岛同为 L3，宗门下堂口同为 L4。
 - L1 用真实地名，**不追加「大陆」「海域」「秘境」等后缀**；分支由 `branch` 表达。
 - 找不到地理上级时，先看所属势力有没有驻地地点（`entities[].attrs` 的 `驻地` / `山门` / `所在地`）：有就挂驻地，没有才挂最近已知 L1/L2。`parent` 只写地点 id，不写 `e_` 实体 id；同一个势力可以同时是 `entities` 里的组织和 `places` 里的驻地节点，二者靠名称与 `attrs.所属` 关联。
 - L1 不能是宗门、洞府、殿阁、石室、屋舍这类 L4 结构；它们必须有地理父级，不能兜底成根节点。

@@ -139,7 +139,7 @@ class StampPolicyTest(unittest.TestCase):
         self.assertAlmostEqual(out["fp"]["island"]["w"], 4.5 * 1.4 + 0.3, places=2)
 
     def test_explicit_attach_always_wins_and_takes_a_slot(self):
-        """显式 attach 任何层级都画，并且占掉所在 L2 的名额。"""
+        """显式 attach 任何 level 都画，并且占掉所在 L2 的名额。"""
         stamps = [{"asset": HALL, "attach": "p_c_cun", "w": 4}]
         out = run(book(FLAT, FLAT_NODES, {"stamps": stamps}))
         self.assertEqual(stamped(out, "p_c_cun"), "explicit")
@@ -386,7 +386,7 @@ class SurfaceMaskTest(unittest.TestCase):
         self.assertGreater(out["reach"], 180, "半径内的格子还在")
         self.assertEqual(out["farCell"], 0, "超出半径的格子留空")
         self.assertEqual(out["centre"], 1)
-        self.assertEqual(out["overlap"], 0, "同级区域仍然严格互斥")
+        self.assertEqual(out["overlap"], 0, "同父区域仍然严格互斥")
 
 
 class GlyphTest(unittest.TestCase):
@@ -487,7 +487,7 @@ class DetailModelTest(unittest.TestCase):
 
     def test_parts_tile_the_frame_without_overlapping(self):
         out = detail(book(CITY, CITY_NODES), "p_city")
-        self.assertLessEqual(out["partArea"], out["frameArea"] * 1.02, "同级地盘严格互斥")
+        self.assertLessEqual(out["partArea"], out["frameArea"] * 1.02, "同父地盘严格互斥")
         self.assertGreater(out["partArea"], out["frameArea"] * 0.8, "父级轮廓内的地盘被瓜分干净")
 
     def test_uniform_layout_when_nothing_has_coordinates(self):

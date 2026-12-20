@@ -296,9 +296,9 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(by_name["宗门"]["attrs"]["所属势力"], "某谷")
 
     def test_duplicate_row_fills_missing_taxonomy(self):
-        """同名重复行：先出现的那条没标层级时，后一条能补上。
+        """同名重复行：先出现的那条没标 level 时，后一条能补上。
 
-        批次是按章抽的，同一个地点在前后批次里各写一次很常见。层级只在其中
+        批次是按章抽的，同一个地点在前后批次里各写一次很常见。level 只在其中
         一条上标注时，若按「第一条说了算」就会整片丢失（真书踩过：一次重建
         掉了 172 个 branch）。
         """
@@ -317,7 +317,7 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(out[0]["branch"], "continent")
 
     def test_duplicate_row_does_not_override_existing_taxonomy(self):
-        """先出现的那条已经标好层级时，后一条不覆盖。"""
+        """先出现的那条已经标好 level 时，后一条不覆盖。"""
         batches = [
             ("batch-01.json", {"places": [
                 {"id": "p_peak", "name": "某峰", "parent": "p_sect",

@@ -1,7 +1,7 @@
-"""同级区块重叠检查：手写 `map_layout.regions` 多边形采样求交。
+"""同 level 区块重叠检查：手写 `map_layout.regions` 多边形采样求交。
 
 渲染侧在 `template/50-map-model.js` 用同一口径计算（64×64 采样、占较小块比例）；
-这里只依赖 Python 标准库，兼容非凸多边形。派生的 L2 区块由像素场生成、同级互斥，
+这里只依赖 Python 标准库，兼容非凸多边形。派生的 L2 区块由像素场生成、同父区域互斥，
 不在审计范围内。
 """
 
@@ -177,7 +177,7 @@ def find_region_overlaps(regions, levels: dict = None, places: list = None,
                          grid: int = REGION_OVERLAP_GRID):
     """同一 level 且无祖先/后代关系的手写区域两两检查，返回超过阈值的重叠对。
 
-    传 `places` 时按区域名解析它自己的地点（同 layer 的子区域按子地点层级算，
+    传 `places` 时按区域名解析它自己的地点（同 layer 的子区域按子地点 level 算，
     父区块包住子区域不算重叠）；不传时退回按 layer 的 level 分组。
     """
     place_by_id = {p.get("id"): p for p in places or [] if isinstance(p, dict) and p.get("id")}

@@ -134,7 +134,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
                             contain_poly=None, n_ang=360):
     """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
 
-    `islands` 为 None 时按区域自身地点层级判断：仅 L1 生成岛链，其余层级不生成；
+    `islands` 为 None 时按区域自身地点 level 判断：仅 L1 生成岛链，其余 level 不生成；
     区域数据里的可选布尔字段 `islands` 可覆盖该默认。`True/False` 则强制开启/关闭。
     """
     own = _region_place(region, by_id, places)
@@ -358,7 +358,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
         own = _region_place(r, by_id, places)
         return own.get("level") or 1 if own else 1
     targets.sort(key=lambda r: (own_level(r), r.get("id") or ""))
-    # 其他 L1 子树的节点簇外框：离岸小岛不要落在别的 L1 节点附近
+    # 其他 L1 节点簇外框：小岛避开别的 L1 节点
     l1_nodes = {}
     for n in nodes:
         cur = by_id.get(n.get("place"))
@@ -386,7 +386,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
         own = _region_place(r, by_id, places)
         if not own:
             continue
-        # 找父区域（同 layer 的父级区域或父地点对应区域）作为子区域限制
+        # 找父区域作为子区域限制
         contain_poly = None
         parent_id = own.get("parent")
         if parent_id:
@@ -407,9 +407,9 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 own_l1 = cur.get("id")
                 break
             cur = by_id.get(cur.get("parent"))
-        # 离岸小岛避让：其他 L1 节点簇外框 + 其他区域轮廓（含已生成的）
+        # 小岛避让：其他 L1 节点簇外框 + 其他区域轮廓
         avoid = [box for l1, box in l1_boxes.items() if l1 != own_l1]
-        # 主岛避让：其他 L1 节点的安全区（保证对方底形能包住自己的节点）+ 其他区域轮廓
+        # 主岛避让：其他 L1 节点安全区 + 其他区域轮廓
         main_avoid = []
         for l1, pts in l1_nodes.items():
             if l1 == own_l1:
@@ -418,7 +418,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 h = OTHER_NODE_CLEAR
                 main_avoid.append([[x - h, y - h], [x + h, y - h],
                                    [x + h, y + h], [x - h, y + h]])
-        # 非 L1 区块还要避让同父其他分支节点（与审计「区块覆盖同父其他分支地点」同口径）
+        # 非 L1 区块避让同父其他分支节点（与审计同口径）
         parent_id = own.get("parent")
         if parent_id in by_id:
             for n in nodes:
@@ -461,7 +461,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
         generated[r.get("id")] = out
         if r["polygon"] != old_poly or r.get("parts") != old_parts:
             changed.append(r.get("id"))
-    # 同级无祖先关系区块互相收边：消除径向取整、凹湾弦切造成的残余重叠
+    # 同 level 无祖先关系区块互相收边
     def level_of(reg):
         o = _region_place(reg, by_id, places)
         return (o.get("level") if o else None) or 1

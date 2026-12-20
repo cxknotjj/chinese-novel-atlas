@@ -3107,33 +3107,6 @@
     .rail-fb:hover { background: #F0D196; border-color: #F0D196; color: #241E14; }
   }
   @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
-/* 可选功能：整页淡水墨背景（仅 build.py --bg-image 传入图片时注入）。
-   白底图用正片叠底融进纸面，固定层压在最底、不拦交互；内容容器抬到它上面。
-   图片占位由 build.py 替换为 data URI 或 assets/ 相对路径。 */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image: url("assets/bg-afcaf3f9c9c1.jpg");
-  background-size: cover;
-  background-position: center 4%;
-  background-repeat: no-repeat;
-  opacity: .2;
-  mix-blend-mode: multiply;
-  filter: saturate(.85) sepia(.2);
-  /* 图像靠右：固定层只占右侧 46%，左侧正文区保持干净；position 的 4% 控制纵向取景 */
-  left: auto;
-  right: 0;
-  width: 46%;
-}
-@media (max-width: 900px) {
-  body::before { left: 0; width: 100%; }
-}
-/* 已有整页背景图时，首页 hero 的水墨山峦与人物背景叠在一起太乱：整块隐藏 */
-#home .home-hero .hero-art { display: none; }
-.rail, header, #readerBar, main { position: relative; z-index: 1; }
 </style>
 </head>
 <body>
@@ -3487,11 +3460,11 @@ body::before {
 
 <template id="tpl-geo-page">
   <h2 class="view-title">地点志</h2>
-  <div class="geo-note"><span class="geo-note-real"></span> 个地点 + <span class="geo-note-virtual"></span> 个地理容器按 <b>L1–L4</b> 组成层级，按卷/首现章分 <span class="geo-note-stages"></span> 个阶段。数据只有层级、归属和出现章号，没有坐标；这张页面不画地图，也不猜方位。</div>
+  <div class="geo-note"><span class="geo-note-real"></span> 个地点 + <span class="geo-note-virtual"></span> 个地理容器按 <b>L1–L4</b> 地理类型组织，按卷/首现章分 <span class="geo-note-stages"></span> 个阶段。数据只有 level、归属和出现章号，没有坐标；这张页面不画地图，也不猜方位。</div>
   <div class="geo-stage-strip"></div>
   <div class="geo-layout">
     <div class="geo-tree-panel">
-      <div class="geo-tree-head"><b>地点层级树</b><span></span></div>
+      <div class="geo-tree-head"><b>地点归属树</b><span></span></div>
       <div class="geo-tree"></div>
     </div>
     <div class="geo-detail"></div>
@@ -3535,7 +3508,7 @@ body::before {
   <div class="geo-sec-title">档案关联人物</div>
   <div class="geo-chip-row geo-people"></div>
   <div class="geo-empty geo-people-note" style="margin-top:6px"></div>
-  <div class="geo-empty" style="margin-top:12px">本页只用层级、归属和首现章；数据没有坐标，不虚构方位。</div>
+  <div class="geo-empty" style="margin-top:12px">本页只用 level、归属和首现章；数据没有坐标，不虚构方位。</div>
 </template>
 <template id="tpl-geo-owner-badge"><button class="geo-badge geo-jump" title="查看势力档案"></button></template>
 <template id="tpl-geo-warn-badge"><span class="geo-badge warn"></span></template>
@@ -3825,7 +3798,7 @@ body::before {
       <!-- 局部图抽屉：有下辖的 L3 根点开是像素场局部图，叶子点开是地点详情，共用这个壳 -->
       <aside class="map-drawer" id="mapDrawer" hidden aria-label="局部图">
         <div class="md-head">
-          <nav class="md-crumbs" aria-label="层级路径"></nav>
+          <nav class="md-crumbs" aria-label="归属路径"></nav>
           <button class="md-close" id="mapDetailClose" type="button" title="关闭（Esc）" aria-label="关闭局部图">×</button>
         </div>
         <div class="md-tools">
@@ -3851,7 +3824,7 @@ body::before {
 <template id="tpl-map-fallback"><div class="fb-card"><div class="fb-title"></div><div class="fb-body"></div><button id="mapFallbackBtn">切到拓扑</button></div></template>
 <template id="tpl-map-fallback-empty"><div class="fb-card"><div class="fb-body">本层没有地点数据。</div></div></template>
 <template id="tpl-map-legend-topo">
-  <span><i class="lg-line"></i>父子层级</span>
+  <span><i class="lg-line"></i>父子归属</span>
   <span><i class="lg-line dashed"></i>传送 / 航线等辅助边</span>
   <span><i class="dot"></i>按根层着色</span>
 </template>
@@ -3862,7 +3835,7 @@ body::before {
   <span><i class="dot out"></i>层外关联地点</span>
 </template>
 <template id="tpl-map-footer-2d"><span class="map-help"></span><span class="map-level"></span></template>
-<template id="tpl-map-footer-topo"><span>拓扑只表达包含、传送、航线等层级关系；不画指北针、比例尺、经纬网。</span></template>
+<template id="tpl-map-footer-topo"><span>拓扑只表达包含、传送、航线等归属关系；不画指北针、比例尺、经纬网。</span></template>
 <template id="tpl-map-footer-m2">
   <div class="sat"><span class="sat-dir"></span><span class="sat-dist"></span><span class="sat-region"></span></div>
   <span>示意坐标，非真实经纬度；局部位置不可精确到里</span>
@@ -4400,7 +4373,7 @@ body::before {
     return el;
   }
 
-  /* 地点层级树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
+  /* 地点归属树：容器复用，随阅读进度重算（截断后可能有地点消失或父级被隐藏） */
   const byFirstCh = (a, b) => {
     const ac = a.first_ch === 0 ? 0 : (a.first_ch || 9999);
     const bc = b.first_ch === 0 ? 0 : (b.first_ch || 9999);
@@ -4562,7 +4535,7 @@ body::before {
     }
     return path;
   }
-  /** 地理层级：优先用数据里的 L1–L4，旧数据按 parent 深度退化。 */
+  /** 地理类型：优先用数据里的 L1–L4，旧数据按 parent 深度退化。 */
   const GEO_BRANCH_CN = { continent: '大陆', ocean: '海洋', realm: '界面' };
   function placeLevel(p) {
     const n = p && Number(p.level);
@@ -6598,7 +6571,7 @@ body::before {
     const entries = [
       ['graph', '人物图谱', `${st && !loaded('entities') ? st.characters : chars.length} 个角色`, '按关系网络看人，点击节点看档案'],
       ['wiki', '设定百科', `${st && !loaded('concepts') ? st.concepts : D.concepts.length} 条设定`, '人物、势力、地点、概念、境界速查'],
-      ['geo', '地点志', `${st && !loaded('places') ? st.places : placeRealCount()} 个地点`, '按 L1–L4 地理层级展开，带首现章与证据'],
+      ['geo', '地点志', `${st && !loaded('places') ? st.places : placeRealCount()} 个地点`, '按 L1–L4 地理类型展开，带首现章与证据'],
       ['map', `世界地图`, `${mapLevel} 证据等级`, '按阅读进度显示地点与路线，不剧透'],
       ['power', '势力版图', `${st && !loaded('entities') ? st.organizations : D.entities.filter(e => e.type === 'org').length} 个势力`, '据点、同盟、敌对与未归属缺口'],
       ['rhythm', '节奏曲线', `${st && !loaded('chapters') ? st.chapters : D.chapters.length} 章`, '钩子率、爽点间隔、张力与章末钩子'],
@@ -7096,7 +7069,7 @@ body::before {
     return b;
   }
 
-  /* 地点详情插画：按层级与地名通名取通用件（书无关，不做具体地名映射）。 */
+  /* 地点详情插画：按 level 与地名通名取通用件（书无关，不做具体地名映射）。 */
   const GEO_ARCH_ASSETS = ['arch_sect_gate_01', 'arch_cave_01', 'arch_village_01', 'arch_city_wall_01', 'arch_pass_01'];
   function geoArtAsset(p) {
     const lv = placeLevel(p);
@@ -7446,7 +7419,7 @@ body::before {
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
-  // 地形归属只看地点层级：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
+  // 地形归属只看地点 level：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
   // 再沿 places.parent 判断该地点是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；
   // 不读取 region 字段，匹配不到地点的地形视为全局装饰。
   function map2dTerrainInBlock(inBlock) {
@@ -7534,8 +7507,8 @@ body::before {
     return { minX, minY, maxX, maxY };
   }
 
-  /* ---------- 区块指标：大小 / 位置 / 同级重叠 ---------- */
-  // 与 scripts/novel_atlas/map/overlap.py 同口径：同级 = level 相同，重叠比例 = 交集 / 较小块。
+  /* ---------- 区块指标：大小 / 位置 / 同 level 重叠 ---------- */
+  // 与 scripts/novel_atlas/map/overlap.py 同口径：同 level = level 相同，重叠比例 = 交集 / 较小块。
   const MAP_REGION_OVERLAP_MIN = 0.005;
   const MAP_REGION_OVERLAP_GRID = 64;
   function map2dRegionParts(r) {
@@ -7881,7 +7854,7 @@ body::before {
     mapRefreshLocalRegions(rootId, regionId);
   }
   // 区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
-  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同级重叠。
+  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同 level 重叠。
   function map2dRegionPlace(r) {
     if (!r || !r.layer) return null;
     const layerP = placeById.get(r.layer);
@@ -7918,6 +7891,21 @@ body::before {
       if (lv > bestLv) { best = r; bestLv = lv; }
     });
     return best;
+  }
+  // 区块归属地点的同父其他分支节点：地点链包含父地点、但不在归属地点子树内（排除父地点自身）。
+  function map2dRegionForbiddenNodes(region, nodes) {
+    const own = map2dRegionPlace(region);
+    if (!own) return [];
+    const ownSub = mapSubtree(own.id);
+    const parentId = own.parent && placeById.has(own.parent) ? own.parent : null;
+    const out = [];
+    (nodes || []).forEach(n => {
+      if (!n || ownSub.has(n.id)) return;
+      if (!parentId) { out.push(n); return; }
+      if (n.id === parentId) return;
+      if (atlas2dAncestorChain(n.id).some(p => p.id === parentId)) out.push(n);
+    });
+    return out;
   }
   // 素材框避让时把节点限制在所属手写区块内：从旧位置（在区块内）到新位置二分找边界，
   // 只允许沿这条线段走到仍落在多边形内的最远点；无手写区块的节点不受此约束。
@@ -7966,9 +7954,12 @@ body::before {
       }
     });
     overlaps.sort((a, b) => b.ratio - a.ratio);
+    const nodeOverlaps = map2dRegionForbiddenNodes(region, (mapModel && mapModel.nodes) || [])
+      .filter(n => map2dRegionContains(region, n.x, n.y))
+      .map(n => ({ id: n.id, name: n.name || n.id, x: n.x, y: n.y }));
     return {
       id: region.id, name: region.name || region.id, level,
-      derived: !!region.derived, bounds, area, overlaps
+      derived: !!region.derived, bounds, area, overlaps, nodeOverlaps
     };
   }
 
@@ -8309,6 +8300,7 @@ body::before {
     });
   }
   const ATLAS_REGION_ROUND_RADIUS = 2.2;
+  const ATLAS_REGION_NODE_CLEAR = 1.0;
   // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
   // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
   function atlasRoundPolygon(poly, radius = ATLAS_REGION_ROUND_RADIUS) {
@@ -8395,7 +8387,7 @@ body::before {
   }
 
   /** 主图 stamp 决策：给每个节点定 mainStamp = 'explicit' | 'auto' | null。
-      显式 atlas.stamps[].attach 永远优先，任何层级都画；
+      显式 atlas.stamps[].attach 永远优先，任何 level 都画；
       自动配图按 stampPolicy：
         all        改动前的行为——L3/L4 等一律尝试自动配图；
         landmarks  只给 L3 根（没有 L3 祖先；attrs.mainStamp 可强制），同一 L2 下与显式合计最多 maxPerRegion 张；
@@ -8446,7 +8438,7 @@ body::before {
      素材大小 ≠ 辖区大小：stamp.w 只是画布视觉宽度，不进 kernel.r。
      1. 每个区域的地标各出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，
         超出半径的格子留空，归父级底图/水洗——区域不再铺满父级。
-     2. 同级区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
+     2. 同父区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
         再裁回自己的地盘，外扩也不会压到兄弟。
      3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
      4. 固定底形只来自 map_layout.regions；这里不再自动补 L1 面。 */
@@ -8487,6 +8479,26 @@ body::before {
       gx: Math.max(G, Math.min(360, Math.round(G * (x1 - x0) / 100))),
       gy: Math.max(G, Math.min(360, Math.round(G * (y1 - y0) / 100))),
     };
+  }
+
+  // 在像素场掩码上清掉指定节点周围 radius 世界单位的格子（兼容自由画布扩展网格）
+  function atlas2dMaskClearNodes(mask, nodes, radius, RB) {
+    if (!mask || !nodes || !nodes.length) return;
+    const gx = RB.gx, gy = RB.gy;
+    const cellX = (RB.x1 - RB.x0) / gx, cellY = (RB.y1 - RB.y0) / gy;
+    nodes.forEach(n => {
+      const i0 = Math.max(0, Math.floor((n.x - radius - RB.x0) / cellX));
+      const i1 = Math.min(gx - 1, Math.floor((n.x + radius - RB.x0) / cellX));
+      const j0 = Math.max(0, Math.floor((n.y - radius - RB.y0) / cellY));
+      const j1 = Math.min(gy - 1, Math.floor((n.y + radius - RB.y0) / cellY));
+      for (let j = j0; j <= j1; j++) {
+        const wy = RB.y0 + (j + 0.5) * cellY;
+        for (let i = i0; i <= i1; i++) {
+          const wx = RB.x0 + (i + 0.5) * cellX;
+          if (Math.hypot(wx - n.x, wy - n.y) <= radius) mask[j * gx + i] = 0;
+        }
+      }
+    });
   }
 
   function buildAtlasRegions(allNodes, authored) {
@@ -8559,7 +8571,7 @@ body::before {
       const items = groups.get(key);
       // 辖域：只在地标周围 r(n) 内取格
       const shape = it => ({ id: it.id, kernels: it.kernels, maxDistance: it.radius });
-      // 地盘：同级加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
+      // 地盘：同父区域加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
       const territory = atlas2dSurfaceMasks(
         items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
       // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
@@ -8608,7 +8620,19 @@ body::before {
           // 整块落在父级手写轮廓之外：作者专门画了这块 L2，就以它为准，渲染时不再按父级裁
           else if (authoredPoly) reg.cap = 'authored';
         }
-        const s = atlas2dSurfaceFromMask(mask, GRID);
+        // 同父其他分支地点：清出安全区，区块只覆盖归属地点子树。
+        // 边界处的缺口会被简化/Chaikin 平滑吃掉一点，必要时加大清格半径重算，保证节点最终不在面内。
+        const forbidden = map2dRegionForbiddenNodes(reg, allNodes);
+        const baseMask = mask;
+        const cell = Math.min((RB.x1 - RB.x0) / RB.gx, (RB.y1 - RB.y0) / RB.gy);
+        let s = null;
+        for (let pass = 0; pass < 5; pass++) {
+          mask = baseMask.slice();
+          atlas2dMaskClearNodes(mask, forbidden, ATLAS_REGION_NODE_CLEAR + pass * 2 * cell, RB);
+          s = atlas2dSurfaceFromMask(mask, GRID);
+          if (!s || !s.polygon || s.polygon.length < 3) break;
+          if (!forbidden.some(n => map2dRegionContains(s, n.x, n.y))) break;
+        }
         if (!s || !s.polygon || s.polygon.length < 3) { finalMasks.delete(reg.id); return; }
         finalMasks.set(reg.id, mask);
         reg.polygon = s.polygon;
@@ -8699,7 +8723,7 @@ body::before {
       const p = placeById.get(n.place);
       const layer = n.layer || map2dRegionLayerOf(n.place);
       const kids = (placeChildren.get(n.place) || []).length;
-      // 层级语义：level 是地理类型，不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
+      // 地理类型：level 不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
       // 为 0 的 L3 才是「L3 根」——主图只认它，嵌套 L3 只进父级的局部图。
       const chain = atlas2dAncestorChain(n.place);
       const level = placeLevel(p);
@@ -8810,7 +8834,7 @@ body::before {
       // 显式 attach 了素材的例外——显式配置永远优先，要不要留由审计提示作者。
       n.mainHidden = !legacyMain && n.level === 3 && !n.landmark && n.mainStamp !== 'explicit';
     });
-    // 同级建筑不重叠：把同级节点的素材框轻微推开；父子嵌套不算冲突
+    // 同父节点素材不重叠：把同父节点的素材框轻微推开；父子嵌套不算冲突
     const stampWorldSize = n => {
       const spec = ((MAP_LAYOUT.atlas || {}).stamps || []).find(s => s.attach === n.id);
       let w = spec && typeof spec.w === 'number' ? spec.w * ATLAS_STAMP_SCALE : null;
@@ -8932,7 +8956,7 @@ body::before {
       if (!sliceRoutes.size) return true;
       return sliceRoutes.has(r.id) || (!r.id && visibleIds.has(r.s) && visibleIds.has(r.t));
     });
-    // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的层级计算。
+    // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的归属计算。
     const political = (MAP_LAYOUT.political_regions || []).map((pr, i) => {
       const layers = Array.isArray(pr.layers) ? pr.layers : (pr.layer ? [pr.layer] : []);
       if (layerFilter !== 'all' && layers.length && !layers.includes(layerFilter)) return null;
@@ -8956,7 +8980,7 @@ body::before {
     };
   }
 
-  /* ---------- 拓扑：places.parent 层级树（次要视图，不做美化） ---------- */
+  /* ---------- 拓扑：places.parent 归属树（次要视图，不做美化） ---------- */
   function buildM1Model(ids, aux) {
     const nodes = [...ids].map(id => {
       const p = placeById.get(id);
@@ -9416,7 +9440,7 @@ body::before {
       const n = mapHoverNode;
       const extra = mapMode === 'm2'
         ? (n.unknown ? '方位未知（无方向/距离证据）' : '示意坐标（非真实经纬度）')
-        : '层级/拓扑位置，仅用于避让';
+        : '归属/拓扑位置，仅用于避让';
       drawMapTooltip(ctx, `${n.name} · ${extra}`);
     }
   }
@@ -9427,13 +9451,13 @@ body::before {
 
 
 /* Novel Atlas viewer · 区块面生成器
-   职责：把「一组子地点的素材外壳」变成贴合分布、同级互斥的区域轮廓。
+   职责：把「一组子地点的素材外壳」变成贴合分布、同父区域互斥的区域轮廓。
 
    做法是像素场，不是解析几何：
    1. 每个子地点是一个核：位置取节点，半径由它自己的素材宽度决定。
       画布纵向被压到约 1/3，所以核在视觉上是圆、在世界坐标里是竖椭圆。
    2. 网格上每格归给「距离 / 半径」最小的核，比值超过 spread 的格算空白。
-      同级区域一起竞争，格集天然不相交，没有交集可挖、也不会两条边界互穿。
+      同父区域一起竞争，格集天然不相交，没有交集可挖、也不会两条边界互穿。
    3. 逐区域取格集边界，连成环，再 Chaikin 平滑成手绘感轮廓。
 
    输出仍是 { polygon, holes }，渲染层不需要知道它是怎么长出来的。 */
@@ -9571,7 +9595,7 @@ body::before {
     const { x0, y0, gx, gy, cellX, cellY } = gr;
     const spread = o.spread || 1.1;
     const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
-    // 有父级的组：同级区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
+    // 有父级的组：同父区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
     // 没有父级的组：只用核的势力范围，不允许铺到全图。
     const fill = o.fillParent !== false;
     // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
@@ -9597,7 +9621,7 @@ body::before {
             const nx = (wx - k.x) / r;
             const q = Math.hypot(nx, ny);
             const g = j * gx + i;
-            // 只在「更靠近自己的核」时才换归属，同级区域因此严格互斥
+            // 只在「更靠近自己的核」时才换归属，同父区域因此严格互斥
             if (q < best[g]) { best[g] = q; owner[g] = idx; }
           }
         }
@@ -9804,7 +9828,7 @@ body::before {
     village: { asset: 'arch_village_01', w: 3.2 },
     sect: { asset: 'arch_sect_gate_01', w: 3.6 },
     secret: { asset: 'arch_cave_01', w: 3.2 },
-    // 素材库没有专用码头底件：渡口/港口按同级市镇底件画（arch_pass_01 是关隘，语义不符）
+    // 素材库没有专用码头底件：渡口/港口按同类市镇底件画（arch_pass_01 是关隘，语义不符）
     dock: { asset: 'geo_l3_town_01', w: 3.2 },
     island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
@@ -11690,7 +11714,7 @@ body::before {
     const path = placePath(p);
     const kids = placeChildren.get(id) || [];
     const rels = SPATIAL.filter(r => r.s === id || r.t === id);
-    let coordNote = '', badgeNote = '', sourceNote = '层级拓扑，无坐标';
+    let coordNote = '', badgeNote = '', sourceNote = '归属拓扑，无坐标';
     if (mapMode === 'm2' && mapModel && !mapModel.fallback) {
       const n = mapModel.nodes.find(x => x.id === id);
       if (n) coordNote = n.unknown ? '方位未知（无方向/距离证据）'
@@ -11706,7 +11730,7 @@ body::before {
     host.querySelector('.ent-name-text').textContent = p.name;
     host.querySelector('.ent-meta').textContent =
       `地点 · 第 ${p.first_ch || '—'} 章首现${coordNote ? ` · ${coordNote}` : ''}${badgeNote}`;
-    host.querySelector('.map-path-levels').textContent = `${path.length} 级层级`;
+    host.querySelector('.map-path-levels').textContent = `${path.length} 级路径`;
     host.querySelector('.map-kids-count').textContent = `${kids.length} 个下级地点`;
     host.querySelector('.map-source').textContent = sourceNote;
     const descEl = host.querySelector('.ent-desc');
@@ -11894,20 +11918,29 @@ body::before {
           const top = metrics.overlaps.slice(0, 3)
             .map(o => `${o.name} ${(o.ratio * 100).toFixed(1)}%`).join('、');
           const more = metrics.overlaps.length > 3 ? ` 等 ${metrics.overlaps.length} 个` : '';
-          line2.textContent = `与同级区块重叠（占较小块）：${top}${more}`;
+          line2.textContent = `与同 level 区块重叠（占较小块）：${top}${more}`;
         } else {
-          line2.textContent = '与同级区块重叠（占较小块）：无';
+          line2.textContent = '与同 level 区块重叠（占较小块）：无';
         }
+        const lines = [line1, line2];
         const status = !region && nodeId ? map2dNodeRegionStatus(nodeId) : null;
         if (status && !status.inside) {
           const line3 = document.createElement('div');
           line3.className = 'mi-overlap';
           line3.textContent = `不在所属区块「${status.regionName}」边界内`
             + `（位置 ${status.x.toFixed(1)}, ${status.y.toFixed(1)}）`;
-          blockBox.replaceChildren(line1, line2, line3);
-        } else {
-          blockBox.replaceChildren(line1, line2);
+          lines.push(line3);
         }
+        if (metrics.nodeOverlaps && metrics.nodeOverlaps.length) {
+          const line4 = document.createElement('div');
+          line4.className = 'mi-overlap';
+          const top = metrics.nodeOverlaps.slice(0, 3)
+            .map(n => n.name).join('、');
+          const more = metrics.nodeOverlaps.length > 3 ? ` 等 ${metrics.nodeOverlaps.length} 个` : '';
+          line4.textContent = `覆盖了其他分支地点：${top}${more}`;
+          lines.push(line4);
+        }
+        blockBox.replaceChildren(...lines);
         blockBox.hidden = false;
       }
     }
@@ -12154,7 +12187,7 @@ body::before {
       const is2d = mapMode === 'map2d';
       note.textContent = is2d
         ? `地图 ${((D._mapLevels || {}).global || 'M1')} · 示意布局，不是精确经纬度；节点位置用于叙事导航`
-        : `地图 ${((D._mapLevels || {}).global || 'M1')} · 层级/拓扑关系图 · 节点位置仅用于避让`;
+        : `地图 ${((D._mapLevels || {}).global || 'M1')} · 归属/拓扑关系图 · 节点位置仅用于避让`;
       fallback.hidden = false;
       fallback.replaceChildren();
       const card = tplEl('tpl-map-fallback');
@@ -12171,7 +12204,7 @@ body::before {
     if (!mapModel.nodes.length && !(mapModel.regions && mapModel.regions.length)) {
       note.textContent = mapMode === 'map2d'
         ? '示意布局，不是精确经纬度；当前进度下没有可见地点'
-        : '层级/拓扑关系图 · 当前进度下没有可见地点';
+        : '归属/拓扑关系图 · 当前进度下没有可见地点';
       fallback.hidden = false;
       fallback.replaceChildren(cloneTpl('tpl-map-fallback-empty'));
       legend.replaceChildren();
@@ -12194,7 +12227,7 @@ body::before {
       footer.querySelector('.map-level').textContent =
         `地图证据等级 ${ml.global || 'M1'} · ${ml.reason || ''}`;
     } else if (mapMode === 'topo') {
-      note.textContent = '层级/拓扑关系图 · 节点位置仅用于避让，不代表原文方位';
+      note.textContent = '归属/拓扑关系图 · 节点位置仅用于避让，不代表原文方位';
       legend.style.display = '';
       const lf = cloneTpl('tpl-map-legend-topo');
       lf.querySelector('.dot').style.background = PALETTE[0];
@@ -12445,7 +12478,7 @@ body::before {
 
 /* Novel Atlas viewer · 局部图（双尺度的第二尺度）
    职责：buildDetailModel / drawDetailMap / 抽屉壳 / 下钻与返回 / 主图定位
-   主图看关系，局部图看层级：这里只处理「一个容器的直接子地点」，
+   主图看关系，局部图看下辖：这里只处理「一个容器的直接子地点」，
    不加载任何 stamp 素材，用像素场划分地盘 + 几何符号 + 名字表达嵌套 L3 与 L4。 */
 
   let mapDetailStack = [];       // 抽屉里面包屑的地点 id，从外到内；栈顶是正在展示的
@@ -12543,7 +12576,7 @@ body::before {
                      没坐标的进「未定位」列表；
         uniform：一个坐标都没有（或全挤在同一点）时按数量均匀铺开，只表达隶属，不表达方位；
         list：没有子地点、只有一个子地点，或 detailView.mode=list，不画伪分区。
-      地盘用像素场在父级轮廓内瓜分，同级严格互斥；局部图不套主图的 L3 stamp 计数。 */
+      地盘用像素场在父级轮廓内瓜分，同父区域严格互斥；局部图不套主图的 L3 stamp 计数。 */
   function buildDetailModel(placeId) {
     const cfg = atlasDetailView();
     const place = placeById.get(placeId);

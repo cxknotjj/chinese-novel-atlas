@@ -1,8 +1,8 @@
-"""地点层级：novel_atlas.places 的推导口径与 place_levels.py 的 CLI 契约。
+"""地点 level：novel_atlas.places 的推导口径与 place_levels.py 的 CLI 契约。
 
 背景：`level`/`branch` 不是抽取字段，merge 也不会生成，1.2.9 重跑 800 章时
 整片丢失过一次（205 个地点全裸）。这里锁住三件事：
-1. 推导只看结构（父级 +1，同级嵌套不跨级），不猜剧情；
+1. 推导只看结构（父级 +1，同 level 嵌套不跨级），不猜剧情；
 2. 已有 level 不被覆盖，拿不准的留空并让 `--check` 失败；
 3. `novel_atlas.lint` 对缺字段只 warning，不阻断旧批次。
 """
@@ -54,7 +54,7 @@ class DeriveTest(unittest.TestCase):
         self.assertIn("跨级", why)
 
     def test_same_level_nesting_kept(self):
-        # 国下挂州：两者都是 L2，靠名称类型判定同级嵌套
+        # 国下挂州：两者都是 L2，靠名称类型判定同 level 嵌套
         places = [P("p_a", "某洲", level=1, branch="continent"),
                   P("p_n", "某国", parent="p_a", level=2, branch="continent"),
                   P("p_s", "岚州", parent="p_n")]
@@ -190,7 +190,7 @@ class CliTest(unittest.TestCase):
             r = self._run("--book", str(p), "check")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("待补 1", r.stdout)
-            self.assertIn("层级结构错误", r.stdout)
+            self.assertIn("level 结构错误", r.stdout)
             self.assertIn("没有 parent", r.stdout)
 
     def test_write_fills_missing_and_is_idempotent(self):

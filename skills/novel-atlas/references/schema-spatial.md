@@ -1,6 +1,6 @@
 # 空间与地图（spatial_relations · map_layout）
 
-> 本文件承接 `references/schema.md` 的空间与地图部分：只在写 `spatial.json` / `spatial_relations` / `map_layout`，或排查地图校验时读。`places` 与地点层级仍在 `schema.md`。
+> 本文件承接 `references/schema.md` 的空间与地图部分：只在写 `spatial.json` / `spatial_relations` / `map_layout`，或排查地图校验时读。`places` 与地点地理类型仍在 `schema.md`。
 
 ## spatial\_relations（空间关系与地图分级）· 可选
 
@@ -22,7 +22,7 @@
 | ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------- | ----------- |
 | **示意 2D（map2d）**   | 默认地图视图。人工/自动近似坐标的示意布局，用于叙事导航；有 `atlas.stamps` 时叠 manifest 中的景物素材  | `map_layout.nodes` + `.regions`；连线来自 `spatial_relations` | ✅ 打开「地图」即进入 |
 | **证据方位**（原 M2）     | 只消费带原文证据的 `direction` / `distance` / `contain`(带位置值) / `adjacent` | `spatial_relations`                                      | 手动切换        |
-| **拓扑（topo）**（原 M1） | 次要视图。保留 `places.parent` 层级/拓扑树，不做美化                               | `places.parent`                                          | 手动切换        |
+| **拓扑（topo）**（原 M1） | 次要视图。保留 `places.parent` 归属/拓扑树，不做美化                               | `places.parent`                                          | 手动切换        |
 
 M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图承接（层内 ≥3 条方向/距离约束才开放）；M3 用**层筛选**下钻父地图；M4 在示意 2D 里出现**时间切片**下拉，由 `map_layout.time_slices` 驱动。M3/M4 只在数据里真有显式层/切片时显示，不硬造。
 
@@ -123,7 +123,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id，且只接受 **L1/L2**（`layer` 是层归属，不是包含关系）；指向 L3+ 的整条区域会被丢弃、`atlas_map.py audit` 报 error |
 | `regions[].polygon`     | ≥3 个 `[x,y]`，每点 0–100（`canvasMode: free` 时为任意有限数字）                                                          |
-| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`，`--islands on/off` 可覆盖 |
+| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`，`--islands on/off` 可覆盖 |
 | `regions[].label_at`    | 可选 `[x,y]`，0–100；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
 | `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 的面默认由可见 L3 根地标推导，手写 `polygon` 只当上限与兜底（见下「主图双尺度」） |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
@@ -143,9 +143,9 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `political_regions[].color` / `opacity` | 可选色值与 0–1 透明度；缺省用内置势力色板                                                      |
 | `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点                                                      |
 
-**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的层级计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。
+**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。
 
-**层级包裹**：`regions` 写 L1 固定底形；L2（国/州/内海）的归属取 `places.parent`，面由该级的 L3 根地标推导（规则见下「主图双尺度」），子级面并进父级面、渲染时再裁进父级轮廓——所以子级不会跑出父级。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成固定有机底形。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
+**按 level 包裹**：`regions` 写 L1 固定底形；L2（国/州/内海）的归属取 `places.parent`，面由该级的 L3 根地标推导（规则见下「主图双尺度」），子级面并进父级面、渲染时再裁进父级轮廓——所以子级不会跑出父级。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成固定有机底形。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
 
 #### terrain（可选，2D 会渲染）
 
@@ -165,7 +165,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `rivers[]` | 可选河流：`points` 折线点 0–100；`width` 线宽；`region` 可空；`name` 可空                                         |
 | `lakes[]`  | 可选湖泊：`polygon` ≥3 个 `[x,y]`，0–100；`region` 可空                                                    |
 
-`terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。编排拖拽时地形归属只看地点层级：按 `name` 匹配同名或包含完整地点名（≥2 字）的地点，再沿 `places.parent` 判断是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；不读取 `region` 判断拖拽归属，匹配不到地点的地形视为全局装饰。`region` 仍可写，用于图层过滤与校验。
+`terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。编排拖拽时地形归属只看地点 level：按 `name` 匹配同名或包含完整地点名（≥2 字）的地点，再沿 `places.parent` 判断是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；不读取 `region` 判断拖拽归属，匹配不到地点的地形视为全局装饰。`region` 仍可写，用于图层过滤与校验。
 
 #### routes（弯曲航路，可选）
 
@@ -271,7 +271,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `markerOffset`                | 可选，建筑 stamp 会让节点点击标记向下让位的百分比                           |
 | `order` / `offsetY` / `layer` | 可选绘制顺序、Y 偏移、层归属                                        |
 
-**显式优先**：`atlas.stamps[].attach` 的条目任何层级都画，不受 `stampPolicy` 影响，也不参与自动名额的淘汰。`nodes[].stamp: false` 只关掉自动配图，不影响显式条目。
+**显式优先**：`atlas.stamps[].attach` 的条目任何 level 都画，不受 `stampPolicy` 影响，也不参与自动名额的淘汰。`nodes[].stamp: false` 只关掉自动配图，不影响显式条目。
 
 **审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出四类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后超过画布宽 8.4%，建议 3–5.5）；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
 
@@ -310,7 +310,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 - 局部鼓包：节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器、重叠、包含与审计共用有效边界。
 - L2 像素场：区域半径 `r(n) = clamp(base + step × √n, min, max)`，`n` 是该区域子树内主图可见的 L3 根地标数（有没有楼都算；嵌套 L3、L4 不算）。素材宽度（`stamp.w`）只是画布视觉宽度，不代表辖区大小，不参与区域面积。
   - 像素场只在 `r(n)` 内取格，超出半径的格子留空，归父级底图/水洗——区域不再铺满父级；
-  - 同级区域是加权 Voronoi，严格互斥；
+  - 同父区域是加权 Voronoi，严格互斥；
   - 没有可见 L3 根地标的 L2 不生成区域面，只留区域名和标记（手写了 `polygon` 的除外）；
   - 嵌套 L2（国下挂州）的父级面 = 自身地标的地盘 ∪ 子级面并集，再外扩 `regionPadding`；
   - 手写的 L2 `polygon` 当上限：面仍由地标半径决定，只是不超出作者画的范围；地标根本不在手写轮廓里时以地标为准。手写 L2 整体落在父级手写轮廓之外时，以作者画的为准，不再被父级裁没。
@@ -332,7 +332,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 - 触发：主图上有下辖的 L3 根点开是局部图抽屉；其余节点点开是地点详情，两者共用同一个抽屉壳（桌面在右侧、手机在底部，不遮住工具栏）。`detailView.enabled: false` 时都走右侧面板。
 - 范围：只画这个容器的**直接子地点**，不混入兄弟/祖先。
 - 定位：子地点在 `map_layout.nodes` 里有坐标就按坐标（保留它们在主图上的相对方位），没有坐标的进「未定位」列表；一个坐标都没有时按数量均匀分区（只表达隶属，不表达方位，界面会说明）；没有子地点、只有一个子地点，或 `mode: list` 时退回列表，不画伪分区。
-- 地盘：像素场在父级轮廓内瓜分，同级严格互斥；核的权重看 `rank`，`attrs.extent`（正数）可顶替。
+- 地盘：像素场在父级轮廓内瓜分，同父区域严格互斥；核的权重看 `rank`，`attrs.extent`（正数）可顶替。
 - 下钻：嵌套 L3 有下辖还能继续展开，L4 只打开详情；面包屑里还能展开的祖先可以直接跳到它的局部图。
 - 截断：遵守 `cutoff_ch` 与 `time_slices`，未来子地点不出现；一个都不剩时显示「当前进度没有可见的子地点」，不画空图。
 - 键盘：`Tab` 在子地点间移动，`Enter` 展开，`Backspace` 返回上一层，`Esc` 关闭；手机按住抽屉头部下滑关闭。
@@ -443,7 +443,7 @@ merge 行为：
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
 | `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
-| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点层级，仅 L1 默认 `true`、其他层级 `false`；`--islands on/off` 可覆盖 | 按层级 |
+| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖 | 按 level |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
@@ -453,8 +453,8 @@ merge 行为：
 | `atlas.regionPadding` | 非负数 | `0.8` |
 | `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 区块固定底形与局部鼓包 | `regions[].polygon/parts` 为固定有机底形；运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量，1° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界 | — |
-| `map_organic.py` 底形生成 | 为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同级互收边；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，写回 atlas 并重建页面） | — |
-| 同级区块重叠判定 | 同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |
+| `map_organic.py` 底形生成 | 为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，写回 atlas 并重建页面） | — |
+| 同 level 区块重叠判定 | 同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |
 | 节点所属区块边界判定 | 节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示 | — |
 | 区块与地点避让 | 区块只覆盖归属地点子树内的节点；L2 像素场生成时对同父其他分支节点清出 1 世界单位安全区（L1 有机底形同样避让其他 L1 分支节点）；审计对固定底形区块覆盖同父其他分支节点给 warning | — |
 | L1 固定底形最小宽高 | L1 区块底形包围盒不足 8×8 时，生成带固定种子噪声的椭圆有机外轮廓归一化到最小宽高，再与原多边形取凸包 | — |

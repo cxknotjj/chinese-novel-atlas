@@ -68,7 +68,7 @@ output/{书名}/             ← --book 就是这一层
 ├── realms.scan.json       境界扫描层（机器，可重写）
 ├── realms.overrides.json  境界人工层（不会被重扫覆盖）
 ├── realms.pending.json    抽取时的体系外境界名（merge 收集，agent 写结论）
-├── place_levels.overrides.json  地点层级的人工结论（优先级高于脚本推导）
+├── place_levels.overrides.json  地点 level 的人工结论（优先级高于脚本推导）
 └── index.html             单页地图集（build 产出）
 ```
 
@@ -94,7 +94,7 @@ output/{书名}/             ← --book 就是这一层
 
 `--delivery` 的三档：`single` 数据 + 素材全内嵌（单文件，可直接发人）、`assets` 数据内嵌但素材走 `assets/` 目录、`link` 数据按域拆成 `atlas-web/*.js`（首屏只取 `manifest.js` + `core.js`）+ 素材 `assets/`（站点部署）。
 
-**路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同级已有的书。
+**路径一律加双引号。** 书名常带空格或标点，`--book output/我的 书` 会被 shell 拆成两个参数，报 `unrecognized arguments: 书` —— 这个报错不会告诉你原因是空格。`--src` 同理。另外 `--book` 的相对路径按**当前工作目录**解析：不在项目根下运行时所有命令都会报「找不到书目录」，报错里会打印当前目录和同目录已有的书。
 
 `--out` 的口径相同：给了相对路径就按**当前工作目录**解析，**不按书目录**；完全不传才是书目录下的默认位置。所以 `--out catalog.md` 在项目根运行会落成 `./catalog.md`，而不是 `output/{书名}/catalog.md`。要固定位置就写绝对路径，别假设它跟着 `--book` 走。
 

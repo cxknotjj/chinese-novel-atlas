@@ -453,7 +453,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 err("place_parent_entity_id",
                     _entity_parent_msg(p.get("name") or p.get("id"), parent))
 
-        # 名称类型能收窄层级：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
+        # 名称类型能收窄 level：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
         # 地点志和地图层往深里推一级。只查「判高」这一侧，避免把谷中宗门误判。
         # 词表复用 place_levels.type_level（长词优先），不再用裸子串「山」——
         # 否则「寒山门」（宗门 L4）被「山」命中，误报应为 L3。
@@ -633,7 +633,7 @@ def check_cross_batch(pairs):
 
     # 1b) 同一个伏笔 id 在不同批次指了不同内容：merge 按内容归并，基 id 归先出现
     #     的那条，后一条加 `_2`；章节的 new_foreshadows 只会指到基 id，落错对象。
-    #     与「id 跨表重名」同级判 error——跨批 error 不能用 --allow-lint-errors 跳过，
+    #     与「id 跨表重名」同样判 error——跨批 error 不能用 --allow-lint-errors 跳过，
     #     必须先改数据（换新 id 或统一措辞），否则整本书不合并。
     for ident, contents in sorted(foreshadow_contents.items()):
         if len(contents) < 2:
@@ -708,7 +708,7 @@ def check_cross_batch(pairs):
                 "建议统一成首次的 id，避免成员随批次顺序漂移")
 
     # 6) 子地点的 branch 必须与父级一致。跨批时父级可能在另一批，单批查不到；
-    # 不一致会让地点志的层级分支在 merge 后错位（validate.py 规则9）。
+    # 不一致会让地点志的 level 分支在 merge 后错位（validate.py 规则9）。
     for pid, p in sorted(place_by_id.items()):
         branch = p.get("branch")
         parent = p.get("parent")

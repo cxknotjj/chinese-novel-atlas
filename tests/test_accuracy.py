@@ -213,7 +213,7 @@ class Accuracy(unittest.TestCase):
             self.assertEqual(rep["entities"]["over_merged"], [])
 
     def test_place_hierarchy_matches_names_and_flags_invention(self):
-        """地点层级按名字比；gold 标不可判定的地方，候选硬填要记臆造。"""
+        """地点 level 按名字比；gold 标不可判定的地方，候选硬填要记臆造。"""
         with tempfile.TemporaryDirectory() as tmp:
             book, gold = make_book(Path(tmp))
             gd = json.loads(gold.read_text(encoding="utf-8"))

@@ -2,7 +2,7 @@
 """结构与字段契约：顶层字段、meta、id 唯一、枚举、区间、章节覆盖、伏笔、卷。
 
 这些规则只看条目自身的形状与取值，不解析跨集合引用；引用在 refs.py，
-地理层级与地图在 places.py，境界体系在 realms.py。
+地理类型与地图在 places.py，境界体系在 realms.py。
 """
 
 from __future__ import annotations

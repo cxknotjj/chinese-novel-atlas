@@ -1,4 +1,4 @@
-"""地点域：层级推导、地点树审计、报告与写回。"""
+"""地点域：level 推导、地点树审计、报告与写回。"""
 
 from .audit import audit_places, structure_issues
 from .derive import derive, plan
