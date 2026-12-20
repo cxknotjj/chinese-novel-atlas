@@ -419,6 +419,20 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 h = OTHER_NODE_CLEAR
                 main_avoid.append([[x - h, y - h], [x + h, y - h],
                                    [x + h, y + h], [x - h, y + h]])
+        # 非 L1 区块还要避让同父其他分支节点（与审计「区块覆盖同父其他分支地点」同口径）
+        parent_id = own.get("parent")
+        if parent_id in by_id:
+            for n in nodes:
+                pid = n.get("place")
+                if (not pid or not isinstance(n.get("x"), (int, float))
+                        or not isinstance(n.get("y"), (int, float))):
+                    continue
+                if pid == own.get("id") or is_descendant(pid, own.get("id"), by_id):
+                    continue
+                if pid != parent_id and is_descendant(pid, parent_id, by_id):
+                    x, y, h = n["x"], n["y"], OTHER_NODE_CLEAR
+                    main_avoid.append([[x - h, y - h], [x + h, y - h],
+                                       [x + h, y + h], [x - h, y + h]])
         for pr in regions:
             if pr is r:
                 continue

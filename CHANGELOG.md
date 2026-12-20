@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.21.0 — 2026-12-20
+
+**`map_organic.py --all` 一键重生成整张 2D 地图（可选）。**
+
+### 地图与数据
+
+- **一键重生成整张 2D 地图（可选）**：`map_organic.py` 新增 `--all` 开关，按种子重排全部节点、重生成区块底形/地形/路线曲线/区域与势力标签位置/自由景物位置，保留名称、层级、rank/label、路线端点与标签、stamp/marker 等语义字段；写回前先跑 `atlas_map.py audit` 与 `validate.py`（有错误不写文件），通过后原子写回书根 `spatial.json`、`atlas/spatial.json` 与 `atlas/manifest.json` 并调用 `build.py` 重建 `index.html`；不传 `--all` 时 `map_organic.py` 行为不变。蛊真人已用 `--seed 20261221 --all` 重生成整张地图并重建页面。
+- **区块底形避让补齐**：`organic.py::apply_organic_layout` 为非 L1 区块主岛加入同父其他分支节点的 1.0 世界单位安全区，与审计「区块覆盖同父其他分支地点」同口径。
+- **文档与测试**：`map.md`、`schema-spatial.md`、`功能文档.md`、`ARCHITECTURE.md` 同步；新增 `tests/test_map_regen.py` 覆盖确定性、换种子变化、语义保留、几何有效与 `--all` 写回 atlas/重建页面。
+
 ## 4.20.0 — 2026-12-19
 
 **地图区块大小 / 位置与同级重叠检查。**

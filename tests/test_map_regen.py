@@ -1,0 +1,185 @@
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _bootstrap  # noqa: E402,F401
+import atlas_map  # noqa: E402
+from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
+from novel_atlas.map.overlap import region_contains  # noqa: E402
+from novel_atlas.store import _count, _sha  # noqa: E402
+
+
+def place(pid, name, level, parent=None):
+    p = {"id": pid, "name": name, "level": level, "branch": "continent"}
+    if parent:
+        p["parent"] = parent
+    return p
+
+
+def node(pid, x, y, layer, rank=2, label=True):
+    return {"place": pid, "x": x, "y": y, "layer": layer, "rank": rank, "label": label}
+
+
+def region(rid, name, layer, polygon, shape="land"):
+    return {"id": rid, "name": name, "shape": shape, "layer": layer, "polygon": polygon}
+
+
+def rect(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+class MapRegenTest(unittest.TestCase):
+    def _fixture(self):
+        places = [
+            place("p_land", "甲洲", 1), place("p_other", "乙洲", 1),
+            place("p_a", "甲城", 3, "p_land"), place("p_a1", "甲街", 4, "p_a"),
+            place("p_a2", "甲巷", 4, "p_a"),
+            place("p_b", "乙城", 3, "p_land"), place("p_c", "丙城", 3, "p_other"),
+            place("p_c1", "丙寨", 4, "p_c"), place("p_c2", "丙巷", 4, "p_c"),
+        ]
+        layout = {
+            "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+            "regions": [
+                region("r_land", "甲洲", "p_land", rect(5, 5, 45, 45)),
+                region("r_sub", "甲城", "p_land", rect(8, 8, 25, 25)),
+                region("r_other", "乙洲", "p_other", rect(55, 55, 95, 95)),
+            ],
+            "nodes": [
+                node("p_a", 15, 15, "p_land", 1), node("p_a1", 18, 18, "p_land", 3, False),
+                node("p_a2", 16, 20, "p_land", 3, False),
+                node("p_b", 35, 35, "p_land", 2), node("p_c", 75, 75, "p_other", 1),
+                node("p_c1", 78, 78, "p_other", 3, False),
+                node("p_c2", 76, 80, "p_other", 3, False),
+            ],
+            "terrain": {
+                "ridges": [{"name": "甲洲山脉", "points": [[10, 10], [20, 12]], "width": 1.8,
+                            "region": "r_land"}],
+                "rivers": [{"name": "甲河", "points": [[12, 30], [16, 35]], "width": 1.2}],
+                "lakes": [{"name": "甲湖", "polygon": rect(25, 25, 30, 30), "region": "r_land"}],
+            },
+            "routes": [{"s": "p_a", "t": "p_b", "kind": "road", "label": "甲路",
+                        "curve": [[20, 20], [30, 30]]}],
+            "political_regions": [{
+                "id": "pr_a", "org": "e_org", "name": "甲宗", "layer": "p_land",
+                "places": ["p_a", "p_a1"], "polygon": rect(10, 10, 20, 20),
+                "label_at": [15, 15],
+            }],
+            "atlas": {
+                "title": {"text": "测试", "x": 5, "y": 10, "size": 3.0, "direction": "vertical",
+                          "sealCh": "测"},
+                "seal": {"ch": "测"},
+                "stamps": [
+                    {"asset": "arch_city_wall_01", "attach": "p_a", "w": 3},
+                    {"asset": "terrain_far_02", "x": 20, "y": 20, "w": 12, "layer": "p_land"},
+                ],
+                "markers": {"p_a": "city"},
+            },
+        }
+        data = {
+            "meta": {"title": "测试书", "chapters": 10},
+            "entities": [{"id": "e_org", "name": "甲宗", "type": "org"}],
+            "places": places, "relations": [], "spatial_relations": [],
+            "map_layout": layout,
+        }
+        return places, layout, data
+
+    def test_regenerate_is_deterministic_and_seed_changes_geometry(self):
+        places, layout, _ = self._fixture()
+        a = regenerate_map_layout(layout, places, seed="alpha")
+        b = regenerate_map_layout(layout, places, seed="alpha")
+        c = regenerate_map_layout(layout, places, seed="beta")
+        self.assertEqual(a, b)
+        self.assertNotEqual([(n["x"], n["y"]) for n in a["nodes"]],
+                            [(n["x"], n["y"]) for n in c["nodes"]])
+        self.assertNotEqual([r["polygon"] for r in a["regions"]],
+                            [r["polygon"] for r in c["regions"]])
+        self.assertNotEqual(a["terrain"], c["terrain"])
+        self.assertNotEqual(a["routes"], c["routes"])
+
+    def test_preserves_semantics_and_produces_valid_geometry(self):
+        places, layout, data = self._fixture()
+        before = json.dumps(layout, ensure_ascii=False, sort_keys=True)
+        out = regenerate_map_layout(layout, places, seed="alpha")
+        self.assertEqual(json.dumps(layout, ensure_ascii=False, sort_keys=True), before,
+                         "不应修改入参 layout")
+        self.assertEqual([(n["place"], n["layer"], n["rank"], n["label"]) for n in out["nodes"]],
+                         [(n["place"], n["layer"], n["rank"], n["label"]) for n in layout["nodes"]])
+        self.assertEqual([(r["id"], r["name"], r["shape"], r["layer"]) for r in out["regions"]],
+                         [(r["id"], r["name"], r["shape"], r["layer"]) for r in layout["regions"]])
+        self.assertEqual([(r["s"], r["t"], r["kind"], r["label"]) for r in out["routes"]],
+                         [(r["s"], r["t"], r["kind"], r["label"]) for r in layout["routes"]])
+        self.assertEqual(out["atlas"]["stamps"][0]["attach"], "p_a")
+        self.assertEqual(out["atlas"]["stamps"][0]["asset"], "arch_city_wall_01")
+
+        for n in out["nodes"]:
+            self.assertTrue(0 <= n["x"] <= 100 and 0 <= n["y"] <= 100, n)
+        for r in out["regions"]:
+            self.assertEqual(len(r["polygon"]), 360)
+            self.assertTrue(r.get("parts"))
+            la = r.get("label_at")
+            if la is not None:
+                self.assertTrue(0 <= la[0] <= 100 and 0 <= la[1] <= 100, la)
+        reg_by_id = {r["id"]: r for r in out["regions"]}
+        for n in out["nodes"]:
+            target = "r_other" if n["layer"] == "p_other" else "r_land"
+            self.assertTrue(region_contains(reg_by_id[target], n["x"], n["y"]),
+                            f"{n['place']} 应落在 {target} 内")
+        for item in out["terrain"]["ridges"] + out["terrain"]["rivers"]:
+            self.assertGreaterEqual(len(item["points"]), 2)
+            for x, y in item["points"]:
+                self.assertTrue(0 <= x <= 100 and 0 <= y <= 100, item)
+            self.assertIn(item["region"], reg_by_id)
+        lake = out["terrain"]["lakes"][0]
+        self.assertGreaterEqual(len(lake["polygon"]), 3)
+        for x, y in lake["polygon"]:
+            self.assertTrue(0 <= x <= 100 and 0 <= y <= 100, lake)
+        self.assertLessEqual(len(out["routes"][0].get("curve") or []), 6)
+        pr = out["political_regions"][0]
+        self.assertGreaterEqual(len(pr["polygon"]), 3)
+        for x, y in pr["polygon"]:
+            self.assertTrue(0 <= x <= 100 and 0 <= y <= 100, pr)
+        free = out["atlas"]["stamps"][1]
+        self.assertTrue(region_contains(reg_by_id["r_land"], free["x"], free["y"]))
+
+        data = dict(data, map_layout=out)
+        report = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(report["errors"], [])
+        self.assertFalse([w for w in report["warnings"]
+                          if "区块" in w or "节点" in w], report["warnings"])
+
+    def test_cli_all_writes_atlas_and_rebuilds_page(self):
+        src = ROOT / "output" / "fictional"
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "fictional"
+            shutil.copytree(src, book)
+            before = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            done = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "map_organic.py"),
+                 "--book", str(book), "--seed", "cli-test", "--all", "--json"],
+                cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            result = json.loads(done.stdout)
+            self.assertTrue(result["ok"] and result["full"] and result["built"])
+            after = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            self.assertNotEqual([(n["x"], n["y"]) for n in before["map_layout"]["nodes"]],
+                                [(n["x"], n["y"]) for n in after["map_layout"]["nodes"]])
+            manifest = json.loads((book / "atlas" / "manifest.json").read_text(encoding="utf-8"))
+            spatial = manifest["slices"]["spatial"]
+            self.assertEqual(spatial["count"], _count(after))
+            self.assertEqual(spatial["sha256"], _sha(after))
+            self.assertTrue((book / "index.html").is_file())
+            check = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "validate.py"), "--book", str(book)],
+                cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

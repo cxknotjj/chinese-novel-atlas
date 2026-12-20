@@ -43,7 +43,7 @@
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
 | `atlas_map.py` | skill 主流程 | `novel_atlas/map/` | `atlas/` | `atlas/spatial.json`、`site/index.html` |
-| `map_organic.py` | skill 主流程 | `novel_atlas/map/organic.py` | 书根 `spatial.json`、`atlas/places.json` | 书根 `spatial.json`（为有节点的 L1 补固定有机底形：`regions[].polygon` / `parts`；`--seed` 换种子，`regions[].islands` 与 `--islands` 控制有无岛链） |
+| `map_organic.py` | skill 主流程 | `novel_atlas/map/organic.py`、`map/regen.py` | 书根 `spatial.json`、`atlas/places.json` | 书根 `spatial.json`（为有节点的 L1 补固定有机底形：`regions[].polygon` / `parts`；`--seed` 换种子，`regions[].islands` 与 `--islands` 控制有无岛链；`--all` 一键重生成整张 2D 地图并写回 `atlas/spatial.json`、manifest 与重建页面） |
 | `build.py` | skill 主流程 | `novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `site/index.html` |
 | `export.py` | skill 主流程 | `novel_atlas/export/` | `atlas/` | `export/` |
 | `slices.py` | 查询与预览 | `novel_atlas/store.py` | `atlas/` | 终端 |
