@@ -58,6 +58,18 @@ class MapInteractionContractTest(unittest.TestCase):
         self.assertIn("mapSaveLocalLayout", model)
         self.assertIn("mapRestoreSavedLayout", model)
 
+    def test_export_layout_json_available_without_edit_mode(self):
+        """导出 map_layout JSON 随时可点，不要求先进编排；Blob 下载延迟释放 URL。"""
+        ui = (VIEWER / "70-map-ui.js").read_text(encoding="utf-8")
+        self.assertIn("if (save) save.disabled = !can2d;", ui,
+                      "普通查看 2D 地图时导出按钮不应被禁用")
+        self.assertNotIn("save.disabled = !(can2d && mapEditMode)", ui)
+        self.assertIn("function downloadBlobFile(name, blob)", ui)
+        self.assertIn("document.body.appendChild(a);", ui)
+        self.assertIn("setTimeout(() => URL.revokeObjectURL(url), 1000);", ui)
+        self.assertNotIn("URL.revokeObjectURL(a.href);", ui,
+                         "点击后同步 revoke 会让下载在部分浏览器被取消")
+
 
 if __name__ == "__main__":
     unittest.main()

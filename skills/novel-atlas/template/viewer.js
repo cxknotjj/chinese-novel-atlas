@@ -7653,6 +7653,14 @@
   // 编排拖拽到舞台边缘时自动平移视图：状态跨 pointermove 与 rAF 循环共享
   let mapDragPointer = null, mapEdgePanRaf = 0;
 
+  // Blob 下载：<a> 挂进文档再 click，URL 延迟释放，避免部分浏览器取消下载
+  function downloadBlobFile(name, blob) {
+    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function drawMapTooltip(ctx, text) {
     const stage = document.getElementById('mapStage');
     if (!stage) return;
@@ -8088,7 +8096,8 @@
     const persist = document.getElementById('mapEditPersist');
     if (persist) persist.disabled = !(can2d && mapEditMode && mapDirty);
     const save = document.getElementById('mapEditSave');
-    if (save) save.disabled = !(can2d && mapEditMode);
+    // 导出随时可用，只有保存到浏览器需要先进编排
+    if (save) save.disabled = !can2d;
   }
 
   function setMapDirty(v) {
@@ -8207,12 +8216,8 @@
         note: '节点坐标为示意布局（已含渲染避让/收拢后的最终坐标）；可用 atlas_map.py apply-layout 写回 atlas/spatial.json 与源 spatial.json',
         map_layout: exported
       };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${(D.meta.title || 'atlas').replace(/[\\/:*?"<>|]/g, '_')}-map-layout.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      downloadBlobFile(`${(D.meta.title || 'atlas').replace(/[\\/:*?"<>|]/g, '_')}-map-layout.json`,
+        new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       mapDirty = false;
       renderMap();
     });
@@ -8263,12 +8268,7 @@
       }
       const png = c.toDataURL('image/png');
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image href="${png}" width="${c.width}" height="${c.height}"/></svg>`;
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${title}-${mapMode}.svg`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      downloadBlobFile(`${title}-${mapMode}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
     }));
 
     mapModel = computeMapModel();
