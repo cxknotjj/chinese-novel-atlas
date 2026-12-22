@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from ..diagnostics import Report
@@ -14,8 +13,7 @@ from .common import _is_int, is_num, point_in_poly
 from .context import atlas_asset_ids, atlas_asset_types
 from .contracts import (CANVAS_MAX, CANVAS_MIN, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES,
                         MAP_MODE, MARKER_TYPES, NOTE_MAX, REGION_OVERLAP_MIN_RATIO,
-                        REGION_RADIUS_DEFAULTS, REGION_RADIUS_WARN, REGION_SHAPES,
-                        ROUTE_KINDS, STAMP_POLICIES,
+                        REGION_SHAPES, ROUTE_KINDS, STAMP_POLICIES,
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS,
                         canvas_size, canvas_valid)
 from .derived import (apply_local_bulges_to_regions, canonical_region,
@@ -112,26 +110,6 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
         report.err("map", "atlas.maxPerRegion 必须是非负整数")
         max_per = 2
 
-    radius = atlas.get("regionRadius", {})
-    if not isinstance(radius, dict):
-        report.err("map", "atlas.regionRadius 必须是对象")
-        radius = {}
-    rr, radius_ok = dict(REGION_RADIUS_DEFAULTS), True
-    for key, default in REGION_RADIUS_DEFAULTS.items():
-        if key not in radius:
-            continue
-        if not is_num(radius[key]):
-            report.err("map", f"atlas.regionRadius.{key} 必须是数字")
-            radius_ok = False
-        else:
-            rr[key] = radius[key]
-    if radius_ok:
-        if not rr["min"] <= rr["base"] <= rr["max"]:
-            report.err("map", "atlas.regionRadius 需满足 min <= base <= max")
-            radius_ok = False
-        if not rr["step"] > 0:
-            report.err("map", "atlas.regionRadius.step 必须 > 0")
-            radius_ok = False
     padding = atlas.get("regionPadding", 0.8)
     if not is_num(padding) or padding < 0:
         report.err("map", "atlas.regionPadding 必须是 >= 0 的数字")
@@ -212,24 +190,8 @@ def _audit_two_scale(data: dict, atlas: dict, nodes: list, report, stats: dict) 
                     f"区域「{name_of(owner)}」下有 {len(ids)} 张显式 L3 根 stamp，超过 maxPerRegion={max_per}"
                     f"（{'、'.join(name_of(i) for i in ids)}）：显式配置不受上限约束，这一块的主图仍会偏密")
 
-    # 区域半径只跟可见 L3 根数量走：被 max 截断、或大到会互相挤压时提示
-    if radius_ok:
-        counts: dict = {}
-        for pid in node_places:
-            f = facts.get(pid)
-            if f and f["level"] == 3 and f["l3_depth"] == 0 and f["owner"]:
-                counts[f["owner"]] = counts.get(f["owner"], 0) + 1
-        for owner, n in counts.items():
-            raw = rr["base"] + rr["step"] * math.sqrt(n)
-            r = min(max(raw, rr["min"]), rr["max"])
-            if raw > rr["max"] * 1.1:
-                report.warn("map", f"区域「{name_of(owner)}」有 {n} 个 L3 根地标，区域半径 {raw:.1f} 被 "
-                                f"regionRadius.max={rr['max']} 截断：再多地标区域也不再变大")
-            elif r > REGION_RADIUS_WARN:
-                report.warn("map", f"区域「{name_of(owner)}」有 {n} 个 L3 根地标，区域半径 {r:.1f} 超过画布宽度的 "
-                                f"{REGION_RADIUS_WARN}%：相邻区域会被互相截断，建议调小 regionRadius.base/step")
     return {"stampPolicy": policy, "maxPerRegion": max_per,
-            "regionRadius": rr, "regionPadding": padding if is_num(padding) else 0.8}
+            "regionPadding": padding if is_num(padding) else 0.8}
 
 
 def audit_data(data: dict, root: Path) -> dict:

@@ -212,13 +212,14 @@ def generate_region_organic(region, nodes, places, by_id, *,
                 best = max(best, r + 1.0)
         return best
 
+    floor_r = 4.0 if own_level == 1 else 2.5  # L2 与子区域半径下限 2.5（直径约 5）
     radii = []
     for i in range(n_ang):
         th = math.tau * i / n_ang
         base = envelope(th) + pad
         nz = _periodic_noise(th, seed_val, (2, 4, 8, 15, 27, 43),
                              (0.34, 0.24, 0.17, 0.11, 0.08, 0.05))
-        radii.append(max(4.0, base + amp * nz))
+        radii.append(max(floor_r, base + amp * nz))
     radii = [(radii[(i - 1) % n_ang] + 2 * radii[i] + radii[(i + 1) % n_ang]) / 4
              for i in range(n_ang)]
 
@@ -245,7 +246,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     for i in range(n_ang):
         th = math.tau * i / n_ang
         cut = sum(dep * math.exp(-((_ang_diff(th, th0) / w) ** 2)) for th0, w, dep in bay_info)
-        radii[i] = max(4.0, need_at(th), radii[i] - cut)
+        radii[i] = max(floor_r, need_at(th), radii[i] - cut)
     for _ in range(2):
         radii = [(radii[(i - 1) % n_ang] + 2 * radii[i] + radii[(i + 1) % n_ang]) / 4
                  for i in range(n_ang)]

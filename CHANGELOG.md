@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.25.0 — 2026-12-22
+
+**L2 区块尺寸收紧：半径下限 2.5、regen 预留按内容估算；下线 `atlas.regionRadius`。**
+
+### 地图与数据
+
+- **L2 底形尺寸**：`organic.py` 对非 L1 区块（L2 与子区域）半径下限由 4.0 降为 **2.5**（直径约 5 世界单位；L1 仍 4.0 / 最小 8×8），其余沿用 L1 参数（pad 2.4、噪声 2.2–6.8、含 stamp 外框四角），只有 1–2 个地点的 L2 不再是大块。
+- **regen 预留同口径**：`_region_places` 的 L2 预留半径改为 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)`（`n` 为子树节点数、`Σfp` 为子树内 stamp 外框面积），安全椭圆与 `_subtree_region_area` 的纵向倍率由固定 3 改为按画布折算 `max(1, 3×100/W)`（`[100,100]` 仍为 3，`[240,100]` 为 1.25）。
+- **下线 `atlas.regionRadius`**：删除 `contracts.py` 的 `REGION_RADIUS_DEFAULTS` / `REGION_RADIUS_WARN` 与契约行、`regen.RADIUS_DEFAULTS` / `SURFACE_ASPECT`、`audit.py` 的字段校验与「半径被截断 / 超过画布宽度四分之一」warning；旧数据残留该字段忽略不报错。蛊真人数据移除 `atlas.regionRadius`。
+- **蛊真人重排**：`map_organic.py --seed 2 --all`（40 区块 / 513 节点，audit 0 错误 3 警告——只剩 3 条原有显式 attach，0 几何 warning）；L2 区块保持紧凑：大雪山福地 12.6×12.3、万兽混彩天 11.2×9.0、铁鹰福地 7.8×10.7、公共洞天 6.8×7.2、绿天碎片世界 7.2×8.3（像素场时期分别为 16.5×32.8 / 12.1×30.5 / 15.1×28.7 / 8.7×14.0 / 6.7×11.7）。
+- **测试与文档**：`tests/test_map_organic.py` 新增 `L2SizeFloorTest`、`tests/test_map_canvas.py` 新增 `L2ReserveTest`（3 项）；`tests/test_map_two_scale.py` 的 `regionRadius` 用例改为「旧字段忽略」；`schema-spatial.md`（契约速查由 `contracts.py` 生成）、`web-contract.md`、`map.md` 同步删除 `regionRadius` 说明。
+
 ## 4.24.0 — 2026-12-22
 
 **L2 区块改为与 L1 同源生成（有机底形、无岛链无海湾）；下线前端 L2 像素场派生。**

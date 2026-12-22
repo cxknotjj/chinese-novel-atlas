@@ -87,7 +87,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 示意 2D 默认把信息分到两个尺度上，配置都在 `map_layout.atlas`（字段契约见 [schema-spatial.md](schema-spatial.md) 的「主图双尺度」）：
 
 - **主图只留 L3 根地标**：没有 L3 祖先的 L3 才在主图自动配楼，同一 L2 下最多 `maxPerRegion` 张（默认 2）；L4 院落与嵌套 L3 收进局部图抽屉，主图完全不出现（不配楼、不画符号、不出标签）。没有楼的地点用几何符号表示类型（方=城、三角=宗门、菱=秘境、圆=岛、点=普通地点）。
-- **L2 区块与 L1 同源**：只要 L2 有子地点，`map_organic.py` 就生成固定有机底形并落盘（无岛链无海湾、180 点、`r_<地名后缀>`）；尺寸随子树节点与素材外框，不再按地标数半径或像素场派生。`regionRadius` 仅用于 regen 排布估算。
+- **L2 区块与 L1 同源**：只要 L2 有子地点，`map_organic.py` 就生成固定有机底形并落盘（无岛链无海湾、180 点、`r_<地名后缀>`）；尺寸随子树节点与素材外框（半径下限 2.5），不再按地标数半径或像素场派生；regen 预留按 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)` 与画布折算倍率估算。
 - **点开有下辖的 L3 根是局部图**：抽屉里用像素场分地盘 + 几何符号 + 名字展示它的直接子地点，不加载任何 stamp；嵌套 L3 还能继续展开。叶子点开是地点详情，共用同一个抽屉。
 
 写 `map_layout` 时的对应建议：
@@ -222,7 +222,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 - `atlas.stamps.asset` 是否属于 manifest 的 web 资产，`atlas.stamps[].w` 是否偏大（建筑/景物 > 6）
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
-- 双尺度字段的取值：`stampPolicy`、`maxPerRegion`、`regionRadius`、`regionPadding`、`detailView`
+- 双尺度字段的取值：`stampPolicy`、`maxPerRegion`、`regionPadding`、`detailView`
 - L1/L2 地点的归属线索（`attrs` 点名 org）是否有势力面覆盖；漏了会提示「地图不会显示这块势力」
 
 除归属线索外，双尺度还有四类 warning，都是「不阻断构建、但主图可能不是你要的样子」：
@@ -230,7 +230,6 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 - 显式 `attach` 了 L4 或嵌套 L3（`stampPolicy: all`、标了 `attrs.mainStamp: true` 的除外）——显式配置永远优先，楼会照画，想干净就删掉这条 attach；
 - 同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`——自动配图有名额上限、显式的不受限，主图偏密多半出在这里；
 - 显式建筑/景物 stamp 的 `w` > 6——`attach` 后世界宽超过 8.4 单位，容易压住周边地点，建议改到 3–5.5；
-- 区域半径被 `regionRadius.max` 截断，或超过画布宽度的四分之一。
 
 另外 `places[].attrs.mainStamp: true`（强制嵌套 L3 / L4 上主图）本身也会留一条提示：这类例外多了主图又会变密。
 

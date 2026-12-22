@@ -426,3 +426,25 @@ class L2OrganicRegionTest(unittest.TestCase):
         ids2 = sorted(r["id"] for r in layout["regions"])
         self.assertEqual(ids1, ids2, "重复生成不重复补壳")
         self.assertIn("r_fudi", ids1)
+
+
+class L2SizeFloorTest(unittest.TestCase):
+    """L2 半径下限 2.5（L1 仍 4.0）；只有 1 个节点的 L2 不会变成大块。"""
+
+    def test_l2_radius_floor_is_2_5(self):
+        places = [place("p_land", "甲洲", 1), place("p_fudi", "甲福地", 2, "p_land"),
+                  place("p_a", "甲院", 4, "p_fudi")]
+        nodes = [node("p_fudi", 50, 50, "p_land")]
+        by_id = {p["id"]: p for p in places}
+        r = {"id": "r_fudi", "name": "甲福地", "shape": "land", "layer": "p_fudi"}
+        out = generate_region_organic(r, nodes, places, by_id, bays=0, islands=False,
+                                      n_ang=180, pad=0.1, amp_min=0.1, amp_max=0.1, amp_ratio=0)
+        xs = [p[0] for p in out["polygon"]]
+        ys = [p[1] for p in out["polygon"]]
+        self.assertAlmostEqual(max(xs) - min(xs), 5.0, delta=0.3, msg="单节点 L2 直径约 5（半径下限 2.5）")
+        self.assertAlmostEqual(max(ys) - min(ys), 5.0, delta=0.3)
+        l1 = {"id": "r_land", "name": "甲洲", "shape": "land", "layer": "p_land"}
+        out1 = generate_region_organic(l1, nodes + [node("p_land", 50, 50, "p_land")], places, by_id,
+                                        bays=0, islands=False, n_ang=180, pad=0.1, amp_min=0.1, amp_max=0.1, amp_ratio=0)
+        xs1 = [p[0] for p in out1["polygon"]]
+        self.assertGreaterEqual(max(xs1) - min(xs1), 7.9, "L1 仍有最小 8×8 保底")

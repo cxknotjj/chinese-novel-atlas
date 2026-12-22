@@ -29,9 +29,7 @@ MARKER_TYPES = ("city", "sect", "secret", "danger", "place", "none")
 TERRAIN_KEYS = ("ridges", "rivers", "lakes")
 STAMP_POLICIES = ("all", "landmarks", "containers", "none")
 DETAIL_MODES = ("pixel-field", "list")
-REGION_RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14}
 DETAIL_GRID_RANGE = (48, 240)
-REGION_RADIUS_WARN = 25
 # 显式 stamp 未写 w 时的默认宽度（与 template/50-map-model.js 的 ATLAS_STAMP_DEFAULT_W 同值）
 STAMP_W_DEFAULTS = {"terrain": 14, "water": 10, "architecture": 2.25, "vegetation": 6, "stamp": 4.5}
 STAMP_W_BUILDING_STAMP_IDS = ("geo_l3_market_01", "geo_l3_town_01", "geo_l4_grand_hall_01")
@@ -91,9 +89,6 @@ MAP_CONTRACT_ROWS = (
     ("`atlas.stampPolicy`", " / ".join(f"`{v}`" for v in STAMP_POLICIES),
      "`landmarks`"),
     ("`atlas.maxPerRegion`", "非负整数", "`2`"),
-    ("`atlas.regionRadius`", "`{base, step, min, max}`；须 `min <= base <= max`、`step > 0`",
-     f"`{{base: {REGION_RADIUS_DEFAULTS['base']}, step: {REGION_RADIUS_DEFAULTS['step']}, "
-     f"min: {REGION_RADIUS_DEFAULTS['min']}, max: {REGION_RADIUS_DEFAULTS['max']}}}`"),
     ("`atlas.regionPadding`", "非负数", "`0.8`"),
     ("`atlas.stamps[].w`", f"`(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 {STAMP_W_RECOMMENDED[0]}–"
      f"{STAMP_W_RECOMMENDED[1]}，> {STAMP_W_WARN} 审计提示偏大；建筑类 stamp（"

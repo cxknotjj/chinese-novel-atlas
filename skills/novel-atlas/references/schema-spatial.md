@@ -249,7 +249,6 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `stamps[]`      | 见下表                                                                                        |
 | `stampPolicy`   | 可选，主图给谁自动配楼：`landmarks`（默认）/ `all` / `containers` / `none`，见下「主图双尺度」                     |
 | `maxPerRegion`  | 可选非负整数，默认 2；同一 L2 下自动配的 L3 根 stamp 与显式条目合计的上限                                       |
-| `regionRadius`  | 可选 `{base, step, min, max}`，仅用于 regen 排布估算（不影响 L2 渲染面），默认 `{3.2, 1.6, 3.2, 14}`；须 `min <= base <= max`、`step > 0` |
 | `regionPadding` | 可选非负数，默认 0.8；父级面并进子级面后向外扩的世界 x 单位                                                 |
 | `detailView`    | 可选 `{enabled, mode, stamps, grid, maxDepth}`，局部图抽屉；见下「局部图」                                    |
 | `seaTexture`    | 默认 `false`；`true` 时把 `water_sea_01.webp` 叠在海面，仍保留代码波纹与湿边                                   |
@@ -273,7 +272,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **显式优先**：`atlas.stamps[].attach` 的条目任何 level 都画，不受 `stampPolicy` 影响，也不参与自动名额的淘汰。`nodes[].stamp: false` 只关掉自动配图，不影响显式条目。
 
-**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出四类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后世界宽 w×1.4，建议 3–5.5）；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
+**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出三类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后世界宽 w×1.4，建议 3–5.5）。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
 
 #### 主图双尺度（stamp 策略 / 区域面积 / 局部图）
 
@@ -310,7 +309,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 - 局部鼓包：节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器、重叠、包含与审计共用有效边界。
 - L2 区块与 L1 同源：只要 L2 有子地点且子树内有节点，`map_organic.py` 就生成固定有机底形并落盘（`id = r_<地点后缀>`、`layer = L2 地点 id`）；**不带岛链与海湾、180 点**，底形点集为子树节点 + stamp 外框四角，尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8）。L2 的 `layer` 指向自身 L2 地点，不是地图层，不进层下拉。
 - 嵌套 L2（国下挂州）先父后子生成，子区块由 `contain_poly` 缩进父区块；同 level 区块由 regen 分格 + 多轮互相收边避免重叠，残留重叠由审计 warning 提示。前端不再派生 L2 像素场：没有落盘 L2 区块的旧数据不画 L2 面（重跑 `map_organic.py --all` 补齐）。
-- `atlas.regionRadius` 的 `r(n) = clamp(base + step × √n, min, max)` 只用于 `regen` 排布估算（权重与排点安全区），不再决定 L2 渲染面大小。
+- L2 底形尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8、含 stamp 外框四角），半径下限 2.5（直径约 5 世界单位；L1 仍 4.0 / 最小 8×8）。`regen` 给 L2 预留的排布空间按子树节点数与 stamp 外框面积估算：`r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)`，纵向倍率按画布折算 `max(1, 3×100/W)`；`atlas.regionRadius` 已下线（旧数据残留该字段忽略）。
 
 #### 局部图（detailView）
 
@@ -446,7 +445,6 @@ merge 行为：
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
 | `atlas.stampPolicy` | `all` / `landmarks` / `containers` / `none` | `landmarks` |
 | `atlas.maxPerRegion` | 非负整数 | `2` |
-| `atlas.regionRadius` | `{base, step, min, max}`；须 `min <= base <= max`、`step > 0` | `{base: 3.2, step: 1.6, min: 3.2, max: 14}` |
 | `atlas.regionPadding` | 非负数 | `0.8` |
 | `atlas.stamps[].w` | `(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 区块固定底形与局部鼓包 | `regions[].polygon/parts` 为固定有机底形；运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量，1° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界 | — |

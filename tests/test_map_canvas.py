@@ -228,3 +228,38 @@ class StampRegenTest(unittest.TestCase):
                     hits.append((a[0], b[0]))
         self.assertGreaterEqual(len(boxes), 8)
         self.assertEqual(hits, [], f"素材外框仍重叠：{hits}")
+
+
+class L2ReserveTest(unittest.TestCase):
+    """B：regen 给 L2 预留的半径按子树节点数 + stamp 外框面积估算，纵横比按画布折算。"""
+
+    def test_region_places_radius_formula(self):
+        from novel_atlas.map.regen import _region_places
+        places = [place("p_land", "甲洲", 1), place("p_fudi", "甲福地", 2, "p_land"),
+                  place("p_a", "甲城", 3, "p_fudi"), place("p_b", "乙城", 3, "p_fudi"),
+                  place("p_c", "丙城", 3, "p_fudi")]
+        by_id = {p["id"]: p for p in places}
+        nodes = [node("p_fudi", 50, 50), node("p_a", 45, 50), node("p_b", 55, 50), node("p_c", 50, 55)]
+        base = _region_places(nodes, by_id, {})["p_fudi"]["radius"]
+        self.assertAlmostEqual(base, 1.8 + 0.8 * 2, places=3, msg="4 个节点、无 stamp：1.8+0.8×2")
+        fps = {n["place"]: (10.0, 10.0) for n in nodes}  # 4 × 100 = 400 → √400 = 20
+        big = _region_places(nodes, by_id, fps)["p_fudi"]["radius"]
+        self.assertAlmostEqual(big, min(8.0, 1.8 + 1.6 + 0.35 * 20), places=3)
+        self.assertEqual(big, 8.0, "上限 8.0")
+
+    def test_region_area_aspect_scales_with_canvas_width(self):
+        from novel_atlas.map.regen import _subtree_region_area
+        by_id = {"p_land": {"id": "p_land", "parent": None}, "p_fudi": {"id": "p_fudi", "parent": "p_land"}}
+        info = {"landmarks": [], "radius": 4.0}
+        ctx100 = {"region_places": {"p_fudi": info}, "W": 100.0}
+        ctx240 = {"region_places": {"p_fudi": info}, "W": 240.0}
+        a100 = _subtree_region_area("p_land", ctx100, by_id)
+        a240 = _subtree_region_area("p_land", ctx240, by_id)
+        self.assertGreater(a100, a240, "宽画布纵向倍率 max(1, 3×100/W) 变小，预留面积随之变小")
+        import math
+        self.assertAlmostEqual(a100, math.pi * 6.6 * (4.8 * 3 + 1.8), places=2)
+        self.assertAlmostEqual(a240, math.pi * 6.6 * (4.8 * 1.25 + 1.8), places=2)
+
+    def test_contract_no_longer_has_region_radius(self):
+        from novel_atlas.map.contracts import render_markdown
+        self.assertNotIn("regionRadius", render_markdown())

@@ -21,8 +21,6 @@ STAMP_AREA = 65.0
 MIN_DIST_STAMP = 3.0
 MIN_DIST_LABEL = 2.4
 MIN_DIST_PLAIN = 1.7
-SURFACE_ASPECT = 3.0  # 与 template/55-map-region-surface.js 的 ATLAS_SURFACE_ASPECT 同值
-RADIUS_DEFAULTS = {"base": 3.2, "step": 1.6, "min": 3.2, "max": 14.0}
 
 
 def _seed_int(seed, key):
@@ -253,21 +251,18 @@ def _place_level(place, by_id):
     return min(4, depth)
 
 
-def _region_places(nodes, by_id, atlas):
-    raw = atlas.get("regionRadius") if isinstance(atlas.get("regionRadius"), dict) else {}
-    R = {k: float(raw[k]) if isinstance(raw.get(k), (int, float)) and not isinstance(raw.get(k), bool) else v
-         for k, v in RADIUS_DEFAULTS.items()}
+def _region_places(nodes, by_id, fps):
+    """有子地点且子树内有节点的 L2：半径由子树节点数与 stamp 外框面积估算（与 L2 渲染尺寸同口径）。"""
     has_kids = {p.get("parent") for p in by_id.values() if p.get("parent")}
+    fps = fps or {}
     owners = {}
-    # 所有有子地点且子树内有节点的 L2（与 L2 区块触发同口径）
     for n in nodes:
         cur, seen = by_id.get(n["place"]), set()
         while cur and cur["id"] not in seen:
             seen.add(cur["id"])
             if _place_level(cur, by_id) == 2 and cur["id"] in has_kids:
-                owners.setdefault(cur["id"], [])
+                owners.setdefault(cur["id"], {"nodes": [], "landmarks": []})["nodes"].append(n)
             cur = by_id.get(cur.get("parent"))
-    # 可见 L3 根地标归属（用于半径与排点安全区）
     for n in nodes:
         p = by_id.get(n["place"])
         if not p or _place_level(p, by_id) != 3:
@@ -280,9 +275,14 @@ def _region_places(nodes, by_id, atlas):
             l2 = l2 or (cur["id"] if lv == 2 else None)
             cur = by_id.get(cur.get("parent"))
         if not has_l3 and l2 and l2 in owners:
-            owners[l2].append(n)
-    return {l2: {"landmarks": m, "radius": max(R["min"], min(
-        R["max"], R["base"] + R["step"] * math.sqrt(max(1, len(m)))))} for l2, m in owners.items()}
+            owners[l2]["landmarks"].append(n)
+    out = {}
+    for l2, info in owners.items():
+        ns = info["nodes"]
+        fp_area = sum(fps.get(n["place"], (0.0, 0.0))[0] * fps.get(n["place"], (0.0, 0.0))[1] for n in ns)
+        r = 1.8 + 0.8 * math.sqrt(len(ns)) + 0.35 * math.sqrt(fp_area)
+        out[l2] = {"landmarks": info["landmarks"], "radius": max(1.8, min(8.0, r))}
+    return out
 
 
 def _emit_region_exclusions(ctx, avoid):
@@ -291,7 +291,8 @@ def _emit_region_exclusions(ctx, avoid):
             continue
         ctx["excluded"].add(l2)
         r, pad = info["radius"], ctx["padding"]
-        rx, ry = r + pad + 2.5, (r + pad) * SURFACE_ASPECT + 2.5
+        asp = max(1.0, 3.0 * 100.0 / ctx.get("W", 100.0))
+        rx, ry = r + pad + 2.5, (r + pad) * asp + 2.5
         for n in info["landmarks"]:
             x, y = ctx["placed"][n["place"]]
             avoid.append((x, y, rx, ry))
@@ -309,10 +310,11 @@ def _branch_of(pid, parent_place, by_id):
 
 def _subtree_region_area(place_id, ctx, by_id):
     total = 0.0
+    asp = max(1.0, 3.0 * 100.0 / ctx.get("W", 100.0))
     for l2, info in ctx["region_places"].items():
         if l2 == place_id or is_descendant(l2, place_id, by_id):
             r = info["radius"]
-            total += math.pi * (r + 2.6) * ((r + 0.8) * SURFACE_ASPECT + 1.8)
+            total += math.pi * (r + 2.6) * ((r + 0.8) * asp + 1.8)
     return total
 
 
@@ -386,7 +388,7 @@ def _layout_nodes(layout, by_id, seed, fps=None):
     pad = atlas.get("regionPadding", 0.8)
     W, H = canvas_size(layout)
     ctx = {"by_id": by_id, "stamped": set(fps), "placed": {}, "W": W, "H": H, "fps": fps,
-           "region_places": _region_places(nodes, by_id, atlas), "excluded": set(),
+           "region_places": _region_places(nodes, by_id, fps), "excluded": set(),
            "padding": float(pad) if isinstance(pad, (int, float)) and not isinstance(pad, bool) and pad >= 0 else 0.8}
     groups = defaultdict(list)
     for n in nodes:

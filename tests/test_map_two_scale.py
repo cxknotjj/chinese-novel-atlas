@@ -550,12 +550,12 @@ class TwoScaleAuditTest(unittest.TestCase):
     def test_config_values_are_validated(self):
         result = self._audit({
             "stampPolicy": "everything", "maxPerRegion": -1,
-            "regionRadius": {"base": 20, "step": 0, "min": 5, "max": 10}, "regionPadding": -1,
+            "regionPadding": -1,
             "detailView": {"mode": "3d", "grid": 12, "maxDepth": 9, "enabled": "yes"},
         })
         joined = "\n".join(result["errors"])
         for fragment in ("stampPolicy 必须是", "maxPerRegion 必须是非负整数",
-                         "min <= base <= max", "step 必须 > 0", "regionPadding 必须", "detailView.mode 必须是",
+                         "regionPadding 必须", "detailView.mode 必须是",
                          "detailView.grid 必须是 48–240", "detailView.maxDepth 必须是 1–4", "enabled 必须是布尔"):
             self.assertIn(fragment, joined)
 
@@ -592,11 +592,12 @@ class TwoScaleAuditTest(unittest.TestCase):
         self.assertEqual(self._audit({"stamps": stamps, "stampPolicy": "none"})["warnings"], [],
                          "none 不自动配图，不按名额提示")
 
-    def test_radius_anomalies_warn(self):
-        joined = "\n".join(self._audit({"regionRadius": {"max": 5}})["warnings"])
-        self.assertIn("被 regionRadius.max=5 截断", joined)
-        joined = "\n".join(self._audit({"regionRadius": {"base": 24, "min": 24, "max": 30}})["warnings"])
-        self.assertIn("超过画布宽度的 25%", joined)
+    def test_legacy_region_radius_field_is_ignored(self):
+        """atlas.regionRadius 已下线：旧数据残留该字段不再校验也不报 warning。"""
+        result = self._audit({"regionRadius": {"base": 20, "step": 0, "min": 5, "max": 10}})
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["warnings"], [])
+        self.assertNotIn("regionRadius", result["stats"])
 
     def test_bad_attrs_are_reported_not_fatal(self):
         places = [dict(p) for p in FLAT]
