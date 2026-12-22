@@ -281,5 +281,160 @@ class MapLayerAuditTest(unittest.TestCase):
         self.assertEqual(len(result["errors"]), 1)
 
 
+class SpatialSyncCliTest(unittest.TestCase):
+    def _book(self, td: Path) -> Path:
+        book = td / "book"
+        book.mkdir()
+        shutil.copytree(FICTIONAL / "atlas", book / "atlas")
+        sp = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+        (book / "spatial.json").write_text(json.dumps({
+            "meta": {"note": "人工证据化整理"},
+            "places": [{"id": "p_manual", "name": "手工地点"}],
+            "spatial_relations": sp.get("spatial_relations") or [],
+            "map_layout": sp["map_layout"],
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return book
+
+    def _run(self, book: Path, *args):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
+             "--project-root", str(ROOT), "spatial-sync", "--book", str(book), *args],
+            capture_output=True, text=True, encoding="utf-8")
+
+    @staticmethod
+    def _snapshot(book: Path):
+        return {str(p.relative_to(book)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in book.rglob("*") if p.is_file()}
+
+    def test_sync_writes_atlas_and_manifest_preserving_root(self):
+        from novel_atlas.store import _count, _sha
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            root_path = book / "spatial.json"
+            root = json.loads(root_path.read_text(encoding="utf-8"))
+            root["map_layout"]["nodes"][0]["x"] = 61.5
+            root_path.write_text(json.dumps(root, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+            proc = self._run(book)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            root_after = json.loads(root_path.read_text(encoding="utf-8"))
+            atlas = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            manifest = json.loads(
+                (book / "atlas" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(root_after["meta"], root["meta"])
+            self.assertEqual(root_after["places"], root["places"])
+            self.assertEqual(root_after["map_layout"]["nodes"][0]["x"], 61.5)
+            self.assertEqual(atlas["map_layout"]["nodes"][0]["x"], 61.5)
+            self.assertEqual(atlas["spatial_relations"], root["spatial_relations"])
+            self.assertEqual(manifest["slices"]["spatial"],
+                             {"file": "spatial.json", "count": _count(atlas),
+                              "sha256": _sha(atlas)})
+            # 幂等：再跑一次产物逐字节一致
+            atlas_bytes = (book / "atlas" / "spatial.json").read_bytes()
+            manifest_bytes = (book / "atlas" / "manifest.json").read_bytes()
+            proc = self._run(book)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual((book / "atlas" / "spatial.json").read_bytes(), atlas_bytes)
+            self.assertEqual((book / "atlas" / "manifest.json").read_bytes(), manifest_bytes)
+
+    def test_validation_failure_keeps_files_unchanged(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            root_path = book / "spatial.json"
+            root = json.loads(root_path.read_text(encoding="utf-8"))
+            root["map_layout"]["nodes"][0]["x"] = 999
+            root_path.write_text(json.dumps(root, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+            before = self._snapshot(book)
+            proc = self._run(book)
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("校验失败，未写回任何文件", proc.stdout + proc.stderr)
+            self.assertEqual(self._snapshot(book), before)
+
+    def test_missing_root_spatial_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = Path(td) / "book"
+            book.mkdir()
+            shutil.copytree(FICTIONAL / "atlas", book / "atlas")
+            before = self._snapshot(book)
+            proc = self._run(book)
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("找不到书根 spatial.json", proc.stdout + proc.stderr)
+            self.assertEqual(self._snapshot(book), before)
+
+    def test_build_flag_rebuilds_page(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            proc = self._run(book, "--build")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue((book / "index.html").is_file())
+
+
+class GeometryOptionalAuditTest(unittest.TestCase):
+    def _data(self):
+        return {
+            "places": [
+                P("p_land", "大陆A", 1),
+                P("p_a", "甲城", 3, "p_land"),
+                P("p_b", "甲街", 4, "p_a"),
+                P("p_c", "乙城", 3, "p_land"),
+            ],
+            "entities": [{"id": "e_org", "name": "甲宗", "type": "org"}],
+            "map_layout": {
+                "mode": "schematic", "canvas": [100, 100],
+                "note": "示意坐标，非经纬度",
+                "regions": [{"id": "r_land", "name": "大陆A", "shape": "land",
+                             "layer": "p_land"}],
+                "nodes": [N("p_a", "p_land", 30, 30), N("p_b", "p_land", 31, 31),
+                          N("p_c", "p_land", 60, 40)],
+                "terrain": {
+                    "ridges": [{"name": "甲山", "width": 2.0, "region": "r_land"}],
+                    "rivers": [{"name": "甲河", "region": "r_land"}],
+                    "lakes": [{"name": "甲湖", "region": "r_land"}],
+                },
+                "political_regions": [{
+                    "id": "pr_x", "org": "e_org", "name": "甲宗", "layer": "p_land",
+                    "places": ["p_a", "p_b"], "color": "#888", "opacity": 0.2,
+                }],
+                "atlas": {
+                    "title": {"text": "测试", "direction": "vertical"},
+                    "seal": {"ch": "测"},
+                    "stamps": [{"asset": "terrain_peak_01", "layer": "p_land"}],
+                },
+            },
+        }
+
+    def test_missing_geometry_warns_not_errors(self):
+        result = atlas_map.audit_data(self._data(), ROOT)
+        self.assertEqual(result["errors"], [])
+        joined = "\n".join(result["warnings"])
+        self.assertIn("regions[0]（r_land）未写 polygon", joined)
+        self.assertIn("political_regions[0] 未写 polygon", joined)
+        self.assertIn("terrain.ridges[0] 未写 points", joined)
+        self.assertIn("terrain.rivers[0] 未写 points", joined)
+        self.assertIn("terrain.lakes[0] 未写 polygon", joined)
+        self.assertIn("atlas.stamps[0] 只有 layer、未写 x/y", joined)
+        self.assertEqual(joined.count("map_organic.py --all 生成"), 6)
+
+    def test_unresolvable_or_written_bad_geometry_still_errors(self):
+        data = self._data()
+        lay = data["map_layout"]
+        lay["regions"][0].pop("layer")
+        lay["political_regions"][0]["places"] = ["p_ghost"]
+        lay["atlas"]["stamps"].append({"asset": "terrain_peak_01"})
+        lay["terrain"]["ridges"][0]["points"] = [[1, 1]]
+        joined = "\n".join(atlas_map.audit_data(data, ROOT)["errors"])
+        self.assertIn("regions[0].polygon 至少 3 个", joined)
+        self.assertIn("political_regions[0].polygon 至少 3 个", joined)
+        self.assertIn("atlas.stamps[1] 无 attach 时 x/y", joined)
+        self.assertIn("terrain.ridges[0] points 至少需要 2 个点", joined)
+
+    def test_empty_political_places_still_requires_polygon(self):
+        data = self._data()
+        data["map_layout"]["political_regions"][0]["places"] = []
+        joined = "\n".join(atlas_map.audit_data(data, ROOT)["errors"])
+        self.assertIn("political_regions[0].polygon 至少 3 个", joined)
+
+
 if __name__ == "__main__":
     unittest.main()

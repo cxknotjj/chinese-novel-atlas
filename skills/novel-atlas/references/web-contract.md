@@ -1,6 +1,8 @@
 # 网页地图契约
 
-合并后的数据对象里，顶层的 `map_layout` 是地图唯一的数据源；落盘位置是 `atlas/spatial.json`（源是书目录下的 `spatial.json`）。网页只读这一块，不读图片里的文字。
+合并后的数据对象里，顶层的 `map_layout` 是地图唯一的数据源；落盘位置是 `atlas/spatial.json`，源头是书目录下的 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）。网页只读这一块，不读图片里的文字。
+
+写回统一走脚本：`atlas_map.py skeleton` / `spatial-sync` / `apply-layout` 与 `map_organic.py --all`。`regions[].polygon`、`political_regions[].polygon`、`terrain` 的 `points`/`polygon`、自由 `atlas.stamps[].x/y` 可省略（缺省给 warning，由 `map_organic.py --all` 生成；写了的仍按下文校验）。
 
 ## 顶层
 
@@ -33,7 +35,7 @@
 - `name`：必填，区域名（渲染在固定锚点或区域面视觉中心，放不下就隐藏、不换位；缺失时审计报错）。
 - `shape`：`land` / `sea` / `void`。`sea` 与 `void` 是明显主体；`land` 只做极淡水洗，不画粗边。
 - `layer`：点击层切换后，这个区域只在对应层显示；可为 `null`（全层显示）。只接受 **L1/L2** 的地点 id——`layer` 指层归属，不是包含关系；指向 L3+ 的区域不会渲染，`atlas_map.py audit` 直接报 error（要画某个城的面，请指向它的 L1/L2 祖先，或用 `nodes` / `stamps` 表达）。
-- `polygon`：≥3 个 `[x,y]`（bounded 时 0–W / 0–H）。固定有机底形由 `map_organic.py` 写入主岛 `polygon` 与 `parts`（主岛 + 离岸小岛多片 `{polygon}`）；运行时节点落在底形（含小岛）外时，只在节点方向生成平顶余弦窗局部鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链不变，节点拖回底形内恢复底形，不限制拖动距离。同一 `level` 且无祖先/后代关系的区块有效边界（固定底形 + 局部鼓包）重叠面积 ≥ 较小块 0.5% 时 `atlas_map.py audit` 给 warning（占较小块比例；编辑器检查器也会实时显示选中区块的范围/大小/中心/面积与同 level 重叠）。`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点 level 算，不与父区块比较。节点最终渲染位置不在所属最深区块有效边界内时，审计同样给 warning，编排检查器选中该节点时显示「不在所属区块边界内」提示。
+- `polygon`：可选。缺省且 `layer` 可解析到 L1/L2 时由 `map_organic.py --all` 生成（warning）；已写时 ≥3 个 `[x,y]`（bounded 时 0–W / 0–H）。固定有机底形由 `map_organic.py` 写入主岛 `polygon` 与 `parts`（主岛 + 离岸小岛多片 `{polygon}`）；运行时节点落在底形（含小岛）外时，只在节点方向生成平顶余弦窗局部鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链不变，节点拖回底形内恢复底形，不限制拖动距离。同一 `level` 且无祖先/后代关系的区块有效边界（固定底形 + 局部鼓包）重叠面积 ≥ 较小块 0.5% 时 `atlas_map.py audit` 给 warning（占较小块比例；编辑器检查器也会实时显示选中区块的范围/大小/中心/面积与同 level 重叠）。`layer` 指向父层、`name` 指向层内子地点的子区域（如南疆层里的青茅山）按子地点 level 算，不与父区块比较。节点最终渲染位置不在所属最深区块有效边界内时，审计同样给 warning，编排检查器选中该节点时显示「不在所属区块边界内」提示。
 - `label_at`：可选的固定锚点，不随视口挪位，仅 L1 生效；未给出时区域名取区域面的视觉中心。区域名只定一个位置：固定位与别的文字冲突、或缩放到放不下时直接隐藏，不换位、不做逐帧避让。
 - 区域 `layer` 指向的入口节点只用于层归属，不再单独画点；区域面本身就是一级地区。
 
@@ -55,6 +57,8 @@
 | `ridges` | `{points:[[x,y]...], width, region, name}` |
 | `rivers` | 同上，`width` 是线宽                             |
 | `lakes`  | `{polygon:[[x,y]...], region}`             |
+
+`ridges/rivers` 的 `points`、`lakes` 的 `polygon` 可省略：审计给 warning，由 `map_organic.py --all` 生成；写了仍校验。
 
 `terrain` 只表达氛围和叙事方位，不是精确地形测绘。
 
@@ -100,7 +104,7 @@
 | -------------- | -------------------------------------------- |
 | `asset`        | 必须是 manifest 中 `web: true` 的资产 id            |
 | `attach`       | 可选；有则跟随节点；节点必须存在且有 `nodes` 项                 |
-| `x` / `y`      | 无 `attach` 时必填，bounded 时 0–W / 0–H           |
+| `x` / `y`      | 无 `attach` 时与 `layer` 二选一：有 `x/y` 按原值（bounded 时 0–W / 0–H）；只有 `layer` 缺省 warning、由 `map_organic.py --all` 生成；都没有 error |
 | `w`            | 世界 x 单位（相对 100 宽基准；屏幕宽 = 世界宽 × 横向缩放），默认按类型：地形 14 / 水 10 / 建筑 2.25 / 植被 6 / 景物 4.5；建筑类景物（`geo_l4_grand_hall_01`、`geo_l3_market_01`、`geo_l3_town_01`）默认 2.25；`attach` 到节点时实际宽度 = `w` × 1.4，建筑/景物建议 3–5.5（> 6 审计提示偏大）；自动配图再乘 rank/L4 系数 |
 | `opacity`      | 0–1，默认 0.86                                  |
 | `rotation`     | 角度（度），正值为顺时针                                 |

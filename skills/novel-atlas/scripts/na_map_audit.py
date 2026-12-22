@@ -272,7 +272,13 @@ def audit_data(data: dict, root: Path) -> dict:
         if "baseOpacity" in r and (not is_num(r["baseOpacity"]) or not 0 <= r["baseOpacity"] <= 1):
             report.err("map", f"{where}.baseOpacity 必须在 0–1")
         poly = r.get("polygon")
-        if not isinstance(poly, list) or len(poly) < 3 or not all(
+        if poly is None:
+            layer_id = r.get("layer")
+            if layer_id in place_by_id and levels.get(layer_id) in (1, 2):
+                report.warn("map", f"{where}（{rid}）未写 polygon：几何将由 map_organic.py --all 生成")
+            else:
+                report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
+        elif not isinstance(poly, list) or len(poly) < 3 or not all(
             in_pt(p) for p in poly
         ):
             report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
@@ -383,7 +389,34 @@ def audit_data(data: dict, root: Path) -> dict:
         else:
             report.warn("map", "places 与 map_layout.nodes 都为空：页面只会画底纸，先补地点和节点")
 
-    # 势力面：org 必须是实体，places/layer 必须存在，polygon 必填。
+    # 地点覆盖检查：既不在 nodes、也不是任一区域 layer 的非 virtual 地点，
+    # 汇总成一条 warning（有下辖的 L1 按约定由区块承载，不计入未覆盖）。
+    child_parents = {p.get("parent") for p in data.get("places") or []
+                     if isinstance(p, dict) and p.get("parent")}
+    uncovered = []
+    for p in data.get("places") or []:
+        if not isinstance(p, dict) or not p.get("id") or p.get("virtual"):
+            continue
+        pid = p["id"]
+        lv = levels.get(pid, 0)
+        if lv == 1 and pid in child_parents:
+            continue
+        if pid in node_places or pid in region_layers:
+            continue
+        uncovered.append((lv, pid))
+    if uncovered:
+        lv_count = {k: sum(1 for lv, _ in uncovered if lv == k) for k in (1, 2, 3, 4)}
+        uncovered.sort()
+        examples = "、".join(pid for _, pid in uncovered[:8])
+        if len(uncovered) > 8:
+            examples += "…"
+        report.warn(
+            "map",
+            f"地图未覆盖 {len(uncovered)} 个地点（L1 {lv_count[1]} / L2 {lv_count[2]} / "
+            f"L3 {lv_count[3]} / L4 {lv_count[4]}）：示例 {examples}；"
+            "在 nodes 补节点，或跑 atlas_map.py skeleton / seed")
+
+    # 势力面：org 必须是实体，places/layer 必须存在，polygon 可缺省（有节点时由脚本生成）。
     political = ml.get("political_regions")
     if political is not None and not isinstance(political, list):
         report.err("map", "map_layout.political_regions 必须是数组")
@@ -414,7 +447,12 @@ def audit_data(data: dict, root: Path) -> dict:
                 if lid not in places:
                     report.err("map", f"{where}.layer 指向不存在的 place：{lid}")
             poly = pr.get("polygon")
-            if not isinstance(poly, list) or len(poly) < 3 or not all(
+            if poly is None:
+                if any(pid in node_places for pid in (ids or []) if isinstance(pid, str)):
+                    report.warn("map", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                else:
+                    report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
+            elif not isinstance(poly, list) or len(poly) < 3 or not all(
                     in_pt(p) for p in poly):
                 report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
             la = pr.get("label_at")
@@ -522,7 +560,11 @@ def audit_data(data: dict, root: Path) -> dict:
                 if not isinstance(item, dict):
                     report.err("map", f"{where} 条目必须是对象")
                     continue
-                check_points(item.get(poly_key), f"{where} {poly_key}", poly_n)
+                if item.get(poly_key) is None:
+                    report.warn("map",
+                                f"{where} 未写 {poly_key}：几何将由 map_organic.py --all 生成")
+                else:
+                    check_points(item.get(poly_key), f"{where} {poly_key}", poly_n)
                 w = item.get("width")
                 if w is not None and not (is_num(w) and 0 < w <= 6):
                     report.err("map", f"{where} width 越界：{w}")
@@ -611,7 +653,10 @@ def audit_data(data: dict, root: Path) -> dict:
                     if attach not in node_places:
                         report.err("map", f"{where}.attach 指向的 place 没有节点，无法定位：{attach}")
                 else:
-                    if not in_x(s.get("x")) or not in_y(s.get("y")):
+                    if s.get("x") is None and s.get("y") is None and s.get("layer"):
+                        report.warn("map",
+                                    f"{where} 只有 layer、未写 x/y：坐标将由 map_organic.py --all 生成")
+                    elif not in_x(s.get("x")) or not in_y(s.get("y")):
                         report.err("map", f"{where} 无 attach 时 x/y 必须是 0–W / 0–H")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):
                     report.err("map", f"{where}.w 必须是 (0,100] 的数字（世界 x 单位）")

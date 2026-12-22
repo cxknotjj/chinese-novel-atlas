@@ -80,7 +80,7 @@ output/{书名}/             ← --book 就是这一层
 | 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
 | 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
 | 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `place_types.py write` 回填 |
-| 地图布局、地点与空间关系 | 书目录 `spatial.json`（不是 `atlas/spatial.json`） |
+| 地图布局、地点与空间关系 | 书目录 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）；写回走 `atlas_map.py skeleton` / `spatial-sync` / `apply-layout` / `map_organic.py --all`，骨架与缺省几何由脚本生成 |
 | 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
 | 书名、作者、题材、平台、状态 | `meta.json` |
 

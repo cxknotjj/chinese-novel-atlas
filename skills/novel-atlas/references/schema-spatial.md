@@ -437,9 +437,12 @@ merge 行为：
 | `map_layout.note` | ≤120 字，含「示意」或「非经纬度」 | — |
 | `regions[].shape` | `land` / `sea` / `void` | — |
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
-| `regions[].polygon` | ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） | — |
+| `regions[].polygon` | 可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 `map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H） | — |
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
 | `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖 | 按 level |
+| `political_regions[].polygon` / `label_at` | 可选；`places` 有节点时缺省 warning、由 `map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]` | — |
+| `terrain.ridges/rivers[].points`、`lakes[].polygon` | 可选；缺省 warning、由 `map_organic.py --all` 生成；已写时校验点数与坐标 | — |
+| 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `map_organic.py --all` 生成；都没有 error | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
@@ -448,7 +451,10 @@ merge 行为：
 | `atlas.regionPadding` | 非负数 | `0.8` |
 | `atlas.stamps[].w` | `(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 区块固定底形与局部鼓包 | `regions[].polygon/parts` 为固定有机底形；运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量，1° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界 | — |
-| `map_organic.py` 底形生成 | 为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，写回 atlas 并重建页面） | — |
+| `map_organic.py` 底形生成 | 为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，补齐缺省几何，写回两份 spatial 并重建页面） | — |
+| `atlas_map.py skeleton` | 从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；重建保留语义字段、重建 nodes、清空 regions，`--fresh` 全量重来；默认预览，`--apply` 写入 | — |
+| `atlas_map.py spatial-sync` | 以书根 spatial.json 为唯一编辑源，校验后写回 atlas/spatial.json 与 manifest；失败不改文件；`--build` 重建页面 | — |
+| 地点覆盖检查 | 非 virtual 地点既不在 nodes 也不在 `regions[].layer`（有下辖 L1 除外）时给一条汇总 warning，不阻断 | — |
 | 同 level 区块重叠判定 | 同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |
 | 节点所属区块边界判定 | 节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示 | — |
 | 区块与地点避让 | 区块只覆盖归属地点子树内的节点；有机底形避让同父其他分支节点（1 世界单位安全区），regen 排点给 L2 区块留安全区；审计对固定底形区块覆盖同父其他分支节点给 warning | — |

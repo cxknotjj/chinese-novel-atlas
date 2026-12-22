@@ -24,8 +24,8 @@ from novel_atlas.map import audit_data, find_project_root  # noqa: E402
 from novel_atlas.map.context import atlas_asset_types  # noqa: E402
 from novel_atlas.map.organic import apply_organic_layout  # noqa: E402
 from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
-from novel_atlas.store import (ALL_DOMAINS, AtlasStore, _count, _sha,  # noqa: E402
-                               atomic_write_text, manifest_path)
+from novel_atlas.map.spatial_io import write_spatial  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore, atomic_write_text  # noqa: E402
 from novel_atlas.validate import validate  # noqa: E402
 
 
@@ -63,19 +63,8 @@ def _run_full(args, book, layout, places, islands) -> int:
 
     root_sp = book / "spatial.json"
     atlas_sp = book / "atlas" / "spatial.json"
-    if root_sp.is_file():
-        rdoc = json.loads(root_sp.read_text(encoding="utf-8"))
-        rdoc["map_layout"] = new_layout
-        atomic_write_text(root_sp, json.dumps(rdoc, ensure_ascii=False, indent=2) + "\n")
-    if atlas_sp.is_file():
-        value = {"spatial_relations": atlas_data.get("spatial_relations") or [],
-                 "map_layout": new_layout}
-        atomic_write_text(atlas_sp, json.dumps(value, ensure_ascii=False, indent=1) + "\n")
-        mp = manifest_path(book)
-        manifest = json.loads(mp.read_text(encoding="utf-8"))
-        manifest.setdefault("slices", {})["spatial"] = {
-            "file": "spatial.json", "count": _count(value), "sha256": _sha(value)}
-        atomic_write_text(mp, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    write_spatial(book, relations=atlas_data.get("spatial_relations") or [],
+                  layout=new_layout)
 
     build_cmd = [sys.executable, str(root / "scripts" / "build.py"), "--book", str(book)]
     proc = subprocess.run(build_cmd, cwd=str(root), capture_output=args.json, text=True)
@@ -87,7 +76,7 @@ def _run_full(args, book, layout, places, islands) -> int:
     old_regions = {r.get("id"): r for r in layout.get("regions") or [] if isinstance(r, dict)}
     changed = [r.get("id") for r in new_layout.get("regions") or []
                if isinstance(r, dict) and r != old_regions.get(r.get("id"))]
-    out_path = root_sp if root_sp.is_file() else atlas_sp
+    out_path = root_sp
     result = {"ok": True, "path": str(out_path), "full": True, "changed": changed,
               "regions": len(new_layout.get("regions") or []),
               "nodes": len(new_layout.get("nodes") or []),

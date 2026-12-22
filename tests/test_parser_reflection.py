@@ -128,7 +128,7 @@ class ParserReflection(unittest.TestCase):
     def test_subcommands_split_into_separate_tools(self):
         """有子命令的脚本按动作拆开，而不是把参数平铺进一个 tool。"""
         expected = {"audit": 6, "realms": 5, "mentions": 4,
-                    "place_levels": 3, "place_types": 2, "atlas_map": 6}
+                    "place_levels": 3, "place_types": 2, "atlas_map": 8}
         for script, count in expected.items():
             with self.subTest(script=script):
                 names = [t["name"] for t in na_schema.tools_for(script)]

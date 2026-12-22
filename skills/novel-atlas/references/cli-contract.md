@@ -364,6 +364,20 @@
 |---|---|---|---|---|
 | `--in` | 字符串 | — | 是 | 编排器导出的 <书名>-map-layout.json 路径 |
 
+##### `atlas_map.py skeleton`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--canvas` | 字符串 | `""` | — | 画布 WxH（如 160x100）；默认保留旧画布或按节点数估算 |
+| `--fresh` | 开关 | `false` | — | 丢弃旧 map_layout 全量重建（含默认 atlas） |
+| `--apply` | 开关 | `false` | — | 写回书根 spatial.json 与 atlas/spatial.json |
+
+##### `atlas_map.py spatial-sync`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--build` | 开关 | `false` | — | 同步后重建页面 |
+
 #### `map_levels.py`
 
 无专属参数。

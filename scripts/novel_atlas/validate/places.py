@@ -213,7 +213,14 @@ def check_map_layout(data, report, index):
                 if label_at is not None:
                     check_point(label_at, f"区域 {rid or where} label_at")
                 polygon = reg.get("polygon")
-                if not isinstance(polygon, list) or len(polygon) < 3:
+                if polygon is None:
+                    layer_id = reg.get("layer")
+                    layer_p = place.get(layer_id) if layer_id else None
+                    if layer_p and layer_p.get("level") in (None, 1, 2):
+                        report.warn("地图", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                    else:
+                        report.err("地图", f"{where} polygon 至少需要 3 个点")
+                elif not isinstance(polygon, list) or len(polygon) < 3:
                     report.err("地图", f"{where} polygon 至少需要 3 个点")
                 else:
                     for j, pt in enumerate(polygon):
@@ -288,7 +295,10 @@ def check_map_layout(data, report, index):
                         if not isinstance(item, dict):
                             report.err("地图", f"{where} 条目必须是对象")
                             continue
-                        check_points(item.get("points"), f"{where} points", 2)
+                        if item.get("points") is None:
+                            report.warn("地图", f"{where} 未写 points：几何将由 map_organic.py --all 生成")
+                        else:
+                            check_points(item.get("points"), f"{where} points", 2)
                         w = item.get("width")
                         if w is not None and not (num(w) and 0 < w <= 6):
                             report.err("地图", f"{where} width 越界：{w}")
@@ -305,7 +315,10 @@ def check_map_layout(data, report, index):
                             if not isinstance(item, dict):
                                 report.err("地图", f"{where} 条目必须是对象")
                                 continue
-                            check_points(item.get("polygon"), f"{where} polygon", 3)
+                            if item.get("polygon") is None:
+                                report.warn("地图", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                            else:
+                                check_points(item.get("polygon"), f"{where} polygon", 3)
                             check_ref_region(item.get("region"), where)
 
 
@@ -417,8 +430,10 @@ def check_map_layout(data, report, index):
                                 if attach is not None:
                                     if attach not in node_places:
                                         report.err("地图", f"{where} attach 不存在：{attach}")
+                                elif st.get("x") is None and st.get("y") is None and st.get("layer"):
+                                    report.warn("地图", f"{where} 只有 layer、未写 x/y：坐标将由 map_organic.py --all 生成")
                                 elif not (in_x(st.get("x")) and in_y(st.get("y"))):
-                                    report.err("地图", f"{where} 缺少 attach 或合法 x/y")
+                                    report.err("地图", f"{where} 缺少 attach 或合法 x/y（或提供 layer）")
                                 if st.get("layer") and st["layer"] not in place:
                                     report.err("地图", f"{where} layer 不存在：{st['layer']}")
                                 if st.get("w") is not None and not (num(st["w"]) and 0 < st["w"] <= 100):

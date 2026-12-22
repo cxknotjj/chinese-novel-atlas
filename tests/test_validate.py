@@ -471,6 +471,53 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(any("跨区航路未配置" in msg for _, msg in report.warnings),
                         f"没有提示未配置航路：{report.warnings[:5]}")
 
+    def test_map_region_missing_polygon_warns_not_errors(self):
+        region = self._map_region()
+        region.pop("polygon")
+        report = self.check(self._load_layout(self._map_layout(regions=[region])))
+        self.assertFalse(report.errors, f"缺省几何不应报错：{report.errors[:5]}")
+        self.assertTrue(any("regions[0] 未写 polygon" in msg
+                            and "map_organic.py --all" in msg
+                            for _, msg in report.warnings),
+                        f"没有提示区域几何将由脚本生成：{report.warnings[:5]}")
+
+    def test_map_region_missing_polygon_without_layer_rejected(self):
+        region = self._map_region()
+        region.pop("polygon")
+        region.pop("layer")
+        report = self.check(self._load_layout(self._map_layout(regions=[region])))
+        self.assertTrue(any("polygon 至少需要 3 个点" in msg for _, msg in report.errors),
+                        f"解析不到层的缺省区域仍应报错：{report.errors[:5]}")
+
+    def test_map_terrain_missing_geometry_warns(self):
+        terrain = {
+            "ridges": [{"name": "甲山", "region": "r_one"}],
+            "rivers": [{"name": "甲河", "region": "r_one"}],
+            "lakes": [{"name": "甲湖", "region": "r_one"}],
+        }
+        report = self.check(self._load_layout(self._map_layout(terrain=terrain)))
+        self.assertFalse(report.errors, f"缺省地形几何不应报错：{report.errors[:5]}")
+        geo = [msg for _, msg in report.warnings if "map_organic.py --all" in msg]
+        self.assertEqual(len(geo), 3, report.warnings[:8])
+        self.assertTrue(any("terrain.ridges[0] 未写 points" in m for m in geo))
+        self.assertTrue(any("terrain.rivers[0] 未写 points" in m for m in geo))
+        self.assertTrue(any("terrain.lakes[0] 未写 polygon" in m for m in geo))
+
+    def test_map_stamp_layer_only_warns_for_xy(self):
+        atlas = {"stamps": [{"asset": "terrain_ridge_01", "layer": "p_dongyu"}]}
+        report = self.check(self._load_layout(self._map_layout(atlas=atlas)))
+        self.assertFalse(report.errors, f"只有 layer 的自由 stamp 不应报错：{report.errors[:5]}")
+        self.assertTrue(any("atlas.stamps[0] 只有 layer、未写 x/y" in msg
+                            and "map_organic.py --all" in msg
+                            for _, msg in report.warnings),
+                        f"没有提示 stamp 坐标将由脚本生成：{report.warnings[:5]}")
+
+    def test_map_stamp_without_attach_xy_layer_rejected(self):
+        atlas = {"stamps": [{"asset": "terrain_ridge_01"}]}
+        report = self.check(self._load_layout(self._map_layout(atlas=atlas)))
+        self.assertTrue(any("缺少 attach 或合法 x/y" in msg for _, msg in report.errors),
+                        f"三者皆无的自由 stamp 应报错：{report.errors[:5]}")
+
 
 class EvidenceCheckTest(unittest.TestCase):
     """证据：{coordinate, quote} 形状、写法、段落存在性、原文命中。"""

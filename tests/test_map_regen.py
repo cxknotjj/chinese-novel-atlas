@@ -270,5 +270,62 @@ class MapRegenTest(unittest.TestCase):
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
 
+class MissingGeometryRegenTest(unittest.TestCase):
+    def test_regen_fills_omitted_geometry_and_clears_warnings(self):
+        places = [
+            place("p_land", "大陆A", 1),
+            place("p_a", "甲城", 3, "p_land"),
+            place("p_b", "甲街", 4, "p_a"),
+            place("p_c", "乙城", 3, "p_land"),
+        ]
+        layout = {
+            "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+            "regions": [{"id": "r_land", "name": "大陆A", "shape": "land",
+                         "layer": "p_land"}],
+            "nodes": [node("p_a", 30, 30, "p_land"),
+                      node("p_b", 31, 31, "p_land", 3),
+                      node("p_c", 60, 40, "p_land")],
+            "terrain": {
+                "ridges": [{"name": "甲山", "width": 2.0, "region": "r_land"}],
+                "rivers": [{"name": "甲河", "region": "r_land"}],
+                "lakes": [{"name": "甲湖", "region": "r_land"}],
+            },
+            "political_regions": [{
+                "id": "pr_x", "org": "e_org", "name": "甲宗", "layer": "p_land",
+                "places": ["p_a", "p_b"], "color": "#888", "opacity": 0.2,
+            }],
+            "atlas": {
+                "title": {"text": "测试", "direction": "vertical"},
+                "seal": {"ch": "测"},
+                "stamps": [{"asset": "terrain_peak_01", "layer": "p_land"}],
+            },
+        }
+        data = {"places": places, "entities": [{"id": "e_org", "name": "甲宗", "type": "org"}],
+                "map_layout": layout}
+        before = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(before["errors"], [])
+        self.assertTrue(any("map_organic.py --all" in w for w in before["warnings"]))
+
+        out = regenerate_map_layout(layout, places, seed="geo-test", asset_types={})
+        self.assertGreaterEqual(len(out["regions"][0]["polygon"]), 3)
+        self.assertIn("parts", out["regions"][0])
+        pr = out["political_regions"][0]
+        self.assertGreaterEqual(len(pr["polygon"]), 3)
+        self.assertIsNotNone(pr.get("label_at"))
+        for coll, key, n in (("ridges", "points", 2), ("rivers", "points", 2),
+                             ("lakes", "polygon", 3)):
+            self.assertGreaterEqual(len(out["terrain"][coll][0][key]), n, coll)
+        stamp = out["atlas"]["stamps"][0]
+        self.assertIsNotNone(stamp.get("x"))
+        self.assertIsNotNone(stamp.get("y"))
+        self.assertTrue(0 <= stamp["x"] <= 100 and 0 <= stamp["y"] <= 100)
+
+        data["map_layout"] = out
+        after = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(after["errors"], [])
+        self.assertFalse(any("map_organic.py --all" in w for w in after["warnings"]),
+                         after["warnings"])
+
+
 if __name__ == "__main__":
     unittest.main()

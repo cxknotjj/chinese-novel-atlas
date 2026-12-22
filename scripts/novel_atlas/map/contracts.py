@@ -80,9 +80,16 @@ MAP_CONTRACT_ROWS = (
     ("`map_layout.note`", f"≤{NOTE_MAX} 字，含「示意」或「非经纬度」", "—"),
     ("`regions[].shape`", " / ".join(f"`{v}`" for v in REGION_SHAPES), "—"),
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
-    ("`regions[].polygon`", "≥3 个 `[x,y]`（bounded 时 0–W / 0–H）", "—"),
+    ("`regions[].polygon`", "可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 "
+     "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H）", "—"),
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
     ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖", "按 level"),
+    ("`political_regions[].polygon` / `label_at`", "可选；`places` 有节点时缺省 warning、由 "
+     "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`", "—"),
+    ("`terrain.ridges/rivers[].points`、`lakes[].polygon`", "可选；缺省 warning、由 "
+     "`map_organic.py --all` 生成；已写时校验点数与坐标", "—"),
+    ("自由 `atlas.stamps[].x/y`", "无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、"
+     "由 `map_organic.py --all` 生成；都没有 error", "—"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
     ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),
@@ -104,7 +111,13 @@ MAP_CONTRACT_ROWS = (
      "径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；"
      "种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 "
      "`regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图"
-     "（节点/区块/地形/路线/标签，写回 atlas 并重建页面）", "—"),
+     "（节点/区块/地形/路线/标签，补齐缺省几何，写回两份 spatial 并重建页面）", "—"),
+    ("`atlas_map.py skeleton`", "从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；"
+     "重建保留语义字段、重建 nodes、清空 regions，`--fresh` 全量重来；默认预览，`--apply` 写入", "—"),
+    ("`atlas_map.py spatial-sync`", "以书根 spatial.json 为唯一编辑源，校验后写回 "
+     "atlas/spatial.json 与 manifest；失败不改文件；`--build` 重建页面", "—"),
+    ("地点覆盖检查", "非 virtual 地点既不在 nodes 也不在 `regions[].layer`（有下辖 L1 除外）时"
+     "给一条汇总 warning，不阻断", "—"),
     ("同 level 区块重叠判定", "同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；"
      f"交集面积 ≥ 较小块 {REGION_OVERLAP_MIN_RATIO * 100:.1f}% 时审计 warning（占较小块比例）", "—"),
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"

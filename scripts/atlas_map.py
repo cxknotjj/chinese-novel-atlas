@@ -23,9 +23,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (扁平分发：把 novel_atlas.* 映射到同目录 na_*.py)
 from novel_atlas.book import add_book, book_of, read_json  # noqa: E402
+from novel_atlas.diagnostics import Report  # noqa: E402
 from novel_atlas.map import audit_data, seed_nodes  # noqa: E402,F401  (再导出给测试与其它脚本)
+from novel_atlas.map.audit import _place_levels  # noqa: E402
 from novel_atlas.map.context import atlas_asset_ids, find_project_root  # noqa: E402
-from novel_atlas.store import ALL_DOMAINS, AtlasStore, atomic_write_text, write_atlas  # noqa: E402
+from novel_atlas.map.contracts import CANVAS_MAX, CANVAS_MIN, canvas_valid  # noqa: E402
+from novel_atlas.map.skeleton import build_skeleton  # noqa: E402
+from novel_atlas.map.spatial_io import write_spatial  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
+from novel_atlas.validate import validate  # noqa: E402
 
 def print_audit(report: dict, as_json: bool) -> None:
     if as_json:
@@ -156,6 +162,98 @@ def cmd_seed(args) -> None:
         print("  没有需要补的节点")
 
 
+def _parse_canvas(value: str) -> list:
+    parts = value.strip().lower().replace("×", "x").replace(",", "x").split("x")
+    try:
+        nums = [float(parts[0]), float(parts[1])] if len(parts) == 2 else []
+    except ValueError:
+        nums = []
+    if len(parts) != 2 or not canvas_valid(nums):
+        raise SystemExit(f"--canvas 写法应是 WxH（{CANVAS_MIN}–{CANVAS_MAX}，如 160x100）：{value}")
+    return [int(v) if float(v).is_integer() else v for v in nums]
+
+
+def _book_spatial(book: Path):
+    root_sp = book / "spatial.json"
+    if not root_sp.is_file():
+        return None
+    doc = read_json(root_sp)
+    if not isinstance(doc, dict):
+        raise SystemExit(f"{root_sp} 顶层应为对象")
+    return doc
+
+
+def cmd_skeleton(args) -> None:
+    book = book_of(args.book)
+    data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
+    places, meta = data.get("places") or [], data.get("meta") or {}
+    root_doc = _book_spatial(book)
+    existing = (root_doc or {}).get("map_layout")
+    if not isinstance(existing, dict):
+        existing = data.get("map_layout") if isinstance(data.get("map_layout"), dict) else None
+    layout = build_skeleton(places, meta, existing=existing, fresh=args.fresh,
+                            canvas=_parse_canvas(args.canvas) if args.canvas else None)
+    fresh = args.fresh or existing is None
+    levels = _place_levels({"places": places})
+    by_level = {f"L{k}": 0 for k in (1, 2, 3, 4)}
+    for node in layout["nodes"]:
+        if levels.get(node["place"]) in (1, 2, 3, 4):
+            by_level[f"L{levels[node['place']]}"] += 1
+    preserved = [] if fresh else sorted(k for k in (existing or {}) if k not in ("nodes", "regions"))
+    result = {"ok": True, "applied": bool(args.apply), "fresh": fresh,
+              "canvas": layout["canvas"], "nodes": len(layout["nodes"]),
+              "by_level": by_level, "preserved": preserved}
+    if args.apply:
+        # 重建先清空 regions，旧语义字段的 region 引用等 map_organic --all 才闭合，不跑整图审计
+        root_path, atlas_path = write_spatial(
+            book, relations=data.get("spatial_relations") or [], layout=layout, root_doc=root_doc)
+        result["root"], result["atlas"] = str(root_path), str(atlas_path)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"skeleton：{'新建' if fresh else '重建'} {result['nodes']} 节点 "
+              f"{by_level}，画布 {layout['canvas']}")
+        if preserved:
+            print(f"  保留：{'、'.join(preserved)}")
+        print(f"  写入 {root_path}、{atlas_path}\n  下一步：map_organic.py --all"
+              if args.apply else "  预览模式：加 --apply 写入（随后跑 map_organic.py --all）")
+
+
+def cmd_spatial_sync(args) -> None:
+    root = find_project_root(args.project_root)
+    book = book_of(args.book)
+    root_sp = book / "spatial.json"
+    if not root_sp.is_file():
+        raise SystemExit(f"找不到书根 spatial.json：{root_sp}（spatial-sync 以它为唯一编辑源）")
+    root_doc = read_json(root_sp)
+    if not isinstance(root_doc, dict):
+        raise SystemExit(f"{root_sp} 顶层应为对象")
+    relations = root_doc.get("spatial_relations")
+    if relations is None:
+        relations = []
+    if not isinstance(relations, list):
+        raise SystemExit(f"{root_sp} 的 spatial_relations 必须是数组")
+    data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
+    data["spatial_relations"] = relations
+    layout = root_doc.get("map_layout")
+    if layout is not None:
+        data["map_layout"] = layout
+    else:
+        data.pop("map_layout", None)
+    report = audit_data(data, root)
+    print_audit(report, False)
+    rep = Report()
+    validate(data, rep, book=book)
+    for rule, msg in rep.errors:
+        print(f"  x [{rule}] {msg}")
+    if report["errors"] or rep.errors:
+        raise SystemExit("校验失败，未写回任何文件。")
+    paths = write_spatial(book, relations=relations, layout=layout, root_doc=root_doc)
+    print(f"  写入 {paths[0]}、{paths[1]}")
+    if args.build:
+        run_python(root, "scripts/build.py", ["--book", str(book)])
+
+
 def cmd_apply_layout(args) -> None:
     """把编排器导出的 map_layout JSON 校验后写回源 spatial.json 与 atlas/spatial.json。"""
     root = find_project_root(args.project_root)
@@ -172,20 +270,12 @@ def cmd_apply_layout(args) -> None:
     print_audit(report, False)
     if report["errors"]:
         raise SystemExit("布局校验失败，未写回任何文件。")
-    target = write_atlas(book, data)
-    spatial = book / "spatial.json"
-    if spatial.is_file():
-        sdoc = read_json(spatial)
-        if not isinstance(sdoc, dict):
-            raise SystemExit(f"{spatial} 顶层应为对象")
-    else:
-        sdoc = {"meta": {"note": "人工证据化整理"}, "places": [],
-                "spatial_relations": data.get("spatial_relations") or []}
-    sdoc["map_layout"] = layout
-    atomic_write_text(spatial, json.dumps(sdoc, ensure_ascii=False, indent=2) + "\n",
-                      encoding="utf-8")
-    print(f"  写入 {spatial}")
-    print(f"  写入 {target}")
+    sdoc = _book_spatial(book) or {
+        "meta": {"note": "人工证据化整理"}, "places": [],
+        "spatial_relations": data.get("spatial_relations") or []}
+    paths = write_spatial(book, relations=data.get("spatial_relations") or [],
+                          layout=layout, root_doc=sdoc)
+    print(f"  写入 {paths[0]}、{paths[1]}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -233,6 +323,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_apply.add_argument("--in", dest="input", required=True,
                          help="编排器导出的 <书名>-map-layout.json 路径")
     p_apply.set_defaults(func=cmd_apply_layout, needs_book=True)
+
+    p_skeleton = sub.add_parser("skeleton", help="从 places 生成完整节点骨架（默认预览）")
+    add_book(p_skeleton, hidden=True)
+    p_skeleton.add_argument("--canvas", default="",
+                            help="画布 WxH（如 160x100）；默认保留旧画布或按节点数估算")
+    p_skeleton.add_argument("--fresh", action="store_true", help="丢弃旧 map_layout 全量重建（含默认 atlas）")
+    p_skeleton.add_argument("--apply", action="store_true", help="写回书根 spatial.json 与 atlas/spatial.json")
+    p_skeleton.add_argument("--json", action="store_true", help="输出 JSON")
+    p_skeleton.set_defaults(func=cmd_skeleton, needs_book=True)
+
+    p_sync = sub.add_parser("spatial-sync", help="校验书根 spatial.json 并同步 atlas 与 manifest")
+    add_book(p_sync, hidden=True)
+    p_sync.add_argument("--build", action="store_true", help="同步后重建页面")
+    p_sync.set_defaults(func=cmd_spatial_sync, needs_book=True)
     return ap
 
 

@@ -560,7 +560,7 @@ def _layout_free_stamps(layout, places, by_id, seed):
     W, H = canvas_size(layout)
     rng = random.Random(_seed_int(seed, "regen:stamps"))
     for s in stamps:
-        if not isinstance(s, dict) or s.get("attach") or "x" not in s or "y" not in s:
+        if not isinstance(s, dict) or s.get("attach"):
             continue
         layer = s.get("layer")
         target = next((r for r in regions if layer and (r.get("layer") == layer or
