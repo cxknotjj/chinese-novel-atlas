@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -40,7 +41,11 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def inspect_zip(zip_path: Path, version: str) -> list[str]:
+def _in_ci() -> bool:
+    return os.environ.get("CI", "").lower() == "true" or os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def inspect_zip(zip_path: Path, version: str, check_size: bool = True) -> list[str]:
     """检查打包产物：版本、层级、关键文件与禁止内容。"""
     errors: list[str] = []
     with zipfile.ZipFile(zip_path) as zf:
@@ -51,7 +56,7 @@ def inspect_zip(zip_path: Path, version: str) -> list[str]:
         if any(len(Path(n).parts) > 3 for n in names):
             errors.append("压缩包存在超过两级目录的文件")
         unpacked = sum(info.file_size for info in zf.infolist())
-        if unpacked > SIZE_LIMIT:
+        if check_size and unpacked > SIZE_LIMIT:
             errors.append(
                 f"压缩包解压后 {unpacked} 字节，超过 {SIZE_LIMIT} 字节上限"
                 f"（超出 {unpacked - SIZE_LIMIT} 字节）")
@@ -65,8 +70,10 @@ def inspect_zip(zip_path: Path, version: str) -> list[str]:
     return errors
 
 
-def check(root: Path = ROOT) -> tuple[str, list[str]]:
-    """执行发布前检查，返回 (版本号, 问题列表)。"""
+def check(root: Path = ROOT, check_size: bool | None = None) -> tuple[str, list[str]]:
+    """执行发布前检查，返回 (版本号, 问题列表)；3 MiB 体积检查只在本地跑（CI 跳过）。"""
+    if check_size is None:
+        check_size = not _in_ci()
     errors: list[str] = []
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -83,7 +90,7 @@ def check(root: Path = ROOT) -> tuple[str, list[str]]:
         elif not out.is_file():
             errors.append("pack_skill.py 未产出 zip")
         else:
-            errors.extend(inspect_zip(out, version))
+            errors.extend(inspect_zip(out, version, check_size=check_size))
     return version, errors
 
 

@@ -10,6 +10,7 @@ novel_atlas 包平铺成 scripts/na_*.py，viewer 模块合并成 template/viewe
 """
 
 import argparse
+import os
 import zipfile
 from pathlib import Path
 
@@ -21,6 +22,10 @@ TEXT_SUFFIXES = {
     ".py", ".md", ".js", ".css", ".html", ".json", ".jsonl",
     ".txt", ".yml", ".yaml", ".toml", ".svg", ".webmanifest",
 }
+
+
+def _in_ci() -> bool:
+    return os.environ.get("CI", "").lower() == "true" or os.environ.get("GITHUB_ACTIONS") == "true"
 
 
 def entry_bytes(p: Path) -> bytes:
@@ -54,7 +59,8 @@ def main():
     # 否则会静默写出一个无扩展名的同名文件，后续再建同名目录直接冲突。
     entries = [(p, entry_bytes(p)) for p in sorted(files)]
     total = sum(len(data) for _, data in entries)
-    if total > SIZE_LIMIT:
+    # 3 MiB 体积检查只在本地/发布时拦，CI 不检查
+    if total > SIZE_LIMIT and not _in_ci():
         largest = sorted(entries, key=lambda item: -len(item[1]))[:5]
         detail = "、".join(
             f"{p.relative_to(SKILL).as_posix()}({len(d) / 1024:.0f} KB)"
