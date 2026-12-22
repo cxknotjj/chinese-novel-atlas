@@ -20,6 +20,7 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.book import add_book, book_of  # noqa: E402
 from novel_atlas.diagnostics import Report  # noqa: E402
 from novel_atlas.map import audit_data, find_project_root  # noqa: E402
+from novel_atlas.map.context import atlas_asset_types  # noqa: E402
 from novel_atlas.map.organic import apply_organic_layout  # noqa: E402
 from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
 from novel_atlas.store import (ALL_DOMAINS, AtlasStore, _count, _sha,  # noqa: E402
@@ -43,7 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _run_full(args, book, layout, places, islands) -> int:
     root = find_project_root(str(Path(__file__).resolve().parent.parent))
-    new_layout = regenerate_map_layout(layout, places, seed=args.seed, islands=islands)
+    new_layout = regenerate_map_layout(layout, places, seed=args.seed, islands=islands,
+                                        asset_types=atlas_asset_types(root))
 
     atlas_data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
     atlas_data["map_layout"] = new_layout

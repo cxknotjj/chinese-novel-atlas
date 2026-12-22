@@ -53,7 +53,7 @@ def _periodic_noise(theta, seed, cycles, amps):
     return sum(a * math.sin(k * theta + ph) for k, a, ph in zip(cycles, amps, phases)) / sum(amps)
 
 
-def _subtree_nodes(place_id, nodes, by_id):
+def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
     ids = set()
     for pid, p in by_id.items():
         cur = p
@@ -64,9 +64,19 @@ def _subtree_nodes(place_id, nodes, by_id):
                 ids.add(pid)
                 break
             cur = by_id.get(cur.get("parent"))
-    return [(n["x"], n["y"]) for n in nodes
-            if n.get("place") in ids and isinstance(n.get("x"), (int, float))
-            and isinstance(n.get("y"), (int, float))]
+    pts = []
+    for n in nodes:
+        if (n.get("place") not in ids or not isinstance(n.get("x"), (int, float))
+                or not isinstance(n.get("y"), (int, float))):
+            continue
+        x, y = n["x"], n["y"]
+        pts.append((x, y))
+        fp = (stamp_fps or {}).get(n["place"])
+        if fp:
+            w, h = fp[0] / 2, fp[1]
+            pts += [(x - w, y - h * 0.78), (x + w, y - h * 0.78),
+                    (x + w, y + h * 0.22), (x - w, y + h * 0.22)]
+    return pts
 
 
 def _poly_bbox(poly):
@@ -80,6 +90,11 @@ def _inside_any(x, y, items):
         if x0 <= x <= x1 and y0 <= y <= y1 and point_in_poly(x, y, poly):
             return True
     return False
+
+
+def _poly_hits_any(ring, avoid_polys):
+    return any(any(point_in_poly(x, y, poly) for x, y in ring)
+               or any(point_in_poly(x, y, ring) for x, y in poly) for poly in avoid_polys)
 
 
 def _shrink_out_of_avoid(ring, cx, cy, avoid_polys):
@@ -132,7 +147,8 @@ def generate_region_organic(region, nodes, places, by_id, *,
                             pad=2.4, max_bays=3, max_islands=4,
                             islands=None, seed=None,
                             avoid_polys=None, main_avoid_polys=None,
-                            contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0):
+                            contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0,
+                            stamp_fps=None):
     """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
 
     `islands` 为 None 时按区域自身地点 level 判断：仅 L1 生成岛链，其余 level 不生成；
@@ -147,7 +163,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
         with_islands = flag if isinstance(flag, bool) else own_level == 1
     else:
         with_islands = bool(islands)
-    pts = _subtree_nodes(own["id"], nodes, by_id)
+    pts = _subtree_nodes(own["id"], nodes, by_id, stamp_fps)
     if len(pts) < 1:
         return None
     h = _hull(pts)
@@ -502,6 +518,12 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 if isinstance(r.get("parts"), list) and r["parts"]:
                     r["parts"][0]["polygon"] = new_ring
                 moved = True
+            parts = r.get("parts") if isinstance(r.get("parts"), list) else []
+            if len(parts) > 1:
+                keep = [parts[0]] + [pt for pt in parts[1:]
+                                     if not _poly_hits_any(pt.get("polygon") or [], avoids)]
+                if len(keep) != len(parts):
+                    r["parts"] = keep; moved = True
         if not moved:
             break
     return changed

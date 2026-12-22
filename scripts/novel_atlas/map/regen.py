@@ -108,15 +108,35 @@ def _in_avoid(x, y, avoid):
                for kx, ky, rx, ry in avoid or ())
 
 
-def _far_enough(x, y, placed, md, avoid=None):
+def _far_enough(x, y, placed, md, avoid=None, pid=None, fps=None):
     if _in_avoid(x, y, avoid):
         return False
-    md2 = md * md
-    return all((x - px) ** 2 + (y - py) ** 2 >= md2 for px, py in placed.values())
+    fps = fps or {}
+    fp = fps.get(pid)
+    for qid, (px, py) in placed.items():
+        fq = fps.get(qid)
+        if fp or fq:
+            # 带素材框的节点按外框盒判定
+            if (abs(x - px) < ((fp[0] if fp else md) + (fq[0] if fq else md)) / 2 + 0.2
+                    and abs(y - py) < ((fp[1] if fp else md) + (fq[1] if fq else md)) / 2 + 0.2):
+                return False
+        elif (x - px) ** 2 + (y - py) ** 2 < md * md:
+            return False
+    return True
 
 
-def _around(ax, ay, rect, placed, md, rng, avoid=None):
+def _node_inner(rect, fp):
+    """带素材框的节点按框留出四边余量，保证框落在自己格子里。"""
     ix0, iy0, ix1, iy1 = _inner_rect(rect, NODE_INSET)
+    if fp:
+        hw, hh = (rect[2] - rect[0]) / 2, (rect[3] - rect[1]) / 2
+        ix0, ix1 = max(ix0, rect[0] + min(fp[0] / 2 + 0.4, hw)), min(ix1, rect[2] - min(fp[0] / 2 + 0.4, hw))
+        iy0, iy1 = max(iy0, rect[1] + min(fp[1] * 0.78 + 0.4, hh)), min(iy1, rect[3] - min(fp[1] * 0.22 + 0.4, hh))
+    return ix0, iy0, ix1, iy1
+
+
+def _around(ax, ay, rect, placed, md, rng, avoid=None, pid=None, fps=None, inner=None):
+    ix0, iy0, ix1, iy1 = inner or _inner_rect(rect, NODE_INSET)
     base = rng.uniform(0, math.tau)
     for r in (2.4, 3.4, 4.6, 6.0, 7.6, 9.5, 11.8, 14.5, 17.5, 21.0, 25.0, 30.0, 36.0):
         n = min(28, max(8, int(math.tau * r / max(md, 1.2))))
@@ -124,28 +144,28 @@ def _around(ax, ay, rect, placed, md, rng, avoid=None):
             ang = base + k * math.tau / n + rng.uniform(-0.18, 0.18)
             rr = r * rng.uniform(0.85, 1.15)
             x, y = ax + math.cos(ang) * rr, ay + math.sin(ang) * rr
-            if ix0 <= x <= ix1 and iy0 <= y <= iy1 and _far_enough(x, y, placed, md, avoid):
+            if ix0 <= x <= ix1 and iy0 <= y <= iy1 and _far_enough(x, y, placed, md, avoid, pid, fps):
                 return x, y
     return None
 
 
-def _around_anchor(node, ax, ay, placed, rng, avoid, W=100.0, H=100.0):
+def _around_anchor(node, ax, ay, placed, rng, avoid, W=100.0, H=100.0, fps=None):
     base = rng.uniform(0, math.tau)
     for r in (1.5, 1.9, 2.15):
         for k in range(24):
             ang = base + k * math.tau / 24
             x, y = _clamp(ax + math.cos(ang) * r, W), _clamp(ay + math.sin(ang) * r, H)
-            if _far_enough(x, y, placed, 0.5, avoid):
+            if _far_enough(x, y, placed, 0.5, avoid, node["place"], fps):
                 placed[node["place"]] = (round(x, 1), round(y, 1))
                 return True
     return False
 
 
-def _random_in_rect(rect, placed, md, rng, avoid=None, tries=240):
-    ix0, iy0, ix1, iy1 = _inner_rect(rect, NODE_INSET)
+def _random_in_rect(rect, placed, md, rng, avoid=None, tries=240, pid=None, fps=None, inner=None):
+    ix0, iy0, ix1, iy1 = inner or _inner_rect(rect, NODE_INSET)
     for _ in range(tries):
         x, y = rng.uniform(ix0, ix1), rng.uniform(iy0, iy1)
-        if _far_enough(x, y, placed, md, avoid):
+        if _far_enough(x, y, placed, md, avoid, pid, fps):
             return x, y
     best = None
     for _ in range(120):
@@ -158,7 +178,7 @@ def _random_in_rect(rect, placed, md, rng, avoid=None, tries=240):
     return best[1:] if best else ((ix0 + ix1) / 2, (iy0 + iy1) / 2)
 
 
-def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=None, W=100.0, H=100.0):
+def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=None, W=100.0, H=100.0, fps=None):
     ids = {n["place"] for n in nodes}
     par = lambda n: by_id.get(n["place"], {}).get("parent")
     roots = sorted((n for n in nodes if par(n) not in ids),
@@ -172,13 +192,15 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
     def put(n):
         md = _min_dist(n, stamped)
         if anchor and _place_level(by_id.get(n["place"], {}), by_id) == 4 and \
-                _around_anchor(n, anchor[0], anchor[1], placed, rng, avoid, W, H):
+                _around_anchor(n, anchor[0], anchor[1], placed, rng, avoid, W, H, fps):
             return
+        inner = _node_inner(rect, (fps or {}).get(n["place"]))
+        x0, y0, x1, y1 = inner
         for i in range(240):
-            x, y = rng.uniform(ix0, ix1), rng.uniform(iy0, iy1)
-            if _far_enough(x, y, placed, md * (1.0 if i < 120 else 0.7), avoid):
+            x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+            if _far_enough(x, y, placed, md * (1.0 if i < 120 else 0.7), avoid, n["place"], fps):
                 placed[n["place"]] = (_r(x, W), _r(y, H)); return
-        px, py = _random_in_rect(rect, placed, md * 0.5, rng, avoid)
+        px, py = _random_in_rect(rect, placed, md * 0.5, rng, avoid, pid=n["place"], fps=fps, inner=inner)
         placed[n["place"]] = (_r(px, W), _r(py, H))
 
     for n in roots:
@@ -188,17 +210,19 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
         p = q.pop(0); ax, ay = placed[p["place"]]
         for c in kids.get(p["place"], []):
             if _place_level(by_id.get(c["place"], {}), by_id) == 4 and \
-                    _around_anchor(c, ax, ay, placed, rng, avoid, W, H):
+                    _around_anchor(c, ax, ay, placed, rng, avoid, W, H, fps):
                 q.append(c); continue
             md = _min_dist(c, stamped)
-            x, y = _around(ax, ay, rect, placed, md, rng, avoid) or \
-                _random_in_rect(rect, placed, md * 0.7, rng, avoid)
+            inner = _node_inner(rect, (fps or {}).get(c["place"]))
+            x, y = _around(ax, ay, rect, placed, md, rng, avoid, c["place"], fps, inner) or \
+                _random_in_rect(rect, placed, md * 0.7, rng, avoid, pid=c["place"], fps=fps, inner=inner)
             placed[c["place"]] = (_r(x, W), _r(y, H)); q.append(c)
     for n in nodes:
         if n["place"] not in placed:
             put(n)
-    # 轻量斥力松弛：同组非 L4 节点过近时推开，限制在矩形内并避开安全区
-    relax = [n for n in nodes if _place_level(by_id.get(n["place"], {}), by_id) != 4]
+    # 轻量斥力松弛：同组非 L4 节点过近时推开，限制在矩形内并避开安全区；带素材框的节点已按盒排好，不参与
+    relax = [n for n in nodes if _place_level(by_id.get(n["place"], {}), by_id) != 4
+             and n["place"] not in (fps or {})]
     for _ in range(2):
         for i, a in enumerate(relax):
             ax, ay = placed[a["place"]]
@@ -281,18 +305,22 @@ def _subtree_region_area(place_id, ctx, by_id):
     return total
 
 
-def _nodes_area(nodes, stamped):
-    return len(nodes) * NODE_AREA + sum(1 for n in nodes if n["place"] in stamped) * STAMP_AREA
+def _nodes_area(nodes, fps):
+    # 素材框按真实外框面积计（显式 + 自动配图），不再只数显式 attach
+    return len(nodes) * NODE_AREA + sum(
+        fps[n["place"]][0] * fps[n["place"]][1] for n in nodes if n["place"] in (fps or {}))
 
 
 def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
-    by_id, stamped, placed = ctx["by_id"], ctx["stamped"], ctx["placed"]
+    by_id, stamped, placed, fps = ctx["by_id"], ctx["stamped"], ctx["placed"], ctx.get("fps") or {}
     W, H = ctx.get("W", 100.0), ctx.get("H", 100.0)
     own = [n for n in nodes if n["place"] == place_id]
     desc = [n for n in nodes if n["place"] != place_id]
     if place_id in ctx["region_places"] and desc:
         x0, y0, x1, y1 = rect
-        side = min(min(x1 - x0, y1 - y0), max(9.0, 3.4 * math.sqrt(len(desc) + 1)))
+        fp_area = sum(fps[n["place"]][0] * fps[n["place"]][1] for n in desc if n["place"] in fps)
+        side = min(min(x1 - x0, y1 - y0), max(9.0, 3.4 * math.sqrt(len(desc) + 1),
+                                               math.sqrt(fp_area) * 1.4 if fp_area else 0.0))
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         rect = (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
     if own:
@@ -310,7 +338,7 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
         desc = [n for n in desc if not (
             _place_level(by_id.get(n["place"], {}), by_id) == 4
             and by_id[n["place"]].get("parent") == place_id
-            and _around_anchor(n, own_pos[0], own_pos[1], placed, rng, avoid, W, H))]
+            and _around_anchor(n, own_pos[0], own_pos[1], placed, rng, avoid, W, H, fps))]
         if not desc:
             return
     groups = defaultdict(list)
@@ -324,37 +352,36 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
         else:
             leaves += ns
     if not clusters:
-        _place_nodes(leaves, rect, by_id, placed, rng, stamped, avoid, anchor, W, H)
+        _place_nodes(leaves, rect, by_id, placed, rng, stamped, avoid, anchor, W, H, fps)
         return
     clusters.sort(key=lambda it: (0 if area(it[0]) > 0 else 1, it[0]))
-    items = [(("c", b), max(_nodes_area(ns, stamped), 120.0) + area(b)) for b, ns in clusters]
+    items = [(("c", b), max(_nodes_area(ns, fps), 120.0) + area(b)) for b, ns in clusters]
     if leaves:
-        items.append((("l", place_id), _nodes_area(leaves, stamped)))
+        items.append((("l", place_id), _nodes_area(leaves, fps)))
     cells = {items[0][0]: rect} if len(items) == 1 else _treemap(rect, items, rng, CLUSTER_GUTTER)
     for b, ns in clusters:
         _layout_tree(b, ns, cells[("c", b)], ctx, rng, avoid, anchor)
         _emit_region_exclusions(ctx, avoid)
     if leaves:
-        _place_nodes(leaves, cells[("l", place_id)], by_id, placed, rng, stamped, avoid, anchor, W, H)
+        _place_nodes(leaves, cells[("l", place_id)], by_id, placed, rng, stamped, avoid, anchor, W, H, fps)
 
 
-def _layout_nodes(layout, by_id, seed):
+def _layout_nodes(layout, by_id, seed, fps=None):
     nodes = [n for n in layout.get("nodes") or [] if isinstance(n, dict) and n.get("place")]
     if not nodes:
         return
     atlas = layout.get("atlas") if isinstance(layout.get("atlas"), dict) else {}
-    stamped = {s["attach"] for s in atlas.get("stamps") or []
-               if isinstance(s, dict) and s.get("attach")}
+    fps = fps or {}
     pad = atlas.get("regionPadding", 0.8)
     W, H = canvas_size(layout)
-    ctx = {"by_id": by_id, "stamped": stamped, "placed": {}, "W": W, "H": H,
+    ctx = {"by_id": by_id, "stamped": set(fps), "placed": {}, "W": W, "H": H, "fps": fps,
            "region_places": _region_places(nodes, by_id, atlas), "excluded": set(),
            "padding": float(pad) if isinstance(pad, (int, float)) and not isinstance(pad, bool) and pad >= 0 else 0.8}
     groups = defaultdict(list)
     for n in nodes:
         groups[_l1_of(n.get("place"), by_id) or n.get("layer") or "@all"].append(n)
     rng = random.Random(_seed_int(seed, "regen:l1"))
-    items = [(k, max(_nodes_area(ns, stamped), 120.0)) for k, ns in sorted(groups.items())]
+    items = [(k, max(_nodes_area(ns, fps), 120.0)) for k, ns in sorted(groups.items())]
     cells = _treemap((MARGIN, MARGIN, W - MARGIN, H - MARGIN), items, rng, L1_GUTTER)
     for key, ns in sorted(groups.items()):
         _layout_tree(key, ns, cells[key], ctx,
@@ -532,14 +559,24 @@ def _layout_free_stamps(layout, places, by_id, seed):
 
 
 
-def regenerate_map_layout(layout, places, *, seed=None, islands=None):
+def _stamp_fps(layout, places, asset_types=None):
+    """主图配图计划（显式 + 自动）的素材外框 (w, h)，与前端 stampWorldSize 同口径。"""
+    if not places:
+        return {}
+    from .derived import resolve_nodes
+    plan = resolve_nodes({"places": places, "map_layout": layout}, asset_types=asset_types)[0]
+    return {n["id"]: (n["fp"]["w"], n["fp"]["h"]) for n in plan if n.get("fp")}
+
+
+def regenerate_map_layout(layout, places, *, seed=None, islands=None, asset_types=None):
     """返回整张地图重生成后的新 layout（不修改入参）。"""
     if not isinstance(layout, dict):
         return layout
     out = copy.deepcopy(layout)
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
-    _layout_nodes(out, by_id, seed)
-    apply_organic_layout(out, places, islands=islands, seed=seed)
+    fps = _stamp_fps(out, places, asset_types)
+    _layout_nodes(out, by_id, seed, fps)
+    apply_organic_layout(out, places, islands=islands, seed=seed, stamp_fps=fps)
     _clamp_region_polygons(out)
     _update_region_labels(out)
     _layout_terrain(out, places, by_id, seed)

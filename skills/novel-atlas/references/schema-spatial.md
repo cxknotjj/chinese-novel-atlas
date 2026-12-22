@@ -263,7 +263,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `asset`                       | 必填，必须是 manifest 中 `web: true` 的资产之一                    |
 | `attach`                      | 可选，必须是已有 `places` id；吸附到节点坐标，节点被层筛选隐藏时整个 stamp 一并隐藏    |
 | `x` / `y`                     | 无 `attach` 时必填，bounded 时 0–W / 0–H                              |
-| `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 2.25 / 植被 6 / 景物 4.5）；建筑类景物（`geo_l4_grand_hall_01`、`geo_l3_market_01`、`geo_l3_town_01`）默认 2.25。`attach` 到节点时实际宽度 = `w` × 1.4；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
+| `w`                           | 可选，世界 x 单位（相对 100 宽基准，不随画布 W 膨胀；屏幕宽 = 世界宽 × 横向缩放）；默认按资产类型（地形 14 / 水 10 / 建筑 2.25 / 植被 6 / 景物 4.5）；建筑类景物（`geo_l4_grand_hall_01`、`geo_l3_market_01`、`geo_l3_town_01`）默认 2.25。`attach` 时世界宽 = `w` × 1.4（占画布宽 = w×1.4/W×100%）；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
 | `opacity`                     | 可选 0–1，默认 0.86                                         |
 | `rotation`                    | 可选，角度                                                  |
 | `flip`                        | 可选布尔，水平翻转                                              |
@@ -273,7 +273,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **显式优先**：`atlas.stamps[].attach` 的条目任何 level 都画，不受 `stampPolicy` 影响，也不参与自动名额的淘汰。`nodes[].stamp: false` 只关掉自动配图，不影响显式条目。
 
-**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出四类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后超过画布宽 8.4%，建议 3–5.5）；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
+**审计**：`atlas_map.py audit` 校验下面这些双尺度字段的取值（非法值报 error），并给出四类 warning——显式给 L4 或嵌套 L3 配图（`all` 模式、标了 `attrs.mainStamp: true` 的除外）；同一 L2 的显式 L3 根 stamp 超过 `maxPerRegion`；显式建筑/景物 stamp 的 `w` > 6（`attach` 后世界宽 w×1.4，建议 3–5.5）；区域半径被 `max` 截断或超过画布宽度的四分之一。`attrs.extent` / `attrs.mainStamp` 写错类型只提示、不阻断。
 
 #### 主图双尺度（stamp 策略 / 区域面积 / 局部图）
 
@@ -302,7 +302,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **`places[].attrs.mainStamp: true`** 把一个嵌套 L3 或 L4 强制提上主图，当作 L3 根地标对待。例外多了主图又会变密，`atlas_map.py audit` 会提示。
 
-**尺寸与足迹不是一回事**。渲染宽度：`attach` 到节点的 stamp 用 `w` × 1.4（`ATLAS_STAMP_SCALE`），自动配图再乘 `rank` 系数（rank1 ×1.1、rank3 ×0.85）与 L4 ×0.62；显式条目只乘 1.4。碰撞避让用的足迹则是固定估算 `{w + 0.3, w × 3.03 + 0.9}`，与视口比例、素材实际宽高比都无关，只用于判断会不会压住别人——它不代表屏幕上画多大。所以调大 `w` 会让占地估得比实际更宽，这是预期行为。
+**尺寸与足迹不是一回事**。渲染宽度：`attach` 到节点的 stamp 世界宽 = `w` × 1.4（`ATLAS_STAMP_SCALE`），自动配图再乘 `rank` 系数（rank1 ×1.1、rank3 ×0.85）与 L4 ×0.62；显式条目只乘 1.4。屏幕宽 = 世界宽 × 当前横向缩放（`mapView.kx`），所以宽画布下 stamp 不会随 W 膨胀。碰撞避让足迹估算为 `{w + 0.3, w × 3.03 × H/W + 0.9}`（100×100 时即 w×3.03+0.9），与素材真实宽高比无关，只用于判断会不会压住别人。
 
 **固定底形、局部鼓包与 L2 像素场**：
 
@@ -451,7 +451,7 @@ merge 行为：
 | `atlas.maxPerRegion` | 非负整数 | `2` |
 | `atlas.regionRadius` | `{base, step, min, max}`；须 `min <= base <= max`、`step > 0` | `{base: 3.2, step: 1.6, min: 3.2, max: 14}` |
 | `atlas.regionPadding` | 非负数 | `0.8` |
-| `atlas.stamps[].w` | `(0,100]`；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
+| `atlas.stamps[].w` | `(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 区块固定底形与局部鼓包 | `regions[].polygon/parts` 为固定有机底形；运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量，1° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界 | — |
 | `map_organic.py` 底形生成 | 为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，写回 atlas 并重建页面） | — |
 | 同 level 区块重叠判定 | 同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |

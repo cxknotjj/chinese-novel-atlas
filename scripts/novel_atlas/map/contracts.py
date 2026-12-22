@@ -95,7 +95,7 @@ MAP_CONTRACT_ROWS = (
      f"`{{base: {REGION_RADIUS_DEFAULTS['base']}, step: {REGION_RADIUS_DEFAULTS['step']}, "
      f"min: {REGION_RADIUS_DEFAULTS['min']}, max: {REGION_RADIUS_DEFAULTS['max']}}}`"),
     ("`atlas.regionPadding`", "非负数", "`0.8`"),
-    ("`atlas.stamps[].w`", f"`(0,100]`；attach 建筑/景物建议 {STAMP_W_RECOMMENDED[0]}–"
+    ("`atlas.stamps[].w`", f"`(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 {STAMP_W_RECOMMENDED[0]}–"
      f"{STAMP_W_RECOMMENDED[1]}，> {STAMP_W_WARN} 审计提示偏大；建筑类 stamp（"
      + " / ".join(f"`{v}`" for v in STAMP_W_BUILDING_STAMP_IDS)
      + f"）默认 {STAMP_W_BUILDING_DEFAULT}",

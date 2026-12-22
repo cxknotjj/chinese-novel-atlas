@@ -43,16 +43,14 @@
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   }
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
-  // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
-  // 文字、路线、标记位置都来自 map_layout，不烘焙进图片。
+  // 手绘底件 webp 作为可选 stamp；路线/标记/UI 由代码绘制，位置来自 map_layout。
   let ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
   let ATLAS_THEME = Object.assign({
     ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});
 
-  // 素材路径与 id 都不写死：构建时把 atlas-kit/manifest.json 的 web 条目解析成 src，
-  // 随数据注入 _assets；这里只按 type / role / web 取素材。
+  // 素材路径与 id 不写死：构建时把 manifest web 条目注入 _assets，这里按 type/role/web 取。
   const ASSET_MANIFEST = FULL_D._assets || {};
   const ASSET_LIST = (ASSET_MANIFEST.assets || [])
     .concat(ASSET_MANIFEST.support_assets || [])
@@ -94,14 +92,12 @@
     dock: { asset: 'geo_l3_town_01', w: 3.2 },
     island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
-    // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
-    // 再贴一张岛图会和父级岛屿糊成「两块叠在一起」。
+    // 海上的山用山形底件：岛形底件会和父级岛屿糊成两块叠在一起。
     seaPeak: { asset: 'terrain_peak_01', w: 4.2 }
   };
   function atlasAutoStamp(n) {
     if (!n || n.unknown || n.stamp === false) return null;
-    // 地点写了语义类型时，从 manifest 同 place_type 的素材里按地点 id 固定随机挑一张；
-    // 没有 type 或该类型暂无素材时回退下面的名称正则（兼容未回填的旧书）。
+    // 有 place_type 时从 manifest 同类型素材按地点 id 固定挑一张；否则回退名称正则。
     const placeType = n.ref && n.ref.type;
     const pool = placeType && ATLAS_PLACE_TYPE_STAMPS[placeType];
     if (pool && pool.length) {
@@ -339,8 +335,7 @@
     return 'place';
   }
 
-  // 纸底九宫格：四角云纹按高度等比缩放原样绘制，只拉伸四边与中段。
-  // 之前整张纸被拉到画布宽高比（宽屏约 2.2 : 1），角花与边框线跟着变形。
+  // 纸底九宫格：四角云纹按高度等比缩放，只拉伸四边与中段，角花不变形。
   function drawPaperNineSlice(ctx, img, rect) {
     const iw = img.naturalWidth, ih = img.naturalHeight;
     // 源图切块：横向 17%、纵向 26%，刚好包住角上的云纹
@@ -389,8 +384,7 @@
     }
   }
 
-  // 区域面一律按逻辑多边形直接绘制，不再做 Chaikin 内缩平滑：矩形/多边形角部被切掉后，
-  // 逻辑上在区块内的节点会落到视觉底色之外（南疆四角的山就是这样跑出去的）。
+  // 区域面按逻辑多边形直接绘制，不做 Chaikin 内缩平滑，避免角部被切掉。
   function drawAtlasRegionBase(ctx, reg, rect) {
     if (!reg || !reg.polygon) return;
     // 底形只属于 L1：子区域即使带了 base 字段、或 shape 恰好是 land，也不画大陆底图
@@ -412,8 +406,7 @@
       if (pts.length < 3) return;
       const box = atlasBBox(pts);
       ctx.save();
-      // 按本级轮廓裁切：底图仍 contain 完整展示、不缩放裁边，只在本级区域内显形；
-      // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
+      // 按本级轮廓裁切：底图仍完整展示，切线由海岸湿边收口不露硬边。
       atlasPath(ctx, pts);
       ctx.clip();
       // 大陆底图只当纹理：0.42 的墨色底图会把上面的分区色洗盖成灰蒙蒙一片
@@ -423,8 +416,7 @@
     });
   }
 
-  // 嵌套区域配色：按嵌套深度分「色系」，同系内再按区域 id 选一个变体。
-  // 父级暖赭、子级青绿、再深一级紫檀；相邻的兄弟不会全撞成同一个颜色。
+  // 嵌套区域配色：按深度分色系（父暖赭、子青绿、再深紫檀），同系内按区域 id 选变体。
   const ATLAS_TINT_FAMILIES = [
     ['#B27A4C', '#A8874F', '#B08958'],   // 赭石 / 秋香 / 黄栌
     ['#5F7F66', '#5E8A80', '#6E8A57'],   // 苔绿 / 青瓷 / 竹青
@@ -450,8 +442,7 @@
     return fam[atlasHash(String(reg.id || reg.layer || '')) % fam.length];
   }
 
-  // L2 区域：平涂一层低透明度色洗，边界处向内加深，让辖区有明确的「边」。
-  // 之前用径向渐变、边缘反而最淡，分区在大陆底图上只剩一圈若有若无的细线。
+  // L2 区域：低透明度色洗，边界处向内加深，让辖区有明确的边。
   function drawAtlasSubRegion(ctx, reg, rect, parentPoly) {
     if (!reg || !reg.polygon || reg.polygon.length < 3) return;
     const tint = atlasRegionTint(reg);
@@ -477,8 +468,7 @@
       });
     };
     ctx.save();
-    // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
-    // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
+    // 子区块一律裁在父级轮廓里（父级可能是凹多边形），保证父包住子。
     if (parentPoly && parentPoly.length >= 3) {
       const outer = parentPoly.map(p => atlasWorldScreen(p));
       if (outer.length >= 3) {
@@ -784,7 +774,8 @@
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
-    const w = wWorld / 100 * rect.width * mapZoomScale();
+    // w 是世界 x 单位（相对 100 宽基准），屏幕像素 = 世界宽 × 当前横向缩放（含缩放倍数）
+    const w = wWorld * (mapView.kx || mapView.k || 1);
     const h = w * img.naturalHeight / img.naturalWidth;
     const pivot = spec.anchor === 'center' ? [0.5, 0.5] : (asset.pivot || [0.5, 0.875]);
     ctx.save();
@@ -792,8 +783,7 @@
     if (spec.rotation) ctx.rotate(spec.rotation * Math.PI / 180);
     if (spec.flip) ctx.scale(-1, 1);
     ctx.globalAlpha = atlasNum(spec.opacity, spec.attach ? 0.95 : 0.86);
-    // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
-    // 山形类底件压在海面上时同样需要叠底，否则山体自带的水彩色会把海面盖成一块实色。
+    // 正片叠底：白底让出纸色，只留墨线与设色；山形底件压在海面上也叠底，避免盖成实色。
     if (asset.type === 'architecture' || asset.type === 'stamp' || (asset.type === 'terrain' && spec.attach)) {
       ctx.globalCompositeOperation = 'multiply';
     }
@@ -822,9 +812,7 @@
       drawn++;
       if (out.architecture && out.box) boxes.push({ id: s.attach || null, box: out.box });
     });
-    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑。
-    // all 保持原样；其余策略只画模型已经选定的高层地标（见 50 的 atlasStampPlan），
-    // L2 区域面和 L4 院落不再自动贴楼，细节交给局部图。
+    // 自动兜底配图：all 保持原样；其余策略只画模型选定的高层地标（atlasStampPlan），细节交给局部图。
     const legacyMain = atlasMainIsLegacy();
     const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
     nodes.forEach(n => {

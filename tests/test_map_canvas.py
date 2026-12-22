@@ -139,3 +139,96 @@ class WideCanvasGenTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StampWorldSizeTest(unittest.TestCase):
+    def test_draw_uses_world_width_times_scale(self):
+        """绘制宽度 = 世界宽 × 当前横向缩放，不再按画布宽百分比。"""
+        src = (ROOT / "template" / "60-map-surface.js").read_text(encoding="utf-8")
+        self.assertIn("const w = wWorld * (mapView.kx || mapView.k || 1);", src)
+        self.assertNotIn("wWorld / 100 * rect.width", src)
+
+    @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
+    def test_footprint_height_scales_with_canvas_aspect(self):
+        def fp_h(canvas, w=3):
+            data = wide_book(canvas=canvas)
+            data["map_layout"]["atlas"] = {"stamps": [{"asset": "arch_city_wall_01", "attach": "p_a", "w": w}]}
+            out = harness.run_viewer(data, """
+              const m = api.build();
+              const n = m.nodes.find(x => x.id === 'p_a');
+              process.stdout.write(JSON.stringify(n._fp));
+            """)
+            return out
+
+        fp100 = fp_h((100, 100))
+        self.assertAlmostEqual(fp100["w"], 3 * 1.4 + 0.3, places=2)
+        self.assertAlmostEqual(fp100["h"], 3 * 1.4 * 3.03 + 0.9, places=2)
+        fp240 = fp_h((240, 100))
+        self.assertAlmostEqual(fp240["w"], fp100["w"], places=2, msg="宽画布下世界宽不变")
+        self.assertAlmostEqual(fp240["h"], 3 * 1.4 * 3.03 * 100 / 240 + 0.9, places=2)
+
+
+def _stamp_book(names_a, names_b, canvas=(240, 100)):
+    places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),
+              place("p_other", "乙洲", 1), place("p_guo2", "乙国", 2, "p_other")]
+    nodes = [node("p_guo", 60, 50), node("p_guo2", 180, 50)]
+    for i, nm in enumerate(names_a):
+        pid = f"p_a{i}"
+        places.append(place(pid, nm, 3, "p_guo"))
+        nodes.append(node(pid, 40 + i * 4, 30 + (i % 3) * 10))
+    for i, nm in enumerate(names_b):
+        pid = f"p_b{i}"
+        places.append(place(pid, nm, 3, "p_guo2"))
+        nodes.append(node(pid, 160 + i * 4, 30 + (i % 3) * 10))
+    layout = {
+        "mode": "schematic", "canvas": list(canvas), "note": "示意坐标，非经纬度",
+        "regions": [region("r_land", "甲洲", "p_land", rect(4, 4, 118, 96))],
+        "nodes": nodes, "routes": [], "terrain": {}, "atlas": {"maxPerRegion": 8},
+    }
+    return {
+        "meta": {"title": "素材", "chapters": 100},
+        "entities": [], "places": places, "spatial_relations": [], "relations": [],
+        "map_layout": layout,
+    }
+
+
+def _poly_area(poly):
+    a = 0.0
+    for i in range(len(poly)):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % len(poly)]
+        a += x1 * y2 - x2 * y1
+    return abs(a / 2)
+
+
+class StampRegenTest(unittest.TestCase):
+    def test_regen_counts_auto_stamps_in_l1_weight(self):
+        """带自动岛图的 L1 应比同节点数、无配图的 L1 分到更大的区块。"""
+        data = _stamp_book(["甲岛", "乙岛", "丙岛", "丁岛", "戊岛"], ["甲山", "乙山", "丙山", "丁山", "戊山"])
+        out = regenerate_map_layout(data["map_layout"], data["places"], seed=7)
+        regs = {r["id"]: r for r in out["regions"]}
+        a_land = _poly_area(regs["r_land"]["polygon"])
+        a_other = _poly_area(regs["r_other"]["polygon"])
+        self.assertGreater(a_land, a_other * 1.2, f"带自动配图的 L1 应更大：{a_land:.0f} vs {a_other:.0f}")
+
+    def test_regen_places_stamps_without_box_overlap(self):
+        """自动岛图按外框盒排点：重排后素材外框互不重叠。"""
+        from novel_atlas.map.derived import resolve_nodes
+        data = _stamp_book(["甲岛", "乙岛", "丙岛", "丁岛", "戊岛", "己岛", "庚岛", "辛岛"],
+                           ["甲山", "乙山", "丙山", "丁山", "戊山"])
+        out = regenerate_map_layout(data["map_layout"], data["places"], seed=7)
+        nodes = [n for n in resolve_nodes({"places": data["places"], "map_layout": out})[0]
+                 if n.get("fp")]
+        boxes = []
+        for n in nodes:
+            w, h = n["fp"]["w"], n["fp"]["h"]
+            cx, cy = n["x"], n["y"] - h * 0.28
+            boxes.append((n["name"], cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+        hits = []
+        for i in range(len(boxes)):
+            for j in range(i + 1, len(boxes)):
+                a, b = boxes[i], boxes[j]
+                if not (a[3] < b[1] or a[1] > b[3] or a[4] < b[2] or a[2] > b[4]):
+                    hits.append((a[0], b[0]))
+        self.assertGreaterEqual(len(boxes), 8)
+        self.assertEqual(hits, [], f"素材外框仍重叠：{hits}")

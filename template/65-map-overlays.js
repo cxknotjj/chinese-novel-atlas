@@ -152,9 +152,8 @@
   }
 
   /* ---------- 主图几何符号 / 可下钻角标（双尺度） ----------
-     没有 stamp 的顶层地点用形状表达类型，不靠一排同样的圆点：
-       方 = 城/镇/村   三角 = 宗门/殿/观   菱 = 秘境/洞府/遗迹   圆 = 岛/礁   点 = 普通地点
-     大小只看 rank；颜色只表达分支（陆/海/界面）或势力，不表达等级。 */
+     形状表达类型：方=城/镇/村，三角=宗门/殿/观，菱=秘境/洞府/遗迹，圆=岛/礁，点=普通地点；
+     大小只看 rank，颜色只表达分支或势力。 */
   const ATLAS_GLYPH_COLOR = { continent: '#4A4234', ocean: '#35606B', realm: '#7A5F7C' };
   function atlasGlyphOf(n) {
     const type = atlasMarkerTypeOf(n);
@@ -307,8 +306,7 @@
       ctx.stroke();
     }
     ctx.font = `${cand.rank === 1 ? '600 ' : ''}${cand.font}px -apple-system,"PingFang SC",sans-serif`;
-    // 用实测文字宽度反推左边界，避免某些浏览器在 textAlign=center 下的字宽/字形偏差。
-    // 文字盒中心 = 图标中心；引线也落在同一根中轴线上。
+    // 用实测文字宽度反推左边界；文字盒中心 = 图标中心，引线落在同一中轴线上。
     const textW = ctx.measureText(cand.text).width;
     const textX = cand.x - textW / 2;
     ctx.textAlign = 'left';

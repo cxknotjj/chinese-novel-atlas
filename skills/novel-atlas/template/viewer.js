@@ -3684,8 +3684,7 @@
     return { area, ratio: area / denom };
   }
   /* ---------- 固定有机底形 + 运行时局部鼓包 ----------
-     底形存在 regions[].polygon/parts；节点在底形外时，只在该方向做一个平顶余弦窗 lobe，
-     其他底形顶点保持原样；节点回到/拖进底形内时恢复底形。与 Python derived.py 同口径。 */
+     节点在底形外时只在该方向做平顶余弦窗 lobe，其余顶点不变；回到底形内恢复。与 derived.py 同口径。 */
   const ATLAS_LOCAL_BULGE_MARGIN = 0.9;
   const ATLAS_LOCAL_BULGE_HALF_WIDTH = 0.32;
   const ATLAS_LOCAL_BULGE_PLATEAU = 0.06;
@@ -4493,10 +4492,9 @@
   }
 
   /** 主图 stamp 决策：mainStamp = 'explicit' | 'auto' | null。
-      显式 attach 永远优先，任何 level 都画；自动配图按 stampPolicy：
-        all 旧行为全尝试；landmarks 只给 L3 根（attrs.mainStamp 可强制），同一 L2 与显式合计 ≤ maxPerRegion；
-        containers 只给有下辖的 L3 根，上限同上；none 不自动配图。
-      上限内优先级：rank 1 → 有下辖 → first_ch 更早 → place.id 稳定排序。 */
+      显式 attach 永远优先；自动配图按 stampPolicy：all 全尝试 / landmarks 只给 L3 根（attrs.mainStamp 可强制）/
+      containers 只给有下辖的 L3 根（两者同一 L2 与显式合计 ≤ maxPerRegion）/ none 不配。
+      上限内优先级：rank 1 → 有下辖 → first_ch 更早 → place.id。 */
   function atlasStampPriority(a, b) {
     const ch = n => (n.ref.first_ch === 0 ? 0 : (n.ref.first_ch || 9999));
     return ((a.rank === 1 ? 0 : 1) - (b.rank === 1 ? 0 : 1)) ||
@@ -4537,11 +4535,9 @@
   }
 
   /* ---------- L2 区域面：按可见 L3 根地标推导 ----------
-     素材大小 ≠ 辖区大小：stamp.w 不进 kernel.r。
-     1. 每个区域地标出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，超出留空归父级；
-     2. 同父区域按加权 Voronoi 竞争，格集不相交；父级并子级外扩 regionPadding 后裁回自己地盘；
-     3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记；
-     4. 固定底形只来自 map_layout.regions，不再自动补 L1 面。 */
+     素材大小 ≠ 辖区大小（stamp.w 不进 kernel.r）：每个地标一个半径 r(n) 的核，只在 r(n) 内取格；
+     同父按加权 Voronoi 互斥，父级并子级外扩 regionPadding 后裁回；无地标且无子级面的 L2 不生成面；
+     固定底形只来自 map_layout.regions。 */
   /* ---------- 自由画布：像素场世界范围（内容全在 0–100 时保持旧参数） ---------- */
   function atlas2dRegionWorld(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
@@ -4947,8 +4943,9 @@
         const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
         w = pick.w * rankScale * levelScale * ATLAS_STAMP_SCALE;
       }
-      // 画布 100x100 但显示为宽屏：竖向 1 单位约等于横向 1/3，按屏幕比例换算高度
-      return { w: w + 0.3, h: w * 3.03 + 0.9 };
+      // w 是世界 x 单位；竖向按画布宽高比折算屏幕比例（100x100 时仍为 3.03）
+      const { w: CW, h: CH } = atlasCanvasSize();
+      return { w: w + 0.3, h: w * 3.03 * CH / CW + 0.9 };
     };
     const foot = new Map();
     nodes.forEach(n => {
@@ -5423,9 +5420,7 @@
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
     return { x: n.x * kx + mapView.x, y: n.y * ky + mapView.y };
   }
-  /** 地图缩放的唯一入口：倍数作用于「适配比例」，不作用于像素。
-      坑：绝对像素上限会让宽屏 fitKx 一开局就超限，滚轮往上反而变小；
-      kx/ky 必须乘同一倍数，分别夹取会拉变形。(ax, ay) 是缩放锚点（滚轮传鼠标，按钮传画布中心）。 */
+  /** 地图缩放唯一入口：倍数作用于「适配比例」而非像素；kx/ky 必须同乘避免拉变形。(ax, ay) 是缩放锚点。 */
   function zoomMapBy(f, ax, ay) {
     const kx0 = mapView.kx || mapView.k, ky0 = mapView.ky || mapView.k;
     const fx = mapView.fitKx || kx0, fy = mapView.fitKy || ky0;
@@ -5547,23 +5542,15 @@
 
 
 /* Novel Atlas viewer · 区块面生成器
-   职责：把「一组子地点的素材外壳」变成贴合分布、同父区域互斥的区域轮廓。
-
-   做法是像素场，不是解析几何：
-   1. 每个子地点是一个核：位置取节点，半径由它自己的素材宽度决定。
-      画布纵向被压到约 1/3，所以核在视觉上是圆、在世界坐标里是竖椭圆。
-   2. 网格上每格归给「距离 / 半径」最小的核，比值超过 spread 的格算空白。
-      同父区域一起竞争，格集天然不相交，没有交集可挖、也不会两条边界互穿。
-   3. 逐区域取格集边界，连成环，再 Chaikin 平滑成手绘感轮廓。
-
-   输出仍是 { polygon, holes }，渲染层不需要知道它是怎么长出来的。 */
+   职责：把一组子地点的素材外壳变成贴合分布、同父区域互斥的区域轮廓。
+   像素场：每个子地点一个核（位置取节点、半径按素材宽），画布纵向压到约 1/3 所以核按椭圆算；
+   同父组加权 Voronoi 竞争格集，带 maxDistance 时只在半径内取格。 */
 
   const ATLAS_SURFACE_GRID = 150;
   // 世界 y 的 1 单位在屏幕上只有 x 的 1/3，核的视觉圆在世界坐标里是竖椭圆
   const ATLAS_SURFACE_ASPECT = 3;
 
-  // 像素场网格参数：默认沿用 0–100 生成画布、G×G 方格；传入 bounds 与 gx/gy 时
-  // 把网格铺到更大的世界矩形（自由画布下内容拖出 0–100 后，区域面仍要跟过去）。
+  // 像素场网格参数：默认 0–100、G×G 方格；传 bounds 与 gx/gy 可铺到更大的世界矩形（宽画布/自由画布）。
   function atlas2dSurfaceGrid(o, G) {
     const b = (o && o.bounds) || null;
     const x0 = b && isFinite(b.x0) ? b.x0 : 0;
@@ -5680,10 +5667,8 @@
     return a / 2;
   }
 
-  // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
-  // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
-  // opts.aspect：世界 y 的 1 单位在屏幕上等于 x 的 1/aspect（主图默认 3；局部图是正方形画布，传 1）
-  // opts.bounds / gx / gy：世界矩形与网格数；不传时等价于 0–100、G×G。
+  // 一组区域在同一张场上竞争，返回 Map<id, 掩码>；items: [{ id, kernels: [{x,y,r}], clip?, maxDistance? }]
+  // opts.aspect：世界 y 1 单位 = 屏幕上 x 的 1/aspect（主图 3，局部图 1）；opts.bounds/gx/gy 指定世界矩形与网格数。
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
@@ -5691,16 +5676,13 @@
     const { x0, y0, gx, gy, cellX, cellY } = gr;
     const spread = o.spread || 1.1;
     const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
-    // 有父级的组：同父区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
-    // 没有父级的组：只用核的势力范围，不允许铺到全图。
+    // 有父级的组：同父区域瓜分父级辖区；没有父级的组：只用核的势力范围。
     const fill = o.fillParent !== false;
-    // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
-    // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
+    // maxDistance：离自己的核的距离上限（世界 x 单位，y 按画幅比例折算）；超出留空归父级。
     const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
     const owner = new Int16Array(gx * gy).fill(-1);
     const best = new Float32Array(gx * gy).fill(Infinity);
-    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
-    // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
+    // 全量扫描：瓜分父级时远离所有核的格也要有归属；带 maxDistance 时归属仍由所有核公平竞争。
     const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
@@ -5757,8 +5739,7 @@
     return out;
   }
 
-  // 掩码形态运算：并 / 交 / 外扩 / 计数。外扩量是世界 x 单位，y 按画幅比例放大，
-  // 屏幕上仍是圆角；父级辖区 = 自身 ∪ 子级并集再外扩 regionPadding，才有「父包住子」的一圈。
+  // 掩码形态运算：并/交/外扩/计数。外扩量是世界 x 单位，y 按画幅比例放大；父级辖区 = 自身∪子级并集再外扩 regionPadding。
   function atlas2dMaskCount(mask) {
     let n = 0;
     for (let g = 0; g < mask.length; g++) if (mask[g]) n++;
@@ -5821,8 +5802,7 @@
     });
     const outers = rings.filter(r => r.depth % 2 === 0);
     if (!outers.length) return null;
-    // 一个区域可能被兄弟切出好几片（某国被邻国 A、邻国 B 顶开的那种），
-    // 全部保留，不能只留最大的一块，否则地图上会凭空缺一块辖区
+    // 一个区域可能被兄弟切成好几片：全部保留，不能只留最大的一块。
     const parts = outers.map(outer => ({
       polygon: outer.pts,
       holes: rings.filter(r => r.depth % 2 === 1 && atlas2dPolyContains(r.pts[0], outer.pts)).map(r => r.pts)
@@ -5877,16 +5857,14 @@
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   }
   /* ---------- 示意 2D 绘制：atlas-kit 数据驱动 ---------- */
-  // 21 件手绘底件 webp 在网页里降为可选 stamp；9 件路线/标记/UI 全部由这里代码绘制。
-  // 文字、路线、标记位置都来自 map_layout，不烘焙进图片。
+  // 手绘底件 webp 作为可选 stamp；路线/标记/UI 由代码绘制，位置来自 map_layout。
   let ATLAS = (MAP_LAYOUT && MAP_LAYOUT.atlas) || {};
   let ATLAS_THEME = Object.assign({
     ink: '#3B332A', accent: '#A66A45', seal: '#A93828', paper: '#E8DCC5',
     water: '#6E8E96', route: '#8A7254', muted: '#8D8070'
   }, ATLAS.palette || {});
 
-  // 素材路径与 id 都不写死：构建时把 atlas-kit/manifest.json 的 web 条目解析成 src，
-  // 随数据注入 _assets；这里只按 type / role / web 取素材。
+  // 素材路径与 id 不写死：构建时把 manifest web 条目注入 _assets，这里按 type/role/web 取。
   const ASSET_MANIFEST = FULL_D._assets || {};
   const ASSET_LIST = (ASSET_MANIFEST.assets || [])
     .concat(ASSET_MANIFEST.support_assets || [])
@@ -5928,14 +5906,12 @@
     dock: { asset: 'geo_l3_town_01', w: 3.2 },
     island: { asset: 'geo_l3_island_reef_01', w: 4.0 },
     reef: { asset: 'geo_l3_island_reef_01', w: 3.2 },
-    // 海上的山用山形底件而不是岛形底件：它多半是某座岛的从属地物，
-    // 再贴一张岛图会和父级岛屿糊成「两块叠在一起」。
+    // 海上的山用山形底件：岛形底件会和父级岛屿糊成两块叠在一起。
     seaPeak: { asset: 'terrain_peak_01', w: 4.2 }
   };
   function atlasAutoStamp(n) {
     if (!n || n.unknown || n.stamp === false) return null;
-    // 地点写了语义类型时，从 manifest 同 place_type 的素材里按地点 id 固定随机挑一张；
-    // 没有 type 或该类型暂无素材时回退下面的名称正则（兼容未回填的旧书）。
+    // 有 place_type 时从 manifest 同类型素材按地点 id 固定挑一张；否则回退名称正则。
     const placeType = n.ref && n.ref.type;
     const pool = placeType && ATLAS_PLACE_TYPE_STAMPS[placeType];
     if (pool && pool.length) {
@@ -6173,8 +6149,7 @@
     return 'place';
   }
 
-  // 纸底九宫格：四角云纹按高度等比缩放原样绘制，只拉伸四边与中段。
-  // 之前整张纸被拉到画布宽高比（宽屏约 2.2 : 1），角花与边框线跟着变形。
+  // 纸底九宫格：四角云纹按高度等比缩放，只拉伸四边与中段，角花不变形。
   function drawPaperNineSlice(ctx, img, rect) {
     const iw = img.naturalWidth, ih = img.naturalHeight;
     // 源图切块：横向 17%、纵向 26%，刚好包住角上的云纹
@@ -6223,8 +6198,7 @@
     }
   }
 
-  // 区域面一律按逻辑多边形直接绘制，不再做 Chaikin 内缩平滑：矩形/多边形角部被切掉后，
-  // 逻辑上在区块内的节点会落到视觉底色之外（南疆四角的山就是这样跑出去的）。
+  // 区域面按逻辑多边形直接绘制，不做 Chaikin 内缩平滑，避免角部被切掉。
   function drawAtlasRegionBase(ctx, reg, rect) {
     if (!reg || !reg.polygon) return;
     // 底形只属于 L1：子区域即使带了 base 字段、或 shape 恰好是 land，也不画大陆底图
@@ -6246,8 +6220,7 @@
       if (pts.length < 3) return;
       const box = atlasBBox(pts);
       ctx.save();
-      // 按本级轮廓裁切：底图仍 contain 完整展示、不缩放裁边，只在本级区域内显形；
-      // 切线落在同一条轮廓的海岸湿边下方，由湿边收口，不会露硬边。
+      // 按本级轮廓裁切：底图仍完整展示，切线由海岸湿边收口不露硬边。
       atlasPath(ctx, pts);
       ctx.clip();
       // 大陆底图只当纹理：0.42 的墨色底图会把上面的分区色洗盖成灰蒙蒙一片
@@ -6257,8 +6230,7 @@
     });
   }
 
-  // 嵌套区域配色：按嵌套深度分「色系」，同系内再按区域 id 选一个变体。
-  // 父级暖赭、子级青绿、再深一级紫檀；相邻的兄弟不会全撞成同一个颜色。
+  // 嵌套区域配色：按深度分色系（父暖赭、子青绿、再深紫檀），同系内按区域 id 选变体。
   const ATLAS_TINT_FAMILIES = [
     ['#B27A4C', '#A8874F', '#B08958'],   // 赭石 / 秋香 / 黄栌
     ['#5F7F66', '#5E8A80', '#6E8A57'],   // 苔绿 / 青瓷 / 竹青
@@ -6284,8 +6256,7 @@
     return fam[atlasHash(String(reg.id || reg.layer || '')) % fam.length];
   }
 
-  // L2 区域：平涂一层低透明度色洗，边界处向内加深，让辖区有明确的「边」。
-  // 之前用径向渐变、边缘反而最淡，分区在大陆底图上只剩一圈若有若无的细线。
+  // L2 区域：低透明度色洗，边界处向内加深，让辖区有明确的边。
   function drawAtlasSubRegion(ctx, reg, rect, parentPoly) {
     if (!reg || !reg.polygon || reg.polygon.length < 3) return;
     const tint = atlasRegionTint(reg);
@@ -6311,8 +6282,7 @@
       });
     };
     ctx.save();
-    // 子区块一律裁在父级轮廓里：父级可能是凹多边形，收紧后的子边仍可能跨出凹口，
-    // 靠裁剪兜底，保证「父包住子」在任何形状下都成立。
+    // 子区块一律裁在父级轮廓里（父级可能是凹多边形），保证父包住子。
     if (parentPoly && parentPoly.length >= 3) {
       const outer = parentPoly.map(p => atlasWorldScreen(p));
       if (outer.length >= 3) {
@@ -6618,7 +6588,8 @@
     const p = atlasWorldScreen([cx, cy]);
     const x = p.x;
     const y = p.y;
-    const w = wWorld / 100 * rect.width * mapZoomScale();
+    // w 是世界 x 单位（相对 100 宽基准），屏幕像素 = 世界宽 × 当前横向缩放（含缩放倍数）
+    const w = wWorld * (mapView.kx || mapView.k || 1);
     const h = w * img.naturalHeight / img.naturalWidth;
     const pivot = spec.anchor === 'center' ? [0.5, 0.5] : (asset.pivot || [0.5, 0.875]);
     ctx.save();
@@ -6626,8 +6597,7 @@
     if (spec.rotation) ctx.rotate(spec.rotation * Math.PI / 180);
     if (spec.flip) ctx.scale(-1, 1);
     ctx.globalAlpha = atlasNum(spec.opacity, spec.attach ? 0.95 : 0.86);
-    // 正片叠底：白底让出纸色，只留墨线与设色，素材才像画在图上而不是贴上去
-    // 山形类底件压在海面上时同样需要叠底，否则山体自带的水彩色会把海面盖成一块实色。
+    // 正片叠底：白底让出纸色，只留墨线与设色；山形底件压在海面上也叠底，避免盖成实色。
     if (asset.type === 'architecture' || asset.type === 'stamp' || (asset.type === 'terrain' && spec.attach)) {
       ctx.globalCompositeOperation = 'multiply';
     }
@@ -6656,9 +6626,7 @@
       drawn++;
       if (out.architecture && out.box) boxes.push({ id: s.attach || null, box: out.box });
     });
-    // 显式清单之外的地点自动兜底配图，避免地图上只有零星几个点有建筑。
-    // all 保持原样；其余策略只画模型已经选定的高层地标（见 50 的 atlasStampPlan），
-    // L2 区域面和 L4 院落不再自动贴楼，细节交给局部图。
+    // 自动兜底配图：all 保持原样；其余策略只画模型选定的高层地标（atlasStampPlan），细节交给局部图。
     const legacyMain = atlasMainIsLegacy();
     const regionIds = new Set((mapModel.regions || []).map(r => r.layer).filter(Boolean));
     nodes.forEach(n => {
@@ -6888,9 +6856,8 @@
   }
 
   /* ---------- 主图几何符号 / 可下钻角标（双尺度） ----------
-     没有 stamp 的顶层地点用形状表达类型，不靠一排同样的圆点：
-       方 = 城/镇/村   三角 = 宗门/殿/观   菱 = 秘境/洞府/遗迹   圆 = 岛/礁   点 = 普通地点
-     大小只看 rank；颜色只表达分支（陆/海/界面）或势力，不表达等级。 */
+     形状表达类型：方=城/镇/村，三角=宗门/殿/观，菱=秘境/洞府/遗迹，圆=岛/礁，点=普通地点；
+     大小只看 rank，颜色只表达分支或势力。 */
   const ATLAS_GLYPH_COLOR = { continent: '#4A4234', ocean: '#35606B', realm: '#7A5F7C' };
   function atlasGlyphOf(n) {
     const type = atlasMarkerTypeOf(n);
@@ -7043,8 +7010,7 @@
       ctx.stroke();
     }
     ctx.font = `${cand.rank === 1 ? '600 ' : ''}${cand.font}px -apple-system,"PingFang SC",sans-serif`;
-    // 用实测文字宽度反推左边界，避免某些浏览器在 textAlign=center 下的字宽/字形偏差。
-    // 文字盒中心 = 图标中心；引线也落在同一根中轴线上。
+    // 用实测文字宽度反推左边界；文字盒中心 = 图标中心，引线落在同一中轴线上。
     const textW = ctx.measureText(cand.text).width;
     const textX = cand.x - textW / 2;
     ctx.textAlign = 'left';
@@ -8566,8 +8532,7 @@
 
 /* Novel Atlas viewer · 局部图（双尺度的第二尺度）
    职责：buildDetailModel / drawDetailMap / 抽屉壳 / 下钻与返回 / 主图定位
-   主图看关系，局部图看下辖：这里只处理「一个容器的直接子地点」，
-   不加载任何 stamp 素材，用像素场划分地盘 + 几何符号 + 名字表达嵌套 L3 与 L4。 */
+   主图看关系，局部图看下辖：只处理容器的直接子地点，不加载 stamp，像素场分地盘 + 几何符号 + 名字。 */
 
   let mapDetailStack = [];       // 抽屉里面包屑的地点 id，从外到内；栈顶是正在展示的
   let mapDetailModel = null;     // 栈顶的局部图模型
@@ -8644,8 +8609,7 @@
     }
   }
 
-  // 核的权重：决定在父级轮廓里占多大的地盘。rank 1 大一点、rank 3 小一点；
-  // attrs.extent（正数）可以顶替，权重有下限，避免极小块。
+  // 核的权重（占地盘大小）：rank1 1.3 / rank3 0.85；attrs.extent 可顶替，权重下限 0.8。
   function atlasDetailWeight(kid) {
     const ext = kid.ref && kid.ref.attrs && kid.ref.attrs.extent;
     let w = kid.rank === 1 ? 1.3 : (kid.rank === 3 ? 0.85 : 1);
@@ -8658,13 +8622,9 @@
     return !!place && placeLevel(place) <= 3 && (placeChildren.get(place.id) || []).length > 0;
   }
 
-  /** 局部图模型：只取这个容器的直接子地点，不混入兄弟/祖先。
-      定位口径——
-        coordinates：子地点在 map_layout.nodes 里有坐标，就按坐标（保留它们在主图上的相对方位），
-                     没坐标的进「未定位」列表；
-        uniform：一个坐标都没有（或全挤在同一点）时按数量均匀铺开，只表达隶属，不表达方位；
-        list：没有子地点、只有一个子地点，或 detailView.mode=list，不画伪分区。
-      地盘用像素场在父级轮廓内瓜分，同父区域严格互斥；局部图不套主图的 L3 stamp 计数。 */
+  /** 局部图模型：只取容器的直接子地点。coordinates 有坐标按坐标（无坐标进未定位）；
+      uniform 无坐标或全挤一点时均匀铺开；list 子地点 <2 或 mode=list 时不画分区。
+      像素场在父级轮廓内瓜分地盘，同父互斥。 */
   function buildDetailModel(placeId) {
     const cfg = atlasDetailView();
     const place = placeById.get(placeId);
@@ -8769,8 +8729,7 @@
     return model;
   }
 
-  // 地盘配色跟所属分支走（陆=青绿，海=青蓝，界面=紫檀），和几何符号的分支色是同一套语义；
-  // 同一分支内再按子地点 id 选一个变体，相邻的地盘不会全撞成同一个颜色。
+  // 地盘配色跟分支走（陆青绿/海青蓝/界面紫檀），同分支内按 id 选变体。
   const DETAIL_TINTS = {
     continent: ['#5F7F66', '#6E8A57', '#A8874F'],
     ocean: ['#5E8A80', '#5F7089', '#6E8E96'],
@@ -8782,8 +8741,7 @@
   }
 
   /* ---------- 抽屉壳 ---------- */
-  // 栈里只放「能展开的容器」；mapDetailInfoId 是在栈顶容器的上下文里正在看的那个地点。
-  // mapDetailBase 记从主图进来时栈有多深，maxDepth 限制的是之后还能再下钻几层。
+  // 栈只放能展开的容器；mapDetailInfoId 是正在看的地点；mapDetailBase/maxDepth 限制下钻层数。
   let mapDetailBase = 0;
 
   function mapDetailOpen() {
@@ -8791,9 +8749,7 @@
     return d && !d.hidden ? d : null;
   }
 
-  /** 主图节点的统一去向。示意 2D 下有下辖的 L3 根点开是局部图，其余是地点详情，
-      两者共用一个抽屉壳。返回 false 表示这里不管（非 2D、没有布局、或关了局部图），
-      交给右侧面板。 */
+  /** 主图节点统一去向：示意 2D 下容器开局部图，其余开地点详情，共用抽屉壳；返回 false 交右侧面板。 */
   function openMapNode(id) {
     const node = mapModel && mapModel.nodes ? mapModel.nodes.find(n => n.id === id) : null;
     if (mapMode !== 'map2d' || !mapModel || mapModel.fallback || !MAP_LAYOUT) return false;
@@ -8946,8 +8902,7 @@
     if (mapDetailModel) drawDetailMap();
   }
 
-  // 手机：按住抽屉头部往下拖，拖过一定距离就松手关闭（底部抽屉的下滑关闭）。
-  // 用 onpointerdown 赋值而不是 addEventListener，重复渲染抽屉不会越绑越多。
+  // 手机按住抽屉头部下滑关闭；用 onpointerdown 赋值避免重复渲染越绑越多。
   function bindMapDetailGesture(drawer) {
     const head = drawer.querySelector('.md-head');
     head.onpointerdown = e => {

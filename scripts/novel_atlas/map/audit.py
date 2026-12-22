@@ -647,12 +647,12 @@ def audit_data(data: dict, root: Path) -> dict:
                     if not in_x(s.get("x")) or not in_y(s.get("y")):
                         report.err("map", f"{where} 无 attach 时 x/y 必须是 0–W / 0–H")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):
-                    report.err("map", f"{where}.w 必须是 (0,100] 的数字")
+                    report.err("map", f"{where}.w 必须是 (0,100] 的数字（世界 x 单位）")
                 w = s.get("w")
                 if (asset in asset_types and asset_types[asset] in ("architecture", "stamp")
                         and is_num(w) and 0 < w <= 100 and w > STAMP_W_WARN):
-                    detail = (f"attach 后实际占画布宽 {w * 1.4:.1f}%" if attach
-                              else f"占画布宽 {w}%")
+                    detail = (f"attach 后实际占画布宽 {w * 1.4 / W * 100:.1f}%" if attach
+                              else f"占画布宽 {w / W * 100:.1f}%")
                     report.warn("map",
                         f"{where}.w={w} 偏大（{detail}）：建筑/景物建议 "
                         f"{STAMP_W_RECOMMENDED[0]}–{STAMP_W_RECOMMENDED[1]}，"

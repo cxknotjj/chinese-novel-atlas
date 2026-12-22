@@ -1,7 +1,6 @@
 /* Novel Atlas viewer · 局部图（双尺度的第二尺度）
    职责：buildDetailModel / drawDetailMap / 抽屉壳 / 下钻与返回 / 主图定位
-   主图看关系，局部图看下辖：这里只处理「一个容器的直接子地点」，
-   不加载任何 stamp 素材，用像素场划分地盘 + 几何符号 + 名字表达嵌套 L3 与 L4。 */
+   主图看关系，局部图看下辖：只处理容器的直接子地点，不加载 stamp，像素场分地盘 + 几何符号 + 名字。 */
 
   let mapDetailStack = [];       // 抽屉里面包屑的地点 id，从外到内；栈顶是正在展示的
   let mapDetailModel = null;     // 栈顶的局部图模型
@@ -78,8 +77,7 @@
     }
   }
 
-  // 核的权重：决定在父级轮廓里占多大的地盘。rank 1 大一点、rank 3 小一点；
-  // attrs.extent（正数）可以顶替，权重有下限，避免极小块。
+  // 核的权重（占地盘大小）：rank1 1.3 / rank3 0.85；attrs.extent 可顶替，权重下限 0.8。
   function atlasDetailWeight(kid) {
     const ext = kid.ref && kid.ref.attrs && kid.ref.attrs.extent;
     let w = kid.rank === 1 ? 1.3 : (kid.rank === 3 ? 0.85 : 1);
@@ -92,13 +90,9 @@
     return !!place && placeLevel(place) <= 3 && (placeChildren.get(place.id) || []).length > 0;
   }
 
-  /** 局部图模型：只取这个容器的直接子地点，不混入兄弟/祖先。
-      定位口径——
-        coordinates：子地点在 map_layout.nodes 里有坐标，就按坐标（保留它们在主图上的相对方位），
-                     没坐标的进「未定位」列表；
-        uniform：一个坐标都没有（或全挤在同一点）时按数量均匀铺开，只表达隶属，不表达方位；
-        list：没有子地点、只有一个子地点，或 detailView.mode=list，不画伪分区。
-      地盘用像素场在父级轮廓内瓜分，同父区域严格互斥；局部图不套主图的 L3 stamp 计数。 */
+  /** 局部图模型：只取容器的直接子地点。coordinates 有坐标按坐标（无坐标进未定位）；
+      uniform 无坐标或全挤一点时均匀铺开；list 子地点 <2 或 mode=list 时不画分区。
+      像素场在父级轮廓内瓜分地盘，同父互斥。 */
   function buildDetailModel(placeId) {
     const cfg = atlasDetailView();
     const place = placeById.get(placeId);
@@ -203,8 +197,7 @@
     return model;
   }
 
-  // 地盘配色跟所属分支走（陆=青绿，海=青蓝，界面=紫檀），和几何符号的分支色是同一套语义；
-  // 同一分支内再按子地点 id 选一个变体，相邻的地盘不会全撞成同一个颜色。
+  // 地盘配色跟分支走（陆青绿/海青蓝/界面紫檀），同分支内按 id 选变体。
   const DETAIL_TINTS = {
     continent: ['#5F7F66', '#6E8A57', '#A8874F'],
     ocean: ['#5E8A80', '#5F7089', '#6E8E96'],
@@ -216,8 +209,7 @@
   }
 
   /* ---------- 抽屉壳 ---------- */
-  // 栈里只放「能展开的容器」；mapDetailInfoId 是在栈顶容器的上下文里正在看的那个地点。
-  // mapDetailBase 记从主图进来时栈有多深，maxDepth 限制的是之后还能再下钻几层。
+  // 栈只放能展开的容器；mapDetailInfoId 是正在看的地点；mapDetailBase/maxDepth 限制下钻层数。
   let mapDetailBase = 0;
 
   function mapDetailOpen() {
@@ -225,9 +217,7 @@
     return d && !d.hidden ? d : null;
   }
 
-  /** 主图节点的统一去向。示意 2D 下有下辖的 L3 根点开是局部图，其余是地点详情，
-      两者共用一个抽屉壳。返回 false 表示这里不管（非 2D、没有布局、或关了局部图），
-      交给右侧面板。 */
+  /** 主图节点统一去向：示意 2D 下容器开局部图，其余开地点详情，共用抽屉壳；返回 false 交右侧面板。 */
   function openMapNode(id) {
     const node = mapModel && mapModel.nodes ? mapModel.nodes.find(n => n.id === id) : null;
     if (mapMode !== 'map2d' || !mapModel || mapModel.fallback || !MAP_LAYOUT) return false;
@@ -380,8 +370,7 @@
     if (mapDetailModel) drawDetailMap();
   }
 
-  // 手机：按住抽屉头部往下拖，拖过一定距离就松手关闭（底部抽屉的下滑关闭）。
-  // 用 onpointerdown 赋值而不是 addEventListener，重复渲染抽屉不会越绑越多。
+  // 手机按住抽屉头部下滑关闭；用 onpointerdown 赋值避免重复渲染越绑越多。
   function bindMapDetailGesture(drawer) {
     const head = drawer.querySelector('.md-head');
     head.onpointerdown = e => {

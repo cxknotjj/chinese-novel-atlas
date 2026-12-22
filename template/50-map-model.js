@@ -249,8 +249,7 @@
     return { area, ratio: area / denom };
   }
   /* ---------- 固定有机底形 + 运行时局部鼓包 ----------
-     底形存在 regions[].polygon/parts；节点在底形外时，只在该方向做一个平顶余弦窗 lobe，
-     其他底形顶点保持原样；节点回到/拖进底形内时恢复底形。与 Python derived.py 同口径。 */
+     节点在底形外时只在该方向做平顶余弦窗 lobe，其余顶点不变；回到底形内恢复。与 derived.py 同口径。 */
   const ATLAS_LOCAL_BULGE_MARGIN = 0.9;
   const ATLAS_LOCAL_BULGE_HALF_WIDTH = 0.32;
   const ATLAS_LOCAL_BULGE_PLATEAU = 0.06;
@@ -1058,10 +1057,9 @@
   }
 
   /** 主图 stamp 决策：mainStamp = 'explicit' | 'auto' | null。
-      显式 attach 永远优先，任何 level 都画；自动配图按 stampPolicy：
-        all 旧行为全尝试；landmarks 只给 L3 根（attrs.mainStamp 可强制），同一 L2 与显式合计 ≤ maxPerRegion；
-        containers 只给有下辖的 L3 根，上限同上；none 不自动配图。
-      上限内优先级：rank 1 → 有下辖 → first_ch 更早 → place.id 稳定排序。 */
+      显式 attach 永远优先；自动配图按 stampPolicy：all 全尝试 / landmarks 只给 L3 根（attrs.mainStamp 可强制）/
+      containers 只给有下辖的 L3 根（两者同一 L2 与显式合计 ≤ maxPerRegion）/ none 不配。
+      上限内优先级：rank 1 → 有下辖 → first_ch 更早 → place.id。 */
   function atlasStampPriority(a, b) {
     const ch = n => (n.ref.first_ch === 0 ? 0 : (n.ref.first_ch || 9999));
     return ((a.rank === 1 ? 0 : 1) - (b.rank === 1 ? 0 : 1)) ||
@@ -1102,11 +1100,9 @@
   }
 
   /* ---------- L2 区域面：按可见 L3 根地标推导 ----------
-     素材大小 ≠ 辖区大小：stamp.w 不进 kernel.r。
-     1. 每个区域地标出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，超出留空归父级；
-     2. 同父区域按加权 Voronoi 竞争，格集不相交；父级并子级外扩 regionPadding 后裁回自己地盘；
-     3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记；
-     4. 固定底形只来自 map_layout.regions，不再自动补 L1 面。 */
+     素材大小 ≠ 辖区大小（stamp.w 不进 kernel.r）：每个地标一个半径 r(n) 的核，只在 r(n) 内取格；
+     同父按加权 Voronoi 互斥，父级并子级外扩 regionPadding 后裁回；无地标且无子级面的 L2 不生成面；
+     固定底形只来自 map_layout.regions。 */
   /* ---------- 自由画布：像素场世界范围（内容全在 0–100 时保持旧参数） ---------- */
   function atlas2dRegionWorld(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
@@ -1512,8 +1508,9 @@
         const levelScale = placeLevel(n.ref) === 4 ? 0.62 : 1;
         w = pick.w * rankScale * levelScale * ATLAS_STAMP_SCALE;
       }
-      // 画布 100x100 但显示为宽屏：竖向 1 单位约等于横向 1/3，按屏幕比例换算高度
-      return { w: w + 0.3, h: w * 3.03 + 0.9 };
+      // w 是世界 x 单位；竖向按画布宽高比折算屏幕比例（100x100 时仍为 3.03）
+      const { w: CW, h: CH } = atlasCanvasSize();
+      return { w: w + 0.3, h: w * 3.03 * CH / CW + 0.9 };
     };
     const foot = new Map();
     nodes.forEach(n => {
@@ -1988,9 +1985,7 @@
     const kx = mapView.kx || mapView.k, ky = mapView.ky || mapView.k;
     return { x: n.x * kx + mapView.x, y: n.y * ky + mapView.y };
   }
-  /** 地图缩放的唯一入口：倍数作用于「适配比例」，不作用于像素。
-      坑：绝对像素上限会让宽屏 fitKx 一开局就超限，滚轮往上反而变小；
-      kx/ky 必须乘同一倍数，分别夹取会拉变形。(ax, ay) 是缩放锚点（滚轮传鼠标，按钮传画布中心）。 */
+  /** 地图缩放唯一入口：倍数作用于「适配比例」而非像素；kx/ky 必须同乘避免拉变形。(ax, ay) 是缩放锚点。 */
   function zoomMapBy(f, ax, ay) {
     const kx0 = mapView.kx || mapView.k, ky0 = mapView.ky || mapView.k;
     const fx = mapView.fitKx || kx0, fy = mapView.fitKy || ky0;

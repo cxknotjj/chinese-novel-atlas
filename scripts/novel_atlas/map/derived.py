@@ -689,7 +689,8 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
             rank_scale = 1.1 if n["rank"] == 1 else (0.85 if n["rank"] == 3 else 1)
             level_scale = 0.62 if n["level"] == 4 else 1
             w = aw * rank_scale * level_scale * STAMP_SCALE
-        n["fp"] = {"w": w + 0.3, "h": w * 3.03 + 0.9}
+        cw, ch = canvas_size(ml)
+        n["fp"] = {"w": w + 0.3, "h": w * 3.03 * ch / cw + 0.9}
 
     # 同父素材框避让（与 buildMap2dModel 的两步松弛一致）
     stamped = [n for n in nodes if n["fp"]]

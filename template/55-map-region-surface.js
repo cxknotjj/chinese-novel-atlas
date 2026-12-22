@@ -1,21 +1,13 @@
 /* Novel Atlas viewer · 区块面生成器
-   职责：把「一组子地点的素材外壳」变成贴合分布、同父区域互斥的区域轮廓。
-
-   做法是像素场，不是解析几何：
-   1. 每个子地点是一个核：位置取节点，半径由它自己的素材宽度决定。
-      画布纵向被压到约 1/3，所以核在视觉上是圆、在世界坐标里是竖椭圆。
-   2. 网格上每格归给「距离 / 半径」最小的核，比值超过 spread 的格算空白。
-      同父区域一起竞争，格集天然不相交，没有交集可挖、也不会两条边界互穿。
-   3. 逐区域取格集边界，连成环，再 Chaikin 平滑成手绘感轮廓。
-
-   输出仍是 { polygon, holes }，渲染层不需要知道它是怎么长出来的。 */
+   职责：把一组子地点的素材外壳变成贴合分布、同父区域互斥的区域轮廓。
+   像素场：每个子地点一个核（位置取节点、半径按素材宽），画布纵向压到约 1/3 所以核按椭圆算；
+   同父组加权 Voronoi 竞争格集，带 maxDistance 时只在半径内取格。 */
 
   const ATLAS_SURFACE_GRID = 150;
   // 世界 y 的 1 单位在屏幕上只有 x 的 1/3，核的视觉圆在世界坐标里是竖椭圆
   const ATLAS_SURFACE_ASPECT = 3;
 
-  // 像素场网格参数：默认沿用 0–100 生成画布、G×G 方格；传入 bounds 与 gx/gy 时
-  // 把网格铺到更大的世界矩形（自由画布下内容拖出 0–100 后，区域面仍要跟过去）。
+  // 像素场网格参数：默认 0–100、G×G 方格；传 bounds 与 gx/gy 可铺到更大的世界矩形（宽画布/自由画布）。
   function atlas2dSurfaceGrid(o, G) {
     const b = (o && o.bounds) || null;
     const x0 = b && isFinite(b.x0) ? b.x0 : 0;
@@ -132,10 +124,8 @@
     return a / 2;
   }
 
-  // 一组区域在同一张场上竞争，返回 Map<id, 掩码>
-  // items: [{ id, kernels: [{x,y,r}], clip?: polygon, maxDistance?: number }]
-  // opts.aspect：世界 y 的 1 单位在屏幕上等于 x 的 1/aspect（主图默认 3；局部图是正方形画布，传 1）
-  // opts.bounds / gx / gy：世界矩形与网格数；不传时等价于 0–100、G×G。
+  // 一组区域在同一张场上竞争，返回 Map<id, 掩码>；items: [{ id, kernels: [{x,y,r}], clip?, maxDistance? }]
+  // opts.aspect：世界 y 1 单位 = 屏幕上 x 的 1/aspect（主图 3，局部图 1）；opts.bounds/gx/gy 指定世界矩形与网格数。
   function atlas2dSurfaceMasks(items, opts) {
     const o = opts || {};
     const G = o.grid || ATLAS_SURFACE_GRID;
@@ -143,16 +133,13 @@
     const { x0, y0, gx, gy, cellX, cellY } = gr;
     const spread = o.spread || 1.1;
     const aspect = o.aspect > 0 ? o.aspect : ATLAS_SURFACE_ASPECT;
-    // 有父级的组：同父区域把父级辖区瓜分干净（行政辖域本来就该铺满）；
-    // 没有父级的组：只用核的势力范围，不允许铺到全图。
+    // 有父级的组：同父区域瓜分父级辖区；没有父级的组：只用核的势力范围。
     const fill = o.fillParent !== false;
-    // maxDistance：离「自己的核」的绝对距离上限（世界 x 单位，y 按画幅比例折算）。
-    // 带它的 item 只在半径内取格，超出的格子留空，归父级底图/水洗。
+    // maxDistance：离自己的核的距离上限（世界 x 单位，y 按画幅比例折算）；超出留空归父级。
     const reachOf = it => (typeof it.maxDistance === 'number' && isFinite(it.maxDistance) ? it.maxDistance : null);
     const owner = new Int16Array(gx * gy).fill(-1);
     const best = new Float32Array(gx * gy).fill(Infinity);
-    // 全量扫描：瓜分父级时，远离所有核的格也得有归属，否则区块之间会留一圈空隙。
-    // 带 maxDistance 时同样全量：归属必须由所有核公平竞争，半径只是之后取格时的取舍。
+    // 全量扫描：瓜分父级时远离所有核的格也要有归属；带 maxDistance 时归属仍由所有核公平竞争。
     const scanAll = fill || items.some(it => reachOf(it) != null);
     items.forEach((it, idx) => {
       (it.kernels || []).forEach(k => {
@@ -209,8 +196,7 @@
     return out;
   }
 
-  // 掩码形态运算：并 / 交 / 外扩 / 计数。外扩量是世界 x 单位，y 按画幅比例放大，
-  // 屏幕上仍是圆角；父级辖区 = 自身 ∪ 子级并集再外扩 regionPadding，才有「父包住子」的一圈。
+  // 掩码形态运算：并/交/外扩/计数。外扩量是世界 x 单位，y 按画幅比例放大；父级辖区 = 自身∪子级并集再外扩 regionPadding。
   function atlas2dMaskCount(mask) {
     let n = 0;
     for (let g = 0; g < mask.length; g++) if (mask[g]) n++;
@@ -273,8 +259,7 @@
     });
     const outers = rings.filter(r => r.depth % 2 === 0);
     if (!outers.length) return null;
-    // 一个区域可能被兄弟切出好几片（某国被邻国 A、邻国 B 顶开的那种），
-    // 全部保留，不能只留最大的一块，否则地图上会凭空缺一块辖区
+    // 一个区域可能被兄弟切成好几片：全部保留，不能只留最大的一块。
     const parts = outers.map(outer => ({
       polygon: outer.pts,
       holes: rings.filter(r => r.depth % 2 === 1 && atlas2dPolyContains(r.pts[0], outer.pts)).map(r => r.pts)
