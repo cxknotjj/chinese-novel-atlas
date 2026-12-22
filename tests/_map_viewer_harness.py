@@ -58,7 +58,6 @@ _EPILOGUE = r'''
     nodes: () => mapModel.nodes,
     regions: () => mapModel.regions,
     policy: atlasStampPolicy,
-    radiusOf: atlasRegionRadiusOf,
     masks: atlas2dSurfaceMasks,
     maskCount: atlas2dMaskCount,
     area: atlas2dArea,
@@ -78,7 +77,6 @@ _EPILOGUE = r'''
     extent: () => map2dContentExtent(mapModel),
     outside: () => map2dContentOutside(mapModel),
     layoutOutside: () => map2dLayoutOutside(MAP_LAYOUT),
-    regionWorld: () => atlas2dRegionWorld(mapModel.nodes || [], MAP_LAYOUT.regions || []),
     regionAt: (x, y) => { const r = map2dRegionAtWorld(x, y); return r ? r.id : null; },
     translateLayout: (rootId, regionId, dx, dy) => {
       map2dTranslateLayout(MAP_LAYOUT, rootId, regionId, dx, dy);

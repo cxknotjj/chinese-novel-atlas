@@ -186,7 +186,9 @@ class StampPolicyTest(unittest.TestCase):
 
     def test_all_policy_auto_stamps_all_levels(self):
         """all 保留旧配图策略：L4、嵌套 L3 照样自动配图且可见。"""
-        out = run(book(FLAT, FLAT_NODES, {"stampPolicy": "all"}))
+        guo_r = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
+                 "polygon": [[20, 30], [80, 30], [80, 70], [20, 70]]}
+        out = run(book(FLAT, FLAT_NODES, {"stampPolicy": "all"}, regions=[LAND, guo_r]))
         self.assertEqual(out["policy"], "all")
         self.assertEqual(stamped(out, "p_c_cun"), "auto")
         self.assertEqual(stamped(out, "p_c_jie"), "auto")
@@ -200,101 +202,44 @@ class StampPolicyTest(unittest.TestCase):
 
 
 @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
-class RegionByLandmarksTest(unittest.TestCase):
+class AuthoredL2RegionTest(unittest.TestCase):
+    """L2 区块只认落盘 regions[]（有机底形），不再由前端像素场派生。"""
+    R_GUO = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
+             "polygon": [[20, 30], [80, 30], [80, 70], [20, 70]]}
+
     def _region(self, out, layer):
         return next((r for r in out["regions"] if r["layer"] == layer), None)
 
-    def test_area_grows_with_landmark_count(self):
-        def layout(count):
-            xs = [(50, 50), (30, 35), (70, 35), (30, 65), (70, 65), (50, 20), (50, 80), (15, 50), (85, 50)]
-            places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land")]
-            places += [place(f"p_c{i}", f"{"甲乙丙丁戊己庚辛壬"[i]}城", 3, "p_guo", first_ch=i + 1)
-                       for i in range(count)]
-            nodes = [node("p_guo", 50, 50)] + [node(f"p_c{i}", x, y) for i, (x, y) in enumerate(xs[:count])]
-            return self._region(run(book(places, nodes)), "p_guo")["area"]
+    def test_l2_without_authored_region_has_no_face(self):
+        out = run(book(FLAT, FLAT_NODES))
+        self.assertIsNone(self._region(out, "p_guo"), "没有落盘 L2 区域就不生成面")
+        self.assertFalse([r for r in out["regions"] if r["id"].startswith("r_auto_")],
+                         "不再派生 r_auto_* 区域")
 
-        one, four, nine = layout(1), layout(4), layout(9)
-        self.assertLess(one * 1.5, four, f"1 个地标的区域应明显小于 4 个：{one} vs {four}")
-        self.assertLess(four * 1.3, nine, f"4 个地标的区域应小于 9 个：{four} vs {nine}")
+    def test_authored_l2_region_is_kept(self):
+        out = run(book(FLAT, FLAT_NODES, regions=[LAND, self.R_GUO]))
+        guo = self._region(out, "p_guo")
+        self.assertIsNotNone(guo)
+        self.assertEqual(guo["level"], 2)
+        self.assertFalse(guo["derived"])
+        self.assertAlmostEqual(guo["area"], 60 * 40, delta=260, msg="沿用落盘多边形，不按地标半径重画")
 
-    def test_area_ignores_stamp_width(self):
-        """素材宽度只是视觉大小：显式 stamp 放大 2 倍多，区域面积不变。"""
-        def area(w):
-            stamps = [{"asset": HALL, "attach": "p_a", "w": w}]
-            places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
-                      place("p_a", "甲城", 3, "p_guo")]
-            nodes = [node("p_guo", 50, 50), node("p_a", 40, 45)]
-            return self._region(run(book(places, nodes, {"stamps": stamps})), "p_guo")["area"]
-
-        small, big = area(2.4), area(5.6)
-        self.assertAlmostEqual(small, big, delta=max(6.0, small * 0.03),
-                               msg=f"区域面积不该随 stamp 宽度变化：{small} vs {big}")
-
-    def test_region_without_l3_root_has_no_face(self):
-        """没有可见 L3 根的 L2 不生成区域面：只有入口节点、或只有 L4 都不算。"""
+    def test_nested_l2_regions_keep_parent_link(self):
         places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
-                  place("p_shan", "甲山", 3, "p_guo"),
-                  place("p_gu", "甲谷", 4, "p_shan", first_ch=9)]
-        nodes = [node("p_guo", 50, 50), node("p_gu", 51, 51)]
-        out = run(book(places, nodes))
-        self.assertIsNone(self._region(out, "p_guo"))
-
-    def test_only_l3_roots_count_toward_radius(self):
-        """嵌套 L3 和 L4 不参与区域面积统计。"""
-        def area(with_details):
-            places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
-                      place("p_a", "甲城", 3, "p_guo")]
-            nodes = [node("p_guo", 50, 50), node("p_a", 40, 45)]
-            if with_details:
-                places += [place("p_a_jie", "甲街", 3, "p_a"), place("p_a_cun", "甲村", 4, "p_a"),
-                           place("p_a_si", "甲寺", 4, "p_a")]
-                nodes += [node("p_a_jie", 41, 46, rank=3), node("p_a_cun", 39, 44, rank=3),
-                          node("p_a_si", 40, 47, rank=3)]
-            return self._region(run(book(places, nodes)), "p_guo")["area"]
-
-        bare = area(False)
-        self.assertAlmostEqual(bare, area(True), delta=max(6.0, bare * 0.03))
-        self.assertAlmostEqual(bare, 3.14159 * 4.8 * 14.4, delta=22.0,
-                               msg="1 个地标的半径应为 4.8（世界 x 单位）")
-
-    def test_nested_l2_parent_wraps_child(self):
-        """国下挂州：州有自己的面，国的面 = 自身 ∪ 子级并集外扩，包住州的地标。"""
-        places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
-                  place("p_zhou", "乙州", 2, "p_guo"), place("p_a", "甲城", 3, "p_zhou"),
-                  place("p_b", "乙城", 3, "p_guo")]
-        nodes = [node("p_guo", 50, 50), node("p_zhou", 30, 40), node("p_a", 30, 40), node("p_b", 70, 60)]
-        out = run(book(places, nodes))
+                  place("p_zhou", "乙州", 2, "p_guo"), place("p_a", "甲城", 3, "p_zhou")]
+        nodes = [node("p_guo", 50, 50), node("p_zhou", 30, 40), node("p_a", 30, 40)]
+        zhou_r = {"id": "r_zhou", "name": "乙州", "shape": "land", "layer": "p_zhou",
+                  "polygon": [[20, 30], [40, 30], [40, 50], [20, 50]]}
+        out = run(book(places, nodes, regions=[LAND, self.R_GUO, zhou_r]))
         zhou, guo = self._region(out, "p_zhou"), self._region(out, "p_guo")
-        self.assertIsNotNone(zhou, "州有地标就该有面")
+        self.assertIsNotNone(zhou)
+        self.assertIsNotNone(guo)
         self.assertEqual(zhou["parent"], guo["id"])
-        self.assertGreater(guo["area"], zhou["area"])
-        land = next(r for r in out["regions"] if r["level"] == 1)
-        self.assertEqual(land["derived"], False, "手写的 L1 轮廓保留")
 
-    def test_region_stays_inside_authored_l1(self):
-        points = [[pt[0], pt[1]] for pt in
-                  run(book(FLAT, FLAT_NODES), """
-                    const m = api.build();
-                    const r = m.regions.find(x => x.layer === 'p_guo');
-                    process.stdout.write(JSON.stringify(r.polygon));
-                  """)]
-        self.assertTrue(all(2 <= x <= 98 and 2 <= y <= 98 for x, y in points))
-
-    def test_authored_l2_polygon_caps_the_face(self):
-        """作者手写的 L2 轮廓当上限：面由地标半径决定，但不超出作者画的范围。"""
-        square = {"id": "r_guo", "name": "甲国", "shape": "land", "layer": "p_guo",
-                  "polygon": [[20, 30], [80, 30], [80, 70], [20, 70]]}
-        places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
-                  place("p_a", "甲城", 3, "p_guo")]
-        nodes = [node("p_guo", 50, 50), node("p_a", 50, 50)]
-        guo = self._region(run(book(places, nodes, regions=[LAND, square])), "p_guo")
-        self.assertTrue(guo["derived"])
-        self.assertLess(guo["area"], 60 * 40, "上限之内仍按半径成形，不照搬手写的长方形")
-        self.assertGreater(guo["area"], 200)
-
-    def test_l1_parent_bulges_to_include_l2_outside_parent(self):
-        """子区域节点在父级底形外：父级 L1 局部鼓包把子节点包进来，子区域仍按手写轮廓成形。"""
-        places = [place("p_sea", "甲海", 1, branch="ocean"), place("p_dian", "甲秘境", 2, "p_sea", branch="realm"),
+    def test_l1_parent_bulges_to_include_child_node(self):
+        """子节点在父级底形外：父级局部鼓包把子节点包进来；子区域保持落盘形状。"""
+        places = [place("p_sea", "甲海", 1, branch="ocean"),
+                  place("p_dian", "甲秘境", 2, "p_sea", branch="realm"),
                   place("p_nei", "甲内殿", 3, "p_dian", branch="realm")]
         sea = {"id": "r_sea", "name": "甲海", "shape": "sea", "layer": "p_sea",
                "polygon": [[10, 10], [90, 10], [90, 60], [10, 60]]}
@@ -307,62 +252,14 @@ class RegionByLandmarksTest(unittest.TestCase):
           const dianR = m.regions.find(r => r.layer === 'p_dian');
           process.stdout.write(JSON.stringify({
             seaMaxY: Math.max(...seaR.polygon.map(p => p[1])),
-            dianCap: dianR.cap || null,
             dianArea: Math.abs(api.area(dianR.polygon))
           }));
         '''
         out = harness.run_viewer(book(places, nodes, regions=[sea, mine]), body)
         self.assertGreater(out["seaMaxY"], 88, "父级底形在子节点方向局部鼓包")
-        self.assertIsNone(out["dianCap"], "父级已包住子节点，不再需要 authored 越界兜底")
-        self.assertGreater(out["dianArea"], 60,
-                           "面没有被父级海域裁空：半径 4.8 的椭圆与手写轮廓的交集还在")
-        self.assertLess(out["dianArea"], 20 * 15, "仍受手写轮廓约束，没有超出作者画的那块")
-
-    def test_radius_follows_region_radius_config(self):
-        body = """
-          process.stdout.write(JSON.stringify({
-            one: api.radiusOf({ attrs: {} }, 1), four: api.radiusOf({ attrs: {} }, 4),
-            big: api.radiusOf({ attrs: {} }, 100)
-          }));
-        """
-        out = run(book(FLAT, FLAT_NODES, {"regionRadius": {"base": 2, "step": 1, "min": 1, "max": 5}}), body)
-        self.assertEqual(out, {"one": 3, "four": 4, "big": 5})
-
-    def test_l2_region_avoids_sibling_branch_nodes(self):
-        """L2 像素场区块只覆盖归属地点子树；同父其他分支（含其子地点）的节点要被清出安全区。"""
-        places = [
-            place("p_land", "甲大陆", 1),
-            place("p_guo", "甲国", 2, "p_land"),
-            place("p_zhou", "甲州", 2, "p_guo"),
-            place("p_a", "甲城", 3, "p_zhou"),
-            place("p_b", "乙城", 3, "p_guo"),
-            place("p_sib", "邻国", 2, "p_land"),
-            place("p_sib_city", "邻城", 4, "p_sib"),
-            place("p_sib_town", "邻镇", 3, "p_land"),
-        ]
-        nodes = [
-            node("p_guo", 50, 45, rank=1), node("p_zhou", 40, 40),
-            node("p_a", 40, 45), node("p_b", 60, 45),
-            node("p_sib", 42, 43), node("p_sib_city", 43, 46), node("p_sib_town", 58, 43),
-        ]
-        body = r'''
-          const m = api.build();
-          const reg = m.regions.find(r => r.layer === 'p_guo');
-          const byId = Object.fromEntries(m.nodes.map(n => [n.id, n]));
-          const inside = id => api.regionContains(reg.id, byId[id].x, byId[id].y);
-          process.stdout.write(JSON.stringify({
-            overlaps: api.blockMetrics(reg.id).nodeOverlaps.map(n => n.id),
-            own: ['p_zhou', 'p_a', 'p_b'].map(id => [id, inside(id)]),
-            siblings: ['p_sib', 'p_sib_city', 'p_sib_town'].map(id => [id, inside(id)])
-          }));
-        '''
-        out = run(book(places, nodes), body)
-        self.assertEqual(out["overlaps"], [])
-        self.assertTrue(all(flag for _, flag in out["own"]), out["own"])
-        self.assertFalse(any(flag for _, flag in out["siblings"]), out["siblings"])
+        self.assertAlmostEqual(out["dianArea"], 20 * 15, delta=80, msg="子区域保持落盘轮廓")
 
 
-@unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
 class SurfaceMaskTest(unittest.TestCase):
     def test_max_distance_leaves_far_cells_empty(self):
         body = """
@@ -742,9 +639,7 @@ class FreeCanvasTest(unittest.TestCase):
           const a = m.nodes.find(n => n.id === 'p_a');
           process.stdout.write(JSON.stringify({
             free: api.free(), a: { x: a.x, y: a.y },
-            extent: api.extent(), outside: api.outside(), layoutOutside: api.layoutOutside(),
-            world: api.regionWorld(),
-            regions: m.regions.map(r => ({ id: r.id, polygon: r.polygon, parts: r.parts || [] }))
+            extent: api.extent(), outside: api.outside(), layoutOutside: api.layoutOutside()
           }));
         '''
         return run(data, body)
@@ -760,27 +655,6 @@ class FreeCanvasTest(unittest.TestCase):
         self.assertEqual(free["a"]["y"], -12)
         self.assertTrue(free["outside"])
         self.assertTrue(free["layoutOutside"])
-
-    def test_region_world_only_expands_when_needed(self):
-        inside = self._model(book(FLAT, FLAT_NODES))
-        self.assertEqual(inside["world"],
-                         {"x0": 0, "y0": 0, "x1": 100, "y1": 100, "gx": 150, "gy": 150})
-        out = self._model(self._outside_data("free"))["world"]
-        self.assertGreater(out["x1"], 128)
-        self.assertLess(out["y0"], -12)
-        self.assertGreater(out["gx"], 150)
-        self.assertGreater(out["gy"], 150)
-
-    def test_auto_regions_cover_outside_node(self):
-        out = self._model(self._outside_data("free"))
-        polys = []
-        for r in out["regions"]:
-            if not r["id"].startswith("r_auto_"):
-                continue
-            polys.append(r["polygon"])
-            polys.extend(part.get("polygon", []) for part in r.get("parts") or [])
-        self.assertTrue(any(pt[0] > 100 for poly in polys for pt in poly),
-                        "L2 像素场区域面应跟着内容扩展到 0–100 外")
 
     def test_snapshot_keeps_canvas_mode_and_export_fields(self):
         out = run(self._outside_data("free"), r'''

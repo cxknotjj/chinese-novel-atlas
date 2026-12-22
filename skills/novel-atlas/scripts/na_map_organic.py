@@ -144,7 +144,7 @@ def _make_island(cx, cy, size, rng):
 
 def generate_region_organic(region, nodes, places, by_id, *,
                             amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
-                            pad=2.4, max_bays=3, max_islands=4,
+                            pad=2.4, max_bays=3, max_islands=4, bays=None,
                             islands=None, seed=None,
                             avoid_polys=None, main_avoid_polys=None,
                             contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0,
@@ -173,7 +173,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     ys = [p[1] for p in h]
     span = max(max(xs) - min(xs), max(ys) - min(ys))
     amp = max(amp_min, min(amp_max, span * amp_ratio))
-    bays = max_bays if span >= 34 else min(max_bays, 2)
+    bays = (max_bays if span >= 34 else min(max_bays, 2)) if bays is None else max(0, int(bays))
     islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
     rid = str(region.get("id") or own["id"])
     seed_key = rid if seed in (None, "") else f"{rid}:{seed}"
@@ -229,7 +229,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     bay_centers = []
     min_sep = math.tau / (bays + 1.3)
     for s, idx in slack:
-        if s < 3.0:
+        if bays <= 0 or s < 3.0:
             break
         th = math.tau * idx / n_ang
         if all(_ang_diff(th, b) > min_sep for b in bay_centers):
@@ -276,7 +276,13 @@ def generate_region_organic(region, nodes, places, by_id, *,
                     lo = mid
                 else:
                     hi = mid
-            main_ring[idx] = [round(cx + dx * lo, 2), round(cy + dy * lo, 2)]
+            t = lo
+            for _ in range(12):
+                px, py = round(cx + dx * t, 2), round(cy + dy * t, 2)
+                if point_in_poly(px, py, contain_poly):
+                    break
+                t *= 0.995
+            main_ring[idx] = [px, py]
 
     if own_level == 1:
         main_ring = ensure_min_size(main_ring, REGION_MIN_WIDTH, REGION_MIN_HEIGHT,
@@ -358,8 +364,48 @@ def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
     return regions
 
 
+def _ensure_l2_regions(layout, places, nodes, by_id, region_ids=None):
+    """给有子地点、子树内有节点的 L2 地点补区域壳（已有自己区域的不动）。"""
+    regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
+    existing_own = set()
+    for r in regions:
+        own = _region_place(r, by_id, places)
+        if own:
+            existing_own.add(own.get("id"))
+    has_kids = {p.get("parent") for p in places if isinstance(p, dict) and p.get("parent")}
+    l2_with_nodes = set()
+    for n in nodes:
+        cur, seen = by_id.get(n.get("place")), set()
+        while cur and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            if cur.get("level") == 2 and cur.get("id") in has_kids:
+                l2_with_nodes.add(cur.get("id"))
+            cur = by_id.get(cur.get("parent"))
+    for l2 in sorted(l2_with_nodes):
+        if l2 in existing_own:
+            continue
+        place = by_id.get(l2)
+        if not place:
+            continue
+        rid = "r_" + (l2[2:] if l2.startswith("p_") else l2)
+        base_rid, n = rid, 1
+        while any(r.get("id") == rid for r in regions):
+            rid = f"{base_rid}_l2" if n == 1 else f"{base_rid}_l2{n}"
+            n += 1
+        if region_ids and rid not in region_ids:
+            continue
+        branch = place.get("branch")
+        regions.append({
+            "id": rid, "name": place.get("name") or l2,
+            "shape": "sea" if branch == "ocean" else ("void" if branch == "realm" else "land"),
+            "layer": l2,
+        })
+    layout["regions"] = regions
+    return regions
+
+
 def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True,
-                         islands=None, seed=None, **options):
+                         include_missing_l2=True, islands=None, seed=None, **options):
     """把 layout 中指定区域替换成生成的有机底形；返回变更的 region id 列表。"""
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
@@ -367,15 +413,25 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
     W, H = canvas_size(layout)
     if include_missing_l1:
         regions = _ensure_l1_regions(layout, places, nodes, by_id, region_ids)
+    if include_missing_l2:
+        regions = _ensure_l2_regions(layout, places, nodes, by_id, region_ids)
     targets = [r for r in regions
                if (not region_ids or r.get("id") in region_ids)
                and ((isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3)
                     or not r.get("polygon"))]
-    # 先大区域后小区域，方便子区域拿到父区块范围
+    # 按归属树深度先父后子（嵌套 L2 也先父后子），同深度先大区域后小区域
+    def own_place(r):
+        return _region_place(r, by_id, places)
     def own_level(r):
-        own = _region_place(r, by_id, places)
+        own = own_place(r)
         return own.get("level") or 1 if own else 1
-    targets.sort(key=lambda r: (own_level(r), r.get("id") or ""))
+    def own_depth(r):
+        cur, seen, d = own_place(r), set(), 0
+        while cur and cur.get("id") not in seen:
+            seen.add(cur.get("id")); d += 1
+            cur = by_id.get(cur.get("parent"))
+        return d
+    targets.sort(key=lambda r: (own_depth(r), own_level(r), r.get("id") or ""))
     # 其他 L1 节点簇外框：小岛避开别的 L1 节点
     l1_nodes = {}
     for n in nodes:
@@ -467,11 +523,16 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
             elif pr.get("id") not in target_ids and isinstance(pr.get("polygon"), list):
                 avoid.append(pr["polygon"])
                 main_avoid.append(pr["polygon"])
+        # 非 L1 区块（L2 与子区域）不带岛链与海湾、180 点；L1 保持默认
+        opts = dict(options)
+        if own_level(r) > 1:
+            opts.setdefault("bays", 0)
+            opts.setdefault("n_ang", 180)
         out = generate_region_organic(r, nodes, places, by_id,
-                                      islands=islands, seed=seed,
+                                      islands=(islands if own_level(r) == 1 else False), seed=seed,
                                       avoid_polys=avoid, main_avoid_polys=main_avoid,
                                       contain_poly=contain_poly,
-                                      canvas_w=W, canvas_h=H, **options)
+                                      canvas_w=W, canvas_h=H, **opts)
         if not out:
             continue
         old_poly, old_parts = r.get("polygon"), r.get("parts")
@@ -494,7 +555,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                 or is_descendant(oa.get("id"), ob.get("id"), by_id)
                 or is_descendant(ob.get("id"), oa.get("id"), by_id))
 
-    for _ in range(4):
+    for _ in range(8):
         moved = False
         for r in targets:
             if not isinstance(r.get("polygon"), list) or len(r["polygon"]) < 3:

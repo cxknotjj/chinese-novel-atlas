@@ -82,7 +82,7 @@
 | `stamps`        | array        | manifest 中 web 资产的摆放                                                   |
 | `stampPolicy`   | string       | 主图自动配楼的范围：`landmarks`（默认）/ `all` / `containers` / `none`；见下「主图双尺度」     |
 | `maxPerRegion`  | int          | 同一 L2 下自动 + 显式的 L3 根 stamp 合计上限，默认 2                             |
-| `regionRadius`  | object       | `{base, step, min, max}`，区域半径 r(n) 的参数                                   |
+| `regionRadius`  | object       | `{base, step, min, max}`，仅用于 regen 排布估算（不影响 L2 渲染面）               |
 | `regionPadding` | number       | 父级面并进子级面后的外扩量                                                     |
 | `detailView`    | object       | `{enabled, mode, stamps, grid, maxDepth}`，局部图抽屉                             |
 | `seaTexture`    | bool         | 默认 `false`，代码画海面；`true` 叠 `water_sea_01` 纹理                            |
@@ -125,7 +125,7 @@
 - 主图：L1 底形 + L2 区域面 + **L3 根**地标的 stamp；其余地点是几何符号。
 - `stampPolicy: all` 是完整回退，主图保持双尺度之前的全部行为。
 - 没有 stamp 的地点：方 = 城/镇/村，三角 = 宗门/殿/观，菱 = 秘境/洞府/遗迹，圆 = 岛/礁，点 = 普通地点；大小只看 `rank`，颜色只表达分支或势力。
-- 区域面只跟可见 L3 根地标数走，不跟素材宽度走；手写的 `regions[].polygon` 在这里只当上限与兜底。
+- L2 区块与 L1 同源：有子地点即由 `map_organic.py` 生成固定有机底形（无岛链无海湾、180 点、`r_<地名后缀>`）并落盘在 `regions[]`；尺寸随子树节点与素材外框，不再由前端像素场派生。
 - 局部图抽屉只读 `places.parent` 与 `map_layout.nodes` 的坐标，不请求 `_assets` 里的任何素材。
 
 ## 网页资产

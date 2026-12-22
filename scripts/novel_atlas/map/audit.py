@@ -508,7 +508,11 @@ def audit_data(data: dict, root: Path) -> dict:
 
     # 层根不是 L1 时必须显式标 map_layer，否则 map_levels 会把证据算到上级；
     # 只有一个节点、又没区域的层，多半是把邻国/单点误当成了独立层。
-    for lid in sorted(region_layers | node_layers):
+    # L2 区块的 layer 指向自身 L2 地点，不是地图层，不计入层根。
+    layer_roots = {lid for lid in region_layers
+                   if place_by_id.get(lid) and (place_by_id[lid].get("level") == 1
+                                                or place_by_id[lid].get("map_layer"))}
+    for lid in sorted(layer_roots | node_layers):
         p = place_by_id.get(lid)
         if not p:
             continue
@@ -517,7 +521,7 @@ def audit_data(data: dict, root: Path) -> dict:
             report.warn("map",
                 f"层根「{p.get('name')}」({lid}) 是 L{level} 且未标 map_layer："
                 "层计算会上溯到上级，方向/距离证据不会记在这一层")
-        if lid not in region_layers and node_layer_count.get(lid, 0) == 1:
+        if lid not in layer_roots and node_layer_count.get(lid, 0) == 1:
             report.warn("map",
                 f"层「{p.get('name')}」({lid}) 只有 1 个节点且没有区域："
                 "确认它真的是独立地图层，还是应并入上一层")

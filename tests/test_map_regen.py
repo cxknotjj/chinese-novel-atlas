@@ -123,12 +123,14 @@ class MapRegenTest(unittest.TestCase):
         for n in out["nodes"]:
             self.assertTrue(0 <= n["x"] <= 100 and 0 <= n["y"] <= 100, n)
         for r in out["regions"]:
-            self.assertEqual(len(r["polygon"]), 360)
+            self.assertIn(len(r["polygon"]), (180, 360))
             self.assertTrue(r.get("parts"))
             la = r.get("label_at")
             if la is not None:
                 self.assertTrue(0 <= la[0] <= 100 and 0 <= la[1] <= 100, la)
         reg_by_id = {r["id"]: r for r in out["regions"]}
+        self.assertEqual(len(reg_by_id["r_land"]["polygon"]), 360, "L1 仍 360 点")
+        self.assertEqual(len(reg_by_id["r_sub"]["polygon"]), 180, "非 L1 子区域 180 点")
         for n in out["nodes"]:
             target = "r_other" if n["layer"] == "p_other" else "r_land"
             self.assertTrue(region_contains(reg_by_id[target], n["x"], n["y"]),

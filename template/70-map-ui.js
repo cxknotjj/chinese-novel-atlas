@@ -283,8 +283,11 @@
     if (!MAP_LAYOUT) return [];
     const layers = []; const seen = new Set();
     const push = id => { if (id && !seen.has(id)) { seen.add(id); layers.push(id); } };
-    // 先按区域声明顺序，再补节点里出现但区域没列的 layer；不写死任何书的 place id
-    (MAP_LAYOUT.regions || []).forEach(r => push(r.layer));
+    // 只收真正的地图层：L1 区域或显式标了 map_layer 的层根；L2 区块的 layer 不进入层下拉
+    (MAP_LAYOUT.regions || []).forEach(r => {
+      const p = placeById.get(r.layer);
+      if (p && (placeLevel(p) === 1 || p.map_layer)) push(r.layer);
+    });
     (MAP_LAYOUT.nodes || []).forEach(n => push(n.layer));
     return layers;
   }

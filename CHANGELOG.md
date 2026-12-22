@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.24.0 — 2026-12-22
+
+**L2 区块改为与 L1 同源生成（有机底形、无岛链无海湾）；下线前端 L2 像素场派生。**
+
+### 地图与数据
+
+- **L2 区块落盘为固定有机底形**：`map_organic.py` 为所有「有子地点且子树内有节点」的 L2 自动补区域壳（`id = r_<地点后缀>`、`layer = L2 地点 id`、shape 按 branch），生成不带岛链、不带海湾、180 点的有机底形；嵌套 L2 按归属树深度先父后子生成并由 `contain_poly` 缩进父区块（修正边界取整误差）；同 level 互相收边轮数 4→8。L2 区块的 `layer` 不当作地图层：层下拉与 audit 层根 warning 只认 L1 或标了 `map_layer` 的层根。
+- **前端下线 L2 像素场派生**：`50-map-model.js::buildAtlasRegions` 只保留落盘 `regions[]`（L1 / L2 / 子区域），删除 `r_auto_*` 派生、landmarks/Voronoi/territory/清理与 `atlasRegionRadiusOf`/`atlas2dRegionWorld`/`atlas2dMaskClearNodes` 等只服务 L2 派生的代码；落盘 L2 与 L1 一样走局部鼓包。旧数据（demo/其他书）未重跑 `map_organic.py --all` 时不再绘制 L2 区块面（节点仍在）。
+- **regen 同口径**：`_region_places` 覆盖所有有子地点的 L2（无 L3 根地标时 `n` 按 1 计半径），用于 L1/L2 权重与排点安全区。
+- **蛊真人迁移**：`map_organic.py --seed 3 --all` 重排生成 40 个区块（12 L1/子区域 + 28 L2，新增 11 个有子地点但无 L3 根地标的 L2），audit 0 错误 4 警告（3 条原有 attach + 1 条区域半径截断，0 几何 warning）；大雪山福地由 16.5×32.8 竖椭圆缩为 11.0×9.9 有机块。
+- **测试与文档**：`tests/test_map_two_scale.py` 改写为落盘 L2 区块断言；`tests/test_map_organic.py` 新增 L2 有机区块 4 项；`tests/test_map_block_drag.py` / `tests/test_map_regen.py` / `tests/test_map_canvas.py` 适配；`schema-spatial.md`（契约速查由 `contracts.py` 生成）、`web-contract.md`、`map.md` 同步。
+
 ## 4.23.0 — 2026-12-22
 
 **stamp 宽度改为世界单位（与画布宽高解耦）；regen 计入自动配图与外框占位。**

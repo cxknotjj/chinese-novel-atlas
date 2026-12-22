@@ -118,7 +118,8 @@ class BlockDragModelTest(unittest.TestCase):
         self.assertEqual(out["routeInside"], [40, 32])
         self.assertEqual(out["routeCross"], [40, 40])
 
-    def test_derived_region_drag_moves_member_nodes_without_writing_polygons(self):
+    def test_l2_without_authored_region_has_no_face(self):
+        """L2 区块只认落盘 regions[]：没有落盘区域就不生成面，平移只动节点。"""
         places = [place("p_land", "甲大陆", 1), place("p_guo", "甲国", 2, "p_land"),
                   place("p_a", "甲城", 3, "p_guo"), place("p_b", "乙城", 3, "p_guo")]
         nodes = [node("p_guo", 50, 50, "p_land"), node("p_a", 35, 45, "p_land"),
@@ -126,21 +127,17 @@ class BlockDragModelTest(unittest.TestCase):
         out = self._run(book(places, nodes, regions=[]), """
           const m = api.build();
           const guo = m.regions.find(r => r.layer === 'p_guo');
-          const cx = guo.polygon.reduce((s, p) => s + p[0], 0) / guo.polygon.length;
-          const cy = guo.polygon.reduce((s, p) => s + p[1], 0) / guo.polygon.length;
-          const picked = api.regionAt(50, 50) || api.regionAt(cx, cy);
           const beforeRaw = JSON.parse(JSON.stringify(api.layout()));
           api.translateLayout('p_guo', null, 4, 6);
           const afterRaw = api.layout();
           const moved = Object.fromEntries(afterRaw.nodes.map(n => [n.place, [n.x, n.y]]));
           process.stdout.write(JSON.stringify({
-            picked, derived: !!(guo && guo.derived), rawRegions: afterRaw.regions.length,
+            hasGuo: !!guo, rawRegions: afterRaw.regions.length,
             moved, before: Object.fromEntries(beforeRaw.nodes.map(n => [n.place, [n.x, n.y]]))
           }));
         """)
-        self.assertTrue(out["derived"])
-        self.assertIsNotNone(out["picked"])
-        self.assertEqual(out["rawRegions"], 0, "派生区块不写回 map_layout.regions")
+        self.assertFalse(out["hasGuo"], "没有落盘 L2 区域就不生成面")
+        self.assertEqual(out["rawRegions"], 0)
         for pid in ("p_guo", "p_a", "p_b"):
             self.assertEqual(out["moved"][pid][0], out["before"][pid][0] + 4)
             self.assertEqual(out["moved"][pid][1], out["before"][pid][1] + 6)

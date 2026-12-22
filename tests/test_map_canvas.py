@@ -97,8 +97,7 @@ class WideCanvasModelTest(unittest.TestCase):
           process.stdout.write(JSON.stringify({
             canvas: api.layout().canvas,
             a: by.p_a, b: by.p_b,
-            outside: api.outside(), layoutOutside: api.layoutOutside(),
-            rb: api.regionWorld()
+            outside: api.outside(), layoutOutside: api.layoutOutside()
           }));
         """)
         self.assertEqual(out["canvas"], [240, 100])
@@ -106,9 +105,6 @@ class WideCanvasModelTest(unittest.TestCase):
         self.assertEqual(out["b"]["x"], 238)
         self.assertFalse(out["outside"])
         self.assertFalse(out["layoutOutside"])
-        self.assertEqual(out["rb"]["x1"], 240)
-        self.assertEqual(out["rb"]["y1"], 100)
-        self.assertGreater(out["rb"]["gx"], 150)
 
 
 class WideCanvasGenTest(unittest.TestCase):

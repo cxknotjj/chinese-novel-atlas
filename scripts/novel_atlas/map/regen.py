@@ -256,7 +256,17 @@ def _region_places(nodes, by_id, atlas):
     raw = atlas.get("regionRadius") if isinstance(atlas.get("regionRadius"), dict) else {}
     R = {k: float(raw[k]) if isinstance(raw.get(k), (int, float)) and not isinstance(raw.get(k), bool) else v
          for k, v in RADIUS_DEFAULTS.items()}
-    owners = defaultdict(list)
+    has_kids = {p.get("parent") for p in by_id.values() if p.get("parent")}
+    owners = {}
+    # 所有有子地点且子树内有节点的 L2（与 L2 区块触发同口径）
+    for n in nodes:
+        cur, seen = by_id.get(n["place"]), set()
+        while cur and cur["id"] not in seen:
+            seen.add(cur["id"])
+            if _place_level(cur, by_id) == 2 and cur["id"] in has_kids:
+                owners.setdefault(cur["id"], [])
+            cur = by_id.get(cur.get("parent"))
+    # 可见 L3 根地标归属（用于半径与排点安全区）
     for n in nodes:
         p = by_id.get(n["place"])
         if not p or _place_level(p, by_id) != 3:
@@ -268,10 +278,10 @@ def _region_places(nodes, by_id, atlas):
             has_l3 |= lv == 3
             l2 = l2 or (cur["id"] if lv == 2 else None)
             cur = by_id.get(cur.get("parent"))
-        if not has_l3 and l2:
+        if not has_l3 and l2 and l2 in owners:
             owners[l2].append(n)
     return {l2: {"landmarks": m, "radius": max(R["min"], min(
-        R["max"], R["base"] + R["step"] * math.sqrt(len(m))))} for l2, m in owners.items()}
+        R["max"], R["base"] + R["step"] * math.sqrt(max(1, len(m)))))} for l2, m in owners.items()}
 
 
 def _emit_region_exclusions(ctx, avoid):

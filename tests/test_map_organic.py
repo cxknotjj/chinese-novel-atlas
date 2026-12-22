@@ -352,3 +352,77 @@ class OrganicPartsViewerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class L2OrganicRegionTest(unittest.TestCase):
+    """L2 区块改与 L1 同源：有子地点即建面、无岛链无海湾、180 点、先父后子。"""
+
+    def _fixture(self):
+        places = [
+            place("p_land", "甲洲", 1),
+            place("p_fudi", "甲福地", 2, "p_land"),
+            place("p_a", "甲城", 3, "p_fudi"), place("p_b", "乙城", 3, "p_fudi"),
+            place("p_x", "甲院", 4, "p_a"),
+            place("p_other", "乙洞天", 2, "p_land"),
+            place("p_y", "乙殿", 4, "p_other"),
+            place("p_empty", "空福地", 2, "p_land"),
+        ]
+        nodes = [node("p_fudi", 30, 30, "p_land"), node("p_a", 27, 28, "p_land"),
+                 node("p_b", 33, 31, "p_land"), node("p_x", 27, 27, "p_land"),
+                 node("p_other", 70, 60, "p_land"), node("p_y", 71, 61, "p_land")]
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [region("r_land", "甲洲", "p_land",
+                                     [[10, 10], [90, 10], [90, 90], [10, 90]])],
+                  "nodes": nodes}
+        return places, layout
+
+    def test_l2_with_children_gets_region_without_islands(self):
+        places, layout = self._fixture()
+        apply_organic_layout(layout, places, seed=7)
+        by_layer = {r["layer"]: r for r in layout["regions"]}
+        self.assertIn("p_fudi", by_layer, "有子地点的 L2 要有区块")
+        self.assertIn("p_other", by_layer, "只有 L4 子地点的 L2 也要有区块")
+        self.assertNotIn("p_empty", by_layer, "没有子地点的 L2 不给区块")
+        self.assertEqual(by_layer["p_fudi"]["id"], "r_fudi")
+        self.assertEqual(by_layer["p_other"]["id"], "r_other")
+        for lid in ("p_fudi", "p_other"):
+            r = by_layer[lid]
+            self.assertEqual(len(r["polygon"]), 180, "L2 区块 180 点")
+            self.assertEqual(len(r.get("parts") or []), 1, "L2 不带岛链")
+            self.assertTrue(region_contains(r, *((30, 30) if lid == "p_fudi" else (70, 60))))
+
+    def test_bays_zero_removes_bays_and_keeps_180_points(self):
+        places, layout = self._fixture()
+        by_id = {p["id"]: p for p in places}
+        r = {"id": "r_fudi", "name": "甲福地", "shape": "land", "layer": "p_fudi"}
+        plain = generate_region_organic(r, layout["nodes"], places, by_id,
+                                        bays=0, islands=False, n_ang=180)
+        bayed = generate_region_organic(r, layout["nodes"], places, by_id, n_ang=180)
+        self.assertEqual(len(plain["polygon"]), 180)
+        self.assertEqual(len(plain["parts"]), 1)
+        self.assertNotEqual(plain["polygon"], bayed["polygon"], "bays=0 应与默认挖海湾不同")
+
+    def test_nested_l2_parent_first_and_child_inside_parent(self):
+        places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_zhou", "乙州", 2, "p_guo"), place("p_a", "甲城", 3, "p_zhou")]
+        nodes = [node("p_guo", 40, 40, "p_land"), node("p_zhou", 44, 42, "p_land"),
+                 node("p_a", 46, 43, "p_land")]
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [region("r_land", "甲洲", "p_land",
+                                     [[10, 10], [90, 10], [90, 90], [10, 90]])],
+                  "nodes": nodes}
+        apply_organic_layout(layout, places, seed=7)
+        by_layer = {r["layer"]: r for r in layout["regions"]}
+        guo, zhou = by_layer["p_guo"], by_layer["p_zhou"]
+        self.assertTrue(zhou["polygon"] and guo["polygon"])
+        self.assertTrue(all(region_contains(guo, x, y) for x, y in zhou["polygon"]),
+                        "嵌套 L2 子区块应被父区块包住")
+
+    def test_apply_is_idempotent(self):
+        places, layout = self._fixture()
+        apply_organic_layout(layout, places, seed=7)
+        ids1 = sorted(r["id"] for r in layout["regions"])
+        apply_organic_layout(layout, places, seed=7)
+        ids2 = sorted(r["id"] for r in layout["regions"])
+        self.assertEqual(ids1, ids2, "重复生成不重复补壳")
+        self.assertIn("r_fudi", ids1)
