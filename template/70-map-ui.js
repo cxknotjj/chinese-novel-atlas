@@ -543,7 +543,7 @@
     const editToggle = document.getElementById('mapEditToggle');
     if (editToggle) editToggle.addEventListener('click', () => {
       mapEditMode = !mapEditMode;
-      if (!mapEditMode) { mapEditSelected = null; mapEditRegion = null; mapHoverRegion = null; }
+      if (!mapEditMode) { mapEditSelected = null; mapEditRegion = null; mapHoverRegion = null; mapHoverPolitical = null; }
       renderMap();
     });
     const editSave = document.getElementById('mapEditSave');
@@ -635,7 +635,7 @@
       mapSlice = 'all';
       mapModel = computeMapModel();
     }
-    mapHoverNode = null; mapHoverEdge = null; mapHoverRegion = null;
+    mapHoverNode = null; mapHoverEdge = null; mapHoverRegion = null; mapHoverPolitical = null;
     mapDragNode = null; mapDragRegion = null; mapDragStart = null;
     if (mapEditMode && bakeResolvedLayout()) setMapDirty(true);
 
@@ -797,8 +797,10 @@
       const mx = clientX - rect.left, my = clientY - rect.top;
       mapHoverNode = mapPickNode(mx, my);
       mapHoverEdge = mapHoverNode ? null : mapPickEdge(mx, my);
-      mapHoverRegion = (mapEditMode && !mapHoverNode && !mapHoverEdge) ? mapPickRegion(mx, my) : null;
-      canvas.style.cursor = (mapHoverNode || mapHoverEdge) ? 'pointer' : (mapHoverRegion ? 'move' : 'grab');
+      mapHoverPolitical = (!mapHoverNode && !mapHoverEdge && !mapEditMode) ? mapPoliticalAt(mx, my) : null;
+      mapHoverRegion = (!mapHoverNode && !mapHoverEdge && !mapHoverPolitical) ? mapPickRegion(mx, my) : null;
+      canvas.style.cursor = (mapHoverNode || mapHoverEdge || mapHoverPolitical) ? 'pointer'
+        : (mapHoverRegion ? (mapEditMode ? 'move' : 'pointer') : 'grab');
     }
   }
   function mapBindCanvas() {
@@ -869,8 +871,10 @@
       mapPointer.x = mx; mapPointer.y = my;
       mapHoverNode = mapPickNode(mx, my);
       mapHoverEdge = mapHoverNode ? null : mapPickEdge(mx, my);
-      mapHoverRegion = (mapEditMode && !mapHoverNode && !mapHoverEdge) ? mapPickRegion(mx, my) : null;
-      canvas.style.cursor = (mapHoverNode || mapHoverEdge) ? 'pointer' : (mapHoverRegion ? 'move' : 'grab');
+      mapHoverPolitical = (!mapHoverNode && !mapHoverEdge && !mapEditMode) ? mapPoliticalAt(mx, my) : null;
+      mapHoverRegion = (!mapHoverNode && !mapHoverEdge && !mapHoverPolitical) ? mapPickRegion(mx, my) : null;
+      canvas.style.cursor = (mapHoverNode || mapHoverEdge || mapHoverPolitical) ? 'pointer'
+        : (mapHoverRegion ? (mapEditMode ? 'move' : 'pointer') : 'grab');
       drawMap();
     };
     canvas.onpointerup = e => {
@@ -892,12 +896,17 @@
         }
       } else if (mapPanning && !mapMoved) {
         const rect = canvas.getBoundingClientRect();
-        const pol = mapPressNode ? null : mapPoliticalAt(e.clientX - rect.left, e.clientY - rect.top);
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const pol = mapPressNode ? null : mapPoliticalAt(mx, my);
         if (pol) {
           const org = byId.get(pol.org);
-          if (org) renderLite(org);
+          if (org) renderLite(org, { places: (pol.places || []).filter(pid => placeById.has(pid)) });
         } else if (mapPressNode) {
           activateMapNode(mapPressNode.id);
+        } else if (!mapEditMode) {
+          const region = mapPickRegion(mx, my);
+          const place = region ? map2dRegionPlace(region) : null;
+          if (place) openMapDetail(place.id);
         }
       }
       mapDragNode = null; mapDragRegion = null; mapDragStart = null;

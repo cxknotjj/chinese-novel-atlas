@@ -2360,7 +2360,7 @@
     });
   }
 
-  function renderLite(r) {
+  function renderLite(r, opts) {
     const kindCn = r.type === 'org' ? '势力' : r._kind === 'place' ? '地点' : '设定';
     panelBody.replaceChildren(cloneTpl('tpl-panel-lite'));
     const iconHost = panelBody.querySelector('.ent-icon-lg');
@@ -2384,6 +2384,28 @@
         { worldview: '世界观', golden_finger: '金手指', technique: '功法',
           item_grade: '品阶', organization_rule: '组织规则', prophecy: '预言' }[r.kind] || r.kind;
       extra.append(line);
+    }
+    const covered = opts && Array.isArray(opts.places) ? opts.places : [];
+    if (covered.length) {
+      const sec = document.createElement('div');
+      sec.className = 'lite-places';
+      const title = document.createElement('div');
+      title.className = 'sec-title';
+      title.textContent = `覆盖地点 · ${covered.length}`;
+      const row = document.createElement('div');
+      row.className = 'geo-chip-row';
+      covered.forEach(pid => {
+        const p = placeById.get(pid);
+        if (!p) return;
+        const b = tplEl('tpl-map-child-chip');
+        b.dataset.mapDetail = pid;
+        b.querySelector('.geo-chip-name').textContent = p.name;
+        b.querySelector('.geo-chip-ch').textContent = `第${p.first_ch || '—'}章`;
+        b.addEventListener('click', () => openMapDetail(pid));
+        row.append(b);
+      });
+      sec.append(title, row);
+      extra.append(sec);
     }
     panelBody.querySelector('.ent-desc').textContent = r.desc || '';
 
@@ -3495,7 +3517,7 @@
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
   let mapEditMode = false, mapDirty = false, mapEditSelected = null, mapEditRegion = null;
-  let mapHoverRegion = null, mapDragRegion = null, mapDragStart = null;
+  let mapHoverRegion = null, mapHoverPolitical = null, mapDragRegion = null, mapDragStart = null;
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
@@ -7066,8 +7088,25 @@
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
 
-    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下
+    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下；悬停时提亮描边
     drawAtlasPolitical(ctx, rect);
+    if (mapHoverPolitical && !mapEditMode) {
+      const pol = mapHoverPolitical;
+      const pts = (pol.polygon || []).map(atlasWorldScreen);
+      if (pts.length >= 3) {
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = atlasRgba(pol.color || '#A6314A', 0.10);
+        ctx.fill();
+        ctx.strokeStyle = pol.color || CSS_VARS.crimson;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // 4) 手绘 stamp：地形之外的建筑/植被/云水
     const stampResult = drawAtlasStamps(ctx, rect) || {};
@@ -7286,8 +7325,8 @@
       ctx.restore();
     });
 
-    // 9.5) 编排模式：区块选中/悬停高亮边界（只高亮，不改普通视图视觉）
-    if (mapEditMode) {
+    // 9.5) 区块高亮边界：编辑模式选中/悬停；普通模式 hover 轻描边（只高亮，不改底色）
+    {
       const drawRegionOutline = (r, selected) => {
         if (!r || !Array.isArray(r.polygon) || r.polygon.length < 3) return;
         const pts = r.polygon.map(atlasWorldScreen);
@@ -7302,11 +7341,15 @@
         ctx.stroke();
         ctx.restore();
       };
-      const activeId = mapEditRegion || (mapDragRegion && mapDragRegion.id) || null;
-      (mapModel.regions || []).forEach(r => {
-        if (r.id === activeId) drawRegionOutline(r, true);
-        else if (mapHoverRegion && r.id === mapHoverRegion.id) drawRegionOutline(r, false);
-      });
+      if (mapEditMode) {
+        const activeId = mapEditRegion || (mapDragRegion && mapDragRegion.id) || null;
+        (mapModel.regions || []).forEach(r => {
+          if (r.id === activeId) drawRegionOutline(r, true);
+          else if (mapHoverRegion && r.id === mapHoverRegion.id) drawRegionOutline(r, false);
+        });
+      } else if (mapHoverRegion) {
+        drawRegionOutline(mapHoverRegion, false);
+      }
     }
 
     ctx.restore();
@@ -7383,6 +7426,11 @@
     } else if (mapEditMode && mapHoverRegion) {
       const r = mapHoverRegion;
       drawMapTooltip(ctx, `区块 ${r.name || r.id} · L${r.level || 1}${r.derived ? ' · 派生' : ' · 手写'} · 拖动移动整块`);
+    } else if (mapHoverPolitical) {
+      drawMapTooltip(ctx, `势力 ${mapHoverPolitical.name} · 点击打开势力档案`);
+    } else if (mapHoverRegion) {
+      const place = map2dRegionPlace(mapHoverRegion);
+      drawMapTooltip(ctx, `区块 ${(place && place.name) || mapHoverRegion.name || mapHoverRegion.id} · L${mapHoverRegion.level || 1} · 点击查看地点详情`);
     }
   }
 
@@ -7932,7 +7980,7 @@
     const editToggle = document.getElementById('mapEditToggle');
     if (editToggle) editToggle.addEventListener('click', () => {
       mapEditMode = !mapEditMode;
-      if (!mapEditMode) { mapEditSelected = null; mapEditRegion = null; mapHoverRegion = null; }
+      if (!mapEditMode) { mapEditSelected = null; mapEditRegion = null; mapHoverRegion = null; mapHoverPolitical = null; }
       renderMap();
     });
     const editSave = document.getElementById('mapEditSave');
@@ -8024,7 +8072,7 @@
       mapSlice = 'all';
       mapModel = computeMapModel();
     }
-    mapHoverNode = null; mapHoverEdge = null; mapHoverRegion = null;
+    mapHoverNode = null; mapHoverEdge = null; mapHoverRegion = null; mapHoverPolitical = null;
     mapDragNode = null; mapDragRegion = null; mapDragStart = null;
     if (mapEditMode && bakeResolvedLayout()) setMapDirty(true);
 
@@ -8186,8 +8234,10 @@
       const mx = clientX - rect.left, my = clientY - rect.top;
       mapHoverNode = mapPickNode(mx, my);
       mapHoverEdge = mapHoverNode ? null : mapPickEdge(mx, my);
-      mapHoverRegion = (mapEditMode && !mapHoverNode && !mapHoverEdge) ? mapPickRegion(mx, my) : null;
-      canvas.style.cursor = (mapHoverNode || mapHoverEdge) ? 'pointer' : (mapHoverRegion ? 'move' : 'grab');
+      mapHoverPolitical = (!mapHoverNode && !mapHoverEdge && !mapEditMode) ? mapPoliticalAt(mx, my) : null;
+      mapHoverRegion = (!mapHoverNode && !mapHoverEdge && !mapHoverPolitical) ? mapPickRegion(mx, my) : null;
+      canvas.style.cursor = (mapHoverNode || mapHoverEdge || mapHoverPolitical) ? 'pointer'
+        : (mapHoverRegion ? (mapEditMode ? 'move' : 'pointer') : 'grab');
     }
   }
   function mapBindCanvas() {
@@ -8258,8 +8308,10 @@
       mapPointer.x = mx; mapPointer.y = my;
       mapHoverNode = mapPickNode(mx, my);
       mapHoverEdge = mapHoverNode ? null : mapPickEdge(mx, my);
-      mapHoverRegion = (mapEditMode && !mapHoverNode && !mapHoverEdge) ? mapPickRegion(mx, my) : null;
-      canvas.style.cursor = (mapHoverNode || mapHoverEdge) ? 'pointer' : (mapHoverRegion ? 'move' : 'grab');
+      mapHoverPolitical = (!mapHoverNode && !mapHoverEdge && !mapEditMode) ? mapPoliticalAt(mx, my) : null;
+      mapHoverRegion = (!mapHoverNode && !mapHoverEdge && !mapHoverPolitical) ? mapPickRegion(mx, my) : null;
+      canvas.style.cursor = (mapHoverNode || mapHoverEdge || mapHoverPolitical) ? 'pointer'
+        : (mapHoverRegion ? (mapEditMode ? 'move' : 'pointer') : 'grab');
       drawMap();
     };
     canvas.onpointerup = e => {
@@ -8281,12 +8333,17 @@
         }
       } else if (mapPanning && !mapMoved) {
         const rect = canvas.getBoundingClientRect();
-        const pol = mapPressNode ? null : mapPoliticalAt(e.clientX - rect.left, e.clientY - rect.top);
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const pol = mapPressNode ? null : mapPoliticalAt(mx, my);
         if (pol) {
           const org = byId.get(pol.org);
-          if (org) renderLite(org);
+          if (org) renderLite(org, { places: (pol.places || []).filter(pid => placeById.has(pid)) });
         } else if (mapPressNode) {
           activateMapNode(mapPressNode.id);
+        } else if (!mapEditMode) {
+          const region = mapPickRegion(mx, my);
+          const place = region ? map2dRegionPlace(region) : null;
+          if (place) openMapDetail(place.id);
         }
       }
       mapDragNode = null; mapDragRegion = null; mapDragStart = null;
@@ -8569,6 +8626,20 @@
     }
     mapDetailInfoId = placeId;
     renderMapDetail();
+  }
+
+  // 区块/势力入口统一看地点详情：走抽屉（即使地点是 L3 容器也不开局部图）；抽屉不可用回落右侧面板
+  function openMapDetail(placeId) {
+    const place = placeById.get(placeId);
+    if (!place) return;
+    if (mapMode === 'map2d' && mapModel && !mapModel.fallback && MAP_LAYOUT
+        && document.getElementById('mapDrawer') && atlasDetailView().enabled) {
+      if (typeof closePanel === 'function') closePanel();
+      mapDetailShowInfo(placeId, true);
+      mapDetailBase = mapDetailStack.length;
+      return;
+    }
+    openMapPlace(placeId);
   }
 
   // 抽屉里点了一个地点：还能往下展开、也没到 maxDepth 的，换到它的局部图；否则显示它的详情

@@ -50,8 +50,25 @@
     // 3) 地形：山脊 / 河流 / 湖泊 / 岛链
     drawAtlasTerrain(ctx, rect);
 
-    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下
+    // 3.5) 势力面：叠在地理层上的政治色块，压在建筑、路线和文字之下；悬停时提亮描边
     drawAtlasPolitical(ctx, rect);
+    if (mapHoverPolitical && !mapEditMode) {
+      const pol = mapHoverPolitical;
+      const pts = (pol.polygon || []).map(atlasWorldScreen);
+      if (pts.length >= 3) {
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = atlasRgba(pol.color || '#A6314A', 0.10);
+        ctx.fill();
+        ctx.strokeStyle = pol.color || CSS_VARS.crimson;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // 4) 手绘 stamp：地形之外的建筑/植被/云水
     const stampResult = drawAtlasStamps(ctx, rect) || {};
@@ -270,8 +287,8 @@
       ctx.restore();
     });
 
-    // 9.5) 编排模式：区块选中/悬停高亮边界（只高亮，不改普通视图视觉）
-    if (mapEditMode) {
+    // 9.5) 区块高亮边界：编辑模式选中/悬停；普通模式 hover 轻描边（只高亮，不改底色）
+    {
       const drawRegionOutline = (r, selected) => {
         if (!r || !Array.isArray(r.polygon) || r.polygon.length < 3) return;
         const pts = r.polygon.map(atlasWorldScreen);
@@ -286,11 +303,15 @@
         ctx.stroke();
         ctx.restore();
       };
-      const activeId = mapEditRegion || (mapDragRegion && mapDragRegion.id) || null;
-      (mapModel.regions || []).forEach(r => {
-        if (r.id === activeId) drawRegionOutline(r, true);
-        else if (mapHoverRegion && r.id === mapHoverRegion.id) drawRegionOutline(r, false);
-      });
+      if (mapEditMode) {
+        const activeId = mapEditRegion || (mapDragRegion && mapDragRegion.id) || null;
+        (mapModel.regions || []).forEach(r => {
+          if (r.id === activeId) drawRegionOutline(r, true);
+          else if (mapHoverRegion && r.id === mapHoverRegion.id) drawRegionOutline(r, false);
+        });
+      } else if (mapHoverRegion) {
+        drawRegionOutline(mapHoverRegion, false);
+      }
     }
 
     ctx.restore();
@@ -367,5 +388,10 @@
     } else if (mapEditMode && mapHoverRegion) {
       const r = mapHoverRegion;
       drawMapTooltip(ctx, `区块 ${r.name || r.id} · L${r.level || 1}${r.derived ? ' · 派生' : ' · 手写'} · 拖动移动整块`);
+    } else if (mapHoverPolitical) {
+      drawMapTooltip(ctx, `势力 ${mapHoverPolitical.name} · 点击打开势力档案`);
+    } else if (mapHoverRegion) {
+      const place = map2dRegionPlace(mapHoverRegion);
+      drawMapTooltip(ctx, `区块 ${(place && place.name) || mapHoverRegion.name || mapHoverRegion.id} · L${mapHoverRegion.level || 1} · 点击查看地点详情`);
     }
   }

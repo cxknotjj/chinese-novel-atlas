@@ -241,6 +241,20 @@
     renderMapDetail();
   }
 
+  // 区块/势力入口统一看地点详情：走抽屉（即使地点是 L3 容器也不开局部图）；抽屉不可用回落右侧面板
+  function openMapDetail(placeId) {
+    const place = placeById.get(placeId);
+    if (!place) return;
+    if (mapMode === 'map2d' && mapModel && !mapModel.fallback && MAP_LAYOUT
+        && document.getElementById('mapDrawer') && atlasDetailView().enabled) {
+      if (typeof closePanel === 'function') closePanel();
+      mapDetailShowInfo(placeId, true);
+      mapDetailBase = mapDetailStack.length;
+      return;
+    }
+    openMapPlace(placeId);
+  }
+
   // 抽屉里点了一个地点：还能往下展开、也没到 maxDepth 的，换到它的局部图；否则显示它的详情
   function mapDetailFollow(placeId) {
     const place = placeById.get(placeId);

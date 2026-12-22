@@ -60,7 +60,7 @@
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
   let mapEditMode = false, mapDirty = false, mapEditSelected = null, mapEditRegion = null;
-  let mapHoverRegion = null, mapDragRegion = null, mapDragStart = null;
+  let mapHoverRegion = null, mapHoverPolitical = null, mapDragRegion = null, mapDragStart = null;
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;

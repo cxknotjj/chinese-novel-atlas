@@ -63,7 +63,7 @@ class EntityCardNavigationTest(unittest.TestCase):
     def _assert_graph_only_side_effects(self, base: Path, label: str):
         js = module_source(base, "graph")
         start = js.index("function select(id, opts = {})")
-        end = js.index("function renderLite(r)", start)
+        end = js.index("function renderLite(r", start)
         block = js[start:end]
         self.assertIn("const inGraph = curView === 'graph'", block,
                       f"{label}：select 应判断当前是否在图谱视图")

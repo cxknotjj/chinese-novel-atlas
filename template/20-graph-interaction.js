@@ -345,7 +345,7 @@
     });
   }
 
-  function renderLite(r) {
+  function renderLite(r, opts) {
     const kindCn = r.type === 'org' ? '势力' : r._kind === 'place' ? '地点' : '设定';
     panelBody.replaceChildren(cloneTpl('tpl-panel-lite'));
     const iconHost = panelBody.querySelector('.ent-icon-lg');
@@ -369,6 +369,28 @@
         { worldview: '世界观', golden_finger: '金手指', technique: '功法',
           item_grade: '品阶', organization_rule: '组织规则', prophecy: '预言' }[r.kind] || r.kind;
       extra.append(line);
+    }
+    const covered = opts && Array.isArray(opts.places) ? opts.places : [];
+    if (covered.length) {
+      const sec = document.createElement('div');
+      sec.className = 'lite-places';
+      const title = document.createElement('div');
+      title.className = 'sec-title';
+      title.textContent = `覆盖地点 · ${covered.length}`;
+      const row = document.createElement('div');
+      row.className = 'geo-chip-row';
+      covered.forEach(pid => {
+        const p = placeById.get(pid);
+        if (!p) return;
+        const b = tplEl('tpl-map-child-chip');
+        b.dataset.mapDetail = pid;
+        b.querySelector('.geo-chip-name').textContent = p.name;
+        b.querySelector('.geo-chip-ch').textContent = `第${p.first_ch || '—'}章`;
+        b.addEventListener('click', () => openMapDetail(pid));
+        row.append(b);
+      });
+      sec.append(title, row);
+      extra.append(sec);
     }
     panelBody.querySelector('.ent-desc').textContent = r.desc || '';
 

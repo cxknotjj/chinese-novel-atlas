@@ -148,7 +148,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - `org` 是 `entities` 里的势力；`layer` / `layers` 挂到已有地理层，**不新增层**。
 - `polygon` 必填（≥3 个 `[x,y]`，bounded 时 0–W / 0–H）；`places` 只用于归属线索覆盖检查，不参与几何生成。
 - 势力面画在地理区域之上、建筑/路线/文字之下；地图工具栏的「势力范围」开关控制显隐，切到某个地理层时只画挂在该层的势力面。
-- 点击色块打开势力档案；仍然不要把 `e_` 实体 id 写进 `places.parent`。
+- 点击色块打开势力档案，档案里列出可点的「覆盖地点」chip（点 chip 在抽屉里展示地点详情）；仍然不要把 `e_` 实体 id 写进 `places.parent`。
 - 势力名默认取多边形中心。中心会压住区域名/地点名时，代码只沿同一条中轴线上下找最近空位（横向仍居中）；位置在模型构建时一次算定，缩放不跳位。手工 `label_at` 优先。
 - `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
 - 写完势力面要回扫 L1/L2 地点的 `attrs`：`所属/归属/阵营/势力/领地/控制/占据/占领/治下` 里点名了某个 org，就应有 `political_regions` 覆盖它。只写几家宗门、漏掉联盟或控制国，`atlas_map.py audit` 会逐条提示「归属线索…没有 political_regions 覆盖」。
@@ -309,6 +309,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - 点有下辖的 L3 根开局部图、点叶子开地点详情，两者在同一个抽屉里；抽屉里不出现任何 stamp 素材，直接子地点全部出现（没坐标的列在「未定位」里）
 - 局部图里：下钻、返回上一层、在主图中定位、`Esc` 都可用；手机上是底部抽屉，下滑能关闭
 - 拖拽/平移主图不会误开抽屉（位移小于 3px 才算点击）
+- 点区块（L1/L2/子区域）在抽屉里展示该区块地点详情（L3 容器区块如青茅山也是地点详情，不开局部图）；命中顺序：节点/素材框 > 势力面 > 区块面；悬停区块/势力面有 pointer 光标 + 轻量高亮（区块虚线描边 / 势力面提亮）
 
 `window.__atlasMap.stats()` 里的 `stampsDrawn` / `glyphCount` / `stampPolicy` 可用来核对主图实际画了什么；具体数字随数据集变化，不要写死。
 

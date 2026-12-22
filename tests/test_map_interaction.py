@@ -71,5 +71,40 @@ class MapInteractionContractTest(unittest.TestCase):
                          "点击后同步 revoke 会让下载在部分浏览器被取消")
 
 
+    def test_region_and_political_click_contract(self):
+        """非编辑模式：节点 > 势力面 > 区块面；区块看地点详情，势力档案带覆盖地点入口。"""
+        ui = (VIEWER / "70-map-ui.js").read_text(encoding="utf-8")
+        detail = (VIEWER / "72-map-detail.js").read_text(encoding="utf-8")
+        graph = (VIEWER / "20-graph-interaction.js").read_text(encoding="utf-8")
+        scene = (VIEWER / "68-map-scene.js").read_text(encoding="utf-8")
+        model = (VIEWER / "50-map-model.js").read_text(encoding="utf-8")
+        # 命中顺序：先势力面、再区块；节点分支在前
+        click = ui[ui.index("const pol = mapPressNode ? null : mapPoliticalAt(mx, my);"):]
+        self.assertIn("renderLite(org, { places:", click)
+        self.assertIn("activateMapNode(mapPressNode.id)", click)
+        self.assertIn("const region = mapPickRegion(mx, my);", click)
+        self.assertIn("map2dRegionPlace(region)", click)
+        self.assertIn("openMapDetail(place.id)", click)
+        self.assertLess(click.index("renderLite(org, { places:"), click.index("mapPickRegion(mx, my)"))
+        self.assertLess(click.index("activateMapNode(mapPressNode.id)"), click.index("mapPickRegion(mx, my)"))
+        # openMapDetail：统一走抽屉地点详情（不调 mapDetailJump），抽屉不可用回落右侧面板
+        fn = detail[detail.index("function openMapDetail(placeId)"):]
+        fn = fn[:fn.index("\n  }\n") + 5]
+        self.assertIn("mapDetailShowInfo(placeId, true)", fn)
+        self.assertIn("openMapPlace(placeId)", fn)
+        self.assertNotIn("mapDetailJump", fn, "L3 容器区块也展示地点详情，不直接开局部图")
+        # 势力档案：覆盖地点 chip → openMapDetail
+        self.assertIn("function renderLite(r, opts)", graph)
+        self.assertIn("opts.places", graph)
+        self.assertIn("tpl-map-child-chip", graph)
+        self.assertIn("openMapDetail(pid)", graph)
+        # 悬停：普通模式 pointer + 区块描边 / 势力面提亮
+        self.assertIn("mapHoverPolitical = (!mapHoverNode && !mapHoverEdge && !mapEditMode) ? mapPoliticalAt(mx, my) : null;", ui)
+        self.assertIn("mapHoverPolitical = null", model)
+        self.assertIn("if (mapHoverPolitical && !mapEditMode)", scene)
+        self.assertIn("} else if (mapHoverRegion) {\n        drawRegionOutline(mapHoverRegion, false);", scene)
+        self.assertIn("点击查看地点详情", scene)
+
+
 if __name__ == "__main__":
     unittest.main()
