@@ -331,9 +331,21 @@ class ContractTest(unittest.TestCase):
                         f"没有拒绝非 schematic 模式：{report.errors[:5]}")
 
     def test_map_canvas_invalid_rejected(self):
-        report = self.check(self._load_layout(self._map_layout(canvas=[80, 80])))
-        self.assertTrue(any("canvas 必须为 [100,100]" in msg for _, msg in report.errors),
-                        f"没有拒绝非 [100,100] 画布：{report.errors[:5]}")
+        for bad in ([0, 100], [100], [-5, 100], [100, 5000], "100x100"):
+            report = self.check(self._load_layout(self._map_layout(canvas=bad)))
+            self.assertTrue(any("canvas 必须为 [W,H]" in msg for _, msg in report.errors),
+                            f"没有拒绝非法画布 {bad!r}：{report.errors[:5]}")
+
+    def test_map_wide_canvas_accepts_x_beyond_100(self):
+        places = ("p_qingyunshan", "p_zayiyuan", "p_yanwuchang", "p_houshan")
+        nodes = [self._map_node("p_dongyu", x=220, y=50)] + [self._map_node(p) for p in places]
+        report = self.check(self._load_layout(self._map_layout(canvas=[240, 100], nodes=nodes)))
+        self.assertFalse(any(rule == "地图" for rule, _ in report.errors),
+                         f"宽画布 [240,100] 不应报地图错误：{report.errors[:5]}")
+        nodes[0]["x"] = 241
+        report = self.check(self._load_layout(self._map_layout(canvas=[240, 100], nodes=nodes)))
+        self.assertTrue(any("越界" in msg for _, msg in report.errors),
+                        f"x 超过 W 未被拒绝：{report.errors[:5]}")
 
     def test_map_region_coord_out_of_range_rejected(self):
         region = self._map_region(polygon=[[120, 10], [5, 5], [60, 60]])

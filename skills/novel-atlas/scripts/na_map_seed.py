@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 
 from .common import is_num, point_in_poly
+from .contracts import canvas_size
 
 
 def _is_map_root(p: dict) -> bool:
@@ -26,14 +27,15 @@ def _hash01(text: str) -> float:
     return (sum(ord(c) * (i + 1) for i, c in enumerate(text)) % 10000) / 10000
 
 
-def _clamp_pct(v: float) -> float:
-    return max(1.0, min(99.0, v))
+def _clamp_pct(v: float, hi: float) -> float:
+    return max(1.0, min(hi - 1.0, v))
 
 
 def seed_nodes(data: dict, levels=(2,), layer: str | None = None,
                min_dist: float = 4.5) -> tuple[list[dict], list[tuple[str, str]]]:
     """从 places 给已有地图层补缺失节点；只补不覆盖，返回 (新增, 跳过原因)。"""
     ml = data.get("map_layout") or {}
+    W, H = canvas_size(ml)
     places = data.get("places") or []
     by_id = {p["id"]: p for p in places if p.get("id")}
     nodes = list(ml.get("nodes") or [])
@@ -91,8 +93,8 @@ def seed_nodes(data: dict, levels=(2,), layer: str | None = None,
         for ring in (5, 8, 12, 16, 20, 26, 32, 38, 44):
             for k in range(24):
                 ang = base + k * 2 * math.pi / 24
-                x = _clamp_pct(ax + math.cos(ang) * ring)
-                y = _clamp_pct(ay + math.sin(ang) * ring)
+                x = _clamp_pct(ax + math.cos(ang) * ring, W)
+                y = _clamp_pct(ay + math.sin(ang) * ring, H)
                 if polys and not any(point_in_poly(x, y, poly) for poly in polys):
                     continue
                 if any(math.hypot(x - ox, y - oy) < min_dist for ox, oy in occupied):
@@ -103,8 +105,8 @@ def seed_nodes(data: dict, levels=(2,), layer: str | None = None,
                 break
         if not placed:
             grid = []
-            for x in range(2, 99, 3):
-                for y in range(2, 99, 3):
+            for x in range(2, int(W) - 1, 3):
+                for y in range(2, int(H) - 1, 3):
                     if polys and not any(point_in_poly(x, y, poly) for poly in polys):
                         continue
                     if any(math.hypot(x - ox, y - oy) < min_dist for ox, oy in occupied):

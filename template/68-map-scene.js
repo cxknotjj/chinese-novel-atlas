@@ -19,10 +19,8 @@
       return type === 'none' ? 0 : atlasGlyphSize(n.rank || 2, rect) * mapZoomScale();
     };
     nodes.forEach(n => { markerSizes[n.id] = markerSizeOf(n); });
-    // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
-    // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
-    // L3（城 / 岛 / 山）的门槛抬到 1.15×：100% 下十来个这样的名字挤在一起谁也读不出来；
-    // rank1 的主要地点不受门槛限制，始终参与避让。
+    // 分层标注：缩放越远留下的名字层级越高；低于本层门槛直接收起，不参与避让。
+    // L3 门槛 1.15×；rank1 主要地点不受门槛限制，始终参与避让。
     const LABEL_ZOOM_FLOOR = { 1: 0, 2: 0.6, 3: 1.15, 4: 1.4 };
 
     // 1) 纸底 + 内框
@@ -107,9 +105,8 @@
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
-      // 区域名只定一个固定锚点：一级地区有 label_at 就用它，其余一律取面的视觉中心。
-      // 不设备用位、不做逐帧避让——缩放或周围标签变化都不会让名字跳位置；
-      // 固定位与别的文字/标记冲突时宁可隐藏，也不换地方。
+      // 区域名只定一个固定锚点：一级地区用 label_at，其余取面的视觉中心。
+      // 不设备用位、不做逐帧避让；固定位冲突时宁可隐藏也不换地方。
       const center = (lv === 1 && r.label_at) ? null : atlas2dRegionLabelPoint(r.polygon);
       const anchor = (lv === 1 && r.label_at)
         ? atlasWorldScreen(r.label_at)
@@ -135,8 +132,7 @@
       ctx.font = `${n.rank === 1 ? '600 ' : ''}${font}px -apple-system,"PingFang SC",sans-serif`;
       const tw = ctx.measureText(n.name).width;
       ctx.restore();
-      // 名字固定贴在建筑/标记底边下方，水平对齐中轴线。
-      // 不提供上方等备用位：位置只由地物自身决定，缩放或避让都不会让名字换位；
+      // 名字固定贴在建筑/标记底边下方、水平对齐中轴线；不提供备用位，
       // 固定位被别的文字/标记占住时宁可隐藏。
       const sb = n._stampBox;
       const bottom = sb ? sb.y + sb.h : s.y + size / 2;
@@ -155,10 +151,8 @@
     });
     routeLabels.forEach(l => { if (onStage(l.x, l.y, 12)) candidates.push(l); });
 
-    // 标记 icon 的保留框：文字不得压住别的标记；rank3 在远景不占位；
-    // 区域层节点不再画小点，不占标签位置。
-    // 配了建筑素材的节点已由素材框占位，不再按放大的图标半径重复占位，
-    // 否则缩放后图标框会把周围文字全部挤掉。
+    // 标记保留框：文字不得压住别的标记；rank3 远景不占位，区域层节点不占位；
+    // 已配素材的节点由素材框占位，不按图标半径重复占位。
     const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) && !gone(n) &&
       !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
       const s = atlasNodeScreen(n);

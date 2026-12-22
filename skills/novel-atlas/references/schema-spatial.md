@@ -116,20 +116,20 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | ----------------------- | ------------------------------------------------------------------------------ |
 | `mode`                  | 必填，固定 `schematic`                                                              |
 | `note`                  | 必填，≤120 字，必须含「示意」或「非经纬度」（只写「叙事导航」会告警，不阻断构建）                                                  |
-| `canvas`                | 必填，`[w,h]`，固定 `[100,100]`（生成画布归一化基准）                                                 |
-| `canvasMode`            | 可选，`bounded`（默认）/ `free`。生成阶段坐标应落在 0–100；编排把节点/区块拖出 0–100 后导出会自动写 `free`，此时校验与显示不再限制 0–100（只要求有限数字），取景按「0–100 ∪ 内容包围盒」，派生区域面随内容范围扩展 |
+| `canvas`                | 必填，`[W,H]` 两个数字（20–1000），默认 `[100,100]`；`bounded` 坐标范围 `0–W / 0–H`，原点左上 |
+| `canvasMode`            | 可选，`bounded`（默认）/ `free`。`bounded` 坐标 0–W / 0–H；编排拖出画布后导出自动写 `free`，此时只要求有限数字，取景按「画布 ∪ 内容包围盒」，派生区域面随内容范围扩展 |
 | `regions[].id`          | `r_` 前缀，唯一                                                                     |
 | `regions[].name`        | 非空；应与 `layer` 指向地点的原名一致，不派生「大陆」「海域」等后缀；校验只查 `layer` 存在，一致性由作者保证                                        |
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id，且只接受 **L1/L2**（`layer` 是层归属，不是包含关系）；指向 L3+ 的整条区域会被丢弃、`atlas_map.py audit` 报 error |
-| `regions[].polygon`     | ≥3 个 `[x,y]`，每点 0–100（`canvasMode: free` 时为任意有限数字）                                                          |
+| `regions[].polygon`     | ≥3 个 `[x,y]`（bounded 时 0–W / 0–H；`free` 任意有限数字）                                                          |
 | `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`，`--islands on/off` 可覆盖 |
-| `regions[].label_at`    | 可选 `[x,y]`，0–100；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
+| `regions[].label_at`    | 可选 `[x,y]`（bounded 时 0–W / 0–H）；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
 | `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 的面默认由可见 L3 根地标推导，手写 `polygon` 只当上限与兜底（见下「主图双尺度」） |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
 | `regions[].baseOpacity` | 可选 0–1；L1 底形透明度，默认 land 0.42、sea/void 0.5                                      |
 | `nodes[].place`         | 必填，必须是已有 `places` id；同一 place 只能出现一次                                           |
-| `nodes[].x` / `y`       | 必填，0–100（生成画布；`canvasMode: free` 时为任意有限数字）                                                                       |
+| `nodes[].x` / `y`       | 必填，bounded 时 0–W / 0–H（`free` 任意有限数字）                                                                       |
 | `nodes[].layer`         | 可空；若有必须是已有 `places` id                                                         |
 | `nodes[].rank`          | 可选，1=关键（低缩放显示）、2=次级、3=细节；默认 2                                                  |
 | `nodes[].label`         | 可选布尔，默认 `true`（受 LOD 控制）                                                       |
@@ -139,7 +139,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `political_regions[].name` | 可选显示名，缺省取 org 的 name                                                          |
 | `political_regions[].layer` / `layers` | 挂靠的地理层（已有 `places` id）。不新增地图层；切层时按这里过滤                          |
 | `political_regions[].places` | 可选，势力控制的地点 id；用于归属线索覆盖检查，不再用于计算几何                                       |
-| `political_regions[].polygon` | 必填，≥3 个 0–100 的 `[x,y]`                                                              |
+| `political_regions[].polygon` | 必填，≥3 个 `[x,y]`（bounded 时 0–W / 0–H）                                                              |
 | `political_regions[].color` / `opacity` | 可选色值与 0–1 透明度；缺省用内置势力色板                                                      |
 | `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点                                                      |
 
@@ -149,7 +149,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 #### terrain（可选，2D 会渲染）
 
-`terrain` 是示意 2D 的代码地形层。山脊默认摆 `terrain_ridge_01` 手绘 stamp；河流、湖泊、岛链由代码绘制。坐标 0–100：
+`terrain` 是示意 2D 的代码地形层。山脊默认摆 `terrain_ridge_01` 手绘 stamp；河流、湖泊、岛链由代码绘制。坐标 bounded 时 0–W / 0–H：
 
 ```json
 "terrain": {
@@ -161,9 +161,9 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 | 字段         | 规则                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------ |
-| `ridges[]` | 可选山脉脊线：`points` 为 ≥2 个 `[x,y]` 折线点，0–100；`width` 线宽；`region` 可空，若有必须是已有 `regions[].id`；`name` 可空 |
-| `rivers[]` | 可选河流：`points` 折线点 0–100；`width` 线宽；`region` 可空；`name` 可空                                         |
-| `lakes[]`  | 可选湖泊：`polygon` ≥3 个 `[x,y]`，0–100；`region` 可空                                                    |
+| `ridges[]` | 可选山脉脊线：`points` 为 ≥2 个 `[x,y]` 折线点（0–W / 0–H）；`width` 线宽；`region` 可空，若有必须是已有 `regions[].id`；`name` 可空 |
+| `rivers[]` | 可选河流：`points` 折线点（0–W / 0–H）；`width` 线宽；`region` 可空；`name` 可空                                         |
+| `lakes[]`  | 可选湖泊：`polygon` ≥3 个 `[x,y]`（0–W / 0–H）；`region` 可空                                                    |
 
 `terrain` 缺失不报错；`atlas.terrainStamps=false` 时山脊回退代码墨线。编排拖拽时地形归属只看地点 level：按 `name` 匹配同名或包含完整地点名（≥2 字）的地点，再沿 `places.parent` 判断是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；不读取 `region` 判断拖拽归属，匹配不到地点的地形视为全局装饰。`region` 仍可写，用于图层过滤与校验。
 
@@ -180,7 +180,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `routes[].s` / `t` | 必填，必须是已有 `places` id                           |
 | `routes[].kind`    | 枚举 `portal` / `travel_path` / `road` / `river` |
 | `routes[].id`      | 可选；`time_slices[].routes` 用它引用这条路线（不写 id 时该切片只能按节点可见性过滤） |
-| `routes[].curve`   | 可选 `[x,y]` 控制点列表，0–100；无则自动弧度                  |
+| `routes[].curve`   | 可选 `[x,y]` 控制点列表（0–W / 0–H）；无则自动弧度                  |
 | `routes[].label`   | 可选短语，如 `古传送阵`、`一天一夜`                           |
 
 网页端把 `s/t` 点列和 `curve` 一起做 Catmull-Rom 平滑，按 `kind` 区分线型、端点、虚线和箭头。`routes` 缺失则不画航路；弯曲虚线表达的是传送/航线，**不是可测量的距离**。
@@ -262,7 +262,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | ----------------------------- | ------------------------------------------------------ |
 | `asset`                       | 必填，必须是 manifest 中 `web: true` 的资产之一                    |
 | `attach`                      | 可选，必须是已有 `places` id；吸附到节点坐标，节点被层筛选隐藏时整个 stamp 一并隐藏    |
-| `x` / `y`                     | 无 `attach` 时必填，0–100 绝对坐标                              |
+| `x` / `y`                     | 无 `attach` 时必填，bounded 时 0–W / 0–H                              |
 | `w`                           | 可选，占画布宽百分比；默认按资产类型（地形 14 / 水 10 / 建筑 2.25 / 植被 6 / 景物 4.5）；建筑类景物（`geo_l4_grand_hall_01`、`geo_l3_market_01`、`geo_l3_town_01`）默认 2.25。`attach` 到节点时实际宽度 = `w` × 1.4；建筑/景物建议 3–5.5，> 6 会显得过大（审计提示）。自动配图另乘 rank / L4 系数 |
 | `opacity`                     | 可选 0–1，默认 0.86                                         |
 | `rotation`                    | 可选，角度                                                  |
@@ -293,7 +293,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 规则：
 
 - L1 只用底形，L2 只用区域水洗，都不自动配楼；
-- L4 在主图不配楼，只保留符号；嵌套 L3 不上主图（不配楼、不画符号、不出标签），只存在于父级的局部图；
+- L4 与嵌套 L3 不上主图（不配楼、不画符号、不出标签），只存在于父级的局部图；显式 attach 或 `attrs.mainStamp: true` 例外；
 - 名额内的优先级：`rank: 1` → 有下辖（`kids > 0`）→ `first_ch` 更早 → `place.id` 稳定排序；配不出图的地点（山脉、谷这类）不占名额；
 - 自动配图优先读 `places[].type`：从 manifest 里同 `place_type` 的素材池按地点 id 哈希固定选一张（同一地点刷新/重建不换图）；没有 `type` 或该类型暂无素材时回退旧的地名正则规则；
 - 没有楼的地点用几何符号表达类型，大小只看 `rank`，颜色只表达分支（陆/海/界面）或势力：方 = 城/镇/村，三角 = 宗门/殿/观，菱 = 秘境/洞府/遗迹，圆 = 岛/礁，点 = 普通地点；
@@ -355,7 +355,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 #### 示意坐标 ≠ 证据坐标（含纸面免责）
 
 - `map_layout` 的坐标是**人工/自动近似摆放**，用于叙事导航，**不是原文方位证据**；只有 `spatial_relations` 里的 `direction` / `distance` 才是原文方位证据。
-- **生成在 0–100 内，显示与编排不受限**：生成阶段（含 `seed`）的初始坐标仍写在 0–100 生成画布内，默认 `canvasMode: "bounded"` 下越界会被 audit/validate 拦下；编排时把节点或区块拖出 0–100 后，导出自动写入 `canvasMode: "free"`，页面取景按「0–100 ∪ 内容包围盒」适配、L2 像素场区域面随内容范围扩展，`apply-layout` 与构建校验也不再按 0–100 拦截。
+- **生成在画布内，显示与编排不受限**：生成阶段（含 `seed`）初始坐标写在 `0–W / 0–H` 内，`bounded` 下越界会被 audit/validate 拦下；编排把节点/区块拖出画布后导出自动写入 `canvasMode: "free"`，取景按「画布 ∪ 内容包围盒」适配、L2 像素场区域面随内容范围扩展，`apply-layout` 与校验不再按画布拦截。宽画布（如 `[240,100]`）下 100% 仍是整张画布适配，放大后可横向拖拽。
 - 示意 2D 不受“无证据不得摆方位”约束：可以只尊重 `places.parent` 包含关系；原文没写方位时允许随机/自动摆放，但必须做碰撞避让，不得压住建筑 stamp、题签和其他节点标签。随机坐标仍不是证据。
 - 节点若在 `spatial_relations` 里存在 `kind ∈ {direction, distance}` 且以它为端点 → 徽标 `有原文方位证据`；其余节点 → 徽标 `近似摆放`。
 - 示意坐标不写回 `places`，不进证据方位/拓扑的约束求解；不得渲染成证据坐标，不得显示比例尺/经纬网。
@@ -365,7 +365,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 规则标签「地图」。规则类别如下（error/warning 具体条数以 `validate.py` 实际实现为准）：
 
-- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[100,100]`；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或坐标越出 0–100；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–100；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出 0–100；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
+- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[W,H]`（20–1000）；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或越出 0–W / 0–H；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–W / 0–H；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出画布；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
 - **warning 类别**：`label_at` 坐标越界或格式异常；`rank` / `label` 取值非法。`terrain` 缺失不触发回退告警。
 
 ### validate 空间规则
@@ -413,7 +413,7 @@ merge 行为：
 - 不把「旁边」「不远处」「一天路程」折算成里数或像素距离。
 - 不给 `spatial_relations` 编方位；没有原文句子就不写、不进证据方位。示意 2D 可以随机摆放无证据地点，但随机坐标不是证据。
 - 不把 `map_layout` 示意坐标当证据坐标；不显示比例尺/经纬网，罗盘只作装饰。空图上不存在任何地形，不得补成原文没有的山脉、河流、海岸轮廓；`terrain` 是装饰性示意，只在数据显式给出时绘制，不得按原文没有的地形补骨架或把它当原文地理。
-- 生成阶段仍应把初始坐标写在 0–100 生成画布内；只有编排结果（`canvasMode: "free"`）才允许坐标越界，不要为了省事手写 `free` 绕过生成约束。
+- 生成阶段仍应把初始坐标写在 `0–W / 0–H` 画布内；只有编排结果（`canvasMode: "free"`）才允许越界，不要手写 `free` 绕过生成约束。
 
 <!-- BEGIN spatial-contract -->
 ### 契约速查（由 `novel_atlas/map/contracts.py` 生成）
@@ -436,13 +436,13 @@ merge 行为：
 | 契约项 | 允许值 / 约束 | 默认 |
 |---|---|---|
 | `map_layout.mode` | 固定 `schematic` | — |
-| `map_layout.canvas` | 固定 `[100, 100]`（生成画布基准） | — |
-| `map_layout.canvasMode` | `bounded` / `free`；`free` 时坐标允许超出 0–100（只要求有限数字），编排导出越界时自动写入 | `bounded` |
+| `map_layout.canvas` | `[W,H]` 两个数字，各在 `20–1000`；`bounded` 坐标范围 `0–W / 0–H`（默认 `[100, 100]`，旧数据不变） | `[100, 100]` |
+| `map_layout.canvasMode` | `bounded` / `free`；`free` 时坐标允许超出 `0–W / 0–H`（只要求有限数字），编排导出越界时自动写入 | `bounded` |
 | `map_layout.note` | ≤120 字，含「示意」或「非经纬度」 | — |
 | `regions[].shape` | `land` / `sea` / `void` | — |
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
-| `regions[].polygon` | ≥3 个 0–100 的 `[x,y]` | — |
-| `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
+| `regions[].polygon` | ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） | — |
+| `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
 | `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖 | 按 level |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |

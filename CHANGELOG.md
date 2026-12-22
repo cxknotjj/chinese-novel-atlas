@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.22.0 — 2026-12-22
+
+**地图画布支持可变宽高（宽画布）；L4 与嵌套 L3 收进局部图抽屉，不再画在主图。**
+
+### 地图与数据
+
+- **可变画布 `[W,H]`**：`map_layout.canvas` 从固定 `[100,100]` 放开为两个数字（`20–1000`，默认 `[100,100]`）；`bounded` 坐标范围改为 `0–W / 0–H`，`audit` / `validate` / `seed` / `regen` / `organic` / `derived` 与前端取景、像素场世界范围、节点夹取、越界判定、自由画布并集全部按画布宽高计算。旧 `[100,100]` 数据行为不变；100% 仍表示整张画布适配舞台，宽画布放大后可横向拖拽查看。
+- **宽画布下的蛊真人**：`canvas` 改为 `[240,100]`，522 个地点全部有归属——9 个区域入口由区域面承载，513 个地点进 `nodes`；realm 5 个顶层（黑天、太古白天、至尊仙窍、光阴长河、怜云福地）与中土自动补区域壳；逆流河、小青天等缺失地点补齐并用 `map_organic.py --seed 7 --all` 重排（12 区块 / 513 节点，audit 0 错误、0 几何 warning）。
+- **主图只展示主要地点**：L4 与嵌套 L3 默认 `mainHidden`（不配楼、不画符号、不出标签），只在局部图抽屉里显示；显式 `attach` 与 `attrs.mainStamp: true` 例外。局部图仍用全部 nodes 坐标分区。
+- **单节点 L1 底形**：`organic.py::generate_region_organic` 允许 1–2 个子树节点的 L1 生成有机底形（无下辖的中土、怜云福地需要区域壳）。
+- **测试与文档**：新增 `tests/test_map_canvas.py`；`tests/test_map_two_scale.py` / `tests/test_validate.py` 更新；`schema-spatial.md`（契约速查由 `contracts.py` 生成）、`web-contract.md`、`map.md` 同步。
+
 ## 4.21.0 — 2026-12-20
 
 **`map_organic.py --all` 一键重生成整张 2D 地图（可选）。**

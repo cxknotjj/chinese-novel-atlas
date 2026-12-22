@@ -83,6 +83,7 @@ class StampPolicyTest(unittest.TestCase):
         self.assertFalse(out["nodes"]["p_c_cun"]["landmark"])
         self.assertIsNone(stamped(out, "p_c_cun"), "L4 不该在主图贴 stamp")
         self.assertTrue(out["nodes"]["p_c_jie"]["mainHidden"], "嵌套 L3 只进父级的局部图")
+        self.assertTrue(out["nodes"]["p_c_cun"]["mainHidden"], "L4 收进局部图抽屉，主图不画")
         self.assertIsNone(stamped(out, "p_c_jie"))
         self.assertIsNone(stamped(out, "p_guo"), "L2 是区域面，不贴 stamp")
 
@@ -814,7 +815,7 @@ class FreeCanvasAuditTest(unittest.TestCase):
         nodes = [dict(n) for n in FLAT_NODES]
         nodes[0]["x"] = 128
         data = book(FLAT, nodes)
-        self.assertTrue(any("x / y 必须是 0–100" in e
+        self.assertTrue(any("x / y 必须是 0–W / 0–H" in e
                             for e in atlas_map.audit_data(data, ROOT)["errors"]))
         data["map_layout"]["canvasMode"] = "free"
         self.assertEqual(atlas_map.audit_data(data, ROOT)["errors"], [])

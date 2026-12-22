@@ -12,8 +12,8 @@ from .common import num
 
 # 空间关系与 2D 示意布局的枚举/范围统一来自 map.contracts（与地图审计共用）。
 from novel_atlas.map.contracts import (
-    CANVAS_MODES, MAP_MODE, MARKER_TYPES, REGION_SHAPES as MAP_SHAPES,
-    ROUTE_KINDS, TERRAIN_KEYS,
+    CANVAS_MAX, CANVAS_MIN, CANVAS_MODES, MAP_MODE, MARKER_TYPES, REGION_SHAPES as MAP_SHAPES,
+    ROUTE_KINDS, TERRAIN_KEYS, canvas_size, canvas_valid,
 )
 from novel_atlas.map.spatial import check_spatial_relations
 
@@ -126,13 +126,18 @@ def check_map_layout(data, report, index):
             def in_canvas(v):
                 return num(v) and 0 <= v <= 100
 
-            def in_coord(v):
-                # 生成态（bounded）严格 0–100；自由画布（free，编排拖出后自动标记）只要求有限数字
-                return num(v) and (free_canvas or 0 <= v <= 100)
+            def in_x(v):
+                return num(v) and (free_canvas or 0 <= v <= W)
+
+            def in_y(v):
+                return num(v) and (free_canvas or 0 <= v <= H)
+
+            def in_pct(v):
+                return num(v) and 0 <= v <= 100
 
             def check_point(pt, where):
                 if (not isinstance(pt, list) or len(pt) != 2
-                        or not in_coord(pt[0]) or not in_coord(pt[1])):
+                        or not in_x(pt[0]) or not in_y(pt[1])):
                     report.err("地图", f"{where} 坐标越界或格式错误：{pt}")
                     return False
                 return True
@@ -168,10 +173,9 @@ def check_map_layout(data, report, index):
                                        "可能把示意坐标说成精确坐标")
 
             canvas = layout.get("canvas")
-            if (not isinstance(canvas, list) or len(canvas) != 2
-                    or not num(canvas[0]) or canvas[0] != 100
-                    or not num(canvas[1]) or canvas[1] != 100):
-                report.err("地图", f"canvas 必须为 [100,100]，当前 {canvas}")
+            if not canvas_valid(canvas):
+                report.err("地图", f"canvas 必须为 [W,H]（{CANVAS_MIN}–{CANVAS_MAX} 的两个数字），当前 {canvas}")
+            W, H = canvas_size(layout)
 
             canvas_mode = layout.get("canvasMode", "bounded")
             if canvas_mode not in CANVAS_MODES:
@@ -234,9 +238,9 @@ def check_map_layout(data, report, index):
                 elif place_id in node_places:
                     report.err("地图", f"节点 place 重复：{place_id}")
                 node_places.add(place_id)
-                if not in_coord(node.get("x")):
+                if not in_x(node.get("x")):
                     report.err("地图", f"节点 {place_id or where} x 越界：{node.get('x')}")
-                if not in_coord(node.get("y")):
+                if not in_y(node.get("y")):
                     report.err("地图", f"节点 {place_id or where} y 越界：{node.get('y')}")
                 if node.get("layer") and node["layer"] not in place:
                     report.err("地图", f"{where} layer 不存在：{node['layer']}")
@@ -355,7 +359,7 @@ def check_map_layout(data, report, index):
                             if title.get("direction") not in (None, "vertical", "horizontal"):
                                 report.err("地图", f"atlas.title.direction 越界：{title.get('direction')}")
                             for key in ("x", "y"):
-                                if title.get(key) is not None and not in_coord(title[key]):
+                                if title.get(key) is not None and not in_pct(title[key]):
                                     report.err("地图", f"atlas.title.{key} 越界：{title[key]}")
                             if title.get("size") is not None and not (num(title["size"]) and 1 <= title["size"] <= 8):
                                 report.err("地图", f"atlas.title.size 越界：{title.get('size')}")
@@ -368,7 +372,7 @@ def check_map_layout(data, report, index):
                             if not (isinstance(seal.get("ch"), str) and len(seal["ch"]) == 1):
                                 report.err("地图", "atlas.seal.ch 必须是单字")
                             for key in ("x", "y"):
-                                if seal.get(key) is not None and not in_coord(seal[key]):
+                                if seal.get(key) is not None and not in_pct(seal[key]):
                                     report.err("地图", f"atlas.seal.{key} 越界：{seal[key]}")
 
                     compass = atlas.get("compass")
@@ -377,7 +381,7 @@ def check_map_layout(data, report, index):
                             report.err("地图", "atlas.compass 必须是对象或 false")
                         else:
                             for key in ("x", "y"):
-                                if compass.get(key) is not None and not in_coord(compass[key]):
+                                if compass.get(key) is not None and not in_pct(compass[key]):
                                     report.err("地图", f"atlas.compass.{key} 越界：{compass[key]}")
                             if compass.get("size") is not None and not in_canvas(compass["size"]):
                                 report.err("地图", f"atlas.compass.size 越界：{compass['size']}")
@@ -414,7 +418,7 @@ def check_map_layout(data, report, index):
                                 if attach is not None:
                                     if attach not in node_places:
                                         report.err("地图", f"{where} attach 不存在：{attach}")
-                                elif not (in_coord(st.get("x")) and in_coord(st.get("y"))):
+                                elif not (in_x(st.get("x")) and in_y(st.get("y"))):
                                     report.err("地图", f"{where} 缺少 attach 或合法 x/y")
                                 if st.get("layer") and st["layer"] not in place:
                                     report.err("地图", f"{where} layer 不存在：{st['layer']}")

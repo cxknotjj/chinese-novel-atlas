@@ -13,7 +13,7 @@ import math
 from .common import point_in_poly, poly_centroid, ray_poly_radius
 from .contracts import (REGION_BULGE_GRID, REGION_BULGE_HALF_WIDTH, REGION_BULGE_MARGIN,
                         REGION_BULGE_PLATEAU, REGION_BULGE_STEP_DEG, REGION_MIN_HEIGHT,
-                        REGION_MIN_WIDTH, STAMP_POLICIES)
+                        REGION_MIN_WIDTH, STAMP_POLICIES, canvas_size)
 from .overlap import _region_place
 
 STAMP_SCALE = 1.4
@@ -781,9 +781,10 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
             apply_single(small, big, cand_x, cand_y)
 
     if ml.get("canvasMode", "bounded") != "free":
+        W, H = canvas_size(ml)
         for n in nodes:
-            n["x"] = max(2.0, min(98.0, n["x"]))
-            n["y"] = max(3.0, min(97.0, n["y"]))
+            n["x"] = max(2.0, min(W - 2.0, n["x"]))
+            n["y"] = max(3.0, min(H - 3.0, n["y"]))
 
     # L4 收进最近的 L3+ 祖先
     node_by_id = {n["id"]: n for n in nodes}

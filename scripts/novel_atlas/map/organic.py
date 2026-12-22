@@ -13,7 +13,7 @@ import math
 import random
 
 from .common import point_in_poly, poly_centroid, ray_poly_radius
-from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH, REGION_NODE_CLEAR
+from .contracts import REGION_MIN_HEIGHT, REGION_MIN_WIDTH, REGION_NODE_CLEAR, canvas_size
 from .derived import ensure_min_size
 from .overlap import _region_place, is_descendant
 
@@ -131,7 +131,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
                             pad=2.4, max_bays=3, max_islands=4,
                             islands=None, seed=None,
                             avoid_polys=None, main_avoid_polys=None,
-                            contain_poly=None, n_ang=360):
+                            contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0):
     """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
 
     `islands` 为 None 时按区域自身地点 level 判断：仅 L1 生成岛链，其余 level 不生成；
@@ -147,10 +147,10 @@ def generate_region_organic(region, nodes, places, by_id, *,
     else:
         with_islands = bool(islands)
     pts = _subtree_nodes(own["id"], nodes, by_id)
-    if len(pts) < 3:
+    if len(pts) < 1:
         return None
     h = _hull(pts)
-    if len(h) < 3:
+    if len(h) < 1:
         return None
     xs = [p[0] for p in h]
     ys = [p[1] for p in h]
@@ -279,10 +279,10 @@ def generate_region_organic(region, nodes, places, by_id, *,
         dist = ray_poly_radius(main_ring, cx, cy, math.cos(th), math.sin(th)) + rng2.uniform(2.2, 4.5) + size
         x = cx + math.cos(th) * dist
         y = cy + math.sin(th) * dist
-        if not (3.5 <= x <= 96.5 and 3.5 <= y <= 96.5):
+        if not (3.5 <= x <= canvas_w - 3.5 and 3.5 <= y <= canvas_h - 3.5):
             continue
         blob = _make_island(x, y, size, rng2)
-        if any(not (0 <= p[0] <= 100 and 0 <= p[1] <= 100) for p in blob):
+        if any(not (0 <= p[0] <= canvas_w and 0 <= p[1] <= canvas_h) for p in blob):
             continue
         if any(point_in_poly(p[0], p[1], poly) for p in blob for poly in others):
             continue
@@ -347,6 +347,7 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
     regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
+    W, H = canvas_size(layout)
     if include_missing_l1:
         regions = _ensure_l1_regions(layout, places, nodes, by_id, region_ids)
     targets = [r for r in regions
@@ -452,7 +453,8 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
         out = generate_region_organic(r, nodes, places, by_id,
                                       islands=islands, seed=seed,
                                       avoid_polys=avoid, main_avoid_polys=main_avoid,
-                                      contain_poly=contain_poly, **options)
+                                      contain_poly=contain_poly,
+                                      canvas_w=W, canvas_h=H, **options)
         if not out:
             continue
         old_poly, old_parts = r.get("polygon"), r.get("parts")

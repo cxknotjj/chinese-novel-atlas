@@ -3499,8 +3499,7 @@
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
   const ATLAS_STAMP_SCALE = 1.4;
-  // 显式 stamp 没写 w 时的默认宽度（画布宽百分比）：绘制、碰撞框、地图编辑器挂建筑共用。
-  // 建筑类默认 2.25（attach 后约画布宽 3.15%）；其他景物保持 4.5。
+  // 显式 stamp 没写 w 的默认宽度（画布宽 %）：建筑类 2.25，其他 4.5。
   const ATLAS_STAMP_DEFAULT_W = { terrain: 14, water: 10, architecture: 2.25, vegetation: 6, stamp: 4.5 };
   const ATLAS_BUILDING_STAMP_IDS = new Set(['geo_l3_market_01', 'geo_l3_town_01', 'geo_l4_grand_hall_01']);
   const ATLAS_BUILDING_STAMP_DEFAULT_W = 2.25;
@@ -3510,10 +3509,17 @@
     if (asset.type === 'stamp' && ATLAS_BUILDING_STAMP_IDS.has(asset.id)) return ATLAS_BUILDING_STAMP_DEFAULT_W;
     return ATLAS_STAMP_DEFAULT_W[asset.type] || 5;
   }
-  // 自由画布：canvasMode === 'free' 时坐标不再夹在 0–100 生成画布内（编排拖出后自动标记）。
+  // 自由画布：canvasMode === 'free' 时坐标不再夹在 0–W / 0–H 画布内（编排拖出后自动标记）。
   function atlasFreeCanvas() {
     return !!(MAP_LAYOUT && MAP_LAYOUT.canvasMode === 'free');
   }
+  // 画布尺寸：canvas = [W, H]（默认 [100,100]）；bounded 范围 0–W / 0–H
+  function canvasSizeOf(l) {
+    const c = l && l.canvas;
+    return Array.isArray(c) && c.length === 2 && c.every(v => typeof v === 'number' && isFinite(v) && v > 0)
+      ? { w: c[0], h: c[1] } : { w: 100, h: 100 };
+  }
+  function atlasCanvasSize() { return canvasSizeOf(MAP_LAYOUT); }
 
   const mapSubtreeCache = new Map();
   function mapSubtree(rootId) {
@@ -3528,9 +3534,7 @@
 
   /* ---------- 编排模式：节点/区块刚性平移（子树联动） ---------- */
 
-  // 地形归属只看地点 level：用 name 匹配同名或包含完整地点名（≥2 字）的地点，
-  // 再沿 places.parent 判断该地点是否在拖拽子树内（如「月牙湖」→ 月牙湖地点 → 北原）；
-  // 不读取 region 字段，匹配不到地点的地形视为全局装饰。
+  // 地形归属：name 匹配地点（同名或含完整地点名 ≥2 字），沿 places.parent 判是否在拖拽子树内；不读 region。
   function map2dTerrainInBlock(inBlock) {
     let nameIdx = null;
     const nameIndex = () => {
@@ -3962,8 +3966,7 @@
     map2dTranslateModel(rootId, regionId, dx, dy);
     mapRefreshLocalRegions(rootId, regionId);
   }
-  // 区域对应的地点：区域名就是层根名时用层根；否则允许指向层内子地点
-  // （如 `layer: p_nanjiang`、`name: 青茅山` 的南疆子区域），父区块包住子区域不算同 level 重叠。
+  // 区域对应地点：名=层根名用层根，否则可指向层内子地点（如 layer: p_nanjiang、name: 青茅山）。
   function map2dRegionPlace(r) {
     if (!r || !r.layer) return null;
     const layerP = placeById.get(r.layer);
@@ -4001,7 +4004,7 @@
     });
     return best;
   }
-  // 区块归属地点的同父其他分支节点：地点链包含父地点、但不在归属地点子树内（排除父地点自身）。
+  // 区块归属地点的同父其他分支节点：地点链含父地点但不在归属子树内。
   function map2dRegionForbiddenNodes(region, nodes) {
     const own = map2dRegionPlace(region);
     if (!own) return [];
@@ -4016,8 +4019,7 @@
     });
     return out;
   }
-  // 素材框避让时把节点限制在所属手写区块内：从旧位置（在区块内）到新位置二分找边界，
-  // 只允许沿这条线段走到仍落在多边形内的最远点；无手写区块的节点不受此约束。
+  // 素材框避让把节点限制在所属手写区块内：沿旧→新线段二分找仍在多边形内的最远点。
   function map2dClampPointToPoly(poly, oldX, oldY, newX, newY) {
     if (!Array.isArray(poly) || poly.length < 3) return [newX, newY];
     if (atlas2dPolyContains([newX, newY], poly)) return [newX, newY];
@@ -4262,8 +4264,7 @@
     try { localStorage.removeItem(mapStorageKey()); } catch (err) { /* 忽略 */ }
   }
   function mapLayerList() {
-    // 只收显式标出的地图层：某国 / 某海域 / 某秘境。后端 layers 里
-    // 还会带出邻国 A、邻国 B这些节点根，不能全塞进层下拉。
+    // 只收显式标出的地图层；后端 layers 里的邻国节点根不塞进层下拉。
     const declared = ((D._mapLevels || {}).layers || [])
       .map(l => placeById.get(l.id)).filter(p => p && p.map_layer);
     let roots = declared;
@@ -4396,8 +4397,7 @@
       }
       return out;
     }
-    // 沿质心方向外扩「固定的世界距离」。不要按包围盒等比放大：
-    // 那样小容器会被放大好几倍，区块面比里面的建筑大出一圈甚至几圈。
+    // 沿质心方向外扩固定世界距离；不按包围盒等比放大，免得小容器的面比建筑大出几圈。
     let cx = 0, cy = 0;
     hull.forEach(p => { cx += p[0]; cy += p[1]; });
     cx /= hull.length; cy /= hull.length;
@@ -4410,8 +4410,7 @@
   }
   const ATLAS_REGION_ROUND_RADIUS = 2.2;
   const ATLAS_REGION_NODE_CLEAR = 1.0;
-  // 区域边界圆角：只圆凸顶点，曲线经过原顶点并向外微凸（包含原多边形，
-  // 不切掉区块内节点）；圆角后的多边形就是渲染、描边、重叠与包含检测共用的唯一几何。
+  // 区域边界圆角：只圆凸顶点，曲线过原顶点并向外微凸（包含原多边形）；圆角后是渲染/重叠/包含共用几何。
   function atlasRoundPolygon(poly, radius = ATLAS_REGION_ROUND_RADIUS) {
     if (!Array.isArray(poly) || poly.length < 3) return Array.isArray(poly) ? poly.map(p => [p[0], p[1]]) : [];
     const n = poly.length;
@@ -4460,9 +4459,7 @@
     }
     return a / 2;
   }
-  /** 区域名的「正居中」锚点（世界坐标 0–100）。
-      优先用包围盒中心：它才是视觉上的正中，面积质心会被宽的一侧拉偏；
-      包围盒中心落在面外（凹形）时退回面积质心；都不可用返回 null。 */
+  /** 区域名「正居中」锚点：优先包围盒中心；落在凹形面外时退回面积质心；不可用返回 null。 */
   function atlas2dRegionLabelPoint(poly) {
     if (!Array.isArray(poly) || poly.length < 3) return null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -4495,14 +4492,11 @@
     return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : 2;
   }
 
-  /** 主图 stamp 决策：给每个节点定 mainStamp = 'explicit' | 'auto' | null。
-      显式 atlas.stamps[].attach 永远优先，任何 level 都画；
-      自动配图按 stampPolicy：
-        all        改动前的行为——L3/L4 等一律尝试自动配图；
-        landmarks  只给 L3 根（没有 L3 祖先；attrs.mainStamp 可强制），同一 L2 下与显式合计最多 maxPerRegion 张；
-        containers 只给有下辖的 L3 根，上限同上；
-        none       不自动配图，只画标记。
-      上限内的优先级：rank 1 → 有下辖 → first_ch 更早 → place.id 稳定排序。 */
+  /** 主图 stamp 决策：mainStamp = 'explicit' | 'auto' | null。
+      显式 attach 永远优先，任何 level 都画；自动配图按 stampPolicy：
+        all 旧行为全尝试；landmarks 只给 L3 根（attrs.mainStamp 可强制），同一 L2 与显式合计 ≤ maxPerRegion；
+        containers 只给有下辖的 L3 根，上限同上；none 不自动配图。
+      上限内优先级：rank 1 → 有下辖 → first_ch 更早 → place.id 稳定排序。 */
   function atlasStampPriority(a, b) {
     const ch = n => (n.ref.first_ch === 0 ? 0 : (n.ref.first_ch || 9999));
     return ((a.rank === 1 ? 0 : 1) - (b.rank === 1 ? 0 : 1)) ||
@@ -4534,8 +4528,7 @@
     });
   }
 
-  /** 辖区半径：只看这片区域里有几个可见的 L3 根地标，不看 stamp 画多大。
-      r(n) = clamp(base + step × √n, min, max)。 */
+  /** 辖区半径：只看可见 L3 根地标数，r(n) = clamp(base + step × √n, min, max)。 */
   function atlasRegionRadiusOf(place, n) {
     const R = Object.assign({ base: 3.2, step: 1.6, min: 3.2, max: 14 }, ATLAS.regionRadius || {});
     const count = Math.max(0, n);
@@ -4544,22 +4537,23 @@
   }
 
   /* ---------- L2 区域面：按可见 L3 根地标推导 ----------
-     素材大小 ≠ 辖区大小：stamp.w 只是画布视觉宽度，不进 kernel.r。
-     1. 每个区域的地标各出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，
-        超出半径的格子留空，归父级底图/水洗——区域不再铺满父级。
-     2. 同父区域仍按加权 Voronoi 竞争，格集天然不相交；父级并子级后外扩 regionPadding，
-        再裁回自己的地盘，外扩也不会压到兄弟。
-     3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记。
-     4. 固定底形只来自 map_layout.regions；这里不再自动补 L1 面。 */
+     素材大小 ≠ 辖区大小：stamp.w 不进 kernel.r。
+     1. 每个区域地标出一个核，半径统一取 r(n)；像素场只在 r(n) 内取格，超出留空归父级；
+     2. 同父区域按加权 Voronoi 竞争，格集不相交；父级并子级外扩 regionPadding 后裁回自己地盘；
+     3. 没有地标、子级也都没有面的 L2 不生成面，只留区域名/标记；
+     4. 固定底形只来自 map_layout.regions，不再自动补 L1 面。 */
   /* ---------- 自由画布：像素场世界范围（内容全在 0–100 时保持旧参数） ---------- */
   function atlas2dRegionWorld(allNodes, authored) {
     const G = ATLAS_SURFACE_GRID;
-    const base = { x0: 0, y0: 0, x1: 100, y1: 100, gx: G, gy: G };
-    let minX = 0, minY = 0, maxX = 100, maxY = 100, outside = false;
+    const { w: W, h: H } = atlasCanvasSize();
+    const gx0 = Math.max(G, Math.min(360, Math.round(G * W / 100)));
+    const gy0 = Math.max(G, Math.min(360, Math.round(G * H / 100)));
+    const base = { x0: 0, y0: 0, x1: W, y1: H, gx: gx0, gy: gy0 };
+    let minX = 0, minY = 0, maxX = W, maxY = H, outside = false;
     const add = (x, y, mark = true) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      // 只有源坐标越界才算自由画布；素材足迹会自然越出 0–100 一点，不能改变已有书的网格
-      if (mark && (x < 0 || x > 100 || y < 0 || y > 100)) outside = true;
+      // 只有源坐标越界才算自由画布；素材足迹会自然越出画布一点，不能改变已有书的网格
+      if (mark && (x < 0 || x > W || y < 0 || y > H)) outside = true;
       if (x < minX) minX = x; if (x > maxX) maxX = x;
       if (y < minY) minY = y; if (y > maxY) maxY = y;
     };
@@ -4581,8 +4575,8 @@
     const margin = Math.max(4, atlasNum(R.max, 14) + Math.max(0, atlasNum(ATLAS.regionPadding, 0.8)) + 2);
     const x0 = minX < 0 ? minX - margin : 0;
     const y0 = minY < 0 ? minY - margin : 0;
-    const x1 = maxX > 100 ? maxX + margin : 100;
-    const y1 = maxY > 100 ? maxY + margin : 100;
+    const x1 = maxX > W ? maxX + margin : W;
+    const y1 = maxY > H ? maxY + margin : H;
     return {
       x0, y0, x1, y1,
       gx: Math.max(G, Math.min(360, Math.round(G * (x1 - x0) / 100))),
@@ -4683,8 +4677,7 @@
       // 地盘：同父区域加权 Voronoi 铺满（有手写 L1 就裁进去），父级外扩子级后不许越过它
       const territory = atlas2dSurfaceMasks(
         items.map(it => ({ id: it.id, kernels: it.kernels, clip: it.parentClip || CANVAS })), GRID);
-      // 先按作者手写的本级轮廓收紧；地标根本不在手写轮廓里时（作者画错或后来挪了节点）
-      // 退回只按半径取格，以地标为准。
+      // 先按作者手写本级轮廓收紧；地标不在轮廓里时退回只按半径取格。
       const capped = atlas2dSurfaceMasks(
         items.map(it => Object.assign(shape(it), { clip: it.ownClip || it.parentClip || null })), GRID);
       const loose = atlas2dSurfaceMasks(
@@ -4729,8 +4722,7 @@
           // 整块落在父级手写轮廓之外：作者专门画了这块 L2，就以它为准，渲染时不再按父级裁
           else if (authoredPoly) reg.cap = 'authored';
         }
-        // 同父其他分支地点：清出安全区，区块只覆盖归属地点子树。
-        // 边界处的缺口会被简化/Chaikin 平滑吃掉一点，必要时加大清格半径重算，保证节点最终不在面内。
+        // 同父其他分支地点清出安全区；缺口被平滑吃掉时加大清格半径重算，保证节点不在面内。
         const forbidden = map2dRegionForbiddenNodes(reg, allNodes);
         const baseMask = mask;
         const cell = Math.min((RB.x1 - RB.x0) / RB.gx, (RB.y1 - RB.y0) / RB.gy);
@@ -4768,8 +4760,7 @@
             poly.reduce((s, p) => s + p[1], 0) / poly.length];
   }
 
-  /** 势力名锚点：默认取多边形顶点中心；若会压住区域名/地点名，就在同一条
-      中轴线上上下找最近的空位。位置在模型构建时一次算定，不随缩放改变。 */
+  /** 势力名锚点：默认多边形顶点中心；压住区域名/地点名时沿同一中轴线上下找最近空位，建模型时一次算定。 */
   function politicalLabelAnchor(poly, name, regions, nodes) {
     const base = politicalCenter(poly);
     if (!base) return null;
@@ -4832,8 +4823,7 @@
       const p = placeById.get(n.place);
       const layer = n.layer || map2dRegionLayerOf(n.place);
       const kids = (placeChildren.get(n.place) || []).length;
-      // 地理类型：level 不是 parent 深度。l3Depth 数的是往上有几个 L3 祖先，
-      // 为 0 的 L3 才是「L3 根」——主图只认它，嵌套 L3 只进父级的局部图。
+      // level 不是 parent 深度：l3Depth 数往上有几个 L3 祖先，为 0 的 L3 才是 L3 根（主图只认它）。
       const chain = atlas2dAncestorChain(n.place);
       const level = placeLevel(p);
       const l3Depth = chain.slice(1).filter(a => placeLevel(a) === 3).length;
@@ -4858,8 +4848,7 @@
         mainStamp: null, mainHidden: false
       };
     });
-    // 避让约束：节点只允许留在自己所属的区块内。有手写区块且原始坐标在区块内时用
-    // 手写多边形；其余节点用所属 L1 原始节点凸包兜底，防止被推到别的区块里。
+    // 避让约束：节点留在所属区块内（手写多边形，否则用 L1 原始节点凸包兜底）。
     const rawL1Points = new Map();
     nodes.forEach(n => {
       const l1 = atlas2dAncestorChain(n.id).find(a => placeLevel(a) === 1);
@@ -4939,9 +4928,8 @@
       .map(s => s.attach).filter(Boolean)));
     const legacyMain = atlasMainIsLegacy();
     nodes.forEach(n => {
-      // 嵌套 L3 只存在于父级 L3 的局部图：主图不贴 stamp、不画标记、不出标签。
-      // 显式 attach 了素材的例外——显式配置永远优先，要不要留由审计提示作者。
-      n.mainHidden = !legacyMain && n.level === 3 && !n.landmark && n.mainStamp !== 'explicit';
+      // 嵌套 L3 与 L4 收进局部图抽屉：主图不贴 stamp、不画标记、不出标签；显式 attach / attrs.mainStamp 例外。
+      n.mainHidden = !legacyMain && n.level >= 3 && !n.landmark && n.mainStamp !== 'explicit';
     });
     // 同父节点素材不重叠：把同父节点的素材框轻微推开；父子嵌套不算冲突
     const stampWorldSize = n => {
@@ -4970,7 +4958,7 @@
       if (f) { foot.set(n.id, f); n._fp = f; }
     });
     const chainIds = n => atlas2dAncestorChain(n.id).map(p => p.id);
-    // 素材锚点在底边偏上（pivot 0.78），框心不是 y - h/2；按真实框心算，否则上下两排永远差半个框。
+    // 素材锚点在底边偏上（pivot 0.78），按真实框心算，否则上下两排差半个框。
     const boxCenter = (n, f) => ({ x: n.x, y: n.y - f.h * 0.28 });
     const pairConflicts = () => {
       const out = [];
@@ -5000,8 +4988,7 @@
         applyPair(c.a, c.b, [-sx, 0, sx, 0], [0, -sy, 0, sy], c.ox, c.oy);
       });
     }
-    // 第二步：对称松弛在密集簇里会互相顶住、原地打转，剩下的重叠改成
-    // 「小框让大框」——只移动素材更小的那个，大步推到位，才能真的分开。
+    // 第二步：剩余重叠改成「小框让大框」，只移动较小的那个。
     for (let pass = 0; pass < 80; pass++) {
       const list = pairConflicts();
       if (!list.length) break;
@@ -5014,11 +5001,12 @@
         applySingle(small, big, candX, candY, c.ox, c.oy);
       });
     }
-    // 生成画布（bounded）仍把节点夹回 0–100；自由画布（canvasMode: free）不夹取，显示与编排不受边界限制
+    // bounded 仍把节点夹回 0–W / 0–H；free 不夹取，显示与编排不受限
     if (!atlasFreeCanvas()) {
+      const { w: W, h: H } = atlasCanvasSize();
       nodes.forEach(n => {
-        n.x = Math.max(2, Math.min(98, n.x));
-        n.y = Math.max(3, Math.min(97, n.y));
+        n.x = Math.max(2, Math.min(W - 2, n.x));
+        n.y = Math.max(3, Math.min(H - 3, n.y));
       });
     }
     // L4 收进最近的锚点祖先：建筑要看起来在城/山里，而不是散在野外
@@ -5297,23 +5285,25 @@
   }
   function map2dExtentOutside(ext) {
     if (!ext || !Number.isFinite(ext.minX)) return false;
+    const { w: W, h: H } = atlasCanvasSize();
     const eps = 0.01;
-    return ext.minX < -eps || ext.minY < -eps || ext.maxX > 100 + eps || ext.maxY > 100 + eps;
+    return ext.minX < -eps || ext.minY < -eps || ext.maxX > W + eps || ext.maxY > H + eps;
   }
   function map2dContentOutside(model) {
-    // 以源坐标为准：派生区域面/素材足迹会自然越出 0–100 一点，不算内容越界，
-    // 保证已有书在 0–100 内时取景与改动前逐像素一致。
+    // 以源坐标为准：派生面/素材足迹略越出画布不算越界，已有书取景不变。
+    const { w: W, h: H } = atlasCanvasSize();
     return ((model && model.nodes) || []).some(n => !n.unknown
       && (!Number.isFinite(n.x) || !Number.isFinite(n.y)
-          || n.x < -0.01 || n.x > 100.01 || n.y < -0.01 || n.y > 100.01));
+          || n.x < -0.01 || n.x > W + 0.01 || n.y < -0.01 || n.y > H + 0.01));
   }
-  // 布局原始数据里是否有坐标超出 0–100（编排导出时据此自动写 canvasMode: "free"）
+  // 布局原始数据里是否有坐标超出画布（编排导出时据此自动写 canvasMode: "free"）
   function map2dLayoutOutside(layout) {
     if (!layout) return false;
+    const { w: W, h: H } = canvasSizeOf(layout);
     let out = false;
     const chk = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      if (x < -0.01 || x > 100.01 || y < -0.01 || y > 100.01) out = true;
+      if (x < -0.01 || x > W + 0.01 || y < -0.01 || y > H + 0.01) out = true;
     };
     const chkPoly = poly => (poly || []).forEach(p => chk(p[0], p[1]));
     (layout.nodes || []).forEach(n => chk(n.x, n.y));
@@ -5360,9 +5350,9 @@
     });
     const w = Math.max(maxX - minX, 1), h = Math.max(maxY - minY, 1);
     if (mapModel.map2d) {
-      // 2D 示意：默认把 map_layout 的 0–100 直接映射到底图矩形，全出血。
-      // 单层视图则按该层节点包围盒取景，否则 55 个节点缩在画布角落像没加载。
-      const baseKx = rect.width / 100, baseKy = rect.height / 100;
+      // 2D 示意：0–W / 0–H 直接映射到底图（100% = 整张画布）；单层视图按该层节点包围盒取景。
+      const { w: CW, h: CH } = atlasCanvasSize();
+      const baseKx = rect.width / CW, baseKy = rect.height / CH;
       let nMinX = 1e9, nMinY = 1e9, nMaxX = -1e9, nMaxY = -1e9;
       mapModel.nodes.forEach(n => {
         if (n.unknown) return;
@@ -5389,9 +5379,9 @@
           mapView.k = Math.min(mapView.kx, mapView.ky);
           mapView.x = 0; mapView.y = 0;
         } else {
-          // 自由画布：取「0–100 生成画布 ∪ 全部内容」的并集，按原横纵比例整体适配到舞台内
+          // 自由画布：取「0–W / 0–H 画布 ∪ 全部内容」的并集，按原横纵比例整体适配到舞台内
           const x0 = Math.min(0, ext.minX), y0 = Math.min(0, ext.minY);
-          const x1 = Math.max(100, ext.maxX), y1 = Math.max(100, ext.maxY);
+          const x1 = Math.max(CW, ext.maxX), y1 = Math.max(CH, ext.maxY);
           const pad = Math.max(14, Math.min(rect.width, rect.height) * 0.035);
           const z = Math.max(0.05, Math.min(
             (rect.width - pad * 2) / ((x1 - x0) * baseKx),
@@ -5434,11 +5424,8 @@
     return { x: n.x * kx + mapView.x, y: n.y * ky + mapView.y };
   }
   /** 地图缩放的唯一入口：倍数作用于「适配比例」，不作用于像素。
-      两个坑：
-      1. 用绝对像素上限（如 6）会让宽屏上的 fitKx（= width/100）一开局就超过上限，
-         滚轮往上反而变小 —— 1900px 宽时最大只能到 6/19 ≈ 32%。
-      2. kx/ky 必须乘同一倍数。分别夹取会让一方先触顶，地图宽高比失衡被拉伸。
-      (ax, ay) 是缩放锚点（画布坐标），鼠标滚轮传鼠标位置，按钮传画布中心。 */
+      坑：绝对像素上限会让宽屏 fitKx 一开局就超限，滚轮往上反而变小；
+      kx/ky 必须乘同一倍数，分别夹取会拉变形。(ax, ay) 是缩放锚点（滚轮传鼠标，按钮传画布中心）。 */
   function zoomMapBy(f, ax, ay) {
     const kx0 = mapView.kx || mapView.k, ky0 = mapView.ky || mapView.k;
     const fx = mapView.fitKx || kx0, fy = mapView.fitKy || ky0;
@@ -6753,9 +6740,7 @@
     const nodesById = new Map((mapModel.nodes || []).map(n => [n.id, n]));
     const seaPolys = (mapModel.regions || []).filter(r => r.shape === 'sea' && r.polygon).map(r => r.polygon);
     const labels = [];
-    // 嵌套 L3 在主图上不出现（只进局部图），以它为端点的路线落到最近的可见祖先上：
-    // 主图看的是地标之间的关系，不能因为终点被收进局部图就整条消失。
-    // 被层筛选隐藏的端点不吸附，照旧整条不画。
+    // 嵌套 L3 不上主图；以它为端点的路线落到最近可见祖先，不整条消失；被层筛选隐藏的端点不吸附。
     const endpoint = id => {
       const node = nodesById.get(id);
       if (!node || !node.mainHidden || atlasMainIsLegacy()) return node || null;
@@ -7289,10 +7274,8 @@
       return type === 'none' ? 0 : atlasGlyphSize(n.rank || 2, rect) * mapZoomScale();
     };
     nodes.forEach(n => { markerSizes[n.id] = markerSizeOf(n); });
-    // 分层标注：缩放越远，留下的名字层级越高（L1 区域名 → 国/州 → 城镇 → 院落）。
-    // 低于本层门槛的名字直接收起，不参与避让，也不会被挤到远处。
-    // L3（城 / 岛 / 山）的门槛抬到 1.15×：100% 下十来个这样的名字挤在一起谁也读不出来；
-    // rank1 的主要地点不受门槛限制，始终参与避让。
+    // 分层标注：缩放越远留下的名字层级越高；低于本层门槛直接收起，不参与避让。
+    // L3 门槛 1.15×；rank1 主要地点不受门槛限制，始终参与避让。
     const LABEL_ZOOM_FLOOR = { 1: 0, 2: 0.6, 3: 1.15, 4: 1.4 };
 
     // 1) 纸底 + 内框
@@ -7377,9 +7360,8 @@
       ctx.restore();
       const fitsStage = (x, y) => x - tw / 2 >= safePad && x + tw / 2 <= rect.width - safePad &&
         y - h / 2 >= safePad && y + h / 2 <= rect.height - safePad;
-      // 区域名只定一个固定锚点：一级地区有 label_at 就用它，其余一律取面的视觉中心。
-      // 不设备用位、不做逐帧避让——缩放或周围标签变化都不会让名字跳位置；
-      // 固定位与别的文字/标记冲突时宁可隐藏，也不换地方。
+      // 区域名只定一个固定锚点：一级地区用 label_at，其余取面的视觉中心。
+      // 不设备用位、不做逐帧避让；固定位冲突时宁可隐藏也不换地方。
       const center = (lv === 1 && r.label_at) ? null : atlas2dRegionLabelPoint(r.polygon);
       const anchor = (lv === 1 && r.label_at)
         ? atlasWorldScreen(r.label_at)
@@ -7405,8 +7387,7 @@
       ctx.font = `${n.rank === 1 ? '600 ' : ''}${font}px -apple-system,"PingFang SC",sans-serif`;
       const tw = ctx.measureText(n.name).width;
       ctx.restore();
-      // 名字固定贴在建筑/标记底边下方，水平对齐中轴线。
-      // 不提供上方等备用位：位置只由地物自身决定，缩放或避让都不会让名字换位；
+      // 名字固定贴在建筑/标记底边下方、水平对齐中轴线；不提供备用位，
       // 固定位被别的文字/标记占住时宁可隐藏。
       const sb = n._stampBox;
       const bottom = sb ? sb.y + sb.h : s.y + size / 2;
@@ -7425,10 +7406,8 @@
     });
     routeLabels.forEach(l => { if (onStage(l.x, l.y, 12)) candidates.push(l); });
 
-    // 标记 icon 的保留框：文字不得压住别的标记；rank3 在远景不占位；
-    // 区域层节点不再画小点，不占标签位置。
-    // 配了建筑素材的节点已由素材框占位，不再按放大的图标半径重复占位，
-    // 否则缩放后图标框会把周围文字全部挤掉。
+    // 标记保留框：文字不得压住别的标记；rank3 远景不占位，区域层节点不占位；
+    // 已配素材的节点由素材框占位，不按图标半径重复占位。
     const reserved = nodes.filter(n => !(n._hasStamp && n._stampBox) && !hideMarker(n) && !gone(n) &&
       !regionLayerIds.has(n.id) && atlasMarkerTypeOf(n) !== 'none').map(n => {
       const s = atlasNodeScreen(n);
@@ -7753,10 +7732,11 @@
     if (!stepX && !stepY) return;
     map2dApplyBlockMove(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
-    // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
+    // 拖出画布（0–W / 0–H）后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
     if (MAP_LAYOUT && !atlasFreeCanvas()) {
       const b = map2dBlockBounds(MAP_LAYOUT, st.rootId, st.regionId);
-      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > 100.01 || b.maxY > 100.01) {
+      const { w: W, h: H } = atlasCanvasSize();
+      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > W + 0.01 || b.maxY > H + 0.01) {
         MAP_LAYOUT.canvasMode = 'free';
       }
     }
@@ -8451,8 +8431,7 @@
     if (!canvas) return;
     canvas.onpointerdown = e => {
       const mouse = e.pointerType === 'mouse';
-      // 桌面：右键拖拽平移，和常见地图/图谱操作一致；左键用于点节点/区块或编辑态拖拽。
-      // 移动端：单指拖拽平移，轻点节点打开档案。
+      // 桌面右键拖拽平移，左键点选/编辑拖拽；移动端单指拖拽平移，轻点节点打开档案。
       if (mouse && e.button !== 0 && e.button !== 2) return;
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();

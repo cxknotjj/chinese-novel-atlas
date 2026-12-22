@@ -104,10 +104,11 @@
     if (!stepX && !stepY) return;
     map2dApplyBlockMove(st.rootId, st.regionId, stepX, stepY);
     st.applied.x = dx; st.applied.y = dy;
-    // 拖出 0–100 生成画布后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
+    // 拖出画布（0–W / 0–H）后自动切自由画布：后续重算模型不再夹回边界，导出也带 canvasMode: "free"
     if (MAP_LAYOUT && !atlasFreeCanvas()) {
       const b = map2dBlockBounds(MAP_LAYOUT, st.rootId, st.regionId);
-      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > 100.01 || b.maxY > 100.01) {
+      const { w: W, h: H } = atlasCanvasSize();
+      if (b.minX < -0.01 || b.minY < -0.01 || b.maxX > W + 0.01 || b.maxY > H + 0.01) {
         MAP_LAYOUT.canvasMode = 'free';
       }
     }
@@ -802,8 +803,7 @@
     if (!canvas) return;
     canvas.onpointerdown = e => {
       const mouse = e.pointerType === 'mouse';
-      // 桌面：右键拖拽平移，和常见地图/图谱操作一致；左键用于点节点/区块或编辑态拖拽。
-      // 移动端：单指拖拽平移，轻点节点打开档案。
+      // 桌面右键拖拽平移，左键点选/编辑拖拽；移动端单指拖拽平移，轻点节点打开档案。
       if (mouse && e.button !== 0 && e.button !== 2) return;
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();

@@ -8,7 +8,20 @@ validate 与 map audit 共用这里的常量；`schema-spatial.md` 里的「契�
 
 MAP_MODE = "schematic"
 CANVAS = (100, 100)
+CANVAS_MIN = 20
+CANVAS_MAX = 1000
 CANVAS_MODES = ("bounded", "free")
+
+
+def canvas_valid(c) -> bool:
+    return (isinstance(c, (list, tuple)) and len(c) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and CANVAS_MIN <= v <= CANVAS_MAX for v in c))
+
+
+def canvas_size(ml) -> tuple[float, float]:
+    c = ml.get("canvas") if isinstance(ml, dict) else None
+    return (float(c[0]), float(c[1])) if canvas_valid(c) else (float(CANVAS[0]), float(CANVAS[1]))
 NOTE_MAX = 120
 REGION_SHAPES = ("land", "sea", "void")
 ROUTE_KINDS = ("portal", "travel_path", "road", "river")
@@ -62,14 +75,15 @@ SPATIAL_FIELDS = (
 
 MAP_CONTRACT_ROWS = (
     ("`map_layout.mode`", f"固定 `{MAP_MODE}`", "—"),
-    ("`map_layout.canvas`", f"固定 `{list(CANVAS)}`（生成画布基准）", "—"),
+    ("`map_layout.canvas`", f"`[W,H]` 两个数字，各在 `{CANVAS_MIN}–{CANVAS_MAX}`；"
+     f"`bounded` 坐标范围 `0–W / 0–H`（默认 `{list(CANVAS)}`，旧数据不变）", f"`{list(CANVAS)}`"),
     ("`map_layout.canvasMode`", " / ".join(f"`{v}`" for v in CANVAS_MODES)
-     + "；`free` 时坐标允许超出 0–100（只要求有限数字），编排导出越界时自动写入", "`bounded`"),
+     + "；`free` 时坐标允许超出 `0–W / 0–H`（只要求有限数字），编排导出越界时自动写入", "`bounded`"),
     ("`map_layout.note`", f"≤{NOTE_MAX} 字，含「示意」或「非经纬度」", "—"),
     ("`regions[].shape`", " / ".join(f"`{v}`" for v in REGION_SHAPES), "—"),
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
-    ("`regions[].polygon`", "≥3 个 0–100 的 `[x,y]`", "—"),
-    ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 0–100 的 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
+    ("`regions[].polygon`", "≥3 个 `[x,y]`（bounded 时 0–W / 0–H）", "—"),
+    ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
     ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖", "按 level"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),

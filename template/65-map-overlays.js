@@ -4,9 +4,7 @@
     const nodesById = new Map((mapModel.nodes || []).map(n => [n.id, n]));
     const seaPolys = (mapModel.regions || []).filter(r => r.shape === 'sea' && r.polygon).map(r => r.polygon);
     const labels = [];
-    // 嵌套 L3 在主图上不出现（只进局部图），以它为端点的路线落到最近的可见祖先上：
-    // 主图看的是地标之间的关系，不能因为终点被收进局部图就整条消失。
-    // 被层筛选隐藏的端点不吸附，照旧整条不画。
+    // 嵌套 L3 不上主图；以它为端点的路线落到最近可见祖先，不整条消失；被层筛选隐藏的端点不吸附。
     const endpoint = id => {
       const node = nodesById.get(id);
       if (!node || !node.mainHidden || atlasMainIsLegacy()) return node || null;
