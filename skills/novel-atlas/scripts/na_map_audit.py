@@ -450,7 +450,12 @@ def audit_data(data: dict, root: Path) -> dict:
                     report.err("map", f"{where}.layer 指向不存在的 place：{lid}")
             poly = pr.get("polygon")
             if poly is None:
-                if any(pid in node_places for pid in (ids or []) if isinstance(pid, str)):
+                has_nodes = any(
+                    pid in place_by_id and (
+                        pid in node_places
+                        or any(is_descendant(np, pid, place_by_id) for np in node_places))
+                    for pid in (ids or []) if isinstance(pid, str))
+                if has_nodes:
                     report.warn("map", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
                 else:
                     report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")

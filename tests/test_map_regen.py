@@ -146,9 +146,15 @@ class MapRegenTest(unittest.TestCase):
             self.assertTrue(0 <= x <= 100 and 0 <= y <= 100, lake)
         self.assertLessEqual(len(out["routes"][0].get("curve") or []), 6)
         pr = out["political_regions"][0]
-        self.assertGreaterEqual(len(pr["polygon"]), 3)
+        self.assertEqual(len(pr["polygon"]), 180, "势力面用 L2 档 180 点有机底形")
+        self.assertNotIn("parts", pr, "势力面固定单环、无岛链")
         for x, y in pr["polygon"]:
             self.assertTrue(0 <= x <= 100 and 0 <= y <= 100, pr)
+        by_place = {n["place"]: n for n in out["nodes"]}
+        for pid in ("p_a", "p_a1", "p_a2"):
+            n = by_place[pid]
+            self.assertTrue(region_contains(pr, n["x"], n["y"]),
+                            f"势力面应包裹 places 及后代 {pid}")
         free = out["atlas"]["stamps"][1]
         self.assertTrue(region_contains(reg_by_id["r_land"], free["x"], free["y"]))
 
@@ -157,6 +163,31 @@ class MapRegenTest(unittest.TestCase):
         self.assertEqual(report["errors"], [])
         self.assertFalse([w for w in report["warnings"]
                           if "区块" in w or "节点" in w], report["warnings"])
+
+    def test_political_region_wraps_subtree_of_listed_places(self):
+        places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_city", "甲城", 3, "p_guo"), place("p_hall", "甲殿", 4, "p_city"),
+                  place("p_other", "乙城", 3, "p_land")]
+        nodes = [node("p_guo", 30, 30, "p_land"), node("p_city", 34, 32, "p_land"),
+                 node("p_hall", 36, 35, "p_land"), node("p_other", 80, 80, "p_land")]
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [region("r_land", "甲洲", "p_land", rect(5, 5, 95, 95))],
+                  "nodes": nodes,
+                  "political_regions": [{"id": "pr_guo", "org": "e_org", "name": "甲盟",
+                                         "layer": "p_land", "places": ["p_guo"]}]}
+        out = regenerate_map_layout(layout, places, seed="pol")
+        pr = out["political_regions"][0]
+        self.assertEqual(len(pr["polygon"]), 180)
+        self.assertEqual(len(pr["polygon"]), len({tuple(p) for p in pr["polygon"]}),
+                         "单环无岛链")
+        by_place = {n["place"]: n for n in out["nodes"]}
+        for pid in ("p_guo", "p_city", "p_hall"):
+            n = by_place[pid]
+            self.assertTrue(region_contains(pr, n["x"], n["y"]),
+                            f"places 为 L2 无节点时也应包裹后代 {pid}")
+        self.assertTrue(region_contains(pr, pr["label_at"][0], pr["label_at"][1]))
+        self.assertEqual(regenerate_map_layout(layout, places, seed="pol")["political_regions"][0],
+                         pr, "同种子结果可复现")
 
     @unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")
     def test_l2_region_stays_single_part_and_clear_of_sibling_branches(self):
@@ -325,6 +356,22 @@ class MissingGeometryRegenTest(unittest.TestCase):
         self.assertEqual(after["errors"], [])
         self.assertFalse(any("map_organic.py --all" in w for w in after["warnings"]),
                          after["warnings"])
+
+    def test_missing_polygon_allowed_when_descendant_has_node(self):
+        places = [place("p_land", "大陆A", 1), place("p_guo", "甲国", 2, "p_land"),
+                  place("p_city", "甲城", 3, "p_guo")]
+        layout = {
+            "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+            "regions": [], "nodes": [node("p_city", 30, 30, "p_land")],
+            "political_regions": [{"id": "pr_x", "org": "e_org", "name": "甲宗",
+                                   "places": ["p_guo"]}],
+        }
+        data = {"places": places,
+                "entities": [{"id": "e_org", "name": "甲宗", "type": "org"}],
+                "map_layout": layout}
+        rep = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(rep["errors"], [])
+        self.assertTrue(any("未写 polygon" in w for w in rep["warnings"]), rep["warnings"])
 
 
 if __name__ == "__main__":

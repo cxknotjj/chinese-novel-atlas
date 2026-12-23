@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.29.0 — 2026-12-23
+
+**势力面改用有机底形：包裹 `places` 及后代节点，保持虚线展示。**
+
+### 地图与数据
+
+- **有机底形复用**：`organic.py` 抽出 `generate_organic_shape(points, ...)` 与 `subtree_nodes(place_ids, ...)`；`generate_region_organic` 保留原签名与区域字段解析、输出不变（现有书同种子 `--all` 区块变更 0）。
+- **势力面几何**：`regen.py::_layout_political` 取 `political_regions[].places` 及全部后代节点（含 stamp 外框），按 L2 档参数（180 点、半径下限 2.5、外扩 2.4、噪声 2.2–6.8，无岛链无海湾）生成有机底形并按画布夹取；`label_at` 写点集质心。前端不变，仍为半透明填充 + 虚线描边 + Chaikin 平滑。
+- **审计与契约**：势力面缺 `polygon` 时，`places` 任一地点本身或其子树有节点即可由 `map_organic.py --all` 生成（warning），否则 error；`contracts.py` 更新 `political_regions[].polygon / label_at` 行并重生成 `schema-spatial.md` 契约速查。
+- **数据与文档**：凡人修仙传 4 个势力面用 `--seed 6 --all` 重生成（区块/节点变更 0，`audit` 0 错误 5 警告——越国节点被新势力面覆盖，原归属线索提示消失），demo 以 link 模式 + 背景图重建；`map.md`、`schema-spatial.md`、`web-contract.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md` 同步；`test_map_regen.py` 新增势力面 180 点有机底形、包裹后代节点、同种子可复现与「仅后代有节点时缺 polygon 给 warning」测试。
+
 ## 4.28.0 — 2026-12-23
 
 **区块岛链与海湾改为按区域显式开启（缺省关闭）；新增 `regions[].bays` 与 `--bays`。**

@@ -86,8 +86,9 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
     ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖", "`false`"),
     ("`regions[].bays`", "可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖", "`false`"),
-    ("`political_regions[].polygon` / `label_at`", "可选；`places` 有节点时缺省 warning、由 "
-     "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`", "—"),
+    ("`political_regions[].polygon` / `label_at`", "可选；`places` 或其子树有节点时缺省 warning、由 "
+     "`map_organic.py --all` 生成（L2 档有机底形：取 `places` 及全部后代节点，180 点、无岛链无海湾），"
+     "否则 error；已写时 ≥3 个 `[x,y]`", "—"),
     ("`terrain.ridges/rivers[].points`、`lakes[].polygon`", "可选；缺省 warning、由 "
      "`map_organic.py --all` 生成；已写时校验点数与坐标", "—"),
     ("自由 `atlas.stamps[].x/y`", "无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、"

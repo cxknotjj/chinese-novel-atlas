@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from .common import point_in_poly, poly_centroid
 from .contracts import canvas_size
-from .organic import _hull, apply_organic_layout
+from .organic import (_hull, apply_organic_layout, generate_organic_shape, subtree_nodes)
 from .overlap import _region_place, is_descendant
 
 MARGIN = 6.0
@@ -531,23 +531,28 @@ def _layout_routes(layout, seed):
             rt["curve"].append([_r(a["x"] + dx * frac + px * off, W), _r(a["y"] + dy * frac + py * off, H)])
 
 
-def _layout_political(layout, places, by_id, seed):
+def _layout_political(layout, places, by_id, seed, stamp_fps=None):
     pol = layout.get("political_regions")
     if not isinstance(pol, list):
         return
-    xy = {n["place"]: (n["x"], n["y"]) for n in layout.get("nodes") or []
-          if isinstance(n, dict) and n.get("place") in by_id}
+    nodes = layout.get("nodes") or []
     W, H = canvas_size(layout)
-    for pr in pol:
-        pts = [xy[pid] for pid in pr.get("places") or [] if pid in xy] if isinstance(pr, dict) else []
+    for i, pr in enumerate(pol):
+        if not isinstance(pr, dict):
+            continue
+        ids = [pid for pid in pr.get("places") or [] if pid in by_id]
+        pts = subtree_nodes(ids, nodes, by_id, stamp_fps)
         if not pts:
             continue
+        key = str(pr.get("id") or f"political:{i}")
+        seed_key = key if seed in (None, "") else f"{key}:{seed}"
+        out = generate_organic_shape(pts, seed_key=seed_key, level=2, bays=0, islands=0,
+                                     n_ang=180, canvas_w=W, canvas_h=H)
+        if not out:
+            continue
+        pr["polygon"] = [[round(_clamp(x, W), 2), round(_clamp(y, H), 2)]
+                         for x, y in out["polygon"]]
         cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-        hull = _hull(pts) if len(pts) >= 3 else []
-        if len(hull) < 3:
-            hull = [(cx + 4 * math.cos(math.tau * j / 8), cy + 4 * math.sin(math.tau * j / 8)) for j in range(8)]
-        pr["polygon"] = [[_r(x + (x - cx) * 3 / (math.hypot(x - cx, y - cy) or 1), W),
-                          _r(y + (y - cy) * 3 / (math.hypot(x - cx, y - cy) or 1), H)] for x, y in hull]
         pr["label_at"] = [_r(cx, W), _r(cy, H)]
 
 
@@ -594,6 +599,6 @@ def regenerate_map_layout(layout, places, *, seed=None, islands=None, bays=None,
     _update_region_labels(out)
     _layout_terrain(out, places, by_id, seed)
     _layout_routes(out, seed)
-    _layout_political(out, places, by_id, seed)
+    _layout_political(out, places, by_id, seed, fps)
     _layout_free_stamps(out, places, by_id, seed)
     return out

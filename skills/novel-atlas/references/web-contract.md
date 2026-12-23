@@ -2,7 +2,7 @@
 
 合并后的数据对象里，顶层的 `map_layout` 是地图唯一的数据源；落盘位置是 `atlas/spatial.json`，源头是书目录下的 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）。网页只读这一块，不读图片里的文字。
 
-写回统一走脚本：`atlas_map.py skeleton` / `spatial-sync` / `apply-layout` 与 `map_organic.py --all`。`regions[].polygon`、`political_regions[].polygon`、`terrain` 的 `points`/`polygon`、自由 `atlas.stamps[].x/y` 可省略（缺省给 warning，由 `map_organic.py --all` 生成；写了的仍按下文校验）。
+写回统一走脚本：`atlas_map.py skeleton` / `spatial-sync` / `apply-layout` 与 `map_organic.py --all`。`regions[].polygon`、`political_regions[].polygon`、`terrain` 的 `points`/`polygon`、自由 `atlas.stamps[].x/y` 可省略（缺省给 warning，由 `map_organic.py --all` 生成；写了的仍按下文校验）。其中 `political_regions[].polygon` 由 `places` 及全部后代节点生成 L2 档有机底形（180 点、无岛链无海湾），展示仍为半透明填充 + 虚线描边。
 
 ## 顶层
 

@@ -53,7 +53,7 @@ def _periodic_noise(theta, seed, cycles, amps):
     return sum(a * math.sin(k * theta + ph) for k, a, ph in zip(cycles, amps, phases)) / sum(amps)
 
 
-def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
+def _subtree_ids(place_id, by_id):
     ids = set()
     for pid, p in by_id.items():
         cur = p
@@ -64,6 +64,10 @@ def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
                 ids.add(pid)
                 break
             cur = by_id.get(cur.get("parent"))
+    return ids
+
+
+def _nodes_for_ids(ids, nodes, stamp_fps=None):
     pts = []
     for n in nodes:
         if (n.get("place") not in ids or not isinstance(n.get("x"), (int, float))
@@ -77,6 +81,18 @@ def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
             pts += [(x - w, y - h * 0.78), (x + w, y - h * 0.78),
                     (x + w, y + h * 0.22), (x - w, y + h * 0.22)]
     return pts
+
+
+def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
+    return _nodes_for_ids(_subtree_ids(place_id, by_id), nodes, stamp_fps)
+
+
+def subtree_nodes(place_ids, nodes, by_id, stamp_fps=None):
+    """多个地点的子树节点并集（去重），含 stamp 外框四角；供势力面底形取点。"""
+    ids = set()
+    for pid in place_ids:
+        ids |= _subtree_ids(pid, by_id)
+    return _nodes_for_ids(ids, nodes, stamp_fps)
 
 
 def _poly_bbox(poly):
@@ -142,53 +158,28 @@ def _make_island(cx, cy, size, rng):
     return blob
 
 
-def generate_region_organic(region, nodes, places, by_id, *,
-                            amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
-                            pad=2.4, max_bays=3, max_islands=4, bays=None,
-                            islands=None, seed=None,
-                            avoid_polys=None, main_avoid_polys=None,
-                            contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0,
-                            stamp_fps=None):
-    """生成固定有机底形：主岛（可选岛链/海湾）；返回 `{polygon, parts}` 或 None。
+def generate_organic_shape(points, *, seed_key, level=2, bays=0, islands=0,
+                           amp_ratio=0.13, amp_min=2.2, amp_max=6.8, pad=2.4,
+                           avoid_polys=None, main_avoid_polys=None, contain_poly=None,
+                           n_ang=180, canvas_w=100.0, canvas_h=100.0, min_size_seed=None):
+    """给定点集生成有机底形：凸包 + 外扩 + 径向多频噪声（可选海湾/岛链）；返回 `{polygon, parts}` 或 None。
 
-    `islands` / `bays` 为 None 时读区域数据里的可选布尔字段 `regions[].islands` /
-    `regions[].bays`，未写按 False（所有 level 都需显式开启）；传 True/False 强制开关。
-    `bays` 也可传整数显式指定海湾数量。
+    `bays` / `islands` 为已解析的数量（0 表示关闭）；`level == 1` 时半径下限 4.0 并保证最小宽高。
     """
-    own = _region_place(region, by_id, places)
-    if not own:
+    if not points:
         return None
-    own_level = own.get("level") or 1
-    if islands is None:
-        flag = region.get("islands")
-        with_islands = flag if isinstance(flag, bool) else False
-    else:
-        with_islands = bool(islands)
-    pts = _subtree_nodes(own["id"], nodes, by_id, stamp_fps)
-    if len(pts) < 1:
-        return None
-    h = _hull(pts)
+    h = _hull(points)
     if len(h) < 1:
         return None
     xs = [p[0] for p in h]
     ys = [p[1] for p in h]
     span = max(max(xs) - min(xs), max(ys) - min(ys))
     amp = max(amp_min, min(amp_max, span * amp_ratio))
-    bays_default = max_bays if span >= 34 else min(max_bays, 2)
-    if bays is None:
-        flag = region.get("bays")
-        with_bays = flag if isinstance(flag, bool) else False
-        bays = bays_default if with_bays else 0
-    elif isinstance(bays, bool):
-        bays = bays_default if bays else 0
-    else:
-        bays = max(0, int(bays))
-    islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
-    rid = str(region.get("id") or own["id"])
-    seed_key = rid if seed in (None, "") else f"{rid}:{seed}"
+    bays = max(0, int(bays))
+    islands_n = max(0, int(islands))
     seed_val = int(hashlib.md5(seed_key.encode("utf-8")).hexdigest()[:8], 16)
-    cx = sum(p[0] for p in pts) / len(pts)
-    cy = sum(p[1] for p in pts) / len(pts)
+    cx = sum(p[0] for p in points) / len(points)
+    cy = sum(p[1] for p in points) / len(points)
     anchors = sorted((math.atan2(y - cy, x - cx) % math.tau, math.hypot(x - cx, y - cy))
                      for x, y in h)
     m = len(anchors)
@@ -213,7 +204,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
         return r0 + (r1 - r0) * f
 
     node_polar = sorted((math.atan2(y - cy, x - cx) % math.tau,
-                         math.hypot(x - cx, y - cy)) for x, y in pts)
+                         math.hypot(x - cx, y - cy)) for x, y in points)
 
     def need_at(th):
         best = 0.0
@@ -222,7 +213,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
                 best = max(best, r + 1.0)
         return best
 
-    floor_r = 4.0 if own_level == 1 else 2.5  # L2 与子区域半径下限 2.5（直径约 5）
+    floor_r = 4.0 if level == 1 else 2.5  # L2 与子区域半径下限 2.5（直径约 5）
     radii = []
     for i in range(n_ang):
         th = math.tau * i / n_ang
@@ -294,9 +285,9 @@ def generate_region_organic(region, nodes, places, by_id, *,
                 t *= 0.995
             main_ring[idx] = [px, py]
 
-    if own_level == 1:
+    if level == 1:
         main_ring = ensure_min_size(main_ring, REGION_MIN_WIDTH, REGION_MIN_HEIGHT,
-                                    region.get("id") or own["id"])
+                                    min_size_seed or seed_key)
     if main_avoid_polys:
         main_ring = _shrink_out_of_avoid(main_ring, cx, cy, main_avoid_polys)
 
@@ -329,6 +320,56 @@ def generate_region_organic(region, nodes, places, by_id, *,
     for _, _, _, blob in islands:
         parts.append({"polygon": blob})
     return {"polygon": main_ring, "parts": parts}
+
+
+def generate_region_organic(region, nodes, places, by_id, *,
+                            amp_ratio=0.13, amp_min=2.2, amp_max=6.8,
+                            pad=2.4, max_bays=3, max_islands=4, bays=None,
+                            islands=None, seed=None,
+                            avoid_polys=None, main_avoid_polys=None,
+                            contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0,
+                            stamp_fps=None):
+    """生成固定有机底形：主岛（可选岛链/海湾）；返回 `{polygon, parts}` 或 None。
+
+    `islands` / `bays` 为 None 时读区域数据里的可选布尔字段 `regions[].islands` /
+    `regions[].bays`，未写按 False（所有 level 都需显式开启）；传 True/False 强制开关。
+    `bays` 也可传整数显式指定海湾数量。
+    """
+    own = _region_place(region, by_id, places)
+    if not own:
+        return None
+    own_level = own.get("level") or 1
+    if islands is None:
+        flag = region.get("islands")
+        with_islands = flag if isinstance(flag, bool) else False
+    else:
+        with_islands = bool(islands)
+    pts = _subtree_nodes(own["id"], nodes, by_id, stamp_fps)
+    if len(pts) < 1:
+        return None
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys))
+    bays_default = max_bays if span >= 34 else min(max_bays, 2)
+    if bays is None:
+        flag = region.get("bays")
+        with_bays = flag if isinstance(flag, bool) else False
+        bays = bays_default if with_bays else 0
+    elif isinstance(bays, bool):
+        bays = bays_default if bays else 0
+    else:
+        bays = max(0, int(bays))
+    islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
+    rid = str(region.get("id") or own["id"])
+    seed_key = rid if seed in (None, "") else f"{rid}:{seed}"
+    return generate_organic_shape(pts, seed_key=seed_key, level=own_level,
+                                  bays=bays, islands=islands_n,
+                                  amp_ratio=amp_ratio, amp_min=amp_min, amp_max=amp_max,
+                                  pad=pad, avoid_polys=avoid_polys,
+                                  main_avoid_polys=main_avoid_polys,
+                                  contain_poly=contain_poly, n_ang=n_ang,
+                                  canvas_w=canvas_w, canvas_h=canvas_h,
+                                  min_size_seed=rid)
 
 
 def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
