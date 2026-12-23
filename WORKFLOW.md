@@ -903,7 +903,7 @@ places 是节点来源；`spatial_relations` 只记原文有证据的方向/距�
 - **中间文件 / 日志**：无
 - **模型输出**：无
 - **脚本输出**：书根 `spatial.json`、`atlas/spatial.json`（`--apply` 时）
-- **脚本文件**：`scripts/atlas_map.py`（`skeleton`，计划）、`scripts/novel_atlas/map/skeleton.py`（计划）
+- **脚本文件**：`scripts/atlas_map.py`（`skeleton`）、`scripts/novel_atlas/map/skeleton.py`
 
 按 `places` 全量枚举节点（跳过 `virtual` 与有下辖的 L1；其余含 L3/L4 全进），画布按节点数估算，`regions` 留空交给 E4 生成；模型无需手写节点清单。
 
@@ -930,7 +930,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" spatial-s
 - **中间文件 / 日志**：无
 - **模型输出**：无
 - **脚本输出**：`atlas/spatial.json`、`atlas/manifest.json`
-- **脚本文件**：`scripts/atlas_map.py`（`spatial-sync`，计划 / `apply-layout`）、`scripts/validate.py`
+- **脚本文件**：`scripts/atlas_map.py`（`spatial-sync` / `apply-layout`）、`scripts/validate.py`
 
 校验失败不改任何文件；几何缺省时给 warning，生成后消失。
 
@@ -1028,7 +1028,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - **脚本输出**：无文件（stdout M0–M4）
 - **脚本文件**：`scripts/atlas_map.py`（`levels`）、`scripts/map_levels.py`
 
-## 可选 · `map_organic.py --all`（重排/生成区块底形，配套计划中的 `skeleton` / `spatial-sync`）
+## 可选 · `map_organic.py --all`（重排/生成区块底形，配套 `skeleton` / `spatial-sync`）
 
 重排全部节点、生成 L1/L2 有机区块底形与地形/路线/势力面几何，写回两份 spatial 并重建页面。
 

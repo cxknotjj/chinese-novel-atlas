@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.27.0 — 2026-12-23
+
+**地图骨架由脚本生成（`skeleton`），`spatial.json` 双份写回收口（`spatial-sync`），语义字段缺省几何与地点覆盖检查。**
+
+### 地图与数据
+
+- **骨架生成**：新增 `atlas_map.py skeleton`（`novel_atlas/map/skeleton.py`）：从 `places` 全量枚举节点（跳过 `virtual` 与有下辖的 L1，其余 L2/L3/L4 全进），按节点数估算画布（`--canvas` 可覆盖），写默认 `atlas`（`title` / `seal` / `compass` / `disclaimer` / `titleByLayer`）；默认预览，`--apply` 写回书根 `spatial.json`、`atlas/spatial.json` 与 manifest；已有 `map_layout` 时保留语义/美术字段、重建 `nodes`、清空 `regions`（`--fresh` 全量重建）。凡人修仙传用 `skeleton` 重建为 217 节点 / 31 区块，demo 同步重建。
+- **双份写回收口**：新增 `novel_atlas/map/spatial_io.py::write_spatial`，`skeleton` / `spatial-sync` / `apply-layout` / `map_organic.py --all` 统一写书根 `spatial.json`、`atlas/spatial.json` 与 manifest 切片；新增 `atlas_map.py spatial-sync`（以书根 `spatial.json` 为唯一编辑源，校验失败不改任何文件，`--build` 顺带重建页面）。文档统一「只编辑书根 `spatial.json`，不手改 `atlas/spatial.json`」。
+- **几何字段缺省化**：`regions[].polygon`、`political_regions[].polygon/label_at`、`terrain` 的 `points/polygon`、只有 `layer` 的自由 `atlas.stamps[].x/y` 可省略，`audit` / `validate` 给 warning（`map_organic.py --all` 生成后消失）；写了但点数不足或越界仍报 error。模型只写语义字段。
+- **地点覆盖检查**：`audit` 对非 `virtual` 地点既不在 `nodes` 也不在 `regions[].layer`（有下辖 L1 按约定由区块承载，不计入）给一条汇总 warning（数量、按 level 分布、示例），不阻断构建。
+- **文档与测试**：`map.md` §2 重写为「骨架 → 语义字段 → 同步 → 重排」，`WORKFLOW.md` 去掉 `skeleton` / `spatial-sync` 的「计划」标注，`cli-contract.md` / `schema-spatial.md` / `web-contract.md` / `SKILL.md` 同步；新增 `tests/test_map_skeleton.py`，补充 `test_atlas_map.py` / `test_validate.py` / `test_map_regen.py`；`test_docs_commands.py` 参数检查改读 argparse 实际选项串（修正 `--all` 因 dest 为 `full` 的误报）。
+
 ## 4.26.0 — 2026-12-22
 
 **地图区块与势力面可点击展示地点详情；区块/势力面悬停高亮。**

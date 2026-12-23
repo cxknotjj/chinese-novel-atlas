@@ -5,7 +5,7 @@
 > 平铺素材 `atlas-kit/resource_*.webp` 与 `scripts/build.py`，skill 包里都已内置。
 > 不再需要另 clone 仓库；素材路径与数量以 `atlas-kit/manifest.json` 为准。
 
-地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是 `atlas/spatial.json` 里的 `map_layout`，再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库把渲染逻辑平铺在 `template/*.js`，安装包内是合并后的单文件）。
+地图是**数据 + 渲染器 + 一套共用底件**，不是一张提前画好的图。不要用像素生成模型“画”地图；要改的是书根 `spatial.json` 里的 `map_layout`（`atlas/spatial.json` 是脚本产物，不手改），再由 `template/viewer.js` 的 atlas 渲染段画出来（仓库把渲染逻辑平铺在 `template/*.js`，安装包内是合并后的单文件）。
 
 ## 先定位项目根
 
@@ -34,7 +34,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 | 层 | 内容 | 谁负责 |
 |---|---|---|
-| 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 写 `atlas/spatial.json`（源 `spatial.json`） |
+| 世界数据 | `map_layout.regions / nodes / terrain / routes / atlas` | 书根 `spatial.json`（唯一编辑源；`atlas/spatial.json` 由脚本写回） |
 | 共用底件 | manifest 中 `web: true` 的素材 | atlas-kit 下的平铺素材（清单见 manifest.json） |
 | 变量渲染 | 路线、标记、题签、印章、罗盘、海面、标签避让、缩放 LOD | `template/viewer.js` 的 atlas 段 |
 
@@ -44,7 +44,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 
 ### 1. 先读世界数据
 
-读 `atlas/places.json` 与 `atlas/spatial.json` 的 `spatial_relations`，再决定地图级别：
+读 `atlas/places.json`，已有书根 `spatial.json` 时一并读它的 `spatial_relations`，再决定地图级别：
 
 - `places` 是节点来源；每个 `map_layout.nodes[].place` 必须存在。
 - `spatial_relations` 只记录原文有证据的方向/距离；没有原文句子就留空，不能反推经纬度。
@@ -53,34 +53,49 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
 - 随机摆放必须做碰撞避让，不得压住建筑 stamp、题签或其他节点标签；同一地点每次构建应使用稳定种子，避免刷新跳位。
 - 坐标仍是叙事示意，不是地理坐标或原文方位证据；题签免责声明写“示意舆图 · 方位与比例非精确”。
 
-### 2. 写 `map_layout`
+### 2. 生成骨架并写 `map_layout`
 
-最小结构：
+新书没有 `map_layout`，先让脚本生成完整节点骨架，模型只补语义/美术字段，几何与区块由 `map_organic.py --all` 生成。顺序固定为：**骨架 → 语义字段 → 同步 → 重排**。
 
-```json
-{
-  "mode": "schematic",
-  "canvas": [100, 100],
-  "note": "示意坐标、非经纬度、叙事导航用；0–100 归一化画布，原点左上，不代表原文精确方位",
-  "regions": [],
-  "nodes": [],
-  "terrain": {},
-  "routes": [],
-  "atlas": {}
-}
+1. **骨架（脚本）**：
+
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" skeleton --book "<书目录>" --apply
 ```
 
-上面只是**骨架**：`regions` / `nodes` 全空时审计仍算通过（会提醒 `places` 与 `nodes` 都为空），但页面只有底纸。至少写 1 个区域、给每个主要地点写一条 `nodes`，再跑审计。
+- 从 `places` 全量枚举节点（跳过 `virtual` 与有下辖的 L1——一级地区由区块承载；其余 L2/L3/L4 全进），`layer` 取最近 L1 祖先，画布按节点数估算（可用 `--canvas WxH` 覆盖），并写默认 `atlas`（题签、印章、罗盘、免责声明、`titleByLayer`）、`note`、`mode`、`canvasMode`。
+- 默认只预览；`--apply` 原子写回书根 `spatial.json`（保留 `spatial_relations`）、`atlas/spatial.json` 与 manifest。
+- 已有 `map_layout` 时是重建：保留 `terrain`、`routes`、`political_regions`、`atlas`、`time_slices`、`note`、`detailView` 等语义/美术字段，重建 `nodes`（坐标重置为占位）、清空 `regions`；`--fresh` 才丢弃旧 `map_layout` 全量重建。
+- 不要靠删 `nodes` 隐藏地点：L4 与嵌套 L3 主图本就隐藏（收进局部图抽屉，坐标保留给局部图分区）；主图显示由 `stampPolicy`/`rank`/`attrs.mainStamp` 等语义字段控制。
 
-顺序建议：
+2. **语义与美术字段（模型）**：只写下面这些；几何坐标可以不写，缺省给 warning，`map_organic.py --all` 生成后消失。
 
-1. **区域**：先画 1–3 个 `shape` 为 `land / sea / void` 的区域；每个区域**必填** `id`（`r_` 开头）、`name`、`shape`、`polygon`，`layer` 指向入口地点 id，`label_at` 可选。漏写 `name` 时审计会直接报 `regions[0].name 不能为空`。海域和秘境要成为明显主体；陆地不要只画一个带粗边的多边形。**一级地区就是区域面本身**：区域 `layer` 指向的入口节点不再单独画点；区域名固定在面的视觉中心（一级地区有 `label_at` 就用它），固定位被占用时隐藏，不换位、不压建筑。
-2. **节点**：按叙事重要性给 `rank: 1/2/3`；`label: false` 用于纯装饰或不想出字的地点。`layer` 指向一个可见的层节点（通常是区域入口）；区域入口不重复画点。
-3. **地形**：`terrain.ridges / rivers / lakes` 只做水洗与氛围，不承担精确地理。
-4. **路线**：`routes[].s/t` 必须是 `places` id；`kind` 只能是 `portal / travel_path / road / river`；`curve` 是 0–100 的控制点，渲染时平滑，不表示可测量距离；可选 `routes[].id` 供 `time_slices[].routes` 引用。
-5. **atlas**：题签、印章、罗盘、免责声明、标记类型、stamps、配色。L1 底形按 `regions[].shape` 或 `regions[].base` 从 manifest 的 `role/type` 选取；景物通过 `atlas.stamps[].asset` 引用 asset id，不写文件路径。
+   - `spatial_relations`：原文有证据的方向/距离（字段见 [schema-spatial.md](schema-spatial.md)）。
+   - `political_regions`：`org`（实体 id）、`name`、`layer`/`layers`（挂已有层，不新增层）、`places`、`color`、`opacity`；`polygon`/`label_at` 可省略（`places` 里有可定位节点时由脚本生成；`places` 为空或没有节点时仍需手写）。
+   - `terrain`：`ridges`/`rivers`/`lakes` 条目写 `name`、`region`、`width` 等；`points`/`polygon` 可省略。
+   - `routes`：`s`/`t`（必须是 `places` id）、`kind`（`portal`/`travel_path`/`road`/`river`）、`id`、`label`；`curve` 可省略。
+   - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion`、`markers` 等）按需覆盖默认值。
+   - `time_slices`、`map_layer` 标记、`detailView`、`places[].attrs.mainStamp` / `extent` 等。
+   - 手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；L1/L2 区块由 `map_organic.py --all` 自动补壳与底形。
+   - 节点按叙事重要性改 `rank` / `label`；场景摆放与 `place_type` 见 §3，字段细则见 [web-contract.md](web-contract.md) 与 [schema-spatial.md](schema-spatial.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
-详细字段与 `stamps` 规则见 [web-contract.md](web-contract.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
+3. **同步（脚本）**：
+
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" spatial-sync --book "<书目录>"
+```
+
+以书根 `spatial.json` 为唯一编辑源，校验后写回 `atlas/spatial.json` 与 manifest（`--build` 顺带重建页面）；校验失败不改任何文件。
+
+4. **重排并生成几何（脚本）**：
+
+```bash
+python "<SKILL_DIR>/scripts/map_organic.py" --book "<书目录>" --seed <种子> --all
+```
+
+重排全部节点、生成 L1/L2 有机区块底形与 `regions` / `political_regions` / `terrain` / 自由 `stamps` 坐标、`routes[].curve`，写回两份 spatial 与 manifest 并重建 `index.html`。之后跑 §4 审计确认没有缺省几何 warning。
+
+只编辑书根 `spatial.json`，不手改 `atlas/spatial.json`；所有写回统一走 `skeleton` / `spatial-sync` / `apply-layout` / `map_organic.py --all`。
 
 ### 2.4 主图双尺度：主图看关系，局部图看下辖
 
@@ -146,22 +161,22 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 ```
 
 - `org` 是 `entities` 里的势力；`layer` / `layers` 挂到已有地理层，**不新增层**。
-- `polygon` 必填（≥3 个 `[x,y]`，bounded 时 0–W / 0–H）；`places` 只用于归属线索覆盖检查，不参与几何生成。
+- `polygon` 可选：`places` 里有可定位节点时缺省给 warning，由 `map_organic.py --all` 生成（已写时 ≥3 个 `[x,y]`，bounded 时 0–W / 0–H）；`places` 为空或没有节点时仍需手写 `polygon`，否则报错；`label_at` 同理。`places` 只用于归属线索覆盖检查。
 - 势力面画在地理区域之上、建筑/路线/文字之下；地图工具栏的「势力范围」开关控制显隐，切到某个地理层时只画挂在该层的势力面。
 - 点击色块打开势力档案，档案里列出可点的「覆盖地点」chip（点 chip 在抽屉里展示地点详情）；仍然不要把 `e_` 实体 id 写进 `places.parent`。
 - 势力名默认取多边形中心。中心会压住区域名/地点名时，代码只沿同一条中轴线上下找最近空位（横向仍居中）；位置在模型构建时一次算定，缩放不跳位。手工 `label_at` 优先。
 - `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
 - 写完势力面要回扫 L1/L2 地点的 `attrs`：`所属/归属/阵营/势力/领地/控制/占据/占领/治下` 里点名了某个 org，就应有 `political_regions` 覆盖它。只写几家宗门、漏掉联盟或控制国，`atlas_map.py audit` 会逐条提示「归属线索…没有 political_regions 覆盖」。
 
-### 2.7 从 places 补节点（seed）
+### 2.7 从 places 补节点（seed，已有书补漏）
 
-`map_layout.nodes` 不是从 `places` 自动生成的。首次搭图或补漏时，可以先用 seed 把某层缺失的 L2 节点铺上：
+新书由 `skeleton` 生成全量节点（见 §2），不需要 seed。已有书只想补某层缺失节点、保留手工坐标时用 seed：
 
 ```bash
 python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --book "<书目录>" --levels 2
 ```
 
-- 默认只预览；确认后加 `--apply` 写入 `atlas/spatial.json` 与源 `spatial.json`（后者存在时）。
+- 默认只预览；确认后加 `--apply` 写回书根 `spatial.json` 与 `atlas/spatial.json`。
 - 只补 `map_layout.nodes` 里还没有的地点，**不覆盖手工坐标**。
 - 默认只补 L2（国家/州/大岛）；`--levels 2,3` 可补更深层。
 - 层归属按 `map_layer` / L1 祖先确定；坐标优先围绕父级节点，其次用层区域多边形内的自由网格，并避开已有节点。
@@ -223,6 +238,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项
 - 双尺度字段的取值：`stampPolicy`、`maxPerRegion`、`regionPadding`、`detailView`
+- 地点覆盖：非 `virtual` 地点既不在 `nodes` 也不在任一 `regions[].layer`（有下辖的 L1 按约定由区块承载，不计入）时给一条汇总 warning，列出数量、按 level 分布与示例
+- 缺省几何：`regions[].polygon`、`political_regions[].polygon/label_at`、`terrain` 的 `points/polygon`、只有 `layer` 的自由 `atlas.stamps[].x/y` 未写时只给 warning（将由 `map_organic.py --all` 生成）；写了但点数不足或越界仍报 error
 - L1/L2 地点的归属线索（`attrs` 点名 org）是否有势力面覆盖；漏了会提示「地图不会显示这块势力」
 
 除归属线索外，双尺度还有四类 warning，都是「不阻断构建、但主图可能不是你要的样子」：
@@ -233,7 +250,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --b
 
 另外 `places[].attrs.mainStamp: true`（强制嵌套 L3 / L4 上主图）本身也会留一条提示：这类例外多了主图又会变密。
 
-数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步写 `map_layout`。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build` 在没有 `map_layout` 时仍会出页，但那是拓扑回退页，终端会再提示一次。
+数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步跑 `skeleton` 生成骨架。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build` 在没有 `map_layout` 时仍会出页，但那是拓扑回退页，终端会再提示一次。
 
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
@@ -319,7 +336,9 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - 不要把某一本小说的专名写进渲染代码或底件；多本书共用同一套清单资产 + 9 类代码变量。
 - 不要编造原文没有的地点或海岸线；`spatial_relations` 不编造方向/距离。示意 2D 可以随机摆放无方位证据的节点，但不能把随机坐标当证据，也不能压住建筑/题签。
 - 不要把 `spatial_relations` 的方向/距离直接换算成像素；示意图不承担测量。
-- 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在 `atlas/spatial.json` 的 `map_layout` 与 `titleByLayer`。
+- 不要手改 `atlas/spatial.json`：它是脚本产物，编辑书根 `spatial.json` 后跑 `spatial-sync` / `map_organic.py --all` 同步。
+- 不要靠删 `nodes` 隐藏地点：用 `stampPolicy` / `rank` / `attrs.mainStamp` 等语义字段控制主图显示。
+- 不要在地图渲染模块里硬编码“越国/乱星海/虚天殿/黄枫谷”；这类内容只放在书根 `spatial.json` 的 `map_layout` 与 `titleByLayer`。
 
 ## 常见故障
 

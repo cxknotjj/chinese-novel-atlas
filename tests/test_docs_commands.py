@@ -50,7 +50,11 @@ def commands_in(path):
 
 
 def flags_of(parser):
-    return {"--" + k.replace("_", "-") for k in na_schema.parser_schema(parser)["properties"]}
+    """parser 实际注册的选项串（不能用 schema 的 dest，`--all` 的 dest 是 `full`）。"""
+    flags = set()
+    for action in parser._actions:  # noqa: SLF001
+        flags.update(action.option_strings)
+    return flags
 
 
 def allowed_flags(script):
