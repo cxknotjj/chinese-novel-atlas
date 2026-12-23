@@ -123,9 +123,10 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id，且只接受 **L1/L2**（`layer` 是层归属，不是包含关系）；指向 L3+ 的整条区域会被丢弃、`atlas_map.py audit` 报 error |
 | `regions[].polygon`     | ≥3 个 `[x,y]`（bounded 时 0–W / 0–H；`free` 任意有限数字）                                                          |
-| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`，`--islands on/off` 可覆盖 |
+| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写默认 `false`（所有 level 都需显式开启），`--islands on/off` 可覆盖 |
+| `regions[].bays`        | 可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启），`--bays on/off` 可覆盖 |
 | `regions[].label_at`    | 可选 `[x,y]`（bounded 时 0–W / 0–H）；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
-| `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 与 L1 同源：落盘固定有机底形（有子地点即建面，无岛链无海湾，180 点）；没有落盘 `polygon` 的 L2 不画区域面 |
+| `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 与 L1 同源：落盘固定有机底形（有子地点即建面，180 点；岛链/海湾缺省关闭）；没有落盘 `polygon` 的 L2 不画区域面 |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
 | `regions[].baseOpacity` | 可选 0–1；L1 底形透明度，默认 land 0.42、sea/void 0.5                                      |
 | `nodes[].place`         | 必填，必须是已有 `places` id；同一 place 只能出现一次                                           |
@@ -145,7 +146,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 
 **势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。
 
-**按 level 包裹**：`regions` 写 L1 与 L2 的固定有机底形——`map_organic.py` 为有子地点且子树内有节点的 L2 自动补 `r_<地点后缀>` 壳（无岛链无海湾、180 点），嵌套 L2 先父后子生成并由 `contain_poly` 缩进父区块，渲染时再裁进父级轮廓。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
+**按 level 包裹**：`regions` 写 L1 与 L2 的固定有机底形——`map_organic.py` 为有子地点且子树内有节点的 L2 自动补 `r_<地点后缀>` 壳（180 点；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启），嵌套 L2 先父后子生成并由 `contain_poly` 缩进父区块，渲染时再裁进父级轮廓。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
 
 #### terrain（可选，2D 会渲染）
 
@@ -305,9 +306,9 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **固定底形、局部鼓包与 L2 区块**：
 
-- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。岛链默认仅 L1 生成，可由 `regions[].islands` 或 `--islands on/off` 覆盖。
+- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。岛链与海湾由区域字段 `regions[].islands` / `regions[].bays` 显式开启（所有 level 缺省关闭，不写就不生成），`--islands` / `--bays on/off` 可强制覆盖。
 - 局部鼓包：节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器、重叠、包含与审计共用有效边界。
-- L2 区块与 L1 同源：只要 L2 有子地点且子树内有节点，`map_organic.py` 就生成固定有机底形并落盘（`id = r_<地点后缀>`、`layer = L2 地点 id`）；**不带岛链与海湾、180 点**，底形点集为子树节点 + stamp 外框四角，尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8）。L2 的 `layer` 指向自身 L2 地点，不是地图层，不进层下拉。
+- L2 区块与 L1 同源：只要 L2 有子地点且子树内有节点，`map_organic.py` 就生成固定有机底形并落盘（`id = r_<地点后缀>`、`layer = L2 地点 id`）；**180 点，岛链与海湾缺省关闭**（`regions[].islands` / `bays` 可显式开启），底形点集为子树节点 + stamp 外框四角，尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8）。L2 的 `layer` 指向自身 L2 地点，不是地图层，不进层下拉。
 - 嵌套 L2（国下挂州）先父后子生成，子区块由 `contain_poly` 缩进父区块；同 level 区块由 regen 分格 + 多轮互相收边避免重叠，残留重叠由审计 warning 提示。前端不再派生 L2 像素场：没有落盘 L2 区块的旧数据不画 L2 面（重跑 `map_organic.py --all` 补齐）。
 - L2 底形尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8、含 stamp 外框四角），半径下限 2.5（直径约 5 世界单位；L1 仍 4.0 / 最小 8×8）。`regen` 给 L2 预留的排布空间按子树节点数与 stamp 外框面积估算：`r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)`，纵向倍率按画布折算 `max(1, 3×100/W)`；`atlas.regionRadius` 已下线（旧数据残留该字段忽略）。
 
@@ -439,7 +440,8 @@ merge 行为：
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
 | `regions[].polygon` | 可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 `map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H） | — |
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
-| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖 | 按 level |
+| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖 | `false` |
+| `regions[].bays` | 可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖 | `false` |
 | `political_regions[].polygon` / `label_at` | 可选；`places` 有节点时缺省 warning、由 `map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]` | — |
 | `terrain.ridges/rivers[].points`、`lakes[].polygon` | 可选；缺省 warning、由 `map_organic.py --all` 生成；已写时校验点数与坐标 | — |
 | 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `map_organic.py --all` 生成；都没有 error | — |

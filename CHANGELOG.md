@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.28.0 — 2026-12-23
+
+**区块岛链与海湾改为按区域显式开启（缺省关闭）；新增 `regions[].bays` 与 `--bays`。**
+
+### 地图与数据
+
+- **岛链/海湾 opt-in**：`generate_region_organic` 的 `islands` / `bays` 未传参时读取 `regions[].islands` / `regions[].bays`（布尔），未写一律按 `false`，不再按 L1/L2 给默认值；两个开关对所有 level 生效（L2/子区域写 `true` 也会生成，非 L1 仍为 180 点）。`bays=True/False` 强制开关（数量仍按跨度取 2–3），整数仍可显式指定海湾数量。
+- **布局入口与 CLI**：`apply_organic_layout` / `regenerate_map_layout` 去掉非 L1 强制 `bays=0`、`islands=False` 的特判，统一透传 `bays`；`map_organic.py` 新增 `--bays auto|on|off`（默认 `auto`），`--islands` 帮助改为缺省关闭口径。
+- **审计与契约**：`audit` 校验 `regions[].bays` 必须为布尔；`contracts.py` 更新 `regions[].islands` 默认值说明并新增 `regions[].bays` 行，重新生成 `schema-spatial.md` 契约速查。
+- **现有书数据**：蛊真人 11 个、凡人修仙传 8 个 L1 区域补显式 `islands: true` / `bays: true` 保持当前底形（同种子重跑 `map_organic.py --all` 变更 0 区块）；去掉字段即缺省关闭（临时副本实测 `r_ximo` 变为单块、无岛链无海湾）。
+- **文档与测试**：`map.md`、`schema-spatial.md`、`web-contract.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md`、`WORKFLOW.md` 同步；`test_map_organic.py` 改为验证缺省关闭、区域字段/参数开启、非 L1 opt-in、`audit` 拒绝非布尔 `bays`、CLI `--bays`。
+
 ## 4.27.0 — 2026-12-23
 
 **地图骨架由脚本生成（`skeleton`），`spatial.json` 双份写回收口（`spatial-sync`），语义字段缺省几何与地点覆盖检查。**

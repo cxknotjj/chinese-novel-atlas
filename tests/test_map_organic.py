@@ -42,8 +42,9 @@ class OrganicBoundaryTest(unittest.TestCase):
         nodes = [node("p_a", 25, 25, "p_land"), node("p_b", 30, 28, "p_land"),
                  node("p_c", 28, 35, "p_land")]
         layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
-                  "regions": [region("r_land", "甲洲", "p_land",
-                                     [[18, 18], [38, 18], [38, 40], [18, 40]])],
+                  "regions": [dict(region("r_land", "甲洲", "p_land",
+                                          [[18, 18], [38, 18], [38, 40], [18, 40]]),
+                                   islands=True, bays=True)],
                   "nodes": nodes}
         return places, layout
 
@@ -143,7 +144,14 @@ class OrganicBoundaryTest(unittest.TestCase):
         result = atlas_map.audit_data(data, ROOT)
         self.assertTrue(any(".islands 必须是布尔" in e for e in result["errors"]), result["errors"])
 
-    def test_island_chain_modes_default_to_l1_only(self):
+    def test_audit_rejects_non_bool_bays_flag(self):
+        places, layout = self._fixture()
+        layout["regions"][0]["bays"] = "yes"
+        data = {"meta": {"chapters": 5}, "places": places, "entities": [], "map_layout": layout}
+        result = atlas_map.audit_data(data, ROOT)
+        self.assertTrue(any(".bays 必须是布尔" in e for e in result["errors"]), result["errors"])
+
+    def test_island_chain_defaults_off_and_region_flag_opts_in(self):
         places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),
                   place("p_a", "甲城", 3, "p_guo"), place("p_b", "乙城", 3, "p_guo"),
                   place("p_c", "丙城", 3, "p_guo")]
@@ -152,22 +160,48 @@ class OrganicBoundaryTest(unittest.TestCase):
         by_id = {p["id"]: p for p in places}
         l1 = region("r_land", "甲洲", "p_land", [[18, 18], [38, 18], [38, 40], [18, 40]])
         sub = region("r_guo", "甲国", "p_guo", [[18, 18], [38, 18], [38, 40], [18, 40]])
-        self.assertGreaterEqual(len(generate_region_organic(l1, nodes, places, by_id)["parts"]), 2,
-                                "L1 默认应有岛链")
+        self.assertEqual(len(generate_region_organic(l1, nodes, places, by_id)["parts"]), 1,
+                         "L1 缺省不应有岛链")
         self.assertEqual(len(generate_region_organic(sub, nodes, places, by_id)["parts"]), 1,
-                         "非 L1 默认不应有岛链")
-        l1_off = dict(l1, islands=False)
-        self.assertEqual(len(generate_region_organic(l1_off, nodes, places, by_id)["parts"]), 1)
-        sub_on = dict(sub, islands=True)
-        self.assertGreaterEqual(len(generate_region_organic(sub_on, nodes, places, by_id)["parts"]), 2)
-        self.assertEqual(len(generate_region_organic(l1, nodes, places, by_id, islands=False)["parts"]), 1)
-        self.assertGreaterEqual(len(generate_region_organic(sub, nodes, places, by_id, islands=True)["parts"]), 2)
+                         "非 L1 缺省不应有岛链")
+        self.assertGreaterEqual(len(generate_region_organic(dict(l1, islands=True), nodes, places,
+                                                             by_id)["parts"]), 2,
+                                "regions[].islands=true 应生成岛链")
+        self.assertGreaterEqual(len(generate_region_organic(dict(sub, islands=True), nodes, places,
+                                                             by_id)["parts"]), 2,
+                                "非 L1 写 islands=true 也应生成岛链")
+        self.assertEqual(len(generate_region_organic(dict(l1, islands=False), nodes, places,
+                                                     by_id)["parts"]), 1)
+        self.assertGreaterEqual(len(generate_region_organic(l1, nodes, places, by_id,
+                                                            islands=True)["parts"]), 2)
+        self.assertEqual(len(generate_region_organic(dict(l1, islands=True), nodes, places, by_id,
+                                                     islands=False)["parts"]), 1)
 
     def test_apply_islands_option_overrides_all_targets(self):
         places, layout = self._fixture()
         apply_organic_layout(layout, places, islands=False)
         self.assertEqual(len(layout["regions"][0]["parts"]), 1)
         self.assertNotIn("source_polygon", layout["regions"][0])
+
+    def test_apply_reads_region_islands_and_bays_flags(self):
+        places, layout = self._fixture()
+        r = layout["regions"][0]
+        r.pop("islands")
+        r.pop("bays")
+        apply_organic_layout(layout, places, seed=7)
+        plain_poly = list(r["polygon"])
+        self.assertEqual(len(r["parts"]), 1, "缺省不生成岛链")
+        r["islands"] = True
+        r["bays"] = True
+        apply_organic_layout(layout, places, seed=7)
+        self.assertGreaterEqual(len(r["parts"]), 2, "regions[].islands=true 生成岛链")
+        self.assertNotEqual(r["polygon"], plain_poly, "regions[].bays=true 挖海湾")
+
+    def test_cli_bays_choices(self):
+        import map_organic
+        parser = map_organic.build_parser()
+        self.assertEqual(parser.parse_args(["--book", "b"]).bays, "auto")
+        self.assertEqual(parser.parse_args(["--book", "b", "--bays", "on"]).bays, "on")
 
 
 class LocalBulgeTest(unittest.TestCase):
@@ -391,16 +425,26 @@ class L2OrganicRegionTest(unittest.TestCase):
             self.assertEqual(len(r.get("parts") or []), 1, "L2 不带岛链")
             self.assertTrue(region_contains(r, *((30, 30) if lid == "p_fudi" else (70, 60))))
 
-    def test_bays_zero_removes_bays_and_keeps_180_points(self):
+    def test_bays_default_off_and_region_flag_or_option_opts_in(self):
         places, layout = self._fixture()
         by_id = {p["id"]: p for p in places}
         r = {"id": "r_fudi", "name": "甲福地", "shape": "land", "layer": "p_fudi"}
         plain = generate_region_organic(r, layout["nodes"], places, by_id,
-                                        bays=0, islands=False, n_ang=180)
-        bayed = generate_region_organic(r, layout["nodes"], places, by_id, n_ang=180)
+                                        islands=False, n_ang=180)
+        bayed = generate_region_organic(dict(r, bays=True), layout["nodes"], places, by_id,
+                                        islands=False, n_ang=180)
         self.assertEqual(len(plain["polygon"]), 180)
         self.assertEqual(len(plain["parts"]), 1)
-        self.assertNotEqual(plain["polygon"], bayed["polygon"], "bays=0 应与默认挖海湾不同")
+        self.assertNotEqual(plain["polygon"], bayed["polygon"], "regions[].bays=true 应挖海湾")
+        forced_off = generate_region_organic(dict(r, bays=True), layout["nodes"], places, by_id,
+                                             bays=False, islands=False, n_ang=180)
+        self.assertEqual(forced_off["polygon"], plain["polygon"])
+        forced_on = generate_region_organic(r, layout["nodes"], places, by_id,
+                                            bays=True, islands=False, n_ang=180)
+        self.assertEqual(forced_on["polygon"], bayed["polygon"])
+        zero = generate_region_organic(r, layout["nodes"], places, by_id,
+                                       bays=0, islands=False, n_ang=180)
+        self.assertEqual(zero["polygon"], plain["polygon"])
 
     def test_nested_l2_parent_first_and_child_inside_parent(self):
         places = [place("p_land", "甲洲", 1), place("p_guo", "甲国", 2, "p_land"),

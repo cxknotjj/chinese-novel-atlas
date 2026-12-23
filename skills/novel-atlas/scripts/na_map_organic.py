@@ -149,10 +149,11 @@ def generate_region_organic(region, nodes, places, by_id, *,
                             avoid_polys=None, main_avoid_polys=None,
                             contain_poly=None, n_ang=360, canvas_w=100.0, canvas_h=100.0,
                             stamp_fps=None):
-    """生成固定有机底形：主岛（可选岛链）；返回 `{polygon, parts}` 或 None。
+    """生成固定有机底形：主岛（可选岛链/海湾）；返回 `{polygon, parts}` 或 None。
 
-    `islands` 为 None 时按区域自身地点 level 判断：仅 L1 生成岛链，其余 level 不生成；
-    区域数据里的可选布尔字段 `islands` 可覆盖该默认。`True/False` 则强制开启/关闭。
+    `islands` / `bays` 为 None 时读区域数据里的可选布尔字段 `regions[].islands` /
+    `regions[].bays`，未写按 False（所有 level 都需显式开启）；传 True/False 强制开关。
+    `bays` 也可传整数显式指定海湾数量。
     """
     own = _region_place(region, by_id, places)
     if not own:
@@ -160,7 +161,7 @@ def generate_region_organic(region, nodes, places, by_id, *,
     own_level = own.get("level") or 1
     if islands is None:
         flag = region.get("islands")
-        with_islands = flag if isinstance(flag, bool) else own_level == 1
+        with_islands = flag if isinstance(flag, bool) else False
     else:
         with_islands = bool(islands)
     pts = _subtree_nodes(own["id"], nodes, by_id, stamp_fps)
@@ -173,7 +174,15 @@ def generate_region_organic(region, nodes, places, by_id, *,
     ys = [p[1] for p in h]
     span = max(max(xs) - min(xs), max(ys) - min(ys))
     amp = max(amp_min, min(amp_max, span * amp_ratio))
-    bays = (max_bays if span >= 34 else min(max_bays, 2)) if bays is None else max(0, int(bays))
+    bays_default = max_bays if span >= 34 else min(max_bays, 2)
+    if bays is None:
+        flag = region.get("bays")
+        with_bays = flag if isinstance(flag, bool) else False
+        bays = bays_default if with_bays else 0
+    elif isinstance(bays, bool):
+        bays = bays_default if bays else 0
+    else:
+        bays = max(0, int(bays))
     islands_n = (max_islands if span >= 34 else min(max_islands, 2)) if with_islands else 0
     rid = str(region.get("id") or own["id"])
     seed_key = rid if seed in (None, "") else f"{rid}:{seed}"
@@ -406,7 +415,7 @@ def _ensure_l2_regions(layout, places, nodes, by_id, region_ids=None):
 
 
 def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=True,
-                         include_missing_l2=True, islands=None, seed=None, **options):
+                         include_missing_l2=True, islands=None, bays=None, seed=None, **options):
     """把 layout 中指定区域替换成生成的有机底形；返回变更的 region id 列表。"""
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     nodes = layout.get("nodes") or []
@@ -524,13 +533,12 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
             elif pr.get("id") not in target_ids and isinstance(pr.get("polygon"), list):
                 avoid.append(pr["polygon"])
                 main_avoid.append(pr["polygon"])
-        # 非 L1 区块（L2 与子区域）不带岛链与海湾、180 点；L1 保持默认
+        # 非 L1 区块（L2 与子区域）180 点；岛链/海湾按区域字段，所有 level 缺省关闭
         opts = dict(options)
         if own_level(r) > 1:
-            opts.setdefault("bays", 0)
             opts.setdefault("n_ang", 180)
         out = generate_region_organic(r, nodes, places, by_id,
-                                      islands=(islands if own_level(r) == 1 else False), seed=seed,
+                                      islands=islands, bays=bays, seed=seed,
                                       avoid_polys=avoid, main_avoid_polys=main_avoid,
                                       contain_poly=contain_poly,
                                       canvas_w=W, canvas_h=H, **opts)

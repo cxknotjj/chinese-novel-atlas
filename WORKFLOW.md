@@ -913,7 +913,7 @@ places 是节点来源；`spatial_relations` 只记原文有证据的方向/距�
 - **输入**：书根 `spatial.json`（骨架）、`atlas/places.json`、`atlas/entities.json`、简介/原文
 - **产物**：书根 `spatial.json`（`spatial_relations`、`political_regions`、`terrain`、`routes`、`stamps`、`time_slices`、`map_layer`、`atlas` 自定义）
 - **中间文件 / 日志**：无
-- **模型输出**：上述语义/美术字段（`org/name/layer/places`、地形条目 `name/region`、路线 `s/t/kind`、显式/自由 `stamps`、`time_slices`、`map_layer` 划分、`sealCh`/`stampPolicy`/`markers` 等）
+- **模型输出**：上述语义/美术字段（`org/name/layer/places`、地形条目 `name/region`、路线 `s/t/kind`、显式/自由 `stamps`、`time_slices`、`map_layer` 划分、`sealCh`/`stampPolicy`/`markers` 等；区域壳的 `islands`/`bays` 形态开关，缺省都关）
 - **脚本输出**：无文件（可选 `audit` 提示）
 - **脚本文件**：`scripts/atlas_map.py`（`audit`）、`scripts/validate.py`
 

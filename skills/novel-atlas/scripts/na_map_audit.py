@@ -296,6 +296,8 @@ def audit_data(data: dict, root: Path) -> dict:
                         report.err("map", f"{where}.parts[{pi}].polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
         if "islands" in r and not isinstance(r["islands"], bool):
             report.err("map", f"{where}.islands 必须是布尔")
+        if "bays" in r and not isinstance(r["bays"], bool):
+            report.err("map", f"{where}.bays 必须是布尔")
         la = r.get("label_at")
         if la is not None and not in_pt(la):
             report.err("map", f"{where}.label_at 必须是 [x,y]（0–W / 0–H）")

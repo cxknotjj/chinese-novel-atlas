@@ -83,7 +83,8 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].polygon`", "可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 "
      "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H）", "—"),
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
-    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写时按区域自身地点 level，仅 L1 默认 `true`、其他 level `false`；`--islands on/off` 可覆盖", "按 level"),
+    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖", "`false`"),
+    ("`regions[].bays`", "可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖", "`false`"),
     ("`political_regions[].polygon` / `label_at`", "可选；`places` 有节点时缺省 warning、由 "
      "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`", "—"),
     ("`terrain.ridges/rivers[].points`、`lakes[].polygon`", "可选；缺省 warning、由 "

@@ -581,7 +581,7 @@ def _stamp_fps(layout, places, asset_types=None):
     return {n["id"]: (n["fp"]["w"], n["fp"]["h"]) for n in plan if n.get("fp")}
 
 
-def regenerate_map_layout(layout, places, *, seed=None, islands=None, asset_types=None):
+def regenerate_map_layout(layout, places, *, seed=None, islands=None, bays=None, asset_types=None):
     """返回整张地图重生成后的新 layout（不修改入参）。"""
     if not isinstance(layout, dict):
         return layout
@@ -589,7 +589,7 @@ def regenerate_map_layout(layout, places, *, seed=None, islands=None, asset_type
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     fps = _stamp_fps(out, places, asset_types)
     _layout_nodes(out, by_id, seed, fps)
-    apply_organic_layout(out, places, islands=islands, seed=seed, stamp_fps=fps)
+    apply_organic_layout(out, places, islands=islands, bays=bays, seed=seed, stamp_fps=fps)
     _clamp_region_polygons(out)
     _update_region_labels(out)
     _layout_terrain(out, places, by_id, seed)

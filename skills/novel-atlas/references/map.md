@@ -76,7 +76,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" skeleton 
    - `routes`：`s`/`t`（必须是 `places` id）、`kind`（`portal`/`travel_path`/`road`/`river`）、`id`、`label`；`curve` 可省略。
    - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion`、`markers` 等）按需覆盖默认值。
    - `time_slices`、`map_layer` 标记、`detailView`、`places[].attrs.mainStamp` / `extent` 等。
-   - 手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；L1/L2 区块由 `map_organic.py --all` 自动补壳与底形。
+   - 区域形态：手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；L1/L2 区块由 `map_organic.py --all` 自动补壳与底形。需要离岸岛链或海湾的区块，在 `regions[]` 壳上写 `"islands": true` / `"bays": true`（**所有 level 缺省都关闭**，不写就不生成；群岛海域才开，内陆/秘境不写）。
    - 节点按叙事重要性改 `rank` / `label`；场景摆放与 `place_type` 见 §3，字段细则见 [web-contract.md](web-contract.md) 与 [schema-spatial.md](schema-spatial.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
 3. **同步（脚本）**：
@@ -102,7 +102,7 @@ python "<SKILL_DIR>/scripts/map_organic.py" --book "<书目录>" --seed <种子>
 示意 2D 默认把信息分到两个尺度上，配置都在 `map_layout.atlas`（字段契约见 [schema-spatial.md](schema-spatial.md) 的「主图双尺度」）：
 
 - **主图只留 L3 根地标**：没有 L3 祖先的 L3 才在主图自动配楼，同一 L2 下最多 `maxPerRegion` 张（默认 2）；L4 院落与嵌套 L3 收进局部图抽屉，主图完全不出现（不配楼、不画符号、不出标签）。没有楼的地点用几何符号表示类型（方=城、三角=宗门、菱=秘境、圆=岛、点=普通地点）。
-- **L2 区块与 L1 同源**：只要 L2 有子地点，`map_organic.py` 就生成固定有机底形并落盘（无岛链无海湾、180 点、`r_<地名后缀>`）；尺寸随子树节点与素材外框（半径下限 2.5），不再按地标数半径或像素场派生；regen 预留按 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)` 与画布折算倍率估算。
+- **L2 区块与 L1 同源**：只要 L2 有子地点，`map_organic.py` 就生成固定有机底形并落盘（180 点、`r_<地名后缀>`；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启）；尺寸随子树节点与素材外框（半径下限 2.5），不再按地标数半径或像素场派生；regen 预留按 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)` 与画布折算倍率估算。
 - **点开有下辖的 L3 根是局部图**：抽屉里用像素场分地盘 + 几何符号 + 名字展示它的直接子地点，不加载任何 stamp；嵌套 L3 还能继续展开。叶子点开是地点详情，共用同一个抽屉。
 
 写 `map_layout` 时的对应建议：
@@ -210,7 +210,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" seed --bo
 - 无方位证据的节点可以随机/自动摆放：先按 `places.parent` 放进父区域，再做碰撞检测；节点标记、标签、建筑 stamp 与题签之间至少留一个标记半径的间距。随机数用固定种子，保证同一数据每次构建位置一致。
 - 一级地区不靠入口点标记表达：区域面负责轮廓；区域名固定在面的视觉中心（有 `label_at` 用 `label_at`），地点名固定在建筑/标记底边中轴线下方。两者都只保留一个固定位，被占用时隐藏，不在缩放或避让时换到上方/左右侧。
 - 区域面（L1/L2）按最终有效几何直接绘制，不再做 Chaikin 内缩平滑：手写多边形进入模型/审计时做向外微凸圆角（半径 2.2，曲线经过原顶点、包含原多边形）；带 `parts` 的有机底形保持生成结果原样，不再二次圆角；`map_layout` 原始 `polygon` 不被改写。
-- 固定有机底形 + 局部鼓包：`scripts/map_organic.py --book "output/{书名}"` 为所有有节点的 L1 地点补齐固定底形（缺失区域自动补壳），按子树节点凸包 + 固定种子多频噪声生成不规则主岛与海湾，并在主岛外生成离岸小岛写入 `regions[].parts`；直接覆盖 `polygon`，不保留 `source_polygon`。种子默认由 region id 派生，结果可复现；传 `--seed <值>` 可换一组主岛/海湾/小岛形状（如 `map_organic.py --book "output/{书名}" --seed 20261220`）。岛链可选：`regions[].islands` 布尔字段控制是否生成岛链，未写时仅 L1 默认生成、其他 level 默认不生成；`--islands auto|on|off` 可强制全部生成或不生成。生成后需重跑 `merge.py` / `validate.py` / `atlas_map.py audit`。可选 `--all` 一键重生成整张 2D 地图：重排全部节点、重生成区块底形/地形/路线曲线/标签位置（保留名称、level、rank/label、路线端点与标签、stamp/marker 等语义字段），写回书根 `spatial.json`、`atlas/spatial.json` 与 manifest，并重建 `index.html`（如 `map_organic.py --book "output/{书名}" --seed 20261221 --all`；不传 `--all` 只生成区块底形）。没有固定底形的 L1 不会再自动补面；L1 底形包围盒不足 8×8 时在生成阶段补齐。运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器描边/命中、区块指标、重叠与包含检测、避让与审计共用这份有效边界。
+- 固定有机底形 + 局部鼓包：`scripts/map_organic.py --book "output/{书名}"` 为所有有节点的 L1 地点补齐固定底形（缺失区域自动补壳），按子树节点凸包 + 固定种子多频噪声生成不规则主岛（可选海湾与离岸小岛），开启时把离岸小岛写入 `regions[].parts`；直接覆盖 `polygon`，不保留 `source_polygon`。种子默认由 region id 派生，结果可复现；传 `--seed <值>` 可换一组主岛/海湾/小岛形状（如 `map_organic.py --book "output/{书名}" --seed 20261220`）。岛链与海湾由 `regions[].islands` / `regions[].bays` 布尔字段显式开启（所有 level 缺省都关闭，不写就不生成）；`--islands auto|on|off`、`--bays auto|on|off` 可强制全部生成或不生成。生成后需重跑 `merge.py` / `validate.py` / `atlas_map.py audit`。可选 `--all` 一键重生成整张 2D 地图：重排全部节点、重生成区块底形/地形/路线曲线/标签位置（保留名称、level、rank/label、路线端点与标签、stamp/marker 等语义字段），写回书根 `spatial.json`、`atlas/spatial.json` 与 manifest，并重建 `index.html`（如 `map_organic.py --book "output/{书名}" --seed 20261221 --all`；不传 `--all` 只生成区块底形）。没有固定底形的 L1 不会再自动补面；L1 底形包围盒不足 8×8 时在生成阶段补齐。运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器描边/命中、区块指标、重叠与包含检测、避让与审计共用这份有效边界。
 - 区块只覆盖归属地点子树内的节点：有机底形避让其他同父分支节点/区块，regen 排点时给 L2 留安全区；编排检查器会列出被区块覆盖的其他分支地点，审计对固定底形区块覆盖同父其他分支节点给 warning。
 - 山体/云雾/植被用 `x/y` 自由摆放，`w` 是世界 x 单位（相对 100 宽基准）；山不要大到压住全部节点。
 - 海面默认 `seaTexture: false`，由代码画渐变、椭圆水彩斑、横向波纹和模糊海岸；只有确实需要纹理时才开 `water_sea_01`。

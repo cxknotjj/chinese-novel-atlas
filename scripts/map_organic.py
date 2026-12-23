@@ -33,7 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(ap)
     ap.add_argument("--regions", default="", help="逗号分隔的 region id；默认全部区域")
     ap.add_argument("--islands", choices=["auto", "on", "off"], default="auto",
-                    help="岛链：auto 按 level/regions[].islands（默认仅 L1 有）；on 全部生成；off 全部不生成")
+                    help="岛链：auto 按 regions[].islands（缺省关闭）；on 全部生成；off 全部不生成")
+    ap.add_argument("--bays", choices=["auto", "on", "off"], default="auto",
+                    help="海湾：auto 按 regions[].bays（缺省关闭）；on 全部生成；off 全部不生成")
     ap.add_argument("--seed", default=None,
                     help="底形种子盐值；不传沿用 region id 派生种子，传入后改变主岛/海湾/小岛形状")
     ap.add_argument("--all", dest="full", action="store_true",
@@ -42,9 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _run_full(args, book, layout, places, islands) -> int:
+def _run_full(args, book, layout, places, islands, bays) -> int:
     root = find_project_root(str(Path(__file__).resolve().parent.parent))
-    new_layout = regenerate_map_layout(layout, places, seed=args.seed, islands=islands,
+    new_layout = regenerate_map_layout(layout, places, seed=args.seed, islands=islands, bays=bays,
                                         asset_types=atlas_asset_types(root))
 
     atlas_data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
@@ -110,10 +112,12 @@ def main() -> int:
         print(f"{sp_path} 里没有 map_layout", file=sys.stderr)
         return 2
     islands = {"auto": None, "on": True, "off": False}[args.islands]
+    bays = {"auto": None, "on": True, "off": False}[args.bays]
     if args.full:
-        return _run_full(args, book, layout, places, islands)
+        return _run_full(args, book, layout, places, islands, bays)
     ids = {x.strip() for x in args.regions.split(",") if x.strip()} or None
-    changed = apply_organic_layout(layout, places, region_ids=ids, islands=islands, seed=args.seed)
+    changed = apply_organic_layout(layout, places, region_ids=ids, islands=islands, bays=bays,
+                                   seed=args.seed)
     if changed:
         atomic_write_text(sp_path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     result = {"ok": True, "path": str(sp_path), "changed": changed}
