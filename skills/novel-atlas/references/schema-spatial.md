@@ -139,12 +139,12 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `political_regions[].org` | 必填，必须是 `entities` 里 `type=org` 的实体 id；势力面不是 `places` 节点                                      |
 | `political_regions[].name` | 可选显示名，缺省取 org 的 name                                                          |
 | `political_regions[].layer` / `layers` | 挂靠的地理层（已有 `places` id）。不新增地图层；切层时按这里过滤                          |
-| `political_regions[].places` | 可选，势力控制的地点 id；`map_organic.py --all` 生成几何时取这些地点及其全部后代节点（含 stamp 外框），也用于归属线索覆盖检查 |
-| `political_regions[].polygon` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（L2 档有机底形：180 点、无岛链无海湾），否则 error；已写时 ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） |
+| `political_regions[].places` | 可选，势力控制的地点 id；`map_organic.py --all` 生成几何时并入这些地点行政子树拥有的 `regions` 区块面及子树节点核心（不含 stamp 外框），也用于归属线索覆盖检查与势力超簇重排 |
+| `political_regions[].polygon` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（并入下属 `regions` 区块面与成员子树节点核心，生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓：硬排外部 L1/L2、软避 L3/L4，约束在承载区块内、无岛链海湾），否则 error；已写时 ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） |
 | `political_regions[].color` / `opacity` | 可选色值与 0–1 透明度；缺省用内置势力色板 |
-| `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点（`--all` 生成时写点集质心） |
+| `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点（`--all` 生成时写多边形内部代表点） |
 
-**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。多边形参考 L1/L2 底形：`map_organic.py --all` 按 `places` 及其后代节点生成 180 点有机底形（无岛链无海湾），前端仍以半透明填充 + 虚线描边展示。
+**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。多边形由 `map_organic.py --all` 生成：把 `places` 行政子树拥有的 **`regions` 区块面整块并入**（优先 `parts` 各片、无 `parts` 用 `polygon`），并用 `places` 行政子树的**节点中心**核心盘包住没有独立区块的成员地点（不含素材外框）；行政祖先 L1/L2 是势力的宿主承载区，既不整块并入也不作外部非成员排斥；外部非下属 L1/L2 区块面与节点硬排斥（边界绕开、走廊避让），非下属 L3/L4 节点软避让。轮廓在承载区块（成员同属一个 L2 区块时取该 L2 区块 `polygon`，跨 L2 时取公共祖先 L1 区块 `polygon`）内以窄走廊连通下属区块与散落成员核心，内部孔洞开窄道成湾（不切穿成员区块），保证单外环内既全包下属区块与成员又不填实外部区块；固定 180 点单环、不写 `parts`/`holes`，`label_at` 取多边形内部兼顾离边与离节点距离的代表点。前端仍以半透明填充 + 虚线描边展示。
 
 **按 level 包裹**：`regions` 写 L1 与 L2 的固定有机底形——`map_organic.py` 为有子地点且子树内有节点的 L2 自动补 `r_<地点后缀>` 壳（180 点；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启），嵌套 L2 先父后子生成并由 `contain_poly` 缩进父区块，渲染时再裁进父级轮廓。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
 
@@ -442,7 +442,7 @@ merge 行为：
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
 | `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖 | `false` |
 | `regions[].bays` | 可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖 | `false` |
-| `political_regions[].polygon` / `label_at` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（L2 档有机底形：取 `places` 及全部后代节点，180 点、无岛链无海湾），否则 error；已写时 ≥3 个 `[x,y]` | — |
+| `political_regions[].polygon` / `label_at` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及成员子树节点核心，不含 stamp 外框；生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点），否则 error；已写时 ≥3 个 `[x,y]` | — |
 | `terrain.ridges/rivers[].points`、`lakes[].polygon` | 可选；缺省 warning、由 `map_organic.py --all` 生成；已写时校验点数与坐标 | — |
 | 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `map_organic.py --all` 生成；都没有 error | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |

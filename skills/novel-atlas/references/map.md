@@ -71,7 +71,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" skeleton 
 2. **语义与美术字段（模型）**：只写下面这些；几何坐标可以不写，缺省给 warning，`map_organic.py --all` 生成后消失。
 
    - `spatial_relations`：原文有证据的方向/距离（字段见 [schema-spatial.md](schema-spatial.md)）。
-   - `political_regions`：`org`（实体 id）、`name`、`layer`/`layers`（挂已有层，不新增层）、`places`、`color`、`opacity`；`polygon`/`label_at` 可省略（`places` 或其子树有可定位节点时由脚本生成，L2 档有机底形；`places` 为空或子树都没有节点时仍需手写）。
+   - `political_regions`：`org`（实体 id）、`name`、`layer`/`layers`（挂已有层，不新增层）、`places`、`color`、`opacity`；`polygon`/`label_at` 可省略（`places` 或其子树有可定位节点时由脚本生成：并入 `places` 行政子树拥有的 `regions` 区块面与成员节点核心，生成排斥外部 L1/L2 区块与节点的单环 180 点凹轮廓；`places` 为空或子树都没有节点时仍需手写）。
    - `terrain`：`ridges`/`rivers`/`lakes` 条目写 `name`、`region`、`width` 等；`points`/`polygon` 可省略。
    - `routes`：`s`/`t`（必须是 `places` id）、`kind`（`portal`/`travel_path`/`road`/`river`）、`id`、`label`；`curve` 可省略。
    - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion`、`markers` 等）按需覆盖默认值。
@@ -93,7 +93,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" spatial-s
 python "<SKILL_DIR>/scripts/map_organic.py" --book "<书目录>" --seed <种子> --all
 ```
 
-重排全部节点、生成 L1/L2 有机区块底形与 `regions` / `political_regions` / `terrain` / 自由 `stamps` 坐标、`routes[].curve`，写回两份 spatial 与 manifest 并重建 `index.html`。之后跑 §4 审计确认没有缺省几何 warning。
+重排全部节点（有 `political_regions` 的层会把同一势力 `pr.places` 子树的 L2 分支与叶子组成势力超簇聚到连续片区，超簇间按 `relations` 关系权重排序，无势力成员的层走原逻辑）、生成 L1/L2 有机区块底形与 `regions` / `political_regions` / `terrain` / 自由 `stamps` 坐标、`routes[].curve`，写回两份 spatial 与 manifest 并重建 `index.html`。之后跑 §4 审计确认没有缺省几何 warning。
 
 只编辑书根 `spatial.json`，不手改 `atlas/spatial.json`；所有写回统一走 `skeleton` / `spatial-sync` / `apply-layout` / `map_organic.py --all`。
 
@@ -161,10 +161,10 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 ```
 
 - `org` 是 `entities` 里的势力；`layer` / `layers` 挂到已有地理层，**不新增层**。
-- `polygon` 可选：`places` 或其子树有可定位节点时缺省给 warning，由 `map_organic.py --all` 生成（取 `places` 及全部后代节点，按 L1/L2 同源的有机底形算法、L2 档 180 点、无岛链无海湾，并写 `label_at` 点集质心；已写时 ≥3 个 `[x,y]`，bounded 时 0–W / 0–H）；`places` 为空或子树都没有节点时仍需手写 `polygon`，否则报错。前端仍以半透明填充 + 虚线描边展示。
+- `polygon` 可选：`places` 或其子树有可定位节点时缺省给 warning，由 `map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面、加上行政子树节点中心核心盘，不含 stamp 外框；硬排外部非下属 L1/L2 区块面与节点、软避非下属 L3/L4，成员的行政祖先 L1/L2 属宿主承载区不整块并入也不硬排；窄走廊连通下属区块与块外成员、内孔开窄道成湾且不切穿成员区块，约束在承载区块内，生成固定 180 点单环凹轮廓并写多边形内部代表点 `label_at`；已写时 ≥3 个 `[x,y]`，bounded 时 0–W / 0–H）；`places` 为空或子树都没有节点时仍需手写 `polygon`，否则报错。前端仍以半透明填充 + 虚线描边展示，不写 `parts`/`holes`。
 - 势力面画在地理区域之上、建筑/路线/文字之下；地图工具栏的「势力范围」开关控制显隐，切到某个地理层时只画挂在该层的势力面。
 - 点击色块打开势力档案，档案里列出可点的「覆盖地点」chip（点 chip 在抽屉里展示地点详情）；仍然不要把 `e_` 实体 id 写进 `places.parent`。
-- 势力名默认取多边形中心。中心会压住区域名/地点名时，代码只沿同一条中轴线上下找最近空位（横向仍居中）；位置在模型构建时一次算定，缩放不跳位。手工 `label_at` 优先。
+- 势力名优先取 `label_at`（`map_organic.py --all` 写入多边形内部离边最远的代表点）；未写 `label_at` 时默认取多边形中心，中心压住区域名/地点名时代码只沿同一条中轴线上下找最近空位（横向仍居中）；位置在模型构建时一次算定，缩放不跳位。
 - `org.attrs.领地` 可以写一段可读文本（如「彩霞山、神手谷、落日峰」），用于势力面板展示；几何范围以 `political_regions` 为准。
 - 写完势力面要回扫 L1/L2 地点的 `attrs`：`所属/归属/阵营/势力/领地/控制/占据/占领/治下` 里点名了某个 org，就应有 `political_regions` 覆盖它。只写几家宗门、漏掉联盟或控制国，`atlas_map.py audit` 会逐条提示「归属线索…没有 political_regions 覆盖」。
 

@@ -86,14 +86,6 @@ def _subtree_nodes(place_id, nodes, by_id, stamp_fps=None):
     return _nodes_for_ids(_subtree_ids(place_id, by_id), nodes, stamp_fps)
 
 
-def subtree_nodes(place_ids, nodes, by_id, stamp_fps=None):
-    """多个地点的子树节点并集（去重），含 stamp 外框四角；供势力面底形取点。"""
-    ids = set()
-    for pid in place_ids:
-        ids |= _subtree_ids(pid, by_id)
-    return _nodes_for_ids(ids, nodes, stamp_fps)
-
-
 def _poly_bbox(poly):
     xs = [p[0] for p in poly]
     ys = [p[1] for p in poly]

@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.30.0 — 2026-12-25
+
+**势力面改为并入下属区块面与成员核心的非成员排斥单环凹轮廓；有势力归属的 L2 分支与叶子按势力超簇聚拢重排。**
+
+### 地图与数据
+
+- **势力面范围口径**：`regen.py::_layout_political` 用 `political_region_polys` 取 `political_regions[].places` 行政子树（`places.parent`）拥有的 `regions` 区块面（`parts` 各片或 `polygon`）**整块并入**势力面，再用 `political_targets` 的成员子树**节点中心**核心盘覆盖没有自己区块的成员地点（不含 stamp 素材外框四角）；不再走 L1/L2 的质心径向插值包络；删除只为旧势力面服务的公开 `organic.subtree_nodes`（L1/L2 内部 `_subtree_nodes` 与 `generate_organic_shape` 默认行为不变）。
+- **非成员排斥单环凹轮廓**：新增纯标准库模块 `novel_atlas/map/political.py`（`generate_political_shape` / `political_region_polys` / `political_targets` / `member_subtree_ids` / `faction_layout_order`）。成员的行政祖先 L1/L2 区块与节点视为宿主承载区，既不整块并入也不硬排斥；外部非下属 L1/L2 区块面与节点硬排斥（底形清掉外部区块内部、走廊带外部区块软避让带）、非下属 L3/L4 节点软避让；最小代价窄走廊连通下属区块与块外成员核心（下属全包优先），内部孔洞开窄道成湾时保护全部成员核心与区块内部格不被切穿；承载区块约束（成员同属 L2 区块时取该 L2 `polygon`，跨 L2 取公共祖先 L1 `polygon`）内生成固定 180 点简单单环，仍写 `polygon`、不写 `parts`/`holes`。`label_at` 取多边形内部兼顾离边与离节点距离的代表点。前端渲染代码不变，仍为半透明填充 + 虚线描边 + Chaikin 平滑。
+- **节点按势力超簇聚拢重排**：`regenerate_map_layout` 新增关键字可选参数 `relations`（`map_organic.py --all` 自动传入 `atlas/relations.json`）；有势力成员时，属于同一势力 `pr.places` 子树的 L2 分支与无子 L2 叶子组成势力超簇，在 L1 内占连续 treemap 片区，超簇内部大子树分格、小叶子集中子格聚放，超簇间按势力 org 间 `alliance`/`service` 正权重、`conflict` 负权重贪心排序、缺边按 `political_regions` 声明顺序，无归属 L2 排剩余格；随后对落在其他分支有效区块内的个别节点做确定性就近微调（复用 `audit` 禁入判定与 `derived` 有效边界）。无 `political_regions` 或本层无势力成员时完全走原路径，结果逐点不变。
+- **数据与文档**：凡人修仙传以 `--seed 6 --all` 重生成（4 个势力面子树成员节点全包、外部非下属 L1/L2 节点 0 包入，虞国/北凉国/溪国等下属区块面整块并入势力面且内部代表点全包，丰原国与天罗国间距显著拉大，`audit` 无区块重叠/节点越界 warning；九国盟不再误盖越国后，`越国` 指向「鬼灵门」的既有归属线索提示如实显现）并重建 demo；`contracts.py` 与 `schema-spatial.md`、`map.md`、`web-contract.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md` 同步。
+
 ## 4.29.0 — 2026-12-23
 
 **势力面改用有机底形：包裹 `places` 及后代节点，保持虚线展示。**

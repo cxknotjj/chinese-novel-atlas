@@ -45,10 +45,19 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def atlas_data_relations(book) -> list:
+    rel_path = book / "atlas" / "relations.json"
+    if not rel_path.is_file():
+        return []
+    data = json.loads(rel_path.read_text(encoding="utf-8"))
+    return data.get("relations") or [] if isinstance(data, dict) else (data if isinstance(data, list) else [])
+
+
 def _run_full(args, book, layout, places, islands, bays) -> int:
     root = find_project_root(str(Path(__file__).resolve().parent.parent))
     new_layout = regenerate_map_layout(layout, places, seed=args.seed, islands=islands, bays=bays,
-                                        asset_types=atlas_asset_types(root))
+                                        asset_types=atlas_asset_types(root),
+                                        relations=atlas_data_relations(book))
 
     atlas_data = dict(AtlasStore(book, needs=ALL_DOMAINS).data)
     atlas_data["map_layout"] = new_layout

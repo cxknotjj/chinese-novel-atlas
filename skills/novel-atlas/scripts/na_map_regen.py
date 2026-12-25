@@ -9,8 +9,10 @@ from collections import defaultdict
 
 from .common import point_in_poly, poly_centroid
 from .contracts import canvas_size
-from .organic import (_hull, apply_organic_layout, generate_organic_shape, subtree_nodes)
+from .organic import apply_organic_layout
 from .overlap import _region_place, is_descendant
+from .political import (faction_layout_order, generate_political_shape, member_subtree_ids,
+                        place_level, political_region_polys, political_targets)
 
 MARGIN = 6.0
 L1_GUTTER = 8.0
@@ -46,13 +48,14 @@ def _l1_of(pid, by_id):
     return None
 
 
-def _treemap(rect, items, rng, gutter):
+def _treemap(rect, items, rng, gutter, preserve_order=False):
     if len(items) == 1:
         return {items[0][0]: rect}
     total = sum(w for _, w in items)
     order = list(items)
-    rng.shuffle(order)
-    order.sort(key=lambda it: -it[1])
+    if not preserve_order:
+        rng.shuffle(order)
+        order.sort(key=lambda it: -it[1])
     g, w = [[], []], [0.0, 0.0]
     for it in order:
         k = 0 if not g[0] or (g[1] and w[0] <= w[1]) else 1
@@ -60,7 +63,7 @@ def _treemap(rect, items, rng, gutter):
     if not g[1]:
         g[1].append(g[0].pop())
         w = [sum(x for _, x in g[0]), sum(x for _, x in g[1])]
-    if rng.random() < 0.5:
+    if not preserve_order and rng.random() < 0.5:
         g.reverse(); w.reverse()
     x0, y0, x1, y1 = rect
     frac = w[0] / total if total > 0 else 0.5
@@ -80,8 +83,8 @@ def _treemap(rect, items, rng, gutter):
 
     vs, hs = split(True), split(False)
     rs = vs if max(map(asp, vs)) <= max(map(asp, hs)) else hs
-    out = _treemap(rs[0], g[0], rng, gutter)
-    out.update(_treemap(rs[1], g[1], rng, gutter))
+    out = _treemap(rs[0], g[0], rng, gutter, preserve_order=preserve_order)
+    out.update(_treemap(rs[1], g[1], rng, gutter, preserve_order=preserve_order))
     return out
 
 
@@ -242,13 +245,7 @@ def _place_nodes(nodes, rect, by_id, placed, rng, stamped, avoid=None, anchor=No
 
 
 def _place_level(place, by_id):
-    lv = place.get("level")
-    if isinstance(lv, int) and 1 <= lv <= 4:
-        return lv
-    depth, cur, seen = 1, place, set()
-    while cur and cur.get("parent") in by_id and cur.get("id") not in seen:
-        seen.add(cur.get("id")); cur = by_id[cur["parent"]]; depth += 1
-    return min(4, depth)
+    return place_level(place, by_id)
 
 
 def _region_places(nodes, by_id, fps):
@@ -358,6 +355,58 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
     for n in desc:
         groups[_branch_of(n["place"], place_id, by_id) or n["place"]].append(n)
     area = lambda b: _subtree_region_area(b, ctx, by_id)
+    faction_of = ctx.get("faction_of") or {}
+    faction_rank = ctx.get("faction_rank") or {}
+    if faction_of:
+        # 分支根属于某势力子树（pr.places 或其后代）才组成势力超簇；祖先/混合分支不强行归属，
+        # 无势力分支与公共叶子照旧排在超簇之后，避免外部 L2 与势力叶子混撒。
+        f_groups = {}
+        other_clusters, other_leaves = [], []
+        for b, ns in groups.items():
+            fkey = faction_of.get(b)
+            if fkey is not None:
+                f_groups.setdefault(fkey, []).append((b, ns))
+            elif len(ns) >= 3 or area(b) > 0:
+                other_clusters.append((b, ns))
+            else:
+                other_leaves += ns
+        if f_groups:
+            ordered_fkeys = sorted(f_groups, key=lambda k: (faction_rank.get(k, 10 ** 9), k))
+            other_clusters.sort(key=lambda it: (0 if area(it[0]) > 0 else 1, it[0]))
+            items = []
+            for fkey in ordered_fkeys:
+                w = max(sum(_nodes_area(ns, fps) + area(b) for b, ns in f_groups[fkey]), 80.0)
+                items.append((("f", fkey), w))
+            for b, ns in other_clusters:
+                items.append((("c", b), max(_nodes_area(ns, fps), 120.0) + area(b)))
+            if other_leaves:
+                items.append((("l", place_id), max(_nodes_area(other_leaves, fps), 1.0)))
+            cells = {items[0][0]: rect} if len(items) == 1 else \
+                _treemap(rect, items, rng, CLUSTER_GUTTER, preserve_order=True)
+            for fkey in ordered_fkeys:
+                f_rect = cells[("f", fkey)]
+                branches = sorted(f_groups[fkey], key=lambda it: it[0])
+                cl_br = [(b, ns) for b, ns in branches if len(ns) >= 3 or area(b) > 0]
+                lf_nodes = [n for b, ns in branches if not (len(ns) >= 3 or area(b) > 0) for n in ns]
+                sub_items = [(("b", b), max(_nodes_area(ns, fps), 24.0) + area(b)) for b, ns in cl_br]
+                if lf_nodes:
+                    sub_items.append((("fl", fkey), max(_nodes_area(lf_nodes, fps), 60.0)))
+                sub_cells = {sub_items[0][0]: f_rect} if len(sub_items) == 1 else \
+                    _treemap(f_rect, sub_items, rng, CLUSTER_GUTTER, preserve_order=True)
+                for b, ns in cl_br:
+                    _layout_tree(b, ns, sub_cells[("b", b)], ctx, rng, avoid, anchor)
+                    _emit_region_exclusions(ctx, avoid)
+                if lf_nodes:
+                    lrect = sub_cells[("fl", fkey)]
+                    _place_nodes(lf_nodes, lrect, by_id, placed, rng, stamped,
+                                 avoid, anchor, W, H, fps)
+            for b, ns in other_clusters:
+                _layout_tree(b, ns, cells[("c", b)], ctx, rng, avoid, anchor)
+                _emit_region_exclusions(ctx, avoid)
+            if other_leaves:
+                _place_nodes(other_leaves, cells[("l", place_id)], by_id, placed, rng, stamped,
+                             avoid, anchor, W, H, fps)
+            return
     clusters, leaves = [], []
     for b, ns in groups.items():
         if len(ns) >= 3 or area(b) > 0:
@@ -379,7 +428,7 @@ def _layout_tree(place_id, nodes, rect, ctx, rng, avoid, anchor=None):
         _place_nodes(leaves, cells[("l", place_id)], by_id, placed, rng, stamped, avoid, anchor, W, H, fps)
 
 
-def _layout_nodes(layout, by_id, seed, fps=None):
+def _layout_nodes(layout, by_id, seed, fps=None, relations=None):
     nodes = [n for n in layout.get("nodes") or [] if isinstance(n, dict) and n.get("place")]
     if not nodes:
         return
@@ -387,8 +436,10 @@ def _layout_nodes(layout, by_id, seed, fps=None):
     fps = fps or {}
     pad = atlas.get("regionPadding", 0.8)
     W, H = canvas_size(layout)
+    faction_of, faction_rank = faction_layout_order(layout, by_id, relations)
     ctx = {"by_id": by_id, "stamped": set(fps), "placed": {}, "W": W, "H": H, "fps": fps,
            "region_places": _region_places(nodes, by_id, fps), "excluded": set(),
+           "faction_of": faction_of, "faction_rank": faction_rank,
            "padding": float(pad) if isinstance(pad, (int, float)) and not isinstance(pad, bool) and pad >= 0 else 0.8}
     groups = defaultdict(list)
     for n in nodes:
@@ -531,29 +582,144 @@ def _layout_routes(layout, seed):
             rt["curve"].append([_r(a["x"] + dx * frac + px * off, W), _r(a["y"] + dy * frac + py * off, H)])
 
 
-def _layout_political(layout, places, by_id, seed, stamp_fps=None):
+def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fps=None):
+    """势力超簇重排后：把落在同父其他分支有效区块内的节点就近移到合规位置（不动区块轮廓）。"""
+    from .audit import _region_forbidden_nodes
+    from .derived import apply_local_bulges_to_regions, canonical_region, resolve_nodes
+    from .overlap import region_contains
+
+    W, H = canvas_size(layout)
+    regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
+    raw_nodes = [n for n in layout.get("nodes") or [] if isinstance(n, dict) and n.get("place")]
+    by_place = {n["place"]: n for n in raw_nodes}
+    levels = {pid: place_level(p, by_id) for pid, p in by_id.items()}
+    stamped = set(fps or ())
+
+    def _depth(pid):
+        d, cur, seen = 0, by_id.get(pid), set()
+        while cur and cur.get("parent") in by_id and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            d += 1
+            cur = by_id.get(cur.get("parent"))
+        return d
+
+    for rnd in range(4):
+        data = {"places": places, "map_layout": layout}
+        resolved, res_by_id, _, _ = resolve_nodes(data, levels, asset_types)
+        eff = apply_local_bulges_to_regions([canonical_region(r) for r in regions],
+                                            resolved, res_by_id)
+        bad = {}
+        for er in eff:
+            own = _region_place(er, by_id, places)
+            for rn in _region_forbidden_nodes(own, resolved, res_by_id):
+                if region_contains(er, rn["x"], rn["y"]):
+                    bad.setdefault(rn["id"], []).append(er)
+        if not bad:
+            return
+        placed = {n["place"]: (n["x"], n["y"]) for n in raw_nodes}
+        moved = False
+        for pid in sorted(bad):
+            n = by_place.get(pid)
+            if n is None:
+                continue
+            ax, ay = n["x"], n["y"]
+            others = {k: v for k, v in placed.items() if k != pid}
+            own_polys = []
+            for r in regions:
+                o = _region_place(r, by_id, places)
+                poly = r.get("polygon")
+                if o and isinstance(poly, list) and len(poly) >= 3 and \
+                        (pid == o["id"] or is_descendant(pid, o["id"], by_id)):
+                    own_polys.append((_depth(o["id"]), poly))
+            own_polys.sort(key=lambda it: -it[0])
+            target_own = own_polys[0][1] if own_polys else None
+            rng = random.Random(_seed_int(seed, f"regen:political-reloc:{pid}:{rnd}"))
+            avoid_eff = bad[pid]
+            found = None
+            for r_rad in (2.5, 4.0, 6.0, 8.5, 11.5, 15.0, 19.0):
+                base_ang = rng.uniform(0.0, math.tau)
+                for k in range(24):
+                    ang = base_ang + k * math.tau / 24
+                    cx = ax + math.cos(ang) * r_rad
+                    cy = ay + math.sin(ang) * r_rad
+                    if not (0 <= cx <= W and 0 <= cy <= H):
+                        continue
+                    if any(region_contains(er, cx, cy) for er in avoid_eff):
+                        continue
+                    if target_own is not None and not point_in_poly(cx, cy, target_own):
+                        continue
+                    if not _far_enough(cx, cy, others, _min_dist(n, stamped), pid=pid, fps=fps):
+                        continue
+                    found = (_r(cx, W), _r(cy, H))
+                    break
+                if found:
+                    break
+            if found:
+                n["x"], n["y"] = found
+                placed[pid] = found
+                moved = True
+        if not moved:
+            return
+
+
+def _layout_political(layout, places, by_id, seed):
     pol = layout.get("political_regions")
     if not isinstance(pol, list):
         return
     nodes = layout.get("nodes") or []
+    regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
     W, H = canvas_size(layout)
+
+    def _depth(pid):
+        d, cur, seen = 0, by_id.get(pid), set()
+        while cur and cur.get("parent") in by_id and cur.get("id") not in seen:
+            seen.add(cur.get("id"))
+            d += 1
+            cur = by_id.get(cur.get("parent"))
+        return d
+
     for i, pr in enumerate(pol):
         if not isinstance(pr, dict):
             continue
         ids = [pid for pid in pr.get("places") or [] if pid in by_id]
-        pts = subtree_nodes(ids, nodes, by_id, stamp_fps)
-        if not pts:
+        member_pts, hard_pts, soft_pts = political_targets(pr, nodes, by_id)
+        member_polys, hard_polys = political_region_polys(pr, regions, places, by_id)
+        if not member_pts and not member_polys:
             continue
+        sub_ids = member_subtree_ids(ids, by_id)
+        member_node_pids = {n.get("place") for n in nodes
+                            if n.get("place") in sub_ids
+                            and isinstance(n.get("x"), (int, float))
+                            and isinstance(n.get("y"), (int, float))}
+        # 承载区块约束：全部有节点成员同属一个 L2 区块时用该 L2 polygon，跨 L2 时退到公共祖先 L1
+        best_c = None
+        for r in regions:
+            poly = r.get("polygon")
+            own = _region_place(r, by_id, places)
+            if not isinstance(poly, list) or len(poly) < 3 or not own or not member_node_pids:
+                continue
+            lv = place_level(own, by_id)
+            if lv not in (1, 2):
+                continue
+            oid = own["id"]
+            if not all(mp == oid or is_descendant(mp, oid, by_id) for mp in member_node_pids):
+                continue
+            rk = (1 if lv == 2 else 0, _depth(oid))
+            if best_c is None or rk > best_c[0]:
+                best_c = (rk, poly)
         key = str(pr.get("id") or f"political:{i}")
         seed_key = key if seed in (None, "") else f"{key}:{seed}"
-        out = generate_organic_shape(pts, seed_key=seed_key, level=2, bays=0, islands=0,
-                                     n_ang=180, canvas_w=W, canvas_h=H)
+        all_node_pts = [(n["x"], n["y"]) for n in nodes
+                        if isinstance(n.get("x"), (int, float)) and isinstance(n.get("y"), (int, float))]
+        out = generate_political_shape(member_pts, hard_pts=hard_pts, soft_pts=soft_pts,
+                                       contain_poly=best_c[1] if best_c else None,
+                                       member_regions=member_polys, hard_regions=hard_polys,
+                                       label_avoid_pts=all_node_pts,
+                                       seed_key=seed_key, n_out=180, canvas_w=W, canvas_h=H)
         if not out:
             continue
-        pr["polygon"] = [[round(_clamp(x, W), 2), round(_clamp(y, H), 2)]
-                         for x, y in out["polygon"]]
-        cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-        pr["label_at"] = [_r(cx, W), _r(cy, H)]
+        pr["polygon"] = out["polygon"]
+        pr["label_at"] = out["label_at"]
 
 
 def _layout_free_stamps(layout, places, by_id, seed):
@@ -586,19 +752,22 @@ def _stamp_fps(layout, places, asset_types=None):
     return {n["id"]: (n["fp"]["w"], n["fp"]["h"]) for n in plan if n.get("fp")}
 
 
-def regenerate_map_layout(layout, places, *, seed=None, islands=None, bays=None, asset_types=None):
+def regenerate_map_layout(layout, places, *, seed=None, islands=None, bays=None, asset_types=None,
+                          relations=None):
     """返回整张地图重生成后的新 layout（不修改入参）。"""
     if not isinstance(layout, dict):
         return layout
     out = copy.deepcopy(layout)
     by_id = {p["id"]: p for p in places if isinstance(p, dict) and p.get("id")}
     fps = _stamp_fps(out, places, asset_types)
-    _layout_nodes(out, by_id, seed, fps)
+    _layout_nodes(out, by_id, seed, fps, relations=relations)
     apply_organic_layout(out, places, islands=islands, bays=bays, seed=seed, stamp_fps=fps)
     _clamp_region_polygons(out)
+    if faction_layout_order(out, by_id)[0]:
+        _relocate_foreign_overlaps(out, places, by_id, seed, asset_types, fps)
     _update_region_labels(out)
     _layout_terrain(out, places, by_id, seed)
     _layout_routes(out, seed)
-    _layout_political(out, places, by_id, seed, fps)
+    _layout_political(out, places, by_id, seed)
     _layout_free_stamps(out, places, by_id, seed)
     return out
