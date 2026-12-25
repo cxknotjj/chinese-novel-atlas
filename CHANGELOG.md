@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.34.0 — 2026-12-25
+
+**新增地图全屏模式：一键去掉网页导航与说明占位，支持手机隐藏浏览器地址栏全屏看图。**
+
+### 地图与前端
+
+- **全屏模式入口与双层全屏**：地图缩放条新增「全屏」按钮（桌面与手机通用）。点击后进入闭包状态 `mapFsOn` 并给 `body` 加 `map-fs-on`：`#map` 以 `position: fixed; inset: 0; z-index: 40` 铺满视口，同时尽力对 `document.documentElement` 调用 `requestFullscreen`/`webkitRequestFullscreen` 隐藏手机浏览器顶部地址栏；不支持原生全屏（如部分 iOS/内置浏览器）或 Promise 被拒绝时 try/catch + `.catch` 静默降级为页面内 CSS 全屏，不报错。锁 `body` 背景滚动并在退出时恢复原内联值。
+- **保持当前缩放与中心、严格等比**：`mapFit` 在 `mapFsOn` 时对 2D 走 `map2dCompactFit`（`kx=ky` 严格等比居中，桌面大屏全屏同样不拉伸）；`mapSyncCompactStageHeight` 在全屏时强制清空紧凑舞台内联 `style.height`（配合 CSS `position:absolute; inset:0` 铺满舞台，不再被约 244px 的紧凑高锁住）；`mapResize` 保持视野分支扩展为 `mapCompactStage() || mapFsOn`：已手动放大（如 144%）进入全屏保留当前相对缩放倍率 `z` 与画面中心世界坐标；100% 全览进入全屏时 `map2dCompactFit` 预留 `48px` 顶部浮条安全区，使整张地图居中于浮条下方不被浮条遮挡顶部地名（非全屏紧凑视图 `topInset=0` 公式不变）。
+- **精简全屏浮条与图层浮层**：全部写在 `tpl-map-page` 内由 `renderMap` clone（无新增内联 HTML 拼接），包括「退出」按钮、复用 `.map-zoom` 与 `data-zoom` 的缩放组（＋/－/复位/百分比，百分比复用 `.map-zoom-value` class，`syncMapZoomLabel` 同步所有实例且不重复 `id`）、势力范围开关、「图层」按钮（展开内含 `data-map-mode` 模式切换与复用 `fillMapLayerOptions` 的 `.map-fs-layer-sel` 下拉，切换层级走抽出的 `applyMapLayerValue` 共用函数；切换后 `renderMap` 自动收起浮层并保持全屏）。全屏下隐藏原 `.map-toolbar`、`.map-subbar`、`#mapInspector`、`#mapTray`、`.map-footer`；`syncMapFsUI()` 在 `renderMap` 模型分支（含 `fallback` 提前 return）之前调用，任何状态下退出按钮可用。
+- **详情抽屉闭环与多级退出**：`#mapDrawer` 位于 `#mapStage` 内，全屏下轻点节点照常弹出局部图/详情抽屉；Esc 用 `window` 捕获阶段监听，抽屉开着先放行给抽屉关闭监听、抽屉已关才退出全屏。监听 `fullscreenchange` 处理系统手势退出原生全屏；进全屏 `history.pushState` 压同 URL 记录配合 `popstate` 让非原生全屏下的手机返回手势只退全屏不离开页面，主动退出按需 `history.back()`、切视图退出交给 `syncViewUrl` `replaceState` 覆盖不留幽灵历史；`setView` 切到非地图视图自动退出全屏。
+- **测试与文档**：新增 `tests/test_map_fullscreen.py`（模板无重复 ID、全屏模型取景 `kx=ky` 与内联高度让位、全屏状态机与 Esc/返回监听、CSS 规则契约），`tests/_map_viewer_harness.py` 增补 `setFs`/`fitInStage` 测试桥；`map.md`、`style-and-qa.md`、`docs/功能文档.md` 同步；方案见 `design/template/20261225-map-fullscreen.active.md`。
+
 ## 4.33.0 — 2026-12-25
 
 **修复移动端示意 2D 被压进竖框横向挤扁的问题（紧凑舞台 `kx=ky` 等比取景），新增地图双指捏合缩放（查看与编排通用）。**

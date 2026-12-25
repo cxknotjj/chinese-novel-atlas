@@ -60,6 +60,7 @@
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
   let mapEditMode = false, mapDirty = false, mapEditSelected = null, mapEditRegion = null;
+  let mapFsOn = false;
   let mapHoverRegion = null, mapHoverPolitical = null, mapDragRegion = null, mapDragStart = null;
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
@@ -1773,7 +1774,7 @@
   }
   function mapSyncCompactStageHeight(stage) {
     if (!stage) return false;
-    if (!mapCompactStage()) {
+    if (mapFsOn || !mapCompactStage()) {
       if (stage.style && stage.style.height) { stage.style.height = ''; return true; }
       return false;
     }
@@ -1788,8 +1789,9 @@
   // 紧凑舞台 2D 等比取景：kx=ky 严格相等，内容居中，fitKx/fitKy 同步
   function map2dCompactFit(stageW, stageH) {
     const { w: CW, h: CH } = atlasCanvasSize();
+    const fullCanvas = mapCompactFullCanvas();
     let x0 = 0, y0 = 0, bw = CW, bh = CH, pad = 14;
-    if (!mapCompactFullCanvas()) {
+    if (!fullCanvas) {
       pad = Math.max(14, Math.min(stageW, stageH) * 0.035);
       if (map2dLayer !== 'all') {
         let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity, cnt = 0;
@@ -1810,11 +1812,14 @@
         bh = Math.max(Math.max(CH, ext.maxY) - y0, 1);
       }
     }
-    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (stageH - pad * 2) / bh));
+    // 全屏 100% 全览给顶部悬浮条预留安全区，避免浮条下沿遮住地图顶部地名；非全屏 topInset=0 公式不变
+    const topInset = (mapFsOn && fullCanvas) ? 48 : 0;
+    const availH = Math.max(40, stageH - topInset);
+    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (availH - pad * 2) / bh));
     return {
       k, kx: k, ky: k,
       x: stageW / 2 - (x0 + bw / 2) * k,
-      y: stageH / 2 - (y0 + bh / 2) * k,
+      y: topInset + availH / 2 - (y0 + bh / 2) * k,
       fitKx: k, fitKy: k
     };
   }
@@ -1834,7 +1839,7 @@
       return;
     }
     const rect = stage.getBoundingClientRect();
-    if (mapModel.map2d && mapCompactStage()) {
+    if (mapModel.map2d && (mapCompactStage() || mapFsOn)) {
       Object.assign(mapView, map2dCompactFit(rect.width, rect.height));
       return;
     }
@@ -1912,11 +1917,15 @@
     return Math.max(0.2, Math.min(8, now / fit));
   }
   function syncMapZoomLabel() {
-    const el = document.getElementById('mapZoomValue');
-    if (!el) return;
+    const all = document.querySelectorAll('.map-zoom-value');
+    const fallback = document.getElementById('mapZoomValue');
+    const els = all && all.length ? Array.from(all) : (fallback ? [fallback] : []);
+    if (!els.length) return;
     const pct = Math.round(mapZoomScale() * 100);
-    el.textContent = pct + '%';
-    el.title = `当前缩放 ${pct}% · 点击恢复到 100%`;
+    els.forEach(el => {
+      el.textContent = pct + '%';
+      el.title = `当前缩放 ${pct}% · 点击恢复到 100%`;
+    });
   }
   function mapLabelScale() {
     const z = mapZoomScale();

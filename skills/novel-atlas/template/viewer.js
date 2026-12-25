@@ -2546,6 +2546,7 @@
     // 换视图时收起详情抽屉：否则人物面板会跟着盖到总览/地图上
     if (v !== curView) closePanel();
     curView = v;
+    if (mapFsOn && v !== 'map') exitMapFullscreen({ fromViewSwitch: true });
     syncViewUrl(v);
     const token = ++viewLoadToken;
     let loadedNow = false;
@@ -3517,6 +3518,7 @@
   let mapView = { x: 0, y: 0, k: 1 };
   let mapDragNode = null, mapPanning = false, mapLast = null, mapMoved = false, mapPressNode = null;
   let mapEditMode = false, mapDirty = false, mapEditSelected = null, mapEditRegion = null;
+  let mapFsOn = false;
   let mapHoverRegion = null, mapHoverPolitical = null, mapDragRegion = null, mapDragStart = null;
   let mapRestoredLocal = false;
   // 节点挂载素材的整体放大倍数：绘制（60）与碰撞框（本文件 stampWorldSize）必须用同一个值
@@ -5230,7 +5232,7 @@
   }
   function mapSyncCompactStageHeight(stage) {
     if (!stage) return false;
-    if (!mapCompactStage()) {
+    if (mapFsOn || !mapCompactStage()) {
       if (stage.style && stage.style.height) { stage.style.height = ''; return true; }
       return false;
     }
@@ -5245,8 +5247,9 @@
   // 紧凑舞台 2D 等比取景：kx=ky 严格相等，内容居中，fitKx/fitKy 同步
   function map2dCompactFit(stageW, stageH) {
     const { w: CW, h: CH } = atlasCanvasSize();
+    const fullCanvas = mapCompactFullCanvas();
     let x0 = 0, y0 = 0, bw = CW, bh = CH, pad = 14;
-    if (!mapCompactFullCanvas()) {
+    if (!fullCanvas) {
       pad = Math.max(14, Math.min(stageW, stageH) * 0.035);
       if (map2dLayer !== 'all') {
         let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity, cnt = 0;
@@ -5267,11 +5270,14 @@
         bh = Math.max(Math.max(CH, ext.maxY) - y0, 1);
       }
     }
-    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (stageH - pad * 2) / bh));
+    // 全屏 100% 全览给顶部悬浮条预留安全区，避免浮条下沿遮住地图顶部地名；非全屏 topInset=0 公式不变
+    const topInset = (mapFsOn && fullCanvas) ? 48 : 0;
+    const availH = Math.max(40, stageH - topInset);
+    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (availH - pad * 2) / bh));
     return {
       k, kx: k, ky: k,
       x: stageW / 2 - (x0 + bw / 2) * k,
-      y: stageH / 2 - (y0 + bh / 2) * k,
+      y: topInset + availH / 2 - (y0 + bh / 2) * k,
       fitKx: k, fitKy: k
     };
   }
@@ -5291,7 +5297,7 @@
       return;
     }
     const rect = stage.getBoundingClientRect();
-    if (mapModel.map2d && mapCompactStage()) {
+    if (mapModel.map2d && (mapCompactStage() || mapFsOn)) {
       Object.assign(mapView, map2dCompactFit(rect.width, rect.height));
       return;
     }
@@ -5369,11 +5375,15 @@
     return Math.max(0.2, Math.min(8, now / fit));
   }
   function syncMapZoomLabel() {
-    const el = document.getElementById('mapZoomValue');
-    if (!el) return;
+    const all = document.querySelectorAll('.map-zoom-value');
+    const fallback = document.getElementById('mapZoomValue');
+    const els = all && all.length ? Array.from(all) : (fallback ? [fallback] : []);
+    if (!els.length) return;
     const pct = Math.round(mapZoomScale() * 100);
-    el.textContent = pct + '%';
-    el.title = `当前缩放 ${pct}% · 点击恢复到 100%`;
+    els.forEach(el => {
+      el.textContent = pct + '%';
+      el.title = `当前缩放 ${pct}% · 点击恢复到 100%`;
+    });
   }
   function mapLabelScale() {
     const z = mapZoomScale();
@@ -8089,6 +8099,116 @@
     });
   }
 
+  function applyMapLayerValue(value) {
+    if (mapMode === 'map2d') map2dLayer = value; else mapLayer = value;
+    renderMap();
+  }
+
+  /* ---------- 地图全屏模式：原生系统全屏尽力而为 + CSS 页面内全屏兜底 ---------- */
+  let mapFsListenersBound = false;
+  let mapFsPushedHistory = false;
+  let mapFsSavedOverflow = null;
+
+  function nativeFsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function mapFsScrollLock(on) {
+    if (!document.body || !document.body.style) return;
+    if (on) {
+      if (mapFsSavedOverflow === null) mapFsSavedOverflow = document.body.style.overflow || '';
+      document.body.style.overflow = 'hidden';
+    } else if (mapFsSavedOverflow !== null) {
+      document.body.style.overflow = mapFsSavedOverflow;
+      mapFsSavedOverflow = null;
+    }
+  }
+  function requestNativeMapFs() {
+    const el = document.documentElement;
+    if (!el) return;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      const p = req.call(el);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) { /* 不支持或被拒绝时保留页面内 CSS 全屏 */ }
+  }
+  function exitNativeMapFs() {
+    if (!nativeFsElement()) return;
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!ex) return;
+    try {
+      const p = ex.call(document);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) { /* 原生全屏已退出 */ }
+  }
+  function syncMapFsUI() {
+    if (!document.body) return;
+    document.body.classList.toggle('map-fs-on', mapFsOn);
+    const ui = document.getElementById('mapFsUi');
+    if (!ui) return;
+    ui.hidden = !mapFsOn;
+    if (!mapFsOn) {
+      const panel = document.getElementById('mapFsPanel');
+      if (panel) panel.hidden = true;
+      const btn = ui.querySelector('[data-map-fs-panel]');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    const polT = document.getElementById('mapFsPolToggle');
+    if (polT) polT.checked = mapPoliticalOn;
+  }
+  function enterMapFullscreen() {
+    if (mapFsOn || curView !== 'map') return;
+    bindMapFsGlobalListeners();
+    mapFsOn = true;
+    mapFsScrollLock(true);
+    syncMapFsUI();
+    // 100% 全览进全屏走 mapFit 的顶部安全区居中（避开浮条）；已手动放大（如 144%）保持当前中心与倍率
+    const relZ = mapView.fitKx ? mapView.kx / mapView.fitKx : 1;
+    mapResize(Math.abs(relZ - 1) > 0.01);
+    requestNativeMapFs();
+    if (!mapFsPushedHistory && typeof history !== 'undefined' && history.pushState) {
+      try {
+        history.pushState({ __atlasMapFs: 1 }, '');
+        mapFsPushedHistory = true;
+      } catch (e) { /* file:// 或受限环境忽略 */ }
+    }
+  }
+  function exitMapFullscreen(opts) {
+    const o = opts || {};
+    if (!mapFsOn) return;
+    mapFsOn = false;
+    mapFsScrollLock(false);
+    syncMapFsUI();
+    if (!o.fromNativeEvent) exitNativeMapFs();
+    const needBack = mapFsPushedHistory && !o.fromPopstate && !o.fromViewSwitch;
+    mapFsPushedHistory = false;
+    if (needBack && typeof history !== 'undefined' && history.back) {
+      try { history.back(); } catch (e) { /* 历史栈不可回退时忽略 */ }
+    }
+    if (curView === 'map') mapResize(true);
+  }
+  function bindMapFsGlobalListeners() {
+    if (mapFsListenersBound) return;
+    mapFsListenersBound = true;
+    const onFsChange = () => {
+      if (mapFsOn && !nativeFsElement()) exitMapFullscreen({ fromNativeEvent: true });
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    window.addEventListener('popstate', () => {
+      if (mapFsOn) exitMapFullscreen({ fromPopstate: true });
+    });
+    // 捕获阶段先于 document 冒泡上的抽屉 Esc 执行：抽屉开着先放行关抽屉，抽屉已关才退全屏
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !mapFsOn) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (typeof mapDetailOpen === 'function' && mapDetailOpen()) return;
+      exitMapFullscreen();
+      e.preventDefault();
+    }, true);
+  }
+
   function renderMap() {
     const wrap = views.map;
     if (!wrap) return;
@@ -8097,10 +8217,32 @@
       mapEditSelected = first ? first.place : null;
     }
     wrap.replaceChildren(cloneTpl('tpl-map-page'));
+    syncMapFsUI();
     wrap.querySelectorAll('[data-map-mode]').forEach(b => {
       b.classList.toggle('on', b.dataset.mapMode === mapMode);
     });
     fillMapLayerOptions(document.getElementById('mapLayerSel'));
+    const fsLayerSel = wrap.querySelector('.map-fs-layer-sel');
+    if (fsLayerSel) {
+      fillMapLayerOptions(fsLayerSel);
+      fsLayerSel.addEventListener('change', () => applyMapLayerValue(fsLayerSel.value));
+    }
+    wrap.querySelectorAll('[data-map-fs-enter]').forEach(b => b.addEventListener('click', enterMapFullscreen));
+    wrap.querySelectorAll('[data-map-fs-exit]').forEach(b => b.addEventListener('click', () => exitMapFullscreen()));
+    const fsPanelBtn = wrap.querySelector('[data-map-fs-panel]');
+    if (fsPanelBtn) fsPanelBtn.addEventListener('click', () => {
+      const panel = document.getElementById('mapFsPanel');
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      fsPanelBtn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+    });
+    const fsPolWrap = document.getElementById('mapFsPolWrap');
+    const fsPolToggle = document.getElementById('mapFsPolToggle');
+    if (fsPolWrap && fsPolToggle) {
+      fsPolWrap.hidden = !(MAP_LAYOUT && (MAP_LAYOUT.political_regions || []).length) || mapMode !== 'map2d';
+      fsPolToggle.checked = mapPoliticalOn;
+      fsPolToggle.onchange = () => { mapPoliticalOn = fsPolToggle.checked; drawMap(); };
+    }
     fillMapSlice(wrap.querySelector('.map-slice'));
     const toggleBtn = document.getElementById('mapEditToggle');
     if (mapEditMode) toggleBtn.classList.add('on');
@@ -8114,10 +8256,7 @@
       renderMap();
     }));
     const sel = document.getElementById('mapLayerSel');
-    sel.addEventListener('change', () => {
-      if (mapMode === 'map2d') map2dLayer = sel.value; else mapLayer = sel.value;
-      renderMap();
-    });
+    sel.addEventListener('change', () => applyMapLayerValue(sel.value));
     const sliceSel = document.getElementById('mapSliceSel');
     if (sliceSel) sliceSel.addEventListener('change', () => {
       mapSlice = sliceSel.value;
@@ -8384,7 +8523,7 @@
       // 窗口尺寸变化时保留当前缩放层级与画布中心对应的世界坐标；紧凑舞台保持单一倍率以维持 kx=ky
       const wx = (old.vw / 2 - old.x) / (old.kx || 1);
       const wy = (old.vh / 2 - old.y) / (old.ky || 1);
-      if (mapCompactStage()) {
+      if (mapCompactStage() || mapFsOn) {
         const z = old.fitKx ? old.kx / old.fitKx : 1;
         mapView.kx = mapView.ky = mapView.k = (mapView.fitKx || 1) * z;
       } else {

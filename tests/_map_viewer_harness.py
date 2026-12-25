@@ -108,6 +108,21 @@ _EPILOGUE = r'''
     pinchStep: (prev, ax, ay, bx, by) => {
       const next = mapPinchStep(prev, ax, ay, bx, by);
       return { next, view: Object.assign({}, mapView) };
+    },
+    setFs: on => { mapFsOn = !!on; },
+    fitInStage: (w, h) => {
+      const prevDoc = globalThis.document;
+      globalThis.document = {
+        getElementById: id => id === 'mapStage'
+          ? { getBoundingClientRect: () => ({ width: w, height: h }) }
+          : null,
+        querySelectorAll: () => []
+      };
+      try { mapFit(); return Object.assign({}, mapView); }
+      finally {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+      }
     }
   };
 '''

@@ -689,6 +689,7 @@
         <button data-zoom="one" id="mapZoomValue" class="map-zoom-value" title="当前缩放 · 点击恢复到 100%">100%</button>
         <button data-map-export="png" title="导出当前视图 PNG">PNG</button>
         <button data-map-export="svg" title="导出当前视图 SVG（位图封装，非矢量重绘）">SVG</button>
+        <button type="button" data-map-fs-enter title="全屏查看地图">全屏</button>
       </div>
     </div>
     <div class="map-stage" id="mapStage">
@@ -715,6 +716,27 @@
       <div class="map-chip-row" id="mapTrayBody"></div>
     </div>
     <div class="map-footer" id="mapFooter"></div>
+    <div class="map-fs-ui" id="mapFsUi" hidden>
+      <div class="map-fs-bar">
+        <button type="button" class="map-fs-exit" data-map-fs-exit title="退出全屏（Esc）" aria-label="退出全屏">退出</button>
+        <div class="map-zoom map-fs-zoom">
+          <button type="button" data-zoom="in" title="放大">＋</button>
+          <button type="button" data-zoom="out" title="缩小">－</button>
+          <button type="button" data-zoom="reset" title="适配画布">复位</button>
+          <button type="button" data-zoom="one" class="map-zoom-value" title="当前缩放 · 点击恢复到 100%">100%</button>
+        </div>
+        <label class="map-political map-fs-pol" id="mapFsPolWrap"><input type="checkbox" id="mapFsPolToggle"> 势力</label>
+        <button type="button" class="map-fs-layer-btn" data-map-fs-panel title="图层与视图切换" aria-expanded="false">图层</button>
+      </div>
+      <div class="map-fs-panel" id="mapFsPanel" hidden>
+        <div class="map-mode map-fs-mode">
+          <button type="button" data-map-mode="map2d">示意 2D</button>
+          <button type="button" data-map-mode="m2">证据方位</button>
+          <button type="button" data-map-mode="topo">拓扑</button>
+        </div>
+        <select class="map-fs-layer-sel" aria-label="地图层级"></select>
+      </div>
+    </div>
   </div>
 </template>
 <template id="tpl-map-option"><option></option></template>

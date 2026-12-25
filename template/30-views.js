@@ -112,6 +112,7 @@
     // 换视图时收起详情抽屉：否则人物面板会跟着盖到总览/地图上
     if (v !== curView) closePanel();
     curView = v;
+    if (mapFsOn && v !== 'map') exitMapFullscreen({ fromViewSwitch: true });
     syncViewUrl(v);
     const token = ++viewLoadToken;
     let loadedNow = false;
