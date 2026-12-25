@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.31.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.32.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)

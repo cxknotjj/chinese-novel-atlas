@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.32.0 — 2026-12-25
+
+**势力面（`political_regions`）采用「固定底形 + 局部鼓包」随下属位置联动，前端编排实时跟随、松手不回弹、保存/导出重载一致。**
+
+### 地图与前端
+
+- **势力面局部跟随**：`template/50-map-model.js` 复用地理区块同一 `atlasLocalBulgeGeometry` 与 `mapRefreshLocalRegions` 刷新挂点。落盘 `pr.polygon` 作为固定底形（内存模型附 `_base` 保存底形拷贝，不新增落盘字段、不改单环 `polygon` 契约）：整块在拖动子树内（`layer`/`layers` 在子树内或全部 `places` 在子树内）时底形、`label_at` 与有效轮廓按同一 `(dx, dy)` 刚性平移；部分下属移动时底形不动，以「下属节点中心 + 下属地理区块面顶点」（成员子树 `pr.places` 并集，成员区块按 `map2dRegionPlace(r).id` 或 `r.layer` 属于该子树判定，排除行政祖先区块）为取点实时重算有效轮廓，只向外扩、不为非成员内挖。
+- **全局建模与持久化一致**：`buildMap2dModel` 用全量已解算节点与未按层过滤的有效地理区块（`allEffectiveRegions`）计算势力有效轮廓，普通视图与编排一致；初始成员与区块顶点全在底形内时与底形逐点一致，拖回底形内恢复底形。`MAP_LAYOUT.political_regions`、本地快照与导出 JSON 存底形与最终节点坐标，重载建模经同一纯函数重算；`label_at` 有显式值时跟随底形锚点、缺省时按有效面锚点计算。直接拖势力面搬下属不在本次范围，编排命中规则与绘制样式不变。
+- **测试、文档与版本**：新增 `tests/test_map_political_follow.py`（初始不变、成员区块出界鼓包、单节点/下属区块实时拖动与拖回恢复、非相关势力不动、整块刚性平移、多步拖动与重建/快照一致、JS 与 Python `local_bulge_geometry` 逐点对拍、`label_at` 面内）；`map.md`、`web-contract.md`、`schema-spatial.md`、`docs/功能文档.md` 同步；方案见 `design/template/20261225-political-follow-move.active.md`。
+
 ## 4.31.0 — 2026-12-25
 
 **所有子树内有坐标节点的 L1 与 L2 地点（含无子地点的叶子 L2）都产生区块；非 `--all` 补区块允许就近局部推开冲突外部节点。**

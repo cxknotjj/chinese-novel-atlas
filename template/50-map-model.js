@@ -497,6 +497,61 @@
     else if (base.parts) reg.parts = base.parts.map(atlasClonePart);
     return reg;
   }
+  /* ---------- 势力面：固定底形 + 下属位置局部鼓包（与地理区块同机制） ---------- */
+  function politicalMemberIds(pr) {
+    const out = new Set();
+    const places = (pr && Array.isArray(pr.places)) ? pr.places : [];
+    places.forEach(pid => {
+      mapSubtree(pid).forEach(id => out.add(id));
+    });
+    return out;
+  }
+  // 下属区块：解析地点或 layer 落在成员子树内（行政祖先区块不算下属，不整块并入）
+  function politicalIsMemberRegion(r, memberIds) {
+    if (!r || !memberIds) return false;
+    const own = map2dRegionPlace(r);
+    return !!((own && memberIds.has(own.id)) || (r.layer && memberIds.has(r.layer)));
+  }
+  function politicalTargetPoints(memberIds, nodes, regions) {
+    const pts = [], seen = new Set();
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const key = x + ',' + y;
+      if (seen.has(key)) return;
+      seen.add(key);
+      pts.push([x, y]);
+    };
+    (nodes || []).forEach(n => { if (memberIds.has(n.id)) add(n.x, n.y); });
+    (regions || []).forEach(r => {
+      if (!politicalIsMemberRegion(r, memberIds)) return;
+      map2dRegionParts(r).forEach(part => {
+        (part.polygon || []).forEach(p => { if (Array.isArray(p)) add(p[0], p[1]); });
+      });
+    });
+    return pts;
+  }
+  function politicalEffectivePolygon(basePoly, memberIds, nodes, regions) {
+    if (!Array.isArray(basePoly) || basePoly.length < 3) return atlasClonePoly(basePoly);
+    const out = atlasLocalBulgeGeometry(basePoly, null, politicalTargetPoints(memberIds, nodes, regions));
+    return out && Array.isArray(out.polygon) ? out.polygon : atlasClonePoly(basePoly);
+  }
+  function mapRefreshPoliticalRegions(moved, regionId) {
+    if (!mapModel || !mapModel.map2d) return;
+    (mapModel.political || []).forEach(pr => {
+      if (!pr._base || !Array.isArray(pr._base.polygon) || pr._base.polygon.length < 3) return;
+      const memberIds = politicalMemberIds(pr);
+      let affected = false;
+      memberIds.forEach(id => { if (moved.has(id)) affected = true; });
+      if (!affected && regionId) {
+        const r = (mapModel.regions || []).find(x => x.id === regionId);
+        affected = politicalIsMemberRegion(r, memberIds);
+      }
+      if (!affected) return;
+      pr.polygon = politicalEffectivePolygon(pr._base.polygon, memberIds, mapModel.nodes, mapModel.regions);
+      pr.label_at = Array.isArray(pr._base.label_at) ? pr._base.label_at.slice()
+        : politicalLabelAnchor(pr.polygon, pr.name, mapModel.regions, mapModel.nodes);
+    });
+  }
   function mapRefreshLocalRegions(rootId, regionId) {
     if (!mapModel || !mapModel.map2d) return;
     const moved = mapSubtree(rootId);
@@ -524,6 +579,7 @@
         else if (r._base.parts) r.parts = r._base.parts.map(atlasClonePart);
       }
     });
+    mapRefreshPoliticalRegions(moved, regionId);
   }
   function map2dApplyBlockMove(rootId, regionId, dx, dy) {
     map2dTranslateLayout(MAP_LAYOUT, rootId, regionId, dx, dy);
@@ -721,6 +777,10 @@
       if (!(layerIn || (ps.length && ps.every(inBlock)))) return;
       if (Array.isArray(pr.polygon)) pr.polygon = pr.polygon.map(p => [p[0] + dx, p[1] + dy]);
       if (Array.isArray(pr.label_at)) pr.label_at = [pr.label_at[0] + dx, pr.label_at[1] + dy];
+      if (pr._base) {
+        if (Array.isArray(pr._base.polygon)) pr._base.polygon = pr._base.polygon.map(p => [p[0] + dx, p[1] + dy]);
+        if (Array.isArray(pr._base.label_at)) pr._base.label_at = [pr._base.label_at[0] + dx, pr._base.label_at[1] + dy];
+      }
     });
   }
 
@@ -1390,7 +1450,8 @@
     const layerFilter = (map2dLayer === 'all' || availLayers.has(map2dLayer)) ? map2dLayer : 'all';
     // 固定底形 + 节点局部鼓包：节点都在底形内时结果与底形逐点一致
     const effectiveAuthored = authoredRegions.map(r => atlasRegionWithLocalBulges(r, nodes));
-    let regions = buildAtlasRegions(effectiveAuthored);
+    const allEffectiveRegions = buildAtlasRegions(effectiveAuthored);
+    let regions = allEffectiveRegions;
     if (layerFilter !== 'all') {
       // 选中某层时，祖先容器必须保留，否则 L1 底形会整块消失
       const keep = new Set([layerFilter]);
@@ -1411,11 +1472,14 @@
       return sliceRoutes.has(r.id) || (!r.id && visibleIds.has(r.s) && visibleIds.has(r.t));
     });
     // 势力面是叠加层：layer/layers 指向地理层，不参与 places.parent 的归属计算。
+    // 有效轮廓 = 落盘固定底形 + 下属节点/下属区块位置局部鼓包（取点用未按当前层过滤的位置，切层不改形状）
     const political = (MAP_LAYOUT.political_regions || []).map((pr, i) => {
       const layers = Array.isArray(pr.layers) ? pr.layers : (pr.layer ? [pr.layer] : []);
       if (layerFilter !== 'all' && layers.length && !layers.includes(layerFilter)) return null;
-      const polygon = Array.isArray(pr.polygon) ? pr.polygon : [];
-      if (polygon.length < 3) return null;
+      const basePoly = Array.isArray(pr.polygon) ? pr.polygon : [];
+      if (basePoly.length < 3) return null;
+      const memberIds = politicalMemberIds(pr);
+      const polygon = politicalEffectivePolygon(basePoly, memberIds, nodes, allEffectiveRegions);
       const org = byId.get(pr.org);
       const name = pr.name || (org && org.name) || '未命名势力';
       return {
@@ -1424,8 +1488,9 @@
         layer: pr.layer, layers: pr.layers,
         color: pr.color || POLITICAL_PALETTE[i % POLITICAL_PALETTE.length],
         opacity: typeof pr.opacity === 'number' ? pr.opacity : 0.16,
-        polygon, label_at: pr.label_at || politicalLabelAnchor(polygon, name, regions, visibleNodes),
-        places: pr.places || []
+        polygon, label_at: Array.isArray(pr.label_at) ? pr.label_at.slice() : politicalLabelAnchor(polygon, name, regions, visibleNodes),
+        places: Array.isArray(pr.places) ? pr.places.slice() : [],
+        _base: { polygon: atlasClonePoly(basePoly), label_at: Array.isArray(pr.label_at) ? pr.label_at.slice() : null }
       };
     }).filter(Boolean);
     return {
