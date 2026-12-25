@@ -36,9 +36,14 @@ class ReleaseCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             z = Path(td) / "big.zip"
             with zipfile.ZipFile(z, "w") as zf:
-                zf.writestr("novel-atlas/big.txt", b"x" * (3 * 1024 * 1024 + 1))
+                zf.writestr("novel-atlas/big.txt", b"x" * (release_check.SIZE_LIMIT + 1))
             errors = release_check.inspect_zip(z, "1.0.0")
+            ok_zip = Path(td) / "ok.zip"
+            with zipfile.ZipFile(ok_zip, "w") as zf:
+                zf.writestr("novel-atlas/big.txt", b"x" * release_check.SIZE_LIMIT)
+            ok_errors = release_check.inspect_zip(ok_zip, "1.0.0")
         self.assertIn("解压后", "\n".join(errors))
+        self.assertFalse(any("解压后" in e for e in ok_errors))
 
 
 if __name__ == "__main__":

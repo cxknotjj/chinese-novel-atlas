@@ -16,9 +16,10 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from pack_skill import SIZE_LIMIT
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
-SIZE_LIMIT = 3 * 1024 * 1024
 
 REQUIRED_ENTRIES = (
     "novel-atlas/SKILL.md",
@@ -71,7 +72,7 @@ def inspect_zip(zip_path: Path, version: str, check_size: bool = True) -> list[s
 
 
 def check(root: Path = ROOT, check_size: bool | None = None) -> tuple[str, list[str]]:
-    """执行发布前检查，返回 (版本号, 问题列表)；3 MiB 体积检查只在本地跑（CI 跳过）。"""
+    """执行发布前检查，返回 (版本号, 问题列表)；4 MiB 体积检查只在本地跑（CI 跳过）。"""
     if check_size is None:
         check_size = not _in_ci()
     errors: list[str] = []

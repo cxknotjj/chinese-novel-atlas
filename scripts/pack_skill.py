@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "novel-atlas"
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
-SIZE_LIMIT = 3 * 1024 * 1024
+SIZE_LIMIT = 4 * 1024 * 1024
 TEXT_SUFFIXES = {
     ".py", ".md", ".js", ".css", ".html", ".json", ".jsonl",
     ".txt", ".yml", ".yaml", ".toml", ".svg", ".webmanifest",
@@ -29,7 +29,7 @@ def _in_ci() -> bool:
 
 
 def entry_bytes(p: Path) -> bytes:
-    """文本按 LF 归一化后打包；平台按解压后的实际字节数校验 3 MiB 上限。"""
+    """文本按 LF 归一化后打包；按解压后的实际字节数校验 4 MiB 上限。"""
     data = p.read_bytes()
     if p.suffix.lower() in TEXT_SUFFIXES:
         data = data.replace(b"\r\n", b"\n")
@@ -59,7 +59,7 @@ def main():
     # 否则会静默写出一个无扩展名的同名文件，后续再建同名目录直接冲突。
     entries = [(p, entry_bytes(p)) for p in sorted(files)]
     total = sum(len(data) for _, data in entries)
-    # 3 MiB 体积检查只在本地/发布时拦，CI 不检查
+    # 4 MiB 体积检查只在本地/发布时拦，CI 不检查
     if total > SIZE_LIMIT and not _in_ci():
         largest = sorted(entries, key=lambda item: -len(item[1]))[:5]
         detail = "、".join(

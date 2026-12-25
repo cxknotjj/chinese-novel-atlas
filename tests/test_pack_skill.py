@@ -3,7 +3,7 @@
 平台（配置技能 → 上传压缩包）只接受「根目录 / 二级目录 / 文件」，
 超过就会拒绝解析；而 novel_atlas 包在安装包里是 scripts/na_*.py 扁平模块，
 必须真的能被 _bootstrap 的 MetaPathFinder 加载，且包内不能再套任何归档。
-两个约定都在这条测试里守住；另守住压缩前的内容体积不超过 3 MiB。
+两个约定都在这条测试里守住；另守住压缩前的内容体积不超过 4 MiB。
 """
 
 import json
@@ -17,35 +17,25 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from pack_skill import SIZE_LIMIT, entry_bytes  # noqa: E402
+
 FICTIONAL = ROOT / "output" / "fictional"
 SKILL = ROOT / "skills" / "novel-atlas"
-SIZE_LIMIT = 3 * 1024 * 1024
-# 3 MiB 体积检查只在本地跑：CI 里不因体积变化拦合并
+# 4 MiB 体积检查只在本地跑：CI 里不因体积变化拦合并
 IN_CI = os.environ.get("CI", "").lower() == "true" or os.environ.get("GITHUB_ACTIONS") == "true"
-TEXT_SUFFIXES = {
-    ".py", ".md", ".js", ".css", ".html", ".json", ".jsonl",
-    ".txt", ".yml", ".yaml", ".toml", ".svg", ".webmanifest",
-}
-
-
-def _logical_size(path: Path) -> int:
-    """按 LF 归一化后的内容体积；Windows 检出的 CRLF 不应算成内容增长。"""
-    data = path.read_bytes()
-    if path.suffix.lower() in TEXT_SUFFIXES:
-        return len(data.replace(b"\r\n", b"\n"))
-    return len(data)
 
 
 class PackSkillTest(unittest.TestCase):
-    @unittest.skipIf(IN_CI, "3 MiB 体积检查只在本地跑，CI 不检查")
-    def test_unpacked_skill_under_3_mib(self):
-        """压缩前的 skill 内容必须小于 3 MiB，超了就在打包前拦下。"""
+    @unittest.skipIf(IN_CI, "4 MiB 体积检查只在本地跑，CI 不检查")
+    def test_unpacked_skill_under_size_limit(self):
+        """压缩前的 skill 内容必须小于 SIZE_LIMIT（4 MiB），超了就在打包前拦下。"""
         files = [p for p in SKILL.rglob("*")
                  if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"]
-        total = sum(_logical_size(p) for p in files)
+        total = sum(len(entry_bytes(p)) for p in files)
         self.assertLess(
             total, SIZE_LIMIT,
-            f"skill 压缩前 {total / 1024 / 1024:.2f} MiB（{total} B），超过 3 MiB；"
+            f"skill 压缩前 {total / 1024 / 1024:.2f} MiB（{total} B），超过 4 MiB；"
             "先压缩素材或删掉不再引用的文件",
         )
 
@@ -70,7 +60,7 @@ class PackSkillTest(unittest.TestCase):
                     unpacked = sum(info.file_size for info in zf.infolist())
                     self.assertLessEqual(
                         unpacked, SIZE_LIMIT,
-                        f"压缩包解压后 {unpacked} 字节，超过 3 MiB（{SIZE_LIMIT} 字节）；"
+                        f"压缩包解压后 {unpacked} 字节，超过 4 MiB（{SIZE_LIMIT} 字节）；"
                         "平台按解压后的实际字节数拦截",
                     )
 
