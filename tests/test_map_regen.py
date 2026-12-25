@@ -374,5 +374,120 @@ class MissingGeometryRegenTest(unittest.TestCase):
         self.assertTrue(any("未写 polygon" in w for w in rep["warnings"]), rep["warnings"])
 
 
+class AllL1L2RegionsRegenTest(unittest.TestCase):
+    """L1/L2 有坐标节点即产生区块：--all 排点与局部冲突挪移同口径。"""
+
+    def test_all_mode_generates_leaf_l2_region_containing_itself(self):
+        places = [place("p_land", "甲洲", 1)]
+        nodes = []
+        for i in range(5):
+            lid = f"p_leaf{i}"
+            places.append(place(lid, f"孤城{i}", 2, "p_land"))
+            nodes.append(node(lid, 15 + i * 8, 30, "p_land"))
+        places.append(place("p_fudi", "甲福地", 2, "p_land"))
+        places.append(place("p_city", "甲城", 3, "p_fudi"))
+        nodes.append(node("p_fudi", 70, 70, "p_land"))
+        nodes.append(node("p_city", 72, 72, "p_land"))
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [], "nodes": nodes, "routes": [], "terrain": {}}
+        out = regenerate_map_layout(layout, places, seed="leaf-l2", asset_types={})
+        by_layer = {r.get("layer"): r for r in out["regions"]}
+        pos = {n["place"]: n for n in out["nodes"]}
+        for i in range(5):
+            lid = f"p_leaf{i}"
+            self.assertIn(lid, by_layer, f"叶子 L2 {lid} 在 --all 后必须有区块")
+            self.assertEqual(by_layer[lid]["layer"], lid)
+            self.assertTrue(region_contains(by_layer[lid], pos[lid]["x"], pos[lid]["y"]),
+                            f"叶子 L2 区块须包住自身节点：{lid}")
+        data = {"meta": {"title": "测试书", "chapters": 10}, "entities": [],
+                "places": places, "relations": [], "spatial_relations": [], "map_layout": out}
+        after = atlas_map.audit_data(data, ROOT)
+        self.assertEqual(after["errors"], [], after["errors"])
+
+    def test_relocate_with_only_region_ids_only_moves_conflicts_of_those_regions(self):
+        from novel_atlas.map.regen import _relocate_foreign_overlaps
+        # p_b1、p_b2：无父 L2（外部节点相对彼此均非子树），各自节点放在对方区块中心附近
+        places = [place("p_b1", "区块一", 2), place("p_b2", "区块二", 2),
+                  place("p_other1", "外点一", 3), place("p_other2", "外点二", 3)]
+        nodes = [node("p_b1", 20, 20, "p_b1"), node("p_other1", 20.5, 20.5, "p_b1"),
+                 node("p_b2", 70, 70, "p_b2"), node("p_other2", 70.5, 70.5, "p_b2")]
+        # 为 p_b1 / p_b2 手写固定底形，避免局部鼓包依赖
+        poly1 = rect(14, 14, 26, 26)
+        poly2 = rect(64, 64, 76, 76)
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [region("r_b1", "区块一", "p_b1", poly1),
+                              region("r_b2", "区块二", "p_b2", poly2)],
+                  "nodes": nodes}
+        # 让 r_b1 归属 p_b1 而 p_other1 父级为另一个 L1，使其属于 r_b1 禁入节点：
+        # 直接给 p_other1 / p_other2 设独立 L1 父级太绕；这里改用 _relocate_foreign_overlaps 的禁入口径：
+        # 无父归属地点时所有非子树节点都是 forbidden。把 r_b1 / r_b2 分别 layer 到无父的 p_b1 / p_b2 即可。
+        by_id = {p["id"]: p for p in places}
+        _relocate_foreign_overlaps(layout, places, by_id, seed="x", only_region_ids={"r_b1"})
+        n1 = next(n for n in layout["nodes"] if n["place"] == "p_other1")
+        n2 = next(n for n in layout["nodes"] if n["place"] == "p_other2")
+        self.assertFalse(region_contains(layout["regions"][0], n1["x"], n1["y"]),
+                         "only_region_ids 指定的 r_b1 内冲突外部节点应被挪出")
+        self.assertEqual((n2["x"], n2["y"]), (70.5, 70.5),
+                         "非指定区块 r_b2 内的冲突节点不应被挪动")
+
+
+    def test_relocate_validates_rounded_coordinates_not_raw_float(self):
+        import math
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from novel_atlas.map import regen
+        # 左边界 X0=29.99；候选 cx=29.97 在界外通过检查，但 _r(29.97)=30.0 落回界内；
+        # 固定 base_ang 使每轮 ax 都停回 30.0，旧代码 4 轮后仍卡在多边形内。
+        ang = math.acos(-0.012)
+        places = [place("p_a", "甲", 2), place("p_b", "乙", 3)]
+        by_id = {p["id"]: p for p in places}
+        poly = rect(29.99, 10.0, 70.0, 120.0)
+        lay = {"mode": "schematic", "canvas": [100, 200], "note": "x",
+               "regions": [region("r_a", "甲", "p_a", poly)],
+               "nodes": [node("p_a", 90, 100, "p_a"), node("p_b", 30.0, 50.0, "p_a")]}
+        fake_rng = SimpleNamespace(uniform=lambda a, b: ang)
+        with patch("novel_atlas.map.regen.random.Random", return_value=fake_rng):
+            regen._relocate_foreign_overlaps(lay, places, by_id, seed="round")
+        nb = next(n for n in lay["nodes"] if n["place"] == "p_b")
+        self.assertFalse(region_contains(lay["regions"][0], nb["x"], nb["y"]),
+                         f"落盘坐标 ({nb['x']}, {nb['y']}) 不应仍在区块内")
+
+
+    def test_relocate_does_not_ping_pong_between_two_foreign_regions(self):
+        from novel_atlas.map import regen
+        # 两个相邻同父其他分支区块 r_l（左）与 r_r（右），中间留一条宽 0.4 的窄缝；
+        # 节点 p_b 起点落在 r_l 内。若候选只避开「当前盖住它的区块」，会跨过窄缝掉进 r_r 来回振荡；
+        # 正确行为是避开所有禁入区块（窄缝外上方/下方空旷区也可去），最终不落在任一禁入区块内。
+        places = [place("p_a", "区块甲", 2), place("p_c", "区块丙", 2), place("p_b", "外部点", 3)]
+        by_id = {p["id"]: p for p in places}
+        poly_l = rect(20, 20, 40, 60)
+        poly_r = rect(40.4, 20, 60, 60)
+        lay = {"mode": "schematic", "canvas": [100, 100], "note": "x",
+               "regions": [region("r_l", "区块甲", "p_a", poly_l),
+                           region("r_r", "区块丙", "p_c", poly_r)],
+               "nodes": [node("p_a", 30, 40, "p_a"), node("p_c", 50, 40, "p_c"),
+                         node("p_b", 39.9, 40, "p_b")]}
+        # 把 r_l / r_r 的中心位置都放远避免互相干扰：p_a 在 30,40 属 r_l 子树；p_b 属独立外部点（父非 p_a/p_c）
+        # _region_forbidden_nodes 对 parent_id 非 None（这里 p_a、p_c 无 parent → parent_id None）会把所有非子树节点列为 forbidden！
+        # 因此给 p_a / p_c 设共同父级 p_l1，p_b 也挂到 p_l1 下，保证只有 r_l / r_r 是彼此的同父其他分支区块。
+        places.append(place("p_l1", "父洲", 1))
+        by_id = {p["id"]: p for p in places}
+        by_id["p_a"]["parent"] = "p_l1"
+        by_id["p_c"]["parent"] = "p_l1"
+        by_id["p_b"]["parent"] = "p_l1"
+        lay["nodes"].append(node("p_l1", 5, 5, "p_l1"))
+        lay["regions"].append(region("r_l1", "父洲", "p_l1", rect(0, 0, 100, 100)))
+        # 随机种子跑 20 次，每次都应落在 r_l 和 r_r 之外
+        for sd in range(20):
+            import copy
+            cur = copy.deepcopy(lay)
+            regen._relocate_foreign_overlaps(cur, places, by_id, seed=sd, only_region_ids={"r_l"})
+            nb = next(n for n in cur["nodes"] if n["place"] == "p_b")
+            self.assertFalse(region_contains(cur["regions"][0], nb["x"], nb["y"]),
+                             f"seed={sd} 仍在 r_l 内：({nb['x']}, {nb['y']})")
+            self.assertFalse(region_contains(cur["regions"][1], nb["x"], nb["y"]),
+                             f"seed={sd} 被推进了另一个禁入区块 r_r：({nb['x']}, {nb['y']})")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -48,7 +48,7 @@ REGION_BULGE_HALF_WIDTH = 0.32
 REGION_BULGE_PLATEAU = 0.06
 REGION_BULGE_GRID = 720
 REGION_BULGE_STEP_DEG = 1.0
-# 区块与地点安全区（世界单位）：L1 有机底形避让其他 L1 分支节点，L2 像素场避让同父其他分支节点
+# 区块与地点安全区（世界单位）：L1 有机底形避让其他 L1 分支节点，L2 底形避让同父其他分支节点
 REGION_NODE_CLEAR = 1.0
 
 SPATIAL_KINDS = ("direction", "distance", "contain", "adjacent", "portal",
@@ -111,11 +111,13 @@ MAP_CONTRACT_ROWS = (
      f"半宽 {REGION_BULGE_HALF_WIDTH:g} rad、节点外留 {REGION_BULGE_MARGIN:g} 余量，"
      f"{REGION_BULGE_STEP_DEG:g}° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；"
      "节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界", "—"),
-    ("`map_organic.py` 底形生成", "为有节点的 L1 地点补齐固定底形（缺区域自动补壳）：子树节点凸包 + "
+    ("`map_organic.py` 底形生成", "为子树内有坐标节点的 L1 与所有 L2 地点（含无子地点的叶子 L2）补齐固定底形"
+     "（缺区域自动补壳；子树内完全无坐标节点的空壳不补壳）：子树节点凸包 + "
      "径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；"
+     "非 `--all` 时本次新补壳区块若覆盖外部冲突节点（同父其他分支），就近局部推开该外部节点；"
      "种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 "
      "`regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图"
-     "（节点/区块/地形/路线/标签，补齐缺省几何，写回两份 spatial 并重建页面）", "—"),
+     "（节点/区块/地形/路线/标签，为所有 L2 区块预留排点安全区，补齐缺省几何，写回两份 spatial 并重建页面）", "—"),
     ("`atlas_map.py skeleton`", "从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；"
      "重建保留语义字段、重建 nodes、清空 regions，`--fresh` 全量重来；默认预览，`--apply` 写入", "—"),
     ("`atlas_map.py spatial-sync`", "以书根 spatial.json 为唯一编辑源，校验后写回 "
@@ -127,7 +129,7 @@ MAP_CONTRACT_ROWS = (
     ("节点所属区块边界判定", "节点最终渲染位置（配图避让、L4 收拢、画布夹取后）应落在所属最深区块的"
      "有效边界（固定底形 + 局部鼓包）内；不在时审计 warning、编排检查器提示", "—"),
     ("区块与地点避让", f"区块只覆盖归属地点子树内的节点；有机底形避让同父其他分支节点（{REGION_NODE_CLEAR:g} 世界单位安全区），"
-     "regen 排点给 L2 区块留安全区；审计对固定底形区块覆盖同父其他分支节点给 warning", "—"),
+     "regen 排点给所有 L2 区块（含叶子 L2）留安全区；审计对固定底形区块覆盖同父其他分支节点给 warning", "—"),
     ("L1 固定底形最小宽高", f"L1 区块底形包围盒不足 {REGION_MIN_WIDTH:g}×{REGION_MIN_HEIGHT:g} 时，"
      "生成带固定种子噪声的椭圆有机外轮廓归一化到最小宽高，再与原多边形取凸包", "—"),
     ("`atlas.detailView.mode`", " / ".join(f"`{v}`" for v in DETAIL_MODES),

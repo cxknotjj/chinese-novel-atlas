@@ -76,7 +76,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" skeleton 
    - `routes`：`s`/`t`（必须是 `places` id）、`kind`（`portal`/`travel_path`/`road`/`river`）、`id`、`label`；`curve` 可省略。
    - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion`、`markers` 等）按需覆盖默认值。
    - `time_slices`、`map_layer` 标记、`detailView`、`places[].attrs.mainStamp` / `extent` 等。
-   - 区域形态：手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；L1/L2 区块由 `map_organic.py --all` 自动补壳与底形。需要离岸岛链或海湾的区块，在 `regions[]` 壳上写 `"islands": true` / `"bays": true`（**所有 level 缺省都关闭**，不写就不生成；群岛海域才开，内陆/秘境不写）。
+   - 区域形态：手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；子树内有坐标节点的 L1/L2 区块（含叶子 L2）由 `map_organic.py` / `map_organic.py --all` 自动补壳与底形。需要离岸岛链或海湾的区块，在 `regions[]` 壳上写 `"islands": true` / `"bays": true`（**所有 level 缺省都关闭**，不写就不生成；群岛海域才开，内陆/秘境不写）。
    - 节点按叙事重要性改 `rank` / `label`；场景摆放与 `place_type` 见 §3，字段细则见 [web-contract.md](web-contract.md) 与 [schema-spatial.md](schema-spatial.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
 3. **同步（脚本）**：
@@ -102,7 +102,7 @@ python "<SKILL_DIR>/scripts/map_organic.py" --book "<书目录>" --seed <种子>
 示意 2D 默认把信息分到两个尺度上，配置都在 `map_layout.atlas`（字段契约见 [schema-spatial.md](schema-spatial.md) 的「主图双尺度」）：
 
 - **主图只留 L3 根地标**：没有 L3 祖先的 L3 才在主图自动配楼，同一 L2 下最多 `maxPerRegion` 张（默认 2）；L4 院落与嵌套 L3 收进局部图抽屉，主图完全不出现（不配楼、不画符号、不出标签）。没有楼的地点用几何符号表示类型（方=城、三角=宗门、菱=秘境、圆=岛、点=普通地点）。
-- **L2 区块与 L1 同源**：只要 L2 有子地点，`map_organic.py` 就生成固定有机底形并落盘（180 点、`r_<地名后缀>`；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启）；尺寸随子树节点与素材外框（半径下限 2.5），不再按地标数半径或像素场派生；regen 预留按 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)` 与画布折算倍率估算。
+- **L2 区块与 L1 同源（含叶子 L2）**：只要 L2 子树内有坐标节点（含自身节点在 `nodes`），`map_organic.py` 就生成固定有机底形并落盘，不要求 L2 下面有子地点（子树内完全无坐标节点的空壳不补壳）；180 点、`r_<地名后缀>`、`layer` 指向该 L2 自身；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启；尺寸随子树节点与素材外框（半径下限 2.5），不再按地标数半径或像素场派生；regen 预留按 `r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)` 与画布折算倍率估算，安全区锚点取直属 L3 地标（无地标时退到 L2 自身节点）。L2 有了自己的区块后即为「区域入口」：主图画区块面 + 区域名，不再单独画几何小点与重复节点名（节点坐标保留在 `nodes` 供底形/路线/势力面定位，显式 attach 的 stamp 仍画）。不带 `--all` 只生成底形时，若本次新补壳区块盖到同父其他分支的外部节点，会就近局部推开这些外部节点（不动区块归属子树节点、不整图重排）；`--all` 则整图重排并为所有 L2 区块预留分格与安全区。
 - **点开有下辖的 L3 根是局部图**：抽屉里用像素场分地盘 + 几何符号 + 名字展示它的直接子地点，不加载任何 stamp；嵌套 L3 还能继续展开。叶子点开是地点详情，共用同一个抽屉。
 
 写 `map_layout` 时的对应建议：

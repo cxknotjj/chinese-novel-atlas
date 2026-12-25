@@ -1,9 +1,10 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/map/organic.py 生成，请勿手改。
 """代码生成不规则区块底形：节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛。
 
-为所有有节点的 L1 地点补齐固定底形（缺区域时自动补壳），输出直接覆盖
-`regions[].polygon`（主岛）并写入 `regions[].parts`（主岛 + 小岛），不保留原始多边形。
-固定种子来自 region id，结果可复现；生成后由审计验证重叠与节点包含。
+为所有子树内有坐标节点的 L1 与 L2 地点补齐固定底形（含无子地点的叶子 L2，缺区域时自动补壳；
+子树内完全无坐标节点的空壳不补壳），输出直接覆盖 `regions[].polygon`（主岛）并写入
+`regions[].parts`（主岛 + 小岛），不保留原始多边形。本次新补壳区块若盖到外部冲突节点，
+仅将该外部节点就近局部推开。固定种子来自 region id，结果可复现；生成后由审计验证重叠与节点包含。
 运行时在底形上按节点位置做局部鼓包（见 `derived.py::local_bulge_geometry`）。
 """
 
@@ -408,20 +409,19 @@ def _ensure_l1_regions(layout, places, nodes, by_id, region_ids=None):
 
 
 def _ensure_l2_regions(layout, places, nodes, by_id, region_ids=None):
-    """给有子地点、子树内有节点的 L2 地点补区域壳（已有自己区域的不动）。"""
+    """给子树内有节点的所有 L2 地点补区域壳（含无子地点的叶子 L2；已有自己区域的不动）。"""
     regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
     existing_own = set()
     for r in regions:
         own = _region_place(r, by_id, places)
         if own:
             existing_own.add(own.get("id"))
-    has_kids = {p.get("parent") for p in places if isinstance(p, dict) and p.get("parent")}
     l2_with_nodes = set()
     for n in nodes:
         cur, seen = by_id.get(n.get("place")), set()
         while cur and cur.get("id") not in seen:
             seen.add(cur.get("id"))
-            if cur.get("level") == 2 and cur.get("id") in has_kids:
+            if cur.get("level") == 2:
                 l2_with_nodes.add(cur.get("id"))
             cur = by_id.get(cur.get("parent"))
     for l2 in sorted(l2_with_nodes):
@@ -454,10 +454,13 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
     nodes = layout.get("nodes") or []
     regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
     W, H = canvas_size(layout)
+    before_ids = {r.get("id") for r in regions}
     if include_missing_l1:
         regions = _ensure_l1_regions(layout, places, nodes, by_id, region_ids)
     if include_missing_l2:
         regions = _ensure_l2_regions(layout, places, nodes, by_id, region_ids)
+    created_ids = {r.get("id") for r in regions
+                   if isinstance(r, dict) and r.get("id") and r.get("id") not in before_ids}
     targets = [r for r in regions
                if (not region_ids or r.get("id") in region_ids)
                and ((isinstance(r.get("polygon"), list) and len(r["polygon"]) >= 3)
@@ -629,4 +632,9 @@ def apply_organic_layout(layout, places, region_ids=None, include_missing_l1=Tru
                     r["parts"] = keep; moved = True
         if not moved:
             break
+    if created_ids:
+        from .regen import _relocate_foreign_overlaps
+        _relocate_foreign_overlaps(layout, places, by_id, seed,
+                                   only_region_ids=created_ids,
+                                   fps=options.get("stamp_fps"))
     return changed

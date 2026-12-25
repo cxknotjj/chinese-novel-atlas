@@ -249,16 +249,18 @@ def _place_level(place, by_id):
 
 
 def _region_places(nodes, by_id, fps):
-    """有子地点且子树内有节点的 L2：半径由子树节点数与 stamp 外框面积估算（与 L2 渲染尺寸同口径）。"""
-    has_kids = {p.get("parent") for p in by_id.values() if p.get("parent")}
+    """子树内有节点的 L2（含无子地点的叶子 L2）：半径由子树节点数与 stamp 外框面积估算。"""
     fps = fps or {}
     owners = {}
     for n in nodes:
         cur, seen = by_id.get(n["place"]), set()
         while cur and cur["id"] not in seen:
             seen.add(cur["id"])
-            if _place_level(cur, by_id) == 2 and cur["id"] in has_kids:
-                owners.setdefault(cur["id"], {"nodes": [], "landmarks": []})["nodes"].append(n)
+            if _place_level(cur, by_id) == 2:
+                info = owners.setdefault(cur["id"], {"nodes": [], "landmarks": [], "self": []})
+                info["nodes"].append(n)
+                if n["place"] == cur["id"]:
+                    info["self"].append(n)
             cur = by_id.get(cur.get("parent"))
     for n in nodes:
         p = by_id.get(n["place"])
@@ -278,19 +280,22 @@ def _region_places(nodes, by_id, fps):
         ns = info["nodes"]
         fp_area = sum(fps.get(n["place"], (0.0, 0.0))[0] * fps.get(n["place"], (0.0, 0.0))[1] for n in ns)
         r = 1.8 + 0.8 * math.sqrt(len(ns)) + 0.35 * math.sqrt(fp_area)
-        out[l2] = {"landmarks": info["landmarks"], "radius": max(1.8, min(8.0, r))}
+        anchors = info["landmarks"] or info["self"] or ns
+        out[l2] = {"landmarks": info["landmarks"], "anchors": anchors,
+                   "radius": max(1.8, min(8.0, r))}
     return out
 
 
 def _emit_region_exclusions(ctx, avoid):
     for l2, info in ctx["region_places"].items():
-        if l2 in ctx["excluded"] or not all(n["place"] in ctx["placed"] for n in info["landmarks"]):
+        anchors = info["anchors"]
+        if l2 in ctx["excluded"] or not all(n["place"] in ctx["placed"] for n in anchors):
             continue
         ctx["excluded"].add(l2)
         r, pad = info["radius"], ctx["padding"]
         asp = max(1.0, 3.0 * 100.0 / ctx.get("W", 100.0))
         rx, ry = r + pad + 2.5, (r + pad) * asp + 2.5
-        for n in info["landmarks"]:
+        for n in anchors:
             x, y = ctx["placed"][n["place"]]
             avoid.append((x, y, rx, ry))
 
@@ -582,8 +587,13 @@ def _layout_routes(layout, seed):
             rt["curve"].append([_r(a["x"] + dx * frac + px * off, W), _r(a["y"] + dy * frac + py * off, H)])
 
 
-def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fps=None):
-    """势力超簇重排后：把落在同父其他分支有效区块内的节点就近移到合规位置（不动区块轮廓）。"""
+def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fps=None,
+                              only_region_ids=None):
+    """把落在同父其他分支有效区块内的节点就近移到合规位置（不动区块轮廓）。
+
+    `only_region_ids` 为 None 时处理所有冲突节点（原行为）；传入集合时只挪移至少落在
+    其中一个指定区块内的冲突节点，但仍避开它身上的全部禁入区块。
+    """
     from .audit import _region_forbidden_nodes
     from .derived import apply_local_bulges_to_regions, canonical_region, resolve_nodes
     from .overlap import region_contains
@@ -603,17 +613,23 @@ def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fp
             cur = by_id.get(cur.get("parent"))
         return d
 
-    for rnd in range(4):
+    for rnd in range(12):
         data = {"places": places, "map_layout": layout}
         resolved, res_by_id, _, _ = resolve_nodes(data, levels, asset_types)
         eff = apply_local_bulges_to_regions([canonical_region(r) for r in regions],
                                             resolved, res_by_id)
-        bad = {}
+        forbid_map, bad_all = {}, {}
         for er in eff:
             own = _region_place(er, by_id, places)
             for rn in _region_forbidden_nodes(own, resolved, res_by_id):
+                forbid_map.setdefault(rn["id"], []).append(er)
                 if region_contains(er, rn["x"], rn["y"]):
-                    bad.setdefault(rn["id"], []).append(er)
+                    bad_all.setdefault(rn["id"], []).append(er)
+        if only_region_ids is None:
+            bad = bad_all
+        else:
+            bad = {pid: ers for pid, ers in bad_all.items()
+                   if any(er.get("id") in only_region_ids for er in ers)}
         if not bad:
             return
         placed = {n["place"]: (n["x"], n["y"]) for n in raw_nodes}
@@ -634,7 +650,7 @@ def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fp
             own_polys.sort(key=lambda it: -it[0])
             target_own = own_polys[0][1] if own_polys else None
             rng = random.Random(_seed_int(seed, f"regen:political-reloc:{pid}:{rnd}"))
-            avoid_eff = bad[pid]
+            avoid_eff = forbid_map.get(pid, [])
             found = None
             for r_rad in (2.5, 4.0, 6.0, 8.5, 11.5, 15.0, 19.0):
                 base_ang = rng.uniform(0.0, math.tau)
@@ -642,15 +658,16 @@ def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fp
                     ang = base_ang + k * math.tau / 24
                     cx = ax + math.cos(ang) * r_rad
                     cy = ay + math.sin(ang) * r_rad
-                    if not (0 <= cx <= W and 0 <= cy <= H):
+                    qx, qy = _r(cx, W), _r(cy, H)
+                    if not (0 <= qx <= W and 0 <= qy <= H):
                         continue
-                    if any(region_contains(er, cx, cy) for er in avoid_eff):
+                    if any(region_contains(er, qx, qy) for er in avoid_eff):
                         continue
-                    if target_own is not None and not point_in_poly(cx, cy, target_own):
+                    if target_own is not None and not point_in_poly(qx, qy, target_own):
                         continue
-                    if not _far_enough(cx, cy, others, _min_dist(n, stamped), pid=pid, fps=fps):
+                    if not _far_enough(qx, qy, others, _min_dist(n, stamped), pid=pid, fps=fps):
                         continue
-                    found = (_r(cx, W), _r(cy, H))
+                    found = (qx, qy)
                     break
                 if found:
                     break

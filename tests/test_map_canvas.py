@@ -247,6 +247,24 @@ class L2ReserveTest(unittest.TestCase):
         self.assertAlmostEqual(big, min(8.0, 1.8 + 1.6 + 0.35 * 20), places=3)
         self.assertEqual(big, 8.0, "上限 8.0")
 
+    def test_leaf_l2_reserved_in_region_places_and_exclusions(self):
+        from novel_atlas.map.regen import _emit_region_exclusions, _region_places
+        places = [place("p_land", "甲洲", 1),
+                  place("p_leaf", "孤城", 2, "p_land"),
+                  place("p_fudi", "甲福地", 2, "p_land"), place("p_a", "甲镇", 3, "p_fudi")]
+        by_id = {p["id"]: p for p in places}
+        nodes = [node("p_leaf", 20, 20), node("p_fudi", 60, 60), node("p_a", 62, 60)]
+        rp = _region_places(nodes, by_id, {})
+        self.assertIn("p_leaf", rp, "regen 排点预留也要覆盖无子地点的叶子 L2")
+        self.assertAlmostEqual(rp["p_leaf"]["radius"], 1.8 + 0.8, places=3)
+        placed = {"p_leaf": (20.0, 20.0), "p_fudi": (60.0, 60.0), "p_a": (62.0, 60.0)}
+        ctx = {"region_places": rp, "excluded": set(), "placed": placed, "padding": 0.8, "W": 100.0}
+        avoid = []
+        _emit_region_exclusions(ctx, avoid)
+        self.assertTrue(any(abs(kx - 20.0) < 1e-6 and abs(ky - 20.0) < 1e-6 and rx > 0 and ry > 0
+                            for kx, ky, rx, ry in avoid),
+                       f"叶子 L2 周围应生成排点避让椭圆安全区，实际 avoid={avoid}")
+
     def test_region_area_aspect_scales_with_canvas_width(self):
         from novel_atlas.map.regen import _subtree_region_area
         by_id = {"p_land": {"id": "p_land", "parent": None}, "p_fudi": {"id": "p_fudi", "parent": "p_land"}}

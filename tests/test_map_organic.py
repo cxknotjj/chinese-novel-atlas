@@ -389,7 +389,7 @@ if __name__ == "__main__":
 
 
 class L2OrganicRegionTest(unittest.TestCase):
-    """L2 区块改与 L1 同源：有子地点即建面、无岛链无海湾、180 点、先父后子。"""
+    """L2 区块与 L1 同源：子树内有坐标节点（含叶子 L2 自身节点）即建面；无坐标空壳不补壳。"""
 
     def _fixture(self):
         places = [
@@ -399,11 +399,13 @@ class L2OrganicRegionTest(unittest.TestCase):
             place("p_x", "甲院", 4, "p_a"),
             place("p_other", "乙洞天", 2, "p_land"),
             place("p_y", "乙殿", 4, "p_other"),
+            place("p_leaf", "孤城", 2, "p_land"),
             place("p_empty", "空福地", 2, "p_land"),
         ]
         nodes = [node("p_fudi", 30, 30, "p_land"), node("p_a", 27, 28, "p_land"),
                  node("p_b", 33, 31, "p_land"), node("p_x", 27, 27, "p_land"),
-                 node("p_other", 70, 60, "p_land"), node("p_y", 71, 61, "p_land")]
+                 node("p_other", 70, 60, "p_land"), node("p_y", 71, 61, "p_land"),
+                 node("p_leaf", 52, 42, "p_land")]
         layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
                   "regions": [region("r_land", "甲洲", "p_land",
                                      [[10, 10], [90, 10], [90, 90], [10, 90]])],
@@ -416,7 +418,7 @@ class L2OrganicRegionTest(unittest.TestCase):
         by_layer = {r["layer"]: r for r in layout["regions"]}
         self.assertIn("p_fudi", by_layer, "有子地点的 L2 要有区块")
         self.assertIn("p_other", by_layer, "只有 L4 子地点的 L2 也要有区块")
-        self.assertNotIn("p_empty", by_layer, "没有子地点的 L2 不给区块")
+        self.assertNotIn("p_empty", by_layer, "子树内无坐标节点的 L2 不补壳")
         self.assertEqual(by_layer["p_fudi"]["id"], "r_fudi")
         self.assertEqual(by_layer["p_other"]["id"], "r_other")
         for lid in ("p_fudi", "p_other"):
@@ -424,6 +426,55 @@ class L2OrganicRegionTest(unittest.TestCase):
             self.assertEqual(len(r["polygon"]), 180, "L2 区块 180 点")
             self.assertEqual(len(r.get("parts") or []), 1, "L2 不带岛链")
             self.assertTrue(region_contains(r, *((30, 30) if lid == "p_fudi" else (70, 60))))
+
+    def test_leaf_l2_with_own_node_gets_region_and_keeps_node(self):
+        places, layout = self._fixture()
+        apply_organic_layout(layout, places, seed=7)
+        by_layer = {r["layer"]: r for r in layout["regions"]}
+        self.assertIn("p_leaf", by_layer, "没有子地点但自身有节点的叶子 L2 也要产生区块")
+        r = by_layer["p_leaf"]
+        self.assertEqual(r["id"], "r_leaf")
+        self.assertEqual(r["layer"], "p_leaf")
+        self.assertEqual(r["name"], "孤城")
+        self.assertEqual(len(r["polygon"]), 180, "叶子 L2 区块同为 180 点")
+        self.assertEqual(len(r.get("parts") or []), 1, "叶子 L2 缺省不带岛链")
+        self.assertTrue(region_contains(r, 52, 42), "叶子 L2 区块包住自身节点坐标")
+        leaf_node = next(n for n in layout["nodes"] if n["place"] == "p_leaf")
+        self.assertEqual((leaf_node["x"], leaf_node["y"]), (52, 42),
+                         "叶子 L2 自身节点坐标保留在 nodes（作为区块锚点）")
+
+    def test_leaf_l1_with_own_node_already_has_region_and_node_kept(self):
+        places = [place("p_l1", "孤洲", 1), place("p_l2", "孤州", 2, "p_l1")]
+        nodes = [node("p_l1", 20, 20, "p_l1"), node("p_l2", 60, 60, "p_l1")]
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [], "nodes": nodes}
+        apply_organic_layout(layout, places, seed=7)
+        by_layer = {r["layer"]: r for r in layout["regions"]}
+        for pid in ("p_l1", "p_l2"):
+            self.assertIn(pid, by_layer)
+            self.assertTrue(region_contains(by_layer[pid], *( (20, 20) if pid == "p_l1" else (60, 60) )))
+
+    def test_new_region_pushes_conflicting_external_node_locally(self):
+        # p_a：无父 L2（不触发同父 main_avoid 方块），自身节点在 (40,50)；
+        # p_out：无父 L3（不补 L1/L2 壳），位于 (41.5,50)，距 p_a 中心 1.5 < 半径下限 2.5，必落新补区块内。
+        places = [place("p_a", "甲城", 2), place("p_out", "外岛", 3)]
+        nodes = [node("p_a", 40, 50, "p_a"), node("p_out", 41.5, 50, "p_a")]
+        layout = {"mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
+                  "regions": [], "nodes": nodes}
+        apply_organic_layout(layout, places, seed=7)
+        r_a = next(r for r in layout["regions"] if r["layer"] == "p_a")
+        pos_a = next(n for n in layout["nodes"] if n["place"] == "p_a")
+        pos_out = next(n for n in layout["nodes"] if n["place"] == "p_out")
+        self.assertEqual((pos_a["x"], pos_a["y"]), (40, 50), "新区块归属子树内节点不动")
+        self.assertFalse(region_contains(r_a, pos_out["x"], pos_out["y"]),
+                         "被新补区块盖到的外部冲突节点应被就近推出区块外")
+        self.assertLess(math.hypot(pos_out["x"] - 41.5, pos_out["y"] - 50), 25.0,
+                        "外部冲突节点只做就近局部挪移，不整图重排")
+        # 已有区块再次生成（非新补壳）不再触发局部推开
+        pos_out["x"], pos_out["y"] = 41.5, 50
+        apply_organic_layout(layout, places, seed=7)
+        self.assertEqual((pos_out["x"], pos_out["y"]), (41.5, 50),
+                         "非本次新补壳的区块不触发外部节点局部推开")
 
     def test_bays_default_off_and_region_flag_or_option_opts_in(self):
         places, layout = self._fixture()

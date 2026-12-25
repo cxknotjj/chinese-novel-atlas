@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""map_organic.py — 生成 L1 固定有机底形（覆盖 polygon，写入 parts）。
+"""map_organic.py — 生成 L1/L2 固定有机底形（覆盖 polygon，写入 parts）。
 
-直接覆盖书根 `spatial.json` 的 `map_layout.regions[].polygon`，并写入 `regions[].parts`；
-缺失区域的 L1 地点自动补区域壳。可选 `--all` 一键重生成整张 2D 地图并写回 atlas、重建页面。
+直接覆盖 `spatial.json` 的 `map_layout.regions[].polygon`，并写入 `regions[].parts`；
+子树内有坐标节点的 L1 与所有 L2（含无子地点的叶子 L2）缺失区域时自动补区域壳。
+可选 `--all` 一键重生成整张 2D 地图并写回 atlas、重建页面。
 
 用法：
     python "<SKILL_DIR>/scripts/map_organic.py" --book "output/我的书"
