@@ -480,7 +480,12 @@ class DetailShellContractTest(unittest.TestCase):
     def test_click_routes_through_one_shell(self):
         ui = self._read("70-map-ui.js")
         detail_src = self._read("72-map-detail.js")
-        self.assertEqual(ui.count("activateMapNode("), 3, "拖拽抬起与轻点都走同一个入口")
+        self.assertEqual(ui.count("activateMapNode("), 2, "定义与轻点各一处；编辑落定已收口到 mapSettleEditDrag，不再混入详情打开")
+        self.assertIn("activateMapNode(mapPressNode.id)", ui, "轻点仍走统一详情入口")
+        settle = ui[ui.index("function mapSettleEditDrag()"):]
+        settle = settle[:settle.index("\n  }\n") + 5]
+        self.assertIn("computeMapModel()", settle)
+        self.assertNotIn("activateMapNode(", settle, "编辑落定（松手与双指接管）不得打开详情")
         self.assertIn("function activateMapNode(id) {\n    if (!openMapNode(id)) openMapPlace(id);", ui)
         self.assertIn("if (node && node.isContainer) mapDetailJump(id);", detail_src, "L3 根有下辖开局部图")
         self.assertIn("else mapDetailShowInfo(id, true);", detail_src, "叶子开地点详情，仍在抽屉里")

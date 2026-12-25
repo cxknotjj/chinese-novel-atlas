@@ -1750,6 +1750,83 @@
     const canvas = document.getElementById('mapCanvas');
     return canvas ? { canvas, ctx: canvas.getContext('2d') } : null;
   }
+  // 紧凑舞台条件：与 60-map.css 的 @media (max-width: 800px), (max-height: 560px) 同一组数值
+  function mapCompactStageSize(width, height) {
+    return width <= 800 || height <= 560;
+  }
+  function mapCompactStage() {
+    if (typeof window === 'undefined') return false;
+    return mapCompactStageSize(window.innerWidth || 0, window.innerHeight || 0);
+  }
+  function mapCompactFullCanvas() {
+    return !!(mapModel && mapModel.map2d && map2dLayer === 'all' && !map2dContentOutside(mapModel));
+  }
+  function mapCompactStageHeight(rectW, vh, fullCanvas, cw, ch) {
+    const vhNum = vh || 800;
+    if (fullCanvas) {
+      const pad = 14, cwInner = Math.max(40, rectW - pad * 2);
+      const byWidth = Math.round((ch * (cwInner / cw) + pad * 2) * 100) / 100;
+      const capByView = Math.max(170, Math.round(vhNum * 0.56));
+      return Math.min(byWidth, capByView);
+    }
+    return Math.max(170, Math.min(420, Math.round(vhNum * 0.48)));
+  }
+  function mapSyncCompactStageHeight(stage) {
+    if (!stage) return false;
+    if (!mapCompactStage()) {
+      if (stage.style && stage.style.height) { stage.style.height = ''; return true; }
+      return false;
+    }
+    const rectW = stage.getBoundingClientRect().width;
+    if (!(rectW > 0)) return false;
+    const cs = atlasCanvasSize();
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
+    const next = mapCompactStageHeight(rectW, vh, mapCompactFullCanvas(), cs.w, cs.h) + 'px';
+    if (stage.style.height !== next) { stage.style.height = next; return true; }
+    return false;
+  }
+  // 紧凑舞台 2D 等比取景：kx=ky 严格相等，内容居中，fitKx/fitKy 同步
+  function map2dCompactFit(stageW, stageH) {
+    const { w: CW, h: CH } = atlasCanvasSize();
+    let x0 = 0, y0 = 0, bw = CW, bh = CH, pad = 14;
+    if (!mapCompactFullCanvas()) {
+      pad = Math.max(14, Math.min(stageW, stageH) * 0.035);
+      if (map2dLayer !== 'all') {
+        let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity, cnt = 0;
+        (mapModel.nodes || []).forEach(n => {
+          if (n.unknown) return;
+          nMinX = Math.min(nMinX, n.x); nMaxX = Math.max(nMaxX, n.x);
+          nMinY = Math.min(nMinY, n.y); nMaxY = Math.max(nMaxY, n.y);
+          cnt++;
+        });
+        if (cnt) {
+          x0 = nMinX; y0 = nMinY;
+          bw = Math.max(nMaxX - nMinX, 1); bh = Math.max(nMaxY - nMinY, 1);
+        }
+      } else {
+        const ext = map2dContentExtent(mapModel);
+        x0 = Math.min(0, ext.minX); y0 = Math.min(0, ext.minY);
+        bw = Math.max(Math.max(CW, ext.maxX) - x0, 1);
+        bh = Math.max(Math.max(CH, ext.maxY) - y0, 1);
+      }
+    }
+    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (stageH - pad * 2) / bh));
+    return {
+      k, kx: k, ky: k,
+      x: stageW / 2 - (x0 + bw / 2) * k,
+      y: stageH / 2 - (y0 + bh / 2) * k,
+      fitKx: k, fitKy: k
+    };
+  }
+  /** 双指捏合单步：先随中点平移，再以当前中点为锚调 zoomMapBy（复用唯一 0.35–6 限幅），返回新的中点与指距。 */
+  function mapPinchStep(prev, ax, ay, bx, by) {
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const d = Math.hypot(ax - bx, ay - by) || 1;
+    mapView.x += mx - prev.mx;
+    mapView.y += my - prev.my;
+    zoomMapBy(d / (prev.d || 1), mx, my);
+    return { mx, my, d };
+  }
   function mapFit() {
     const stage = document.getElementById('mapStage');
     if (!stage || !mapModel || (!mapModel.nodes.length && !(mapModel.regions && mapModel.regions.length))) {
@@ -1757,6 +1834,10 @@
       return;
     }
     const rect = stage.getBoundingClientRect();
+    if (mapModel.map2d && mapCompactStage()) {
+      Object.assign(mapView, map2dCompactFit(rect.width, rect.height));
+      return;
+    }
     const pad = mapModel.map2d ? 26 : 42;
     let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
     if (mapModel.regions) {

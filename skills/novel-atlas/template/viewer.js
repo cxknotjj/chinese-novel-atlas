@@ -5207,6 +5207,83 @@
     const canvas = document.getElementById('mapCanvas');
     return canvas ? { canvas, ctx: canvas.getContext('2d') } : null;
   }
+  // 紧凑舞台条件：与 60-map.css 的 @media (max-width: 800px), (max-height: 560px) 同一组数值
+  function mapCompactStageSize(width, height) {
+    return width <= 800 || height <= 560;
+  }
+  function mapCompactStage() {
+    if (typeof window === 'undefined') return false;
+    return mapCompactStageSize(window.innerWidth || 0, window.innerHeight || 0);
+  }
+  function mapCompactFullCanvas() {
+    return !!(mapModel && mapModel.map2d && map2dLayer === 'all' && !map2dContentOutside(mapModel));
+  }
+  function mapCompactStageHeight(rectW, vh, fullCanvas, cw, ch) {
+    const vhNum = vh || 800;
+    if (fullCanvas) {
+      const pad = 14, cwInner = Math.max(40, rectW - pad * 2);
+      const byWidth = Math.round((ch * (cwInner / cw) + pad * 2) * 100) / 100;
+      const capByView = Math.max(170, Math.round(vhNum * 0.56));
+      return Math.min(byWidth, capByView);
+    }
+    return Math.max(170, Math.min(420, Math.round(vhNum * 0.48)));
+  }
+  function mapSyncCompactStageHeight(stage) {
+    if (!stage) return false;
+    if (!mapCompactStage()) {
+      if (stage.style && stage.style.height) { stage.style.height = ''; return true; }
+      return false;
+    }
+    const rectW = stage.getBoundingClientRect().width;
+    if (!(rectW > 0)) return false;
+    const cs = atlasCanvasSize();
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
+    const next = mapCompactStageHeight(rectW, vh, mapCompactFullCanvas(), cs.w, cs.h) + 'px';
+    if (stage.style.height !== next) { stage.style.height = next; return true; }
+    return false;
+  }
+  // 紧凑舞台 2D 等比取景：kx=ky 严格相等，内容居中，fitKx/fitKy 同步
+  function map2dCompactFit(stageW, stageH) {
+    const { w: CW, h: CH } = atlasCanvasSize();
+    let x0 = 0, y0 = 0, bw = CW, bh = CH, pad = 14;
+    if (!mapCompactFullCanvas()) {
+      pad = Math.max(14, Math.min(stageW, stageH) * 0.035);
+      if (map2dLayer !== 'all') {
+        let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity, cnt = 0;
+        (mapModel.nodes || []).forEach(n => {
+          if (n.unknown) return;
+          nMinX = Math.min(nMinX, n.x); nMaxX = Math.max(nMaxX, n.x);
+          nMinY = Math.min(nMinY, n.y); nMaxY = Math.max(nMaxY, n.y);
+          cnt++;
+        });
+        if (cnt) {
+          x0 = nMinX; y0 = nMinY;
+          bw = Math.max(nMaxX - nMinX, 1); bh = Math.max(nMaxY - nMinY, 1);
+        }
+      } else {
+        const ext = map2dContentExtent(mapModel);
+        x0 = Math.min(0, ext.minX); y0 = Math.min(0, ext.minY);
+        bw = Math.max(Math.max(CW, ext.maxX) - x0, 1);
+        bh = Math.max(Math.max(CH, ext.maxY) - y0, 1);
+      }
+    }
+    const k = Math.max(0.05, Math.min((stageW - pad * 2) / bw, (stageH - pad * 2) / bh));
+    return {
+      k, kx: k, ky: k,
+      x: stageW / 2 - (x0 + bw / 2) * k,
+      y: stageH / 2 - (y0 + bh / 2) * k,
+      fitKx: k, fitKy: k
+    };
+  }
+  /** 双指捏合单步：先随中点平移，再以当前中点为锚调 zoomMapBy（复用唯一 0.35–6 限幅），返回新的中点与指距。 */
+  function mapPinchStep(prev, ax, ay, bx, by) {
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const d = Math.hypot(ax - bx, ay - by) || 1;
+    mapView.x += mx - prev.mx;
+    mapView.y += my - prev.my;
+    zoomMapBy(d / (prev.d || 1), mx, my);
+    return { mx, my, d };
+  }
   function mapFit() {
     const stage = document.getElementById('mapStage');
     if (!stage || !mapModel || (!mapModel.nodes.length && !(mapModel.regions && mapModel.regions.length))) {
@@ -5214,6 +5291,10 @@
       return;
     }
     const rect = stage.getBoundingClientRect();
+    if (mapModel.map2d && mapCompactStage()) {
+      Object.assign(mapView, map2dCompactFit(rect.width, rect.height));
+      return;
+    }
     const pad = mapModel.map2d ? 26 : 42;
     let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
     if (mapModel.regions) {
@@ -8188,8 +8269,10 @@
       legend.replaceChildren();
       legend.style.display = 'none';
       footer.replaceChildren(cloneTpl('tpl-map-footer-2d'));
-      footer.querySelector('.map-help').textContent =
+      footer.querySelector('.map-help-desk').textContent =
         `滚轮缩放 · 右键/单指拖拽平移 · 点节点看详情${mapEditMode ? ' · 拖拽节点或区块改位置' : ''}`;
+      footer.querySelector('.map-help-touch').textContent =
+        `双指缩放 · 单指平移 · 轻点看详情${mapEditMode ? ' · 单指拖节点/区块改位置' : ''}`;
       footer.querySelector('.map-level').textContent =
         `地图证据等级 ${ml.global || 'M1'} · ${ml.reason || ''}`;
     } else if (mapMode === 'topo') {
@@ -8250,16 +8333,46 @@
     mapResize(false);
   }
 
-  function mapResize(preserveView) {
-    const canvas = document.getElementById('mapCanvas');
-    const stage = document.getElementById('mapStage');
-    if (!canvas || !stage) return;
+  function mapSyncCanvasBacking(canvas, stage) {
     const rect = stage.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
     canvas.width = rect.width * DPR;
     canvas.height = rect.height * DPR;
     canvas.style.width = rect.width + 'px';
     canvas.style.height = rect.height + 'px';
+    return rect;
+  }
+  function mapRefitIfOutside() {
+    if (!map2dContentOutside(mapModel)) return;
+    const stage = document.getElementById('mapStage');
+    const canvas = document.getElementById('mapCanvas');
+    if (!stage) return;
+    mapSyncCompactStageHeight(stage);
+    if (canvas) mapSyncCanvasBacking(canvas, stage);
+    mapFit();
+  }
+  // 编排中拖节点/区块落定：松手与双指第二指落下共用同一入口（不回弹、不触发打开详情）
+  function mapSettleEditDrag() {
+    if (!mapDragStart) return false;
+    const st = mapDragStart;
+    mapEdgePanStop();
+    mapDragNode = null; mapDragRegion = null; mapDragStart = null;
+    mapEditSelected = st.nodeId || null;
+    mapEditRegion = st.regionId || null;
+    mapModel = computeMapModel();
+    if (bakeResolvedLayout()) setMapDirty(true);
+    refreshMapInspector();
+    mapRefitIfOutside();
+    drawMap();
+    return true;
+  }
+  function mapResize(preserveView) {
+    const canvas = document.getElementById('mapCanvas');
+    const stage = document.getElementById('mapStage');
+    if (!canvas || !stage) return;
+    mapSyncCompactStageHeight(stage);
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    mapSyncCanvasBacking(canvas, stage);
     const old = preserveView && mapView.vw && mapView.vh
       ? {
         kx: mapView.kx, ky: mapView.ky, x: mapView.x, y: mapView.y,
@@ -8268,14 +8381,19 @@
       : null;
     mapFit();
     if (old) {
-      // 窗口尺寸变化时保留当前缩放层级与画布中心对应的世界坐标
-      const zx = old.fitKx ? old.kx / old.fitKx : 1;
-      const zy = old.fitKy ? old.ky / old.fitKy : 1;
-      mapView.kx = (mapView.fitKx || 1) * zx;
-      mapView.ky = (mapView.fitKy || 1) * zy;
-      mapView.k = Math.min(mapView.kx, mapView.ky);
+      // 窗口尺寸变化时保留当前缩放层级与画布中心对应的世界坐标；紧凑舞台保持单一倍率以维持 kx=ky
       const wx = (old.vw / 2 - old.x) / (old.kx || 1);
       const wy = (old.vh / 2 - old.y) / (old.ky || 1);
+      if (mapCompactStage()) {
+        const z = old.fitKx ? old.kx / old.fitKx : 1;
+        mapView.kx = mapView.ky = mapView.k = (mapView.fitKx || 1) * z;
+      } else {
+        const zx = old.fitKx ? old.kx / old.fitKx : 1;
+        const zy = old.fitKy ? old.ky / old.fitKy : 1;
+        mapView.kx = (mapView.fitKx || 1) * zx;
+        mapView.ky = (mapView.fitKy || 1) * zy;
+        mapView.k = Math.min(mapView.kx, mapView.ky);
+      }
       mapView.x = rect.width / 2 - wx * mapView.kx;
       mapView.y = rect.height / 2 - wy * mapView.ky;
     }
@@ -8308,17 +8426,56 @@
   function mapBindCanvas() {
     const canvas = document.getElementById('mapCanvas');
     if (!canvas) return;
+    // 手势状态随画布 DOM 生命周期：renderMap 重建画布时自然销毁，不挂 window 监听避免叠加
+    const activePointers = new Map();   // 非鼠标 pointerId → { x, y }（client 坐标）
+    let pinch = null;                   // { mx, my, d } 画布局部中点与指距；非 null 表示双指会话未完全结束
+    let pressStart = null;              // 本次单指按下的 client 坐标（算轻点总位移阈值）
+
+    const localXY = (cx, cy) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: cx - rect.left, y: cy - rect.top };
+    };
+    const pinchStateFromPointers = () => {
+      const pts = [...activePointers.values()];
+      const a = localXY(pts[0].x, pts[0].y), b = localXY(pts[1].x, pts[1].y);
+      return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    };
+    const resetSingleGesture = () => {
+      mapDragNode = null; mapDragRegion = null; mapDragStart = null;
+      mapPanning = false; mapLast = null; mapPressNode = null;
+    };
+    const clearMapHover = () => {
+      mapHoverNode = null; mapHoverEdge = null; mapHoverPolitical = null; mapHoverRegion = null;
+    };
+
     canvas.onpointerdown = e => {
       const mouse = e.pointerType === 'mouse';
-      // 桌面右键拖拽平移，左键点选/编辑拖拽；移动端单指拖拽平移，轻点节点打开档案。
+      // 桌面右键拖拽平移，左键点选/编辑拖拽；移动端单指平移/拖区块、双指缩放、轻点看详情。
       if (mouse && e.button !== 0 && e.button !== 2) return;
       e.preventDefault();
+      if (!mouse) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
+
+      // 第二根或更多手指落下：编排拖动先落定，进入双指缩放/平移直到全部手指抬起
+      if (!mouse && activePointers.size >= 2) {
+        mapEdgePanStop();
+        if (mapDragStart && mapEditMode) mapSettleEditDrag();
+        resetSingleGesture();
+        clearMapHover();
+        mapMoved = true;
+        pinch = pinchStateFromPointers();
+        canvas.classList.add('dragging');
+        drawMap();
+        return;
+      }
+
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left, py = e.clientY - rect.top;
       mapPointer.x = px; mapPointer.y = py;
       const n = mapPickNode(px, py);
       mapPressNode = mouse && e.button === 2 ? null : n;
       mapMoved = false;
+      pressStart = { x: e.clientX, y: e.clientY };
       mapLast = { x: e.clientX, y: e.clientY };
       mapDragRegion = null;
       mapDragStart = null;
@@ -8344,15 +8501,30 @@
         }
       }
       canvas.classList.add('dragging');
-      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
     };
     canvas.onpointermove = e => {
       if (curView !== 'map') return;
+      const mouse = e.pointerType === 'mouse';
+      if (!mouse && activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (pinch && activePointers.size >= 2) {
+        const pts = [...activePointers.values()];
+        const a = localXY(pts[0].x, pts[0].y), b = localXY(pts[1].x, pts[1].y);
+        pinch = mapPinchStep(pinch, a.x, a.y, b.x, b.y);
+        mapMoved = true;
+        clearMapHover();
+        canvas.style.cursor = 'grabbing';
+        drawMap();
+        return;
+      }
+      if (!mouse && activePointers.size >= 2) return;
+
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left, my = e.clientY - rect.top;
       if (mapDragStart) {
         if (!mapEditMode) return;
-        if (mapLast && Math.hypot(e.clientX - mapLast.x, e.clientY - mapLast.y) > 3) mapMoved = true;
+        if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > (mouse ? 3 : 10)) mapMoved = true;
         mapDragPointer = { x: mx, y: my };
         mapApplyBlockDrag(mx, my);
         drawMap();
@@ -8360,8 +8532,15 @@
       }
       if (mapPanning && mapLast) {
         const dx = e.clientX - mapLast.x, dy = e.clientY - mapLast.y;
-        if (!mapMoved && Math.hypot(dx, dy) < 3) return;
-        mapMoved = true;
+        if (!mapMoved) {
+          const fromStart = pressStart ? Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) : Math.hypot(dx, dy);
+          // 触屏轻点 slop=10px（对齐图谱），鼠标 3px；子阈值更新 mapLast 防跨阈值首步跳变
+          if (fromStart < (mouse ? 3 : 10)) {
+            mapLast = { x: e.clientX, y: e.clientY };
+            return;
+          }
+          mapMoved = true;
+        }
         mapView.x += dx;
         mapView.y += dy;
         mapLast = { x: e.clientX, y: e.clientY };
@@ -8379,23 +8558,40 @@
         : (mapHoverRegion ? (mapEditMode ? 'move' : 'pointer') : 'grab');
       drawMap();
     };
+    // 双指会话收尾：>=2 指重锚 pinch，=1 指转单指续移（不跳、不触发轻点），=0 指彻底清状态
+    function finishPinchSession(canvas, e) {
+      mapEdgePanStop();
+      mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);
+      clearMapHover();
+      if (activePointers.size >= 2) {
+        pinch = pinchStateFromPointers();
+        mapMoved = true;
+        clearMapHover();
+        canvas.classList.add('dragging');
+        drawMap();
+        return true;
+      }
+      pinch = null;
+      resetSingleGesture();
+      if (activePointers.size === 1) {
+        const [p] = [...activePointers.values()];
+        mapPanning = true; mapMoved = true;
+        mapLast = { x: p.x, y: p.y };
+        pressStart = { x: p.x, y: p.y };
+        canvas.classList.add('dragging');
+      } else {
+        mapMoved = false; pressStart = null;
+        clearMapHover();
+      }
+      drawMap();
+      return true;
+    }
     canvas.onpointerup = e => {
+      const mouse = e.pointerType === 'mouse';
+      if (!mouse) activePointers.delete(e.pointerId);
+      if (pinch) { finishPinchSession(canvas, e); return; }
       if (mapDragStart) {
-        const st = mapDragStart;
-        mapEdgePanStop();
-        mapDragNode = null; mapDragRegion = null; mapDragStart = null;
-        if (mapEditMode) {
-          mapEditSelected = st.nodeId || null;
-          mapEditRegion = st.regionId || null;
-          mapModel = computeMapModel();
-          if (bakeResolvedLayout()) setMapDirty(true);
-          refreshMapInspector();
-          // 松手后内容若已拖出 0–100，重新按「0–100 ∪ 内容」适配取景
-          if (map2dContentOutside(mapModel)) mapFit();
-          drawMap();
-        } else if (!mapMoved && st.nodeId) {
-          activateMapNode(st.nodeId);
-        }
+        mapSettleEditDrag();
       } else if (mapPanning && !mapMoved) {
         const rect = canvas.getBoundingClientRect();
         const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -8413,12 +8609,16 @@
       }
       mapDragNode = null; mapDragRegion = null; mapDragStart = null;
       mapPanning = false; mapLast = null; mapPressNode = null;
+      pressStart = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);
     };
     canvas.onpointercancel = e => {
+      const mouse = e.pointerType === 'mouse';
+      if (!mouse) activePointers.delete(e.pointerId);
+      if (pinch) { finishPinchSession(canvas, e); return; }
       mapEdgePanStop();
-      mapDragNode = null; mapDragRegion = null; mapDragStart = null;
-      mapPanning = false; mapLast = null; mapPressNode = null;
+      resetSingleGesture();
+      pressStart = null;
       mapEndDrag(canvas, e.pointerId, e.clientX, e.clientY);
     };
     canvas.oncontextmenu = e => e.preventDefault();

@@ -97,7 +97,18 @@ _EPILOGUE = r'''
     bake: () => bakeResolvedLayout(),
     layout: () => MAP_LAYOUT,
     snapshot: () => mapLayoutSnapshot(),
-    applySaved: saved => mapApplySavedLayout(saved)
+    applySaved: saved => mapApplySavedLayout(saved),
+    compactStageSize: (w, h) => mapCompactStageSize(w, h),
+    compactStageHeight: (rectW, vh, full, cw, ch) => mapCompactStageHeight(rectW, vh, full, cw, ch),
+    syncCompactStageHeight: stage => mapSyncCompactStageHeight(stage),
+    fit: () => { mapFit(); return Object.assign({}, mapView); },
+    setLayer: l => { map2dLayer = l; },
+    zoomAt: (f, ax, ay) => { zoomMapBy(f, ax, ay); return Object.assign({}, mapView); },
+    setView: v => { mapView = Object.assign({}, v); },
+    pinchStep: (prev, ax, ay, bx, by) => {
+      const next = mapPinchStep(prev, ax, ay, bx, by);
+      return { next, view: Object.assign({}, mapView) };
+    }
   };
 '''
 

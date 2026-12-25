@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.33.0 — 2026-12-25
+
+**修复移动端示意 2D 被压进竖框横向挤扁的问题（紧凑舞台 `kx=ky` 等比取景），新增地图双指捏合缩放（查看与编排通用）。**
+
+### 地图与前端
+
+- **移动端示意 2D 比例修复**：紧凑舞台（视口宽 `≤800px` 或高 `≤560px`，覆盖手机竖屏、横屏与窄分屏，与 CSS `@media (max-width: 800px), (max-height: 560px)` 同条件）内示意 2D 改为 `kx=ky` 严格等比取景，不再把 `W×H` 画布按 `舞台宽/W`、`舞台高/H` 横纵分别拉伸铺满竖框；`.map-stage` 在该媒体查询下去除 `flex:1` 撑满与 `min-height: 460px` 下限，高度按 `canvas` 宽高比随舞台宽度自适应（`pad=14` 贴框内边距，并设视口高度上限防止横屏框过高），单层视图与 `free` 越界画布同样在紧凑舞台内 `kx=ky` 等比居中。非紧凑桌面（宽 `>800` 且高 `>560`）保持原 `baseKx/baseKy` 铺满舞台逻辑逐像素不变。
+- **双指捏合缩放**：`mapBindCanvas` 新增非鼠标指针 `activePointers` 集合与局部 `pinch` 状态（随画布 DOM 生命周期回收，不挂 `window` 监听；鼠标不进入多指状态机）。捏合通过纯函数 `mapPinchStep` 先随两指中点平移再以中点为锚调用既有 `zoomMapBy`，复用唯一 `0.35–6` 缩放限幅与 `drawMap()` 内的百分比同步；抬剩一指无缝转单指续移（零跳动、不触发轻点），`pointerup`/`pointercancel` 状态清理完整。编排模式下同样支持双指：第二指落下时若第一指正拖节点/区块，先走共用的 `mapSettleEditDrag` 按当前位置正常结算落定（与松手同一逻辑、不回弹、不打开详情），随后双指纯缩放平移画布。
+- **触屏轻点阈值与提示**：触屏单指 `mapMoved` 阈值由写死 3px 改为按距按下点总位移 `<10px` 判轻点（对齐图谱 slop，鼠标仍 3px），子阈值阶段同步 `mapLast` 防跨阈值跳变；`tpl-map-footer-2d` 拆分桌面/触屏提示 span，CSS `(pointer: coarse)` 下显示「双指缩放 · 单指平移 · 轻点看详情」，桌面原文案不变。
+- **测试、文档与版本**：新增 `tests/test_map_mobile_fit_pinch.py`（紧凑边界与 CSS 断点一致、紧凑全图/单层/free `kx=ky`、桌面非紧凑不变、舞台高度公式与 DOM 幂等同步/清内联高、`mapPinchStep` 锚点不动/中点平移/`0.35–6` 限幅无迟滞/非紧凑保持 `kx/ky` 比、提示与缩放单一入口契约），`tests/_map_viewer_harness.py` 增补只读测试桥；`map.md`、`style-and-qa.md`、`web-contract.md`、`schema-spatial.md`、`docs/功能文档.md` 同步；方案见 `design/template/20261225-mobile-map-fit-pinch.active.md`。
+
 ## 4.32.0 — 2026-12-25
 
 **势力面（`political_regions`）采用「固定底形 + 局部鼓包」随下属位置联动，前端编排实时跟随、松手不回弹、保存/导出重载一致。**
