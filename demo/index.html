@@ -3218,32 +3218,16 @@
   }
   @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
 /* 实体面板「生平」可选功能样式（仅在书有非空 entity_briefs 时由 build.py 追加）。
-   只用青简赭墨主题变量；按角色真实活跃区间展示人物小传，无底色卡片、无圆角、细线压平。 */
+   只用青简赭墨主题变量；连续人物小传，无章号标题、无底色卡片、无圆角、细线压平。 */
 .ent-brief-section { margin-top: 18px; }
 .ent-brief-title { margin-bottom: 10px; }
-.ent-brief-title .ent-brief-span {
-  margin-left: 10px;
-  font-family: var(--sans);
-  font-size: 14px;
-  letter-spacing: .02em;
-  color: var(--ink-3);
-}
-.ent-brief-stage { padding: 10px 0 12px; border-top: 1px solid var(--line-2); }
-.ent-brief-stage:first-child { border-top: 0; padding-top: 0; }
-.ent-brief-stage-range {
-  font-family: var(--sans);
-  font-size: 14px;
-  color: var(--ink-3);
-  letter-spacing: .04em;
-}
 .ent-brief-stage-sum {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 16px;
   line-height: 1.85;
   color: var(--ink);
 }
-.ent-brief-stage-range + .ent-brief-stage-sum { margin-top: 4px; }
-.ent-brief-stage-sum:first-child { margin-top: 0; }
+.ent-brief-stage-sum + .ent-brief-stage-sum { margin-top: 10px; }
 /* 可选功能：整页淡水墨背景（仅 build.py --bg-image 传入图片时注入）。
    白底图用正片叠底融进纸面，固定层压在最底、不拦交互；内容容器抬到它上面。
    图片占位由 build.py 替换为 data URI 或 assets/ 相对路径。 */
@@ -14521,7 +14505,7 @@ body::before {
 
 
 /* Novel Atlas viewer · 实体按进度简介与生平（可选功能：只有 atlas 有非空 entity_briefs 才注入）
-   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板按角色真实活跃区间渲染人物小传、
+   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染连续人物小传、
    按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
 
 /* BRIEF_PURE_BEGIN */
@@ -14537,30 +14521,6 @@ body::before {
     return el;
   }
 
-  function briefSpanText(ent) {
-    const first = Number(ent && ent.first_ch);
-    if (!Number.isFinite(first)) return '';
-    const last = Number(ent && ent.last_ch);
-    if (Number.isFinite(last) && last > first) return `活跃于第 ${first}–${last} 章`;
-    if (Number.isFinite(last) && last === first) return `仅第 ${first} 章`;
-    return `第 ${first} 章登场`;
-  }
-
-  function briefStageRange(cp, ent) {
-    const win = Array.isArray(cp.window) ? cp.window : [];
-    let lo = Number(win[0]) || 1;
-    let hi = Number(win[1]) || Number(cp.ch) || lo;
-    const first = Number(ent && ent.first_ch);
-    const last = Number(ent && ent.last_ch);
-    if (Number.isFinite(first) && first > lo && first <= hi) lo = first;
-    if (Number.isFinite(last) && last >= lo && last < hi) hi = last;
-    return [lo, hi];
-  }
-
-  function briefRangeText([lo, hi]) {
-    return lo === hi ? `第 ${lo} 章` : `第 ${lo}–${hi} 章`;
-  }
-
   function renderEntityBriefSection(id) {
     const body = document.getElementById('panelBody');
     if (!body) return;
@@ -14574,20 +14534,11 @@ body::before {
     if (!cps.length) return;  // 无生平概要：保留原有「境界轨迹 + 关系」
 
     const section = briefEl('section', 'ent-brief-section');
-    const title = briefEl('div', 'sec-title ent-brief-title', '生平');
-    const spanText = briefSpanText(ent);
-    if (spanText) title.append(briefEl('span', 'ent-brief-span', spanText));
-    section.append(title);
+    section.append(briefEl('div', 'sec-title ent-brief-title', '生平'));
 
     const tl = briefEl('div', 'ent-brief-tl');
     cps.forEach(cp => {
-      const stage = briefEl('div', 'ent-brief-stage');
-      if (cps.length > 1) {
-        stage.append(briefEl('div', 'ent-brief-stage-range',
-          briefRangeText(briefStageRange(cp, ent))));
-      }
-      stage.append(briefEl('p', 'ent-brief-stage-sum', cp.summary));
-      tl.append(stage);
+      tl.append(briefEl('p', 'ent-brief-stage-sum', cp.summary));
     });
     section.append(tl);
 
