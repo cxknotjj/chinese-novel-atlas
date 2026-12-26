@@ -63,7 +63,7 @@
 - `desc_by_ch` / `attrs_by_ch` / `lore_by_ch` 只保留已读章的键。
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
-`desc_safe` / `attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
+`attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
 （章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
@@ -71,8 +71,8 @@
 `LAYOUT_ATTR_KEYS` 白名单（`safeCopy` 就是按它回填的），否则会跟着 `attrs` 一起被替换掉。
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
 「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字，并去掉所有伏笔的 `note`。
-所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_safe`，读者从 `first_ch` 起就会读到
-后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补 `desc_safe` / `desc_by_ch`，或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
+所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_by_ch`，读者从 `first_ch` 起就会读到
+后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补 `desc_by_ch`，或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 
@@ -188,7 +188,7 @@
 | `verified` | bool | ✓ | 人核过为 `true`；`false` 即「机器猜的初稿」 |
 | `conflicts` | object\[] | — | `{with, quote_a, quote_b, note}`；证据互相矛盾时记录，**不决议** |
 | `evidence` | object | ✓ | `{coordinate, quote}`；`check` 会验证引文真的能在原文搜到 |
-| `desc_safe` / `desc_by_ch` / `attrs_by_ch` | — | — | 读者向投影用的按章安全文本，与 v3 并存 |
+| `desc_by_ch` / `attrs_by_ch` | — | — | 读者向投影用的按章安全文本，与 v3 并存 |
 
 ### families（可比域）
 
@@ -366,7 +366,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
-| `desc_safe` / `attrs_safe`   | string / object | — | 到 `first_ch` 为止读者可知的简介/属性                 |
+| `attrs_safe`                 | object          | — | 到 `first_ch` 为止读者可知的属性                      |
 | `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（优先于 `_safe`）                  |
 | `lore` / `lore_by_ch`        | object          | — | 全书视角补充设定；投影按章裁掉未来部分                       |
 | `power_history`              | array           | — | **战力时间线**，见下                              |
@@ -535,10 +535,10 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 
 **别把回收期写进 `content` / `desc`**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
 **不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
-读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有 `desc_safe` 时，
+读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有 `desc_by_ch` 时，
 读者从 `first_ch` 起就会读到后面才发生的事。回收期的真相放 `note`（只参与关键词匹配、不渲染），
-或给实体补 `desc_safe` / `desc_by_ch`。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
-这类措辞报「剧透」警告（有 `desc_safe` 的实体不报）。
+或给实体补 `desc_by_ch`。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
+这类措辞报「剧透」警告（有 `desc_by_ch` 的实体不报）。
 
 ### status 判定规则
 
@@ -631,7 +631,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `virtual`                    | bool            | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0`                |
 | `map_layer`                  | bool            | 可选。该地点仍是地图层根；地图层计算到这里停止上溯                                 |
 | `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与 level 判定                                    |
-| `desc_safe` / `attrs_safe`   | string / object | 到 `first_ch` 为止可知的描述/属性，投影优先使用                            |
+| `attrs_safe`                 | object          | 到 `first_ch` 为止可知的属性，投影优先使用                                 |
 | `desc_by_ch` / `attrs_by_ch` | object          | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章                             |
 | `_structure_only`            | bool            | 派生。投影时为补齐祖先后链加入的节点，只有结构没有文字                               |
 
@@ -734,7 +734,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
 | `desc` | str | — | 全书视角，≤100 字 |
-| `desc_safe` | str | — | 到 first_ch 为止可知的简介 |
 | `attrs` | object | — | 属性；同名安全版 attrs_safe |
 | `attrs_safe` | object | — | 读者此刻可知的属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
@@ -808,7 +807,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `branch` | enum | ✓ | continent / ocean / realm |
 | `type` | enum | — | city / town / village / market / sect / cave / pass / island / mountain / water；L1 留空用 branch；缺省由 places.py 推断 |
 | `desc` | str | — | 全书视角 |
-| `desc_safe` | str | — | 到 first_ch 为止可知的描述 |
 | `first_ch` | int | — | 地名首次出现章 |
 | `attrs` | object | — | `attrs.所属势力` 放势力归属 |
 | `attrs_safe` | object | — | 读者此刻可知的属性 |
@@ -822,7 +820,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `kind` | enum | ✓ | worldview / golden_finger / technique / item_grade / organization_rule / prophecy |
 | `name` | str | ✓ | 概念名 |
 | `desc` | str | — | 全书视角 |
-| `desc_safe` | str | — | 到 first_ch 为止可知 |
 | `first_ch` | int | — | 首次出现章 |
 | `rules` | list[str] | — | 金手指必填 |
 | `limits` | list[str] | — | 金手指必填：代价 |

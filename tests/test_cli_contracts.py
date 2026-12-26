@@ -180,7 +180,7 @@ class ChunkBookTest(unittest.TestCase):
 
 
 class ProjectEmptyDescTest(unittest.TestCase):
-    """投影会把 desc 换成 desc_safe，也会给未出场的祖先补空 desc 的桩。
+    """投影会把 desc 换成按章安全文本，也会给未出场的祖先补空 desc 的桩。
 
     这两处都按 taxonomy 约定就该是空字符串（virtual 只用于挂载），但
     validate 曾按「地点必须有 desc」判错，导致文档里「project.py 一次跑完
@@ -193,21 +193,21 @@ class ProjectEmptyDescTest(unittest.TestCase):
         from novel_atlas.store import ALL_DOMAINS, AtlasStore
         data = AtlasStore(FICTIONAL, needs=ALL_DOMAINS).data
         data["places"] = list(data.get("places") or []) + [
-            # 挂载容器：desc / desc_safe 都是空串，这是 taxonomy 允许的形态
+            # 挂载容器：desc 是空串，这是 taxonomy 允许的形态
             {"id": "p_region", "name": "测试地界", "parent": None, "level": 1,
              "branch": "continent", "virtual": True, "first_ch": 0,
-             "desc": "", "desc_safe": "", "attrs": {}},
+             "desc": "", "attrs": {}},
             {"id": "p_zhou", "name": "测试洲", "parent": "p_region", "level": 2,
              "branch": "continent", "virtual": True, "first_ch": 0,
-             "desc": "", "desc_safe": "", "attrs": {}},
+             "desc": "", "attrs": {}},
             # 子级先出场、父级后出场 → 投影要补一个 _structure_only 祖先桩
             {"id": "p_late", "name": "后出现城", "parent": "p_zhou", "level": 3,
              "branch": "continent", "first_ch": 20,
-             "desc": "第 20 章才出现的城", "desc_safe": "第 20 章才出现的城",
+             "desc": "第 20 章才出现的城",
              "attrs": {}},
             {"id": "p_early", "name": "早出现巷", "parent": "p_late", "level": 4,
              "branch": "continent", "first_ch": 1,
-             "desc": "第 1 章就提到的巷子", "desc_safe": "第 1 章就提到的巷子",
+             "desc": "第 1 章就提到的巷子",
              "attrs": {}},
         ]
         book = td / "vbook"

@@ -225,7 +225,7 @@ class SingleMergeTest(unittest.TestCase):
             "entities": [{
                 "id": "e_li", "name": "李四", "type": "character", "group": "",
                 "parent": None, "aliases": [], "desc": "散修", "first_ch": 1,
-                "last_ch": None, "desc_safe": "散修", "attrs": {}, "attrs_safe": {},
+                "last_ch": None, "attrs": {}, "attrs_safe": {},
                 "lore": {}, "lore_by_ch": {}, "ranks": [], "power_history": hist}],
             "relations": [],
             "chapters": [{"ch": i, "title": f"章{i}", "words": 40, "volume": None,

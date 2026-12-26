@@ -31,7 +31,7 @@ def run_cli(script, *args):
                           capture_output=True, text=True, encoding="utf-8")
 
 
-FORBIDDEN_PACK_KEYS = {"desc", "attrs", "aliases", "last_ch", "attrs_by_ch", "desc_safe",
+FORBIDDEN_PACK_KEYS = {"desc", "attrs", "aliases", "last_ch", "attrs_by_ch",
                        "power_history", "relations", "battles"}
 FORBIDDEN_SAVED_TOKENS = ("quote", "evidence", "events", "state", "citations")
 

@@ -156,10 +156,10 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 if len(item.get("desc") or "") > 100:
                     warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
                 hit = first_spoiler_mark(item.get("desc"))
-                if hit and not (item.get("desc_safe") or item.get("desc_by_ch")):
+                if hit and not item.get("desc_by_ch"):
                     warn("entity_desc_spoiler",
                          f"实体 {ident or item.get('name') or '?'} 的 desc 含「{hit}」，"
-                         "且没有 desc_safe / desc_by_ch；页面会原样展示全书视角说明，"
+                         "且没有 desc_by_ch；页面会原样展示全书视角说明，"
                          "改成登场时可见的信息")
                 # 职务/称谓不是这个人的名字：两个不同角色都可能被叫「大长老」，
                 # 共用它归并会把两个人并成一条，属性随之张冠李戴。抽取阶段就提醒。

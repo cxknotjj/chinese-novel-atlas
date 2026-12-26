@@ -211,8 +211,8 @@ def check_enums_and_lengths(data, report):
     for e in data.get("entities") or []:
         desc = e.get("desc") or ""
         hit = first_spoiler_mark(desc)
-        if hit and not (e.get("desc_safe") or e.get("desc_by_ch")):
-            report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_safe；"
+        if hit and not e.get("desc_by_ch"):
+            report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_by_ch；"
                                 f"页面会原样展示全书视角说明")
     for c in data.get("concepts") or []:
         if c.get("kind") not in CONCEPT_KINDS:

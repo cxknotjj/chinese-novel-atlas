@@ -42,7 +42,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
         "desc": FieldSpec("str", False, "全书视角，≤100 字"),
-        "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知的简介"),
         "attrs": FieldSpec("object", False, "属性；同名安全版 attrs_safe"),
         "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
@@ -106,7 +105,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
                                         "pass / island / mountain / water；L1 留空用 branch；"
                                         "缺省由 places.py 推断"),
         "desc": FieldSpec("str", False, "全书视角"),
-        "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知的描述"),
         "first_ch": FieldSpec("int", False, "地名首次出现章"),
         "attrs": FieldSpec("object", False, "`attrs.所属势力` 放势力归属"),
         "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
@@ -118,7 +116,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
                                        "item_grade / organization_rule / prophecy"),
         "name": FieldSpec("str", True, "概念名"),
         "desc": FieldSpec("str", False, "全书视角"),
-        "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知"),
         "first_ch": FieldSpec("int", False, "首次出现章"),
         "rules": FieldSpec("list[str]", False, "金手指必填"),
         "limits": FieldSpec("list[str]", False, "金手指必填：代价"),
