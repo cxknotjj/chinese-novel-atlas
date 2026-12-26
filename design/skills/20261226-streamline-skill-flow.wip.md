@@ -360,3 +360,12 @@
   - `WORKFLOW.md` 流程 E：「可选 · `seed`」改为「可选 · 补节点（`skeleton` 增量对齐）」，「可选 · `map_organic.py --all`」改为「可选 · `organic`」；顺手修了 E0 一处乱码断句（`&#x653E;` 与多余的 `**`）。
 - 2026-12-26（第 3 步构建入口的实现细节，未经用户确认）：`build.py` 把地图审计的 warning 以 `! [地图] …` 打到 stderr、error 以 `✗ [地图] …` 打到 stderr（与 validate 的报错同一格式，超过 12 条折叠计数），失败信息为「地图审计失败（N 个错误），跑 atlas_map.py audit 看明细」。门禁测试用 `atlas.stampPolicy` 取值越界当反例——探查 7 种坏数据后确认它是 validate 不报、只有审计报的错误；节点越界、引用不存在的地点这类 validate 自己就会拦，区分不出审计这一层。
 - 2026-12-26（同上，实现偏离，未经用户确认）：补上路径写法后门禁在现有文档上报出 1 处：`references/schema.md:571` 的 `scripts/na_foreshadow_rules.py` 是安装后才有的扁平模块，只存在于 `skills/novel-atlas/scripts/`。路径写法改为相对两个根解析——仓库根与 skill 目录。修正后对现有文档零误报。
+- 2026-12-26（第 4 步地点入口的实现细节，未经用户确认；行为与 4.4 一致，以下只记方案没写到的取舍）：
+  - 人读输出 = 旧 `place_levels.py` 的输出接旧 `place_types.py` 的输出（样例书与三本真实书上逐字节对照过）；`audit` 多一行「语义类型：…」。`--report` 合成一份两段（`## level / branch`、`## 语义类型`），标题改为「地点推导报告」，文档里的示例文件名从 `place-types.md` 改为 `places.md`。
+  - `write` 里类型体检排在 level 回填之后（L1 不写 `type`，要先知道推导后的 level）；level 与 type 仍是两次 `write_atlas`，与旧的两个脚本一致，没有合并成一次写。
+  - `--json` 的 `items` 只有 level 侧的条目；旧 `place_types.py --json` 的逐条 `items`（`type` / `action` / `why`）没有带过来，类型侧只有 `types` 计数（按 4.4「字段 = level 侧原有字段 + `types{…}`」）。`check` / `audit` 的 `types.written` 是 `0`（旧脚本在不写时不输出这个键）。
+  - **偏离 4.4**：方案写「旧测试从入口 import 的 `derive` / `plan` / `audit_places` / `structure_issues` / `write_back` / `type_level` 由 `places.py` 再导出」。核查后没有任何测试从入口取这些符号（`tests/test_place_levels.py` 早已改从 `novel_atlas.places` 取），再导出没有消费方，按「不写兼容性代码」不写。
+  - `write` 的退出码改成与 `check` 相同（仍有定不了级的地点就退出 1，能写的已写）；旧 `place_levels.py write` 不因「定不了级」退出 1。这是 4.4 表里定的变化，发布时写进 CHANGELOG。
+  - 包内提到旧脚本名的注释与文案一并改掉：`contracts.py`（`schema.md` 生成块）、`diagnostics.py` 的模块说明、`lint.py`、`merge/places.py`、`places_taxonomy.py`、`merge.py` 的两条提示、`batch_template.md`。错误码域 `place_levels` 与 `error-codes.md` 的生成块不动。
+  - 测试：`tests/test_place_levels.py`、`tests/test_place_types.py` 保留文件名与纯函数用例，CLI 用例改走 `places.py`；新增 5 条合并契约（一次体检两类问题、`write` 一次回填两者且仍退出 1、报告两段、`--json` 的 `command` 与 `types`、`audit` 打印类型计数且只有结构问题失败）。
+  - `SKILL.md` 最短路径这一步先改成 `places write` → `validate` → `places check`，整体重排留给第 6 步。

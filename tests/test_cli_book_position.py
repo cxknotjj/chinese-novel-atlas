@@ -18,8 +18,7 @@ MISSING_BOOK = "output/__definitely_not_a_book__"
 SUB_ENTRIES = [
     ("audit.py", "stats"),
     ("realms.py", "check"),
-    ("place_levels.py", "check"),
-    ("place_types.py", "check"),
+    ("places.py", "check"),
     ("slices.py", "list"),
     ("failures.py", "stats"),
     ("mentions.py", "places"),

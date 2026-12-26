@@ -1,7 +1,7 @@
 """CLI 契约：开关只属于注册它的那个子命令，且每个参数都得有说明。
 
 1.6.0 之前 `audit.py` 把 6 个动作和 9 个开关平铺在一张 help 里，看不出
-`--note` 只配 `mark`、`--severity` 只配 `list`；`place_levels` / `realms` /
+`--note` 只配 `mark`、`--severity` 只配 `list`；地点 / `realms` /
 `mentions` 也是同一套 `nargs="?"` 假子命令。改成真 subparsers 后，
 串用开关应该在参数解析阶段就退出码 2，而不是被静默忽略。
 """
@@ -53,8 +53,8 @@ class SubcommandIsolation(unittest.TestCase):
         self.assert_rejected("mentions.py", "scan", "--min-silent", "5")
         self.assert_rejected("mentions.py", "apply", "--min-silent", "5")
 
-    def test_place_levels_quiet_only_on_check(self):
-        self.assert_rejected("place_levels.py", "write", "--quiet")
+    def test_places_quiet_only_on_check_and_audit(self):
+        self.assert_rejected("places.py", "write", "--quiet")
 
     def test_realms_spec_must_come_after_check(self):
         """顺序颠倒以前能解析通过，等于静默忽略 spec。"""
@@ -64,7 +64,7 @@ class SubcommandIsolation(unittest.TestCase):
 
     def test_default_mode_is_read_only(self):
         """不带子命令一律落在只读档，不会写 atlas/。"""
-        for script, expected in (("place_levels.py", "check"),
+        for script, expected in (("places.py", "check"),
                                  ("realms.py", "scan"),
                                  ("mentions.py", "scan"),
                                  ("audit.py", "stats")):

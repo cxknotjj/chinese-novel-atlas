@@ -78,8 +78,8 @@ output/{书名}/             ← --book 就是这一层
 | --- | --- |
 | 人物/势力误并、漏并、主记录选错 | `merge_overrides.json` 的 `merge` / `split` / `canonical` |
 | 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
-| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
-| 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `place_types.py write` 回填 |
+| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `places.py audit` 看线索） |
+| 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `places.py write` 回填 |
 | 地图布局、地点与空间关系 | 书目录 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）；写回走 `atlas_map.py skeleton` / `spatial-sync` / `apply-layout` / `regen`，骨架与缺省几何由脚本生成 |
 | 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
 | 书名、作者、题材、平台、状态 | `meta.json` |
@@ -102,11 +102,11 @@ output/{书名}/             ← --book 就是这一层
 
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
-**模式是子命令，不是开关。** `place_levels.py … check|write|audit`、`realms.py … scan|write|synthesize|review|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前后都可以 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
+**模式是子命令，不是开关。** `places.py … check|write|audit`、`realms.py … scan|write|synthesize|review|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前后都可以 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
 
 ## `--json`：给程序读的输出
 
-14 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `place_levels` / `place_types` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+13 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `places` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -134,10 +134,9 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
-python "<SKILL_DIR>/scripts/place_types.py" --book "output/{书名}" write
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 

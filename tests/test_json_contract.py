@@ -83,13 +83,11 @@ class JsonContract(unittest.TestCase):
     def test_validate(self):
         self.assert_envelope(run("validate.py", "--book", str(SAMPLE), "--json"), "validate")
 
-    def test_place_levels(self):
-        self.assert_envelope(run("place_levels.py", "--book", str(SAMPLE), "check", "--json"),
-                             "place_levels")
-
-    def test_place_types(self):
-        self.assert_envelope(run("place_types.py", "--book", str(SAMPLE), "check", "--json"),
-                             "place_types")
+    def test_places(self):
+        for mode in ("check", "audit"):
+            with self.subTest(mode=mode):
+                self.assert_envelope(run("places.py", "--book", str(SAMPLE), mode, "--json"),
+                                     f"places {mode}")
 
     def test_realms_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,7 +219,7 @@ class JsonContract(unittest.TestCase):
     def test_every_highfreq_script_registers_json(self):
         """高频脚本都必须认 --json，且写在 help 里。"""
         for script in ("chunk.py", "catalog.py", "lint_batch.py", "merge.py", "realms.py",
-                       "mentions.py", "place_levels.py", "validate.py", "build.py",
+                       "mentions.py", "places.py", "validate.py", "build.py",
                        "audit.py", "failures.py", "seek.py", "slices.py"):
             proc = run(script, "--help")
             self.assertEqual(proc.returncode, 0, proc.stderr)

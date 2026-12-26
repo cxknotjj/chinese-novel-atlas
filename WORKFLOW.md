@@ -49,7 +49,7 @@ output/{书名}/
 | --------------------------------- | ------------------------------------------------------------- |
 | 人物/势力误并、漏并、主记录选错                  | `merge_overrides.json` 的 `merge` / `split` / `canonical`      |
 | 境界顺序、补境界、体系外境界结论                  | `realms.overrides.json`；清单里的结论写 `realms.pending.json`         |
-| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
+| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `places.py audit` 看线索） |
 | 地图布局、地点与空间关系                      | 书目录 `spatial.json`（不是 `atlas/spatial.json`）                   |
 | 人物、地点、伏笔的抽取内容                     | 对应的 `out/batch-XX.json`                                       |
 | 书名、作者、题材、平台、状态                    | `meta.json`                                                   |
@@ -430,7 +430,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 ```
 
-**验收**：最后一行必须是「结果：通过」（有 warning 时「通过 · 警告 N」）。校验失败只报告哪条不合法，**不要自行改字段绕过**；回阶段 3 改批次或阶段 7 改地理，再按 `merge → place_levels write → mentions apply → validate` 重跑。证据类错误（坐标格式/章号越界/段落越界/quote 不在所标段落）必须回原文修。
+**验收**：最后一行必须是「结果：通过」（有 warning 时「通过 · 警告 N」）。校验失败只报告哪条不合法，**不要自行改字段绕过**；回阶段 3 改批次或阶段 7 改地理，再按 `merge → places write → mentions apply → validate` 重跑。证据类错误（坐标格式/章号越界/段落越界/quote 不在所标段落）必须回原文修。
 
 **可选**：`--first-ch` 用 chapters 原文反查地点首现章（与标注不符进「首现」警告，逐条核对回写，不整批替换）；`--json` 给程序读。
 
@@ -461,8 +461,8 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 ## 7a · 审计与线索（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
 ```
 
 - **输入**：`atlas/places.json`、`atlas/entities.json`、简介/原文
@@ -470,7 +470,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 - **中间文件 / 日志**：`place-audit.md`
 - **模型输出**：无（报告供下一步判断）
 - **脚本输出**：`place-audit.md`；`check` 结果走 stdout
-- **脚本文件**：`scripts/place_levels.py`（`audit` / `check`）
+- **脚本文件**：`scripts/places.py`（`audit` / `check`）
 
 validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊开根节点、结构问题、简介线索（「X 内/中/上、位于 X」可能是父级；「附近/交界/相邻」是邻居），由 agent 回原文判断。**level 是地理类型不是深度，允许跨级**（L3 城池直挂 L1 大陆合法），不要为「补级」虚构容器。
 
@@ -483,34 +483,34 @@ validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊�
 - **脚本输出**：无文件
 - **脚本文件**：无（人工/模型写 JSON；改完按 7c 重跑）
 
-**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后把结论写进书根 `place_levels.overrides.json`（人工条目盖过脚本推导），按 `merge → place_levels write → audit → validate` 重跑。只改 atlas 会被下次 merge 冲掉。
+**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后把结论写进书根 `place_levels.overrides.json`（人工条目盖过脚本推导），按 `merge → places write → audit → validate` 重跑。只改 atlas 会被下次 merge 冲掉。
 
 ## 7c · 回写与复验（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" write
-python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
 ```
 
 - **输入**：`atlas/places.json`、`place_levels.overrides.json`、`out/batch-*.json`（合并输入）
-- **产物**：`atlas/places.json`（`write` 回写）、`place_levels.overrides.json`（回写推导）
+- **产物**：`atlas/places.json`（`write` 回写 level / branch / `type`）、`place_levels.overrides.json`（回写推导）
 - **中间文件 / 日志**：`--report` markdown 清单（可选）
 - **模型输出**：无（只写结构上无争议的推导）
 - **脚本输出**：`atlas/places.json`、`place_levels.overrides.json`
-- **脚本文件**：`scripts/place_levels.py`（`write` / `check`）、`scripts/place_types.py`（语义类型回填，可选）
+- **脚本文件**：`scripts/places.py`（`write` / `check`；语义类型随 `write` 一并回填）
 
-## 可选 · `place_levels.py write`
+## 可选 · `places.py write`
 
-把结构上无争议的 level/branch 推导写回 atlas 与 overrides。
+把结构上无争议的 level/branch 推导与可推导的语义类型 `type` 写回 atlas 与 overrides。
 
 - **输入**：`atlas/` + `place_levels.overrides.json`
 - **产物**：`atlas/places.json` + overrides 回写
 - **中间文件 / 日志**：`--report` markdown 清单
 - **模型输出**：无（只写结构上无争议的推导）
 - **脚本输出**：`atlas/places.json`、`place_levels.overrides.json`（及 `--report` markdown）
-- **脚本文件**：`scripts/place_levels.py`
+- **脚本文件**：`scripts/places.py`
 
-## 可选 · `place_levels.py check --report`
+## 可选 · `places.py check --report`
 
 跑地点 level 硬门槛并导出逐条推导清单。
 
@@ -519,18 +519,7 @@ python "<SKILL_DIR>/scripts/place_levels.py" --book "output/{书名}" check
 - **中间文件 / 日志**：`--report` markdown 清单
 - **模型输出**：无
 - **脚本输出**：`--report` markdown（门槛结果走 stdout）
-- **脚本文件**：`scripts/place_levels.py`
-
-## 可选 · `place_types.py write`
-
-按地点名称推导并回填 `places[].type`（语义类型）。
-
-- **输入**：`atlas/places.json`
-- **产物**：`atlas/places.json`（回填 `type`）
-- **中间文件 / 日志**：`--report` markdown 清单
-- **模型输出**：无
-- **脚本输出**：`atlas/places.json`（及 `--report` markdown）
-- **脚本文件**：`scripts/place_types.py`
+- **脚本文件**：`scripts/places.py`
 
 
 # 阶段 8 · 构建视图（必做，出页面）
@@ -1065,7 +1054,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "<书目录>"
 # 全流程验收清单
 
 - [ ] 前置：python 3.10+、原文可读、范围明确；`atlas_map.py info` 自检通过
-- [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → `--all` 跨批零冲突 → merge 无拒绝 → mentions apply → validate 通过 → place_levels check 退出 0 → build 出 index.html
+- [ ] analyze：分章数正确 → realms 在抽取前定好 → 每批 catalog→写批次→lint 零错 → `--all` 跨批零冲突 → merge 无拒绝 → mentions apply → validate 通过 → places check 退出 0 → build 出 index.html
 - [ ] 按用户需要执行后续流程：ask 带出处 / audit 疑点有证据且状态标注 / compare 同 schema 且标注覆盖 / export 带 meta 不导原文 / map 审计通过且浏览器验收
 - [ ] 只发前 N 章时用 `project.py --cutoff N` 生成冻结副本，不靠页面进度条
 - [ ] 仓库开发：sync_skills → 全量测试 → 单主题提交，不 push，不混入用户自己的改动

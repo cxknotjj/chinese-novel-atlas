@@ -408,7 +408,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                     and p["branch"] not in GEO_BRANCHES):
                 err("place_branch_invalid",
                     f"地点 {p.get('name') or p.get('id')} 的 branch 越界：{p['branch']}")
-        # type 是可选字段，写错时才报错；L1 不写（由 branch 表达），缺省由 place_types.py 推断。
+        # type 是可选字段，写错时才报错；L1 不写（由 branch 表达），缺省由 places.py 推断。
         for p in batch.get("places") or []:
             if (isinstance(p, dict) and p.get("type")
                     and p["type"] not in PLACE_TYPES):
@@ -454,7 +454,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
 
         # 名称类型能收窄 level：坊市、山脉、城池按 taxonomy 是 L3，判成 L4 会把
         # 地点志和地图层往深里推一级。只查「判高」这一侧，避免把谷中宗门误判。
-        # 词表复用 place_levels.type_level（长词优先），不再用裸子串「山」——
+        # 词表复用 places_taxonomy.type_level（长词优先），不再用裸子串「山」——
         # 否则「寒山门」（宗门 L4）被「山」命中，误报应为 L3。
         for p in batch.get("places") or []:
             if not isinstance(p, dict):

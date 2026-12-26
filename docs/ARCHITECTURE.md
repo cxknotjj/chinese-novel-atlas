@@ -13,8 +13,7 @@
              └─ lint_batch.py → out/failures.jsonl           （写完一批立刻校验）
                   └─ merge.py → atlas/*.json + merge-log.json（合并成唯一数据目录）
                        ├─ realms.py      → realms.scan.json / realms.json
-                       ├─ place_levels.py → atlas/places.json + place_levels.overrides.json
-                       ├─ place_types.py  → atlas/places.json（回填 places[].type）
+                       ├─ places.py      → atlas/places.json（回填 level / branch / type）+ place_levels.overrides.json
                        └─ validate.py     → 终端 + 退出码
                             ├─ anomalies.py → anomalies.json
                             ├─ audit.py     → review/
@@ -28,7 +27,7 @@
 
 入口只做参数解析与输出分发；规则都在 `novel_atlas/` 包内。`_bootstrap.py` 是导入垫片，不是入口。类别按用途分：产出数据与页面的是 **skill 主流程**，查数据与预览原文的是 **查询与预览**，只在发版和维护时用的是 **维护与发布**。
 
-退出码约定：`0` 成功；`1` 校验有发现或需处理（`lint_batch` / `validate` / `audit` / `place_levels` / `place_types` 用）；`2` 用法错误（参数缺失或非法——`ap.error` 与 argparse 的缺必填参数都走这个）。
+退出码约定：`0` 成功；`1` 校验有发现或需处理（`lint_batch` / `validate` / `audit` / `places` 用）；`2` 用法错误（参数缺失或非法——`ap.error` 与 argparse 的缺必填参数都走这个）。
 
 | 入口 | 类别 | 委托给 | 读 | 写 |
 |---|---|---|---|---|
@@ -37,8 +36,7 @@
 | `lint_batch.py` | skill 主流程 | `novel_atlas/lint.py`、`refs.py` | `out/batch-*.json` | `out/failures.jsonl`、退出码 |
 | `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块 | `out/batch-*.json`、`chapters/` | `atlas/*.json`、`merge-log.json` |
 | `realms.py` | skill 主流程 | `novel_atlas/realms/` | `chapters/` | `realms.scan.json`、`realms.json` |
-| `place_levels.py` | skill 主流程 | `novel_atlas/places/` | `atlas/` | `atlas/places.json`、`place_levels.overrides.json` |
-| `place_types.py` | skill 主流程 | `novel_atlas/places/place_types.py`、`novel_atlas/places_taxonomy.py` | `atlas/`、`atlas-kit/manifest.json` | `atlas/places.json` |
+| `places.py` | skill 主流程 | `novel_atlas/places/`、`novel_atlas/places_taxonomy.py`（`check` / `write` / `audit`） | `atlas/`、`atlas-kit/manifest.json` | `atlas/places.json`、`place_levels.overrides.json` |
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |

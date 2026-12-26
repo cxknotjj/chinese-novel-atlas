@@ -109,7 +109,7 @@ class PlaceOverridesTest(unittest.TestCase):
             # 预置一条人工结论：write 不得覆盖它，但要补进推导出的 p_b。
             dump(book / OV, {"schema": "place-levels-overrides/1",
                              "items": [{"id": "p_a", "level": 4}]})
-            done = run("place_levels.py", "--book", str(book), "write")
+            done = run("places.py", "--book", str(book), "write")
             self.assertEqual(done.returncode, 0, done.stderr)
             items = json.loads((book / OV).read_text(encoding="utf-8"))["items"]
             by_id = {it["id"]: it for it in items}
@@ -124,7 +124,7 @@ class PlaceOverridesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             book = write_book(tmp)
             run("merge.py", "--book", str(book))
-            run("place_levels.py", "--book", str(book), "write")
+            run("places.py", "--book", str(book), "write")
             before = {p["id"]: p.get("level") for p in json.loads(
                 (book / "atlas/places.json").read_text(encoding="utf-8"))}
             run("merge.py", "--book", str(book))

@@ -6,7 +6,7 @@
 - `validate.py` 是 `(规则, 文案)` 元组；
 - `lint.py` 是文案字符串，外加给 `failures.jsonl` 的 `{code, level, message, chapter}`；
 - `realms.py` 是 `{"rule": ..., 附加字段, "msg": ...}`；
-- `atlas_map.py` 与 `place_levels.py` 各是自己的 JSON 形状。
+- `atlas_map.py` 与 `places.py` 各是自己的 JSON 形状。
 
 「一条诊断带等级、码、文案、章号」因此写了五遍，`lint` 为了复用
 `EvidenceChecker` 还要临时造一个适配器。这里只保留一个条目模型 `Diagnostic`
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 LEVEL_ERROR = "error"
 LEVEL_WARNING = "warning"
-# 既不是错也不是建议的提示（place_levels 的「邻接参考」）。
+# 既不是错也不是建议的提示（`places.py audit` 的「邻接参考」）。
 LEVEL_INFO = "info"
 
 CH_RE = re.compile(r"ch(\d+)")
@@ -279,7 +279,7 @@ class Report:
         return out
 
     def audit_rows(self, level):
-        """`place_levels audit`：`{code, place, detail}`。"""
+        """`places.py audit`：`{code, place, detail}`。"""
         return [{"code": d.code, "place": d.data.get("place"), "detail": d.message}
                 for d in self.of(level)]
 

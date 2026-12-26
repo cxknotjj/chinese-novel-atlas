@@ -98,7 +98,7 @@ def main():
                   atlas=str(atlas_path),
                   places_missing_taxonomy=len(no_tax),
                   warnings=None if not no_tax else [
-                      f"{len(no_tax)} 个地点缺 level / branch：先跑 place_levels.py check 看清单，"
+                      f"{len(no_tax)} 个地点缺 level / branch：先跑 places.py check 看清单，"
                       "再 write 补能确定的"])
         return 0
 
@@ -125,7 +125,7 @@ def main():
 
     if no_tax:
         print(f"提示    {len(no_tax)} 个地点缺 level / branch：先跑 "
-              f"place_levels.py --book {book} check 看清单，再 write 补能确定的")
+              f"places.py --book {book} check 看清单，再 write 补能确定的")
     return 0
 
 

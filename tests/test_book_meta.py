@@ -188,7 +188,7 @@ class ResolveProfileTest(unittest.TestCase):
 
     def test_book_must_be_dir(self):
         r = subprocess.run(
-            [sys.executable, str(SCRIPTS / "place_levels.py"), "--book", __file__, "check"],
+            [sys.executable, str(SCRIPTS / "places.py"), "--book", __file__, "check"],
             capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("要传书目录", r.stdout + r.stderr)
@@ -198,8 +198,8 @@ class ModeSubcommandTest(unittest.TestCase):
     """1.5.0 起模式是子命令；旧 flag 必须报错，而不是被静默忽略。"""
 
     CASES = [
-        ("place_levels.py", "--check"),
-        ("place_levels.py", "--write"),
+        ("places.py", "--check"),
+        ("places.py", "--write"),
         ("realms.py", "--write"),
         ("mentions.py", "--apply"),
         ("mentions.py", "--check-places"),
@@ -216,7 +216,7 @@ class ModeSubcommandTest(unittest.TestCase):
                     self.assertEqual(r.returncode, 2, f"{script} {flag} 应报错")
 
     def test_default_mode_is_read_only(self):
-        """不带子命令时 place_levels 默认 check，有定不了级的地点就退出码 1。"""
+        """不带子命令时 places 默认 check，有定不了级的地点就退出码 1。"""
         with tempfile.TemporaryDirectory() as tmp:
             book = Path(tmp)
             write_atlas(book, {
@@ -224,7 +224,7 @@ class ModeSubcommandTest(unittest.TestCase):
                 "places": [{"id": "p_x", "name": "某地", "parent": "p_ghost"}],
             })
             r = subprocess.run(
-                [sys.executable, str(SCRIPTS / "place_levels.py"), "--book", str(book)],
+                [sys.executable, str(SCRIPTS / "places.py"), "--book", str(book)],
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             saved = json.loads((book / "atlas" / "places.json").read_text(encoding="utf-8"))

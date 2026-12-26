@@ -141,7 +141,7 @@ class DocumentedCommandsTest(unittest.TestCase):
             if m and line.strip().startswith("python "):
                 used.append(Path(m.group(1) or m.group(2)).stem)
         for must in ("chunk", "realms", "lint_batch", "merge", "mentions",
-                     "validate", "place_levels", "build"):
+                     "validate", "places", "build"):
             self.assertIn(must, used, f"最短路径漏了 {must}.py")
         # 1.8.1 起 realm 体系在抽取前定好，只需要一次 merge
         self.assertEqual(used.count("merge"), 1, used)
@@ -163,16 +163,16 @@ class ScriptMentionTest(unittest.TestCase):
                 (root / rel).write_text("", encoding="utf-8")
             (root / "WORKFLOW.md").write_text(
                 "python scripts/chunk.py --book b\n"
-                "跑 place_levels.py check\n"
-                'python "<SKILL_DIR>/scripts/map_organic.py" --all\n'
+                "跑 gone_entry.py check\n"
+                'python "<SKILL_DIR>/scripts/gone_entry.py" --all\n'
                 "见 novel_atlas/map/regen.py、eval/score.py\n"
                 "缓存 chunk.pyc 不算\n"
                 "见 regen.py、scripts/na_rules.py 与 tests/test_chunk.py\n", encoding="utf-8")
             analyze = root / "skills" / "novel-atlas" / "references" / "analyze.md"
             analyze.write_text("see tests/test_seek.py and tests/test_gone.py\n", encoding="utf-8")
             self.assertEqual(missing_script_mentions(root), [
-                ("WORKFLOW.md", 2, "place_levels.py"),
-                ("WORKFLOW.md", 3, "scripts/map_organic.py"),
+                ("WORKFLOW.md", 2, "gone_entry.py"),
+                ("WORKFLOW.md", 3, "scripts/gone_entry.py"),
                 ("skills/novel-atlas/references/analyze.md", 1, "tests/test_gone.py"),
             ])
 

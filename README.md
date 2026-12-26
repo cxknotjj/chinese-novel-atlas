@@ -163,7 +163,7 @@ python scripts/chunk.py --book "output/我的书" --src "path/我的书.txt"
 python scripts/merge.py --book "output/我的书" --genre 仙侠 --platform 起点
 python scripts/mentions.py --book "output/我的书" apply
 python scripts/validate.py --book "output/我的书"
-python scripts/place_levels.py --book "output/我的书" check   # 地点 level/branch 不由 merge 生成
+python scripts/places.py --book "output/我的书" check   # 地点 level/branch/type 不由 merge 生成
 python scripts/build.py --book "output/我的书"
 ```
 

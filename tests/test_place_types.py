@@ -122,7 +122,7 @@ class PlaceTypesScriptTest(unittest.TestCase):
         return book
 
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(ROOT / "scripts" / "place_types.py"), *args],
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "places.py"), *args],
                               capture_output=True, text=True, encoding="utf-8")
 
     def test_write_fills_explicit_and_name_types_and_updates_manifest(self):
@@ -179,8 +179,8 @@ class PlaceTypesScriptTest(unittest.TestCase):
             doc = json.loads(r.stdout)
             for key in ("ok", "status", "command", "book"):
                 self.assertIn(key, doc)
-            self.assertEqual(doc["command"], "place_types check")
-            self.assertEqual(doc["items"][0]["type"], "city")
+            self.assertEqual(doc["command"], "places check")
+            self.assertEqual(doc["types"]["derivable"], 1)
 
 
 @unittest.skipIf(harness.NODE is None, "没有 node：无法执行 viewer 的地图模型")

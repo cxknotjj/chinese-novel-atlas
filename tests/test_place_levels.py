@@ -1,4 +1,4 @@
-"""地点 level：novel_atlas.places 的推导口径与 place_levels.py 的 CLI 契约。
+"""地点 level：novel_atlas.places 的推导口径与 places.py 的 CLI 契约。
 
 背景：`level`/`branch` 不是抽取字段，merge 也不会生成，1.2.9 重跑 800 章时
 整片丢失过一次（205 个地点全裸）。这里锁住三件事：
@@ -166,7 +166,7 @@ class CliTest(unittest.TestCase):
         return (book / "atlas" / "places.json").read_text(encoding="utf-8")
 
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(ROOT / "scripts" / "place_levels.py"), *args],
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "places.py"), *args],
                               capture_output=True, text=True, encoding="utf-8")
 
     def test_check_passes_when_complete(self):
@@ -280,6 +280,81 @@ class CliTest(unittest.TestCase):
             text = rep.read_text(encoding="utf-8")
             self.assertIn("p_b", text)
             self.assertIn("已推导", text)
+
+    def test_check_covers_level_and_type_in_one_run(self):
+        """合并后一次体检同时看 level / branch 与语义类型：两类问题任一成立就退出码 1。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_r", "东域", level=1, branch="continent"),
+                {"id": "p_x", "name": "某地", "parent": "p_ghost"},          # 父级断链
+                {"id": "p_y", "name": "甲城", "level": 3, "branch": "continent",
+                 "parent": "p_r", "type": "planet"},                        # 类型越界
+            ])
+            r = self._run("--book", str(p), "check")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("需人工判定 1", r.stdout)
+            self.assertIn("越界 1", r.stdout)
+
+    def test_write_fills_both_and_flags_what_remains(self):
+        """write 一次回填 level / branch 与 type；写完后仍有定不了级的地点时退出码 1，但能写的都已写。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_a", "东域"),
+                P("p_b", "青云山", parent="p_a"),
+                {"id": "p_c", "name": "某地", "parent": "p_ghost"},
+            ])
+            r = self._run("--book", str(p), "write")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            saved = {x["id"]: x for x in self._places(p)}
+            self.assertEqual((saved["p_a"]["level"], saved["p_a"]["branch"]), (1, "continent"))
+            self.assertEqual(saved["p_b"]["type"], "mountain")
+            self.assertNotIn("type", saved["p_a"], "L1 不写 type")
+            self.assertNotIn("level", saved["p_c"], "定不了级的不写")
+            self.assertTrue((Path(p) / "place_levels.overrides.json").is_file())
+
+    def test_report_has_level_and_type_sections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [P("p_a", "东域"), P("p_b", "青云山", parent="p_a")])
+            rep = Path(tmp) / "places.md"
+            r = self._run("--book", str(p), "write", "--report", str(rep))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            text = rep.read_text(encoding="utf-8")
+            self.assertIn("## level / branch", text)
+            self.assertIn("## 语义类型", text)
+            self.assertIn("| 动作 |", text)
+
+    def test_json_command_and_type_counts(self):
+        """--json 外壳：command 写 places <子命令>，type 的计数收在 types 里。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_a", "东域", level=1, branch="continent"),            # L1：跳过
+                P("p_b", "青云山", parent="p_a", level=3, branch="continent"),  # 可推导
+                {"id": "p_c", "name": "演武场", "level": 4, "branch": "continent",
+                 "parent": "p_b", "type": "city"},                        # 已有
+                P("p_d", "某地", parent="p_c", level=4, branch="continent"),  # 未命中
+            ])
+            r = self._run("--book", str(p), "check", "--json")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            doc = json.loads(r.stdout)
+            self.assertEqual(doc["command"], "places check")
+            self.assertEqual(doc["types"], {"existing": 1, "derivable": 1, "unknown": 1,
+                                            "skipped": 1, "invalid": 0, "written": 0})
+            self.assertEqual((doc["total"], doc["pending"], doc["manual"]), (4, 0, 0))
+
+    def test_audit_prints_type_counts_and_only_structure_issues_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, [
+                P("p_tiannan", "大陆A", level=1, branch="continent"),
+                {"id": "p_x", "name": "甲城", "level": 3, "branch": "continent",
+                 "parent": "p_tiannan", "type": "planet"},
+            ])
+            r = self._run("--book", str(p), "audit")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("语义类型：", r.stdout)
+            self.assertIn("越界 1", r.stdout)
+            r = self._run("--book", str(p), "audit", "--json")
+            self.assertEqual(json.loads(r.stdout)["command"], "places audit")
+            self.assertEqual(json.loads(r.stdout)["types"]["invalid"], 1)
 
 
 class LintPlaceTaxonomyTest(unittest.TestCase):

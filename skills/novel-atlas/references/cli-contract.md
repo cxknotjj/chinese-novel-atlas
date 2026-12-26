@@ -104,50 +104,31 @@
 
 无专属参数。
 
-#### `place_levels.py`
+#### `places.py`
 
 无专属参数。
 
 子命令同样接受顶层 `--book` / `--json`。
 
-##### `place_levels.py check`
+##### `places.py check`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--report` | 字符串 | `""` | — | 把逐条推导过程写成 markdown |
+| `--report` | 字符串 | `""` | — | 把逐条推导过程写成 markdown（level 与类型两段） |
 | `--quiet` | 开关 | `false` | — | 不打印逐条清单，只看退出码 |
 
-##### `place_levels.py write`
+##### `places.py write`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--report` | 字符串 | `""` | — | 把逐条推导过程写成 markdown |
+| `--report` | 字符串 | `""` | — | 把逐条推导过程写成 markdown（level 与类型两段） |
 
-##### `place_levels.py audit`
+##### `places.py audit`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--report` | 字符串 | `""` | — | 把树、问题和简介线索写成 markdown |
 | `--quiet` | 开关 | `false` | — | 只打印统计，不逐条列出 |
-
-#### `place_types.py`
-
-无专属参数。
-
-子命令同样接受顶层 `--book` / `--json`。
-
-##### `place_types.py check`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--report` | 字符串 | `""` | — | 把逐条结果写成 markdown |
-| `--quiet` | 开关 | `false` | — | 不打印逐条清单 |
-
-##### `place_types.py write`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--report` | 字符串 | `""` | — | 把逐条结果写成 markdown |
 
 #### `validate.py`
 
