@@ -1427,6 +1427,7 @@
     font-family: var(--sans);
     font-size: 14px;
     letter-spacing: .14em;
+    cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
   /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
@@ -3175,7 +3176,34 @@
      手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
      原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
      ================================================================ */
+  /* 反馈 QQ 群浮层：沿用搜索面板的纸面 + 细线约定，桌面贴侧栏右侧 */
+  .fb-pop {
+    position: absolute;
+    left: calc(100% + 10px);
+    bottom: 18px;
+    z-index: 13;
+    min-width: 188px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  .fb-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .fb-pop-title { font-family: var(--serif); font-size: 14px; letter-spacing: .12em; color: var(--ink-3); }
+  .fb-pop-close {
+    padding: 0; border: 0; background: none; color: var(--ink-3);
+    font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .fb-pop-close:hover { color: var(--crimson); }
+  .fb-pop-num {
+    margin-top: 8px;
+    font-family: var(--serif); font-size: 22px; font-weight: 500;
+    letter-spacing: .06em; color: var(--ink);
+    white-space: nowrap; user-select: all;
+  }
+  .fb-pop-hint { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-3); }
   @media (max-width: 900px) {
+    .fb-pop { left: auto; right: 10px; bottom: auto; top: calc(100% + 8px); }
     .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {
@@ -3190,16 +3218,23 @@
   }
   @media (max-width: 380px) { .rail-fb { padding: 0 10px; } }
 /* 实体面板「生平」可选功能样式（仅在书有非空 entity_briefs 时由 build.py 追加）。
-   只用青简赭墨主题变量；每 50 章一段叙事概要，无底色卡片、无圆角、细线压平。 */
+   只用青简赭墨主题变量；按角色真实活跃区间展示人物小传，无底色卡片、无圆角、细线压平。 */
 .ent-brief-section { margin-top: 18px; }
 .ent-brief-title { margin-bottom: 10px; }
+.ent-brief-title .ent-brief-span {
+  margin-left: 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  letter-spacing: .02em;
+  color: var(--ink-3);
+}
 .ent-brief-stage { padding: 10px 0 12px; border-top: 1px solid var(--line-2); }
 .ent-brief-stage:first-child { border-top: 0; padding-top: 0; }
 .ent-brief-stage-range {
-  font-family: var(--serif);
-  font-size: 16px;
-  color: var(--crimson);
-  letter-spacing: .08em;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink-3);
+  letter-spacing: .04em;
 }
 .ent-brief-stage-sum {
   margin: 6px 0 0;
@@ -3207,6 +3242,8 @@
   line-height: 1.85;
   color: var(--ink);
 }
+.ent-brief-stage-range + .ent-brief-stage-sum { margin-top: 4px; }
+.ent-brief-stage-sum:first-child { margin-top: 0; }
 /* 可选功能：整页淡水墨背景（仅 build.py --bg-image 传入图片时注入）。
    白底图用正片叠底融进纸面，固定层压在最底、不拦交互；内容容器抬到它上面。
    图片占位由 build.py 替换为 data URI 或 assets/ 相对路径。 */
@@ -3313,10 +3350,18 @@ body::before {
       <svg class="gh-star-icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>
       <span class="gh-star-text"><b>Star</b></span>
     </a>
-    <a class="rail-fb" href="https://github.com/cxknotjj/chinese-novel-atlas" target="_blank" rel="noopener noreferrer" aria-label="反馈：在 GitHub 打开 cxknotjj/chinese-novel-atlas">
+    <button type="button" class="rail-fb" id="railFeedback" aria-haspopup="dialog" aria-controls="feedbackPop" aria-expanded="false" aria-label="反馈：加入 QQ 群 812670518">
       <svg class="fb-gh-icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>
       <span>反馈</span>
-    </a>
+    </button>
+  </div>
+  <div id="feedbackPop" class="fb-pop" role="dialog" aria-label="反馈 QQ 群" hidden>
+    <div class="fb-pop-head">
+      <span class="fb-pop-title">反馈 QQ 群</span>
+      <button type="button" class="fb-pop-close" aria-label="关闭">×</button>
+    </div>
+    <div class="fb-pop-num">812670518</div>
+    <p class="fb-pop-hint">加群反馈问题与建议</p>
   </div>
 </div>
 
@@ -14476,7 +14521,7 @@ body::before {
 
 
 /* Novel Atlas viewer · 实体按进度简介与生平（可选功能：只有 atlas 有非空 entity_briefs 才注入）
-   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染按 50 章分组的叙事概要、
+   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板按角色真实活跃区间渲染人物小传、
    按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
 
 /* BRIEF_PURE_BEGIN */
@@ -14492,6 +14537,30 @@ body::before {
     return el;
   }
 
+  function briefSpanText(ent) {
+    const first = Number(ent && ent.first_ch);
+    if (!Number.isFinite(first)) return '';
+    const last = Number(ent && ent.last_ch);
+    if (Number.isFinite(last) && last > first) return `活跃于第 ${first}–${last} 章`;
+    if (Number.isFinite(last) && last === first) return `仅第 ${first} 章`;
+    return `第 ${first} 章登场`;
+  }
+
+  function briefStageRange(cp, ent) {
+    const win = Array.isArray(cp.window) ? cp.window : [];
+    let lo = Number(win[0]) || 1;
+    let hi = Number(win[1]) || Number(cp.ch) || lo;
+    const first = Number(ent && ent.first_ch);
+    const last = Number(ent && ent.last_ch);
+    if (Number.isFinite(first) && first > lo && first <= hi) lo = first;
+    if (Number.isFinite(last) && last >= lo && last < hi) hi = last;
+    return [lo, hi];
+  }
+
+  function briefRangeText([lo, hi]) {
+    return lo === hi ? `第 ${lo} 章` : `第 ${lo}–${hi} 章`;
+  }
+
   function renderEntityBriefSection(id) {
     const body = document.getElementById('panelBody');
     if (!body) return;
@@ -14505,14 +14574,18 @@ body::before {
     if (!cps.length) return;  // 无生平概要：保留原有「境界轨迹 + 关系」
 
     const section = briefEl('section', 'ent-brief-section');
-    section.append(briefEl('div', 'sec-title ent-brief-title', '生平'));
+    const title = briefEl('div', 'sec-title ent-brief-title', '生平');
+    const spanText = briefSpanText(ent);
+    if (spanText) title.append(briefEl('span', 'ent-brief-span', spanText));
+    section.append(title);
 
     const tl = briefEl('div', 'ent-brief-tl');
     cps.forEach(cp => {
       const stage = briefEl('div', 'ent-brief-stage');
-      const lo = (cp.window && cp.window[0]) || 1;
-      const hi = (cp.window && cp.window[1]) || cp.ch;
-      stage.append(briefEl('div', 'ent-brief-stage-range', `第 ${lo}–${hi} 章`));
+      if (cps.length > 1) {
+        stage.append(briefEl('div', 'ent-brief-stage-range',
+          briefRangeText(briefStageRange(cp, ent))));
+      }
       stage.append(briefEl('p', 'ent-brief-stage-sum', cp.summary));
       tl.append(stage);
     });
@@ -14578,6 +14651,7 @@ body::before {
     const p = document.getElementById('panel');
     if (selectId && p && p.classList.contains('open')) select(selectId, { center: false });
   };
+
 
 /* Novel Atlas viewer · 搜索与启动
    职责：全书搜索 / 启动参数 / loop 初始化 */
@@ -14794,6 +14868,32 @@ body::before {
   if (graphPaper) {
     const paperSrc = atlasAssetSrc('ui_paper_ornate');
     if (paperSrc) graphPaper.style.borderImageSource = `url("${paperSrc}")`;
+  }
+
+  /* ================= 侧栏反馈 QQ 群 ================= */
+  const feedbackBtn = document.getElementById('railFeedback');
+  const feedbackPop = document.getElementById('feedbackPop');
+  if (feedbackBtn && feedbackPop) {
+    const setFeedbackOpen = open => {
+      feedbackPop.hidden = !open;
+      feedbackBtn.setAttribute('aria-expanded', String(open));
+    };
+    feedbackBtn.addEventListener('click', () => setFeedbackOpen(feedbackPop.hidden));
+    feedbackPop.querySelector('.fb-pop-close').addEventListener('click', () => {
+      setFeedbackOpen(false);
+      feedbackBtn.focus();
+    });
+    document.addEventListener('click', e => {
+      if (feedbackPop.hidden) return;
+      if (feedbackBtn.contains(e.target) || feedbackPop.contains(e.target)) return;
+      setFeedbackOpen(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !feedbackPop.hidden) {
+        setFeedbackOpen(false);
+        feedbackBtn.focus();
+      }
+    });
   }
 
   /* ================= 启动 ================= */
