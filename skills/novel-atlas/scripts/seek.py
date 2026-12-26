@@ -104,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def show(args) -> int:
-    """按段号打印正文（原 preview.py）。"""
+    """按段号打印正文（并入自旧的预览脚本）。"""
     book = book_of(args.book)
     chapters = parse_range(args.ch, load_chapters(book))
     if not chapters:

@@ -2,6 +2,64 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.36.0 — 2026-12-26
+
+**精简 skill 流程与命令：地图、地点、回原文各留一个入口，`build.py` 接管地图审计，`SKILL.md` 只讲一条拆书主线。**
+
+### 破坏性变更
+
+旧脚本直接删除，不留转发文件、不留别名；照旧命令敲会找不到文件，按下表换成新命令。
+
+- 删除 `map_organic.py`、`map_levels.py`、`place_levels.py`、`place_types.py`、`preview.py`。
+- `atlas_map.py`：`build` 与 `seed` 子命令删除；`--project-root` 不再必填（默认取脚本自身所在的项目根）；`skeleton` 默认改为增量对齐（已有节点的坐标保留、消失的删除、缺的补上），`--fresh` 才全量重建；`levels` 不再恒为 JSON，改走 `--json` 外壳。
+- `build.py` 构建前先跑地图审计，有 error 不出页面（以前只跑 `validate`）。地图审计在大书上比较慢，`build.py` 因此会多花时间；`atlas_map.py regen` 与 `spatial-sync --build` 在自己审计通过后重建页面，不重复审计。
+- `places.py`：`write` 的退出码改成与 `check` 相同——写完后仍有定不了级的地点就退出 1，能写的已经写了（以前 `place_levels.py write` 不因它退出 1）。
+- `snapshot.py` 不再有默认行为，必须写 `save` 或 `diff`；旧的 `--label X`（不带子命令）与 `--diff A B` 不再接受。
+- `--json`：`atlas_map.py` 全部子命令改走统一外壳 `{ok, status, command, book, …}`；`places.py` 的 `command` 写 `places <子命令>`，语义类型计数收在 `types{existing, derivable, unknown, skipped, invalid, written}`。
+
+### 新旧命令对照
+
+`R` = `--project-root "<SKILL_DIR>"`，`B` = `--book "output/{书名}"`。
+
+| 旧 | 新 | 说明 |
+|---|---|---|
+| `atlas_map.py R info` | `atlas_map.py info` | |
+| `atlas_map.py R skeleton B --apply` | `atlas_map.py B skeleton --apply` | 默认增量对齐 |
+| `atlas_map.py R spatial-sync B [--build]` | `atlas_map.py B spatial-sync [--build]` | |
+| `atlas_map.py R apply-layout B --in F` | `atlas_map.py B apply-layout --in F` | |
+| `atlas_map.py R audit B` | `atlas_map.py B audit` | `--json` 改走外壳 |
+| `atlas_map.py R levels B` / `map_levels.py B` | `atlas_map.py B levels` | |
+| `map_organic.py B [--seed S]` | `atlas_map.py B organic [--seed S]` | 只生成底形 |
+| `map_organic.py B --all --seed S` | `atlas_map.py B regen --seed S` | 整图重生成并重建页面 |
+| `atlas_map.py R seed B` | （删除） | 由 `skeleton` 的增量对齐取代 |
+| `atlas_map.py R build B` | `build.py B` | 地图审计已并入 `build.py` |
+| `place_levels.py B check` / `place_types.py B check` | `places.py B check` | 同时体检 level / branch 与 type |
+| `place_levels.py B write` / `place_types.py B write` | `places.py B write` | 一次回填两者，`--report` 合成一份两段报告 |
+| `place_levels.py B audit` | `places.py B audit` | 统计行加语义类型计数 |
+| `preview.py B --ch 1-10 --chars 0` | `seek.py B show --ch 1-10 --chars 0` | `seek.py` 不带子命令仍是关键词查找 |
+| `snapshot.py B --label X` | `snapshot.py B save --label X` | |
+| `snapshot.py --diff A B` | `snapshot.py diff A B` | |
+
+### 新增与改进
+
+- `seek.py show`：原 `preview.py`，按段号打印正文；关键词查找的开关与 `show` 同用时退出码 2，不静默忽略。
+- `places.py --report` 把 level / branch 与语义类型的逐条推导合成一份两段报告。
+
+### 文档
+
+- `SKILL.md` 只留一条拆书主线（`chunk` → `realms write` → `catalog` → `lint_batch` → `merge` → `mentions apply` → `places write` → `validate` → `places check` → `build`）；旧书迁移、逐脚本 `--json` 字段与子命令清单下沉到 `references/analyze.md` 与 `references/cli-contract.md`；低频工具的使用时机写进各自的流程文档。
+- `references/cli-contract.md` 覆盖全部分发入口（含 `migrate_realms.py`），开头按脚本列出认 / 不认 `--json` 的入口。
+- `WORKFLOW.md`、`README.md`、`README_EN.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md` 同步。
+
+### 维护与门禁
+
+- 新增 `scripts/sync_docs.py`（`--check` / `--write`）：四个生成块由一条命令写入，`release_check.py` 接入。
+- 新增文档点名门禁：`WORKFLOW.md`、`README.md`、`README_EN.md`、`docs/功能文档.md`、`SKILL.md` 与 `references/*.md` 里点名的脚本必须存在。
+- 分发清理：`REPO_ONLY_MODULES` 改按包内路径匹配，剔除 `contracts.py` / `schema.py` / `cli_contract.py`；新增可达性门禁，每个分发模块都必须能从某个分发入口到达。
+- 入口名单由目录生成（`novel_atlas/schema.py` 的 `entry_scripts()`），`sync_skills.py` 的分发名单与它同源；`sync_version.py` 补 `build_parser()`。
+
+方案见 `design/skills/20261226-streamline-skill-flow.active.md`。
+
 ## 4.35.0 — 2026-12-26
 
 **势力面取点对齐主图可见成员：主图隐藏的嵌套 L3/L4 不再撑出畸形轮廓（前端局部鼓包同口径）。**

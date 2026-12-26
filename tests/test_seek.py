@@ -1,4 +1,4 @@
-"""seek.py：不带子命令是关键词查找，`show` 按段号打印正文（原 preview.py）。
+"""seek.py：不带子命令是关键词查找，`show` 按段号打印正文（并入自旧的预览脚本）。
 
 坐标口径：pM = 该章第 M 个非空段（空行不计）。ask 流程拿 seek 给的坐标直接写证据，
 validate.py 再按「非空段数」判越界。以前 seek 给的是物理行号：段间有空行的章，
@@ -73,7 +73,7 @@ class SeekCoordinateTest(unittest.TestCase):
 
 
 class ShowTest(unittest.TestCase):
-    """`show` 子命令（原 preview.py）：按段号打印正文，核对 chN:pM 坐标。"""
+    """`show` 子命令（并入自旧的预览脚本）：按段号打印正文，核对 chN:pM 坐标。"""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
