@@ -217,8 +217,8 @@ python scripts/build.py --book "output/我的书" --delivery link  # 站点：in
 ### 5. 地图
 
 ```bash
-python skills/novel-atlas/scripts/atlas_map.py --project-root . levels --book "output/我的书"
-python skills/novel-atlas/scripts/atlas_map.py --project-root . audit  --book "output/我的书"
+python skills/novel-atlas/scripts/atlas_map.py levels --book "output/我的书"
+python skills/novel-atlas/scripts/atlas_map.py audit  --book "output/我的书"
 ```
 
 地图是 `map` 流程的输出，不是产品入口：

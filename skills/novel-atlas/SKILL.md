@@ -13,7 +13,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 > 以你实际加载到的路径为准，不要猜固定目录。产出路径（如 `output/{书名}/`）相对**当前工作目录**。
 >
 > **运行前提**：Python 3.10+，只用标准库，不需要任何 API key；Windows 上若没有 `python` 命令，把下文所有 `python` 换成 `py`。装完先自检一次：
-> `python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info` —— 能列出 atlas-kit 的 web 资产即安装正常（数量以 manifest 为准）。
+> `python "<SKILL_DIR>/scripts/atlas_map.py" info` —— 能列出 atlas-kit 的 web 资产即安装正常（数量以 manifest 为准）。
 >
 > **命令都是单行**，bash / PowerShell 可直接粘贴（不再用行尾 `\` 续行）。
 >
@@ -34,7 +34,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 复核疑点、标已核实 / 误报、可选联网核对         | `references/audit.md`   | `scripts/audit.py`                             |
 | 两本书横向比节奏、伏笔、战力            | `references/compare.md` | `scripts/compare.py`                           |
 | 导出设定集 / 角色表 / CSV / 静态站      | `references/export.md`  | `scripts/export.py`、`scripts/build.py`         |
-| 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py`（需 `--project-root <SKILL_DIR>`）+ `atlas-kit` |
+| 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py` + `atlas-kit` |
 
 **按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`（空间/地图字段单独在 `references/schema-spatial.md`，拆书产地图或排查地图时再读），视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`，各脚本参数与默认值看 `references/cli-contract.md`，各校验器错误码/规则标签看 `references/error-codes.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。
 
@@ -54,7 +54,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 
 ## 寻址：脚本统一用 `--book`
 
-**绝大多数脚本用同一个参数指书**：`--book "output/{书名}"`。`compare.py` 例外，用 `--book-a` / `--book-b`；`atlas_map.py` 还要额外传 `--project-root "<SKILL_DIR>"`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
+**绝大多数脚本用同一个参数指书**：`--book "output/{书名}"`。`compare.py` 例外，用 `--book-a` / `--book-b`。书目录里的文件由脚本自己找，不要再拼 `data.json`、`chapters/`、`out/` 的路径（旧的 `--data` / `--dir` / `--workdir` / 位置参数已移除）。
 
 ```
 output/{书名}/             ← --book 就是这一层
@@ -80,7 +80,7 @@ output/{书名}/             ← --book 就是这一层
 | 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
 | 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `place_levels.py audit` 看线索） |
 | 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `place_types.py write` 回填 |
-| 地图布局、地点与空间关系 | 书目录 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）；写回走 `atlas_map.py skeleton` / `spatial-sync` / `apply-layout` / `map_organic.py --all`，骨架与缺省几何由脚本生成 |
+| 地图布局、地点与空间关系 | 书目录 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）；写回走 `atlas_map.py skeleton` / `spatial-sync` / `apply-layout` / `regen`，骨架与缺省几何由脚本生成 |
 | 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
 | 书名、作者、题材、平台、状态 | `meta.json` |
 

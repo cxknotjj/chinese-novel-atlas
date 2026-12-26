@@ -11,24 +11,19 @@ L1 地点不写 `type`：它的 continent / ocean / realm 由 `branch` 表达，
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
+from ..book import read_json
 from ..enums import PLACE_TYPES
+from ..map.context import find_project_root
 from ..places_taxonomy import type_place
 from ..store import write_atlas
 
 
 def load_asset_place_types() -> dict[str, str]:
-    """从 atlas-kit/manifest.json 读可摆放素材的 id → place_type。"""
-    for base in Path(__file__).resolve().parents:
-        manifest = base / "atlas-kit" / "manifest.json"
-        if manifest.is_file():
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            assets = (data.get("assets") or []) + (data.get("support_assets") or [])
-            return {a["id"]: a["place_type"] for a in assets
-                    if a.get("web") and a.get("id") and a.get("place_type") in PLACE_TYPES}
-    return {}
+    """从项目根 atlas-kit/manifest.json 读可摆放素材的 id → place_type。"""
+    data = read_json(find_project_root(None) / "atlas-kit" / "manifest.json")
+    assets = (data.get("assets") or []) + (data.get("support_assets") or [])
+    return {a["id"]: a["place_type"] for a in assets
+            if a.get("web") and a.get("id") and a.get("place_type") in PLACE_TYPES}
 
 
 def explicit_place_types(map_layout, asset_place_types) -> dict[str, str]:

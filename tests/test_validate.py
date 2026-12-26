@@ -477,7 +477,7 @@ class ContractTest(unittest.TestCase):
         report = self.check(self._load_layout(self._map_layout(regions=[region])))
         self.assertFalse(report.errors, f"缺省几何不应报错：{report.errors[:5]}")
         self.assertTrue(any("regions[0] 未写 polygon" in msg
-                            and "map_organic.py --all" in msg
+                            and "atlas_map.py regen" in msg
                             for _, msg in report.warnings),
                         f"没有提示区域几何将由脚本生成：{report.warnings[:5]}")
 
@@ -497,7 +497,7 @@ class ContractTest(unittest.TestCase):
         }
         report = self.check(self._load_layout(self._map_layout(terrain=terrain)))
         self.assertFalse(report.errors, f"缺省地形几何不应报错：{report.errors[:5]}")
-        geo = [msg for _, msg in report.warnings if "map_organic.py --all" in msg]
+        geo = [msg for _, msg in report.warnings if "atlas_map.py regen" in msg]
         self.assertEqual(len(geo), 3, report.warnings[:8])
         self.assertTrue(any("terrain.ridges[0] 未写 points" in m for m in geo))
         self.assertTrue(any("terrain.rivers[0] 未写 points" in m for m in geo))
@@ -508,7 +508,7 @@ class ContractTest(unittest.TestCase):
         report = self.check(self._load_layout(self._map_layout(atlas=atlas)))
         self.assertFalse(report.errors, f"只有 layer 的自由 stamp 不应报错：{report.errors[:5]}")
         self.assertTrue(any("atlas.stamps[0] 只有 layer、未写 x/y" in msg
-                            and "map_organic.py --all" in msg
+                            and "atlas_map.py regen" in msg
                             for _, msg in report.warnings),
                         f"没有提示 stamp 坐标将由脚本生成：{report.warnings[:5]}")
 

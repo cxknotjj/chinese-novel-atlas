@@ -42,7 +42,7 @@ FLOW_SCRIPTS = ("chunk", "catalog", "lint_batch", "merge", "realms", "mentions",
 #: 其余用户可见脚本
 #: accuracy 是仓库侧的评测工具（需要 gold set，且只对已标注的书有意义），不随包分发。
 EXTRA_SCRIPTS = ("anomalies", "compare", "export", "failures", "project",
-                 "seek", "slices", "atlas_map", "map_levels", "snapshot")
+                 "seek", "slices", "atlas_map", "snapshot")
 #: 对外暴露成 tool 的脚本。pack_skill / sync_skills 是仓库维护工具，不在此列。
 TOOL_SCRIPTS = FLOW_SCRIPTS + EXTRA_SCRIPTS
 

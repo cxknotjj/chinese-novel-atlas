@@ -42,8 +42,7 @@
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
-| `atlas_map.py` | skill 主流程 | `novel_atlas/map/` | `atlas/` | `atlas/spatial.json`、`site/index.html` |
-| `map_organic.py` | skill 主流程 | `novel_atlas/map/organic.py`、`map/regen.py`、`map/political.py` | 书根 `spatial.json`、`atlas/places.json` | 书根 `spatial.json`（为子树内有节点的 L1 与所有 L2 含叶子 L2 补固定有机底形：`regions[].polygon` / `parts`；`--seed` 换种子，`regions[].islands` / `regions[].bays` 与 `--islands` / `--bays` 控制有无岛链与海湾（缺省关闭）；`--all` 一键重生成整张 2D 地图并写回 `atlas/spatial.json`、manifest 与重建页面；势力面并入下属 `regions` 区块面与子树中主图可见的成员节点核心、生成外部 L1/L2 区块与节点排斥的 180 点单环凹轮廓，`label_at` 取内部代表点；有势力成员时 L2 分支与叶子按势力超簇聚拢重排） |
+| `atlas_map.py` | skill 主流程 | `novel_atlas/map/`（地图唯一入口：`info` / `skeleton` 增量对齐节点骨架 / `spatial-sync` / `apply-layout` / `organic` 只生成底形 / `regen` 整图重生成并重建页面 / `audit` / `levels` / `build`） | `atlas/`、书根 `spatial.json`、`atlas-kit/` | 书根 `spatial.json`、`atlas/spatial.json`、manifest、`index.html` |
 | `build.py` | skill 主流程 | `novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `site/index.html` |
 | `export.py` | skill 主流程 | `novel_atlas/export/` | `atlas/` | `export/` |
 | `slices.py` | 查询与预览 | `novel_atlas/store.py` | `atlas/` | 终端 |
@@ -52,7 +51,6 @@
 | `mentions.py` | 查询与预览 | `novel_atlas/book.py` | `chapters/`、`atlas/` | `mentions.json` |
 | `compare.py` | 查询与预览 | `novel_atlas/foreshadow_rules.py` | 两本 `atlas/` | 终端 / HTML |
 | `project.py` | 查询与预览 | `novel_atlas/cutoff.py` | `atlas/` | 前 N 章投影副本 |
-| `map_levels.py` | 查询与预览 | `novel_atlas/map_levels.py` | `atlas/` | 终端 |
 | `failures.py` | 查询与预览 | —— | `out/failures.jsonl` | `out/failures.md` |
 | `pack_skill.py` | 维护与发布 | —— | `skills/novel-atlas/` | zip |
 | `release_check.py` | 维护与发布 | —— | `VERSION`、`skills/`、`scripts/` | 终端 / 退出码 |

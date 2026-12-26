@@ -218,7 +218,7 @@ def check_map_layout(data, report, index):
                     layer_id = reg.get("layer")
                     layer_p = place.get(layer_id) if layer_id else None
                     if layer_p and layer_p.get("level") in (None, 1, 2):
-                        report.warn("地图", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                        report.warn("地图", f"{where} 未写 polygon：几何将由 atlas_map.py regen 生成")
                     else:
                         report.err("地图", f"{where} polygon 至少需要 3 个点")
                 elif not isinstance(polygon, list) or len(polygon) < 3:
@@ -297,7 +297,7 @@ def check_map_layout(data, report, index):
                             report.err("地图", f"{where} 条目必须是对象")
                             continue
                         if item.get("points") is None:
-                            report.warn("地图", f"{where} 未写 points：几何将由 map_organic.py --all 生成")
+                            report.warn("地图", f"{where} 未写 points：几何将由 atlas_map.py regen 生成")
                         else:
                             check_points(item.get("points"), f"{where} points", 2)
                         w = item.get("width")
@@ -317,7 +317,7 @@ def check_map_layout(data, report, index):
                                 report.err("地图", f"{where} 条目必须是对象")
                                 continue
                             if item.get("polygon") is None:
-                                report.warn("地图", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                                report.warn("地图", f"{where} 未写 polygon：几何将由 atlas_map.py regen 生成")
                             else:
                                 check_points(item.get("polygon"), f"{where} polygon", 3)
                             check_ref_region(item.get("region"), where)
@@ -432,7 +432,7 @@ def check_map_layout(data, report, index):
                                     if attach not in node_places:
                                         report.err("地图", f"{where} attach 不存在：{attach}")
                                 elif st.get("x") is None and st.get("y") is None and st.get("layer"):
-                                    report.warn("地图", f"{where} 只有 layer、未写 x/y：坐标将由 map_organic.py --all 生成")
+                                    report.warn("地图", f"{where} 只有 layer、未写 x/y：坐标将由 atlas_map.py regen 生成")
                                 elif not (in_x(st.get("x")) and in_y(st.get("y"))):
                                     report.err("地图", f"{where} 缺少 attach 或合法 x/y（或提供 layer）")
                                 if st.get("layer") and st["layer"] not in place:

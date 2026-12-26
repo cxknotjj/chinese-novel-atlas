@@ -81,18 +81,18 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].shape`", " / ".join(f"`{v}`" for v in REGION_SHAPES), "—"),
     ("`regions[].layer`", "已有 `places` id，且仅 L1/L2", "—"),
     ("`regions[].polygon`", "可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 "
-     "`map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H）", "—"),
+     "`atlas_map.py regen` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H）", "—"),
     ("`regions[].parts`", "可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算", "—"),
-    ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖", "`false`"),
-    ("`regions[].bays`", "可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖", "`false`"),
+    ("`regions[].islands`", "可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖", "`false`"),
+    ("`regions[].bays`", "可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖", "`false`"),
     ("`political_regions[].polygon` / `label_at`", "可选；`places` 或其子树有节点时缺省 warning、由 "
-     "`map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心，不含 stamp 外框；生成外部非下属 L1/L2 "
+     "`atlas_map.py regen` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心，不含 stamp 外框；生成外部非下属 L1/L2 "
      "区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让），"
      "否则 error；已写时 ≥3 个 `[x,y]`", "—"),
     ("`terrain.ridges/rivers[].points`、`lakes[].polygon`", "可选；缺省 warning、由 "
-     "`map_organic.py --all` 生成；已写时校验点数与坐标", "—"),
+     "`atlas_map.py regen` 生成；已写时校验点数与坐标", "—"),
     ("自由 `atlas.stamps[].x/y`", "无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、"
-     "由 `map_organic.py --all` 生成；都没有 error", "—"),
+     "由 `atlas_map.py regen` 生成；都没有 error", "—"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
     ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),
@@ -110,15 +110,16 @@ MAP_CONTRACT_ROWS = (
      f"半宽 {REGION_BULGE_HALF_WIDTH:g} rad、节点外留 {REGION_BULGE_MARGIN:g} 余量，"
      f"{REGION_BULGE_STEP_DEG:g}° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；"
      "节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界", "—"),
-    ("`map_organic.py` 底形生成", "为子树内有坐标节点的 L1 与所有 L2 地点（含无子地点的叶子 L2）补齐固定底形"
+    ("`atlas_map.py organic` / `regen` 底形生成", "为子树内有坐标节点的 L1 与所有 L2 地点（含无子地点的叶子 L2）补齐固定底形"
      "（缺区域自动补壳；子树内完全无坐标节点的空壳不补壳）：子树节点凸包 + "
      "径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；"
-     "非 `--all` 时本次新补壳区块若覆盖外部冲突节点（同父其他分支），就近局部推开该外部节点；"
+     "`organic` 只生成底形（可用 `--regions` 指定区块），本次新补壳区块若覆盖外部冲突节点（同父其他分支），就近局部推开该外部节点；"
      "种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 "
-     "`regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图"
+     "`regions[].parts`，不保留 `source_polygon`；`regen` 按 places.parent 成簇重排整图"
      "（节点/区块/地形/路线/标签，为所有 L2 区块预留排点安全区，补齐缺省几何，写回两份 spatial 并重建页面）", "—"),
     ("`atlas_map.py skeleton`", "从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；"
-     "重建保留语义字段、重建 nodes、清空 regions，`--fresh` 全量重来；默认预览，`--apply` 写入", "—"),
+     "已有 map_layout 时增量对齐 nodes：已有节点条目原样保留、缺的补位、地点已消失的删掉，"
+     "regions 与其余字段不动；`--fresh` 全量重建；默认预览，`--apply` 写入", "—"),
     ("`atlas_map.py spatial-sync`", "以书根 spatial.json 为唯一编辑源，校验后写回 "
      "atlas/spatial.json 与 manifest；失败不改文件；`--build` 重建页面", "—"),
     ("地点覆盖检查", "非 virtual 地点既不在 nodes 也不在 `regions[].layer`（有下辖 L1 除外）时"

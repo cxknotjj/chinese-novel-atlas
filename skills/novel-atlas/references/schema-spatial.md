@@ -123,8 +123,8 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `regions[].shape`       | 枚举 `land` / `sea` / `void`（void=秘境小簇/卡片）                                       |
 | `regions[].layer`       | 可空；若有必须是已有 `places` id，且只接受 **L1/L2**（`layer` 是层归属，不是包含关系）；指向 L3+ 的整条区域会被丢弃、`atlas_map.py audit` 报 error |
 | `regions[].polygon`     | ≥3 个 `[x,y]`（bounded 时 0–W / 0–H；`free` 任意有限数字）                                                          |
-| `regions[].islands`     | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写默认 `false`（所有 level 都需显式开启），`--islands on/off` 可覆盖 |
-| `regions[].bays`        | 可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启），`--bays on/off` 可覆盖 |
+| `regions[].islands`     | 可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否带岛链（`parts` 中主岛之外的离岸小岛）；未写默认 `false`（所有 level 都需显式开启），`--islands on/off` 可覆盖 |
+| `regions[].bays`        | 可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启），`--bays on/off` 可覆盖 |
 | `regions[].label_at`    | 可选 `[x,y]`（bounded 时 0–W / 0–H）；一级地区（L1）提供后作为区域名的固定锚点。未提供、或 L2 区域，一律取区域面的视觉中心（包围盒中心，凹形退回质心）；固定位被占用时隐藏，不换位                         |
 | `regions[].level`       | **派生字段，手写无效**：渲染时按 `places[layer].level` 强制覆盖。只有 L1/L2 会画（L1 底形，L2 子区域水洗，约 0.1–0.22 透明度，边缘羽化）；`layer` 指向 L3+ 地点时整条区域会被丢弃。L2 与 L1 同源：落盘固定有机底形（子树内有坐标节点即建面，含无子地点的叶子 L2，180 点；岛链/海湾缺省关闭）；没有落盘 `polygon` 的 L2 不画区域面 |
 | `regions[].base`        | 可选；L1 底形资产 id（`geo_l1_*`），未填时按 `shape` 自动选 land/sea/void；按 contain 完整展示，不裁切    |
@@ -139,14 +139,14 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `political_regions[].org` | 必填，必须是 `entities` 里 `type=org` 的实体 id；势力面不是 `places` 节点                                      |
 | `political_regions[].name` | 可选显示名，缺省取 org 的 name                                                          |
 | `political_regions[].layer` / `layers` | 挂靠的地理层（已有 `places` id）。不新增地图层；切层时按这里过滤                          |
-| `political_regions[].places` | 可选，势力控制的地点 id；`map_organic.py --all` 生成几何时并入这些地点行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心（不含 stamp 外框），也用于归属线索覆盖检查与势力超簇重排 |
-| `political_regions[].polygon` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（并入下属 `regions` 区块面与子树中主图可见的成员节点核心，生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓：硬排外部 L1/L2、软避 L3/L4，约束在承载区块内、无岛链海湾），否则 error；已写时 ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） |
+| `political_regions[].places` | 可选，势力控制的地点 id；`atlas_map.py regen` 生成几何时并入这些地点行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心（不含 stamp 外框），也用于归属线索覆盖检查与势力超簇重排 |
+| `political_regions[].polygon` | 可选；`places` 或其子树有节点时缺省 warning、由 `atlas_map.py regen` 生成（并入下属 `regions` 区块面与子树中主图可见的成员节点核心，生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓：硬排外部 L1/L2、软避 L3/L4，约束在承载区块内、无岛链海湾），否则 error；已写时 ≥3 个 `[x,y]`（bounded 时 0–W / 0–H） |
 | `political_regions[].color` / `opacity` | 可选色值与 0–1 透明度；缺省用内置势力色板 |
 | `political_regions[].label_at` | 可选 `[x,y]`，势力名锚点；缺省取多边形平均点（`--all` 生成时写多边形内部代表点） |
 
-**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。多边形由 `map_organic.py --all` 生成：把 `places` 行政子树拥有的 **`regions` 区块面整块并入**（优先 `parts` 各片、无 `parts` 用 `polygon`），并用 `places` 行政子树中**主图可见的成员节点中心**核心盘包住没有独立区块的成员地点（不含素材外框；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让与排斥，与主图双尺度可见性同口径）；行政祖先 L1/L2 是势力的宿主承载区，既不整块并入也不作外部非成员排斥；外部非下属 L1/L2 区块面与节点硬排斥（边界绕开、走廊避让），非下属 L3/L4 节点软避让。轮廓在承载区块（成员同属一个 L2 区块时取该 L2 区块 `polygon`，跨 L2 时取公共祖先 L1 区块 `polygon`）内以窄走廊连通下属区块与散落成员核心，内部孔洞开窄道成湾（不切穿成员区块），保证单外环内既全包下属区块与成员又不填实外部区块；固定 180 点单环、不写 `parts`/`holes`，`label_at` 取多边形内部兼顾离边与离节点距离的代表点。前端仍以半透明填充 + 虚线描边展示，并把落盘 `polygon` 作为固定底形：整块在拖动子树内（`layer`/`layers` 或全部 `places` 在子树内）时底形与 `label_at` 刚性平移，部分下属移动时以「主图可见的下属节点中心 + 下属地理区块面顶点」做局部鼓包实时重算有效轮廓（主图隐藏的嵌套 L3/L4 不参与鼓包取点）（与地理区块同常数、全局建模生效、拖回恢复，只向外扩、不为非成员内挖）；快照/导出/`apply-layout` 存底形与最终位置，建模重算有效轮廓。
+**势力面是叠加层**：`political_regions` 画在地理区域之上、建筑/路线/文字之下；它不参与 `places.parent` 的归属计算，也不是新的地图层。一个势力面可以跨多个地理层（`layers: [...]`）。多边形由 `atlas_map.py regen` 生成：把 `places` 行政子树拥有的 **`regions` 区块面整块并入**（优先 `parts` 各片、无 `parts` 用 `polygon`），并用 `places` 行政子树中**主图可见的成员节点中心**核心盘包住没有独立区块的成员地点（不含素材外框；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让与排斥，与主图双尺度可见性同口径）；行政祖先 L1/L2 是势力的宿主承载区，既不整块并入也不作外部非成员排斥；外部非下属 L1/L2 区块面与节点硬排斥（边界绕开、走廊避让），非下属 L3/L4 节点软避让。轮廓在承载区块（成员同属一个 L2 区块时取该 L2 区块 `polygon`，跨 L2 时取公共祖先 L1 区块 `polygon`）内以窄走廊连通下属区块与散落成员核心，内部孔洞开窄道成湾（不切穿成员区块），保证单外环内既全包下属区块与成员又不填实外部区块；固定 180 点单环、不写 `parts`/`holes`，`label_at` 取多边形内部兼顾离边与离节点距离的代表点。前端仍以半透明填充 + 虚线描边展示，并把落盘 `polygon` 作为固定底形：整块在拖动子树内（`layer`/`layers` 或全部 `places` 在子树内）时底形与 `label_at` 刚性平移，部分下属移动时以「主图可见的下属节点中心 + 下属地理区块面顶点」做局部鼓包实时重算有效轮廓（主图隐藏的嵌套 L3/L4 不参与鼓包取点）（与地理区块同常数、全局建模生效、拖回恢复，只向外扩、不为非成员内挖）；快照/导出/`apply-layout` 存底形与最终位置，建模重算有效轮廓。
 
-**按 level 包裹**：`regions` 写 L1 与 L2 的固定有机底形——`map_organic.py` 为子树内有坐标节点的所有 L2（含无子地点的叶子 L2）自动补 `r_<地点后缀>` 壳（180 点；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启），嵌套 L2 先父后子生成并由 `contain_poly` 缩进父区块，渲染时再裁进父级轮廓。没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
+**按 level 包裹**：`regions` 写 L1 与 L2 的固定有机底形——`atlas_map.py organic` / `regen` 为子树内有坐标节点的所有 L2（含无子地点的叶子 L2）自动补 `r_<地点后缀>` 壳（180 点；岛链与海湾缺省关闭，`regions[].islands` / `bays` 可显式开启），嵌套 L2 先父后子生成并由 `contain_poly` 缩进父区块，渲染时再裁进父级轮廓。没有固定底形的 L1 不会自动补面，需先跑 `atlas_map.py organic` / `regen` 生成。L4 建筑节点会被拉向最近的 L3 及以上锚点祖先，保证它落在城/山内部而不是散在野外。
 
 #### terrain（可选，2D 会渲染）
 
@@ -306,10 +306,10 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 **固定底形、局部鼓包与 L2 区块**：
 
-- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `map_organic.py` 生成。岛链与海湾由区域字段 `regions[].islands` / `regions[].bays` 显式开启（所有 level 缺省关闭，不写就不生成），`--islands` / `--bays on/off` 可强制覆盖。
+- 固定底形来自 `map_layout.regions`：L1 的 `polygon` / `parts` 原样使用（无 `parts` 的手写面走向外圆角）；没有固定底形的 L1 不会自动补面，需先跑 `atlas_map.py organic` / `regen` 生成。岛链与海湾由区域字段 `regions[].islands` / `regions[].bays` 显式开启（所有 level 缺省关闭，不写就不生成），`--islands` / `--bays on/off` 可强制覆盖。
 - 局部鼓包：节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形；不限制拖动距离。渲染、编辑器、重叠、包含与审计共用有效边界。
-- L2 区块与 L1 同源：只要 L2 子树内有坐标节点（含叶子 L2 自身节点在 `nodes` 中），`map_organic.py` 就生成固定有机底形并落盘（`id = r_<地点后缀>`、`layer = L2 地点 id`），不再要求 L2 有子地点；子树内完全无坐标节点的空壳不补壳；**180 点，岛链与海湾缺省关闭**（`regions[].islands` / `bays` 可显式开启），底形点集为子树节点 + stamp 外框四角，尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8）。L2 的 `layer` 指向自身 L2 地点，不是地图层，不进层下拉；该 L2 节点仍保留在 `nodes` 中作为底形/路线/势力面定位点，渲染时按区域入口由区块面与区域名承载（不画几何小点与重复节点名，显式 attach 的 stamp 仍画）。非 `--all` 生成底形时，本次新补壳区块若覆盖同父其他分支外部节点，就近局部推开该外部节点（不整图重排）。
-- 嵌套 L2（国下挂州）先父后子生成，子区块由 `contain_poly` 缩进父区块；同 level 区块由 regen 分格 + 多轮互相收边避免重叠，残留重叠由审计 warning 提示。前端不再派生 L2 像素场：没有落盘 L2 区块的旧数据不画 L2 面（重跑 `map_organic.py --all` 补齐）。
+- L2 区块与 L1 同源：只要 L2 子树内有坐标节点（含叶子 L2 自身节点在 `nodes` 中），`atlas_map.py organic` / `regen` 就生成固定有机底形并落盘（`id = r_<地点后缀>`、`layer = L2 地点 id`），不再要求 L2 有子地点；子树内完全无坐标节点的空壳不补壳；**180 点，岛链与海湾缺省关闭**（`regions[].islands` / `bays` 可显式开启），底形点集为子树节点 + stamp 外框四角，尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8）。L2 的 `layer` 指向自身 L2 地点，不是地图层，不进层下拉；该 L2 节点仍保留在 `nodes` 中作为底形/路线/势力面定位点，渲染时按区域入口由区块面与区域名承载（不画几何小点与重复节点名，显式 attach 的 stamp 仍画）。非 `--all` 生成底形时，本次新补壳区块若覆盖同父其他分支外部节点，就近局部推开该外部节点（不整图重排）。
+- 嵌套 L2（国下挂州）先父后子生成，子区块由 `contain_poly` 缩进父区块；同 level 区块由 regen 分格 + 多轮互相收边避免重叠，残留重叠由审计 warning 提示。前端不再派生 L2 像素场：没有落盘 L2 区块的旧数据不画 L2 面（重跑 `atlas_map.py regen` 补齐）。
 - L2 底形尺寸沿用 L1 参数（外扩 2.4、噪声 2.2–6.8、含 stamp 外框四角），半径下限 2.5（直径约 5 世界单位；L1 仍 4.0 / 最小 8×8）。`regen` 给 L2 预留的排布空间按子树节点数与 stamp 外框面积估算：`r = clamp(1.8 + 0.8√n + 0.35√Σfp, 1.8, 8)`，纵向倍率按画布折算 `max(1, 3×100/W)`；`atlas.regionRadius` 已下线（旧数据残留该字段忽略）。
 
 #### 局部图（detailView）
@@ -438,13 +438,13 @@ merge 行为：
 | `map_layout.note` | ≤120 字，含「示意」或「非经纬度」 | — |
 | `regions[].shape` | `land` / `sea` / `void` | — |
 | `regions[].layer` | 已有 `places` id，且仅 L1/L2 | — |
-| `regions[].polygon` | 可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 `map_organic.py --all` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H） | — |
+| `regions[].polygon` | 可选；缺省且 `layer` 可解析到 L1/L2 时 warning、由 `atlas_map.py regen` 生成，否则 error；已写时 ≥3 个 `[x,y]`（bounded 0–W / 0–H） | — |
 | `regions[].parts` | 可选；非空数组，每项 `{polygon: ≥3 个 [x,y]}`，表示主岛+离岸小岛多片边界；有 parts 时渲染、重叠与包含检测按并集计算 | — |
-| `regions[].islands` | 可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖 | `false` |
-| `regions[].bays` | 可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖 | `false` |
-| `political_regions[].polygon` / `label_at` | 可选；`places` 或其子树有节点时缺省 warning、由 `map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心，不含 stamp 外框；生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让），否则 error；已写时 ≥3 个 `[x,y]` | — |
-| `terrain.ridges/rivers[].points`、`lakes[].polygon` | 可选；缺省 warning、由 `map_organic.py --all` 生成；已写时校验点数与坐标 | — |
-| 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `map_organic.py --all` 生成；都没有 error | — |
+| `regions[].islands` | 可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖 | `false` |
+| `regions[].bays` | 可选布尔；`atlas_map.py organic` / `regen` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖 | `false` |
+| `political_regions[].polygon` / `label_at` | 可选；`places` 或其子树有节点时缺省 warning、由 `atlas_map.py regen` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心，不含 stamp 外框；生成外部非下属 L1/L2 区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让），否则 error；已写时 ≥3 个 `[x,y]` | — |
+| `terrain.ridges/rivers[].points`、`lakes[].polygon` | 可选；缺省 warning、由 `atlas_map.py regen` 生成；已写时校验点数与坐标 | — |
+| 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `atlas_map.py regen` 生成；都没有 error | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
 | `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
@@ -453,8 +453,8 @@ merge 行为：
 | `atlas.regionPadding` | 非负数 | `0.8` |
 | `atlas.stamps[].w` | `(0,100]` 世界 x 单位（相对 100 宽基准；attach 后世界宽 = w×1.4，占画布宽 = w×1.4/W×100%）；attach 建筑/景物建议 3–5.5，> 6 审计提示偏大；建筑类 stamp（`geo_l3_market_01` / `geo_l3_town_01` / `geo_l4_grand_hall_01`）默认 2.25 | terrain 14 / water 10 / architecture 2.25 / vegetation 6 / stamp 4.5 |
 | 区块固定底形与局部鼓包 | `regions[].polygon/parts` 为固定有机底形；运行时节点落在底形（含离岸小岛）外时，只在节点方向生成平顶余弦窗鼓包（平顶 0.06 rad、半宽 0.32 rad、节点外留 0.9 余量，1° 步长重采样受影响弧段），未受影响的底形顶点与岛链保持不变；节点回到/拖进底形内恢复底形，不限制拖动距离；渲染、编辑、重叠、包含、避让与审计共用有效边界 | — |
-| `map_organic.py` 底形生成 | 为子树内有坐标节点的 L1 与所有 L2 地点（含无子地点的叶子 L2）补齐固定底形（缺区域自动补壳；子树内完全无坐标节点的空壳不补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；非 `--all` 时本次新补壳区块若覆盖外部冲突节点（同父其他分支），就近局部推开该外部节点；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；可选 `--all` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，为所有 L2 区块预留排点安全区，补齐缺省几何，写回两份 spatial 并重建页面） | — |
-| `atlas_map.py skeleton` | 从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；重建保留语义字段、重建 nodes、清空 regions，`--fresh` 全量重来；默认预览，`--apply` 写入 | — |
+| `atlas_map.py organic` / `regen` 底形生成 | 为子树内有坐标节点的 L1 与所有 L2 地点（含无子地点的叶子 L2）补齐固定底形（缺区域自动补壳；子树内完全无坐标节点的空壳不补壳）：子树节点凸包 + 径向多频噪声 + 海湾 + 离岸小岛，主岛避让其他 L1 底形/节点安全区与同父其他分支节点、同 level 区块互收边；`organic` 只生成底形（可用 `--regions` 指定区块），本次新补壳区块若覆盖外部冲突节点（同父其他分支），就近局部推开该外部节点；种子默认由 region id 派生，`--seed` 传盐值换形状；覆盖 `regions[].polygon` 并写 `regions[].parts`，不保留 `source_polygon`；`regen` 按 places.parent 成簇重排整图（节点/区块/地形/路线/标签，为所有 L2 区块预留排点安全区，补齐缺省几何，写回两份 spatial 并重建页面） | — |
+| `atlas_map.py skeleton` | 从 places 生成完整节点骨架（跳过 virtual 与有下辖 L1）；已有 map_layout 时增量对齐 nodes：已有节点条目原样保留、缺的补位、地点已消失的删掉，regions 与其余字段不动；`--fresh` 全量重建；默认预览，`--apply` 写入 | — |
 | `atlas_map.py spatial-sync` | 以书根 spatial.json 为唯一编辑源，校验后写回 atlas/spatial.json 与 manifest；失败不改文件；`--build` 重建页面 | — |
 | 地点覆盖检查 | 非 virtual 地点既不在 nodes 也不在 `regions[].layer`（有下辖 L1 除外）时给一条汇总 warning，不阻断 | — |
 | 同 level 区块重叠判定 | 同一 `level` 的区块（固定底形 + 节点局部鼓包后的有效边界）采样求交；交集面积 ≥ 较小块 0.5% 时审计 warning（占较小块比例） | — |

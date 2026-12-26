@@ -30,7 +30,7 @@ from novel_atlas import schema as na_schema  # noqa: E402
 #: scripts/ 下所有带 argparse 的入口（含三个仓库维护脚本）
 CLI_SCRIPTS = (
     "anomalies", "atlas_map", "audit", "build", "catalog", "chunk",
-    "compare", "export", "failures", "lint_batch", "map_levels", "mentions", "merge",
+    "compare", "export", "failures", "lint_batch", "mentions", "merge",
     "pack_skill", "place_levels", "place_types", "project", "realms", "seek", "snapshot",
     "sync_docs", "sync_skills", "validate",
 )
@@ -128,7 +128,7 @@ class ParserReflection(unittest.TestCase):
     def test_subcommands_split_into_separate_tools(self):
         """有子命令的脚本按动作拆开，而不是把参数平铺进一个 tool。"""
         expected = {"audit": 6, "realms": 5, "mentions": 4,
-                    "place_levels": 3, "place_types": 2, "atlas_map": 8}
+                    "place_levels": 3, "place_types": 2, "atlas_map": 9}
         for script, count in expected.items():
             with self.subTest(script=script):
                 names = [t["name"] for t in na_schema.tools_for(script)]

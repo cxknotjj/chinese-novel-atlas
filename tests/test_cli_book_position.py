@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MISSING_BOOK = "output/__definitely_not_a_book__"
 
-# (入口, 子命令)。atlas_map 单独测，因为它还要 --project-root。
+# (入口, 子命令)。atlas_map 单独测：它的 info 不需要书，其余子命令都要。
 SUB_ENTRIES = [
     ("audit.py", "stats"),
     ("realms.py", "check"),
@@ -24,6 +24,9 @@ SUB_ENTRIES = [
     ("failures.py", "stats"),
     ("mentions.py", "places"),
 ]
+#: atlas_map.py 里需要书的子命令 → 跑它时必须一起给的必填参数
+MAP_BOOK_SUBS = {"skeleton": (), "spatial-sync": (), "apply-layout": ("--in", "x.json"),
+                 "organic": (), "regen": (), "audit": (), "levels": (), "build": ()}
 
 
 def run(script, *args):
@@ -34,11 +37,7 @@ def run(script, *args):
 
 
 def run_map(*args):
-    return subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-         "--project-root", str(ROOT), *args],
-        capture_output=True, text=True, encoding="utf-8",
-    )
+    return run("atlas_map.py", *args)
 
 
 class BookBeforeSubcommandTest(unittest.TestCase):
@@ -81,9 +80,9 @@ class MissingBookTest(unittest.TestCase):
                 self.assertIn("usage", out)
 
     def test_each_atlas_map_book_subcommand_reports_missing_book(self):
-        for cmd in ("audit", "seed", "levels", "build"):
+        for cmd, extra in MAP_BOOK_SUBS.items():
             with self.subTest(cmd=cmd):
-                r = run_map(cmd)
+                r = run_map(cmd, *extra)
                 out = r.stdout + r.stderr
                 self.assertEqual(r.returncode, 2, f"{cmd}: {out[-300:]}")
                 self.assertIn("--book", out)

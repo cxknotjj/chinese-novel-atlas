@@ -1,8 +1,5 @@
 import json
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -15,7 +12,6 @@ import _map_viewer_harness as harness  # noqa: E402
 import atlas_map  # noqa: E402
 from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
 from novel_atlas.map.overlap import region_contains  # noqa: E402
-from novel_atlas.store import _count, _sha  # noqa: E402
 
 
 def place(pid, name, level, parent=None):
@@ -274,32 +270,6 @@ class MapRegenTest(unittest.TestCase):
                                for j, (ox, oy) in enumerate(pos) if i != j))
         self.assertGreater(len({round(d, 1) for d in nearest}), 5, "相邻间距应自然变化而非等距")
 
-    def test_cli_all_writes_atlas_and_rebuilds_page(self):
-        src = ROOT / "output" / "fictional"
-        with tempfile.TemporaryDirectory() as tmp:
-            book = Path(tmp) / "fictional"
-            shutil.copytree(src, book)
-            before = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
-            done = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "map_organic.py"),
-                 "--book", str(book), "--seed", "cli-test", "--all", "--json"],
-                cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
-            self.assertEqual(done.returncode, 0, done.stderr)
-            result = json.loads(done.stdout)
-            self.assertTrue(result["ok"] and result["full"] and result["built"])
-            after = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
-            self.assertNotEqual([(n["x"], n["y"]) for n in before["map_layout"]["nodes"]],
-                                [(n["x"], n["y"]) for n in after["map_layout"]["nodes"]])
-            manifest = json.loads((book / "atlas" / "manifest.json").read_text(encoding="utf-8"))
-            spatial = manifest["slices"]["spatial"]
-            self.assertEqual(spatial["count"], _count(after))
-            self.assertEqual(spatial["sha256"], _sha(after))
-            self.assertTrue((book / "index.html").is_file())
-            check = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "validate.py"), "--book", str(book)],
-                cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
-            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-
 
 class MissingGeometryRegenTest(unittest.TestCase):
     def test_regen_fills_omitted_geometry_and_clears_warnings(self):
@@ -335,7 +305,7 @@ class MissingGeometryRegenTest(unittest.TestCase):
                 "map_layout": layout}
         before = atlas_map.audit_data(data, ROOT)
         self.assertEqual(before["errors"], [])
-        self.assertTrue(any("map_organic.py --all" in w for w in before["warnings"]))
+        self.assertTrue(any("atlas_map.py regen" in w for w in before["warnings"]))
 
         out = regenerate_map_layout(layout, places, seed="geo-test", asset_types={})
         self.assertGreaterEqual(len(out["regions"][0]["polygon"]), 3)
@@ -354,7 +324,7 @@ class MissingGeometryRegenTest(unittest.TestCase):
         data["map_layout"] = out
         after = atlas_map.audit_data(data, ROOT)
         self.assertEqual(after["errors"], [])
-        self.assertFalse(any("map_organic.py --all" in w for w in after["warnings"]),
+        self.assertFalse(any("atlas_map.py regen" in w for w in after["warnings"]),
                          after["warnings"])
 
     def test_missing_polygon_allowed_when_descendant_has_node(self):

@@ -324,7 +324,7 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--project-root` | 字符串 | — | — | Novel Atlas 项目根（含 atlas-kit / scripts） |
+| `--project-root` | 字符串 | — | — | Novel Atlas 项目根（含 atlas-kit / scripts）；默认取脚本所在的项目 |
 
 子命令同样接受顶层 `--book` / `--json`。
 
@@ -332,17 +332,46 @@
 
 无专属参数。
 
-##### `atlas_map.py audit`
-
-无专属参数。
-
-##### `atlas_map.py seed`
+##### `atlas_map.py skeleton`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--levels` | 字符串 | `2` | — | 要补的 level，逗号分隔，默认 2 |
-| `--layer` | 字符串 | `""` | — | 只补指定地图层 id；默认所有当前层 |
-| `--apply` | 开关 | `false` | — | 写入 atlas/spatial.json 与源 spatial.json（存在时） |
+| `--canvas` | 字符串 | — | — | 画布 WxH（如 160x100）；默认保留旧画布或按节点数估算 |
+| `--fresh` | 开关 | `false` | — | 丢弃旧 map_layout 全量重建（含默认 atlas） |
+| `--apply` | 开关 | `false` | — | 写回书根 spatial.json 与 atlas/spatial.json |
+
+##### `atlas_map.py spatial-sync`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--build` | 开关 | `false` | — | 同步后重建页面 |
+
+##### `atlas_map.py apply-layout`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--in` | 字符串 | — | 是 | 编排器导出的 <书名>-map-layout.json 路径 |
+
+##### `atlas_map.py organic`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--regions` | 字符串 | `""` | — | 逗号分隔的 region id；默认全部区域 |
+| `--islands` | `auto` / `on` / `off` | `auto` | — | 岛链：auto 按 regions[].islands（缺省关闭）；on 全部生成；off 全部不生成 |
+| `--bays` | `auto` / `on` / `off` | `auto` | — | 海湾：auto 按 regions[].bays（缺省关闭）；on 全部生成；off 全部不生成 |
+| `--seed` | 字符串 | — | — | 底形种子盐值；不传沿用 region id 派生种子，传入后改变主岛/海湾/小岛形状 |
+
+##### `atlas_map.py regen`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--islands` | `auto` / `on` / `off` | `auto` | — | 岛链：auto 按 regions[].islands（缺省关闭）；on 全部生成；off 全部不生成 |
+| `--bays` | `auto` / `on` / `off` | `auto` | — | 海湾：auto 按 regions[].bays（缺省关闭）；on 全部生成；off 全部不生成 |
+| `--seed` | 字符串 | — | — | 底形种子盐值；不传沿用 region id 派生种子，传入后改变主岛/海湾/小岛形状 |
+
+##### `atlas_map.py audit`
+
+无专属参数。
 
 ##### `atlas_map.py levels`
 
@@ -357,30 +386,6 @@
 | `--out` | 字符串 | `""` | — | 输出目录（默认书目录） |
 | `--name` | 字符串 | `index.html` | — | 输出文件名，默认 index.html（单页档案固定这一个名字） |
 | `--delivery` | `single` / `assets` / `link` | `single` | — | 交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链 |
-
-##### `atlas_map.py apply-layout`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--in` | 字符串 | — | 是 | 编排器导出的 <书名>-map-layout.json 路径 |
-
-##### `atlas_map.py skeleton`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--canvas` | 字符串 | `""` | — | 画布 WxH（如 160x100）；默认保留旧画布或按节点数估算 |
-| `--fresh` | 开关 | `false` | — | 丢弃旧 map_layout 全量重建（含默认 atlas） |
-| `--apply` | 开关 | `false` | — | 写回书根 spatial.json 与 atlas/spatial.json |
-
-##### `atlas_map.py spatial-sync`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--build` | 开关 | `false` | — | 同步后重建页面 |
-
-#### `map_levels.py`
-
-无专属参数。
 
 #### `snapshot.py`
 

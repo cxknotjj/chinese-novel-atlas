@@ -16,6 +16,9 @@ def find_project_root(explicit: str | None) -> Path:
     env = os.environ.get("NOVEL_ATLAS_ROOT")
     if env:
         candidates.append(Path(env))
+    # 本模块所在目录：仓库形态在 scripts/novel_atlas/map/，扁平分发在 <SKILL_DIR>/scripts/，
+    # 向上都会走到同时带 atlas-kit 与 scripts/build.py 的那一层，所以不用区分形态
+    candidates.append(Path(__file__).resolve().parent)
     candidates.append(Path.cwd())
     for cand in candidates:
         cand = cand.expanduser().resolve()

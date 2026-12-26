@@ -198,10 +198,9 @@ class OrganicBoundaryTest(unittest.TestCase):
         self.assertNotEqual(r["polygon"], plain_poly, "regions[].bays=true 挖海湾")
 
     def test_cli_bays_choices(self):
-        import map_organic
-        parser = map_organic.build_parser()
-        self.assertEqual(parser.parse_args(["--book", "b"]).bays, "auto")
-        self.assertEqual(parser.parse_args(["--book", "b", "--bays", "on"]).bays, "on")
+        parser = atlas_map.build_parser()
+        self.assertEqual(parser.parse_args(["--book", "b", "organic"]).bays, "auto")
+        self.assertEqual(parser.parse_args(["--book", "b", "organic", "--bays", "on"]).bays, "on")
 
 
 class LocalBulgeTest(unittest.TestCase):

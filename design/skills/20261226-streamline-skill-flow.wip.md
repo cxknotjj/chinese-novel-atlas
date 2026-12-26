@@ -349,4 +349,13 @@
 - 2026-12-26：第 4 轮后方案更新完毕（新增 4.10、4.11 与准备步），决策点 A–N 全部定稿；编码未开始。
 - 2026-12-26：并行会话的改动已提交（`da2370f`，批次排序与实体合并修复），工作区只剩本方案与 `feature(plan).md` 两处文档改动；此前记录的先后依赖不再存在。
 - 2026-12-26（实现偏离，未经用户确认）：准备步试跑 4.10 的规则，现有文档零误报；但按字面排除「前面是斜杠」的记号后，`python scripts/xxx.py` 这种写法不被检查，而试跑显示 27 个顶层入口都以 `scripts/` 前缀出现在这些文档里（WORKFLOW / README 的代码块几乎全是它），门禁会漏掉它最该拦的提及。规则补一条：`scripts/xxx.py`、`tests/xxx.py` 按精确路径查；其余带目录的路径不查。另加结尾边界（后面不能是字母、数字、下划线），避免 `.pyc` 这类写法被截成 `.py` 误报。
+- 2026-12-26（第 2 步地图入口的实现细节，未经用户确认；行为与 4.1 / 4.2 一致，以下只记方案没写到的取舍）：
+  - `skeleton --json` 在 4.1 列出的字段之外多一个 `skipped`：枚举规则认为该有节点、但层内既没有锚点也找不到空位的地点 id。`preserved` 改为旧 `map_layout` 里除 `nodes` 外的全部顶层键（`regions` 现在也保留，所以进列表）。`fresh` 时 `added` / `removed` / `skipped` 都是空列表。
+  - 增量补上的节点，`layer` / `rank` / `label` 沿用 `enumerate_nodes`，与全量新建同一规则（`layer` 取最近 L1 祖先）。旧 `seed` 对标了 `map_layer` 的 L2 根会把节点归到那一层，增量对齐不做这个区分。
+  - `seed_nodes` 的签名改为 `seed_nodes(layout, places, wanted)`：目标清单由调用方（`enumerate_nodes`）给出，它只负责落位；层归属不再在 `seed.py` 里另算，`_map_root_of` 一并删除。
+  - `--canvas` 写法不对交给 argparse 的 `type=` 报错（退出码 2、带 usage），不再 `SystemExit(文案)`（退出码 1）。
+  - `organic --json` 多一个 `regions`（区块数）；`regen --json` 不再有旧 `--all` 输出里的 `full: true`。
+  - `find_project_root` 的第三个候选是 `map/context.py` 自身所在目录向上找：仓库形态在 `scripts/novel_atlas/map/`，扁平分发在 `<SKILL_DIR>/scripts/`，两种形态都走得到项目根，不必判断形态。
+  - `regen` 与 `spatial-sync --build` 拉起的 `build.py` 在 `--json` 下捕获输出（人读文字不混进 stdout），失败时把子进程 stderr 转到 stderr 再按子进程退出码退出。
+  - `WORKFLOW.md` 流程 E：「可选 · `seed`」改为「可选 · 补节点（`skeleton` 增量对齐）」，「可选 · `map_organic.py --all`」改为「可选 · `organic`」；顺手修了 E0 一处乱码断句（`&#x653E;` 与多余的 `**`）。
 - 2026-12-26（同上，实现偏离，未经用户确认）：补上路径写法后门禁在现有文档上报出 1 处：`references/schema.md:571` 的 `scripts/na_foreshadow_rules.py` 是安装后才有的扁平模块，只存在于 `skills/novel-atlas/scripts/`。路径写法改为相对两个根解析——仓库根与 skill 目录。修正后对现有文档零误报。

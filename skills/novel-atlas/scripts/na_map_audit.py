@@ -275,7 +275,7 @@ def audit_data(data: dict, root: Path) -> dict:
         if poly is None:
             layer_id = r.get("layer")
             if layer_id in place_by_id and levels.get(layer_id) in (1, 2):
-                report.warn("map", f"{where}（{rid}）未写 polygon：几何将由 map_organic.py --all 生成")
+                report.warn("map", f"{where}（{rid}）未写 polygon：几何将由 atlas_map.py regen 生成")
             else:
                 report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
         elif not isinstance(poly, list) or len(poly) < 3 or not all(
@@ -416,7 +416,7 @@ def audit_data(data: dict, root: Path) -> dict:
             "map",
             f"地图未覆盖 {len(uncovered)} 个地点（L1 {lv_count[1]} / L2 {lv_count[2]} / "
             f"L3 {lv_count[3]} / L4 {lv_count[4]}）：示例 {examples}；"
-            "在 nodes 补节点，或跑 atlas_map.py skeleton / seed")
+            "在 nodes 补节点，或跑 atlas_map.py skeleton")
 
     # 势力面：org 必须是实体，places/layer 必须存在，polygon 可缺省（有节点时由脚本生成）。
     political = ml.get("political_regions")
@@ -456,7 +456,7 @@ def audit_data(data: dict, root: Path) -> dict:
                         or any(is_descendant(np, pid, place_by_id) for np in node_places))
                     for pid in (ids or []) if isinstance(pid, str))
                 if has_nodes:
-                    report.warn("map", f"{where} 未写 polygon：几何将由 map_organic.py --all 生成")
+                    report.warn("map", f"{where} 未写 polygon：几何将由 atlas_map.py regen 生成")
                 else:
                     report.err("map", f"{where}.polygon 至少 3 个 [x,y] 点（0–W / 0–H）")
             elif not isinstance(poly, list) or len(poly) < 3 or not all(
@@ -569,7 +569,7 @@ def audit_data(data: dict, root: Path) -> dict:
                     continue
                 if item.get(poly_key) is None:
                     report.warn("map",
-                                f"{where} 未写 {poly_key}：几何将由 map_organic.py --all 生成")
+                                f"{where} 未写 {poly_key}：几何将由 atlas_map.py regen 生成")
                 else:
                     check_points(item.get(poly_key), f"{where} {poly_key}", poly_n)
                 w = item.get("width")
@@ -662,7 +662,7 @@ def audit_data(data: dict, root: Path) -> dict:
                 else:
                     if s.get("x") is None and s.get("y") is None and s.get("layer"):
                         report.warn("map",
-                                    f"{where} 只有 layer、未写 x/y：坐标将由 map_organic.py --all 生成")
+                                    f"{where} 只有 layer、未写 x/y：坐标将由 atlas_map.py regen 生成")
                     elif not in_x(s.get("x")) or not in_y(s.get("y")):
                         report.err("map", f"{where} 无 attach 时 x/y 必须是 0–W / 0–H")
                 if "w" in s and (not is_num(s["w"]) or s["w"] <= 0 or s["w"] > 100):

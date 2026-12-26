@@ -1,8 +1,9 @@
-"""从 places 生成完整 map_layout 骨架（节点清单 / 画布 / 默认视觉字段）。"""
+"""从 places 生成 map_layout 骨架（节点清单 / 画布 / 默认视觉字段），或把已有节点清单对齐 places。"""
 import copy
 import math
 
 from .contracts import CANVAS_MAX, CANVAS_MIN, canvas_valid
+from .seed import seed_nodes
 
 NOTE = "示意坐标、非经纬度、叙事导航用；归一化画布，原点左上，不代表原文精确方位"
 DISCLAIMER = "示意舆图 · 方位与比例非精确"
@@ -63,6 +64,12 @@ def enumerate_nodes(places, canvas):
 
 
 def build_skeleton(places, meta, existing=None, canvas=None, fresh=False):
+    """新建或增量对齐 map_layout。
+
+    没有 existing 或 fresh=True 时全量新建；否则只把 nodes 对齐 places 的枚举结果：
+    已有节点条目（坐标、rank、layer 等）原样保留，缺的补位，地点已消失或不该有节点的
+    删掉。regions 与其余字段一律不动——要重排坐标跑 regen，它本来就不读旧坐标。
+    """
     places = [p for p in places or [] if isinstance(p, dict) and p.get("id")]
     meta = meta if isinstance(meta, dict) else {}
     existing = existing if isinstance(existing, dict) else None
@@ -86,7 +93,11 @@ def build_skeleton(places, meta, existing=None, canvas=None, fresh=False):
                 "note": NOTE, "regions": [], "nodes": nodes, "routes": [],
                 "terrain": {}, "atlas": defaults}
     out = copy.deepcopy(existing)
-    out["canvas"], out["nodes"], out["regions"] = canvas, nodes, []
+    out["canvas"] = canvas
+    wanted = {n["place"] for n in nodes}
+    kept = [n for n in out.get("nodes") or [] if isinstance(n, dict) and n.get("place") in wanted]
+    added, _skipped = seed_nodes(out, places, nodes)
+    out["nodes"] = kept + added
     atlas = copy.deepcopy(out.get("atlas")) if isinstance(out.get("atlas"), dict) else {}
     for k, v in defaults.items():
         atlas.setdefault(k, v)

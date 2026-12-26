@@ -27,7 +27,7 @@ class OptionalMapTest(unittest.TestCase):
 
             r = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-                 "--project-root", str(ROOT), "audit", "--book", td],
+                 "audit", "--book", td],
                 capture_output=True, text=True, encoding="utf-8",
             )
             out = r.stdout + r.stderr

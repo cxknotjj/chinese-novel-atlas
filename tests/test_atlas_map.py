@@ -1,4 +1,4 @@
-"""地图级别审计与 apply-layout 写回。"""
+"""地图入口 atlas_map.py：审计、骨架、同步、底形、重排的 CLI 契约与节点落位。"""
 
 import hashlib
 import json
@@ -13,8 +13,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import atlas_map  # noqa: E402
+from novel_atlas import schema as na_schema  # noqa: E402
+from novel_atlas.map.seed import seed_nodes  # noqa: E402
+from novel_atlas.map.skeleton import enumerate_nodes  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, AtlasStore, _count, _sha, write_atlas  # noqa: E402
 
 FICTIONAL = ROOT / "output" / "fictional"
+ATLAS_MAP = str(ROOT / "scripts" / "atlas_map.py")
 
 
 def P(pid, name, level, parent=None, map_layer=False):
@@ -40,28 +45,33 @@ def layout(regions, nodes):
             "note": "示意坐标，非经纬度", "regions": regions, "nodes": nodes}
 
 
-class ApplyLayoutCliTest(unittest.TestCase):
-    def _book(self, td: Path) -> tuple[Path, dict]:
-        book = td / "book"
-        book.mkdir()
-        shutil.copytree(FICTIONAL / "atlas", book / "atlas")
-        spatial = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
-        layout = spatial["map_layout"]
+def run_map(*args, cwd=None):
+    return subprocess.run([sys.executable, ATLAS_MAP, *args], cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8")
+
+
+def copy_book(td: Path, with_root_spatial: bool = True) -> Path:
+    """把样例书复制进临时目录；with_root_spatial 时按流程补一份书根 spatial.json。"""
+    book = Path(td) / "fictional"
+    shutil.copytree(FICTIONAL, book)
+    if with_root_spatial:
+        sp = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
         (book / "spatial.json").write_text(json.dumps({
             "meta": {"note": "人工证据化整理"},
             "places": [],
-            "spatial_relations": spatial.get("spatial_relations") or [],
-            "map_layout": layout,
+            "spatial_relations": sp.get("spatial_relations") or [],
+            "map_layout": sp["map_layout"],
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return book, layout
+    return book
 
+
+def snapshot(book: Path) -> dict:
+    return {str(p.relative_to(book)): p.read_bytes() for p in book.rglob("*") if p.is_file()}
+
+
+class ApplyLayoutCliTest(unittest.TestCase):
     def _run(self, book: Path, payload: Path):
-        return subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-             "--project-root", str(ROOT), "apply-layout", "--book", str(book),
-             "--in", str(payload)],
-            capture_output=True, text=True, encoding="utf-8",
-        )
+        return run_map("apply-layout", "--book", str(book), "--in", str(payload))
 
     def _snapshot(self, book: Path):
         return {str(p.relative_to(book)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -69,7 +79,8 @@ class ApplyLayoutCliTest(unittest.TestCase):
 
     def test_apply_layout_writes_atlas_and_source_spatial(self):
         with tempfile.TemporaryDirectory() as td:
-            book, layout = self._book(Path(td))
+            book = copy_book(Path(td))
+            layout = json.loads((book / "spatial.json").read_text(encoding="utf-8"))["map_layout"]
             layout["nodes"][0]["x"] = 61.5
             layout["nodes"][0]["y"] = 42.5
             payload = Path(td) / "book-map-layout.json"
@@ -88,7 +99,8 @@ class ApplyLayoutCliTest(unittest.TestCase):
 
     def test_invalid_layout_keeps_files_unchanged(self):
         with tempfile.TemporaryDirectory() as td:
-            book, layout = self._book(Path(td))
+            book = copy_book(Path(td))
+            layout = json.loads((book / "spatial.json").read_text(encoding="utf-8"))["map_layout"]
             layout["nodes"][0]["x"] = 999
             payload = Path(td) / "bad.json"
             payload.write_text(json.dumps({"map_layout": layout}, ensure_ascii=False),
@@ -101,6 +113,8 @@ class ApplyLayoutCliTest(unittest.TestCase):
 
 
 class SeedNodesTest(unittest.TestCase):
+    """seed_nodes 是 skeleton 增量对齐的落位实现：只补不覆盖，层内没有锚点就跳过。"""
+
     def _data(self):
         return {
             "places": [
@@ -120,21 +134,46 @@ class SeedNodesTest(unittest.TestCase):
             },
         }
 
-    def test_seed_adds_missing_nodes_and_keeps_existing(self):
-        added, skipped = atlas_map.seed_nodes(self._data(), levels=(2,), layer="p_yueguo")
-        ids = {n["place"] for n in added}
-        self.assertEqual(ids, {"p_lanzhou", "p_jianzhou"})
-        self.assertEqual(skipped, [])
-        for n in added:
-            self.assertEqual(n["layer"], "p_yueguo")
-            self.assertTrue(0 <= n["x"] <= 100 and 0 <= n["y"] <= 100)
+    def _wanted(self, data):
+        ml = data["map_layout"]
+        return enumerate_nodes(data["places"], ml["canvas"])
 
-    def test_seed_does_not_touch_other_layers(self):
+    def test_seed_adds_missing_nodes_around_parent_and_skips_anchorless(self):
         data = self._data()
-        data["map_layout"]["regions"].append(R("r_dalu", "大陆A", "p_dalu"))
-        data["map_layout"]["nodes"].append(N("p_dalu", "p_dalu"))
-        added, _ = atlas_map.seed_nodes(data, levels=(2,), layer="p_yueguo")
-        self.assertNotIn("p_xiguo", {n["place"] for n in added})
+        before = json.dumps(data["map_layout"]["nodes"], ensure_ascii=False)
+        added, skipped = seed_nodes(data["map_layout"], data["places"], self._wanted(data))
+        self.assertEqual({n["place"] for n in added}, {"p_lanzhou", "p_jianzhou"})
+        # 溪国的父级没有节点、所在层既没有多边形也没有同层节点：没有锚点，跳过并说明
+        self.assertEqual([pid for pid, _why in skipped], ["p_xiguo"])
+        self.assertIn("锚点", skipped[0][1])
+        for n in added:
+            self.assertEqual((n["layer"], n["rank"], n["label"]), ("p_dalu", 2, True))
+            self.assertTrue(0 <= n["x"] <= 100 and 0 <= n["y"] <= 100, n)
+            self.assertGreaterEqual(((n["x"] - 5) ** 2 + (n["y"] - 5) ** 2) ** 0.5, 4.5)
+        self.assertNotEqual({(n["x"], n["y"]) for n in added}, {(5, 5)})
+        # 只补不覆盖：现有节点原样不动
+        self.assertEqual(json.dumps(data["map_layout"]["nodes"], ensure_ascii=False), before)
+
+    def test_seed_falls_back_to_layer_polygon_then_sibling_nodes(self):
+        data = self._data()
+        ml = data["map_layout"]
+        # 层里有多边形：父级没有节点的地点落在多边形内
+        ml["regions"].append(R("r_dalu", "大陆A", "p_dalu",
+                               polygon=[[0, 60], [40, 60], [40, 100], [0, 100]]))
+        added, skipped = seed_nodes(ml, data["places"], self._wanted(data))
+        self.assertEqual(skipped, [])
+        xiguo = next(n for n in added if n["place"] == "p_xiguo")
+        self.assertTrue(0 <= xiguo["x"] <= 40 and 60 <= xiguo["y"] <= 100, xiguo)
+
+        # 没有多边形：以同层已有节点为锚点
+        ml["regions"].pop()
+        data["places"].append(P("p_linjuo", "邻国", 2, "p_dalu"))
+        ml["nodes"].append(N("p_linjuo", "p_dalu", 70, 80))
+        added, skipped = seed_nodes(ml, data["places"], self._wanted(data))
+        self.assertEqual(skipped, [])
+        xiguo = next(n for n in added if n["place"] == "p_xiguo")
+        self.assertGreaterEqual(((xiguo["x"] - 70) ** 2 + (xiguo["y"] - 80) ** 2) ** 0.5, 4.5)
+        self.assertLessEqual(((xiguo["x"] - 70) ** 2 + (xiguo["y"] - 80) ** 2) ** 0.5, 45)
 
 
 class SpatialAuditTest(unittest.TestCase):
@@ -296,10 +335,7 @@ class SpatialSyncCliTest(unittest.TestCase):
         return book
 
     def _run(self, book: Path, *args):
-        return subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-             "--project-root", str(ROOT), "spatial-sync", "--book", str(book), *args],
-            capture_output=True, text=True, encoding="utf-8")
+        return run_map("spatial-sync", "--book", str(book), *args)
 
     @staticmethod
     def _snapshot(book: Path):
@@ -369,6 +405,66 @@ class SpatialSyncCliTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertTrue((book / "index.html").is_file())
 
+    def test_build_flag_with_json_keeps_stdout_one_json(self):
+        """--build 会拉起 build.py 子进程：它的输出不能混进 --json 的 stdout。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            proc = self._run(book, "--build", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+            doc = json.loads(proc.stdout)
+            self.assertEqual(doc["command"], "atlas_map spatial-sync")
+            self.assertEqual(doc["root"], str(book / "spatial.json"))
+            self.assertTrue((book / "index.html").is_file())
+
+
+class OrganicRegenCliTest(unittest.TestCase):
+    """底形与整图重生成：organic 只动 regions[]，regen 写回两份 spatial 并重建页面。"""
+
+    def test_organic_only_rewrites_the_named_regions_in_place(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            atlas_bytes = (book / "atlas" / "spatial.json").read_bytes()
+            before = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
+            proc = run_map("organic", "--book", str(book), "--regions", "r_dongyu", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            doc = json.loads(proc.stdout)
+            after = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
+            self.assertEqual(doc["changed"], ["r_dongyu"])
+            self.assertEqual(doc["path"], str(book / "spatial.json"))
+            self.assertEqual(doc["regions"], len(after["map_layout"]["regions"]))
+            self.assertEqual(after["map_layout"]["nodes"], before["map_layout"]["nodes"])
+            old, new = (next(r for r in ml["map_layout"]["regions"] if r["id"] == "r_dongyu")
+                        for ml in (before, after))
+            self.assertNotEqual(new, old)
+            # organic 只写它读到的那一份：atlas/spatial.json 原样不动
+            self.assertEqual((book / "atlas" / "spatial.json").read_bytes(), atlas_bytes)
+
+    def test_regen_writes_atlas_and_rebuilds_page(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            before = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            proc = run_map("regen", "--book", str(book), "--seed", "cli-test", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            result = json.loads(proc.stdout)
+            self.assertTrue(result["ok"] and result["built"])
+            after = json.loads((book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
+            self.assertEqual((result["nodes"], result["regions"]),
+                             (len(after["map_layout"]["nodes"]),
+                              len(after["map_layout"]["regions"])))
+            self.assertNotEqual([(n["x"], n["y"]) for n in before["map_layout"]["nodes"]],
+                                [(n["x"], n["y"]) for n in after["map_layout"]["nodes"]])
+            manifest = json.loads(
+                (book / "atlas" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["slices"]["spatial"],
+                             {"file": "spatial.json", "count": _count(after),
+                              "sha256": _sha(after)})
+            self.assertTrue((book / "spatial.json").is_file())
+            self.assertTrue((book / "index.html").is_file())
+            check = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "validate.py"), "--book", str(book)],
+                cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
 
 class GeometryOptionalAuditTest(unittest.TestCase):
     def _data(self):
@@ -414,7 +510,7 @@ class GeometryOptionalAuditTest(unittest.TestCase):
         self.assertIn("terrain.rivers[0] 未写 points", joined)
         self.assertIn("terrain.lakes[0] 未写 polygon", joined)
         self.assertIn("atlas.stamps[0] 只有 layer、未写 x/y", joined)
-        self.assertEqual(joined.count("map_organic.py --all 生成"), 6)
+        self.assertEqual(joined.count("atlas_map.py regen 生成"), 6)
 
     def test_unresolvable_or_written_bad_geometry_still_errors(self):
         data = self._data()
@@ -434,6 +530,105 @@ class GeometryOptionalAuditTest(unittest.TestCase):
         data["map_layout"]["political_regions"][0]["places"] = []
         joined = "\n".join(atlas_map.audit_data(data, ROOT)["errors"])
         self.assertIn("political_regions[0].polygon 至少 3 个", joined)
+
+
+class MapEntryContractTest(unittest.TestCase):
+    """地图只有一个入口：流程的每一步对应它的一个子命令，公共参数口径一致。"""
+    BOOK_SUBS = ("skeleton", "spatial-sync", "apply-layout", "organic", "regen",
+                 "audit", "levels", "build")
+    #: 子命令之外必须补的必填参数
+    EXTRA = {"apply-layout": ("--in", "x.json"), "build": ("--out", "site")}
+
+    def test_subcommands_are_the_map_flow(self):
+        subs = sorted(na_schema.subparsers_of(atlas_map.build_parser()))
+        self.assertEqual(subs, sorted(("info", *self.BOOK_SUBS)))
+
+    def test_project_root_is_derived_from_the_script(self):
+        """不带 --project-root、cwd 也不在仓库里，仍能定位到脚本所在的项目根。"""
+        with tempfile.TemporaryDirectory() as td:
+            info = run_map("info", cwd=td)
+            self.assertEqual(info.returncode, 0, info.stdout + info.stderr)
+            self.assertIn("project", info.stdout)
+            levels = run_map("--book", str(FICTIONAL), "levels", cwd=td)
+            self.assertEqual(levels.returncode, 0, levels.stdout + levels.stderr)
+            self.assertEqual(json.loads(levels.stdout)["global"], "M1")
+
+    def test_every_book_subcommand_requires_book(self):
+        for sub in self.BOOK_SUBS:
+            with self.subTest(sub=sub):
+                proc = run_map(sub, *self.EXTRA.get(sub, ()))
+                out = proc.stdout + proc.stderr
+                self.assertEqual(proc.returncode, 2, out[-300:])
+                self.assertIn("--book", out)
+                self.assertIn("usage", out)
+
+    def test_canvas_malformed_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            before = snapshot(book)
+            proc = run_map("skeleton", "--book", str(book), "--canvas", "abc", "--apply")
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("--canvas", proc.stdout + proc.stderr)
+            self.assertEqual(snapshot(book), before)
+
+    def test_precondition_failure_exits_one_without_writing(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td), with_root_spatial=False)
+            data = AtlasStore(book, needs=ALL_DOMAINS).data
+            data.pop("map_layout", None)
+            write_atlas(book, data)
+            before = snapshot(book)
+            for sub in ("organic", "regen"):
+                with self.subTest(sub=sub):
+                    proc = run_map(sub, "--book", str(book))
+                    self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                    self.assertIn("map_layout", proc.stdout + proc.stderr)
+            self.assertEqual(snapshot(book), before)
+
+
+class MapJsonEnvelopeTest(unittest.TestCase):
+    """--json 下 stdout 只有一个 JSON，外壳四键与其余入口一致。"""
+    CASES = (("skeleton", ()), ("spatial-sync", ()), ("apply-layout", ("--in", "{payload}")),
+             ("organic", ()), ("regen", ()), ("audit", ()), ("levels", ()))
+
+    def test_every_book_subcommand_emits_the_envelope(self):
+        for sub, extra in self.CASES:
+            with self.subTest(sub=sub), tempfile.TemporaryDirectory() as td:
+                book = copy_book(Path(td))
+                payload = Path(td) / "layout.json"
+                payload.write_text(json.dumps({"map_layout": json.loads(
+                    (book / "spatial.json").read_text(encoding="utf-8"))["map_layout"]}),
+                    encoding="utf-8")
+                args = [a.format(payload=payload, out=Path(td) / "site") for a in extra]
+                proc = run_map(sub, "--book", str(book), *args, "--json")
+                self.assertIn(proc.returncode, (0, 1), proc.stderr[-400:])
+                doc = json.loads(proc.stdout)
+                self.assertEqual({k: doc[k] for k in ("ok", "status", "command", "book")}, {
+                    "ok": proc.returncode == 0,
+                    "status": "ok" if proc.returncode == 0 else "needs_attention",
+                    "command": f"atlas_map {sub}", "book": str(book)})
+
+    def test_audit_envelope_carries_findings_and_exit_code(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            data = AtlasStore(book, needs=ALL_DOMAINS).data
+            data["map_layout"]["nodes"][0]["x"] = 999
+            write_atlas(book, data)
+            proc = run_map("audit", "--book", str(book), "--json")
+            self.assertEqual(proc.returncode, 1, proc.stderr[-400:])
+            doc = json.loads(proc.stdout)
+            self.assertEqual((doc["ok"], doc["status"]), (False, "needs_attention"))
+            self.assertTrue(any("0–W / 0–H" in e for e in doc["errors"]), doc["errors"])
+            self.assertEqual(doc["stats"]["nodes"], 6)
+
+    def test_clean_audit_exits_zero_with_findings_lists(self):
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            proc = run_map("audit", "--book", str(book), "--json")
+            self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+            doc = json.loads(proc.stdout)
+            self.assertEqual(doc["errors"], [])
+            self.assertIsInstance(doc["warnings"], list)
 
 
 if __name__ == "__main__":

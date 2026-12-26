@@ -1,4 +1,4 @@
-"""map_layout 骨架生成：节点枚举 / 画布 / fresh 与重建 / CLI 与覆盖审计。"""
+"""map_layout 骨架：节点枚举 / 画布 / 全量新建与增量对齐 / CLI 与覆盖审计。"""
 
 import copy
 import json
@@ -15,7 +15,8 @@ import atlas_map  # noqa: E402
 from novel_atlas.map.skeleton import (_estimate_canvas,  # noqa: E402
                                      build_skeleton, enumerate_nodes)
 from novel_atlas.map.spatial_io import write_spatial  # noqa: E402
-from novel_atlas.store import ALL_DOMAINS, AtlasStore, _count, _sha  # noqa: E402
+from novel_atlas.store import (ALL_DOMAINS, AtlasStore, _count, _sha,  # noqa: E402
+                               write_atlas)
 
 FICTIONAL = ROOT / "output" / "fictional"
 
@@ -109,13 +110,15 @@ class SkeletonUnitTest(unittest.TestCase):
         self.assertNotIn("stamps", layout["atlas"])
         self.assertTrue(all(n["place"] != "p_old" for n in layout["nodes"]))
 
-    def test_rebuild_preserves_semantic_and_visual_fields(self):
-        existing = {
+    def _existing(self):
+        return {
             "mode": "schematic", "canvas": [240, 100], "canvasMode": "free",
             "note": "自定义说明（示意）",
             "regions": [{"id": "r_old", "name": "甲", "shape": "land", "layer": "p_land",
-                         "polygon": [[0, 0], [1, 0], [1, 1]]}],
-            "nodes": [{"place": "p_old", "x": 1, "y": 1, "layer": "p_land"}],
+                         "polygon": [[0, 0], [240, 0], [240, 100], [0, 100]]}],
+            "nodes": [{"place": "p_a", "x": 20, "y": 30, "layer": "p_land", "rank": 1,
+                       "label": False, "marker": "手工键"},
+                      {"place": "p_old", "x": 1, "y": 1, "layer": "p_land", "rank": 2}],
             "terrain": {"ridges": [{"name": "旧山", "region": "r_land"},
                                    {"name": "旧山2", "points": [[1, 1], [2, 2]]}]},
             "routes": [{"s": "p_a", "t": "p_a1", "kind": "road", "label": "旧路"}],
@@ -127,14 +130,25 @@ class SkeletonUnitTest(unittest.TestCase):
                       "stamps": [{"asset": "terrain_peak_01", "layer": "p_land"}],
                       "stampPolicy": "all"},
         }
+
+    def test_incremental_keeps_existing_nodes_and_every_other_field(self):
+        """已有 map_layout 时默认增量对齐：这是「编排过又补了地点」的书不丢手工坐标的依据。"""
+        existing = self._existing()
         before = copy.deepcopy(existing)
         layout = build_skeleton(self._places(), {"title": "测试书"}, existing=existing)
         self.assertEqual(existing, before, "build_skeleton 不应修改入参")
         self.assertEqual(layout["canvas"], [240, 100], "未传 canvas 时保留旧画布")
         self.assertEqual(layout["canvasMode"], "free")
-        self.assertEqual(layout["regions"], [], "重建模式应清空 regions")
-        self.assertEqual({n["place"] for n in layout["nodes"]},
-                         {"p_lone", "p_a", "p_a1", "p_a2", "p_orphan"})
+        self.assertEqual(layout["regions"], existing["regions"], "regions 一律不动")
+        nodes = {n["place"]: n for n in layout["nodes"]}
+        # p_old 的地点已不存在：删掉；p_lone / p_orphan 所在层没有多边形也没有同层节点：不补
+        self.assertEqual(set(nodes), {"p_a", "p_a1", "p_a2"})
+        self.assertEqual(nodes["p_a"], existing["nodes"][0],
+                         "已有节点条目（坐标、rank、label、自定义键）原样保留")
+        for pid, rank in (("p_a1", 2), ("p_a2", 3)):
+            self.assertEqual((nodes[pid]["layer"], nodes[pid]["rank"], nodes[pid]["label"]),
+                             ("p_land", rank, True))
+        self.assertNotEqual((nodes["p_a1"]["x"], nodes["p_a1"]["y"]), (20, 30))
         for key in ("terrain", "routes", "political_regions", "time_slices",
                     "note", "detailView", "custom_top"):
             self.assertEqual(layout[key], existing[key], key)
@@ -148,20 +162,15 @@ class SkeletonUnitTest(unittest.TestCase):
                                     existing=existing, canvas=[160, 100])
         self.assertEqual(overridden["canvas"], [160, 100])
 
-    def test_rebuild_is_idempotent_and_complete(self):
+    def test_incremental_is_idempotent_and_keeps_coordinates(self):
         places = self._places()
         first = build_skeleton(places, {"title": "测试书"})
         second = build_skeleton(places, {"title": "测试书"}, existing=first)
         self.assertEqual(second, first)
-        # 已有完整节点的书重建后节点集合不变（只把坐标重置为占位）
-        full = copy.deepcopy(first)
-        for i, n in enumerate(full["nodes"]):
+        for i, n in enumerate(first["nodes"]):
             n["x"], n["y"] = 10 + i, 20 + i
-        rebuilt = build_skeleton(places, {"title": "测试书"}, existing=full)
-        self.assertEqual({n["place"] for n in rebuilt["nodes"]},
-                         {n["place"] for n in full["nodes"]})
-        self.assertEqual({(n["x"], n["y"]) for n in rebuilt["nodes"]},
-                         {(50.0, 50.0)}, "重建后坐标为画布中心占位")
+        again = build_skeleton(places, {"title": "测试书"}, existing=first)
+        self.assertEqual(again["nodes"], first["nodes"], "已编排的坐标不能被重置")
 
     def test_empty_places_and_meta_fallback(self):
         layout = build_skeleton([], {})
@@ -217,7 +226,7 @@ class CoverageAuditTest(unittest.TestCase):
         self.assertIn("p_d", msg)
         self.assertNotIn("p_v", msg, "virtual 地点不计入")
         self.assertNotIn("p_a", msg)
-        self.assertIn("skeleton / seed", msg)
+        self.assertIn("atlas_map.py skeleton", msg)
 
     def test_region_layer_and_nodes_cover_everything(self):
         data = self._data()
@@ -275,8 +284,7 @@ class SkeletonCliTest(unittest.TestCase):
 
     def _run(self, book: Path, *args):
         return subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"),
-             "--project-root", str(ROOT), *args, "--book", str(book)],
+            [sys.executable, str(ROOT / "scripts" / "atlas_map.py"), *args, "--book", str(book)],
             capture_output=True, text=True, encoding="utf-8")
 
     @staticmethod
@@ -297,9 +305,13 @@ class SkeletonCliTest(unittest.TestCase):
                              {"L1": 0, "L2": 1, "L3": 4, "L4": 0})
             self.assertEqual(result["canvas"], [100, 100])
             self.assertIn("terrain", result["preserved"])
+            self.assertIn("regions", result["preserved"])
+            # 有下辖的 L1 由区块承载：样例里它的节点按枚举规则移除
+            self.assertEqual((result["added"], result["removed"], result["skipped"]),
+                             ([], ["p_dongyu"], []))
             self.assertEqual(self._snapshot(book), before)
 
-    def test_apply_writes_both_spatial_and_manifest(self):
+    def test_apply_keeps_existing_nodes_and_every_other_field(self):
         with tempfile.TemporaryDirectory() as td:
             book = self._book(Path(td))
             before_root = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
@@ -309,6 +321,8 @@ class SkeletonCliTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             result = json.loads(proc.stdout)
             self.assertTrue(result["applied"])
+            self.assertEqual((result["root"], result["atlas"]),
+                             (str(book / "spatial.json"), str(book / "atlas" / "spatial.json")))
             root = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
             atlas = json.loads(
                 (book / "atlas" / "spatial.json").read_text(encoding="utf-8"))
@@ -317,8 +331,12 @@ class SkeletonCliTest(unittest.TestCase):
             self.assertEqual(root["meta"], before_root["meta"])
             self.assertEqual(root["places"], before_root["places"])
             self.assertEqual(root["spatial_relations"], before_root["spatial_relations"])
-            self.assertEqual(len(root["map_layout"]["nodes"]), 5)
-            self.assertEqual(root["map_layout"]["regions"], [])
+            kept = {n["place"]: n for n in before_atlas["map_layout"]["nodes"]
+                    if n["place"] != "p_dongyu"}
+            self.assertEqual({n["place"]: n for n in root["map_layout"]["nodes"]}, kept,
+                             "已有节点条目逐字段保留")
+            self.assertEqual(root["map_layout"]["regions"],
+                             before_atlas["map_layout"]["regions"], "regions 不动")
             self.assertEqual(root["map_layout"]["nodes"], atlas["map_layout"]["nodes"])
             self.assertEqual(atlas["spatial_relations"],
                              before_atlas.get("spatial_relations") or [])
@@ -332,12 +350,37 @@ class SkeletonCliTest(unittest.TestCase):
                              old_ml["atlas"]["stamps"])
             self.assertIn("compass", atlas["map_layout"]["atlas"])
 
+    def test_apply_adds_new_place_next_to_its_parent(self):
+        """编排过又补了地点：只补缺失节点，已有坐标一个不动。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = self._book(Path(td))
+            before = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
+            data = AtlasStore(book, needs=ALL_DOMAINS).data
+            data["places"].append({"id": "p_new", "name": "新地点", "level": 3,
+                                   "branch": "continent", "parent": "p_qingyunshan",
+                                   "first_ch": 3, "desc": "", "attrs": {}})
+            write_atlas(book, data)
+            proc = self._run(book, "skeleton", "--apply", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            result = json.loads(proc.stdout)
+            self.assertEqual((result["added"], result["skipped"]), (["p_new"], []))
+            after = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
+            old_nodes = {n["place"]: n for n in before["map_layout"]["nodes"] if n["place"] != "p_dongyu"}
+            new_nodes = {n["place"]: n for n in after["map_layout"]["nodes"]}
+            self.assertEqual({pid: new_nodes[pid] for pid in old_nodes}, old_nodes)
+            added = new_nodes["p_new"]
+            self.assertEqual((added["layer"], added["rank"], added["label"]), ("p_dongyu", 2, True))
+            self.assertNotIn((added["x"], added["y"]), {(n["x"], n["y"]) for n in old_nodes.values()})
+
     def test_fresh_resets_layout_and_uses_canvas(self):
         with tempfile.TemporaryDirectory() as td:
             book = self._book(Path(td))
             proc = self._run(book, "skeleton", "--fresh", "--canvas", "160x100",
                              "--apply", "--json")
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            result = json.loads(proc.stdout)
+            self.assertTrue(result["fresh"])
+            self.assertEqual((result["added"], result["removed"], result["skipped"]), ([], [], []))
             root = json.loads((book / "spatial.json").read_text(encoding="utf-8"))
             ml = root["map_layout"]
             self.assertEqual(ml["canvas"], [160, 100])
@@ -368,7 +411,7 @@ class SkeletonCliTest(unittest.TestCase):
             book = self._book(Path(td))
             before = self._snapshot(book)
             proc = self._run(book, "skeleton", "--canvas", "abc", "--apply")
-            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
             self.assertIn("--canvas", proc.stdout + proc.stderr)
             self.assertEqual(self._snapshot(book), before)
 

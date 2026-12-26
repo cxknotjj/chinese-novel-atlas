@@ -1,4 +1,4 @@
-"""可变画布（宽画布）：契约、校验、seed / regen 与 viewer 模型按 canvas 宽高工作。"""
+"""可变画布（宽画布）：契约、校验、落位 / regen 与 viewer 模型按 canvas 宽高工作。"""
 
 import sys
 import unittest
@@ -13,6 +13,7 @@ import atlas_map  # noqa: E402
 from novel_atlas.map.contracts import canvas_size, canvas_valid, render_markdown  # noqa: E402
 from novel_atlas.map.regen import regenerate_map_layout  # noqa: E402
 from novel_atlas.map.seed import seed_nodes  # noqa: E402
+from novel_atlas.map.skeleton import enumerate_nodes  # noqa: E402
 
 NODE = harness.NODE
 
@@ -110,8 +111,10 @@ class WideCanvasModelTest(unittest.TestCase):
 class WideCanvasGenTest(unittest.TestCase):
     def test_seed_places_inside_wide_canvas(self):
         data = wide_book()
-        data["map_layout"]["nodes"] = [node("p_land", 120, 50, rank=1)]
-        added, skipped = seed_nodes(data, levels=(2, 3))
+        layout = data["map_layout"]
+        layout["nodes"] = [node("p_land", 120, 50, rank=1)]
+        wanted = enumerate_nodes(data["places"], layout["canvas"])
+        added, skipped = seed_nodes(layout, data["places"], wanted)
         self.assertFalse(skipped, skipped)
         self.assertEqual({a["place"] for a in added}, {"p_guo", "p_a", "p_b"})
         for a in added:

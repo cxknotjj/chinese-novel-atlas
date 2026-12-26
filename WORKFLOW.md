@@ -27,7 +27,7 @@
 前置自检（装完先跑一次，能列出资产即安装正常）：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" info
+python "<SKILL_DIR>/scripts/atlas_map.py" info
 ```
 
 书目录长这样，后续脚本都只认 `--book "output/{书名}"` 这一层：
@@ -879,12 +879,12 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 
 # 流程 E · map：地图编排与渲染
 
-前置：`atlas/places.json`、`atlas/meta.json`、`atlas-kit/manifest.json`。所有 `atlas_map.py` 命令带 `--project-root "<SKILL_DIR>"`（或先 cd 到 skill 目录 / 设 `NOVEL_ATLAS_ROOT`）。**不要用图片生成模型画地图**——改的是 `spatial.json` 的 `map_layout`，由渲染器画。本流程分 8 个子阶段：执行前还没有书根 `spatial.json`（也没有 `map_layout`），E1 生成骨架后才成为编辑源，E3/E4 写回并同步到 `atlas/spatial.json`。
+前置：`atlas/places.json`、`atlas/meta.json`、`atlas-kit/manifest.json`。地图只有 `atlas_map.py` 一个入口，流程的每一步对应它的一个子命令；它默认从脚本自身位置找项目根，任何目录下执行都不用传 `--project-root`。**不要用图片生成模型画地图**——改的是 `spatial.json` 的 `map_layout`，由渲染器画。本流程分 8 个子阶段：执行前还没有书根 `spatial.json`（也没有 `map_layout`），E1 生成骨架后才成为编辑源，E3/E4 写回并同步到 `atlas/spatial.json`。
 
 ## E0 · 读世界数据与判级别（脚本 + 模型）
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --book "<书目录>"
+python "<SKILL_DIR>/scripts/atlas_map.py" levels --book "<书目录>"
 ```
 
 - **输入**：`atlas/places.json`、`atlas/meta.json`、`atlas-kit/manifest.json`
@@ -892,20 +892,24 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" levels --
 - **中间文件 / 日志**：无
 - **模型输出**：地图级别（M0–M4）与层结构判断、`map_layer` 标记建议
 - **脚本输出**：无文件（stdout：`levels` / `info`）
-- **脚本文件**：`scripts/atlas_map.py`（`info` / `levels`）、`scripts/map_levels.py`
+- **脚本文件**：`scripts/atlas_map.py`（`info` / `levels`）
 
-places 是节点来源；`spatial_relations` 只记原文有证据的方向/距离（没有就留空，不反推经纬度）；`map_layout` 是示意 2D，只按 parent 包含关系摆&#x653E;**。M0 无坐标 → M1 拓扑/示意 → M2 ≥3 条方向/距离证据 → M3 多层 → M4 时态。不为「看起来高级」硬造证据。**
+places 是节点来源；`spatial_relations` 只记原文有证据的方向/距离（没有就留空，不反推经纬度）；`map_layout` 是示意 2D，只按 parent 包含关系摆放。M0 无坐标 → M1 拓扑/示意 → M2 ≥3 条方向/距离证据 → M3 多层 → M4 时态。不为「看起来高级」硬造证据。
 
 ## E1 · 生成骨架（脚本）
 
-- **输入**：`atlas/places.json`、`atlas/meta.json`
+```bash
+python "<SKILL_DIR>/scripts/atlas_map.py" skeleton --book "<书目录>" --apply
+```
+
+- **输入**：`atlas/places.json`、`atlas/meta.json`、已有的书根 `spatial.json`（有则读）
 - **产物**：书根 `spatial.json`（`map_layout`：节点清单、画布、默认 `atlas`）
 - **中间文件 / 日志**：无
 - **模型输出**：无
 - **脚本输出**：书根 `spatial.json`、`atlas/spatial.json`（`--apply` 时）
-- **脚本文件**：`scripts/atlas_map.py`（`skeleton`）、`scripts/novel_atlas/map/skeleton.py`
+- **脚本文件**：`scripts/atlas_map.py`（`skeleton`）、`scripts/novel_atlas/map/skeleton.py`、`scripts/novel_atlas/map/seed.py`
 
-按 `places` 全量枚举节点（跳过 `virtual` 与有下辖的 L1；其余含 L3/L4 全进），画布按节点数估算，`regions` 留空交给 E4 生成；模型无需手写节点清单。
+按 `places` 全量枚举节点（跳过 `virtual` 与有下辖的 L1；其余含 L3/L4 全进），画布按节点数估算，`regions` 留空交给 E4 生成；模型无需手写节点清单。已有 `map_layout` 时默认**增量对齐**：已有节点条目（坐标、`rank` / `label` / `layer`）原样保留，缺的地点围绕父级节点补上，地点已消失或不该有节点的删掉，`regions` 与其余字段不动——编排过又补了地点的书靠这一步补节点，不丢手工坐标。`--fresh` 才全量重建；要重排坐标跑 E4。
 
 
 ## E2 · 补语义与美术字段（模型）
@@ -922,7 +926,7 @@ places 是节点来源；`spatial_relations` 只记原文有证据的方向/距�
 ## E3 · 校验与同步（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" spatial-sync --book "<书目录>"
+python "<SKILL_DIR>/scripts/atlas_map.py" spatial-sync --book "<书目录>"
 ```
 
 - **输入**：书根 `spatial.json`
@@ -937,22 +941,22 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" spatial-s
 ## E4 · 生成几何与区块（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/map_organic.py" --book "<书目录>" --seed <种子> --all
+python "<SKILL_DIR>/scripts/atlas_map.py" regen --book "<书目录>" --seed <种子>
 ```
 
-- **输入**：书根 `spatial.json`、`atlas/places.json`、`atlas-kit/manifest.json`
+- **输入**：书根 `spatial.json`、`atlas/places.json`、`atlas/relations.json`、`atlas-kit/manifest.json`
 - **产物**：书根 `spatial.json`（几何字段）、`atlas/spatial.json`、`atlas/manifest.json`、`index.html`
 - **中间文件 / 日志**：无
 - **模型输出**：无（几何由脚本生成）
 - **脚本输出**：书根 `spatial.json`、`atlas/spatial.json`、`atlas/manifest.json`、`index.html`
-- **脚本文件**：`scripts/map_organic.py`、`scripts/novel_atlas/map/regen.py` / `organic.py` / `derived.py`、`scripts/build.py`（内部调用）
+- **脚本文件**：`scripts/atlas_map.py`（`regen`）、`scripts/novel_atlas/map/regen.py` / `organic.py` / `derived.py`、`scripts/build.py`（内部调用）
 
-重排节点、生成 L1/L2 有机区块底形与 `regions` / `political_regions` / `terrain` / 自由 `stamps` 坐标、`routes[].curve`，写回两份 spatial 与 manifest 并重建页面。
+重排节点、生成 L1/L2 有机区块底形与 `regions` / `political_regions` / `terrain` / 自由 `stamps` 坐标、`routes[].curve`，写回两份 spatial 与 manifest 并重建页面。写回前先过地图审计与全量校验，有错误不写任何文件。
 
 ## E5 · 审计与校验（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" audit --book "<书目录>"
+python "<SKILL_DIR>/scripts/atlas_map.py" audit --book "<书目录>"
 python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 ```
 
@@ -970,7 +974,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 ## E6 · 构建页面（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --book "<书目录>"
+python "<SKILL_DIR>/scripts/atlas_map.py" build --book "<书目录>"
 ```
 
 - **输入**：`atlas/*`、`template/*`、`atlas-kit/`
@@ -995,16 +999,16 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 
 **发布边界**：地图 PNG/SVG 是传播物，`map_layout` 是唯一可编辑源，不要把导出图 OCR 回数据。字段细则见 `references/schema-spatial.md` / `web-contract.md` / `style-and-qa.md`。
 
-## 可选 · `seed`（补节点）
+## 可选 · 补节点（`skeleton` 增量对齐）
 
-给已有地图层补缺失节点（默认只预览，`--apply` 才写回），不覆盖已有坐标。
+已有地图补了地点后重跑 E1 的 `skeleton`：默认只预览（列出保留 / 新增 / 移除 / 未落位），`--apply` 才写回，已有坐标一律不动。
 
-- **输入**：`atlas/places.json` + 现有 `spatial.json`
-- **产物**：书根/atlas `spatial.json` 补 `nodes`（`--apply` 才写）
+- **输入**：`atlas/places.json` + 现有书根 `spatial.json`
+- **产物**：书根/atlas `spatial.json` 的 `nodes`（`--apply` 才写）
 - **中间文件 / 日志**：无
-- **模型输出**：确认是否补/指定 `--levels`
-- **脚本输出**：书根 `spatial.json`、`atlas/spatial.json`（`--apply` 时）
-- **脚本文件**：`scripts/atlas_map.py`（`seed`）
+- **模型输出**：看过预览后决定是否 `--apply`
+- **脚本输出**：stdout（预览）；书根 `spatial.json`、`atlas/spatial.json`（`--apply` 时）
+- **脚本文件**：`scripts/atlas_map.py`（`skeleton`）、`scripts/novel_atlas/map/seed.py`
 
 ## 可选 · 势力面 `political_regions`
 
@@ -1026,18 +1030,18 @@ python "<SKILL_DIR>/scripts/atlas_map.py" --project-root "<SKILL_DIR>" build --b
 - **中间文件 / 日志**：无
 - **模型输出**：据结果判断层结构
 - **脚本输出**：无文件（stdout M0–M4）
-- **脚本文件**：`scripts/atlas_map.py`（`levels`）、`scripts/map_levels.py`
+- **脚本文件**：`scripts/atlas_map.py`（`levels`）
 
-## 可选 · `map_organic.py --all`（重排/生成区块底形，配套 `skeleton` / `spatial-sync`）
+## 可选 · `organic`（只生成区块底形，不重排节点）
 
-重排全部节点、生成 L1/L2 有机区块底形与地形/路线/势力面几何，写回两份 spatial 并重建页面。
+为子树内有坐标节点的 L1 与所有 L2 地点补固定有机底形（`--regions` 可指定区块），只写书根 `spatial.json` 的 `regions[]`；之后跑 E3 同步。整图重排用 E4 的 `regen`。
 
 - **输入**：书根 `spatial.json` + `atlas/places.json`
-- **产物**：书根 `spatial.json` + `atlas/spatial.json` + `index.html`
+- **产物**：书根 `spatial.json`（`regions[]`）
 - **中间文件 / 日志**：无
 - **模型输出**：无（几何由脚本）
-- **脚本输出**：书根 `spatial.json`、`atlas/spatial.json`、`atlas/manifest.json`、`index.html`
-- **脚本文件**：`scripts/map_organic.py`
+- **脚本输出**：书根 `spatial.json`
+- **脚本文件**：`scripts/atlas_map.py`（`organic`）
 
 ## 可选 · `apply-layout`（编辑器导出后写回）
 

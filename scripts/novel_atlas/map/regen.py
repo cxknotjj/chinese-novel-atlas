@@ -1,4 +1,4 @@
-"""一键重生成整张 2D 地图几何（可选，由 `map_organic.py --all` 调用）；节点按 places.parent 附属树成簇。"""
+"""一键重生成整张 2D 地图几何（由 `atlas_map.py regen` 调用）；节点按 places.parent 附属树成簇。"""
 
 import copy
 import hashlib
