@@ -63,8 +63,7 @@
 - `desc_by_ch` / `attrs_by_ch` / `lore_by_ch` 只保留已读章的键。
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
-`attrs_safe`（到 `first_ch` 为止可知）或 `desc_by_ch` / `attrs_by_ch`
-（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
+`desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
@@ -366,8 +365,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
-| `attrs_safe`                 | object          | — | 到 `first_ch` 为止读者可知的属性                      |
-| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（优先于 `_safe`）                  |
+| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（按 cutoff 取最大章）               |
 | `lore` / `lore_by_ch`        | object          | — | 全书视角补充设定；投影按章裁掉未来部分                       |
 | `power_history`              | array           | — | **战力时间线**，见下                              |
 | `ranks`                      | string\[]       | — | 仅 `org`：内部等级（宗主/长老/弟子），由低到高               |
@@ -631,7 +629,6 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `virtual`                    | bool            | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0`                |
 | `map_layer`                  | bool            | 可选。该地点仍是地图层根；地图层计算到这里停止上溯                                 |
 | `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与 level 判定                                    |
-| `attrs_safe`                 | object          | 到 `first_ch` 为止可知的属性，投影优先使用                                 |
 | `desc_by_ch` / `attrs_by_ch` | object          | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章                             |
 | `_structure_only`            | bool            | 派生。投影时为补齐祖先后链加入的节点，只有结构没有文字                               |
 
@@ -674,7 +671,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 `rules` / `limits` 只对 `golden_finger` 必填——**金手指必须有代价，否则剧情没张力**。这一条能帮作者自查。
 
-`concepts` 与 `entities` 一样支持 `collection` 标签与 `attrs` / `attrs_safe` / `attrs_by_ch` 字段（图鉴成员用，见下文「collections（图鉴）」）。
+`concepts` 与 `entities` 一样支持 `collection` 标签与 `attrs` / `attrs_by_ch` 字段（图鉴成员用，见下文「collections（图鉴）」）。
 
 ***
 
@@ -688,7 +685,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
   - `assign`：`{图鉴 id: [条目 id 或正名, ...]}`，人工结论；merge 时优先于批次 `collection` 标签。
 - 用户预写类别清单 `collections.request.json`（`schema: "collections-request/1"`，可选）：`collections` 数组元素为类别名字符串或 `{name, id?, rule?, examples?, entity_types?, concept_kinds?, fields?}` 对象；其中每个类别都必须进入 `collections.json` 且标 `origin: "user"`，缺项由 `validate.py` 报错。
 - `atlas/collections.json` 快照（只有声明了图鉴才写出）：`[{id, name, entity_types, concept_kinds, fields: [{key, type, values}]}]`；不含 `rule` / `examples` / `origin`。无声明书不写这个切片，manifest 也不记。
-- 字段值写进 `attrs` / `attrs_safe` / `attrs_by_ch`，安全层沿用既有 `attrs_safe` / `attrs_by_ch` 按阅读进度截断规则。未声明的 `attrs` 键只对图鉴成员给 warning（`collection_attrs_undeclared`），通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` / `mainStamp` / `extent`）不算。
+- 字段值写进 `attrs` / `attrs_by_ch`，按阅读进度截断沿用既有 `attrs_by_ch` 规则。未声明的 `attrs` 键只对图鉴成员给 warning（`collection_attrs_undeclared`），通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` / `mainStamp` / `extent`）不算。
 - 校验：`lint_batch.py` 与 `validate.py` 都按声明校验 `collection` id、允许来源、必填 / 枚举 / 数值字段；`validate` 另外核对快照与声明一致、`assign` 目标是否存在。无声明书时行为与产物不变。
 
 ## entity_mentions 与 entity_briefs（可选）
@@ -707,7 +704,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 书根 `attrs.rules.json`（schema `attrs-rules/1`）声明实体属性键的治理规则，防止自由 `attrs` 键越积越多：
 
 - `canon`：规范键列表，每项 `{key, aliases, kind}`；`aliases` 在 merge 前归一到 `key`（如 `宗门→门派`、`境界→修为`）；`kind` 为 `stable`（稳定属性）或 `transient`（临时状态，合并时移除）。
-- `transient` / `drop`：临时状态键 / 废弃键，merge 时从 `attrs`、`attrs_safe` 与快照中剔除。
+- `transient` / `drop`：临时状态键 / 废弃键，merge 时从 `attrs` 与快照中剔除。
 - `strict`（默认 false）：true 时未声明的键也剔除；否则保留（向后兼容），仅 `lint_batch.py` 对未声明键报 `attrs_key_undeclared`（warning）。
 - merge 阶段：批次实体 `attrs` 进入 `absorb()` 前按 `canon` 归一并剔除临时/废弃键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
 - 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无声明书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有声明时把「属性键约定」（别名归一与临时键名单）附在「已登场实体目录」末尾。
@@ -734,8 +731,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
 | `desc` | str | — | 全书视角，≤100 字 |
-| `attrs` | object | — | 属性；同名安全版 attrs_safe |
-| `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
 | `lore_by_ch` | object | — | 章号 → 该章可知文本 |
@@ -809,7 +805,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `desc` | str | — | 全书视角 |
 | `first_ch` | int | — | 地名首次出现章 |
 | `attrs` | object | — | `attrs.所属势力` 放势力归属 |
-| `attrs_safe` | object | — | 读者此刻可知的属性 |
 | `aliases` | list[str] | — | 别名 |
 
 ### `concepts` · 世界观 / 金手指 / 功法 / 品阶
@@ -825,8 +820,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `limits` | list[str] | — | 金手指必填：代价 |
 | `aliases` | list[str] | — | 别名 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `attrs` | object | — | 属性；图鉴字段写这里，同名安全版 attrs_safe |
-| `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `attrs` | object | — | 属性；图鉴字段写这里 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性 |
 
 ### 引用字段

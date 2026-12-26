@@ -170,14 +170,12 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
                 if attr_declared is not None:
-                    for field in ("attrs", "attrs_safe"):
-                        obj = item.get(field)
-                        if not isinstance(obj, dict):
-                            continue
+                    obj = item.get("attrs")
+                    if isinstance(obj, dict):
                         for k in obj:
                             if k not in attr_declared:
                                 warn("attrs_key_undeclared",
-                                     f"实体 {ident or item.get('name') or '?'} 的 {field} "
+                                     f"实体 {ident or item.get('name') or '?'} 的 attrs "
                                      f"键「{k}」未在 attrs.rules.json 声明；"
                                      "确认不是拼写错，或补进声明")
 

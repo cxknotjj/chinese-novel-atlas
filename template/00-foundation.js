@@ -34,7 +34,7 @@
     if (!Number.isFinite(value) || value <= 0) value = max;
     return Math.max(1, Math.min(Math.round(value), max));
   }
-  /* 按章取安全简介：desc_by_ch 优先，属性另认 attrs_safe；老数据标 unbounded 由 UI 打标 */
+  /* 按章取安全简介：desc_by_ch / attrs_by_ch 优先；老数据标 unbounded 由 UI 打标 */
   function textAt(item, field, c) {
     const by = item[field + '_by_ch'];
     if (by && typeof by === 'object') {
@@ -42,7 +42,6 @@
         .filter(n => Number.isFinite(n) && n > 0 && n <= c).sort((a, b) => a - b);
       if (keys.length) return { value: by[String(keys[keys.length - 1])], state: 'safe' };
     }
-    if (field === 'attrs' && item.attrs_safe != null) return { value: item.attrs_safe, state: 'safe' };
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };
   }
@@ -62,6 +61,8 @@
   const LAYOUT_ATTR_KEYS = ['mainStamp', 'extent'];
   function safeCopy(item, c) {
     const x = JSON.parse(JSON.stringify(item));
+    delete x.desc_safe;
+    delete x.attrs_safe;
     if (x._structure_only) return x;
     const flags = {};
     ['desc', 'attrs'].forEach(field => {
@@ -179,7 +180,7 @@
         stub._structure_only = true;
         stub.desc = ''; stub.attrs = {};
         stub._text_safety = { desc: 'hidden', attrs: 'hidden' };
-        ['lore', 'lore_by_ch', 'desc_by_ch', 'attrs_safe', 'attrs_by_ch']
+        ['lore', 'lore_by_ch', 'desc_by_ch', 'attrs_by_ch']
           .forEach(k => delete stub[k]);
         copy.places.push(stub);
         placeIds.add(anc.id);

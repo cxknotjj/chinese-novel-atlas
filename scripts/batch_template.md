@@ -20,7 +20,7 @@
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
-7. **简介与属性按进度分层**：`desc` / `attrs` 可写全书视角；`desc` 要按进度展示时写 `desc_by_ch`；`attrs` 可给 `attrs_safe`（只含到 `first_ch` 为止可知的信息）或 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
+7. **简介与属性按进度分层**：`desc` / `attrs` 可写全书视角；`desc` 要按进度展示时写 `desc_by_ch`；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
 9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
 
@@ -54,7 +54,7 @@
 
 {{COLLECTIONS}}
 
-- 本节非空：按图鉴 id、纳入口径与允许来源收条目；命中图鉴的 `entities` / `concepts` 在 `collection` 写图鉴 id（可多个），字段值写进 `attrs` 顶层键（枚举取声明值、数值写数字、必填别漏）；`attrs` 写全书视角，同时按安全层给 `attrs_safe` / `attrs_by_ch`。旧键别名由 merge 归一，但不要写声明之外的键（warning）。
+- 本节非空：按图鉴 id、纳入口径与允许来源收条目；命中图鉴的 `entities` / `concepts` 在 `collection` 写图鉴 id（可多个），字段值写进 `attrs` 顶层键（枚举取声明值、数值写数字、必填别漏）；`attrs` 写全书视角，按进度展示用 `attrs_by_ch`。旧键别名由 merge 归一，但不要写声明之外的键（warning）。
 - 本节为空（无 `collections.json`）：不写 `collection` 标签，也不给 concepts 写图鉴字段。
 
 ## 本批章节：第 {{CH_START}}–{{CH_END}} 章
@@ -66,7 +66,7 @@
 （单行示例：实际输出也必须是一行，不要缩进、不要换行。）
 
 ```json
-{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"attrs_safe":{"身份":"此刻身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","desc":"全书视角","first_ch":1,"attrs":{"所属":"东域"},"attrs_safe":{"所属":"此刻已知"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_safe":{"示例字段":"值"},"attrs_by_ch":{}}]}
+{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"desc":"全书视角≤100字","first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","desc":"全书视角","first_ch":1,"attrs":{"所属":"东域"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_by_ch":{}}]}
 ```
 
 补充要求：

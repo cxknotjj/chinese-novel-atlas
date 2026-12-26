@@ -38,8 +38,7 @@ def _visible_ch(obj: dict, cutoff: int) -> bool:
 def _text_at(obj: dict, field: str, cutoff: int):
     """按章取安全文本；返回 (值, 状态)，状态为 safe / unbounded。
 
-    抽取端写 `attrs_safe`（只含 first_ch 之前的信息），
-    或者 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。
+    抽取端写 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。
     老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
     """
     by_ch = obj.get(f"{field}_by_ch")
@@ -56,10 +55,6 @@ def _text_at(obj: dict, field: str, cutoff: int):
                 candidates.append((ch, value))
         if candidates:
             return max(candidates, key=lambda x: x[0])[1], "safe"
-    if field == "attrs":
-        safe = obj.get("attrs_safe")
-        if safe is not None:
-            return safe, "safe"
     if field in obj:
         return obj[field], "unbounded"
     return None, "safe"
@@ -85,6 +80,8 @@ def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
     if not redact_text:
         return obj
     out = copy.deepcopy(obj)
+    out.pop("desc_safe", None)
+    out.pop("attrs_safe", None)
     if obj.get("_structure_only"):
         # 祖先闭包节点只用来撑住地理树，不能带未来章节的文字。
         out["desc"] = ""
@@ -325,7 +322,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     """返回只包含第 1..cutoff 章读者可知内容的数据副本。
 
     `redact_text`：
-      - True（默认）：优先用 `desc_by_ch` / `attrs_safe` / `attrs_by_ch` 等按章安全文本；
+      - True（默认）：优先用 `desc_by_ch` / `attrs_by_ch` 等按章安全文本；
         老数据只有全书视角简介时保留原文并打 `_text_safety=unbounded`，UI 标注。
       - "strict"：没有安全文本的简介/属性直接隐藏（适合真正不剧透的冻结副本），
         未回收伏笔的 `note` 也一并去掉。

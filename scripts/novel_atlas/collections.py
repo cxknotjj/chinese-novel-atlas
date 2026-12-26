@@ -342,7 +342,7 @@ def apply_declaration(entities: list, concepts: list, decl_norm: dict) -> dict:
         else:
             e.pop("collection", None)
 
-    # 3) 字段旧键归一：attrs / attrs_safe / attrs_by_ch 里别名 → 规范键
+    # 3) 字段旧键归一：attrs / attrs_by_ch 里别名 → 规范键
     for e in pool:
         tags = e.get("collection") or []
         if not tags:
@@ -357,10 +357,9 @@ def apply_declaration(entities: list, concepts: list, decl_norm: dict) -> dict:
                     alias_map.setdefault(a, f["key"])
         if not alias_map:
             continue
-        for field in ("attrs", "attrs_safe"):
-            obj = e.get(field)
-            if isinstance(obj, dict):
-                stats["aliases_normalized"] += _normalize_attrs(obj, alias_map)
+        obj = e.get("attrs")
+        if isinstance(obj, dict):
+            stats["aliases_normalized"] += _normalize_attrs(obj, alias_map)
         by_ch = e.get("attrs_by_ch")
         if isinstance(by_ch, dict):
             for value in by_ch.values():

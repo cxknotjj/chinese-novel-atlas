@@ -42,8 +42,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
         "desc": FieldSpec("str", False, "全书视角，≤100 字"),
-        "attrs": FieldSpec("object", False, "属性；同名安全版 attrs_safe"),
-        "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
+        "attrs": FieldSpec("object", False, "属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),
         "lore_by_ch": FieldSpec("object", False, "章号 → 该章可知文本"),
@@ -107,7 +106,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "desc": FieldSpec("str", False, "全书视角"),
         "first_ch": FieldSpec("int", False, "地名首次出现章"),
         "attrs": FieldSpec("object", False, "`attrs.所属势力` 放势力归属"),
-        "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
         "aliases": FieldSpec("list[str]", False, "别名"),
     }),
     "concepts": SectionSpec("世界观 / 金手指 / 功法 / 品阶", {
@@ -121,8 +119,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "limits": FieldSpec("list[str]", False, "金手指必填：代价"),
         "aliases": FieldSpec("list[str]", False, "别名"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
-        "attrs": FieldSpec("object", False, "属性；图鉴字段写这里，同名安全版 attrs_safe"),
-        "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
+        "attrs": FieldSpec("object", False, "属性；图鉴字段写这里"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性"),
     }),
 }

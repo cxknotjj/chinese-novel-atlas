@@ -39,7 +39,7 @@ def test_text_policy():
     e["desc"] = "全书视角：后来飞升成仙，又当了掌门"
     e["desc_by_ch"] = {"1": "此刻：青云门杂役弟子"}
     e["attrs"] = {"境界": "飞升"}
-    e["attrs_safe"] = {"境界": "练气"}
+    e["attrs_by_ch"] = {"1": {"境界": "练气"}}
     other = next(x for x in data["entities"] if x["id"] != "e_linyun")
     other["desc"] = "全书视角：后来叛出师门"
     by_ch = next(x for x in data["entities"]

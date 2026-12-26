@@ -230,6 +230,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     ents, pruned = prune_concept_duplicates(ents, rels, concepts)
     if pruned:
         print(f"  清理与设定重复的器物 {pruned} 个")
+    # 旧字段清理：desc_safe / attrs_safe 已从契约移除，存量批次里的残留不进产物。
+    for item in ents + places + concepts:
+        item.pop("desc_safe", None)
+        item.pop("attrs_safe", None)
     if declaration and declaration.get("collections"):
         col_stats = apply_declaration(ents, concepts, declaration)
         if col_stats["assigned"]:

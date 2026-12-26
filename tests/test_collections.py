@@ -59,19 +59,19 @@ def make_book(root: Path, *, declaration=True, request=True, tags=True):
         "entities": [
             {"id": "e_gu_a", "name": "甲虫", "type": "creature", "group": "南疆",
              "aliases": [], "desc": "一阶蛊虫", "first_ch": 1, "collection": ["gu"],
-             "attrs": {"品阶": "一阶", "宿主": "路人"}, "attrs_safe": {"品阶": "一阶", "宿主": "路人"}},
+             "attrs": {"品阶": "一阶", "宿主": "路人"}},
             {"id": "e_gu_b", "name": "乙虫", "type": "creature", "group": "南疆",
              "aliases": [], "desc": "二阶蛊虫", "first_ch": 2, "collection": ["gu"],
-             "attrs": {"等级": "二阶"}, "attrs_safe": {"等级": "二阶"}},
+             "attrs": {"等级": "二阶"}},
             {"id": "e_assign_c", "name": "丙虫", "type": "creature", "group": "南疆",
              "aliases": [], "desc": "靠 assign 进图鉴", "first_ch": 2,
-             "attrs": {"品阶": "二阶"}, "attrs_safe": {"品阶": "二阶"}},
+             "attrs": {"品阶": "二阶"}},
             {"id": "e_hero", "name": "主角", "type": "character", "group": "南疆",
              "aliases": [], "desc": "主角", "first_ch": 1},
         ],
         "concepts": [
             {"id": "c_kill", "name": "仙道杀招", "kind": "technique", "desc": "一式杀招", "first_ch": 2,
-             "collection": ["skill"], "attrs": {"品阶": "仙品"}, "attrs_safe": {"品阶": "仙品"}},
+             "collection": ["skill"], "attrs": {"品阶": "仙品"}},
         ],
         "relations": [], "foreshadows": [], "realms": [], "places": [],
         "chapters": [
@@ -154,14 +154,15 @@ class DeclarationTest(unittest.TestCase):
     def test_apply_declaration_assign_union_and_alias(self):
         ents = [
             {"id": "e1", "name": "甲虫", "type": "creature", "collection": ["gu", "gu"],
-             "attrs": {"品阶": "一阶", "等级": "旧值"}, "attrs_safe": {"等级": "二阶"}},
+             "attrs": {"品阶": "一阶", "等级": "旧值"},
+             "attrs_by_ch": {"1": {"等级": "二阶"}}},
             {"id": "e2", "name": "丙虫", "type": "creature", "attrs": {"品阶": "二阶"}},
         ]
         concepts = []
         stats = apply_declaration(ents, concepts, normalize(decl_fixture()))
         self.assertEqual(ents[0]["collection"], ["gu"])
         self.assertEqual(ents[0]["attrs"], {"品阶": "一阶"})       # 规范键优先，旧键删除
-        self.assertEqual(ents[0]["attrs_safe"], {"品阶": "二阶"})  # 旧键归一
+        self.assertEqual(ents[0]["attrs_by_ch"], {"1": {"品阶": "二阶"}})  # 旧键归一
         self.assertEqual(ents[1]["collection"], ["gu"])            # assign 按正名命中
         self.assertEqual(stats["assigned"], 1)
         self.assertEqual(stats["aliases_normalized"], 2)
@@ -222,7 +223,6 @@ class EndToEndTest(unittest.TestCase):
             self.assertEqual(ents["e_gu_a"]["collection"], ["gu"])
             self.assertEqual(ents["e_gu_a"]["attrs"], {"品阶": "一阶", "宿主": "路人", "数量": 3})
             self.assertEqual(ents["e_gu_b"]["attrs"], {"品阶": "二阶"})
-            self.assertEqual(ents["e_gu_b"]["attrs_safe"], {"品阶": "二阶"})
             self.assertEqual(ents["e_assign_c"]["collection"], ["gu"])
             concepts = json.loads((atlas / "concepts.json").read_text(encoding="utf-8"))
             self.assertEqual(concepts[0]["attrs"], {"品阶": "仙品", "来历": "古仙"})

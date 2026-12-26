@@ -151,7 +151,7 @@ def clean_attrs(attrs, rules, *, generic_keys=GENERIC_ATTR_KEYS, strict=False):
 
 
 def clean_batches(batches, rules):
-    """把声明作用到批次实体的 attrs / attrs_safe（返回新批次列表，不改入参）。"""
+    """把声明作用到批次实体的 attrs（返回新批次列表，不改入参）。"""
     if not rules:
         return batches
     out = []
@@ -159,13 +159,9 @@ def clean_batches(batches, rules):
         nb = dict(batch)
         ents = []
         for e in (batch.get("entities") or []):
-            if isinstance(e, dict) and (
-                    isinstance(e.get("attrs"), dict) or isinstance(e.get("attrs_safe"), dict)):
+            if isinstance(e, dict) and isinstance(e.get("attrs"), dict):
                 e = dict(e)
-                if isinstance(e.get("attrs"), dict):
-                    e["attrs"] = clean_attrs(e["attrs"], rules)
-                if isinstance(e.get("attrs_safe"), dict):
-                    e["attrs_safe"] = clean_attrs(e["attrs_safe"], rules)
+                e["attrs"] = clean_attrs(e["attrs"], rules)
             ents.append(e)
         nb["entities"] = ents
         out.append((name, nb))
