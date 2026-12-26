@@ -1,5 +1,5 @@
 /* Novel Atlas viewer · 实体按进度简介与生平（可选功能：只有 atlas 有非空 entity_briefs 才注入）
-   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染按 50 章分组的叙事概要、
+   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板按角色真实活跃区间渲染人物小传、
    按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
 
 /* BRIEF_PURE_BEGIN */
@@ -15,6 +15,30 @@
     return el;
   }
 
+  function briefSpanText(ent) {
+    const first = Number(ent && ent.first_ch);
+    if (!Number.isFinite(first)) return '';
+    const last = Number(ent && ent.last_ch);
+    if (Number.isFinite(last) && last > first) return `活跃于第 ${first}–${last} 章`;
+    if (Number.isFinite(last) && last === first) return `仅第 ${first} 章`;
+    return `第 ${first} 章登场`;
+  }
+
+  function briefStageRange(cp, ent) {
+    const win = Array.isArray(cp.window) ? cp.window : [];
+    let lo = Number(win[0]) || 1;
+    let hi = Number(win[1]) || Number(cp.ch) || lo;
+    const first = Number(ent && ent.first_ch);
+    const last = Number(ent && ent.last_ch);
+    if (Number.isFinite(first) && first > lo && first <= hi) lo = first;
+    if (Number.isFinite(last) && last >= lo && last < hi) hi = last;
+    return [lo, hi];
+  }
+
+  function briefRangeText([lo, hi]) {
+    return lo === hi ? `第 ${lo} 章` : `第 ${lo}–${hi} 章`;
+  }
+
   function renderEntityBriefSection(id) {
     const body = document.getElementById('panelBody');
     if (!body) return;
@@ -28,14 +52,18 @@
     if (!cps.length) return;  // 无生平概要：保留原有「境界轨迹 + 关系」
 
     const section = briefEl('section', 'ent-brief-section');
-    section.append(briefEl('div', 'sec-title ent-brief-title', '生平'));
+    const title = briefEl('div', 'sec-title ent-brief-title', '生平');
+    const spanText = briefSpanText(ent);
+    if (spanText) title.append(briefEl('span', 'ent-brief-span', spanText));
+    section.append(title);
 
     const tl = briefEl('div', 'ent-brief-tl');
     cps.forEach(cp => {
       const stage = briefEl('div', 'ent-brief-stage');
-      const lo = (cp.window && cp.window[0]) || 1;
-      const hi = (cp.window && cp.window[1]) || cp.ch;
-      stage.append(briefEl('div', 'ent-brief-stage-range', `第 ${lo}–${hi} 章`));
+      if (cps.length > 1) {
+        stage.append(briefEl('div', 'ent-brief-stage-range',
+          briefRangeText(briefStageRange(cp, ent))));
+      }
       stage.append(briefEl('p', 'ent-brief-stage-sum', cp.summary));
       tl.append(stage);
     });

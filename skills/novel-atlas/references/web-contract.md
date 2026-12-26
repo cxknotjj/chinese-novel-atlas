@@ -191,5 +191,5 @@
   - `VIEW_DOMAINS` 运行时向所有含 `entities` 的视图追加 `entity_briefs`（懒加载由 `setView` 现有机制完成）。搜索直达导致切片未加载时由功能模块调用 `loadSliceScript('entity_briefs')` + `mergeDomain('entity_briefs')` 补拉再渲染。
   - `select` 重绘 `tpl-panel-entity` 后调用 `renderEntityBriefSection`；`applyCutoff` 后面板仍打开则重选当前实体，使拖动进度条时简介与生平即时刷新。
 - 面板 DOM 契约（全部 `textContent` 渲染）：
-  - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-section` 前），带 `.sec-title` 标题「生平」。
-  - `.ent-brief-tl` 内按检查点升序分组 `.ent-brief-stage`：朱砂小标题 `第 from–to 章`（`.ent-brief-stage-range`）+ 一段叙事概要（`.ent-brief-stage-sum`）。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。
+  - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-section` 前），带 `.sec-title` 标题「生平」；标题内 `.ent-brief-span` 显示 cutoff 内角色活跃区间（`first_ch` / `last_ch`，如 `活跃于第 5–45 章` / `第 5 章登场`）。
+  - `.ent-brief-tl` 内按检查点升序排列 `.ent-brief-stage`：只有一个检查点时只渲染 `.ent-brief-stage-sum`；多个检查点时在概要前渲染小号灰字 `.ent-brief-stage-range`（章区间为 `window` 与角色 `first_ch` / `last_ch` 的交集，不再用朱砂大标题按 50 章分组）+ `.ent-brief-stage-sum` 叙事概要。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。

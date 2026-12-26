@@ -1,14 +1,21 @@
 /* 实体面板「生平」可选功能样式（仅在书有非空 entity_briefs 时由 build.py 追加）。
-   只用青简赭墨主题变量；每 50 章一段叙事概要，无底色卡片、无圆角、细线压平。 */
+   只用青简赭墨主题变量；按角色真实活跃区间展示人物小传，无底色卡片、无圆角、细线压平。 */
 .ent-brief-section { margin-top: 18px; }
 .ent-brief-title { margin-bottom: 10px; }
+.ent-brief-title .ent-brief-span {
+  margin-left: 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  letter-spacing: .02em;
+  color: var(--ink-3);
+}
 .ent-brief-stage { padding: 10px 0 12px; border-top: 1px solid var(--line-2); }
 .ent-brief-stage:first-child { border-top: 0; padding-top: 0; }
 .ent-brief-stage-range {
-  font-family: var(--serif);
-  font-size: 16px;
-  color: var(--crimson);
-  letter-spacing: .08em;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink-3);
+  letter-spacing: .04em;
 }
 .ent-brief-stage-sum {
   margin: 6px 0 0;
@@ -16,3 +23,5 @@
   line-height: 1.85;
   color: var(--ink);
 }
+.ent-brief-stage-range + .ent-brief-stage-sum { margin-top: 4px; }
+.ent-brief-stage-sum:first-child { margin-top: 0; }
