@@ -143,7 +143,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 **这只是命令骨架，不是流程说明。** 为什么这一步必须先做、什么时候必须停下来问用户、批次 JSON 怎么写、可选的疑点索引与截断副本，全在 `references/analyze.md`——那份是唯一完整的流程，这里不重复。照这份骨架敲完却没有 `out/batch-*.json`，说明中间「写批次」没做，回 analyze 第 3 步。
 
-**`scripts/na_*.py` 不要直接调。** 它们是内部模块，由上面这些入口 import（`na_book` / `na_merge_*` / `na_schema` 等），单独跑会缺参数或没有输出。对外只有不带 `na_` 前缀的那批脚本。
+**`scripts/na_*.py` 不要直接调。** 它们是内部模块，由上面这些入口 import（`na_book` / `na_merge_*` / `na_map_audit` 等），单独跑会缺参数或没有输出。对外只有不带 `na_` 前缀的那批脚本。
 
 ## 跑通了长什么样
 

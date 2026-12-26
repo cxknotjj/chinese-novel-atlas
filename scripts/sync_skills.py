@@ -49,7 +49,9 @@ NEVER_VENDOR = {"sync_skills.py", "sync_version.py", "sync_docs.py", "pack_skill
 # scripts/na_*.py 扁平副本。副本是生成产物，不能手改。
 PACKAGE = ROOT / "scripts" / "novel_atlas"
 # 只服务仓库侧文档生成/契约测试的模块，运行时不 import，不随 skill 分发。
-REPO_ONLY_MODULES = {"cli_contract.py"}
+# 按包内相对路径匹配：map/contracts.py、validate/schema.py 与顶层模块同名，
+# 但它们是运行时必需的，按文件名一刀切会把它们连带剔除，且 --check 发现不了。
+REPO_ONLY_MODULES = {"contracts.py", "schema.py", "cli_contract.py"}
 
 VENDOR = {
     "novel-atlas": {
@@ -129,25 +131,28 @@ def entry_scripts_generated() -> dict[str, bytes]:
     return out
 
 
+def flat_name(rel: Path) -> str:
+    """包内路径 → 扁平模块文件名。映射必须与 _bootstrap.py 的 Finder 一致：
+    包 __init__ 生成 na_pkg_*.py，普通模块把包内路径用下划线连接。"""
+    if rel.name == "__init__.py":
+        dotted = "_".join(rel.parent.parts)
+        return "na_pkg_root.py" if not dotted else f"na_pkg_{dotted}.py"
+    return "na_" + "_".join(rel.with_suffix("").parts) + ".py"
+
+
 def flatten_package() -> dict[str, bytes]:
     """把 scripts/novel_atlas/ 生成成 skill 需要的 scripts/na_*.py。
 
-    映射必须与 _bootstrap.py 的 Finder 一致：包 __init__ 生成 na_pkg_*.py，
-    普通模块把包内路径用下划线连接。生成文件带注释头，提醒不要手改。
+    生成文件带注释头，提醒不要手改。
     """
     out: dict[str, bytes] = {}
     for src in sorted(PACKAGE.rglob("*.py")):
         if any(part in EXCLUDE_DIRS for part in src.parts):
             continue
         rel = src.relative_to(PACKAGE)
-        if rel.name in REPO_ONLY_MODULES:
+        if rel.as_posix() in REPO_ONLY_MODULES:
             continue
-        if rel.name == "__init__.py":
-            dotted = "_".join(rel.parent.parts)
-            name = "na_pkg_root.py" if not dotted else f"na_pkg_{dotted}.py"
-        else:
-            name = "na_" + "_".join(rel.with_suffix("").parts) + ".py"
-        out[f"scripts/{name}"] = render_script(
+        out[f"scripts/{flat_name(rel)}"] = render_script(
             f"scripts/novel_atlas/{rel.as_posix()}", src.read_bytes())
     return out
 

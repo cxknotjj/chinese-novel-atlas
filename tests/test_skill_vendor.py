@@ -6,6 +6,7 @@
 2. `mentions.py` 只能在「已分析章」范围内判沉默时长，否则未分析的后文会被算进来。
 """
 
+import ast
 import json
 import subprocess
 import sys
@@ -20,6 +21,69 @@ from novel_atlas.store import write_atlas  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import mentions  # noqa: E402
+import sync_skills  # noqa: E402
+
+PACKAGE_NAME = "novel_atlas"
+
+
+def _imports(path: Path) -> list[tuple[str, int, tuple[str, ...]]]:
+    """文件里每条 import → (模块名, 相对层级, 导入的名)，函数内的 import 也算。"""
+    out = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            out += [(alias.name, 0, ()) for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            out.append((node.module or "", node.level, tuple(a.name for a in node.names)))
+    return out
+
+
+def _package_of(package: Path, path: Path) -> list[str]:
+    """包内文件的 __package__：`a/b.py` 与 `a/__init__.py` 都属于 `novel_atlas.a`。"""
+    return [PACKAGE_NAME, *path.relative_to(package).parent.parts]
+
+
+def _resolve(scripts: Path, package: Path, src: Path, module: str, level: int, names):
+    """一条 import 落到的 (包内文件, 入口脚本)。包外的名字只认同目录的入口脚本
+    （`from seek import load_chapters` 这种）；标准库不跟。"""
+    if level:
+        base = _package_of(package, src)
+        base = base[:len(base) - (level - 1)] + (module.split(".") if module else [])
+    else:
+        base = module.split(".") if module else []
+    if base and base[0] == PACKAGE_NAME:
+        files = []
+        for dotted in [".".join(base), *(".".join([*base, n]) for n in names)]:
+            target = package.joinpath(*dotted.split(".")[1:])
+            for candidate in (target.with_suffix(".py"), target / "__init__.py"):
+                if candidate.is_file():
+                    files.append(candidate)
+        return files, []
+    entry = f"{base[0]}.py" if base else ""
+    return [], [entry] if entry and (scripts / entry).is_file() else []
+
+
+def reachable_modules(scripts: Path, entries) -> set[str]:
+    """从入口出发沿 import 能走到的包内模块，返回它们的扁平文件名。"""
+    package = scripts / PACKAGE_NAME
+    queue = [scripts / name for name in entries]
+    seen, found = set(), set()
+    while queue:
+        path = queue.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        for module, level, names in _imports(path):
+            files, sibling = _resolve(scripts, package, path, module, level, names)
+            queue += [scripts / name for name in sibling] + files
+            for f in files:
+                found.add(f)
+                # import 子模块会先加载沿途每个包的 __init__，它们的 import 也算数
+                for parent in f.parents:
+                    found.add(parent / "__init__.py")
+                    if parent == package:
+                        break
+    return {sync_skills.flat_name(f.relative_to(package))
+            for f in found if f.is_file()}
 
 
 class SkillVendorTest(unittest.TestCase):
@@ -156,6 +220,40 @@ class SkillVendorTest(unittest.TestCase):
         self.assertFalse(mod.is_own(root, root / "scripts" / "anomalies.py"))
         self.assertFalse(mod.is_own(root, root / "scripts" / "audit.py"))
         self.assertTrue((root / "scripts" / "audit.py").exists())
+
+
+class VendorReachabilityTest(unittest.TestCase):
+    """随包分发的每个模块都必须有入口 import 得到，否则它只是装进用户磁盘的死代码。"""
+
+    def test_closure_follows_absolute_relative_nested_and_lazy_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            files = {
+                "alpha.py": "import novel_atlas.a\nfrom novel_atlas.b import thing\n",
+                "beta.py": "from gamma import run\n",                # 入口 → 同目录入口
+                "gamma.py": "import novel_atlas.d\n",
+                "novel_atlas/__init__.py": "",
+                "novel_atlas/a/__init__.py": "from .x import go\n",
+                "novel_atlas/a/x.py": "def go(): pass\n",
+                "novel_atlas/b.py": "def thing():\n    from .c import helper\n",   # 函数内 import
+                "novel_atlas/c.py": "def helper(): pass\n",
+                "novel_atlas/d.py": "run = 1\n",
+                "novel_atlas/dead.py": "never = True\n",
+            }
+            for rel, text in files.items():
+                (scripts / rel).parent.mkdir(parents=True, exist_ok=True)
+                (scripts / rel).write_text(text, encoding="utf-8")
+            self.assertEqual(reachable_modules(scripts, ["alpha.py", "beta.py"]),
+                             {"na_pkg_root.py", "na_pkg_a.py", "na_a_x.py",
+                              "na_b.py", "na_c.py", "na_d.py"})
+
+    def test_every_vendored_module_is_reachable(self):
+        entries = [Path(rel).name for rel in sync_skills.entry_scripts_generated()]
+        reachable = reachable_modules(ROOT / "scripts", entries)
+        vendored = {Path(rel).name for rel in sync_skills.flatten_package()}
+        self.assertEqual(
+            sorted(vendored - reachable), [],
+            "这些模块随包分发，却没有任何入口 import 得到：接进运行时，或加进 REPO_ONLY_MODULES")
 
 
 class SkillCliContractTest(unittest.TestCase):
