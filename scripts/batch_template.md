@@ -83,3 +83,4 @@
 - **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、「似有所图」都算；每批收尾回看「说了但没做」「提到但没解释」的句子。
 - `battles` 的 `gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted`/`paid`，最终由 merge 重算。
+- **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成简介用，与 `batch-NN` 同批号、同一分析步骤产出）：顶层 `{"mentions":[...]}`，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批 10 章内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。

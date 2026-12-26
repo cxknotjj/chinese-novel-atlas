@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.37.0 — 2026-12-26
+
+**新增按阅读进度的实体简介与生平时间线生产线：段落提及索引 + 滚动检查点摘要 + 实体面板「生平」可选模块。**
+
+- 新增可选提及伴生批次 `out/mentions-NN.json`（`entity` / `match` / `confidence` / `coords` / `evidence`）：主批次 `batch-*.json` 契约不变；`lint_batch.py --batch mentions-NN` 与 `--all` 支持校验，`merge.py` 合并前复查并聚合为可选切片 `atlas/entity_mentions.json`（只存坐标与匹配类型，经实体 `id_map` 与正名映射到最终实体 id，覆盖批号记入 `meta.entity_mention_batches`）。`entity_mentions` 属于 `store.NON_WEB_SLICES`，不写入 `atlas-web/`、不内嵌页面。
+- 新增入口 `brief.py`（子命令 `pack` / `apply` / `show`，支持 `--book` / `--json` 前后置、`pack --out`）：`pack` 确定性产出受段落字符预算约束的滚动证据包（上一检查点摘要与状态台账 + 窗口提及段落原文 + 窗口结构化事件，超预算降级 `digest`），绝不包含全书视角字段或未来章节；`apply` 全量校验后原子写回书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`，并同步 `entities[].desc_by_ch`，任一失败保留旧产物。校验拦截非对齐窗口边界、未来引用、未出现在该实体提及索引中的坐标、不在坐标段的 quote、多余/全书视角字段、`first_spoiler_mark` 措辞与越界 `kind`。
+- 重跑 `merge.py` 自动从书根 `entity_briefs.json` 恢复检查点、按当次 `id_map` 重映射并回写 `desc_by_ch`；`project.py`（`filter_data`）把 `entity_briefs` 的检查点 / `events` / `state` 裁到 `ch <= cutoff`，并把 `entity_mentions` 坐标裁到已读章。
+- 页面以新可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` + `entitybriefs.feature.css`）注入：仅当 `entity_briefs` 非空时启用；有可见检查点的实体在档案面板显示「生平」区（此刻状态 + 分阶段摘要 + 合并 `power_history` / 关系 / 检查点 `events` 的时间线，`quote` 可展开），原独立「境界轨迹」并入时间线，无可见检查点的实体保留原「境界轨迹 + 关系」。link 形态懒加载 `atlas-web/entity_briefs.js`；无 `entity_briefs` 的书构建产物逐字节不变，基础模板四件套未改动。
+- 文档：新增 `skills/novel-atlas/references/brief.md`；`schema.md`、`web-contract.md`、`analyze.md`、`batch_template.md`、`cli-contract.md`（手写 `--json` 说明）、`SKILL.md`（按需读取说明）、`docs/ARCHITECTURE.md`、`docs/功能文档.md`、README 同步。
+
 ## 4.36.0 — 2026-12-26
 
 **精简 skill 流程与命令：地图、地点、回原文各留一个入口，`build.py` 接管地图审计，`SKILL.md` 只讲一条拆书主线。**

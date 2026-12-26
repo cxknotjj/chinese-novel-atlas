@@ -129,6 +129,17 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
     }),
 }
 
+# 独立提及批次 `out/mentions-NN.json` 的字段表（不属于主批次 batch-*.json 的顶层键，
+# 因此不进 BATCH_SECTIONS；由 render_markdown() 在同一契约块末尾渲染）。
+MENTION_SECTION = SectionSpec("提及批次 `out/mentions-NN.json`（可选，与 batch-NN 同批号）", {
+    "entity": FieldSpec("ref", True, "实体引用，见下方「引用字段」的 `mentions[].entity`"),
+    "match": FieldSpec("enum", True, "name / alias / disguise / title"),
+    "confidence": FieldSpec("enum", False, "high / medium / low；缺省 medium"),
+    "coords": FieldSpec("list[str]", False, "段级坐标 `chN:pM`；与 evidence 至少一项非空"),
+    "evidence": FieldSpec("list[object]", False,
+                          "`{coordinate, quote}`；quote 落在坐标段内；disguise / title 必填"),
+})
+
 SCOPE_TEXT = {"local": "本批", "catalog": "本批 + 目录"}
 FORM_TEXT = (("id", "id"), ("derived", "派生 id"), ("name", "正名"))
 
@@ -173,6 +184,18 @@ def render_markdown() -> str:
         "",
         "别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id "
         "的重映射在 merge 阶段完成。",
+        "",
+    ]
+    lines.append(f"### {MENTION_SECTION.title}")
+    lines.append("")
+    lines += ["顶层为 `{\"mentions\": [...]}`。记录规则：泛称不得标 `match: alias`；",
+              "`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。",
+              "",
+              "| 字段 | 类型 | 必填 | 说明 |", "| --- | --- | --- | --- |"]
+    for field, spec in MENTION_SECTION.fields.items():
+        mark = "✓" if spec.required else "—"
+        lines.append(f"| `{field}` | {_cell(spec.kind)} | {mark} | {_cell(spec.note)} |")
+    lines += [
         "",
         MARK_END,
     ]

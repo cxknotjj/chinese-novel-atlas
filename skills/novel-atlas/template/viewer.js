@@ -10414,6 +10414,8 @@
 
 // __ATLAS_FEATURE__ 85-collections.feature.js
 
+// __ATLAS_FEATURE__ 86-entitybriefs.feature.js
+
 /* Novel Atlas viewer · 搜索与启动
    职责：全书搜索 / 启动参数 / loop 初始化 */
   /* ================= 全书搜索 ================= */

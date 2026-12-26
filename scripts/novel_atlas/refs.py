@@ -45,6 +45,8 @@ REFERENCES: dict[str, RefSpec] = {
     "chapters.new_foreshadows": RefSpec("local", frozenset({"id"}),
                                         "chapters[].new_foreshadows",
                                         "只写本批显式写了 id 的伏笔；id 留空派生的不写"),
+    "mentions.entity": RefSpec("catalog", ENTITY_FORMS, "mentions[].entity",
+                               "out/mentions-NN.json 提及条目指向的实体"),
 }
 
 
@@ -126,6 +128,27 @@ class EntityIndex:
                       if len(name_types[nk]) == 1 and nk not in split_generic},
             ambiguous={nk for nk, kinds in name_types.items() if len(kinds) > 1}
                       | split_generic,
+        )
+
+    @classmethod
+    def from_entities(cls, entities) -> "EntityIndex":
+        """由已合并的 atlas 实体列表建索引：id → id，唯一正名 → id。"""
+        ids, types = set(), {}
+        names: dict[str, set[str]] = {}
+        for item in entities or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            ident = str(item["id"])
+            ids.add(ident)
+            types[ident] = item.get("type")
+            nk = norm(item.get("name") or "")
+            if nk:
+                names.setdefault(nk, set()).add(ident)
+        return cls(
+            ids=ids,
+            types=types,
+            name_ids={nk: sorted(v)[0] for nk, v in names.items() if len(v) == 1},
+            ambiguous={nk for nk, v in names.items() if len(v) > 1},
         )
 
     @classmethod

@@ -38,10 +38,14 @@ SLICES = {
     "volumes": ("volumes",),
     "spatial": ("spatial_relations", "map_layout"),
     "collections": ("collections",),
+    "entity_mentions": ("entity_mentions",),
+    "entity_briefs": ("entity_briefs",),
 }
 
-# 可选切片：只有书写了 collections.json 才会写；老书没有这个文件，读取时跳过。
-OPTIONAL_SLICES = frozenset({"collections"})
+# 可选切片：只有书有对应内容才写；老书没有这个文件，读取时跳过。
+OPTIONAL_SLICES = frozenset({"collections", "entity_mentions", "entity_briefs"})
+# 只留在 atlas 供 CLI / 校验、绝不注入页面的切片。
+NON_WEB_SLICES = frozenset({"entity_mentions"})
 
 
 def atlas_dir(book: Path) -> Path:
@@ -63,7 +67,7 @@ def _sha(obj) -> str:
 def _slice_value(data: dict, name: str):
     keys = SLICES[name]
     if len(keys) == 1:
-        return data.get(keys[0], [] if keys[0] in (
+        return data.get(keys[0], [] if name in OPTIONAL_SLICES or keys[0] in (
             "chapters", "entities", "relations", "places", "concepts",
             "foreshadows", "realms", "families", "excluded",
             "knowledge", "volumes", "collections") else {})
@@ -226,18 +230,20 @@ def atlas_stale_reason(book: Path, slack: float = 1.0) -> str:
     merge.py 写完 atlas 才算「流程走完」；之后有人补批次却没重跑 merge，
     atlas 就是半成品。这里给 build / export 一个统一判据。
     """
+    from .mentions import mention_batch_files
     mp = manifest_path(book)
     batches = batch_files(book)
-    if not mp.is_file() or not batches:
+    inputs = list(batches) + [p for _, p in mention_batch_files(Path(book) / "out")]
+    if not mp.is_file() or not inputs:
         return ""
     try:
-        newest = max(p.stat().st_mtime for p in batches)
+        newest = max(p.stat().st_mtime for p in inputs)
         made = mp.stat().st_mtime
     except OSError:
         return ""
     if newest <= made + slack:
         return ""
-    newest_name = max(batches, key=lambda p: p.stat().st_mtime).name
+    newest_name = max(inputs, key=lambda p: p.stat().st_mtime).name
     return (f"atlas 比批次旧：{newest_name} 在上一次 merge 之后又被改过\n"
             f"  先重跑 python \"<SKILL_DIR>/scripts/merge.py\" --book \"{book}\""
             "（数据要重新合并才和批次一致）")

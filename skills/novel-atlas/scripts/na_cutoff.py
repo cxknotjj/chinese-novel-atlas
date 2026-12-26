@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from .merge.realms import view_index
+from .mentions import coord_chapter
 
 
 def _int(v: Any, default: int | None = None) -> int | None:
@@ -500,6 +501,40 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         )
         meta["analysis_complete"] = bool(total and c >= total)
         meta["is_spoiler_safe"] = c < source_chapter_max
+
+    # 可选域 entity_briefs：检查点、events、state 三处统一按 ch <= cutoff 裁剪，
+    # 与浏览器 86-entitybriefs.feature.js 的 cutBriefsForReader 同口径。
+    if "entity_briefs" in out and isinstance(out.get("entity_briefs"), list):
+        kept_cps = []
+        for cp in out["entity_briefs"]:
+            cp_ch = _int(cp.get("ch"), 0) or 0
+            if not 0 < cp_ch <= c:
+                continue
+            if isinstance(cp.get("events"), list):
+                cp["events"] = [ev for ev in cp["events"]
+                                if (_int(ev.get("ch"), 0) or 0) <= c]
+            if isinstance(cp.get("state"), list):
+                cp["state"] = [st for st in cp["state"]
+                               if (_int(st.get("ch"), 0) or 0) <= c]
+            kept_cps.append(cp)
+        out["entity_briefs"] = kept_cps
+
+    # entity_mentions 不进页面，但 project.py 冻结副本不该带未来章的提及坐标。
+    if "entity_mentions" in out and isinstance(out.get("entity_mentions"), list):
+        kept_rows = []
+        for row in out["entity_mentions"]:
+            kept_items = []
+            for it in row.get("items") or []:
+                coords = []
+                for raw_c in it.get("coords") or []:
+                    ch_n = coord_chapter(raw_c)
+                    if ch_n is not None and ch_n <= c:
+                        coords.append(raw_c)
+                if coords:
+                    kept_items.append({**it, "coords": coords})
+            if kept_items:
+                kept_rows.append({**row, "items": kept_items})
+        out["entity_mentions"] = kept_rows
 
     out["_reader"] = meta
     return out

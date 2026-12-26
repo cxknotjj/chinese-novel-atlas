@@ -42,7 +42,7 @@ from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # n
                                        load_viewer_source, resolve_asset_manifest)
 from novel_atlas.export.web import _lazy_stats, _write_lazy_web  # noqa: E402
 from novel_atlas.map import audit_data  # noqa: E402
-from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
+from novel_atlas.store import ALL_DOMAINS, NON_WEB_SLICES, AtlasStore  # noqa: E402
 from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,6 +165,8 @@ def main():
     features = []
     if data.get("collections"):
         features.append("collections")
+    if data.get("entity_briefs"):
+        features.append("entitybriefs")
     if args.bg_image:
         features.append("bgimage")
     tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir, features=tuple(features))
@@ -181,7 +183,7 @@ def main():
     if DATA_TAG not in tpl:
         raise SystemExit(f"模板里找不到数据占位 {DATA_TAG}，请检查 {tpl_path}")
 
-    payload_data = dict(data)
+    payload_data = {k: v for k, v in data.items() if k not in NON_WEB_SLICES}
     manifest = load_asset_manifest(tpl_path)
     if manifest:
         payload_data["_assets"] = resolve_asset_manifest(manifest, tpl_path,

@@ -10,7 +10,7 @@
 由 `cli_contract.render_markdown()` 从 `build_parser()` 生成；改参数后重跑，`test_contract_docs.py` 比对。
 
 通用参数：`--book <DIR>`（`compare.py` 用 `--book-a` / `--book-b`；`atlas_map.py info` 不需要），下表不重复。
-认 `--json` 的入口：`atlas_map.py` / `audit.py` / `build.py` / `catalog.py` / `chunk.py` / `failures.py` / `lint_batch.py` / `mentions.py` / `merge.py` / `migrate_realms.py` / `places.py` / `realms.py` / `seek.py` / `slices.py` / `validate.py`。不认的：`anomalies.py` / `compare.py` / `export.py` / `project.py` / `snapshot.py`。外壳与例外见文末「`--json` 逐脚本字段」。
+认 `--json` 的入口：`atlas_map.py` / `audit.py` / `brief.py` / `build.py` / `catalog.py` / `chunk.py` / `failures.py` / `lint_batch.py` / `mentions.py` / `merge.py` / `migrate_realms.py` / `places.py` / `realms.py` / `seek.py` / `slices.py` / `validate.py`。不认的：`anomalies.py` / `compare.py` / `export.py` / `project.py` / `snapshot.py`。外壳与例外见文末「`--json` 逐脚本字段」。
 
 #### `anomalies.py`
 
@@ -125,6 +125,35 @@
 |---|---|---|---|---|
 | `--leads` | 字符串 | `""` | — | 外部线索 JSON（默认 <book>/review/web-leads.json） |
 
+#### `brief.py`
+
+无专属参数。
+
+子命令同样接受顶层 `--book` / `--json`。
+
+##### `brief.py pack`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--entity` | 字符串 | — | 是 | 实体 id、派生 id 或唯一正名 |
+| `--up-to` | 整数 | — | 是 | 目标章号：取最近已落盘检查点之后的窗口到该章 |
+| `--window` | 整数 | `50` | — | 窗口大小（默认 50 章） |
+| `--budget-chars` | 整数 | `60000` | — | 窗口提及段落正文字符预算（默认 60000，超出走 digest 降级） |
+| `--out` | 字符串 | `""` | — | 证据包 JSON 写出路径（默认打印 stdout） |
+
+##### `brief.py apply`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--in` | 字符串 | — | 是 | 检查点 JSON 数组文件路径 |
+
+##### `brief.py show`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--entity` | 字符串 | — | 是 | 实体 id、派生 id 或唯一正名 |
+| `--cutoff` | 整数 | — | — | 阅读进度章号（默认取该实体最新检查点） |
+
 #### `build.py`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
@@ -208,8 +237,8 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--batch` | 字符串 | — | — | 批次名（batch-08）或批次文件路径 |
-| `--all` | 开关 | `false` | — | 校验书目录 out/ 下所有 batch-*.json（逐批 + 跨批一致性） |
+| `--batch` | 字符串 | — | — | 批次名（batch-08 / mentions-08）或批次文件路径 |
+| `--all` | 开关 | `false` | — | 校验书目录 out/ 下所有 batch-*.json 与 mentions-*.json（逐批 + 跨批一致性） |
 | `--no-log` | 开关 | `false` | — | 不往 out/failures.jsonl 追加失败记录（调试用） |
 
 #### `mentions.py`
@@ -363,7 +392,7 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `slice`（位置参数） | `chapters` / `collections` / `concepts` / `entities` / `excluded` / `families` / `foreshadows` / `knowledge` / `meta` / `places` / `realms` / `relations` / `spatial` / `view_index` / `volumes` | — | 是 | 要读取的切片名 |
+| `slice`（位置参数） | `chapters` / `collections` / `concepts` / `entities` / `entity_briefs` / `entity_mentions` / `excluded` / `families` / `foreshadows` / `knowledge` / `meta` / `places` / `realms` / `relations` / `spatial` / `view_index` / `volumes` | — | 是 | 要读取的切片名 |
 | `--ids` | 字符串 | `""` | — | 逗号分隔的 id；chapters 用章号 |
 | `--names` | 字符串 | `""` | — | 逗号分隔的名称 |
 | `--range` | 字符串 | `""` | — | 章范围，如 1-50；按 first_ch/plant_ch/ch 过滤 |
@@ -400,7 +429,7 @@
 
 ## `--json` 逐脚本字段
 
-外壳四键 `ok` / `status` / `command` / `book` 的含义见 `SKILL.md`「`--json`：给程序读的输出」。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`slices` 给 `slices`（`list`）/ `slice`+`total`+`shown`+`items[]`（`read`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
+外壳四键 `ok` / `status` / `command` / `book` 的含义见 `SKILL.md`「`--json`：给程序读的输出」。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`slices` 给 `slices`（`list`）/ `slice`+`total`+`shown`+`items[]`（`read`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。`brief` 按子命令给：`pack` 给 `pack`（证据包本体；传 `--out` 时改给 `output` / `window` / `mode` / `omitted_passages` / `passage_chars`），`apply` 给 `applied` 与 `errors[]`（元素 `{code, level, message}`），`show` 给 `entity` / `cutoff` / `checkpoint` / `summary`。
 
 **两个例外输出裸 JSON、没有外壳**：`seek.py` 的关键词查找给命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），命中 0 处时是 `[]`、退出码 1，`seek.py show` 不接 `--json`；`migrate_realms.py` 给迁移结果 `{book, state, …}`。要外壳就不要用 `seek --json`，改用 `slices read`。
 

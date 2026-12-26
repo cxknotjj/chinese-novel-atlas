@@ -40,9 +40,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: E402
                               chunk_meta, emit_json, read_json)
-from novel_atlas.batches import load_batches  # noqa: E402
+from novel_atlas.batches import batch_index, load_batches  # noqa: E402
 from novel_atlas.collections import load_declaration  # noqa: E402
-from novel_atlas.lint import check, check_cross_batch  # noqa: E402
+from novel_atlas.lint import check, check_cross_batch, check_mentions  # noqa: E402
+from novel_atlas.mentions import mention_batch_files, mention_batch_index  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 
 FAILURE_LOG = "failures.jsonl"
@@ -111,9 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="抽取批次校验（单批或全部批次）")
     add_book(ap)
     group = ap.add_mutually_exclusive_group(required=True)
-    group.add_argument("--batch", help="批次名（batch-08）或批次文件路径")
+    group.add_argument("--batch", help="批次名（batch-08 / mentions-08）或批次文件路径")
     group.add_argument("--all", action="store_true",
-                       help="校验书目录 out/ 下所有 batch-*.json（逐批 + 跨批一致性）")
+                       help="校验书目录 out/ 下所有 batch-*.json 与 mentions-*.json（逐批 + 跨批一致性）")
     ap.add_argument("--no-log", action="store_true",
                     help="不往 out/failures.jsonl 追加失败记录（调试用）")
     add_json(ap)
@@ -151,6 +152,20 @@ def main():
             all_warnings.extend(f"{name}: {w}" for w in warns)
             rows.append({"batch": name, "errors": len(errs), "warnings": len(warns)})
 
+        # 实体段落提及文件（可选）：与主批次同目录，单独按提及契约校验。
+        for mnum, mpath in mention_batch_files(book / "out"):
+            doc = read_json(mpath)
+            entities_upto = [e for bname, b in pairs if (batch_index(bname) or 0) <= mnum
+                             for e in (b.get("entities") or []) if isinstance(e, dict)]
+            records = []
+            errs, warns = check_mentions(doc, meta, chapters_dir, records, known=known,
+                                         entities=entities_upto, batch_index=mnum)
+            if errs:
+                log.append(mpath.stem, mpath, records)
+            all_errors.extend(f"{mpath.name}: {e}" for e in errs)
+            all_warnings.extend(f"{mpath.name}: {w}" for w in warns)
+            rows.append({"batch": mpath.name, "errors": len(errs), "warnings": len(warns)})
+
         # 跨批一致性：单批都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
         cross_errors, cross_warnings = check_cross_batch(pairs)
         # parent 写实体 id 单批 check 已经报过同一条文案，总表里不再重复。
@@ -184,14 +199,24 @@ def main():
     batch = read_json(path)
     # 单批也要认目录里的实体：关系端点允许引用前面批次的 id 或正名
     # （batch_template 的口径）。只拿本批 ids 会把跨批引用全判成假错。
-    known = EntityIndex.from_batches(load_batches(book / "out", allow_empty=True))
+    pairs = load_batches(book / "out", allow_empty=True)
+    known = EntityIndex.from_batches(pairs)
     records = []
-    errors, warnings = check(batch, meta, chapters_dir, records, known=known,
-                             declaration=declaration, realms=realms)
+    mnum = mention_batch_index(path)
+    if mnum is not None:
+        entities_upto = [e for bname, b in pairs if (batch_index(bname) or 0) <= mnum
+                         for e in (b.get("entities") or []) if isinstance(e, dict)]
+        errors, warnings = check_mentions(batch, meta, chapters_dir, records, known=known,
+                                          entities=entities_upto, batch_index=mnum)
+        mode = "mention"
+    else:
+        errors, warnings = check(batch, meta, chapters_dir, records, known=known,
+                                 declaration=declaration, realms=realms)
+        mode = "batch"
     code = 1 if errors else 0
 
     if args.json:
-        emit_json("lint_batch", book, code, mode="batch", batch=path.name,
+        emit_json("lint_batch", book, code, mode=mode, batch=path.name,
                   summary={"errors": len(errors), "warnings": len(warnings)},
                   errors=list(errors), warnings=list(warnings))
     else:

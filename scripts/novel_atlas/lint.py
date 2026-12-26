@@ -10,11 +10,14 @@ from __future__ import annotations
 import re
 
 from .book import CONFIDENCE_RANK
+from .batches import batch_range
 from .collections import GENERIC_ATTR_KEYS, field_value
 from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
-                    HOOK_TYPES, PLACE_TYPES, RELATION_TYPES)
+                    HOOK_TYPES, MENTION_CONFIDENCES, MENTION_MATCHES,
+                    PLACE_TYPES, RELATION_TYPES)
 from .evidence import EvidenceChecker
+from .mentions import parse_para_coord
 from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm, place_id
 from .places_taxonomy import type_level as place_type_level
 from .refs import EntityIndex, resolve_value, spec_for
@@ -559,6 +562,184 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
     _places()
     _foreshadows()
     _evidence()
+    return result()
+
+
+def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=None,
+                   batch_index=None):
+    """校验一份提及批次 `out/mentions-NN.json`（与主批次提及采集同一步产出）。
+
+    - entity 按 refs.REFERENCES["mentions.entity"]（catalog / ENTITY_FORMS）解析；
+    - 坐标必须是带段号的 chN:pM，段号不越界；给了 batch_index 时章号须在本批章段内；
+    - evidence 复用 EvidenceChecker，且 quote 严格落在坐标所指段内（mention_quote_mismatch）；
+    - name / alias 段内必须含正名或截至本批已登记的非泛称别名；泛称冒充 alias 单独报码；
+    - entities 传「批号 ≤ 当前提及批号」已登记的实体列表，保证别名激活时间线不提前。
+    返回 (errors, warnings)，records 给定时追加带码明细。
+    """
+    report = Report()
+
+    def err(code, msg):
+        report.err(code, msg)
+
+    def result():
+        if records is not None:
+            records.extend(report.records())
+        return report.messages(LEVEL_ERROR), report.messages(LEVEL_WARNING)
+
+    if not isinstance(doc, dict) or not isinstance(doc.get("mentions"), list):
+        err("mention_batch_invalid", "提及批次必须是含 mentions 数组的 JSON 对象")
+        return result()
+
+    meta = meta or {}
+    chapters_total = meta.get("chapters_found")
+    if not isinstance(chapters_total, int):
+        chapters_total = len(meta.get("chapters") or []) or None
+
+    index = known if known is not None else EntityIndex.from_entities(entities or [])
+    spec = spec_for("mentions.entity")
+    info_by_id = {}
+    for e in entities or []:
+        if not isinstance(e, dict) or not e.get("id"):
+            continue
+        raw_id = str(e["id"])
+        info_by_id[raw_id] = e
+        resolved = index.ref(raw_id, spec.forms) if spec else None
+        if resolved:
+            info_by_id[resolved] = e
+
+    sub_rep = Report()
+    checker = EvidenceChecker(sub_rep, chapters_total=chapters_total,
+                              chapters_dir=chapters_dir)
+    rng = batch_range(batch_index) if isinstance(batch_index, int) and batch_index > 0 else None
+    skip_quote_codes = {"evidence_quote_not_found", "evidence_para_mismatch"}
+
+    def flush_sub():
+        report.extend(Report(list(sub_rep.items)))
+        sub_rep.items.clear()
+
+    def in_batch(ch):
+        return rng is None or rng[0] <= ch <= rng[1]
+
+    def para_at(ch, p):
+        paras = checker.chapter_lines(ch)
+        if 1 <= p <= len(paras):
+            return paras[p - 1]
+        return None
+
+    for mi, item in enumerate(doc["mentions"]):
+        where = f"mentions[{mi}]"
+        if not isinstance(item, dict):
+            err("mention_batch_invalid", f"{where} 必须是 JSON 对象")
+            continue
+
+        eid = resolve_value(index, "mentions.entity", item.get("entity")) if spec else None
+        if eid is None:
+            err("mention_entity_unknown",
+                f"{where} 的 entity={item.get('entity')!r} 不在目录可引用实体里")
+            continue
+
+        match = item.get("match")
+        if match not in MENTION_MATCHES:
+            err("mention_match_invalid", f"{where} 的 match 越界：{match!r}")
+        confidence = item.get("confidence", "medium")
+        if confidence not in MENTION_CONFIDENCES:
+            err("mention_confidence_invalid", f"{where} 的 confidence 越界：{confidence!r}")
+
+        coords_raw = item.get("coords")
+        if coords_raw is not None and not isinstance(coords_raw, list):
+            err("mention_batch_invalid", f"{where} 的 coords 必须是数组")
+        ev_raw = item.get("evidence")
+        if ev_raw is not None and not isinstance(ev_raw, list):
+            err("mention_batch_invalid", f"{where} 的 evidence 必须是数组")
+
+        valid_coords = set()
+        range_reported = set()
+
+        for ci, raw_c in enumerate(coords_raw or []):
+            cwhere = f"{where}.coords[{ci}]"
+            sub_rep.items.clear()
+            got = checker.check_coord(cwhere, raw_c)
+            flush_sub()
+            parsed = parse_para_coord(raw_c)
+            if parsed is None or got is None:
+                if got is not None:
+                    err("mention_coord_invalid", f"{cwhere} 必须写带段号的 chN:pM：{raw_c!r}")
+                continue
+            ch, p, canon = parsed
+            if not in_batch(ch):
+                if canon not in range_reported:
+                    err("mention_out_of_batch",
+                        f"{cwhere} 的 {canon} 不在 batch-{batch_index} 章段内")
+                    range_reported.add(canon)
+                continue
+            if para_at(ch, p) is not None:
+                valid_coords.add(canon)
+
+        ev_coords = []
+        for ei, ev in enumerate(ev_raw or []):
+            ewhere = f"{where}.evidence[{ei}]"
+            sub_rep.items.clear()
+            got = checker.check_evidence(ewhere, ev)
+            kept = [d for d in sub_rep.items
+                    if (d.detail_code or d.code) not in skip_quote_codes]
+            sub_rep.items.clear()
+            report.extend(Report(kept))
+            if got is None:
+                continue
+            ch, p = got
+            parsed = parse_para_coord(ev.get("coordinate"))
+            if parsed is None or p is None:
+                err("mention_coord_invalid", f"{ewhere} 必须写带段号的 chN:pM")
+                continue
+            canon = parsed[2]
+            if not in_batch(ch):
+                if canon not in range_reported:
+                    err("mention_out_of_batch",
+                        f"{ewhere} 的 {canon} 不在 batch-{batch_index} 章段内")
+                    range_reported.add(canon)
+                continue
+            para = para_at(ch, p)
+            quote = ev.get("quote")
+            if para is not None and isinstance(quote, str) and quote.strip():
+                if re.sub(r"\s+", "", quote) not in re.sub(r"\s+", "", para):
+                    err("mention_quote_mismatch",
+                        f"{ewhere} 的 quote 不在坐标 {canon} 所指段落内")
+            if para is not None:
+                ev_coords.append(canon)
+
+        has_coords = isinstance(coords_raw, list) and bool(coords_raw)
+        has_ev = isinstance(ev_raw, list) and bool(ev_raw)
+        if not has_coords and not has_ev:
+            err("mention_evidence_required", f"{where} 至少要给非空 coords 或 evidence")
+        if match in ("disguise", "title") and not has_ev:
+            err("mention_evidence_required",
+                f"{where} 的 match={match} 必须给带 quote 的非空 evidence")
+
+        if match in ("name", "alias"):
+            info = info_by_id.get(eid) or info_by_id.get(str(item.get("entity")))
+            all_coords = sorted(valid_coords | set(ev_coords))
+            if info is None:
+                for canon in all_coords:
+                    err("mention_text_missing",
+                        f"{where} 的实体未在截至本批已登记实体表中，无法核对 {canon}")
+            else:
+                name = str(info.get("name") or "")
+                aliases = [str(a) for a in (info.get("aliases") or []) if a]
+                non_generic = [a for a in aliases
+                               if not is_generic_alias(a) and norm(a) != norm(name)]
+                generic = [a for a in aliases if is_generic_alias(a)]
+                for canon in all_coords:
+                    ch, p, _ = parse_para_coord(canon)
+                    para = para_at(ch, p) or ""
+                    if (name and name in para) or any(a in para for a in non_generic):
+                        continue
+                    if match == "alias" and any(g in para for g in generic):
+                        err("mention_generic_alias",
+                            f"{where} 的 {canon} 只命中泛称，不能标成 match=alias")
+                    else:
+                        err("mention_text_missing",
+                            f"{where} 的 {canon} 段落未出现实体正名或已激活别名")
+
     return result()
 
 

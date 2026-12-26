@@ -16,10 +16,14 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..batches import batch_sort_key, load_batches
+from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
+from ..briefs import (STORE_FILENAME, apply_desc_by_ch,  # noqa: F401
+                      remap_briefs_for_merge)
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
-from ..lint import check as _lint_check, check_cross_batch as _cross_check
+from ..lint import (check as _lint_check, check_cross_batch as _cross_check,
+                    check_mentions as _mentions_lint)
+from ..mentions import read_mention_docs
 from ..refs import EntityIndex
 from ..sources import (count_chars, find_source_file, parse_blurb,
                        parse_front_matter, parse_source_name)
@@ -33,6 +37,7 @@ from .places import apply_place_overrides, merge_places, read_place_overrides
 from .realms import (PENDING_FILE, apply_pending, apply_power_history, collect_pending,
                      load_realms, merge_pending, order_power_history, pending_status,
                      read_pending, view_index, write_pending)
+from .mentions import merge_mentions
 from .relations import merge_relations
 from .spatial import load_spatial
 
@@ -134,6 +139,17 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             None, known=known, declaration=declaration)
         if errs:
             problems.append((name, errs))
+
+    # 提及批次 mentions-NN.json：缺失不阻塞合并；存在的走与 lint_batch 同一套复查。
+    mention_docs = read_mention_docs(batch_dir)
+    for mnum, mdoc in mention_docs:
+        entities_upto = [e for name, b in batches if (batch_index(name) or 0) <= mnum
+                         for e in (b.get("entities") or []) if isinstance(e, dict)]
+        errs, _ = _mentions_lint(
+            mdoc, cm, chapters_dir if chapters_dir.is_dir() else None, None,
+            known=known, entities=entities_upto, batch_index=mnum)
+        if errs:
+            problems.append((f"mentions-{mnum}.json", errs))
     if problems:
         if allow_lint_errors:
             print(f"批次复查：{len(problems)} 个批次有 lint error，"
@@ -305,6 +321,25 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         # 只写页面需要的元数据；rule / examples / origin 不进快照。
         data["collections"] = collections_snapshot(declaration)
         merge_log["summary"]["collections"] = len(data["collections"])
+
+    # 实体段落提及索引（可选域）：只存坐标与匹配类型，按归并后的最终实体 id 聚合。
+    em_out = merge_mentions(mention_docs, index, alive)
+    if em_out:
+        data["entity_mentions"] = em_out
+    if mention_docs:
+        data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
+
+    # 已生成的简介检查点：从书根持久输入源读回，按当次归并 id_map 重映射并同步 desc_by_ch，
+    # 使重跑 merge 不会把 brief.py apply 写出的按进度简介冲掉。
+    brief_path = root / STORE_FILENAME
+    if brief_path.is_file():
+        saved_briefs = json.loads(brief_path.read_text(encoding="utf-8"))
+        if not isinstance(saved_briefs, list):
+            raise SystemExit(f"{brief_path} 必须是检查点数组；请先修复该文件再跑 merge")
+        remapped = remap_briefs_for_merge(saved_briefs, id_map, alive)
+        if remapped:
+            data["entity_briefs"] = remapped
+            apply_desc_by_ch(data["entities"], remapped)
 
     n_m = attach_mentions(root, fores)
     if n_m:

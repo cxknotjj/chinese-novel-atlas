@@ -102,6 +102,16 @@ CODES = {
     "collection_enum_invalid": (LEVEL_ERROR, "图鉴枚举字段取值越界"),
     "collection_number_invalid": (LEVEL_ERROR, "图鉴数值字段不是数值"),
     "collection_attrs_undeclared": (LEVEL_WARNING, "图鉴成员的 attrs 有未声明键"),
+    "mention_batch_invalid": (LEVEL_ERROR, "提及批次不是对象或 mentions 不是数组"),
+    "mention_entity_unknown": (LEVEL_ERROR, "提及的 entity 引用无法解析"),
+    "mention_match_invalid": (LEVEL_ERROR, "提及 match 越界"),
+    "mention_confidence_invalid": (LEVEL_ERROR, "提及 confidence 越界"),
+    "mention_coord_invalid": (LEVEL_ERROR, "提及坐标不是合法的 chN:pM 段级坐标"),
+    "mention_out_of_batch": (LEVEL_ERROR, "提及坐标章号不在该提及批次章段内"),
+    "mention_quote_mismatch": (LEVEL_ERROR, "提及 quote 未落在坐标所指段落"),
+    "mention_evidence_required": (LEVEL_ERROR, "提及缺少坐标证据，或 disguise/title 缺少 evidence"),
+    "mention_text_missing": (LEVEL_ERROR, "name/alias 提及段落未含已激活正名或别名"),
+    "mention_generic_alias": (LEVEL_ERROR, "泛称不能标成 match=alias"),
 }
 
 

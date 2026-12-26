@@ -691,6 +691,19 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - 字段值写进 `attrs` / `attrs_safe` / `attrs_by_ch`，安全层沿用既有 `attrs_safe` / `attrs_by_ch` 按阅读进度截断规则。未声明的 `attrs` 键只对图鉴成员给 warning（`collection_attrs_undeclared`），通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` / `mainStamp` / `extent`）不算。
 - 校验：`lint_batch.py` 与 `validate.py` 都按声明校验 `collection` id、允许来源、必填 / 枚举 / 数值字段；`validate` 另外核对快照与声明一致、`assign` 目标是否存在。无声明书时行为与产物不变。
 
+## entity_mentions 与 entity_briefs（可选）
+
+两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
+
+- **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级实体提及索引，形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
+- **`entity_briefs`**（list，flat list 每项一个检查点，按 `(entity, ch)` 排序）：
+  - `entity`（最终实体 id）、`ch`（检查点章）、`window`（`[from, to]`）、`mode`（`full` / `digest`）；
+  - `summary`（该阶段读者可知简介，由 `brief.py apply` 同步写进对应实体 `desc_by_ch[str(ch)]`；`desc_by_ch` 本身按既有 `_text_at` / `textAt` 取 ≤ cutoff 最大章）；
+  - `state`：`[{ch, label, text, evidence: [{coordinate, quote}]}]` 状态台账；
+  - `events`：`[{ch, kind, text, evidence: [...]}]` 关键事件，`kind` 枚举见 `novel_atlas/enums.py::EVENT_KINDS`；
+  - `citations`：summary 的 `{coordinate, quote}` 证据数组。
+  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity`、同步 `desc_by_ch`，因此重跑 merge 不丢简介。`project.py`（`cutoff.py::filter_data`）把检查点、`events`、`state` 裁到 `ch <= cutoff`。
+
 ***
 
 ## 批次输入（`out/batch-*.json`）· 抽取阶段
@@ -820,8 +833,22 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `chapters[].battles[].b` | 本批 + 目录 | id / 派生 id / 正名 | 参战方必须是人物 |
 | `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
 | `chapters[].new_foreshadows` | 本批 | id | 只写本批显式写了 id 的伏笔；id 留空派生的不写 |
+| `mentions[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/mentions-NN.json 提及条目指向的实体 |
 
 别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
+
+### 提及批次 `out/mentions-NN.json`（可选，与 batch-NN 同批号）
+
+顶层为 `{"mentions": [...]}`。记录规则：泛称不得标 `match: alias`；
+`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `entity` | ref | ✓ | 实体引用，见下方「引用字段」的 `mentions[].entity` |
+| `match` | enum | ✓ | name / alias / disguise / title |
+| `confidence` | enum | — | high / medium / low；缺省 medium |
+| `coords` | list[str] | — | 段级坐标 `chN:pM`；与 evidence 至少一项非空 |
+| `evidence` | list[object] | — | `{coordinate, quote}`；quote 落在坐标段内；disguise / title 必填 |
 
 <!-- END batch-contract -->
 

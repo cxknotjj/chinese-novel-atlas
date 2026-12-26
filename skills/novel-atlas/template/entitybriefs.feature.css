@@ -1,0 +1,72 @@
+/* 实体面板「生平」可选功能样式（仅在书有非空 entity_briefs 时由 build.py 追加）。
+   只用青简赭墨主题变量；无底色卡片、无圆角、细线压平。 */
+.ent-brief-section { margin-top: 18px; }
+.ent-brief-title { margin-bottom: 10px; }
+.ent-brief-sub {
+  font-family: var(--serif);
+  font-size: 14px;
+  color: var(--crimson);
+  letter-spacing: .12em;
+}
+.ent-brief-now-sum {
+  margin: 6px 0 8px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.ent-brief-state { margin-bottom: 12px; }
+.ent-brief-state-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 0;
+  font-size: 14px;
+  border-bottom: 1px dashed var(--line-2);
+}
+.ent-brief-label { font-family: var(--serif); color: var(--ink-3); flex: none; }
+.ent-brief-state-text { color: var(--ink-2); }
+.ent-brief-stage { padding: 10px 0 12px; border-top: 1px solid var(--line-2); }
+.ent-brief-stage-range {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink-2);
+  letter-spacing: .06em;
+}
+.ent-brief-stage-sum {
+  margin: 5px 0 8px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+.ent-brief-ev { border-bottom: 1px dashed var(--line-2); padding: 6px 0; }
+.ent-brief-ev-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+}
+.ent-brief-ev-plain .ent-brief-ev-sum { cursor: default; }
+.ent-brief-ev-sum::-webkit-details-marker { display: none; }
+.ent-brief-ev-sum:focus-visible { outline: 1px solid var(--crimson); outline-offset: 2px; }
+.ent-brief-ev-ch { font-family: var(--serif); color: var(--crimson); white-space: nowrap; }
+.ent-brief-ev-kind {
+  font-size: 12px;
+  color: var(--ink-3);
+  border: 1px solid var(--line-2);
+  padding: 0 5px;
+  line-height: 1.5;
+}
+.ent-brief-ev-text { color: var(--ink); flex: 1 1 12em; line-height: 1.6; }
+.ent-brief-quotes { padding: 6px 0 4px; }
+.ent-brief-quote-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.ent-brief-coord { font-family: var(--sans); color: var(--ink-3); }
+.ent-brief-quote { color: var(--ink-2); line-height: 1.65; }

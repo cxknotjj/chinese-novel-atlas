@@ -29,3 +29,12 @@ GEO_BRANCHES = {"continent", "ocean", "realm"}
 # 用于按类型挑自动配图素材。L1 的 continent / ocean / realm 仍由 branch 表达。
 PLACE_TYPES = ("city", "town", "village", "market", "sect", "cave",
                "pass", "island", "mountain", "water")
+
+# 实体段落提及索引（out/mentions-*.json）的匹配方式与置信度。
+MENTION_MATCHES = ("name", "alias", "disguise", "title")
+MENTION_CONFIDENCES = ("high", "medium", "low")
+
+# 生平时间线关键事件 kind（entity_briefs[].events[].kind）。
+EVENT_KINDS = ("realm", "relation", "identity", "acquire",
+               "location", "battle", "death", "other")
+BRIEF_MODES = ("full", "digest")

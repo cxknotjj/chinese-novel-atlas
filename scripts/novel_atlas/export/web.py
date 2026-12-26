@@ -2,7 +2,7 @@
 
 import json
 
-from ..store import OPTIONAL_SLICES, SLICES
+from ..store import NON_WEB_SLICES, OPTIONAL_SLICES, SLICES
 
 
 def _lazy_stats(data):
@@ -54,6 +54,8 @@ def _write_lazy_web(out_dir, data, payload_data):
     web.mkdir(parents=True, exist_ok=True)
     counts = {}
     for name, keys in SLICES.items():
+        if name in NON_WEB_SLICES:
+            continue
         if name == "spatial":
             value = {k: data.get(k) for k in keys}
         else:

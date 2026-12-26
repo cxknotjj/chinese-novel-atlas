@@ -33,6 +33,7 @@ class SpecTableTest(unittest.TestCase):
             "relations.s", "relations.t",
             "chapters.battles.a", "chapters.battles.b",
             "chapters.new_entities", "chapters.new_foreshadows",
+            "mentions.entity",
         })
         for path, spec in REFERENCES.items():
             self.assertIn(spec.scope, ("local", "catalog"), path)
