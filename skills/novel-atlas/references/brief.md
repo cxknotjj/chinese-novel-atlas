@@ -5,10 +5,10 @@
 
 ## 什么时候用
 
-- 读者翻页时不想让实体卡片一直挂着「简介含全书信息」：希望简介随阅读进度变化，点进人物能看到**每 50 章一段「这五十章他经历了什么」的叙事概要**，串起来就是生平。
+- 读者点进人物时能看到**每 50 章一段「这五十章他经历了什么」的叙事概要**，串起来就是生平；实体卡片的简介仍由抽取端的 `desc` / `desc_by_ch` 决定，不被生平检查点覆盖。
 - 已有 `atlas/` 的书可补跑；新书也可在拆书第 3 步分析每批时顺带产出提及文件。
 
-**和 `mentions.py` 的区别**：`mentions.py` 是伏笔关键词的章级扫描（写书根 `mentions.json`，决定伏笔超期）；这里产出的是**实体级段落提及坐标**（`out/mentions-NN.json` → `atlas/entity_mentions.json`）与检查点简介（`atlas/entity_briefs.json`）。两者互不改写。
+**和 `mentions.py` 的区别**：`mentions.py` 是伏笔关键词的章级扫描（写书根 `mentions.json`，决定伏笔超期）；这里产出的是**实体级段落提及坐标**（`out/mentions-NN.json` → `atlas/entity_mentions.json`）与生平检查点（`atlas/entity_briefs.json`）。两者互不改写。
 
 ## 1. 提及索引：`out/mentions-NN.json`
 
@@ -73,18 +73,18 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 字段要求：
 
-- `summary`：读者向口吻、只覆盖本窗口的叙事概要（「这五十章他经历了什么」），非空，写回 `entities[].desc_by_ch[str(ch)]`；不得出现「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期口吻。
+- `summary`：读者向口吻、只覆盖本窗口的叙事概要（「这五十章他经历了什么」），非空，写入 `entity_briefs` 的 `summary` 字段；**不写进实体 `desc` / `desc_by_ch`**；不得出现「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期口吻。
 - `coords`：可选，只存本窗口相关段落号 `chN:pM`（章号 ≤ `ch`），**不存正文**；分析期坐标源是 `entity_mentions`。
 - `apply` 拒绝任何未声明字段（含 `desc` / `attrs` / `aliases` / `last_ch` / `quote` / `events` / `state` / `citations`），坐标越界或剧透措辞同样拒绝。
 
 ### 失败原子性与重跑 merge
 
 - `apply` 先一次性校验整个数组：任一检查点不合法，书根 `entity_briefs.json` 与 `atlas/` 全部保持原样（`--json` 返回 `errors[]`，每条带稳定 `code`）。通过后按 `(entity, ch)` 覆盖更新同名检查点，并原子重写 `atlas/` 切片与 manifest。
-- 持久输入源是书根 **`<book>/entity_briefs.json`**（与 `place_levels.overrides.json` 同类，不要手改）。之后补批次或调归并再跑 `merge.py` 时，merge 会重新读它、按最新 `id_map` 重映射实体 id 并写回 `desc_by_ch`——**重跑 merge 不会丢简介**。想清除某实体简介：停止在 merge 前备份，删除书根 `entity_briefs.json` 中对应记录、清掉 `atlas/entities.json` 对应 `desc_by_ch`（或从干净批次重新 merge 后不再写回简介）。
+- 持久输入源是书根 **`<book>/entity_briefs.json`**（与 `place_levels.overrides.json` 同类，不要手改）。之后补批次或调归并再跑 `merge.py` 时，merge 会重新读它、按最新 `id_map` 重映射实体 id 并写回 `entity_briefs`——**重跑 merge 不会丢生平**。想清除某实体生平：删除书根 `entity_briefs.json` 中对应记录（下次 merge 后从 `atlas/entity_briefs.json` 消失）；实体简介 `desc` / `desc_by_ch` 不受影响。
 
 ## 3. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
-- 实体卡片简介沿用 `desc_by_ch`：进度 ≥ 检查点章时显示对应检查点 summary（标 safe，不打「简介含全书信息」），进度早于首个检查点时回落既有 `desc`（按 unbounded 打标）。
+- 实体卡片简介只由抽取端产出的 `desc` / `desc_by_ch` 决定，进度 ≥ 检查点章也不会被检查点 summary 覆盖；进度 ≥ 检查点章时「生平」区显示对应检查点概要。
 - 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区。
 - link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，拖动进度滑块时打开的面板即时重算，不显示未来生平。

@@ -5,8 +5,8 @@
   不落盘、不调 LLM；预算超限时降级为全窗章摘要 + 关键段落。
 - `validate_checkpoints`：全量校验检查点数组，任何一条失败由调用方保证整体不写；
   检查点只存 `{entity, ch, window, summary, coords?}`，**不含原文 quote 或结构化事件**。
-- `apply_briefs`：原子写书根 `entity_briefs.json` 与 `atlas/`（含 `entities[].desc_by_ch`），
-  书根是持久输入源，`merge` 每次按 `id_map` 重映射重建，重跑合并不会丢简介。
+- `apply_briefs`：原子写书根 `entity_briefs.json` 与 `atlas/`（只维护 `entity_briefs` 切片），
+  书根是持久输入源，`merge` 每次按 `id_map` 重映射重建，重跑合并不会丢生平。
 """
 
 from __future__ import annotations
@@ -30,22 +30,6 @@ CP_REQUIRED = {"entity", "ch", "window", "summary"}
 
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
-
-
-def apply_desc_by_ch(entities: list, checkpoints: list) -> None:
-    """把检查点 summary 写进对应实体的 `desc_by_ch[str(ch)]`（原地更新 entities）。"""
-    by_entity: dict[str, list[dict]] = {}
-    for cp in checkpoints:
-        by_entity.setdefault(cp["entity"], []).append(cp)
-    for e in entities or []:
-        cps = by_entity.get(e.get("id"))
-        if not cps:
-            continue
-        db = dict(e.get("desc_by_ch") or {})
-        for cp in cps:
-            db[str(cp["ch"])] = cp["summary"]
-        e["desc_by_ch"] = {k: db[k] for k in sorted(
-            db, key=lambda x: (0, int(x)) if str(x).isdigit() else (1, 0))}
 
 
 def remap_briefs_for_merge(saved_briefs: list, id_map: dict, alive_ids: set) -> list[dict]:
@@ -307,7 +291,6 @@ def apply_briefs(book, items):
     merged = merge_checkpoints(existing, norm)
     new_data = copy.deepcopy(data)
     new_data["entity_briefs"] = merged
-    apply_desc_by_ch(new_data.get("entities") or [], merged)
 
     old_root = root_path.read_bytes() if root_path.is_file() else None
     atomic_write_text(root_path, json.dumps(merged, ensure_ascii=False, indent=1) + "\n",

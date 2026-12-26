@@ -41,7 +41,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
-        "desc": FieldSpec("str", False, "全书视角，≤100 字"),
+        "desc": FieldSpec("str", False, "全书视角；character 按生平写人物介绍 + 末句评价，≤150 字；其余 ≤100 字"),
         "attrs": FieldSpec("object", False, "属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),

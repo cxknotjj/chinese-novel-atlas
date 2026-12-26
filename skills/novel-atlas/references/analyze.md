@@ -202,7 +202,8 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id** 可留空（`merge` 按规范地名确定性派生，同名跨批同 id），也可以照抄 `{{PLACES}}` 里的首次 id，但不要自造 slug 或 `p_new_001` 这类流水号——自造 id 撞车时 `lint_batch.py --all` 会报「地点 id 冲突」error，merge 会拒绝合并（详见 `batch_template.md`）；**伏笔 id** 同样可留空（`merge` 按 `content` 确定性派生），回收时照抄 `{{OPEN_FORESHADOWS}}` 里的 id，或留空靠内容相似度并回原条目
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - **`places[].type` 写地点语义类型**（`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`）：决定地图自动配图从哪类素材里挑图；L1 不写（由 `branch` 表达），拿不准留空，merge 后由 `places.py write` 按显式配图素材与地名规则回填
-- **可选提及伴生文件 `out/mentions-NN.json`**：若要做按阅读进度简介与生平时间线，在同一批分析上下文中顺带产出 `out/mentions-NN.json`（字段与规则见 `scripts/batch_template.md` 末尾与 `references/brief.md`），写完用 `python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch mentions-NN` 自检；主批次 `batch-NN.json` 不加字段。不给也能正常 merge 与出页面
+- **人物完整版 `desc`**：`character` 的完整版 `desc` 按全书生平写成人物介绍（一句话身份定位 + 3–5 件代表事迹），最后单独一句角色评价，含标点 ≤150 字；不照搬 50 章检查点概要，避开「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期措辞；非人物实体维持 ≤100 字客观说明
+- **可选提及伴生文件 `out/mentions-NN.json`**：若要做按阅读进度生平，在同一批分析上下文中顺带产出 `out/mentions-NN.json`（字段与规则见 `scripts/batch_template.md` 末尾与 `references/brief.md`），写完用 `python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch mentions-NN` 自检；主批次 `batch-NN.json` 不加字段。不给也能正常 merge 与出页面
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
 - 不写 `batch-XX.failed.json` 之类的失败留证文件；如果一批反复写不对，标记该批未完成并在最后报告
@@ -294,7 +295,7 @@ python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
 
 `apply` 会直接写回 `atlas/` 并重算 `status`，不用再跑一次 merge；只想看统计用 `report`，只反查地点首现章用 `places`。
 
-**想做按进度简介 / 生平时间线**：那用的是段落级实体提及索引 `out/mentions-NN.json`（不是上面的 `mentions.py`），用 `brief.py` 按 50 章窗口滚动 `pack` → agent 生成检查点 → `apply` 写回 `desc_by_ch` 与 `entity_briefs`；全流程与 `show` / 补跑方法见 `references/brief.md`。
+**想做按进度生平**：那用的是段落级实体提及索引 `out/mentions-NN.json`（不是上面的 `mentions.py`），用 `brief.py` 按 50 章窗口滚动 `pack` → agent 生成检查点 → `apply` 写回 `entity_briefs`（不写实体简介）；全流程与 `show` / 补跑方法见 `references/brief.md`。
 
 ### 地图视图（交给 `references/map.md`）
 

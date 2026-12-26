@@ -361,7 +361,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
-| `desc`                       | string          | ✓      | 全书视角简介，≤ 100 字；投影时优先用安全层                  |
+| `desc`                       | string          | ✓      | 全书视角简介；character 按生平写人物介绍 + 末句评价，≤ 150 字（超过 100 字会触发 `entity_desc_too_long` warning），其余类型 ≤ 100 字；投影时优先用按章文本 |
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
@@ -695,9 +695,9 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级实体提及索引，形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
 - **`entity_briefs`**（list，flat list 每项一个 50 章检查点，按 `(entity, ch)` 排序）：
   - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 同步写进对应实体 `desc_by_ch[str(ch)]`；`desc_by_ch` 本身按既有 `_text_at` / `textAt` 取 ≤ cutoff 最大章；
+  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc` / `desc_by_ch`**）；实体简介仍由抽取端 `desc` / `desc_by_ch` 决定；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity`、同步 `desc_by_ch`，因此重跑 merge 不丢简介。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
+  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`（只维护 `entity_briefs` 切片）；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity` 写回 `entity_briefs`，因此重跑 merge 不丢生平。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
 
 ## attrs.rules.json 与 attrs_by_ch（可选）
 
@@ -730,7 +730,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `desc` | str | — | 全书视角，≤100 字 |
+| `desc` | str | — | 全书视角；character 按生平写人物介绍 + 末句评价，≤150 字；其余 ≤100 字 |
 | `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |

@@ -22,8 +22,8 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.briefs import (apply_briefs, build_pack,  # noqa: E402
                                 validate_checkpoints)
 from novel_atlas.cutoff import filter_data  # noqa: E402
-from novel_atlas.store import (check_atlas, load_atlas, read_slice,  # noqa: E402
-                               write_atlas)
+from novel_atlas.store import (ALL_DOMAINS, check_atlas, load_atlas,  # noqa: E402
+                               read_slice, write_atlas)
 
 
 def run_cli(script, *args):
@@ -50,6 +50,7 @@ def make_sample_data(max_ch=105):
     ents = [
         {"id": "e_jia", "name": "甲修", "type": "character", "group": "甲盟",
          "aliases": ["阿甲", "晚称"], "desc": "全书视角简介含后期身份", "last_ch": 300,
+         "desc_by_ch": {"5": "原生第五章简介"},
          "attrs": {"身份": "未来长老"}, "first_ch": 1,
          "power_history": [{"ch": 5, "realm": "r_jing", "stage": "初期"},
                            {"ch": 55, "realm": "r_jing", "stage": "中期"}]},
@@ -248,7 +249,8 @@ class BriefApplyAndCliTest(unittest.TestCase):
         write_atlas(self.book, self.data)
         (self.book / "out").mkdir()
         b1 = {
-            "entities": [{"id": "e_jia", "name": "甲修", "type": "character", "first_ch": 1}],
+            "entities": [{"id": "e_jia", "name": "甲修", "type": "character", "first_ch": 1,
+                          "desc_by_ch": {"5": "原生第五章简介"}}],
             "chapters": [{"ch": i, "summary": "摘要"} for i in range(1, 11)],
             "relations": [], "places": [], "concepts": [], "foreshadows": [], "realms": [],
         }
@@ -270,7 +272,8 @@ class BriefApplyAndCliTest(unittest.TestCase):
             self.assertNotIn(tok, atlas_text, f"atlas 检查点含禁存字段 {tok}")
         ents = read_slice(self.book, "entities")
         jia = next(e for e in ents if e["id"] == "e_jia")
-        self.assertEqual(jia["desc_by_ch"]["10"], cp10["summary"])
+        self.assertEqual(jia["desc"], "全书视角简介含后期身份")
+        self.assertEqual(jia["desc_by_ch"], {"5": "原生第五章简介"})
 
         cp20 = valid_checkpoint(20, [11, 20], summary="二十章时的甲修")
         n2, problems2 = apply_briefs(self.book, [cp20])
@@ -314,7 +317,7 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(r4.returncode, 1)
         self.assertEqual(json.loads(r4.stdout)["status"], "needs_attention")
 
-    def test_filter_data_cuts_briefs_and_desc_by_ch(self):
+    def test_filter_data_cuts_briefs_and_keeps_desc_by_ch(self):
         apply_briefs(self.book, [valid_checkpoint(10), valid_checkpoint(20, [11, 20])])
         data = load_atlas(self.book, ("meta", "entities", "chapters", "relations", "places",
                                       "concepts", "realms", "foreshadows", "entity_briefs",
@@ -323,9 +326,23 @@ class BriefApplyAndCliTest(unittest.TestCase):
         projected = filter_data(data, 15)
         self.assertEqual([c["ch"] for c in projected["entity_briefs"]], [10])
         jia = next(e for e in projected["entities"] if e["id"] == "e_jia")
-        self.assertEqual(jia["desc"], valid_checkpoint(10)["summary"])
+        self.assertEqual(jia["desc"], "原生第五章简介")
         self.assertEqual(jia["_text_safety"]["desc"], "safe")
+        self.assertEqual(jia["desc_by_ch"], {"5": "原生第五章简介"})
         self.assertTrue(all(int(k) <= 15 for k in jia["desc_by_ch"]))
+
+    def test_apply_keeps_entity_desc_and_native_desc_by_ch(self):
+        data = load_atlas(self.book, ALL_DOMAINS)
+        jia = next(e for e in data["entities"] if e["id"] == "e_jia")
+        jia["desc"] = "原生简介"
+        jia["desc_by_ch"] = {"3": "第三章原生简介"}
+        write_atlas(self.book, data)
+        n, problems = apply_briefs(self.book, [valid_checkpoint(10)])
+        self.assertEqual((n, problems), (1, []))
+        ents = read_slice(self.book, "entities")
+        jia = next(e for e in ents if e["id"] == "e_jia")
+        self.assertEqual(jia["desc"], "原生简介")
+        self.assertEqual(jia["desc_by_ch"], {"3": "第三章原生简介"})
 
     def test_merge_preserves_and_remaps_briefs(self):
         b1 = json.loads((self.book / "out" / "batch-01.json").read_text(encoding="utf-8"))
@@ -355,7 +372,8 @@ class BriefApplyAndCliTest(unittest.TestCase):
         jia = next(e for e in ents_after
                    if "甲修" in ({e["name"]} | set(e.get("aliases") or [])))
         self.assertEqual(briefs[0]["entity"], jia["id"])
-        self.assertEqual(jia.get("desc_by_ch", {}).get("10"), cp["summary"])
+        self.assertEqual(jia.get("desc_by_ch"), {"5": "原生第五章简介"})
+        self.assertNotIn("10", jia.get("desc_by_ch") or {})
         for tok in FORBIDDEN_SAVED_TOKENS:
             self.assertNotIn(tok, (self.book / "atlas" / "entity_briefs.json").read_text(encoding="utf-8"))
 

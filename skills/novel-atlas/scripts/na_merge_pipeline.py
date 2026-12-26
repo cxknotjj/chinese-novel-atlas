@@ -20,8 +20,7 @@ from pathlib import Path
 from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
 from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
-from ..briefs import (STORE_FILENAME, apply_desc_by_ch,  # noqa: F401
-                      remap_briefs_for_merge)
+from ..briefs import STORE_FILENAME, remap_briefs_for_merge
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
 from ..lint import (check as _lint_check, check_cross_batch as _cross_check,
                     check_mentions as _mentions_lint)
@@ -350,8 +349,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if mention_docs:
         data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
 
-    # 已生成的简介检查点：从书根持久输入源读回，按当次归并 id_map 重映射并同步 desc_by_ch，
-    # 使重跑 merge 不会把 brief.py apply 写出的按进度简介冲掉。
+    # 已生成的生平检查点：从书根持久输入源读回，按当次归并 id_map 重映射并只维护
+    # entity_briefs 切片；不写入实体 desc / desc_by_ch（简介归抽取端所有）。
     brief_path = root / STORE_FILENAME
     if brief_path.is_file():
         saved_briefs = json.loads(brief_path.read_text(encoding="utf-8"))
@@ -360,7 +359,6 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         remapped = remap_briefs_for_merge(saved_briefs, id_map, alive)
         if remapped:
             data["entity_briefs"] = remapped
-            apply_desc_by_ch(data["entities"], remapped)
 
     n_m = attach_mentions(root, fores)
     if n_m:

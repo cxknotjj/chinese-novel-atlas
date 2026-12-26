@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # 由 scripts/sync_skills.py 从 scripts/brief.py 生成，请勿手改。
-"""brief.py — 按阅读进度生成实体简介与生平检查点（离线证据包 + 校验写回）。
+"""brief.py — 按阅读进度生成实体生平检查点（离线证据包 + 校验写回）。
 
 三个子命令（`--book` / `--json` 在子命令前后都可写）：
 - `pack`：确定性产出滚动证据包（上一检查点摘要/状态 + 窗口内提及段落原文 + 结构化事件），
   不调 LLM；超 `--budget-chars` 自动降级为全窗章摘要 + 关键段落。
 - `apply`：校验检查点 JSON 数组（坐标在提及索引内、quote 落在所指段、不超进度、无剧透措辞），
-  通过后原子写回书根 `entity_briefs.json` 与 `atlas/`（含 `entities[].desc_by_ch`）。
-- `show`：查看某阅读进度下生效的检查点简介。
+  通过后原子写回书根 `entity_briefs.json` 与 `atlas/`（只维护 `entity_briefs` 切片）。
+- `show`：查看某阅读进度下生效的生平检查点。
 
 用法：
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" pack --entity "<实体>" --up-to 50
@@ -31,7 +31,7 @@ from novel_atlas.store import ALL_DOMAINS, atomic_write_text, load_atlas  # noqa
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="按阅读进度生成实体简介与生平检查点")
+    ap = argparse.ArgumentParser(description="按阅读进度生成实体生平检查点")
     add_book(ap, required=False)
     add_json(ap)
     sub = ap.add_subparsers(dest="mode", metavar="{pack,apply,show}", required=True)
@@ -48,14 +48,14 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(p_pack, hidden=True)
     p_pack.set_defaults(needs_book=True)
 
-    p_apply = sub.add_parser("apply", help="校验并写回检查点 JSON 数组（同步 desc_by_ch）")
+    p_apply = sub.add_parser("apply", help="校验并写回检查点 JSON 数组（只写 entity_briefs）")
     p_apply.add_argument("--in", required=True, dest="in_path",
                          help="检查点 JSON 数组文件路径")
     add_book(p_apply, hidden=True)
     add_json(p_apply, hidden=True)
     p_apply.set_defaults(needs_book=True)
 
-    p_show = sub.add_parser("show", help="查看某阅读进度下生效的检查点简介")
+    p_show = sub.add_parser("show", help="查看某阅读进度下生效的生平检查点")
     p_show.add_argument("--entity", required=True, help="实体 id、派生 id 或唯一正名")
     p_show.add_argument("--cutoff", type=int, default=None,
                         help="阅读进度章号（默认取该实体最新检查点）")
@@ -119,9 +119,9 @@ def main() -> int:
             for p in problems:
                 print(f"  ✗ [{p['code']}] {p['message']}")
             if problems:
-                print(f"简介写回失败：{len(problems)} 个错误，未写任何文件")
+                print(f"生平检查点写回失败：{len(problems)} 个错误，未写任何文件")
             else:
-                print(f"简介写回 {n} 个检查点 → {book / 'entity_briefs.json'} 与 atlas/（含 desc_by_ch）")
+                print(f"生平检查点写回 {n} 个 → {book / 'entity_briefs.json'} 与 atlas/entity_briefs.json")
         return code
 
     data = load_atlas(book, ALL_DOMAINS)
@@ -141,7 +141,7 @@ def main() -> int:
     name = next((e.get("name") for e in data.get("entities") or [] if e.get("id") == eid), eid)
     if not cp:
         where = f"≤ 第 {cutoff_eff} 章" if cutoff_eff else ""
-        print(f"{name}（{eid}）在 {where} 没有已落盘的简介检查点")
+        print(f"{name}（{eid}）在 {where} 没有已落盘的生平检查点")
         return 0
     print(f"{name}（{eid}）· 生效检查点第 {cp['ch']} 章 · 覆盖第 {cp['window'][0]}–{cp['window'][1]} 章")
     print(summary)
