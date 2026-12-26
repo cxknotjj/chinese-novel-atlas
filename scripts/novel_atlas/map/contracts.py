@@ -86,8 +86,8 @@ MAP_CONTRACT_ROWS = (
     ("`regions[].islands`", "可选布尔；`map_organic.py` 生成底形时是否带岛链（`parts` 中主岛之外的小岛）；未写默认 `false`（所有 level 都需显式开启）；`--islands on/off` 可覆盖", "`false`"),
     ("`regions[].bays`", "可选布尔；`map_organic.py` 生成底形时是否挖海湾；未写默认 `false`（所有 level 都需显式开启）；`--bays on/off` 可覆盖", "`false`"),
     ("`political_regions[].polygon` / `label_at`", "可选；`places` 或其子树有节点时缺省 warning、由 "
-     "`map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及成员子树节点核心，不含 stamp 外框；生成外部非下属 L1/L2 "
-     "区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点），"
+     "`map_organic.py --all` 生成（并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心，不含 stamp 外框；生成外部非下属 L1/L2 "
+     "区块与节点排斥的单环 180 点凹轮廓，约束在承载区块内，`label_at` 取多边形内部代表点；嵌套 L3/L4 等主图隐藏成员不撑轮廓，仍参与软避让），"
      "否则 error；已写时 ≥3 个 `[x,y]`", "—"),
     ("`terrain.ridges/rivers[].points`、`lakes[].polygon`", "可选；缺省 warning、由 "
      "`map_organic.py --all` 生成；已写时校验点数与坐标", "—"),

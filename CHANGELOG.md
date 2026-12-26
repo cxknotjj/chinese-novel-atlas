@@ -2,6 +2,17 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.35.0 — 2026-12-26
+
+**势力面取点对齐主图可见成员：主图隐藏的嵌套 L3/L4 不再撑出畸形轮廓（前端局部鼓包同口径）。**
+
+### 地图与数据
+
+- **可见性口径收口**：`derived.py::resolve_nodes` 的 `main_hidden` 由 `level == 3` 对齐到 `level >= 3`，与前端 `50-map-model.js` 的 `mainHidden` 判定一致（嵌套 L4 在主图同样隐藏）；该字段无下游消费，属纯对齐修正。
+- **势力面只包主图可见成员**：`political_targets` 新增可选 `visible_ids`，`member_pts` 只收 `pr.places` 行政子树中主图可见的成员节点（L1/L2、L3 根、显式 `atlas.stamps.attach`、`attrs.mainStamp: true` 强制上主图者；`stampPolicy: all` 下全部可见）；外部非下属 L1/L2 硬排斥与非下属 L3/L4 软避让仍用全部节点（隐藏点不撑轮廓但继续参与避让）。`regen.py::_layout_political` 复用 `resolve_nodes` 的 `main_hidden` 传入可见集合，承载区块 `contain_poly` 的成员节点同口径；唯一成员全部隐藏且无下属区块面时不生成势力面、保留 `audit` 缺省几何 warning。
+- **前端局部鼓包同口径**：`template/50-map-model.js::politicalTargetPoints` 的成员节点仅取 `!n.mainHidden`（成员 L2 区块面顶点不变），避免收窄后的落盘底形在渲染/拖动时被隐藏节点重新鼓包撑开。
+- **数据与文档**：凡人修仙传保持现有节点与 L2 区块不变（4.31.0 起 `--all` 对已重生成数据不幂等，避免无谓布局漂移），仅用 `atlas_map.py apply-layout` 重算 6 个势力面（黄枫谷收成围绕太岳山脉/黄枫谷坊市的小块，上方鼓包与细腰消失，标签落回可见主体；七玄门同步收窄；九国盟/天道盟可见成员本就覆盖全轮廓保持不变；魔道六宗/正道盟按同规则生成 180 点），重建页面与 demo 并浏览器截图验收；`contracts.py` 与 `schema-spatial.md`（含契约速查块）、`map.md`、`web-contract.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md` 同步；`tests/test_map_political.py` 与 `tests/test_map_political_follow.py` 新增可见性取点、隐藏 L4 判定、无可见成员兜底与前端隐藏成员不鼓包测试。方案见 `design/scripts/20261225-political-visible-members.active.md`。
+
 ## 4.34.0 — 2026-12-25
 
 **新增地图全屏模式：一键去掉网页导航与说明占位，支持手机隐藏浏览器地址栏全屏看图。**

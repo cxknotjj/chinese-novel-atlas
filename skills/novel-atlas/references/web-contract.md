@@ -2,7 +2,7 @@
 
 合并后的数据对象里，顶层的 `map_layout` 是地图唯一的数据源；落盘位置是 `atlas/spatial.json`，源头是书目录下的 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）。网页只读这一块，不读图片里的文字。
 
-写回统一走脚本：`atlas_map.py skeleton` / `spatial-sync` / `apply-layout` 与 `map_organic.py --all`。`regions[].polygon`、`political_regions[].polygon`、`terrain` 的 `points`/`polygon`、自由 `atlas.stamps[].x/y` 可省略（缺省给 warning，由 `map_organic.py --all` 生成；写了的仍按下文校验）。其中 `political_regions[].polygon` 并入 `places` 行政子树拥有的 `regions` 区块面及行政子树节点核心（不含 stamp 外框），生成排斥外部非下属 L1/L2 区块与节点的单环凹轮廓（软避 L3/L4、承载区块约束、180 点），展示仍为半透明填充 + 虚线描边。
+写回统一走脚本：`atlas_map.py skeleton` / `spatial-sync` / `apply-layout` 与 `map_organic.py --all`。`regions[].polygon`、`political_regions[].polygon`、`terrain` 的 `points`/`polygon`、自由 `atlas.stamps[].x/y` 可省略（缺省给 warning，由 `map_organic.py --all` 生成；写了的仍按下文校验）。其中 `political_regions[].polygon` 并入 `places` 行政子树拥有的 `regions` 区块面及子树中主图可见的成员节点核心（嵌套 L3/L4 等隐藏成员不撑轮廓，不含 stamp 外框），生成排斥外部非下属 L1/L2 区块与节点的单环凹轮廓（软避 L3/L4、承载区块约束、180 点），展示仍为半透明填充 + 虚线描边。
 
 ## 顶层
 
@@ -152,7 +152,7 @@
 - `map_layout` 只表达 `places.parent` 的包含关系；原文没写方位时，节点可以随机/自动摆放，不必留空。
 - 随机摆放必须做碰撞避让，不得压住建筑 stamp、题签或其他节点标签；同一份数据用固定种子，避免刷新跳位。
 - 随机坐标不是原文方位证据：不写回 `places`，不显示比例尺/经纬网，罗盘只作装饰。
-- 势力面 `political_regions` 落盘 `polygon` 为固定底形：整块在拖动子树内（`layer`/`layers` 或全部 `places` 在子树内）时底形与 `label_at` 刚性平移；部分下属移动时底形不动，有效轮廓按「底形 + 局部鼓包」由下属节点中心与下属地理区块面顶点实时重算（与地理区块同常数，全局建模生效，只向外扩、不为非成员内挖）。导出 / 快照 / `apply-layout` 存底形与最终位置，页面加载与建模时按同一规则求有效轮廓。
+- 势力面 `political_regions` 落盘 `polygon` 为固定底形：整块在拖动子树内（`layer`/`layers` 或全部 `places` 在子树内）时底形与 `label_at` 刚性平移；部分下属移动时底形不动，有效轮廓按「底形 + 局部鼓包」由主图可见的下属节点中心与下属地理区块面顶点实时重算（隐藏的嵌套 L3/L4 不参与）（与地理区块同常数，全局建模生效，只向外扩、不为非成员内挖）。导出 / 快照 / `apply-layout` 存底形与最终位置，页面加载与建模时按同一规则求有效轮廓。
 - 示意 2D 取景比例：非紧凑舞台 100% 按 `舞台宽/W`、`舞台高/H` 铺满舞台；紧凑舞台（视口宽 `≤800px` 或高 `≤560px`）改为 `kx=ky` 严格等比适配并在框内居中，舞台高度随画布比例自适应。移动端双指捏合缩放与滚轮共用 `zoomMapBy`（相对 100% 限幅 35%–600%）。
 
 ## 不要写进数据的东西

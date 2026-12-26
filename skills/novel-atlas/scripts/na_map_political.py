@@ -59,10 +59,11 @@ def _ancestor_ids(sub_ids, by_id) -> set:
     return out
 
 
-def political_targets(pr, nodes, by_id):
+def political_targets(pr, nodes, by_id, visible_ids=None):
     """返回 `(member_pts, hard_pts, soft_pts)`（节点中心坐标元组列表，去重且确定顺序）。
 
-    - `member_pts`：`pr.places` 行政子树内、有合法坐标节点的中心点（不含 stamp 外框）。
+    - `member_pts`：`pr.places` 行政子树内、有合法坐标节点且在主图可见（`visible_ids` 为 None 时不筛）
+      的中心点（不含 stamp 外框）。
     - `hard_pts`：既非成员子树也非成员行政祖先的非下属 L1/L2 节点中心。
     - `soft_pts`：其余非下属、非祖先的 L3/L4 节点中心（排除已硬排斥外部 L1/L2 的子树节点）。
     """
@@ -90,7 +91,7 @@ def political_targets(pr, nodes, by_id):
         if xy is None:
             continue
         if pid in sub_ids:
-            if xy not in seen_m:
+            if (visible_ids is None or pid in visible_ids) and xy not in seen_m:
                 seen_m.add(xy)
                 member_pts.append(xy)
         elif pid not in anc_ids:

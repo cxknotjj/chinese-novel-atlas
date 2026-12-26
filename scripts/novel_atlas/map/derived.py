@@ -663,7 +663,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
 
     legacy = policy == "all"
     for n in nodes:
-        n["main_hidden"] = (not legacy and n["level"] == 3 and not n["landmark"]
+        n["main_hidden"] = (not legacy and n["level"] >= 3 and not n["landmark"]
                             and n["main_stamp"] != "explicit")
 
     # 素材外框（stampWorldSize）

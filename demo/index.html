@@ -7980,7 +7980,8 @@ body::before {
       seen.add(key);
       pts.push([x, y]);
     };
-    (nodes || []).forEach(n => { if (memberIds.has(n.id)) add(n.x, n.y); });
+    // 主图隐藏的嵌套 L3/L4 成员不撑势力面轮廓（与落盘底形取点同口径）
+    (nodes || []).forEach(n => { if (memberIds.has(n.id) && !n.mainHidden) add(n.x, n.y); });
     (regions || []).forEach(r => {
       if (!politicalIsMemberRegion(r, memberIds)) return;
       map2dRegionParts(r).forEach(part => {

@@ -679,13 +679,16 @@ def _relocate_foreign_overlaps(layout, places, by_id, seed, asset_types=None, fp
             return
 
 
-def _layout_political(layout, places, by_id, seed):
+def _layout_political(layout, places, by_id, seed, asset_types=None):
     pol = layout.get("political_regions")
     if not isinstance(pol, list):
         return
     nodes = layout.get("nodes") or []
     regions = [r for r in layout.get("regions") or [] if isinstance(r, dict)]
     W, H = canvas_size(layout)
+    from .derived import resolve_nodes
+    plan = resolve_nodes({"places": places, "map_layout": layout}, asset_types=asset_types)[0]
+    visible_ids = {n["id"] for n in plan if not n["main_hidden"]}
 
     def _depth(pid):
         d, cur, seen = 0, by_id.get(pid), set()
@@ -699,13 +702,13 @@ def _layout_political(layout, places, by_id, seed):
         if not isinstance(pr, dict):
             continue
         ids = [pid for pid in pr.get("places") or [] if pid in by_id]
-        member_pts, hard_pts, soft_pts = political_targets(pr, nodes, by_id)
+        member_pts, hard_pts, soft_pts = political_targets(pr, nodes, by_id, visible_ids=visible_ids)
         member_polys, hard_polys = political_region_polys(pr, regions, places, by_id)
         if not member_pts and not member_polys:
             continue
         sub_ids = member_subtree_ids(ids, by_id)
         member_node_pids = {n.get("place") for n in nodes
-                            if n.get("place") in sub_ids
+                            if n.get("place") in sub_ids and n.get("place") in visible_ids
                             and isinstance(n.get("x"), (int, float))
                             and isinstance(n.get("y"), (int, float))}
         # 承载区块约束：全部有节点成员同属一个 L2 区块时用该 L2 polygon，跨 L2 时退到公共祖先 L1
@@ -785,6 +788,6 @@ def regenerate_map_layout(layout, places, *, seed=None, islands=None, bays=None,
     _update_region_labels(out)
     _layout_terrain(out, places, by_id, seed)
     _layout_routes(out, seed)
-    _layout_political(out, places, by_id, seed)
+    _layout_political(out, places, by_id, seed, asset_types=asset_types)
     _layout_free_stamps(out, places, by_id, seed)
     return out

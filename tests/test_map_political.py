@@ -172,8 +172,9 @@ class PoliticalRegenIntegrationTest(unittest.TestCase):
         self.assertNotIn("parts", pr)
         assert_simple_polygon(self, poly)
         by_place = {n["place"]: n for n in out["nodes"]}
-        # 取点仅为 places + 行政子树节点中心：p_m1, p_m2（后代）, p_m3 必须在
-        for pid in ("p_m1", "p_m2", "p_m3"):
+        # 取点为 places + 行政子树中主图可见的成员节点：p_m1（L3 根）、p_m3（L2）必须在；
+        # p_m2 是嵌套 L4，主图隐藏，不再撑势力面轮廓
+        for pid in ("p_m1", "p_m3"):
             n = by_place[pid]
             self.assertTrue(point_in_poly(n["x"], n["y"], poly), f"{pid} 应在势力面内")
         # 外部非下属 L2 国家节点 p_foreign 不得在势力面内
@@ -335,3 +336,106 @@ class PoliticalRegionBlockMergeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PoliticalVisibleMembersTest(unittest.TestCase):
+    def test_political_targets_visible_ids_filters_only_member_points(self):
+        places = [
+            place("p_land", "甲洲", 1),
+            place("p_prov", "丙州", 2, "p_land"),
+            place("p_sect", "甲宗山", 3, "p_prov"),
+            place("p_hall", "甲殿", 4, "p_sect"),
+            place("p_sibling", "丙城", 3, "p_prov"),
+            place("p_far", "乙国", 2, "p_land"),
+        ]
+        by_id = {p["id"]: p for p in places}
+        nodes = [
+            node("p_sect", 47, 51, "p_land"),
+            node("p_hall", 53, 49, "p_land"),
+            node("p_sibling", 55, 56, "p_land"),
+            node("p_far", 40, 50, "p_land"),
+        ]
+        pr = {"places": ["p_sect"]}
+        member_pts, hard_pts, soft_pts = political_targets(
+            pr, nodes, by_id, visible_ids={"p_sect"})
+        self.assertEqual(set(member_pts), {(47, 51)}, "主图隐藏的 L4 成员点不得进入 member_pts")
+        self.assertIn((40, 50), hard_pts, "外部非下属 L2 仍硬排斥")
+        self.assertIn((55, 56), soft_pts, "非下属 L3 仍软避让")
+        self.assertNotIn((53, 49), soft_pts, "隐藏成员点是成员子树成员，不转成软避点")
+        old_member, _, _ = political_targets(pr, nodes, by_id)
+        self.assertEqual(set(old_member), {(47, 51), (53, 49)}, "不传 visible_ids 保持全子树取点")
+
+    def test_derived_main_hidden_aligns_with_frontend_for_l4(self):
+        from novel_atlas.map.derived import resolve_nodes
+        places = [
+            place("p_land", "甲洲", 1),
+            place("p_prov", "丙州", 2, "p_land"),
+            place("p_sect", "甲宗山", 3, "p_prov"),        # L3 根：主图可见
+            place("p_hall", "甲殿", 4, "p_sect"),          # 嵌套 L4：主图隐藏
+            place("p_forced", "甲楼", 4, "p_sect"),        # attrs.mainStamp 强制上主图
+            place("p_sibling", "丙城", 3, "p_sect"),       # 嵌套 L3：主图隐藏
+        ]
+        places[4]["attrs"] = {"mainStamp": True}
+        layout = {
+            "mode": "schematic", "canvas": [160, 100], "note": "示意坐标，非经纬度",
+            "nodes": [
+                node("p_prov", 50, 50, "p_land"), node("p_sect", 45, 45, "p_land"),
+                node("p_hall", 47, 47, "p_land"), node("p_forced", 43, 47, "p_land"),
+                node("p_sibling", 55, 55, "p_land"),
+            ],
+        }
+        nodes, _, _, _ = resolve_nodes({"places": places, "map_layout": layout}, asset_types={})
+        hidden = {n["id"]: n["main_hidden"] for n in nodes}
+        self.assertFalse(hidden["p_sect"], "L3 根可见")
+        self.assertTrue(hidden["p_hall"], "嵌套 L4 在主图隐藏（与前端 level >= 3 对齐）")
+        self.assertFalse(hidden["p_forced"], "attrs.mainStamp 强制上主图")
+        self.assertTrue(hidden["p_sibling"], "嵌套 L3 隐藏")
+        all_layout = dict(layout, atlas={"stampPolicy": "all"})
+        nodes_all, _, _, _ = resolve_nodes({"places": places, "map_layout": all_layout}, asset_types={})
+        self.assertFalse(any(n["main_hidden"] for n in nodes_all), "stampPolicy=all 下全部可见")
+
+    def _hidden_only_layout(self):
+        places = [
+            place("p_land", "甲洲", 1),
+            place("p_prov", "丙州", 2, "p_land"),
+            place("p_sect", "甲宗山", 3, "p_prov"),
+            place("p_hall", "甲殿", 4, "p_sect"),   # 唯一列出的成员是嵌套 L4，默认主图隐藏
+        ]
+        layout = {
+            "mode": "schematic", "canvas": [160, 100], "note": "示意坐标，非经纬度",
+            "regions": [
+                {"id": "r_land", "name": "甲洲", "shape": "land", "layer": "p_land",
+                 "polygon": rect(4, 4, 156, 96)},
+                {"id": "r_prov", "name": "丙州", "shape": "land", "layer": "p_prov",
+                 "polygon": rect(20, 20, 80, 80)},
+            ],
+            "nodes": [
+                node("p_prov", 50, 50, "p_land"), node("p_sect", 45, 45, "p_land"),
+                node("p_hall", 47, 47, "p_land"),
+            ],
+            "political_regions": [{"id": "pr_h", "org": "e_org", "name": "甲盟",
+                                   "layer": "p_land", "places": ["p_hall"]}],
+        }
+        return places, layout
+
+    def test_regen_skips_political_shape_when_members_hidden_but_respects_policy(self):
+        places, layout = self._hidden_only_layout()
+        out = regenerate_map_layout(layout, places, seed="vis-seed", asset_types={})
+        pr = out["political_regions"][0]
+        self.assertNotIn("polygon", pr, "唯一成员是主图隐藏的嵌套 L4 时不生成势力面")
+        all_layout = dict(layout, atlas={"stampPolicy": "all"})
+        out_all = regenerate_map_layout(all_layout, places, seed="vis-seed", asset_types={})
+        pr_all = out_all["political_regions"][0]
+        self.assertIn("polygon", pr_all, "stampPolicy=all 下成员可见，应生成势力面")
+        n_hall = next(n for n in out_all["nodes"] if n["place"] == "p_hall")
+        self.assertTrue(point_in_poly(n_hall["x"], n_hall["y"], pr_all["polygon"]))
+        assert_simple_polygon(self, pr_all["polygon"])
+
+    def test_regen_counts_forced_main_stamp_member_as_visible(self):
+        places, layout = self._hidden_only_layout()
+        places[3]["attrs"] = {"mainStamp": True}
+        out = regenerate_map_layout(layout, places, seed="vis-seed", asset_types={})
+        pr = out["political_regions"][0]
+        self.assertIn("polygon", pr, "attrs.mainStamp 强制的 L4 成员在主图可见，应生成势力面")
+        n_hall = next(n for n in out["nodes"] if n["place"] == "p_hall")
+        self.assertTrue(point_in_poly(n_hall["x"], n_hall["y"], pr["polygon"]))

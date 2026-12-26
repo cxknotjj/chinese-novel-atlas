@@ -210,6 +210,32 @@ class PoliticalFollowViewerTest(unittest.TestCase):
         self.assertEqual(out["rebuiltA"], out["reloadA"])
         self.assertEqual(out["snapPoly0"], [14, 14], "快照里应保存未叠鼓包的固定底形")
 
+    def test_hidden_member_node_does_not_bulge_political_polygon(self):
+        """主图隐藏的嵌套 L4 成员（mainHidden）不参与势力面鼓包取点。"""
+        data = fixture()
+        data["places"].append(place("p_hall", "甲殿", 4, "p_city"))
+        data["map_layout"]["nodes"].append(node("p_hall", 45, 45, "p_land"))
+        data["map_layout"]["political_regions"][0]["places"] = ["p_city"]
+        tight_base = [[34, 34], [44, 34], [44, 44], [34, 44]]
+        data["map_layout"]["political_regions"][0]["polygon"] = tight_base
+        out = harness.run_viewer(data, PT_IN_JS + r"""
+          const m = api.build();
+          const a = m.political.find(p => p.id === 'pr_a');
+          const hall = m.nodes.find(n => n.id === 'p_hall');
+          const before = JSON.stringify(a.polygon);
+          api.blockMove('p_hall', null, -3, 3);
+          const afterMove = JSON.stringify(a.polygon);
+          const hallNow = api.nodes().find(n => n.id === 'p_hall');
+          process.stdout.write(JSON.stringify({
+            mainHidden: !!hall.mainHidden, hallOutside: !ptIn(hall.x, hall.y, tight_base_ph),
+            before, afterMove, hallNow: [hallNow.x, hallNow.y], base: tight_base_ph
+          }));
+        """.replace("tight_base_ph", json.dumps(tight_base)))
+        self.assertTrue(out["mainHidden"], "嵌套 L4 成员在主图隐藏")
+        self.assertTrue(out["hallOutside"], "隐藏成员节点应在底形之外（用于验证不鼓包）")
+        self.assertEqual(json.loads(out["before"]), out["base"], "隐藏成员不得触发初始鼓包")
+        self.assertEqual(json.loads(out["afterMove"]), out["base"], "拖动隐藏成员不得触发鼓包")
+
     def test_political_bulge_matches_python_local_bulge_geometry(self):
         data = fixture()
         tight_base = [[22, 22], [44, 22], [44, 44], [22, 44]]
