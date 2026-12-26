@@ -184,6 +184,8 @@
 
 ## 实体按进度简介与「生平」可选功能（`entity_briefs`）
 
+- 数据面：`atlas/entity_briefs.json` 只含检查点；书根 `entity_briefs.json` 的 `{entity, desc}` profile 记录由 `merge.py` 覆盖写入 `entities[].desc`，不进入页面 `entity_briefs` 切片。
+
 - 切片：`entity_briefs` 是可选切片（结构见 `schema.md`），link 形态由 `_write_lazy_web` 按通用规则生成 `atlas-web/entity_briefs.js` 并记入 manifest；单文件 / `assets` 随 data 内嵌。`entity_mentions` 属于 `store.NON_WEB_SLICES`，link 不生成对应 `atlas-web/*.js`、manifest 不记，内嵌形态也不放进 `window.ATLAS_DATA`。
 - 功能注入：仅当 `data["entity_briefs"]` 非空时，`build.py` 把 `"entitybriefs"` 放进 `features`，由 `load_css_source` 追加 `template/entitybriefs.feature.css`、由 `load_viewer_source` 注入 `template/86-entitybriefs.feature.js`（skill 合并版 `viewer.js` 走 `// __ATLAS_FEATURE__ 86-entitybriefs.feature.js` 注入位）。**无 `entity_briefs` 的书 HTML 与未引入此功能时逐字节一致**，基础模板 `viewer.html` / `00-foundation.js` / `20-graph-interaction.js` / `83-theme-chrome.css` 不含此功能代码。
 - 功能模块在同一 IIFE 闭包内包装既有函数绑定：

@@ -23,13 +23,135 @@ from ..spoilers import first_spoiler_mark
 from ..store import ALL_DOMAINS, atomic_write_text, load_atlas, write_atlas
 
 STORE_FILENAME = "entity_briefs.json"
+TARGETS_FILENAME = "bio_targets.json"
+TARGETS_SCHEMA = "bio-targets/1"
 
 CP_KEYS = {"entity", "ch", "window", "summary", "coords"}
 CP_REQUIRED = {"entity", "ch", "window", "summary"}
+PROFILE_KEYS = {"entity", "desc"}
+PROFILE_MAX_CHARS = 150
 
 
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
+
+
+def split_brief_store(items) -> tuple[list[dict], list[dict]]:
+    """拆分书根 entity_briefs.json：返回 (检查点记录, 人物介绍 profile 记录)。"""
+    if not isinstance(items, list):
+        raise SystemExit("entity_briefs.json 必须是数组")
+    checkpoints, profiles = [], []
+    for item in items:
+        if not isinstance(item, dict):
+            raise SystemExit("entity_briefs.json 数组元素必须是对象")
+        if "desc" in item:
+            profiles.append(item)
+        else:
+            checkpoints.append(item)
+    return checkpoints, profiles
+
+
+def merge_profiles(existing: list, incoming: list) -> list[dict]:
+    """按 entity 合并 profile 记录（新记录覆盖旧记录），按 entity 排序。"""
+    by_entity: dict[str, dict] = {}
+    for item in (existing or []) + (incoming or []):
+        if not isinstance(item, dict):
+            continue
+        eid = item.get("entity")
+        desc = item.get("desc")
+        if not isinstance(eid, str) or not eid or not isinstance(desc, str) or not desc.strip():
+            continue
+        by_entity[eid] = {"entity": eid, "desc": desc}
+    return [by_entity[eid] for eid in sorted(by_entity)]
+
+
+def serialize_brief_store(checkpoints: list, profiles: list) -> str:
+    """书根 entity_briefs.json 的统一序列化：检查点在前、profile 在后。"""
+    records = list(checkpoints or []) + merge_profiles(profiles or [], [])
+    return json.dumps(records, ensure_ascii=False, indent=1) + "\n"
+
+
+def read_bio_targets(book) -> list[str] | None:
+    """读书根 bio_targets.json；不存在返回 None。坏格式直接停。"""
+    p = Path(book) / TARGETS_FILENAME
+    if not p.is_file():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{p} 不是合法 JSON：{e}")
+    if not isinstance(data, dict) or data.get("schema") != TARGETS_SCHEMA:
+        raise SystemExit(f'{p} 顶层应为 {{"schema": "{TARGETS_SCHEMA}", "entities": [...]}}')
+    ents = data.get("entities")
+    if not isinstance(ents, list) or any(not isinstance(x, str) or not x.strip() for x in ents):
+        raise SystemExit(f"{p} 的 entities 应为非空字符串数组")
+    return [x.strip() for x in ents]
+
+
+def write_bio_targets(book, refs) -> None:
+    """把目标角色名单写入书根 bio_targets.json。"""
+    p = Path(book) / TARGETS_FILENAME
+    payload = {"schema": TARGETS_SCHEMA, "entities": list(refs or [])}
+    atomic_write_text(p, json.dumps(payload, ensure_ascii=False, indent=1) + "\n",
+                      encoding="utf-8", newline="\n")
+
+
+def resolve_character_refs(data: dict, refs) -> tuple[list[str], list[str]]:
+    """把目标角色引用解析为 character 实体 id；返回 (ids, errors)。"""
+    ents = data.get("entities") or []
+    index = EntityIndex.from_entities(ents)
+    by_id = {e.get("id"): e for e in ents}
+    ids, errors, seen = [], [], set()
+    for ref in refs or []:
+        eid = index.ref(ref, ENTITY_FORMS)
+        if not eid:
+            errors.append(f"实体引用无法解析：{ref!r}")
+            continue
+        ent = by_id.get(eid) or {}
+        if ent.get("type") != "character":
+            errors.append(f"{ent.get('name') or ref} 不是 character 实体（type={ent.get('type')}）")
+            continue
+        if eid not in seen:
+            seen.add(eid)
+            ids.append(eid)
+    return ids, errors
+
+
+def load_target_ids(book, data: dict) -> set[str] | None:
+    """读 bio_targets.json 并解析为实体 id 集合；未配置返回 None。"""
+    refs = read_bio_targets(book)
+    if refs is None:
+        return None
+    ids, errors = resolve_character_refs(data, refs)
+    if errors:
+        raise SystemExit(f"{TARGETS_FILENAME} 目标角色有问题：" + "；".join(errors))
+    return set(ids)
+
+
+def remap_profiles_for_merge(profiles: list, id_map: dict, alive_ids: set) -> list[dict]:
+    """重跑 merge 时按 id_map 重映射人物介绍并去重。"""
+    merged: dict[str, dict] = {}
+    for item in profiles or []:
+        if not isinstance(item, dict):
+            continue
+        eid = id_map.get(item.get("entity"), item.get("entity"))
+        if eid not in alive_ids:
+            continue
+        desc = item.get("desc")
+        if not isinstance(desc, str) or not desc.strip():
+            continue
+        merged[eid] = {"entity": eid, "desc": desc}
+    return [merged[eid] for eid in sorted(merged)]
+
+
+def apply_profiles_to_entities(entities: list, profiles: list) -> None:
+    """把 profile 记录的 desc 覆盖写进对应实体（原地修改 entities）。"""
+    by_entity = {p["entity"]: p["desc"] for p in profiles or []
+                 if isinstance(p, dict) and p.get("entity") and isinstance(p.get("desc"), str)}
+    for e in entities or []:
+        desc = by_entity.get(e.get("id"))
+        if desc is not None:
+            e["desc"] = desc
 
 
 def remap_briefs_for_merge(saved_briefs: list, id_map: dict, alive_ids: set) -> list[dict]:
@@ -178,7 +300,8 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     }
 
 
-def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
+def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
+                         allowed_ids=None):
     """全量校验纯概要检查点数组；返回 (normalized_list, problems)。problems 非空即整体无效。"""
     problems: list[dict] = []
 
@@ -189,7 +312,9 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         add("brief_input_invalid", "apply 输入必须是检查点 JSON 数组")
         return [], problems
 
-    entity_index = EntityIndex.from_entities(data.get("entities") or [])
+    entities = data.get("entities") or []
+    entity_index = EntityIndex.from_entities(entities)
+    entity_by_id = {e.get("id"): e for e in entities}
     norm_items = []
     seen_cp: set[tuple[str, int]] = set()
     for idx, item in enumerate(items):
@@ -208,6 +333,14 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         eid = entity_index.ref(item.get("entity"), ENTITY_FORMS)
         if not eid:
             add("brief_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 不是已合并实体")
+        else:
+            ent = entity_by_id.get(eid) or {}
+            if ent.get("type") != "character":
+                add("brief_entity_not_character",
+                    f"{where} 只支持 character 实体：{item.get('entity')!r}")
+            if allowed_ids is not None and eid not in allowed_ids:
+                add("brief_entity_not_target",
+                    f"{where} 的 {ent.get('name') or eid} 不在 {TARGETS_FILENAME} 目标名单内")
 
         ch = item.get("ch")
         ch_ok = _is_int(ch) and ch > 0
@@ -272,13 +405,15 @@ def merge_checkpoints(existing: list, incoming: list) -> list[dict]:
 
 
 def apply_briefs(book, items):
-    """校验并原子写回纯概要检查点；返回 (applied_count, problems)。失败不写任何产物。"""
+    """校验并原子写回纯概要检查点；保留已有 profile 记录。返回 (applied_count, problems)。"""
     book = Path(book)
     data = load_atlas(book, ALL_DOMAINS)
     meta = data.get("meta") or {}
     chapters_total = meta.get("chapters") if isinstance(meta.get("chapters"), int) else None
+    target_ids = load_target_ids(book, data)
     norm, problems = validate_checkpoints(data, book / "chapters", items,
-                                          chapters_total=chapters_total)
+                                          chapters_total=chapters_total,
+                                          allowed_ids=target_ids)
     if problems:
         return 0, problems
 
@@ -287,13 +422,15 @@ def apply_briefs(book, items):
                 if root_path.is_file() else list(data.get("entity_briefs") or []))
     if not isinstance(existing, list):
         raise SystemExit(f"{root_path} 必须是检查点数组；请先修复该文件再运行 apply")
-
-    merged = merge_checkpoints(existing, norm)
+    checkpoints, profiles = split_brief_store(existing)
+    merged = merge_checkpoints(checkpoints, norm)
+    profiles = merge_profiles(profiles, [])
     new_data = copy.deepcopy(data)
     new_data["entity_briefs"] = merged
+    apply_profiles_to_entities(new_data.get("entities") or [], profiles)
 
     old_root = root_path.read_bytes() if root_path.is_file() else None
-    atomic_write_text(root_path, json.dumps(merged, ensure_ascii=False, indent=1) + "\n",
+    atomic_write_text(root_path, serialize_brief_store(merged, profiles),
                       encoding="utf-8", newline="\n")
     try:
         write_atlas(book, new_data)
@@ -305,3 +442,148 @@ def apply_briefs(book, items):
             atomic_write_text(root_path, old_root.decode("utf-8"), encoding="utf-8", newline="\n")
         raise
     return len(norm), []
+
+
+def validate_profiles(data: dict, items, allowed_ids=None):
+    """校验人物完整版介绍数组；返回 (normalized_list, problems)。"""
+    problems: list[dict] = []
+
+    def add(code, msg):
+        problems.append({"code": code, "level": LEVEL_ERROR, "message": msg})
+
+    if not isinstance(items, list):
+        add("profile_input_invalid", "profile apply 输入必须是人物介绍 JSON 数组")
+        return [], problems
+
+    entities = data.get("entities") or []
+    index = EntityIndex.from_entities(entities)
+    by_id = {e.get("id"): e for e in entities}
+    norm_items, seen = [], set()
+    for idx, item in enumerate(items):
+        where = f"profiles[{idx}]"
+        if not isinstance(item, dict):
+            add("profile_invalid_field", f"{where} 必须是 JSON 对象")
+            continue
+        extra = set(item) - PROFILE_KEYS
+        if extra:
+            add("profile_extra_fields", f"{where} 含未声明字段：{sorted(extra)}")
+        miss = PROFILE_KEYS - set(item)
+        if miss:
+            add("profile_missing_field", f"{where} 缺少必填字段：{sorted(miss)}")
+        eid = index.ref(item.get("entity"), ENTITY_FORMS)
+        if not eid:
+            add("profile_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 不是已合并实体")
+        else:
+            ent = by_id.get(eid) or {}
+            if ent.get("type") != "character":
+                add("profile_entity_not_character",
+                    f"{where} 只支持 character 实体：{item.get('entity')!r}")
+            if allowed_ids is not None and eid not in allowed_ids:
+                add("profile_entity_not_target",
+                    f"{where} 的 {ent.get('name') or eid} 不在 {TARGETS_FILENAME} 目标名单内")
+        desc = item.get("desc")
+        if not isinstance(desc, str) or not desc.strip():
+            add("profile_invalid_field", f"{where} 的 desc 必须是非空字符串")
+        else:
+            if len(desc.strip()) > PROFILE_MAX_CHARS:
+                add("profile_desc_too_long",
+                    f"{where} 的 desc 超过 {PROFILE_MAX_CHARS} 字（{len(desc.strip())} 字）")
+            if first_spoiler_mark(desc):
+                add("profile_spoiler_text", f"{where} 的 desc 含回收期措辞")
+        if eid and isinstance(desc, str) and desc.strip():
+            if eid in seen:
+                add("profile_duplicate_entity", f"{where} 与输入中另一人物介绍实体重复：{eid}")
+            seen.add(eid)
+            norm_items.append({"entity": eid, "desc": desc.strip()})
+
+    if problems:
+        return [], problems
+    norm_items.sort(key=lambda x: x["entity"])
+    return norm_items, []
+
+
+def apply_profiles(book, items):
+    """校验并原子写回人物完整版介绍（entity_briefs.json 的 profile 记录 + 实体 desc）。"""
+    book = Path(book)
+    data = load_atlas(book, ALL_DOMAINS)
+    target_ids = load_target_ids(book, data)
+    norm, problems = validate_profiles(data, items, allowed_ids=target_ids)
+    if problems:
+        return 0, problems
+
+    root_path = book / STORE_FILENAME
+    existing = (json.loads(root_path.read_text(encoding="utf-8"))
+                if root_path.is_file() else list(data.get("entity_briefs") or []))
+    if not isinstance(existing, list):
+        raise SystemExit(f"{root_path} 必须是检查点/人物介绍数组；请先修复该文件再运行 apply")
+    checkpoints, profiles = split_brief_store(existing)
+    merged_profiles = merge_profiles(profiles, norm)
+    new_data = copy.deepcopy(data)
+    apply_profiles_to_entities(new_data.get("entities") or [], merged_profiles)
+    if checkpoints:
+        new_data["entity_briefs"] = checkpoints
+
+    old_root = root_path.read_bytes() if root_path.is_file() else None
+    atomic_write_text(root_path, serialize_brief_store(checkpoints, merged_profiles),
+                      encoding="utf-8", newline="\n")
+    try:
+        write_atlas(book, new_data)
+    except BaseException:
+        if old_root is None:
+            if root_path.exists():
+                root_path.unlink()
+        else:
+            atomic_write_text(root_path, old_root.decode("utf-8"), encoding="utf-8", newline="\n")
+        raise
+    return len(norm), []
+
+
+def build_profile_pack(data: dict, entity_ref: str) -> dict:
+    """给 agent 写完整版人物介绍的确定性证据包（不调用 LLM）。"""
+    ents = data.get("entities") or []
+    index = EntityIndex.from_entities(ents)
+    eid = index.ref(entity_ref, ENTITY_FORMS)
+    if not eid:
+        raise ValueError(f"实体引用无法解析：{entity_ref!r}")
+    by_id = {e.get("id"): e for e in ents}
+    ent = by_id.get(eid) or {}
+    if ent.get("type") != "character":
+        raise ValueError(f"只支持 character 实体：{entity_ref!r}")
+    briefs = []
+    for cp in data.get("entity_briefs") or []:
+        if isinstance(cp, dict) and cp.get("entity") == eid and _is_int(cp.get("ch")):
+            briefs.append({"ch": cp["ch"], "window": cp.get("window"),
+                           "summary": cp.get("summary") or ""})
+    briefs.sort(key=lambda x: x["ch"])
+    relations = []
+    for r in data.get("relations") or []:
+        if not isinstance(r, dict):
+            continue
+        if r.get("s") == eid:
+            other = r.get("t")
+        elif r.get("t") == eid:
+            other = r.get("s")
+        else:
+            continue
+        o = by_id.get(other) or {}
+        relations.append({"other": o.get("name") or other, "type": r.get("type"),
+                          "label": r.get("label"), "first_ch": r.get("first_ch")})
+    relations.sort(key=lambda x: (x.get("first_ch") if _is_int(x.get("first_ch")) else 10 ** 9,
+                                  str(x.get("other") or "")))
+    power_history = sorted(
+        (p for p in ent.get("power_history") or [] if isinstance(p, dict)),
+        key=lambda p: p.get("ch") if _is_int(p.get("ch")) else 0)
+    return {
+        "entity": {
+            "id": eid, "name": ent.get("name"), "type": ent.get("type"),
+            "group": ent.get("group"), "first_ch": ent.get("first_ch"),
+            "last_ch": ent.get("last_ch"), "aliases": ent.get("aliases") or [],
+            "desc": ent.get("desc") or "",
+        },
+        "briefs": briefs,
+        "attrs": ent.get("attrs") or {},
+        "lore": ent.get("lore") or {},
+        "power_history": power_history,
+        "relations": relations,
+        "max_chapter": (data.get("meta") or {}).get("chapters") or 0,
+    }

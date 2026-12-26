@@ -361,7 +361,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
-| `desc`                       | string          | ✓      | 全书视角简介；character 按生平写人物介绍 + 末句评价，≤ 150 字（超过 100 字会触发 `entity_desc_too_long` warning），其余类型 ≤ 100 字；投影时优先用按章文本 |
+| `desc`                       | string          | ✓      | 分析期简短客观简介（≤100 字）；完整版人物介绍由 `brief.py profile-apply` 可选覆盖（character，身份 + 代表事迹 + 末句评价 ≤150 字，评价须依据角色实际行为与阵营定性）；投影时优先用按章文本 |
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
@@ -688,16 +688,17 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - 字段值写进 `attrs` / `attrs_by_ch`，按阅读进度截断沿用既有 `attrs_by_ch` 规则。未声明的 `attrs` 键只对图鉴成员给 warning（`collection_attrs_undeclared`），通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` / `mainStamp` / `extent`）不算。
 - 校验：`lint_batch.py` 与 `validate.py` 都按声明校验 `collection` id、允许来源、必填 / 枚举 / 数值字段；`validate` 另外核对快照与声明一致、`assign` 目标是否存在。无声明书时行为与产物不变。
 
-## entity_mentions 与 entity_briefs（可选）
+## entity_mentions、entity_briefs 与人物介绍（可选）
 
 两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
 
-- **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级实体提及索引，形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
-- **`entity_briefs`**（list，flat list 每项一个 50 章检查点，按 `(entity, ch)` 排序）：
+- **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
+- **`entity_briefs`**（list，atlas 切片只含 50 章检查点，按 `(entity, ch)` 排序）：
   - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc` / `desc_by_ch`**）；实体简介仍由抽取端 `desc` / `desc_by_ch` 决定；
+  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc` / `desc_by_ch`**）；实体简介仍由抽取端 `desc` / `desc_by_ch` 或 profile 记录决定；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`（只维护 `entity_briefs` 切片）；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity` 写回 `entity_briefs`，因此重跑 merge 不丢生平。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
+  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物介绍 profile 记录 `{entity, desc}`（character，≤150 字，由 `brief.py profile-apply` 写入）；`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
+  - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
 
 ## attrs.rules.json 与 attrs_by_ch（可选）
 
@@ -730,7 +731,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `desc` | str | — | 全书视角；character 按生平写人物介绍 + 末句评价，≤150 字；其余 ≤100 字 |
+| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成） |
 | `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
@@ -839,12 +840,12 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 
 ### 提及批次 `out/mentions-NN.json`（可选，与 batch-NN 同批号）
 
-顶层为 `{"mentions": [...]}`。记录规则：泛称不得标 `match: alias`；
+顶层为 `{"mentions": [...]}`。只记录 character 人物实体；泛称不得标 `match: alias`；
 `name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `entity` | ref | ✓ | 实体引用，见下方「引用字段」的 `mentions[].entity` |
+| `entity` | ref | ✓ | 人物实体引用（仅 character），见下方「引用字段」的 `mentions[].entity` |
 | `match` | enum | ✓ | name / alias / disguise / title |
 | `confidence` | enum | — | high / medium / low；缺省 medium |
 | `coords` | list[str] | — | 段级坐标 `chN:pM`；与 evidence 至少一项非空 |

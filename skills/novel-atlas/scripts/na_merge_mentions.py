@@ -11,14 +11,17 @@ from ..mentions import aggregate_entity_mentions
 from ..refs import ENTITY_FORMS
 
 
-def merge_mentions(mention_docs, index, alive_ids) -> list[dict]:
-    """mention_docs: [(批号, doc)]；index: 合并阶段的 EntityIndex（含 renames）。"""
+def merge_mentions(mention_docs, index, character_ids) -> list[dict]:
+    """mention_docs: [(批号, doc)]；index: 合并阶段的 EntityIndex（含 renames）。
+
+    `character_ids` 为最终存活 character 实体 id 集合；非人物提及即使混入旧文件也不进产物。
+    """
     pairs = []
     for _, doc in mention_docs:
         for item in (doc or {}).get("mentions") or []:
             if not isinstance(item, dict):
                 continue
             eid = index.ref(item.get("entity"), ENTITY_FORMS)
-            if eid and eid in alive_ids:
+            if eid and eid in character_ids:
                 pairs.append((eid, item))
     return aggregate_entity_mentions(pairs)

@@ -651,6 +651,11 @@ def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=N
             err("mention_entity_unknown",
                 f"{where} 的 entity={item.get('entity')!r} 不在目录可引用实体里")
             continue
+        info = info_by_id.get(eid) or info_by_id.get(str(item.get("entity")))
+        if info is not None and info.get("type") != "character":
+            err("mention_entity_not_character",
+                f"{where} 只记录 character 实体：{info.get('name') or eid} 是 {info.get('type')}")
+            continue
 
         match = item.get("match")
         if match not in MENTION_MATCHES:

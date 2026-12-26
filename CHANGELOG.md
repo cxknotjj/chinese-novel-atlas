@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.42.0 — 2026-12-26
+
+**人物生平与完整版介绍改为可选、按目标角色生成；分析期只保留人物段落提及与简短简介。**
+
+- 分析期：批次 `desc` 只写简短客观简介（≤100 字）；`out/mentions-NN.json` 只记录 `character` 人物的段落级坐标（`lint_batch.py` 报 `mention_entity_not_character`，merge 聚合只保留 character）。
+- 新增书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组，可写 id / 正名）；配置后 `brief.py pack/apply` 与 `profile-pack/profile-apply` 只接受名单内角色。
+- `brief.py` 新增 `profile-pack`（`--entity` 可重复、`--entities`、`--save-targets`；未传目标时读取 `bio_targets.json`）与 `profile-apply`（校验 character、≤150 字、无回收期剧透词、目标名单）；完整版人物介绍沿用「身份定位 + 代表事迹 + 末句评价」规范。
+- 书根 `entity_briefs.json` 扩展为混合数组：保留原 50 章检查点记录，新增人物介绍 profile 记录 `{entity, desc}`；`profile-apply` 原子写回并覆盖 `atlas/entities.json` 的 `desc`，`merge.py` 按 `id_map` 重映射检查点写回 `entity_briefs` 切片、profile 覆盖 `entities[].desc`；`atlas/entity_briefs.json` 仍只导出检查点。
+- `brief.py pack/apply` 只写检查点并校验 character / 目标名单，不写 `desc` / `desc_by_ch`；清理 `output/凡人修仙传` 旧 mentions 中非人物条目；同步文档、测试、skill 副本并重建页面与 demo。
+
 ## 4.41.0 — 2026-12-26
 
 **简介与生平解耦、人物完整版 `desc` 规范、移除安全层字段，以及页面「生平 / 反馈」调整。**

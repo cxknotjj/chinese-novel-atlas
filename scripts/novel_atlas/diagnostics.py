@@ -105,6 +105,7 @@ CODES = {
     "attrs_key_undeclared": (LEVEL_WARNING, "实体 attrs 键未在 attrs.rules.json 声明"),
     "mention_batch_invalid": (LEVEL_ERROR, "提及批次不是对象或 mentions 不是数组"),
     "mention_entity_unknown": (LEVEL_ERROR, "提及的 entity 引用无法解析"),
+    "mention_entity_not_character": (LEVEL_ERROR, "提及索引只记录 character 实体"),
     "mention_match_invalid": (LEVEL_ERROR, "提及 match 越界"),
     "mention_confidence_invalid": (LEVEL_ERROR, "提及 confidence 越界"),
     "mention_coord_invalid": (LEVEL_ERROR, "提及坐标不是合法的 chN:pM 段级坐标"),

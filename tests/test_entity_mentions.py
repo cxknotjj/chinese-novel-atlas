@@ -35,6 +35,8 @@ def make_entities():
          "first_ch": 1, "desc": "甲盟弟子"},
         {"id": "e_yi", "name": "乙修", "type": "character", "aliases": [], "first_ch": 2,
          "desc": "甲盟客卿"},
+        {"id": "e_org", "name": "甲盟", "type": "org", "aliases": [], "first_ch": 1,
+         "desc": "甲盟"},
     ]
 
 
@@ -179,6 +181,11 @@ class MentionLintTest(unittest.TestCase):
         doc = {"mentions": [{"entity": "e_missing", "match": "name", "coords": ["ch1:p1"]}]}
         _, _, codes, _ = self.check(doc)
         self.assertIn("mention_entity_unknown", codes)
+
+    def test_non_character_mention_rejected(self):
+        doc = {"mentions": [{"entity": "e_org", "match": "name", "coords": ["ch1:p1"]}]}
+        _, _, codes, _ = self.check(doc)
+        self.assertIn("mention_entity_not_character", codes)
 
     def test_invalid_enums_rejected(self):
         doc = {"mentions": [

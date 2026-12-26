@@ -19,7 +19,9 @@ from pathlib import Path
 from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
 from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
-from ..briefs import STORE_FILENAME, remap_briefs_for_merge
+from ..briefs import (STORE_FILENAME, apply_profiles_to_entities,
+                      remap_briefs_for_merge, remap_profiles_for_merge,
+                      split_brief_store)
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
 from ..lint import (check as _lint_check, check_cross_batch as _cross_check,
                     check_mentions as _mentions_lint)
@@ -341,23 +343,26 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         data["collections"] = collections_snapshot(declaration)
         merge_log["summary"]["collections"] = len(data["collections"])
 
-    # 实体段落提及索引（可选域）：只存坐标与匹配类型，按归并后的最终实体 id 聚合。
-    em_out = merge_mentions(mention_docs, index, alive)
+    # 实体段落提及索引（可选域）：只存 character 实体的坐标与匹配类型，按归并后的最终实体 id 聚合。
+    char_ids = {e["id"] for e in ents if e.get("type") == "character"}
+    em_out = merge_mentions(mention_docs, index, char_ids)
     if em_out:
         data["entity_mentions"] = em_out
     if mention_docs:
         data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
 
-    # 已生成的生平检查点：从书根持久输入源读回，按当次归并 id_map 重映射并只维护
-    # entity_briefs 切片；不写入实体 desc / desc_by_ch（简介归抽取端所有）。
+    # 人物档案：书根 entity_briefs.json 混存检查点与完整版介绍 profile。
+    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc。
     brief_path = root / STORE_FILENAME
     if brief_path.is_file():
-        saved_briefs = json.loads(brief_path.read_text(encoding="utf-8"))
-        if not isinstance(saved_briefs, list):
-            raise SystemExit(f"{brief_path} 必须是检查点数组；请先修复该文件再跑 merge")
-        remapped = remap_briefs_for_merge(saved_briefs, id_map, alive)
+        saved_items = json.loads(brief_path.read_text(encoding="utf-8"))
+        checkpoints, profiles = split_brief_store(saved_items)
+        remapped = remap_briefs_for_merge(checkpoints, id_map, alive)
         if remapped:
             data["entity_briefs"] = remapped
+        remapped_profiles = remap_profiles_for_merge(profiles, id_map, alive)
+        if remapped_profiles:
+            apply_profiles_to_entities(data["entities"], remapped_profiles)
 
     n_m = attach_mentions(root, fores)
     if n_m:

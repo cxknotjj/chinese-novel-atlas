@@ -41,7 +41,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
-        "desc": FieldSpec("str", False, "全书视角；character 按生平写人物介绍 + 末句评价，≤150 字；其余 ≤100 字"),
+        "desc": FieldSpec("str", False, "简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成）"),
         "attrs": FieldSpec("object", False, "属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),
@@ -127,7 +127,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
 # 独立提及批次 `out/mentions-NN.json` 的字段表（不属于主批次 batch-*.json 的顶层键，
 # 因此不进 BATCH_SECTIONS；由 render_markdown() 在同一契约块末尾渲染）。
 MENTION_SECTION = SectionSpec("提及批次 `out/mentions-NN.json`（可选，与 batch-NN 同批号）", {
-    "entity": FieldSpec("ref", True, "实体引用，见下方「引用字段」的 `mentions[].entity`"),
+    "entity": FieldSpec("ref", True, "人物实体引用（仅 character），见下方「引用字段」的 `mentions[].entity`"),
     "match": FieldSpec("enum", True, "name / alias / disguise / title"),
     "confidence": FieldSpec("enum", False, "high / medium / low；缺省 medium"),
     "coords": FieldSpec("list[str]", False, "段级坐标 `chN:pM`；与 evidence 至少一项非空"),
@@ -183,7 +183,7 @@ def render_markdown() -> str:
     ]
     lines.append(f"### {MENTION_SECTION.title}")
     lines.append("")
-    lines += ["顶层为 `{\"mentions\": [...]}`。记录规则：泛称不得标 `match: alias`；",
+    lines += ["顶层为 `{\"mentions\": [...]}`。只记录 character 人物实体；泛称不得标 `match: alias`；",
               "`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。",
               "",
               "| 字段 | 类型 | 必填 | 说明 |", "| --- | --- | --- | --- |"]

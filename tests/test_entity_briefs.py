@@ -19,8 +19,9 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
-from novel_atlas.briefs import (apply_briefs, build_pack,  # noqa: E402
-                                validate_checkpoints)
+from novel_atlas.briefs import (apply_briefs, apply_profiles, build_pack,  # noqa: E402
+                                build_profile_pack, validate_checkpoints,
+                                validate_profiles)
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from novel_atlas.store import (ALL_DOMAINS, check_atlas, load_atlas,  # noqa: E402
                                read_slice, write_atlas)
@@ -376,6 +377,93 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertNotIn("10", jia.get("desc_by_ch") or {})
         for tok in FORBIDDEN_SAVED_TOKENS:
             self.assertNotIn(tok, (self.book / "atlas" / "entity_briefs.json").read_text(encoding="utf-8"))
+
+    def test_profile_apply_persists_and_merge_overrides_entity_desc(self):
+        apply_briefs(self.book, [valid_checkpoint(10)])
+        desc = "甲修是甲盟剑修，早年随师门修行，后在山道结识乙修，一生守诺重情，可敬可叹。"
+        n, problems = apply_profiles(self.book, [{"entity": "甲修", "desc": desc}])
+        self.assertEqual((n, problems), (1, []))
+        self.assertEqual(check_atlas(self.book), [])
+        root = json.loads((self.book / "entity_briefs.json").read_text(encoding="utf-8"))
+        self.assertEqual(len([x for x in root if "summary" in x]), 1)
+        self.assertEqual([x for x in root if "desc" in x],
+                         [{"entity": "e_jia", "desc": desc}])
+        ents = read_slice(self.book, "entities")
+        jia = next(e for e in ents if e["id"] == "e_jia")
+        self.assertEqual(jia["desc"], desc)
+        atlas_briefs = read_slice(self.book, "entity_briefs")
+        self.assertEqual([c["ch"] for c in atlas_briefs], [10])
+        self.assertNotIn("desc", atlas_briefs[0])
+
+        # 再补检查点不应丢 profile
+        n2, problems2 = apply_briefs(self.book, [valid_checkpoint(20, [11, 20])])
+        self.assertEqual((n2, problems2), (1, []))
+        root2 = json.loads((self.book / "entity_briefs.json").read_text(encoding="utf-8"))
+        self.assertEqual([x for x in root2 if "desc" in x],
+                         [{"entity": "e_jia", "desc": desc}])
+        self.assertEqual(len([x for x in root2 if "summary" in x]), 2)
+
+        # 重跑 merge：profile 覆盖 desc，检查点仍只进 entity_briefs 切片
+        r = run_cli("merge.py", "--book", str(self.book), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ents2 = read_slice(self.book, "entities")
+        jia2 = next(e for e in ents2 if e["id"] == "e_jia")
+        self.assertEqual(jia2["desc"], desc)
+        self.assertEqual(len(read_slice(self.book, "entity_briefs")), 2)
+
+    def test_profile_validation_rejects_bad_inputs(self):
+        data = copy.deepcopy(self.data)
+        data["entities"].append({"id": "e_org", "name": "甲盟", "type": "org", "first_ch": 1})
+        cases = [
+            ([{"entity": "e_org", "desc": "甲盟介绍"}], "profile_entity_not_character"),
+            ([{"entity": "e_jia", "desc": "甲" * 151}], "profile_desc_too_long"),
+            ([{"entity": "e_jia", "desc": "甲修最终成为长老"}], "profile_spoiler_text"),
+            ([{"entity": "e_jia", "desc": "甲修", "extra": 1}], "profile_extra_fields"),
+            ([{"entity": "e_jia", "desc": "甲修一"},
+              {"entity": "e_jia", "desc": "甲修二"}], "profile_duplicate_entity"),
+            ([{"entity": "e_missing", "desc": "不存在"}], "profile_entity_unknown"),
+            ([{"entity": "e_jia", "desc": ""}], "profile_invalid_field"),
+            ("not-a-list", "profile_input_invalid"),
+        ]
+        for items, code in cases:
+            with self.subTest(code=code):
+                _, problems = validate_profiles(data, items)
+                self.assertIn(code, {p["code"] for p in problems})
+
+    def test_targets_file_restricts_apply_and_pack_uses_targets(self):
+        pack_file = self.book / "profile-pack.json"
+        r = run_cli("brief.py", "--book", str(self.book), "profile-pack",
+                    "--entity", "甲修", "--save-targets", "--out", str(pack_file), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        targets = json.loads((self.book / "bio_targets.json").read_text(encoding="utf-8"))
+        self.assertEqual(targets, {"schema": "bio-targets/1", "entities": ["e_jia"]})
+        packs = json.loads(pack_file.read_text(encoding="utf-8"))
+        self.assertEqual(len(packs), 1)
+        self.assertEqual(packs[0]["entity"]["id"], "e_jia")
+
+        # 未给 --entity 时读取 bio_targets.json
+        r2 = run_cli("brief.py", "--book", str(self.book), "profile-pack", "--out",
+                     str(self.book / "pack2.json"))
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertEqual(len(json.loads((self.book / "pack2.json").read_text(encoding="utf-8"))), 1)
+
+        # 非目标角色不能 apply 检查点 / 完整版介绍
+        n, problems = apply_briefs(self.book, [valid_checkpoint(10, entity="e_yi")])
+        self.assertEqual(n, 0)
+        self.assertIn("brief_entity_not_target", {p["code"] for p in problems})
+        n2, problems2 = apply_profiles(self.book, [{"entity": "e_yi", "desc": "乙修介绍"}])
+        self.assertEqual(n2, 0)
+        self.assertIn("profile_entity_not_target", {p["code"] for p in problems2})
+
+    def test_profile_pack_includes_briefs_and_relations(self):
+        apply_briefs(self.book, [valid_checkpoint(10)])
+        data = load_atlas(self.book, ALL_DOMAINS)
+        pack = build_profile_pack(data, "甲修")
+        self.assertEqual(pack["entity"]["id"], "e_jia")
+        self.assertEqual([b["ch"] for b in pack["briefs"]], [10])
+        self.assertEqual(pack["briefs"][0]["summary"], valid_checkpoint(10)["summary"])
+        self.assertTrue(any(r["other"] == "乙修" for r in pack["relations"]))
+        self.assertIn("desc", pack["entity"])
 
 
 if __name__ == "__main__":

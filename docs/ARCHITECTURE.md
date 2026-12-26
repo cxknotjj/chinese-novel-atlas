@@ -35,7 +35,7 @@
 | `catalog.py` | skill 主流程 | `novel_atlas/batches.py`、`merge/` | `out/batch-*.json` | 终端 / `--out` 文件 |
 | `lint_batch.py` | skill 主流程 | `novel_atlas/lint.py`（`check` 与 `check_mentions`）、`refs.py`、`mentions.py` | `out/batch-*.json`、可选 `out/mentions-*.json` | `out/failures.jsonl`、退出码 |
 | `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块（含 `merge/mentions.py` 提及聚合） | `out/batch-*.json`、`out/mentions-*.json`（可选）、书根 `entity_briefs.json`（可选）、`chapters/` | `atlas/*.json`、`merge-log.json` |
-| `brief.py` | skill 主流程 | `novel_atlas/briefs/`（`pack` 证据包 / `apply` 校验写回检查点 / `show` 按进度查看；`pack`/`apply` 配 `entity_mentions`） | `atlas/`（含可选 `entity_mentions` / `entity_briefs`）、`chapters/`、书根 `entity_briefs.json` | `pack` 写 `--out` 或 stdout；`apply` 写书根 `entity_briefs.json` 与 `atlas/entity_briefs.json` |
+| `brief.py` | skill 主流程 | `novel_atlas/briefs/`（`pack` 证据包 / `apply` 校验写回检查点 / `show` 按进度查看 / `profile-pack` 完整版介绍证据包 / `profile-apply` 写回人物介绍；配 `entity_mentions`） | `atlas/`（含可选 `entity_mentions` / `entity_briefs`）、`chapters/`、书根 `entity_briefs.json`、`bio_targets.json` | `pack` 写 `--out` 或 stdout；`apply` 写书根 `entity_briefs.json` 检查点与 `atlas/entity_briefs.json`；`profile-apply` 写书根 `entity_briefs.json` profile 与 `atlas/entities.json` 的 `desc` |
 | `realms.py` | skill 主流程 | `novel_atlas/realms/` | `chapters/` | `realms.scan.json`、`realms.json` |
 | `places.py` | skill 主流程 | `novel_atlas/places/`、`novel_atlas/places_taxonomy.py`（`check` / `write` / `audit`） | `atlas/`、`atlas-kit/manifest.json` | `atlas/places.json`、`place_levels.overrides.json` |
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
