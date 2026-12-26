@@ -10649,6 +10649,32 @@
     if (paperSrc) graphPaper.style.borderImageSource = `url("${paperSrc}")`;
   }
 
+  /* ================= 侧栏反馈 QQ 群 ================= */
+  const feedbackBtn = document.getElementById('railFeedback');
+  const feedbackPop = document.getElementById('feedbackPop');
+  if (feedbackBtn && feedbackPop) {
+    const setFeedbackOpen = open => {
+      feedbackPop.hidden = !open;
+      feedbackBtn.setAttribute('aria-expanded', String(open));
+    };
+    feedbackBtn.addEventListener('click', () => setFeedbackOpen(feedbackPop.hidden));
+    feedbackPop.querySelector('.fb-pop-close').addEventListener('click', () => {
+      setFeedbackOpen(false);
+      feedbackBtn.focus();
+    });
+    document.addEventListener('click', e => {
+      if (feedbackPop.hidden) return;
+      if (feedbackBtn.contains(e.target) || feedbackPop.contains(e.target)) return;
+      setFeedbackOpen(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !feedbackPop.hidden) {
+        setFeedbackOpen(false);
+        feedbackBtn.focus();
+      }
+    });
+  }
+
   /* ================= 启动 ================= */
   if (location.search.includes('debug=1')) {
     const d = document.createElement('div');

@@ -186,6 +186,7 @@
     font-family: var(--sans);
     font-size: 14px;
     letter-spacing: .14em;
+    cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
   /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */

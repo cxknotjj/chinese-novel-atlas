@@ -1421,6 +1421,7 @@
     font-family: var(--sans);
     font-size: 14px;
     letter-spacing: .14em;
+    cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
   /* 桌面端 Star 已带 GitHub 图标，反馈只留文字；手机端才把图标接回来 */
@@ -3169,7 +3170,34 @@
      手机首屏横向导航宽度吃紧，两枚药丸要多占 70px。手机上「反馈」就是
      原来的 Star 药丸换了个词：GitHub 图标与金色样式都保留。
      ================================================================ */
+  /* 反馈 QQ 群浮层：沿用搜索面板的纸面 + 细线约定，桌面贴侧栏右侧 */
+  .fb-pop {
+    position: absolute;
+    left: calc(100% + 10px);
+    bottom: 18px;
+    z-index: 13;
+    min-width: 188px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  .fb-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .fb-pop-title { font-family: var(--serif); font-size: 14px; letter-spacing: .12em; color: var(--ink-3); }
+  .fb-pop-close {
+    padding: 0; border: 0; background: none; color: var(--ink-3);
+    font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .fb-pop-close:hover { color: var(--crimson); }
+  .fb-pop-num {
+    margin-top: 8px;
+    font-family: var(--serif); font-size: 22px; font-weight: 500;
+    letter-spacing: .06em; color: var(--ink);
+    white-space: nowrap; user-select: all;
+  }
+  .fb-pop-hint { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-3); }
   @media (max-width: 900px) {
+    .fb-pop { left: auto; right: 10px; bottom: auto; top: calc(100% + 8px); }
     .rail-links { flex-direction: row; align-items: center; gap: 0; margin: 0 0 0 6px; order: 2; }
     .rail-links .rail-gh { display: none; }
     .rail-fb {

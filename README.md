@@ -147,6 +147,12 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 
 ---
 
+## 💬 反馈与交流
+
+遇到问题、想提建议或交流拆书经验，欢迎加入 QQ 群：**812670518**。
+
+---
+
 ## ⚡ 快速开始（命令行）
 
 下面是从仓库根直接跑的用法（需先 clone）。这个 skill 自带同样的脚本，装好后不 clone 也能跑，把 `scripts/` 换成 `<SKILL_DIR>/scripts/` 即可。
