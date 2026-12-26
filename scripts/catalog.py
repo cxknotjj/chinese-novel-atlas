@@ -29,6 +29,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.batches import batch_range, load_batches  # noqa: E402
 from novel_atlas.book import (add_book, add_json, book_of, emit_json,  # noqa: E402
                               read_json)
+from novel_atlas.attrs_rules import load_rules  # noqa: E402
 from novel_atlas.collections import load_declaration  # noqa: E402
 from novel_atlas.merge.concepts import merge_concepts  # noqa: E402
 from novel_atlas.merge.entities import merge_entities  # noqa: E402
@@ -120,6 +121,7 @@ def _collect(book: Path, before: str):
     realms_spec = read_json(book / "realms.json", {})
     realms = realms_spec.get("realms") or []
     declaration = load_declaration(book) or {"collections": [], "assign": {}}
+    rules = load_rules(book)
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -149,6 +151,7 @@ def _collect(book: Path, before: str):
         "book": book, "pairs": pairs, "ents": ents, "places": places,
         "concepts": concepts, "open_fores": open_fores, "realms": realms,
         "realms_spec": realms_spec, "found": found, "declaration": declaration,
+        "rules": rules,
         "notes": notes, "counts": counts,
     }
 
@@ -184,6 +187,27 @@ def _fixed_lines(data):
             who = f" {first['entity']}" if first.get("entity") else ""
             lines.append(f"{name}｜{where}{who}｜{PENDING_LABEL.get(status.get(name), status.get(name))}")
         lines.append("")
+    return lines
+
+
+def _attrs_rules_lines(data):
+    """书根有 attrs.rules.json 时附一段属性键约定（只列别名与临时键，不铺全部规范键）。"""
+    rules = data.get("rules")
+    if not rules:
+        return []
+    aliases = []
+    for c in rules.get("canon") or []:
+        for a in c.get("aliases") or []:
+            aliases.append(f"{a}→{c['key']}")
+    transient = list(rules.get("transient") or [])
+    for c in rules.get("canon") or []:
+        if c.get("kind") == "transient":
+            transient.append(c["key"])
+    lines = ["属性键约定（attrs.rules.json）：只写已有规范键，不要临时造新键"]
+    if aliases:
+        lines.append("  别名归一：" + "；".join(aliases[:30]))
+    if transient:
+        lines.append("  不写临时键（merge 会移除）：" + "、".join(transient[:30]))
     return lines
 
 
@@ -284,6 +308,7 @@ def _legacy_body(data):
         lines.append(f"…其余 {len(data['ents']) - MAX_ENTITIES} 条略；沿用已有 id，新实体可不写 id")
     if not data["ents"]:
         lines.append("（暂无已登场实体）")
+    lines.extend(_attrs_rules_lines(data))
     lines.append("")
 
     lines.append("## 已登场地点目录（id｜名称｜level）")
@@ -351,6 +376,7 @@ def _budget_body(data, window, max_chars):
             lines.append(f"…其余 {len(ents) - ent_n} 条略；完整见 catalog-full.md")
         if not ents:
             lines.append("（暂无已登场实体）")
+        lines.extend(_attrs_rules_lines(data))
         lines.append("")
 
         lines.append("## 已登场地点目录（id｜名称｜level）")
@@ -410,6 +436,7 @@ def _full_body(data):
     lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
     for e in data["ents"]:
         lines.append(_entity_line(e, None))
+    lines.extend(_attrs_rules_lines(data))
     lines.append("")
     lines.append("## 已登场地点目录（id｜名称｜level）")
     root_line = _place_root_line(data["places"])

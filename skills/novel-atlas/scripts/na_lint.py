@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from .attrs_rules import declared_keys as _attr_declared_keys
 from .book import CONFIDENCE_RANK
 from .batches import batch_range
 from .collections import GENERIC_ATTR_KEYS, field_value
@@ -81,7 +82,7 @@ KnownRefs = EntityIndex
 
 
 def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
-          realms=None):
+          realms=None, attrs_rules=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known 是 EntityIndex：目录里已有的实体 id、类型、唯一正名与歧义正名。
@@ -91,7 +92,10 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
     给了就按声明校验 collection 标签与图鉴字段。
     realms 是书根 realms.json（没有就 None）：给了就校验 power_history 的
     note 里写的境界名与 realm id 是否对得上。
+    attrs_rules 是书根 attrs.rules.json（没有就 None）：给了就校验实体 attrs
+    键是否在声明的规范键/别名/通用键/临时键名单里。
     """
+    attr_declared = _attr_declared_keys(attrs_rules) if attrs_rules else None
     has_catalog = known is not None
 
     report = Report()
@@ -166,6 +170,17 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                              f"实体 {ident} 的别名「{alias}」是职务/泛称，不指向具体的人："
                              "merge 不会用它并簇，不同角色共用时会被并成一个人。"
                              "只保留原文里的专称")
+                if attr_declared is not None:
+                    for field in ("attrs", "attrs_safe"):
+                        obj = item.get(field)
+                        if not isinstance(obj, dict):
+                            continue
+                        for k in obj:
+                            if k not in attr_declared:
+                                warn("attrs_key_undeclared",
+                                     f"实体 {ident or item.get('name') or '?'} 的 {field} "
+                                     f"键「{k}」未在 attrs.rules.json 声明；"
+                                     "确认不是拼写错，或补进声明")
 
     # 引用解析的唯一出处：本批索引 + 目录索引（本批优先）。
     local = EntityIndex.from_batches([("", batch)])

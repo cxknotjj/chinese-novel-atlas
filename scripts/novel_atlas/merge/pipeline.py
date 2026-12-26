@@ -9,12 +9,14 @@ chunk-meta.json（章号/字数/卷目）、realms.json（境界体系）、spat
 这里只负责编排；各域规则放在同目录的独立模块，CLI 由 merge.py 负责。
 """
 
+import copy
 import hashlib
 import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
 from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
 from ..briefs import (STORE_FILENAME, apply_desc_by_ch,  # noqa: F401
@@ -108,6 +110,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     declaration = load_declaration(root)
     if declaration and declaration.get("collections"):
         print(f"读入图鉴声明 {len(declaration['collections'])} 个（collections.json）")
+    rules = load_rules(root)
+    if rules:
+        print(f"读入属性键声明（{rules.get('schema')}）：规范键 {len(rules.get('canon') or [])} 个")
 
     # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
     # 只报 error，warning 不拦。跨批检查不随 --allow-lint-errors 放行。
@@ -135,7 +140,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     for name, batch in batches:
         errs, _ = _lint_check(
             batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-            None, known=known, declaration=declaration)
+            None, known=known, declaration=declaration, attrs_rules=rules)
         if errs:
             problems.append((name, errs))
 
@@ -166,11 +171,23 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if overrides:
         print(f"读入归并覆盖 {ov_path.name}")
 
+    # 属性键声明：在批次进入 absorb() 前归一同义键、剔除临时/废弃键，
+    # 之后的「同键新值覆盖旧值」按批次顺序自然得到最新值。
+    if rules:
+        batches = clean_batches(batches, rules)
+        # merge_entities 的 absorb 会就地改实体 attrs；派生按章快照要用合并前的批次，
+        # 先留一份干净的副本（否则早期快照会被后批的新值覆盖）。
+        snap_batches = copy.deepcopy(batches)
+
     ents, id_map, name_map, merge_log = merge_entities(
         batches, overrides, generated_at="pending", with_names=True)
     ents = normalize_groups(ents)
     # 合并阶段的引用索引：旧 id → 最终 id，正名 → 最终 id（歧义不猜）。
     index = EntityIndex.from_name_map(id_map, name_map)
+    if rules:
+        n_snap = attach_attrs_by_ch(ents, snap_batches, rules, id_map, name_map)
+        if n_snap:
+            print(f"  按章属性快照 {n_snap} 个实体（attrs.rules.json）")
     rels = merge_relations(batches, index)
     # 伏笔先合并：章节的 new_foreshadows 要用它的「旧 id → 最终 id」映射。
     fores, foreshadow_map = merge_foreshadows(

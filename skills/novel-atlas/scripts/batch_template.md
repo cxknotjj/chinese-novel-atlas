@@ -22,6 +22,7 @@
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
 7. **简介必须分安全层**：`desc` / `attrs` 可写全书视角，能按进度展示的条目必须同时给 `desc_safe` / `attrs_safe`（只含到 `first_ch` 为止可知的信息）或 `desc_by_ch` / `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
+9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
 
 ## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，不得新建或修改境界）
 

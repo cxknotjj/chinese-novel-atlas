@@ -702,6 +702,16 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
   - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity`、同步 `desc_by_ch`，因此重跑 merge 不丢简介。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
 
+## attrs.rules.json 与 attrs_by_ch（可选）
+
+书根 `attrs.rules.json`（schema `attrs-rules/1`）声明实体属性键的治理规则，防止自由 `attrs` 键越积越多：
+
+- `canon`：规范键列表，每项 `{key, aliases, kind}`；`aliases` 在 merge 前归一到 `key`（如 `宗门→门派`、`境界→修为`）；`kind` 为 `stable`（稳定属性）或 `transient`（临时状态，合并时移除）。
+- `transient` / `drop`：临时状态键 / 废弃键，merge 时从 `attrs`、`attrs_safe` 与快照中剔除。
+- `strict`（默认 false）：true 时未声明的键也剔除；否则保留（向后兼容），仅 `lint_batch.py` 对未声明键报 `attrs_key_undeclared`（warning）。
+- merge 阶段：批次实体 `attrs` 进入 `absorb()` 前按 `canon` 归一并剔除临时/废弃键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
+- 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无声明书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有声明时把「属性键约定」（别名归一与临时键名单）附在「已登场实体目录」末尾。
+
 ***
 
 ## 批次输入（`out/batch-*.json`）· 抽取阶段
@@ -727,6 +737,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `desc_safe` | str | — | 到 first_ch 为止可知的简介 |
 | `attrs` | object | — | 属性；同名安全版 attrs_safe |
 | `attrs_safe` | object | — | 读者此刻可知的属性 |
+| `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
 | `lore_by_ch` | object | — | 章号 → 该章可知文本 |
 | `first_ch` | int | ✓ | 文本首次出现章，不是条目建立章 |

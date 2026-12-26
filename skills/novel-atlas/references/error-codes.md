@@ -78,6 +78,7 @@
 - `collection_enum_invalid`（error）：图鉴枚举字段取值越界
 - `collection_number_invalid`（error）：图鉴数值字段不是数值
 - `collection_attrs_undeclared`（warning）：图鉴成员的 attrs 有未声明键
+- `attrs_key_undeclared`（warning）：实体 attrs 键未在 attrs.rules.json 声明
 - `mention_batch_invalid`（error）：提及批次不是对象或 mentions 不是数组
 - `mention_entity_unknown`（error）：提及的 entity 引用无法解析
 - `mention_match_invalid`（error）：提及 match 越界

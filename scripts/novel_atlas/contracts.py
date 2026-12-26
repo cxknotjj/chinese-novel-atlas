@@ -45,6 +45,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "desc_safe": FieldSpec("str", False, "到 first_ch 为止可知的简介"),
         "attrs": FieldSpec("object", False, "属性；同名安全版 attrs_safe"),
         "attrs_safe": FieldSpec("object", False, "读者此刻可知的属性"),
+        "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),
         "lore_by_ch": FieldSpec("object", False, "章号 → 该章可知文本"),
         "first_ch": FieldSpec("int", True, "文本首次出现章，不是条目建立章"),

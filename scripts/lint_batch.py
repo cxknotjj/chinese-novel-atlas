@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: E402
                               chunk_meta, emit_json, read_json)
+from novel_atlas.attrs_rules import load_rules  # noqa: E402
 from novel_atlas.batches import batch_index, load_batches  # noqa: E402
 from novel_atlas.collections import load_declaration  # noqa: E402
 from novel_atlas.lint import check, check_cross_batch, check_mentions  # noqa: E402
@@ -133,6 +134,7 @@ def main():
     # realms.json 是抽取前的权威境界体系；没有时（如还没跑 realms.py write）
     # 只跳过 note 与境界 id 的一致性提示，其它规则照常。
     realms = read_json(book / "realms.json", None)
+    attrs_rules = load_rules(book)
 
     if args.all:
         pairs = load_batches(book / "out")
@@ -143,7 +145,8 @@ def main():
         for name, batch in pairs:
             records = []
             errs, warns = check(batch, meta, chapters_dir, records, known=known,
-                                declaration=declaration, realms=realms)
+                                declaration=declaration, realms=realms,
+                                attrs_rules=attrs_rules)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -211,7 +214,8 @@ def main():
         mode = "mention"
     else:
         errors, warnings = check(batch, meta, chapters_dir, records, known=known,
-                                 declaration=declaration, realms=realms)
+                                 declaration=declaration, realms=realms,
+                                 attrs_rules=attrs_rules)
         mode = "batch"
     code = 1 if errors else 0
 

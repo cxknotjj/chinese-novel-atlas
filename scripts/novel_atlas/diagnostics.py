@@ -102,6 +102,7 @@ CODES = {
     "collection_enum_invalid": (LEVEL_ERROR, "图鉴枚举字段取值越界"),
     "collection_number_invalid": (LEVEL_ERROR, "图鉴数值字段不是数值"),
     "collection_attrs_undeclared": (LEVEL_WARNING, "图鉴成员的 attrs 有未声明键"),
+    "attrs_key_undeclared": (LEVEL_WARNING, "实体 attrs 键未在 attrs.rules.json 声明"),
     "mention_batch_invalid": (LEVEL_ERROR, "提及批次不是对象或 mentions 不是数组"),
     "mention_entity_unknown": (LEVEL_ERROR, "提及的 entity 引用无法解析"),
     "mention_match_invalid": (LEVEL_ERROR, "提及 match 越界"),

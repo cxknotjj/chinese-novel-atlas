@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.40.0 — 2026-12-26
+
+**实体属性键声明式治理 + 按章快照：去重、移除临时键、按阅读进度展示。**
+
+- 新增书根可选声明 `attrs.rules.json`（schema `attrs-rules/1`）：`canon`（规范键 + `aliases` + `kind`）、`transient` / `drop`、`strict`；新增 `scripts/novel_atlas/attrs_rules.py` 负责解析、校验、键归一、临时键剔除与候选统计。
+- `merge.py` 在批次进入 `absorb()` 前按声明归一同义键、剔除临时/废弃键（`attrs` / `attrs_safe`），并按批次顺序派生 `entities[].attrs_by_ch`（章号 → 该章可知属性快照，同键新值覆盖旧值，批次 10 章粒度近似），最终 `attrs` 对齐最新快照；无声明书不写 `attrs_by_ch`、产物不变。
+- `lint_batch.py` 对实体 `attrs` / `attrs_safe` 键做声明校验，未声明键报 `attrs_key_undeclared`（warning）；`catalog.py` 在有声明时把「属性键约定」（别名归一与临时键名单）附在「已登场实体目录」末尾，`batch_template.md` 增加对应硬规则。
+- `contracts.py` 补充 `entities[].attrs_by_ch` 字段说明；真实书新增 `attrs.rules.json` 基线（475 个规范键、11 个临时键、`宗门→门派` 与 `境界→修为` 归一）并用新装 skill 重建验证。
+
 ## 4.39.0 — 2026-12-26
 
 **生平检查点收敛为纯 50 章叙事概要：去掉关系/境界事件流水与原文 `quote`。**
