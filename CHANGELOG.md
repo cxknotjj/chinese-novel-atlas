@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.38.0 — 2026-12-26
+
+**实体面板「境界轨迹 / 关系 / 相关伏笔」改为按阈值折叠，长列表不再把面板拉成清单墙。**
+
+- `template/viewer.html::tpl-panel-entity` 三区包成原生 `<details class="ent-fold">`（模板不带 `open`），保留既有内容类名与 `data-goto`、`power-list` / `power-row` 列宽契约；「档案」保持展开。
+- `template/20-graph-interaction.js` 新增单点常量 `ENT_FOLD_LIMITS = { power: 5, relations: 8, foreshadows: 5 }`，`select()` 写计数并按「仅超阈值才默认折叠」重算 `details.open`，每次打开实体重置、不保存跨人物状态；无数据区整块移除，关系 0 条保留「关系 · 0」。
+- `template/83-theme-chrome.css` 新增 `.ent-fold` 样式：朱砂 `＋` / `－`、宋体标题、发丝细线、无底色无圆角、只用主题变量、`:focus-visible` 朱砂描边；`template/86-entitybriefs.feature.js` 的插入锚点改到 `.ent-rel-section`，与折叠结构兼容。
+- 同步 `skills/novel-atlas/template/` 与重建 `demo/index.html`；新增 `tests/test_entity_panel_folds.py` 结构/阈值/双副本门禁。
+
 ## 4.37.0 — 2026-12-26
 
 **新增按阅读进度的实体简介与生平时间线生产线：段落提及索引 + 滚动检查点摘要 + 实体面板「生平」可选模块。**

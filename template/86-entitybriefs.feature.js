@@ -176,11 +176,11 @@
     section.append(tl);
 
     const attrsSec = body.querySelector('.ent-attrs');
-    const relTitle = body.querySelector('.ent-rel-title');
+    const relSec = body.querySelector('.ent-rel-section');
     if (attrsSec && attrsSec.parentNode) {
       attrsSec.parentNode.insertBefore(section, attrsSec.nextSibling);
-    } else if (relTitle && relTitle.parentNode) {
-      relTitle.parentNode.insertBefore(section, relTitle);
+    } else if (relSec && relSec.parentNode) {
+      relSec.parentNode.insertBefore(section, relSec);
     } else {
       body.append(section);
     }

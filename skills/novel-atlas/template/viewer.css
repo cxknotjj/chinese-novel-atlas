@@ -2344,6 +2344,28 @@
   .rel-item:hover .rel-name { color: var(--crimson); }
   .attrs { line-height: 2; }
   .power-row { border-bottom: 1px dashed var(--line-2); }
+  /* 实体面板分区折叠：朱砂 ＋/－ 小记 + 宋体标题 + 细线，与版图据点折叠同风格 */
+  .ent-fold { margin-top: 18px; }
+  .ent-fold > summary {
+    display: flex; align-items: baseline; gap: 6px;
+    cursor: pointer; list-style: none;
+    padding-bottom: 7px; border-bottom: 1px solid var(--line-2);
+    margin-bottom: 0;
+  }
+  .ent-fold > summary::-webkit-details-marker { display: none; }
+  .ent-fold > summary::before {
+    content: "＋"; flex: none; width: 14px;
+    font-family: var(--sans); font-size: 14px; line-height: 1.2;
+    color: var(--crimson);
+  }
+  .ent-fold[open] > summary::before { content: "－"; }
+  .ent-fold[open] > summary { margin-bottom: 8px; }
+  .ent-fold > summary:focus-visible { outline: 1px solid var(--crimson); outline-offset: 2px; }
+  .ent-fold-title {
+    font-family: var(--serif); font-size: 16px;
+    letter-spacing: .16em; color: var(--ink-2);
+  }
+  .ent-fold-n { font-family: var(--sans); font-size: 14px; color: var(--ink-3); }
 
   /* ---------- 搜索面板 ---------- */
   #searchPanel {

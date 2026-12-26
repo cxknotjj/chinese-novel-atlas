@@ -2247,6 +2247,9 @@
 
   function relColor(t) { return (REL_STYLE[t] || REL_STYLE.social).color; }
 
+  /* 实体面板分区折叠阈值：仅超过阈值才默认折叠，未超阈值保持展开（每次选中重算） */
+  const ENT_FOLD_LIMITS = { power: 5, relations: 8, foreshadows: 5 };
+
   function fillPowerHistory(host, e) {
     const h = e.power_history || [];
     if (!h.length) { host.remove(); return; }
@@ -2315,7 +2318,6 @@
     } else attrsSec.remove();
 
     fillPowerHistory(panelBody.querySelector('.ent-power-history'), e);
-    panelBody.querySelector('.ent-rel-title').textContent = `关系 · ${neighbors.length}`;
     const relHost = panelBody.querySelector('.ent-relations');
     neighbors.forEach(n => {
       const item = tplEl('tpl-rel-item');
@@ -2342,9 +2344,23 @@
         fsHost.append(item);
       });
     } else {
-      fsTitle.remove();
-      fsHost.remove();
+      const fsSection = panelBody.querySelector('.ent-fs-section');
+      if (fsSection) fsSection.remove();
+      else { fsTitle.remove(); fsHost.remove(); }
     }
+    // 三区折叠：写计数并按阈值重算开合（不保存跨人物状态，空数据区已整块移除）
+    const entFoldCounts = {
+      power: (e.power_history || []).length,
+      relations: neighbors.length,
+      foreshadows: myForeshadows.length
+    };
+    panelBody.querySelectorAll('details[data-ent-fold]').forEach(d => {
+      const key = d.dataset.entFold;
+      const n = entFoldCounts[key] || 0;
+      const num = d.querySelector('.ent-fold-n');
+      if (num) num.textContent = key === 'power' ? `· ${n} 条` : `· ${n}`;
+      d.open = n <= ENT_FOLD_LIMITS[key];
+    });
     panel.classList.add('open');
     animatePanelBody();
     const picked = nodeById.get(id);
