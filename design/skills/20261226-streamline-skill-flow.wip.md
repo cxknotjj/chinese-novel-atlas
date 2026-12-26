@@ -388,3 +388,5 @@
   - `analyze.md`：第 7 步改写为主线 `write` → `check`、`audit` 标可选并写使用时机；第 9 步标「可选」；第 4 步补 `snapshot.py` 的用法与 `slices list` / `check` 的使用时机；`migrate_realms.py` 标「可选，仅旧书」；重跑顺序统一写成 `merge → places write → validate → places check`（`place-taxonomy.md` 同）；「参数」一节删掉逐脚本列表。
   - 仓库侧：`WORKFLOW.md` 阶段 7 改成 7a 回填与硬门槛 / 7b 判断并写 overrides / 7c 审计（可选）；`README.md` 与 `README_EN.md` 的快速开始补上 `realms write` 与 `places write` → `check`；`docs/ARCHITECTURE.md` 单点真相表改为「入口名单按目录生成」。
   - 新增 `SkillMdScopeTest`：低频工具在各自流程文档里有说明；查找性内容（旧书迁移、`--json` 字段明细、逐脚本子命令清单）只在 references。
+- 2026-12-26（真实书回归带出的修正，未经用户确认）：第 3 步让 `build.py` 接管地图审计后，`atlas_map.py regen` 与 `spatial-sync --build` 会在写回前审计一次、重建页面时再审计一次（基线的 `map_organic.py --all` 只审计一次）。实测 521 个节点的书一次审计约 30 秒，`regen` 因此从约 45 秒涨到约 75 秒。改为这两处调用 `build.py --skip-validate`（它们刚对同一份数据跑过审计与校验），`regen` 回到与旧命令相同；`--skip-validate` 的说明与 `analyze.md` 同步，新增一条测试。
+- 同一次回归量到、**没有改**的事实（不在本方案范围内，留给用户决定）：`build.py` 在主路径上多了地图审计，大书上从不到 1 秒变成 30–55 秒。审计慢在 `novel_atlas/map/overlap.py` 的 `_valid_poly`：`region_contains` 每次调用都逐点重新校验同一个多边形，剖析里约九成时间花在这里（本分支没动过这个文件）。在临时进程里试过按多边形对象缓存校验结果：17.5 秒降到 2.8 秒，结果一致。

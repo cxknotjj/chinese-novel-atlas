@@ -77,6 +77,13 @@ def run_python(root: Path, script: str, extra: list[str], quiet: bool = False) -
         raise SystemExit(proc.returncode)
 
 
+def run_build(root: Path, book: Path, quiet: bool = False) -> None:
+    """写回前刚跑过同一份地图审计与校验的调用方（regen、spatial-sync --build）用它重建页面。
+
+    地图审计在大书上要几十秒，build.py 里再跑一遍是重复劳动，所以带上 --skip-validate。"""
+    run_python(root, "scripts/build.py", ["--book", str(book), "--skip-validate"], quiet=quiet)
+
+
 def _canvas(value: str) -> list:
     """`WxH` → `[W, H]`；写法不对交给 argparse 报用法错误（退出码 2）。"""
     parts = value.strip().lower().replace("×", "x").replace(",", "x").split("x")
@@ -253,7 +260,7 @@ def cmd_spatial_sync(args) -> None:
     if not args.json:
         print(f"  写入 {paths[0]}、{paths[1]}")
     if args.build:
-        run_python(root, "scripts/build.py", ["--book", str(book)], quiet=args.json)
+        run_build(root, book, quiet=args.json)
     if args.json:
         emit_json("atlas_map spatial-sync", book, 0, root=str(paths[0]), atlas=str(paths[1]))
 
@@ -324,7 +331,7 @@ def cmd_regen(args) -> None:
 
     write_spatial(book, relations=atlas_data.get("spatial_relations") or [],
                   layout=new_layout)
-    run_python(root, "scripts/build.py", ["--book", str(book)], quiet=args.json)
+    run_build(root, book, quiet=args.json)
 
     old_regions = {r.get("id"): r for r in layout.get("regions") or [] if isinstance(r, dict)}
     changed = [r.get("id") for r in new_layout.get("regions") or []

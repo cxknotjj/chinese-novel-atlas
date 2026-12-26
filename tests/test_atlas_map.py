@@ -465,6 +465,19 @@ class OrganicRegenCliTest(unittest.TestCase):
                 cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
+    def test_rebuilt_page_skips_the_audit_the_caller_just_ran(self):
+        """regen 与 spatial-sync --build 写回前已跑过同一份审计与校验：重建页面时不重复
+        （地图审计在大书上要几十秒，build.py 的门槛是给直接调用它的人准备的）。"""
+        with tempfile.TemporaryDirectory() as td:
+            book = copy_book(Path(td))
+            for args in (("regen", "--book", str(book)),
+                         ("spatial-sync", "--book", str(book), "--build")):
+                with self.subTest(command=args[0]):
+                    proc = run_map(*args)
+                    self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    self.assertIn("build.py --book", proc.stdout)
+                    self.assertIn("--skip-validate", proc.stdout)
+
 
 class GeometryOptionalAuditTest(unittest.TestCase):
     def _data(self):

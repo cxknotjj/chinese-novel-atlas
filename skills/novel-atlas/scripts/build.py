@@ -65,7 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
-                    help="跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览）")
+                    help="跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览；"
+                         "atlas_map.py regen / spatial-sync --build 在自己校验通过后会带上它）")
     ap.add_argument("--allow-stale", action="store_true",
                     help="atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致）")
     add_json(ap)

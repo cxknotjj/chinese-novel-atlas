@@ -136,7 +136,7 @@
 | `--with-anomalies` | 开关 | `false` | — | 注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据（地图等级始终计算，不依赖此开关） |
 | `--bg-image` | 字符串 | `""` | — | 可选：整页淡水墨背景图（图片路径，图由使用者自备；默认关闭，不传则页面与包体积完全不变） |
 | `--strict` | 开关 | `false` | — | 把校验警告也视为失败 |
-| `--skip-validate` | 开关 | `false` | — | 跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览） |
+| `--skip-validate` | 开关 | `false` | — | 跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览；atlas_map.py regen / spatial-sync --build 在自己校验通过后会带上它） |
 | `--allow-stale` | 开关 | `false` | — | atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致） |
 
 #### `catalog.py`
