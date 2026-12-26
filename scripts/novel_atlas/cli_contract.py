@@ -55,8 +55,10 @@ def _default_text(action: argparse.Action) -> str:
     return f"`{_cell(default)}`"
 
 
-def _action_rows(actions) -> list[str]:
+def _action_rows(actions, required=()) -> list[str]:
+    """`required`：在 argparse 上设不了 required、但对调用方必填的参数（见 schema.tools_for）。"""
     rows = []
+    required = required or ()
     for action in actions:
         if isinstance(action, argparse._SubParsersAction) or is_hidden(action):
             continue
@@ -65,7 +67,7 @@ def _action_rows(actions) -> list[str]:
         help_text = action.help if action.help and action.help is not argparse.SUPPRESS else "—"
         rows.append(
             f"| {_param_label(action)} | {_type_text(action)} | {_default_text(action)} | "
-            f"{'是' if action.required else '—'} | {_cell(help_text)} |"
+            f"{'是' if action.required or action.dest in required else '—'} | {_cell(help_text)} |"
         )
     return rows
 
@@ -88,11 +90,17 @@ def render_markdown() -> str:
     for script in TOOL_SCRIPTS:
         parser = load_parser(script)
         lines += [f"#### `{script}.py`", ""]
-        _append_table(lines, _action_rows(parser._actions))
+        _append_table(lines, _action_rows(parser._actions, parser._defaults.get("bare_required")))
         subs = subparsers_of(parser)
         if not subs:
             continue
-        lines += ["子命令同样接受顶层 `--book` / `--json`。", ""]
+        # 子命令继承的顶层参数：默认全部；声明了 shared 的子命令只算列出的那几个
+        base_keys = [a.dest for a in parser._actions if not is_hidden(a)]
+        inherited = set(base_keys)
+        for sub in subs.values():
+            inherited &= set(sub._defaults.get("shared") or base_keys)
+        common = " / ".join(f"`--{key}`" for key in ("book", "json") if key in inherited)
+        lines += [f"子命令同样接受顶层 {common}。", ""]
         for name, sub in subs.items():
             lines += [f"##### `{script}.py {name}`", ""]
             _append_table(lines, _action_rows(sub._actions))

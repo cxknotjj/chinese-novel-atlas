@@ -44,8 +44,7 @@
 | `build.py` | skill 主流程 | `novel_atlas/validate/`、`novel_atlas/map/audit.py`、`novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `index.html` |
 | `export.py` | skill 主流程 | `novel_atlas/export/` | `atlas/` | `export/` |
 | `slices.py` | 查询与预览 | `novel_atlas/store.py` | `atlas/` | 终端 |
-| `seek.py` | 查询与预览 | `novel_atlas/book.py` | `chapters/` | 终端 |
-| `preview.py` | 查询与预览 | `novel_atlas/book.py` | `chapters/` | 终端 |
+| `seek.py` | 查询与预览 | `novel_atlas/book.py`（关键词查找 / `show` 按段号打印正文） | `chapters/` | 终端 |
 | `mentions.py` | 查询与预览 | `novel_atlas/book.py` | `chapters/`、`atlas/` | `mentions.json` |
 | `compare.py` | 查询与预览 | `novel_atlas/foreshadow_rules.py` | 两本 `atlas/` | 终端 / HTML |
 | `project.py` | 查询与预览 | `novel_atlas/cutoff.py` | `atlas/` | 前 N 章投影副本 |
@@ -57,7 +56,7 @@
 | `sync_docs.py` | 维护与发布 | 四个 `render_*markdown()` | `skills/novel-atlas/references/` | 同目录四份文档的生成块 |
 | `migrate_realms.py` | 维护与发布 | —— | `realms.json` | `realms.json`（v3） |
 | `accuracy.py` | 维护与发布 | `novel_atlas/store.py` | gold set、`atlas/` | 评估报告 |
-| `snapshot.py` | 维护与发布 | `novel_atlas/versions.py` | `atlas/` | 快照 |
+| `snapshot.py` | 维护与发布 | `novel_atlas/versions.py`（`save` / `diff`） | `atlas/` | 快照 |
 
 ## 3. 改动地图
 

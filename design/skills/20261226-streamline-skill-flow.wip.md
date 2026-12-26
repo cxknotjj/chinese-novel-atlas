@@ -369,3 +369,11 @@
   - 包内提到旧脚本名的注释与文案一并改掉：`contracts.py`（`schema.md` 生成块）、`diagnostics.py` 的模块说明、`lint.py`、`merge/places.py`、`places_taxonomy.py`、`merge.py` 的两条提示、`batch_template.md`。错误码域 `place_levels` 与 `error-codes.md` 的生成块不动。
   - 测试：`tests/test_place_levels.py`、`tests/test_place_types.py` 保留文件名与纯函数用例，CLI 用例改走 `places.py`；新增 5 条合并契约（一次体检两类问题、`write` 一次回填两者且仍退出 1、报告两段、`--json` 的 `command` 与 `types`、`audit` 打印类型计数且只有结构问题失败）。
   - `SKILL.md` 最短路径这一步先改成 `places write` → `validate` → `places check`，整体重排留给第 6 步。
+- 2026-12-26（第 5 步回原文与快照的实现细节，未经用户确认；行为与 4.5 一致，以下只记方案没写到的取舍）：
+  - `seek.py` 的 `--book`、`--keyword` 在 argparse 上都设不成 required（`show` 那条路不需要它们），改由 `main()` 判必填（退出码 2，文案与其他入口一致）。
+  - **偏离 4.5「`--keyword` 仍必填」的落点**：必填没变，但从 argparse 的 `required=True` 变成 `main()` 里的 `ap.error`。为了让反射出的 MCP schema 不因此把 `keyword` 当成可选，主 parser 上加了 `bare_required=("book", "keyword")`：`schema.tools_for` 见到它就保留脚本级 tool（`seek`），必填 = argparse 的必填 ∪ `bare_required`。做法与既有的 `needs_book` 相同。
+  - `seek_show` 这个 tool 只继承 `--book`：子 parser 上用 `shared=("book",)` 声明（其余入口没有声明，行为不变，仍继承全部顶层参数）。`cli-contract.md` 生成块里「子命令同样接受顶层 …」那句按同一个声明生成，`seek.py` 一节因此是只接受 `--book`。
+  - 关键词查找的开关（`--keyword` / `--context` / `--limit` / `--chapter-range` / `--ignore-case` / `--json`）与 `show` 同用时退出 2：写在 `show` 之后由 argparse 报 `unrecognized arguments`，写在之前由 `seek.py` 自己报。是否传过按默认值判断，显式传默认值会被放过。
+  - `snapshot.py`：不设默认子命令 = subparsers `required=True`，不带子命令时是 argparse 的「the following arguments are required: {save,diff}」（退出 2）；`save` 缺 `--book` 也是退出 2。`diff` 的两个位置参数叫 `a` / `b`，与差分 JSON 里的 `a` / `b` 键同名。`--label` 的说明原写「不给用时间戳」，实际是留空，已改正。
+  - 输出对照：关键词查找、`show`、`save` 的产物、`diff` 的输出与旧脚本逐字一致（真实书前 30 章与样例书）。
+  - 测试：`tests/test_preview.py` 并入 `tests/test_seek.py`（`ShowTest`），新增开关隔离与缺 `--keyword` 的用例；`tests/test_projection.py` 新增 `SnapshotCliTest`；`test_cli_book_position` / `test_cli_contract` / `test_parser_reflection` 各补 seek、snapshot 的条目。

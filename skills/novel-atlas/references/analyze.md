@@ -54,12 +54,14 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `range` / `min_chars` / `forced_mode`，`range` 是 `--range` 原值、空表示未用，`forced_mode` 为空表示自动探测）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
 
-写证据坐标前先预览带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
+写证据坐标前先用 `seek.py show` 看带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
 
 ```bash
-python "<SKILL_DIR>/scripts/preview.py" --book "output/{书名}" --ch 1-10
-python "<SKILL_DIR>/scripts/preview.py" --book "output/{书名}" --ch 7 --chars 0   # 打印整章
+python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" show --ch 1-10
+python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" show --ch 7 --chars 0   # 打印整章
 ```
+
+`show` 只读 `chapters/`、不读 atlas，也不接 `--json`。按关键词回原文是 `seek.py` 不带子命令的那一档，见 `references/ask.md`。
 
 **一本书只有一个目录。** 章节、批次、`atlas/`、页面全在 `output/{书名}/` 里，后续每个脚本都只传 `--book "output/{书名}"`，不再拼 `data.json` / `chapters/` / `out/` 的路径：
 

@@ -22,6 +22,8 @@ SUB_ENTRIES = [
     ("slices.py", "list"),
     ("failures.py", "stats"),
     ("mentions.py", "places"),
+    ("seek.py", "show"),
+    ("snapshot.py", "save"),
 ]
 #: atlas_map.py 里需要书的子命令 → 跑它时必须一起给的必填参数
 MAP_BOOK_SUBS = {"skeleton": (), "spatial-sync": (), "apply-layout": ("--in", "x.json"),

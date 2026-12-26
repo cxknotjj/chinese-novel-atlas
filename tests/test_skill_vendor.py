@@ -44,7 +44,7 @@ def _package_of(package: Path, path: Path) -> list[str]:
 
 def _resolve(scripts: Path, package: Path, src: Path, module: str, level: int, names):
     """一条 import 落到的 (包内文件, 入口脚本)。包外的名字只认同目录的入口脚本
-    （`from seek import load_chapters` 这种）；标准库不跟。"""
+    （`from validate import Report` 这种）；标准库不跟。"""
     if level:
         base = _package_of(package, src)
         base = base[:len(base) - (level - 1)] + (module.split(".") if module else [])

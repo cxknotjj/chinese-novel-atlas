@@ -57,7 +57,7 @@ Get-ChildItem output\*\atlas\manifest.json   # Windows PowerShell
 python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" --keyword "云纹玉佩" --context 2
 ```
 
-`--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 atlas，结构查询用 `slices.py read`。
+`--book` 指向书目录即可，`seek.py` 自己去找 `chapters/`；它不读 atlas，结构查询用 `slices.py read`。不带子命令就是关键词查找；要按章号带段号看正文（不是找词）用 `show` 子命令，见 `references/analyze.md` 第 1 步。
 
 无命中时 `seek.py` 退出码为 1，属正常结果，不视为脚本故障。
 

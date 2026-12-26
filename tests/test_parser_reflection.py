@@ -128,12 +128,21 @@ class ParserReflection(unittest.TestCase):
     def test_subcommands_split_into_separate_tools(self):
         """有子命令的脚本按动作拆开，而不是把参数平铺进一个 tool。"""
         expected = {"audit": 6, "realms": 5, "mentions": 4,
-                    "places": 3, "atlas_map": 8}
+                    "places": 3, "atlas_map": 8, "snapshot": 2}
         for script, count in expected.items():
             with self.subTest(script=script):
                 names = [t["name"] for t in na_schema.tools_for(script)]
                 self.assertEqual(len(names), count, names)
                 self.assertNotIn(script, names)      # 不该再有「脚本级」那个 tool
+
+    def test_bare_command_keeps_a_tool_of_its_own(self):
+        """seek 不带子命令是关键词查找：脚本级 tool 保留，必填项与 CLI 一致；
+        show 只继承两边都成立的 --book，不带走关键词查找的开关。"""
+        tools = {t["name"]: t["inputSchema"] for t in na_schema.tools_for("seek")}
+        self.assertEqual(set(tools), {"seek", "seek_show"})
+        self.assertEqual(tools["seek"]["required"], ["book", "keyword"])
+        self.assertEqual(set(tools["seek_show"]["properties"]), {"ch", "chars", "book"})
+        self.assertEqual(tools["seek_show"]["required"], ["book"])
 
     def test_flow_tools_inherit_book_and_json(self):
         """--book 与 --json 在主 parser 上，每个子命令 tool 都要带上。"""

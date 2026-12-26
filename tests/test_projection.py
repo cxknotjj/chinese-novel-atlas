@@ -1,6 +1,7 @@
 """投影核心层单元测试：cutoff / anomalies / versions / map levels。"""
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ from novel_atlas.anomaly_rules import (  # noqa: E402
 )
 from novel_atlas.cutoff import filter_data, reader_meta  # noqa: E402
 from novel_atlas.map_levels import compute_map_levels  # noqa: E402
+from novel_atlas.store import write_atlas  # noqa: E402
 from novel_atlas.versions import create_snapshot, diff_snapshots  # noqa: E402
 
 
@@ -362,6 +364,53 @@ class VersionTest(unittest.TestCase):
             path = Path(snap["path"])
             self.assertTrue(path.exists())
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["label"], "x")
+
+
+class SnapshotCliTest(unittest.TestCase):
+    """snapshot.py 的子命令契约：save 需要书目录（写在子命令前后都行），diff 只读两份快照文件。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.book = Path(self.tmp.name) / "book"
+        self.book.mkdir()
+        write_atlas(self.book, base_data())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "snapshot.py"), *args],
+            capture_output=True, text=True, encoding="utf-8")
+
+    def test_save_then_diff(self):
+        # --book 写在子命令前后都行；标签写进快照，版本号递增
+        first = self.run_cli("--book", str(self.book), "save", "--label", "before")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.run_cli("save", "--label", "after", "--book", str(self.book))
+        self.assertEqual(second.returncode, 0, second.stderr)
+        versions = self.book / "versions"
+        self.assertEqual([json.loads(p.read_text(encoding="utf-8"))["label"]
+                          for p in (versions / "v1.json", versions / "v2.json")],
+                         ["before", "after"])
+        # diff 不读书目录、不接 --json，输出就是差分本身
+        same = self.run_cli("diff", str(versions / "v1.json"), str(versions / "v2.json"))
+        self.assertEqual(same.returncode, 0, same.stderr)
+        doc = json.loads(same.stdout)
+        self.assertEqual((doc["a"], doc["b"]),
+                         (str(versions / "v1.json"), str(versions / "v2.json")))
+        self.assertTrue(doc["id_stability"]["entities"]["stable"])
+        write_atlas(self.book, {**base_data(), "entities": base_data()["entities"][:1]})
+        third = self.run_cli("save", "--book", str(self.book))
+        self.assertEqual(third.returncode, 0, third.stderr)
+        changed = self.run_cli("diff", str(versions / "v2.json"), str(versions / "v3.json"))
+        self.assertEqual(changed.returncode, 0, changed.stderr)
+        self.assertEqual(json.loads(changed.stdout)["entities"]["removed"], ["e2", "e3", "i1"])
+
+    def test_save_without_book_is_usage_error(self):
+        proc = self.run_cli("save")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--book", proc.stderr)
 
 
 if __name__ == "__main__":

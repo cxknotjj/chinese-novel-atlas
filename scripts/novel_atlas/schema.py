@@ -18,6 +18,9 @@
   parser 提供，重复出现只会让模型以为要传两次。
 - **子命令拆成独立 tool**：``audit_list`` / ``realms_check`` 这种粒度，每个
   tool 只带自己那几个字段，而不是把 15 个子命令的参数平铺到一个 tool 上。
+- **不带子命令也是一条命令的脚本**（``seek`` 的关键词查找）：脚本级 tool 保留，
+  它的必填项写在主 parser 的 ``bare_required``（argparse 上设不了 required，因为
+  子命令那条路不需要）；子 parser 用 ``shared`` 声明只继承哪些顶层参数。
 - **绝对路径的默认值不进 schema**：它随安装位置变，发出去等于给客户端一个
   错的固定值（``build --template`` 的默认值就是 ``<skill>/template/viewer.html``）。
 """
@@ -99,7 +102,7 @@ def action_schema(action: argparse.Action) -> dict:
         spec["type"] = "string"
         spec["enum"] = [str(c) for c in action.choices]
     elif isinstance(nargs, int) and nargs > 1:
-        # 固定长度多值（snapshot --diff A B）
+        # 固定长度多值（nargs=2 这种）
         item = "integer" if action.type is int else "string"
         spec["type"] = "array"
         spec["items"] = {"type": item}
@@ -152,15 +155,25 @@ def tools_for(script: str) -> list[dict]:
                  "inputSchema": base}]
 
     tools = []
+    if "bare_required" in parser._defaults:  # noqa: SLF001  argparse 没有 defaults 的公开接口
+        # 不带子命令也是一条真命令（seek 的关键词查找）：脚本级 tool 照常给出。
+        # 这条路径的必填项在 argparse 上设不了 required（子命令那条路不需要），
+        # 由 bare_required 恢复「对调用方必填」的语义，与 needs_book 同一做法。
+        required = sorted(set(base.get("required") or [])
+                          | set(parser._defaults["bare_required"]))
+        tools.append({"name": script, "description": parser.description or script,
+                      "inputSchema": {**base, "required": required}})
     helps = subcommand_helps(parser)
     for name, sub in subs.items():
         schema = parser_schema(sub)
-        # 主 parser 上的 --book / --json 对每个子命令都成立，继承下去
-        for key, value in base["properties"].items():
-            schema["properties"].setdefault(key, value)
+        # 主 parser 上的 --book / --json 对每个子命令都成立，继承下去；
+        # 声明了 shared 的子命令只继承列出的那几个（seek show 只要 --book）
+        shared = sub._defaults.get("shared") or list(base["properties"])  # noqa: SLF001
+        for key in shared:
+            schema["properties"].setdefault(key, base["properties"][key])
         if base.get("required"):
             schema["required"] = sorted(
-                set(schema.get("required") or []) | set(base["required"]))
+                set(schema.get("required") or []) | (set(base["required"]) & set(shared)))
         # --book 在顶层是 required=False（子 parser 的参数无法满足主 parser 的必填），
         # 由子命令的 needs_book 标记恢复「对调用方必填」的语义。
         if sub._defaults.get("needs_book") and "book" in schema["properties"]:  # noqa: SLF001

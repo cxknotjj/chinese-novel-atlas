@@ -56,6 +56,19 @@ class SubcommandIsolation(unittest.TestCase):
     def test_places_quiet_only_on_check_and_audit(self):
         self.assert_rejected("places.py", "write", "--quiet")
 
+    def test_seek_search_switches_do_not_reach_show(self):
+        """--json 只属于关键词查找：写在 show 之后是 argparse 拒绝，写在之前由 seek.py 自己拒绝。"""
+        self.assert_rejected("seek.py", "show", "--json")
+        proc = run("seek.py", "--book", self.book, "--json", "show")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
+    def test_snapshot_requires_a_subcommand(self):
+        """不设默认子命令：旧行为是「不给 --diff 就做快照」，现在必须写明 save / diff。"""
+        for args in ([], ["--book", self.book], ["--label", "x"], ["--diff", "a.json", "b.json"]):
+            with self.subTest(args=args):
+                proc = run("snapshot.py", *args)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
     def test_realms_spec_must_come_after_check(self):
         """顺序颠倒以前能解析通过，等于静默忽略 spec。"""
         proc = run("realms.py", "--book", self.book, "realms.json", "check")
@@ -67,7 +80,8 @@ class SubcommandIsolation(unittest.TestCase):
         for script, expected in (("places.py", "check"),
                                  ("realms.py", "scan"),
                                  ("mentions.py", "scan"),
-                                 ("audit.py", "stats")):
+                                 ("audit.py", "stats"),
+                                 ("seek.py", "关键词查找")):
             proc = run(script, "--help")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn(expected, proc.stdout, f"{script} 的默认档应在 help 里可见")

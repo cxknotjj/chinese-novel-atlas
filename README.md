@@ -286,8 +286,8 @@ output/我的书/
 ## 🔁 版本与重跑
 
 ```bash
-python scripts/snapshot.py --book "output/我的书" --label 500章
-python scripts/snapshot.py --diff output/我的书/versions/v1.json output/我的书/versions/v2.json
+python scripts/snapshot.py --book "output/我的书" save --label 500章
+python scripts/snapshot.py diff output/我的书/versions/v1.json output/我的书/versions/v2.json
 ```
 
 快照记录 fingerprint、counts、实体/地点/伏笔/概念 `name → id` 映射；`diff` 输出新增、删除、ID 漂移。重跑/换版后同名对象换 ID 会被标出来。

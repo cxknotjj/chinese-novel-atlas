@@ -115,7 +115,7 @@ output/{书名}/             ← --book 就是这一层
 | `command` | 脚本名；有子命令时写成 `realms check` 这种 |
 | `book` | 书目录的绝对路径 |
 
-**唯一的例外是 `seek.py`**：它的 `--json` 直接输出命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），没有外壳——命中 0 处时是 `[]`、退出码 1。要外壳就不要用 `seek --json`，改用 `slices read`。
+**唯一的例外是 `seek.py` 的关键词查找**：它的 `--json` 直接输出命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），没有外壳——命中 0 处时是 `[]`、退出码 1；`seek.py show`（按段号打印正文）不接 `--json`。要外壳就不要用 `seek --json`，改用 `slices read`。
 
 `needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`slices` 给 `slices`（`list`）/ `slice`+`total`+`shown`+`items[]`（`read`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
 
