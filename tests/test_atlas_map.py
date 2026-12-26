@@ -535,9 +535,9 @@ class GeometryOptionalAuditTest(unittest.TestCase):
 class MapEntryContractTest(unittest.TestCase):
     """地图只有一个入口：流程的每一步对应它的一个子命令，公共参数口径一致。"""
     BOOK_SUBS = ("skeleton", "spatial-sync", "apply-layout", "organic", "regen",
-                 "audit", "levels", "build")
+                 "audit", "levels")
     #: 子命令之外必须补的必填参数
-    EXTRA = {"apply-layout": ("--in", "x.json"), "build": ("--out", "site")}
+    EXTRA = {"apply-layout": ("--in", "x.json")}
 
     def test_subcommands_are_the_map_flow(self):
         subs = sorted(na_schema.subparsers_of(atlas_map.build_parser()))

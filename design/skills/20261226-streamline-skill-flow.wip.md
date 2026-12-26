@@ -358,4 +358,5 @@
   - `find_project_root` 的第三个候选是 `map/context.py` 自身所在目录向上找：仓库形态在 `scripts/novel_atlas/map/`，扁平分发在 `<SKILL_DIR>/scripts/`，两种形态都走得到项目根，不必判断形态。
   - `regen` 与 `spatial-sync --build` 拉起的 `build.py` 在 `--json` 下捕获输出（人读文字不混进 stdout），失败时把子进程 stderr 转到 stderr 再按子进程退出码退出。
   - `WORKFLOW.md` 流程 E：「可选 · `seed`」改为「可选 · 补节点（`skeleton` 增量对齐）」，「可选 · `map_organic.py --all`」改为「可选 · `organic`」；顺手修了 E0 一处乱码断句（`&#x653E;` 与多余的 `**`）。
+- 2026-12-26（第 3 步构建入口的实现细节，未经用户确认）：`build.py` 把地图审计的 warning 以 `! [地图] …` 打到 stderr、error 以 `✗ [地图] …` 打到 stderr（与 validate 的报错同一格式，超过 12 条折叠计数），失败信息为「地图审计失败（N 个错误），跑 atlas_map.py audit 看明细」。门禁测试用 `atlas.stampPolicy` 取值越界当反例——探查 7 种坏数据后确认它是 validate 不报、只有审计报的错误；节点越界、引用不存在的地点这类 validate 自己就会拦，区分不出审计这一层。
 - 2026-12-26（同上，实现偏离，未经用户确认）：补上路径写法后门禁在现有文档上报出 1 处：`references/schema.md:571` 的 `scripts/na_foreshadow_rules.py` 是安装后才有的扁平模块，只存在于 `skills/novel-atlas/scripts/`。路径写法改为相对两个根解析——仓库根与 skill 目录。修正后对现有文档零误报。

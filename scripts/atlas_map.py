@@ -3,6 +3,7 @@ r"""atlas_map.py — 地图的唯一入口：骨架、同步、底形、重排�
 
 只做参数解析与输出分发；规则都在 novel_atlas.map 里。不生成像素地图，不猜证据坐标，
 不替代 validate.py。示意 2D 的节点坐标可以自动摆放，但必须避让建筑与标签。
+出页面用 build.py：它构建前自己跑 validate 与地图审计，这里不再有 build 子命令。
 
 用法：
     python "<SKILL_DIR>/scripts/atlas_map.py" info
@@ -161,33 +162,6 @@ def cmd_levels(args) -> None:
         emit_json("atlas_map levels", book, 0, levels=levels)
     else:
         print(json.dumps(levels, ensure_ascii=False, indent=2))
-
-
-def cmd_build(args) -> None:
-    root = find_project_root(args.project_root)
-    book = book_of(args.book)
-    out_dir = Path(args.out) if args.out else book
-    if not out_dir.is_absolute():
-        out_dir = (Path.cwd() / out_dir).resolve()
-
-    data = AtlasStore(book, needs=ALL_DOMAINS).data
-    report = audit_data(data, root)
-    print_audit(report)
-    if report["errors"]:
-        raise SystemExit("审计失败，未构建。")
-    if data.get("map_layout") is None:
-        print(f"  {'提示':<13} 没有 map_layout，构建的是拓扑回退页；要地图先补 map_layout")
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    name = args.name
-    run_python(root, "scripts/build.py",
-               ["--book", str(book), "--out", str(out_dir), "--name", name,
-                "--delivery", args.delivery])
-    output = out_dir / name
-    if not output.is_file():
-        raise SystemExit(f"构建结束但找不到产物：{output}")
-    print(f"  output       {output}")
-    print(f"  bytes        {output.stat().st_size:,}")
 
 
 def cmd_skeleton(args) -> None:
@@ -425,13 +399,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_levels = book_command("levels", "输出 M0–M4 地图证据等级", cmd_levels)
     p_levels.add_argument("--cutoff", type=int, default=None, help="按第 N 章截断后再分级")
-
-    p_build = book_command("build", "审计后构建单页页面", cmd_build)
-    p_build.add_argument("--out", default="", help="输出目录（默认书目录）")
-    p_build.add_argument("--name", default="index.html",
-                         help="输出文件名，默认 index.html（单页档案固定这一个名字）")
-    p_build.add_argument("--delivery", choices=["single", "assets", "link"], default="single",
-                         help="交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链")
     return ap
 
 

@@ -180,7 +180,7 @@ python scripts/build.py --book "output/我的书"
 
 换模型或思考强度后耗时会明显变化。
 
-**单页默认名字是 `index.html`。** 一本书只产一份单页档案，`build.py` / `atlas_map.py build` 默认都写 `index.html`；发布入口只认 `index.html`，确需另存副本时才显式传 `--name`，不要用它当第二份入口。
+**单页默认名字是 `index.html`。** 一本书只产一份单页档案，`build.py` 默认写 `index.html`；发布入口只认 `index.html`，确需另存副本时才显式传 `--name`，不要用它当第二份入口。
 
 **没有样书**：安装包只带脚本与素材，不带示例小说；直接用自己的书跑上面的流程即可。行为变更见仓库根 [`CHANGELOG.md`](CHANGELOG.md)。
 

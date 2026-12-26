@@ -26,7 +26,7 @@ SUB_ENTRIES = [
 ]
 #: atlas_map.py 里需要书的子命令 → 跑它时必须一起给的必填参数
 MAP_BOOK_SUBS = {"skeleton": (), "spatial-sync": (), "apply-layout": ("--in", "x.json"),
-                 "organic": (), "regen": (), "audit": (), "levels": (), "build": ()}
+                 "organic": (), "regen": (), "audit": (), "levels": ()}
 
 
 def run(script, *args):

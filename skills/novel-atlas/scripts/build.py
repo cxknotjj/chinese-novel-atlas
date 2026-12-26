@@ -12,6 +12,7 @@ build 时按文件名顺序拼进入口 IIFE，再内联回单文件。demo 和�
 单页都由同一份源码生成，不再手工复制，避免模板分叉。
 
 默认产出**单文件** HTML（数据内嵌、素材 base64 内联，发给别人只用传一个文件）。
+构建前先过 `validate`，再过地图审计（`atlas_map.py audit` 那一套），任一有 error 就不出页面。
 交付形态由 `--delivery` 一处决定：
 
     single  单文件：数据内嵌 + 素材 base64（默认）
@@ -40,6 +41,7 @@ from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # n
                                        load_asset_manifest, load_css_source,
                                        load_viewer_source, resolve_asset_manifest)
 from novel_atlas.export.web import _lazy_stats, _write_lazy_web  # noqa: E402
+from novel_atlas.map import audit_data  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.store import SLICES, atlas_stale_reason  # noqa: E402
 
@@ -63,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
-                    help="跳过构建前的 atlas 契约校验（仅用于临时预览）")
+                    help="跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览）")
     ap.add_argument("--allow-stale", action="store_true",
                     help="atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致）")
     add_json(ap)
@@ -102,6 +104,19 @@ def main():
             for rule, msg in rep.warnings[:8]:
                 print(f"  ! [{rule}] {msg}", file=sys.stderr)
             raise SystemExit(f"严格模式：atlas 有 {len(rep.warnings)} 条警告")
+
+        # 再过地图审计：validate 只查地图字段的范围与引用，配图策略、素材、层结构这类
+        # 只有审计看得出。warning 只打印，--strict 仍只看 validate 的 warning。
+        map_report = audit_data(data, ROOT)
+        for msg in map_report["warnings"]:
+            print(f"  ! [地图] {msg}", file=sys.stderr)
+        if map_report["errors"]:
+            for msg in map_report["errors"][:12]:
+                print(f"  ✗ [地图] {msg}", file=sys.stderr)
+            if len(map_report["errors"]) > 12:
+                print(f"  ✗ …另有 {len(map_report['errors']) - 12} 条地图错误", file=sys.stderr)
+            raise SystemExit(f"地图审计失败（{len(map_report['errors'])} 个错误），"
+                             "跑 atlas_map.py audit 看明细；修好数据或加 --skip-validate 后再构建")
 
     # 可选：把 <book>/anomalies.json 注入为视图数据，让页面与疑点索引同源；
     # 不开则保持原样（首页疑点卡片显示 0 条，疑点视图为空）。

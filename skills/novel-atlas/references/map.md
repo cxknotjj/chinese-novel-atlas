@@ -237,7 +237,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" audit --book "<书目录>"
 
 另外 `places[].attrs.mainStamp: true`（强制嵌套 L3 / L4 上主图）本身也会留一条提示：这类例外多了主图又会变密。
 
-数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步跑 `skeleton` 生成骨架。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build` 在没有 `map_layout` 时仍会出页，但那是拓扑回退页，终端会再提示一次。
+数据里没有 `map_layout` 时，审计只给一条 warning（`没有 map_layout：跳过地图规则…页面会回退拓扑视图`），退出码仍是 0，不算失败；要画地图先按第 2 步跑 `skeleton` 生成骨架。`places` 有地点但 `nodes` 为空时也会给一条 warning（页面只有底纸），不算失败。`build.py` 在没有 `map_layout` 时同样照常出页，只是拓扑回退页。
 
 有 `x` 错误就停下来修数据，不要先构建。审计通过后再跑项目全量校验：
 
@@ -274,20 +274,19 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 
 ### 5. 构建页面
 
-
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" build --book "<书目录>" --out "demo"
+python "<SKILL_DIR>/scripts/build.py" --book "<书目录>" --out "demo"
 ```
 
-`build` 会自动：审计 → 调 `scripts/build.py` 内联页面。产物名固定为 `index.html`，正式书页只把 `--out` 换成书目录即可：
+产物名固定为 `index.html`，正式书页不传 `--out`（默认写回书目录）：
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" build --book "<书目录>"
+python "<SKILL_DIR>/scripts/build.py" --book "<书目录>"
 ```
 
 一本书只留一份单页地图集，产物固定叫 `index.html`，不要用 `--name` 另起名字，否则同一份内容会有两个入口。
 
-`build.py` 在出图前还会跑一遍完整 `validate.py`（不只地图规则）；悬空 `parent`、境界引用这类非地图错误也会让构建停下，先按报错修 `atlas/`。
+`build.py` 出图前先跑一遍完整 `validate.py`（不只地图规则），再跑地图审计（与 `atlas_map.py audit` 同一套）：任一有 error 就不出页面，地图审计的 warning 只打印。悬空 `parent`、境界引用这类非地图错误也会让构建停下，先按报错修 `atlas/`；地图审计失败时跑 `atlas_map.py audit` 看明细。没有 `map_layout` 时审计只有一条 warning，照常出页（拓扑回退页）。
 
 数据很大或要反复改时用 `--delivery link`，页面只引用同目录 `atlas-web/*.js`（首屏 `manifest.js` + `core.js`），不把数据塞进 HTML。
 

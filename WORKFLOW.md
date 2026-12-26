@@ -974,7 +974,7 @@ python "<SKILL_DIR>/scripts/validate.py" --book "<书目录>"
 ## E6 · 构建页面（脚本）
 
 ```bash
-python "<SKILL_DIR>/scripts/atlas_map.py" build --book "<书目录>"
+python "<SKILL_DIR>/scripts/build.py" --book "<书目录>"
 ```
 
 - **输入**：`atlas/*`、`template/*`、`atlas-kit/`
@@ -982,9 +982,9 @@ python "<SKILL_DIR>/scripts/atlas_map.py" build --book "<书目录>"
 - **中间文件 / 日志**：无
 - **模型输出**：无（可选决定 `--delivery` 形态）
 - **脚本输出**：`index.html`（+ `assets/` 或 `atlas-web/*.js`）
-- **脚本文件**：`scripts/atlas_map.py`（`build`）、`scripts/build.py`
+- **脚本文件**：`scripts/build.py`、`scripts/novel_atlas/map/audit.py`
 
-自动审计 + 调 `build.py` 内联页面；产物固定 `index.html`，大书用 `--delivery link`。
+构建前先跑 `validate.py` 与地图审计，任一有 error 不出页面（失败信息指向 `atlas_map.py audit` 看明细）；产物固定 `index.html`，大书用 `--delivery link`。
 
 ## E7 · 浏览器验收（模型）
 

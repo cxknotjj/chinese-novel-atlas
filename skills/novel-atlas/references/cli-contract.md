@@ -167,7 +167,7 @@
 | `--with-anomalies` | 开关 | `false` | — | 注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据（地图等级始终计算，不依赖此开关） |
 | `--bg-image` | 字符串 | `""` | — | 可选：整页淡水墨背景图（图片路径，图由使用者自备；默认关闭，不传则页面与包体积完全不变） |
 | `--strict` | 开关 | `false` | — | 把校验警告也视为失败 |
-| `--skip-validate` | 开关 | `false` | — | 跳过构建前的 atlas 契约校验（仅用于临时预览） |
+| `--skip-validate` | 开关 | `false` | — | 跳过构建前的 atlas 契约校验与地图审计（仅用于临时预览） |
 | `--allow-stale` | 开关 | `false` | — | atlas 比 out/batch-*.json 旧时仍构建（不推荐：页面会与批次不一致） |
 
 #### `audit.py`
@@ -378,14 +378,6 @@
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
 | `--cutoff` | 整数 | — | — | 按第 N 章截断后再分级 |
-
-##### `atlas_map.py build`
-
-| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
-|---|---|---|---|---|
-| `--out` | 字符串 | `""` | — | 输出目录（默认书目录） |
-| `--name` | 字符串 | `index.html` | — | 输出文件名，默认 index.html（单页档案固定这一个名字） |
-| `--delivery` | `single` / `assets` / `link` | `single` | — | 交付形态：single 单文件（默认）/ assets 素材外链 / link 数据外链 |
 
 #### `snapshot.py`
 

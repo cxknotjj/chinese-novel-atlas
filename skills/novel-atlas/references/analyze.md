@@ -339,7 +339,7 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 ```
 
 把 `atlas/` 内嵌进 `template/viewer.html`，再内联 `template/viewer.js` 与样式，产出单文件 `index.html`（名字固定，不传 `--name`）。仓库把渲染模块平铺在 `template/*.js`，构建时按文件名拼成 `template/viewer.js`；安装包里是合并后的单文件。
-构建前会自动跑一次 `validate.py`，有错误会拒绝出图；确实需要临时预览才加 `--skip-validate`。
+构建前会自动跑一次 `validate.py`，再跑地图审计（`atlas_map.py audit` 那一套），任一有错误都拒绝出图，失败信息会指明跑 `atlas_map.py audit` 看明细；确实需要临时预览才加 `--skip-validate`。
 **页面只由走完的流程产出。** 两个前置条件不满足时 `build.py` / `export.py` 都直接拒绝、不写文件：`atlas/` 不存在（还没 merge，提示里按「有批次 → merge」「只有 data.json → migrate」「都没有 → 回第 1 步」分三档），或 `atlas/` 比 `out/batch-*.json` 旧（补了批次却没重跑 merge，提示先 merge）。确实要看半成品才加 `--allow-stale`，别拿它当默认。
 默认就是单文件（数据与素材都内嵌）。要站点形态用 `--delivery assets`（素材走 `assets/`）或 `--delivery link`（数据切成 `atlas-web/*.js` 按域加载）；link 形态会在首屏后空闲时预取全部切片，当前视图优先，切栏目通常不再等网络。
 同目录若残留旧的 `atlas.html`，构建只提示不删除——确认新页面没问题后自行删掉即可。

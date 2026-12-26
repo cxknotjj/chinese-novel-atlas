@@ -22,7 +22,7 @@
                             └─ build.py     → site/index.html  （单文件，数据+素材内联）
 ```
 
-失败停在哪：`lint_batch` 与 `validate` 用退出码表示失败；`merge` 只在前置校验不过时中止；`build` 默认先跑 `validate`（`--skip-validate` 可跳过）。`atlas/` 是唯一数据目录，**不要手改**，改 `out/` 批次后重跑 `merge`。
+失败停在哪：`lint_batch` 与 `validate` 用退出码表示失败；`merge` 只在前置校验不过时中止；`build` 默认先跑 `validate`、再跑地图审计（`--skip-validate` 同时跳过两者）。`atlas/` 是唯一数据目录，**不要手改**，改 `out/` 批次后重跑 `merge`。
 
 ## 2. 入口 → 模块 → 产物
 
@@ -42,8 +42,8 @@
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
 | `anomalies.py` | skill 主流程 | `novel_atlas/anomaly_rules.py` | `atlas/` | `anomalies.json` |
 | `audit.py` | skill 主流程 | `novel_atlas/review/` | `anomalies.json` | `review/`、`anomalies-verdicts.json` |
-| `atlas_map.py` | skill 主流程 | `novel_atlas/map/`（地图唯一入口：`info` / `skeleton` 增量对齐节点骨架 / `spatial-sync` / `apply-layout` / `organic` 只生成底形 / `regen` 整图重生成并重建页面 / `audit` / `levels` / `build`） | `atlas/`、书根 `spatial.json`、`atlas-kit/` | 书根 `spatial.json`、`atlas/spatial.json`、manifest、`index.html` |
-| `build.py` | skill 主流程 | `novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `site/index.html` |
+| `atlas_map.py` | skill 主流程 | `novel_atlas/map/`（地图唯一入口：`info` / `skeleton` 增量对齐节点骨架 / `spatial-sync` / `apply-layout` / `organic` 只生成底形 / `regen` 整图重生成并重建页面 / `audit` / `levels`） | `atlas/`、书根 `spatial.json`、`atlas-kit/` | 书根 `spatial.json`、`atlas/spatial.json`、manifest、`index.html` |
+| `build.py` | skill 主流程 | `novel_atlas/validate/`、`novel_atlas/map/audit.py`、`novel_atlas/export/` | `atlas/`、`template/`、`atlas-kit/` | `index.html` |
 | `export.py` | skill 主流程 | `novel_atlas/export/` | `atlas/` | `export/` |
 | `slices.py` | 查询与预览 | `novel_atlas/store.py` | `atlas/` | 终端 |
 | `seek.py` | 查询与预览 | `novel_atlas/book.py` | `chapters/` | 终端 |
@@ -88,7 +88,7 @@
 1. `template/50-map-model.js` —— 建模；`attrs` 里的布局类键要加进 `LAYOUT_ATTR_KEYS`，否则会被 `attrs_safe` 整体替换掉
 2. `template/60-map-surface.js` —— 绘制
 3. `skills/novel-atlas/references/web-contract.md` + `schema-spatial.md` —— 字段契约
-4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `atlas_map.py build`）；同 level 区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，节点最终位置与固定底形 + 局部鼓包的有效边界由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/鼓包；节点不在所属区块有效边界内也由该模块判定
+4. `novel_atlas/map/audit.py` —— 数据校验（错误进 `errors` 会挡住 `build.py`）；同 level 区块重叠由 `novel_atlas/map/overlap.py` 采样求交后给 warning，节点最终位置与固定底形 + 局部鼓包的有效边界由 `novel_atlas/map/derived.py` 复刻渲染侧节点避让/鼓包；节点不在所属区块有效边界内也由该模块判定
 5. `tests/` —— 建模与审计各一条
 
 ### 加一个 atlas 域
