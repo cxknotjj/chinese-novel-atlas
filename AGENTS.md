@@ -36,6 +36,7 @@
 - 每次代码变动完成后跑全量测试 `python -m unittest discover -s tests -v`，按 CI 再跑样例 `validate.py` / `build.py`；并以新用户的视角重装一遍 skill，检查当前是否存在问题。
 - 修改代码并通过测试后，同步更新 skill 版本与文档。
 - 版本号以根目录 `VERSION` 为唯一源；发布时改 `VERSION` 和 `CHANGELOG.md` 最新一节，再运行 `python scripts/sync_version.py --write`，最后用 `--check` 校验；同时跑 `python scripts/sync_skills.py --check`。
+- 改了 parser 或契约常量后跑 `python scripts/sync_docs.py --write` 更新四份文档的生成块。
 - 小 bug 修复不进行版本更新、不写入 CHANGELOG，用 commit 记录即可。
 - 不要在文档中维护易变数字。
 - 修复完成立即更新 `bug.md` 台账（已修项移除或改状态），不让台账与代码漂移。

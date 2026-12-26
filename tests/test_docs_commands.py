@@ -12,6 +12,7 @@
 
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,17 @@ MD_FILES = sorted(SKILL.glob("*.md")) + sorted(SKILL.glob("references/*.md")) \
     + sorted(SKILL.glob("scripts/*.md"))
 
 CMD_RE = re.compile(r'python\s+(?:"([^"]+)"|(\S+))\s*(.*)')
+
+# 仓库侧文档与 skill 自有文档：行内点名的脚本也必须存在。CHANGELOG 是历史、
+# design/ 按决策保留旧落点，都不扫。
+NAMED_DOCS = ("WORKFLOW.md", "README.md", "README_EN.md", "docs/功能文档.md",
+              "skills/novel-atlas/SKILL.md")
+NAMED_REF_GLOB = "skills/novel-atlas/references/*.md"
+SKILL_ROOT = "skills/novel-atlas"
+# 裸记号 `xxx.py`：前后都不能紧贴字母、数字、下划线，前面也不能是点或斜杠
+BARE_SCRIPT = re.compile(r"(?<![A-Za-z0-9_./\\])([a-z_][a-z0-9_]*\.py)(?![A-Za-z0-9_])")
+# 带目录的写法只认 scripts/ 与 tests/；其余路径（novel_atlas/map/regen.py 等）不是入口
+PATH_SCRIPT = re.compile(r"(?<![A-Za-z0-9_])((?:scripts|tests)/[a-z_][a-z0-9_]*\.py)(?![A-Za-z0-9_])")
 
 
 def commands_in(path):
@@ -64,6 +76,28 @@ def allowed_flags(script):
     for sub in na_schema.subparsers_of(parser).values():
         allowed |= flags_of(sub)
     return allowed
+
+
+def missing_script_mentions(root: Path = ROOT) -> list[tuple[str, int, str]]:
+    """文档里点名、仓库里却不存在的脚本 → [(文档, 行号, 记号)]。
+
+    裸记号查 scripts/ 与 tests/ 下有没有同名文件；`scripts/xxx.py` / `tests/xxx.py`
+    按精确路径查，相对仓库根或 skill 目录（安装后的 `scripts/na_*.py` 扁平模块
+    只在后者）。只报不修：改名或删入口时，靠它把漏改的文档一行行找出来。
+    """
+    docs = [root / rel for rel in NAMED_DOCS] + sorted(root.glob(NAMED_REF_GLOB))
+    names = {p.name for folder in ("scripts", "tests")
+             for p in (root / folder).rglob("*.py") if "__pycache__" not in p.parts}
+    bases = (root, root / SKILL_ROOT)
+    missing = []
+    for doc in docs:
+        rel_doc = doc.relative_to(root).as_posix()
+        for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+            missing += [(rel_doc, lineno, token) for token in BARE_SCRIPT.findall(line)
+                        if token not in names]
+            missing += [(rel_doc, lineno, rel) for rel in PATH_SCRIPT.findall(line)
+                        if not any((base / rel).is_file() for base in bases)]
+    return missing
 
 
 class DocumentedCommandsTest(unittest.TestCase):
@@ -112,6 +146,35 @@ class DocumentedCommandsTest(unittest.TestCase):
         # 1.8.1 起 realm 体系在抽取前定好，只需要一次 merge
         self.assertEqual(used.count("merge"), 1, used)
         self.assertLess(used.index("realms"), used.index("merge"))
+
+
+class ScriptMentionTest(unittest.TestCase):
+    def test_named_scripts_exist(self):
+        self.assertEqual(missing_script_mentions(), [])
+
+    def test_missing_script_is_reported_with_file_and_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in NAMED_DOCS + ("skills/novel-atlas/references/analyze.md",
+                                     "scripts/chunk.py", "scripts/novel_atlas/map/regen.py",
+                                     "skills/novel-atlas/scripts/na_rules.py",
+                                     "eval/score.py", "tests/test_chunk.py", "tests/test_seek.py"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("", encoding="utf-8")
+            (root / "WORKFLOW.md").write_text(
+                "python scripts/chunk.py --book b\n"
+                "跑 place_levels.py check\n"
+                'python "<SKILL_DIR>/scripts/map_organic.py" --all\n'
+                "见 novel_atlas/map/regen.py、eval/score.py\n"
+                "缓存 chunk.pyc 不算\n"
+                "见 regen.py、scripts/na_rules.py 与 tests/test_chunk.py\n", encoding="utf-8")
+            analyze = root / "skills" / "novel-atlas" / "references" / "analyze.md"
+            analyze.write_text("see tests/test_seek.py and tests/test_gone.py\n", encoding="utf-8")
+            self.assertEqual(missing_script_mentions(root), [
+                ("WORKFLOW.md", 2, "place_levels.py"),
+                ("WORKFLOW.md", 3, "scripts/map_organic.py"),
+                ("skills/novel-atlas/references/analyze.md", 1, "tests/test_gone.py"),
+            ])
 
 
 if __name__ == "__main__":

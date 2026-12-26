@@ -27,12 +27,12 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas import schema as na_schema  # noqa: E402
 
-#: scripts/ 下所有带 argparse 的入口（含两个仓库维护脚本）
+#: scripts/ 下所有带 argparse 的入口（含三个仓库维护脚本）
 CLI_SCRIPTS = (
     "anomalies", "atlas_map", "audit", "build", "catalog", "chunk",
     "compare", "export", "failures", "lint_batch", "map_levels", "mentions", "merge",
     "pack_skill", "place_levels", "place_types", "project", "realms", "seek", "snapshot",
-    "sync_skills", "validate",
+    "sync_docs", "sync_skills", "validate",
 )
 
 

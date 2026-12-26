@@ -78,7 +78,7 @@ def check(root: Path = ROOT, check_size: bool | None = None) -> tuple[str, list[
     errors: list[str] = []
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
 
-    for script in ("sync_version.py", "sync_skills.py"):
+    for script in ("sync_version.py", "sync_skills.py", "sync_docs.py"):
         proc = _run(root, str(root / "scripts" / script), "--check")
         if proc.returncode != 0:
             errors.append(f"{script} --check 未通过：{(proc.stdout + proc.stderr).strip()}")

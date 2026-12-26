@@ -58,6 +58,7 @@
 | `release_check.py` | 维护与发布 | —— | `VERSION`、`skills/`、`scripts/` | 终端 / 退出码 |
 | `sync_skills.py` | 维护与发布 | —— | `scripts/`、`template/`、`atlas-kit/` | `skills/novel-atlas/` |
 | `sync_version.py` | 维护与发布 | —— | `VERSION`、README、`SKILL.md`、`.claude-plugin/` | 各版本标记 |
+| `sync_docs.py` | 维护与发布 | 四个 `render_*markdown()` | `skills/novel-atlas/references/` | 同目录四份文档的生成块 |
 | `migrate_realms.py` | 维护与发布 | —— | `realms.json` | `realms.json`（v3） |
 | `accuracy.py` | 维护与发布 | `novel_atlas/store.py` | gold set、`atlas/` | 评估报告 |
 | `snapshot.py` | 维护与发布 | `novel_atlas/versions.py` | `atlas/` | 快照 |
@@ -124,6 +125,7 @@
 | 地图与空间关系字段/枚举/范围契约 | `novel_atlas/map/contracts.py`（`schema-spatial.md` 的「契约速查」由它生成） |
 | 分章输入参数清单（`chunk_params`） | `novel_atlas/chunking/write.py` 的 `CHUNK_PARAMS` |
 | CLI 参数反射与文档块 | `novel_atlas/schema.py` 的 `build_parser()`；`novel_atlas/cli_contract.py` 生成 `cli-contract.md` |
+| 文档生成块 ↔ 渲染函数 | `scripts/sync_docs.py` 的 `BLOCKS`（`--check` 比对，`--write` 写回） |
 | 各校验器规则标签 / 错误码表 | `novel_atlas/diagnostics.py` 的 `VALIDATOR_CODES`（生成 `error-codes.md`） |
 | 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |
 
