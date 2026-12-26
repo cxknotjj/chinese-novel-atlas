@@ -140,12 +140,35 @@ class DocumentedCommandsTest(unittest.TestCase):
             m = CMD_RE.match(line.strip())
             if m and line.strip().startswith("python "):
                 used.append(Path(m.group(1) or m.group(2)).stem)
-        for must in ("chunk", "realms", "lint_batch", "merge", "mentions",
-                     "validate", "places", "build"):
-            self.assertIn(must, used, f"最短路径漏了 {must}.py")
-        # 1.8.1 起 realm 体系在抽取前定好，只需要一次 merge
-        self.assertEqual(used.count("merge"), 1, used)
-        self.assertLess(used.index("realms"), used.index("merge"))
+        # 最短路径只留一条主线：出现的脚本恰好是 FLOW_SCRIPTS（places 的 write / check 各一次），
+        # 可选步骤（切片检查、地点审计、旧书迁移）留在 analyze.md
+        self.assertEqual(used, ["chunk", "realms", "catalog", "lint_batch", "merge",
+                                "mentions", "places", "validate", "places", "build"], used)
+        self.assertEqual(set(used), set(na_schema.FLOW_SCRIPTS))
+
+
+class SkillMdScopeTest(unittest.TestCase):
+    """SKILL.md 常驻上下文，只留一条主线与防错规则；查找性内容按需读 references。"""
+
+    def test_low_frequency_tools_say_when_to_use_them(self):
+        analyze = (SKILL / "references" / "analyze.md").read_text(encoding="utf-8")
+        for tool in ("seek.py show", "failures.py", "anomalies.py", "project.py",
+                     "snapshot.py", "migrate_realms.py"):
+            self.assertIn(tool, analyze, f"analyze.md 没写 {tool} 的用法")
+        self.assertIn("seek.py", (SKILL / "references" / "ask.md").read_text(encoding="utf-8"))
+        self.assertIn("compare.py", (SKILL / "references" / "compare.md").read_text(encoding="utf-8"))
+
+    def test_lookup_material_lives_in_references(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        cli = (SKILL / "references" / "cli-contract.md").read_text(encoding="utf-8")
+        analyze = (SKILL / "references" / "analyze.md").read_text(encoding="utf-8")
+        # 旧书迁移 → analyze.md；逐脚本的 --json 字段明细与子命令清单 → cli-contract.md
+        self.assertIn("旧书迁移", analyze)
+        self.assertNotIn("旧书迁移", skill)
+        self.assertNotIn("`leads[]`+`blocked[]`", skill, "逐脚本的 --json 字段明细应只在 cli-contract.md")
+        self.assertIn("`leads[]`+`blocked[]`", cli)
+        self.assertNotIn("check|write|audit", skill, "逐脚本的子命令清单应只在 cli-contract.md")
+        self.assertIn("##### `places.py audit`", cli)
 
 
 class ScriptMentionTest(unittest.TestCase):

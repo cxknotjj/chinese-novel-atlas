@@ -377,3 +377,14 @@
   - `snapshot.py`：不设默认子命令 = subparsers `required=True`，不带子命令时是 argparse 的「the following arguments are required: {save,diff}」（退出 2）；`save` 缺 `--book` 也是退出 2。`diff` 的两个位置参数叫 `a` / `b`，与差分 JSON 里的 `a` / `b` 键同名。`--label` 的说明原写「不给用时间戳」，实际是留空，已改正。
   - 输出对照：关键词查找、`show`、`save` 的产物、`diff` 的输出与旧脚本逐字一致（真实书前 30 章与样例书）。
   - 测试：`tests/test_preview.py` 并入 `tests/test_seek.py`（`ShowTest`），新增开关隔离与缺 `--keyword` 的用例；`tests/test_projection.py` 新增 `SnapshotCliTest`；`test_cli_book_position` / `test_cli_contract` / `test_parser_reflection` 各补 seek、snapshot 的条目。
+- 2026-12-26（第 6 步文档重排与单一源，未经用户确认；行为与 4.6 / 4.7 一致，以下只记方案没写到的取舍）：
+  - 非入口脚本只有一份名单 `NON_ENTRY_SCRIPTS`，放在 `novel_atlas/schema.py`（含 `_bootstrap.py`）；`TOOL_SCRIPTS` 由目录减它生成，`sync_skills.py` 的 `NEVER_VENDOR` 由它减去垫片得到。新增测试断言 `TOOL_SCRIPTS` 等于 `sync_skills` 分发的入口清单。
+  - `TOOL_SCRIPTS` 因此多出 `migrate_realms.py`（手写名单一直漏了它），`cli-contract.md` 多出它的参数表；`EXTRA_SCRIPTS` 删除。
+  - `FLOW_SCRIPTS` 去掉 `audit`，定义为「最短路径里出现的脚本」，`tests/test_docs_commands.py` 断言两边一致。`audit` 是疑点复核流程的入口，不在拆书主线上。
+  - `sync_version.py` 补了 `build_parser()`：`CLI_SCRIPTS` 改成由目录生成后，它进了反射契约，而它的 parser 原先写在 `main()` 里。`CLI_SCRIPTS` 同时多出 `migrate_realms` / `release_check` / `accuracy`。
+  - `cli-contract.md` 生成块开头现在按各脚本的 parser 列出认 / 不认 `--json` 的入口，取代原先对所有脚本一概而论的「`--json` 可选」；SKILL.md 不再手写「13 个脚本」名单。
+  - 生成名单时发现 `migrate_realms.py --json` 输出的也是裸 JSON（`{book, state, …}`），SKILL.md 原写「唯一的例外是 `seek.py`」不准，改成「两个例外」。没有改脚本行为。
+  - SKILL.md：旧书迁移一段原文搬进 `analyze.md` 第 0 步；逐脚本的 `--json` 字段与「模式是子命令」的说明放进 `cli-contract.md` 生成块之后的手写两节；「按需读取」末尾加一句低频工具索引；最短路径每行带行尾注释。
+  - `analyze.md`：第 7 步改写为主线 `write` → `check`、`audit` 标可选并写使用时机；第 9 步标「可选」；第 4 步补 `snapshot.py` 的用法与 `slices list` / `check` 的使用时机；`migrate_realms.py` 标「可选，仅旧书」；重跑顺序统一写成 `merge → places write → validate → places check`（`place-taxonomy.md` 同）；「参数」一节删掉逐脚本列表。
+  - 仓库侧：`WORKFLOW.md` 阶段 7 改成 7a 回填与硬门槛 / 7b 判断并写 overrides / 7c 审计（可选）；`README.md` 与 `README_EN.md` 的快速开始补上 `realms write` 与 `places write` → `check`；`docs/ARCHITECTURE.md` 单点真相表改为「入口名单按目录生成」。
+  - 新增 `SkillMdScopeTest`：低频工具在各自流程文档里有说明；查找性内容（旧书迁移、`--json` 字段明细、逐脚本子命令清单）只在 references。

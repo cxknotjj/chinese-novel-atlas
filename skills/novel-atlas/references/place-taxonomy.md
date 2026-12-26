@@ -143,6 +143,6 @@
 - 简介写「X 内 / X 中 / X 上 / 位于 X / 属于 X」→ X 可能是父级。
 - 简介写「X 附近 / 与 X 交界 / 相邻 / 隔 X / 通往 X」→ 邻居、方向或连接，不是父级。
 - 同 level 嵌套（宗门下堂口、岛上城池、秘境分区）要回原文确认包含关系，不能只看 level 数字。
-- 确认后改批次 JSON，按 `merge → places write → audit → validate` 重跑；拿不准的保持现状。
+- 确认后改批次 JSON，按 `merge → places write → validate → places check` 重跑；拿不准的保持现状。
 
 `audit` 的退出码只反映结构问题；简介线索是给 agent 判断的，不会因为没改而失败。

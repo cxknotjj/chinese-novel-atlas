@@ -33,17 +33,16 @@ SKILLS = ROOT / "skills"
 sys.path.insert(0, str(ROOT / "scripts"))
 from novel_atlas.export.assets import (load_css_source,  # noqa: E402  (与 build 共用拼接逻辑)
                                        render_merged_viewer)
+from novel_atlas.schema import NON_ENTRY_SCRIPTS  # noqa: E402
 
 # 副本里不需要的编译产物与空目录
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache"}
 EXCLUDE_SUFFIX = {".pyc", ".pyo"}
 
-# 仓库维护工具，不是 skill 的运行时依赖，不随副本分发。
-# 留在副本里会误导 agent 去「重新同步」一个不存在的仓库。
-# accuracy.py 是评测工具：要 gold set 才有意义，gold 不进包，脚本单独进包只会让人
-# 装上就撞「找不到 gold set」。需要评测的人从仓库取。
-NEVER_VENDOR = {"sync_skills.py", "sync_version.py", "sync_docs.py", "pack_skill.py",
-                "release_check.py", "accuracy.py"}
+# 不是对外入口的脚本只有一份名单（novel_atlas/schema.py）。垫片 _bootstrap.py 随包分发
+# （入口都 import 它）；其余的仓库维护 / 评测工具不进副本——留在副本里会误导 agent
+# 去「重新同步」一个不存在的仓库，或装上就撞「找不到 gold set」。需要的人从仓库取。
+NEVER_VENDOR = NON_ENTRY_SCRIPTS - {"_bootstrap.py"}
 
 # 仓库源码是真实包 scripts/novel_atlas/；skill 受两级目录限制，由本脚本生成
 # scripts/na_*.py 扁平副本。副本是生成产物，不能手改。

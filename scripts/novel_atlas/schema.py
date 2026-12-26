@@ -10,7 +10,7 @@
     all_tools()          # → [{"name": "chunk", "description": ..., "inputSchema": {...}}, ...]
     tools_for("audit")   # → 6 个 tool，每个动作一个
 
-三个刻意的取舍：
+几个刻意的取舍：
 
 - **位置参数**（``realms check`` 的 ``spec``）在 MCP 里没有对应概念，转成
   required 属性。
@@ -39,15 +39,28 @@ _CLI_DIR = _HERE.parent if _HERE.name == "novel_atlas" else _HERE
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-#: 六个流程里实际会跑的脚本（对应 SKILL.md 的最短路径）
+#: scripts/ 顶层里不是对外入口的脚本：导入垫片、仓库维护工具与评测工具。
+#: 分发名单（scripts/sync_skills.py 的 NEVER_VENDOR）与下面的 TOOL_SCRIPTS 都从它算出来。
+#: accuracy 要 gold set 才有意义，gold 不进包，脚本单独进包只会让人装上就报「找不到 gold set」。
+NON_ENTRY_SCRIPTS = frozenset({
+    "_bootstrap.py",                                                # 导入垫片，随包分发但不是入口
+    "sync_skills.py", "sync_version.py", "sync_docs.py", "pack_skill.py",   # 仓库维护工具
+    "release_check.py",                                             # 发布前检查
+    "accuracy.py",                                                  # 评测工具
+})
+
+
+def entry_scripts() -> tuple[str, ...]:
+    """scripts/ 顶层的对外入口（不带 .py），按文件名排序；不手写，增删入口自动跟上。"""
+    return tuple(sorted(p.stem for p in _CLI_DIR.glob("*.py")
+                        if p.name not in NON_ENTRY_SCRIPTS))
+
+
+#: 最短路径（SKILL.md）里实际会跑的脚本；tests/test_docs_commands.py 核对两边一致
 FLOW_SCRIPTS = ("chunk", "catalog", "lint_batch", "merge", "realms", "mentions",
-                "places", "validate", "build", "audit")
-#: 其余用户可见脚本
-#: accuracy 是仓库侧的评测工具（需要 gold set，且只对已标注的书有意义），不随包分发。
-EXTRA_SCRIPTS = ("anomalies", "compare", "export", "failures", "project",
-                 "seek", "slices", "atlas_map", "snapshot")
-#: 对外暴露成 tool 的脚本。pack_skill / sync_skills 是仓库维护工具，不在此列。
-TOOL_SCRIPTS = FLOW_SCRIPTS + EXTRA_SCRIPTS
+                "places", "validate", "build")
+#: 对外暴露成 tool 的脚本 = 全部分发入口
+TOOL_SCRIPTS = entry_scripts()
 
 
 def load_parser(script: str) -> argparse.ArgumentParser:

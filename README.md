@@ -159,11 +159,13 @@ npx skills add cxknotjj/chinese-novel-atlas -y -g
 ```bash
 # 样书/短篇每章不足 300 字时加 --min-chars 0（默认丢弃短章）
 python scripts/chunk.py --book "output/我的书" --src "path/我的书.txt"
+python scripts/realms.py --book "output/我的书" write   # 定境界体系，抽取之前跑
 # 标注只在第一次传，会写进 output/我的书/meta.json，之后重跑不用再带
 python scripts/merge.py --book "output/我的书" --genre 仙侠 --platform 起点
 python scripts/mentions.py --book "output/我的书" apply
+python scripts/places.py --book "output/我的书" write   # 地点 level/branch/type 不由 merge 生成
 python scripts/validate.py --book "output/我的书"
-python scripts/places.py --book "output/我的书" check   # 地点 level/branch/type 不由 merge 生成
+python scripts/places.py --book "output/我的书" check   # 出图前的硬门槛
 python scripts/build.py --book "output/我的书"
 ```
 

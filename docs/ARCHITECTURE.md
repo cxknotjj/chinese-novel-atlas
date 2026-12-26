@@ -119,7 +119,7 @@
 | 剧透词表（回收期视角措辞） | `novel_atlas/spoilers.py` |
 | 地图与空间关系字段/枚举/范围契约 | `novel_atlas/map/contracts.py`（`schema-spatial.md` 的「契约速查」由它生成） |
 | 分章输入参数清单（`chunk_params`） | `novel_atlas/chunking/write.py` 的 `CHUNK_PARAMS` |
-| CLI 参数反射与文档块 | `novel_atlas/schema.py` 的 `build_parser()`；`novel_atlas/cli_contract.py` 生成 `cli-contract.md` |
+| CLI 入口名单与参数反射 | 入口名单是 `novel_atlas/schema.py` 的 `entry_scripts()`（按目录生成，`sync_skills.py` 的分发名单同源）；参数真源是各入口的 `build_parser()`，`novel_atlas/cli_contract.py` 由它生成 `cli-contract.md` |
 | 文档生成块 ↔ 渲染函数 | `scripts/sync_docs.py` 的 `BLOCKS`（`--check` 比对，`--write` 写回） |
 | 各校验器规则标签 / 错误码表 | `novel_atlas/diagnostics.py` 的 `VALIDATOR_CODES`（生成 `error-codes.md`） |
 | 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |

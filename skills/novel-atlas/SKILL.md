@@ -36,7 +36,7 @@ description: "把一部网文编译成可查、可分享、按阅读进度不剧
 | 导出设定集 / 角色表 / CSV / 静态站      | `references/export.md`  | `scripts/export.py`、`scripts/build.py`         |
 | 给书画地图、补 `map_layout`、排查渲染     | `references/map.md`     | `scripts/atlas_map.py` + `atlas-kit` |
 
-**按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`（空间/地图字段单独在 `references/schema-spatial.md`，拆书产地图或排查地图时再读），视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`，各脚本参数与默认值看 `references/cli-contract.md`，各校验器错误码/规则标签看 `references/error-codes.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。
+**按需读取。** 入口是六份流程文档；字段语义看 `references/schema.md`（空间/地图字段单独在 `references/schema-spatial.md`，拆书产地图或排查地图时再读），视觉/契约看 `references/style-and-qa.md` 与 `references/web-contract.md`，地点分类看 `references/place-taxonomy.md`，各脚本参数、默认值与 `--json` 字段看 `references/cli-contract.md`，各校验器错误码/规则标签看 `references/error-codes.md`。地图素材随包内置，路径与数量以 `atlas-kit/manifest.json` 为准。主线之外的低频工具——`seek.py show`、`failures.py`、`anomalies.py`、`project.py`、`snapshot.py`、`migrate_realms.py`、`compare.py`——什么时候用写在各自的流程文档里（`references/analyze.md` / `references/ask.md` / `references/compare.md`）。
 
 ## 拆书走委派：父 agent 分派，子 agent 抽批
 
@@ -98,15 +98,13 @@ output/{书名}/             ← --book 就是这一层
 
 `--out` 的口径相同：给了相对路径就按**当前工作目录**解析，**不按书目录**；完全不传才是书目录下的默认位置。所以 `--out catalog.md` 在项目根运行会落成 `./catalog.md`，而不是 `output/{书名}/catalog.md`。要固定位置就写绝对路径，别假设它跟着 `--book` 走。
 
-**旧书迁移。** 只有 `data.json`、**没有** `out/batch-*.json` 的旧目录先跑 `python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" migrate`，转成 `atlas/` 并删除旧文件；之后所有命令只认 atlas。目录里已经有批次时不能迁移：`data.json` 只是上一次合并的快照，`migrate` 会拒绝并让你跑 `merge.py`（真要用快照覆盖加 `--force`）。`atlas/` 不存在时，`build.py` / `export.py` 不会出页面，而是按「有批次 → merge、只有 data.json → migrate、都没有 → 回第 1 步」告诉你下一步；`atlas/` 比批次旧时同样拒绝，先重跑 `merge.py`。
-
 **书身份在 `meta.json`，不在命令行。** 书名 / 作者 / 题材 / 平台 / 状态属于「这本书是什么」，不属于「这次做什么」，所以由 `chunk.py` 建初值、`merge.py` 补齐，之后所有命令直接读。命令行传同名参数只当本次覆盖。
 
-**模式是子命令，不是开关。** `places.py … check|write|audit`、`realms.py … scan|write|synthesize|review|check`、`mentions.py … scan|report|apply|places`、`audit.py … stats|list|show|mark|web-plan|web-report`；不带子命令时都是只读的那一档（`check` / `scan` / `stats`）。**每个子命令只接受自己那几个参数**，`--book` 写在子命令前后都可以 —— 想知道某一步要不要额外参数，看 `脚本.py <子命令> --help`，主 help 不会把别的子命令的开关混进来。
+**模式是子命令，不是开关。** 不带子命令时是只读的那一档（`check` / `scan` / `stats`）；**每个子命令只接受自己那几个参数**，`--book` 写在子命令前后都可以。哪个脚本有哪些子命令、各带什么参数，看 `脚本.py <子命令> --help` 或 `references/cli-contract.md`。
 
 ## `--json`：给程序读的输出
 
-13 个脚本（`chunk` / `catalog` / `lint_batch` / `merge` / `realms` / `mentions` / `places` / `validate` / `build` / `audit` / `failures` / `seek` / `slices`）都认 `--json`：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
+认 `--json` 的入口名单在 `references/cli-contract.md` 开头（由各脚本的参数定义生成）：**stdout 只有一个 JSON**，人读进度改走 stderr。外壳四键固定：
 
 | 键 | 含义 |
 | --- | --- |
@@ -115,9 +113,9 @@ output/{书名}/             ← --book 就是这一层
 | `command` | 脚本名；有子命令时写成 `realms check` 这种 |
 | `book` | 书目录的绝对路径 |
 
-**唯一的例外是 `seek.py` 的关键词查找**：它的 `--json` 直接输出命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），没有外壳——命中 0 处时是 `[]`、退出码 1；`seek.py show`（按段号打印正文）不接 `--json`。要外壳就不要用 `seek --json`，改用 `slices read`。
+**两个例外输出裸 JSON、没有外壳**：`seek.py` 的关键词查找给命中数组（每条带 `coordinate` / `ch` / `p` / `text` / `before` / `after`），命中 0 处时是 `[]`、退出码 1，`seek.py show` 不接 `--json`；`migrate_realms.py` 给迁移结果 `{book, state, …}`。要外壳就不要用 `seek --json`，改用 `slices read`。
 
-`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同：`validate` 给 `errors[]` / `warnings[]` 与按规则计数，`chunk` 给 `chapters[]`，`catalog` 给 `counts` / `catalog` / `notes`，`merge` 给 `stats`，`build` 给 `output` / `size_bytes` / `inline_assets`，`audit` 给 `items[]`（`list`）/ `by_severity`+`by_kind`（`stats`）/ `leads[]`+`blocked[]`（`web-report`），`failures` 给 `by_code` / `distinct_errors` / `low_confidence`，`slices` 给 `slices`（`list`）/ `slice`+`total`+`shown`+`items[]`（`read`）。`audit mark` 的复核结果放在 `verdict` 键，因为 `status` 被外壳占用。
+`needs_attention` 表示「数据有问题、要人工处理」（退出码 1），**不是脚本故障**——别当工具坏了去重试。其余字段按脚本不同，见 `references/cli-contract.md` 的「`--json` 逐脚本字段」。
 
 退出码语义不变：`0` 通过 / `1` 需要处理 / `2` 参数错。不用 `--json` 时输出与以前完全一致，人读文本没有被替换。
 
@@ -125,19 +123,16 @@ output/{书名}/             ← --book 就是这一层
 
 ```bash
 # 1 分章 · 2 定境界 · 3 抽取并逐批自检 · 4 合并与校验 · 5 出页面
-python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
-python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"   # 仅旧书：旧 format → v3
-python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
-python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md
-python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all
-python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
-python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" list
-python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
-python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply
-python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write
-python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
-python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
-python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
+python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"                        # 1 分章
+python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write                                     # 2 定境界（抽取之前，整本一次）
+python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-01 --out catalog.md      # 3 每批写之前取权威目录
+python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --all                                 #    写完自检，全部写完由父 agent 归口
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点              # 4 合并
+python "<SKILL_DIR>/scripts/mentions.py" --book "output/{书名}" apply                                  #    提及追踪
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write                                     #    回填地点 level / branch / type
+python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"                                        #    校验
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check                                    #    出图前的硬门槛
+python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"                                           # 5 出页面
 ```
 
 **这只是命令骨架，不是流程说明。** 为什么这一步必须先做、什么时候必须停下来问用户、批次 JSON 怎么写、可选的疑点索引与截断副本，全在 `references/analyze.md`——那份是唯一完整的流程，这里不重复。照这份骨架敲完却没有 `out/batch-*.json`，说明中间「写批次」没做，回 analyze 第 3 步。

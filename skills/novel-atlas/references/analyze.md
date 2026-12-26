@@ -46,6 +46,8 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 
 **不需要 API key。** 先跑 `chunk.py` 拿到真实章数与字数，按每批 10 章报告批次数和分析范围；不要估算金额，也不要伪造固定耗时。
 
+**旧书迁移。** 只有 `data.json`、**没有** `out/batch-*.json` 的旧目录先跑 `python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" migrate`，转成 `atlas/` 并删除旧文件；之后所有命令只认 atlas。目录里已经有批次时不能迁移：`data.json` 只是上一次合并的快照，`migrate` 会拒绝并让你跑 `merge.py`（真要用快照覆盖加 `--force`）。`atlas/` 不存在时，`build.py` / `export.py` 不会出页面，而是按「有批次 → merge、只有 data.json → migrate、都没有 → 回第 1 步」告诉你下一步；`atlas/` 比批次旧时同样拒绝，先重跑 `merge.py`。
+
 ### 第 1 步 · 分章
 
 ```bash
@@ -144,7 +146,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" review
 
 只想看扫描结果不写文件用 `scan`（不带子命令等同 `scan`）；校验用 `check realms.json`（相对路径先在书目录里找）。
 
-**旧书先迁移**：v3 不读旧结构。`realms.json` 没有 `schema_version: 3` 时，先跑
+**旧书先迁移（可选，仅旧书）**：v3 不读旧结构，新书由上面的 `write` 直接产出 v3，不需要这一步。`realms.json` 没有 `schema_version: 3` 时，先跑
 
 ```bash
 python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
@@ -247,7 +249,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" check
 python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --names "某角色" --fields id,name,first_ch
 ```
 
-`read` 默认精简字段、默认 limit 20；不要为查一个人把整份档案读进上下文。
+`read` 默认精简字段、默认 limit 20；不要为查一个人把整份档案读进上下文。`list` / `check` 是可选的：想看有哪些切片、或怀疑切片与 `manifest.json` 对不上时才跑，主线不要求。
 
 误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
 
@@ -268,6 +270,14 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 书名 / 作者 / 题材 / 平台 / 状态写在书目录的 `meta.json`：第一次 merge 传的标注会落盘，之后重跑省略它们也不会被重置。要改就在命令行传一次，值会写回 `meta.json`；`atlas/meta.json` 每次都按「命令行 > `meta.json` > 默认」重算。合并输出里的「状态 …（来自 meta.json）」标明这次用的是哪来的值。
 
 `--status` 默认「完结」：连载中的书第一次 merge 带 `--status 连载中`（或直接写进 `meta.json`）；都不给时终端会提示这是默认值，页头也会显示「完结」。
+
+**重跑前后要对比时（可选）**：改了规则、换了版本或重跑 merge 之前先存一份快照，跑完再存一份，`diff` 会列出新增、删除与同名对象换 id。首次拆书不需要。
+
+```bash
+python "<SKILL_DIR>/scripts/snapshot.py" --book "output/{书名}" save --label before-merge   # 重跑前
+python "<SKILL_DIR>/scripts/snapshot.py" --book "output/{书名}" save --label after-merge    # 重跑后
+python "<SKILL_DIR>/scripts/snapshot.py" diff "output/{书名}/versions/v1.json" "output/{书名}/versions/v2.json"
+```
 
 ### 第 5 步 · 提及追踪（决定超期判得准不准）
 
@@ -305,17 +315,15 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}" --first-ch   #
 
 「证据」类问题说明证据不可用：坐标写法不是 `chN` / `chN:pM`、章号越界、段落号超过该章段数、`quote` 为空/超 120 字/含换行，或 `quote` 不在该坐标指向的那一段，都是**错误**，会挡住 `merge` 与出图。`quote` 在第 N 章整章里都找不到才是警告——重新分章、文本版本差异都可能是原因，要人判断改坐标还是改文本。关系与伏笔的证据都必须是 `{coordinate, quote}`（伏笔可为 `null`）；只写坐标会被直接判错。这些要回原文修，不能改校验规则绕过。没有 `chapters/` 原文时（投影副本、只分发 `atlas/`）段落与 `quote` 相关的检查自动跳过。
 
-### 第 7 步 · 地点 level 审计（agent 主导）
+### 第 7 步 · 地点 level / branch / type（agent 主导）
 
-`validate` 只能判 `parent` 结构是否合法，判不了地理关系对不对。这一步由 agent 读简介和原文来判断，脚本只负责把事实和线索摊开：
+`places.py write` 把结构上能确定的 level / branch 与语义类型 `type` 回填进 `atlas/`（`--report` 给出两段的逐条推导清单），`places.py check` 是出图前的硬门槛：退出码 1 表示还有地点定不了级或类型越界。`validate` 只能判 `parent` 结构是否合法，判不了地理关系对不对，剩下的由 agent 读简介和原文判断；`audit` 是为此准备的只读视图，**使用时机：`check` 退出码 1，或想核对地理父子关系时**，主线不要求。
 
 ```bash
-python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
 python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write --report "output/{书名}/places.md"
 python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"   # 可选
 ```
-
-三个子命令是同一件事的三档：`audit` 只读，把线索摊开；`write` 把能确定的 level / branch 与语义类型 `type` 一次写回（`--report` 给出两段的逐条推导清单）；`check` 是出图前的硬门槛，只读。
 
 `audit` 给三样东西：
 
@@ -332,7 +340,7 @@ python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
 5. 简介里提到但原文没写的，以原文为准；简介可能只是在说邻国、邻接或势力范围。
 6. 首现倒挂（父级 `first_ch` 晚于子级）多数是父级地名出现得晚，回原文确认，不要为了让顺序好看改错章。
 
-确认后把结论写进书目录的 `place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`），再按 `merge → places write → audit → validate` 重跑。`places write` 会把推导结果同时写进 atlas 和这个文件，供下次 merge 读回；**已有的条目一律不动**——所以 agent 改过的结论不会被脚本覆盖。只改 `atlas/` 会被下次 merge 冲掉。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
+确认后把结论写进书目录的 `place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`），再按 `merge → places write → validate → places check` 重跑。`places write` 会把推导结果同时写进 atlas 和这个文件，供下次 merge 读回；**已有的条目一律不动**——所以 agent 改过的结论不会被脚本覆盖。只改 `atlas/` 会被下次 merge 冲掉。拿不准的保持现状，在 `place-audit.md` 里记一句为什么不动。
 
 `audit` 的退出码只反映结构问题；简介线索是给 agent 判断的，不会因为没改而失败。`places.py ... check` 才是出图前的硬门槛：退出码 1 表示有地点定不了级（缺父级容器、父级自己也缺，或把宗门 / 洞府 / 殿阁写成了 L1 根）或语义类型越界。要一次补掉能确定的部分就把子命令换成 `write`（只写结构上无争议的推导，拿不准的留空并列进 `--report` 的清单），别为了让校验通过给地点硬凑深度。`type` 不用手补：名称带类型词或显式配图素材带 `place_type` 的，`write` 会一并回填，看不出的留空。缺 `parent` 但 `attrs` 写了所属势力时，`write` 会查该势力在 `entities` 里的驻地（`驻地` / `山门` / `所在地`），驻地在 `places` 里就把父级回挂过去——势力可以同时是组织和地点，但 `parent` 只写地点 id。不带子命令时默认 `check`，只读。
 
@@ -351,6 +359,8 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 
 ### 第 9 步 · 疑点索引与截断副本
 
+**可选。** 要复核疑点，或只想发布前 N 章时才跑；只拆书出页面可以跳过。
+
 ```bash
 python "<SKILL_DIR>/scripts/anomalies.py" --book "output/{书名}"
 python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
@@ -366,19 +376,7 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 
 ## 参数（以脚本实际支持为准）
 
-所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，`catalog.py` 与 `failures.py export` 例外，写的是文件。`--out` 的解析口径全脚本统一：**给了相对路径按当前工作目录解析**，不按书目录；完全不传时才是书目录下的默认位置（`export` 的 `export/`、`project.py` 的 `project-N/` 等）。
-
-- `chunk.py --book "<书目录>" --src <原文>`：`--limit N`（`--range ch1-chN` 的简写）、`--range ch1-ch50`（两者不能同时用）、`--min-chars 300`、`--mode <模式名>`、`--quiet`。
-- `lint_batch.py --book "<书目录>" --batch <批次名|路径>`：单批校验，输出 error/warning，退出码 1 表示必须修；失败会记进 `out/failures.jsonl`。
-- `failures.py --book "<书目录>" stats|list|export`：读失败台账，按错误码给出「记录数 / 不同问题数」，并列出低置信断言（`export` 产出按码分组的 markdown 清单）。
-- `merge.py --book "<书目录>"`：`--title`、`--author`、`--genre`、`--platform`、`--status`、`--elapsed`、`--allow-lint-errors`（批次自检有 error 也强行合并，不推荐）。前五项可省略，默认读 `<book>/meta.json`；命令行传了就覆盖并写回。
-- `realms.py --book "<书目录>" [scan|write|synthesize|review|check]`：不带子命令 = `scan` 只打印；`write` 扫描并写出 `realms.scan.json` + 权威 `realms.json`；`synthesize` 只按 scan + overrides 重新合成；`review` 列待确认项；`check <体系文件>` 分级校验（缺 atlas 时只校验体系文件）。
-- `mentions.py --book "<书目录>" [scan|report|apply|places]`：默认 `scan`；`report` 加打印统计（`--min-silent` 默认 50）；`apply` 写回 `last_mention_ch`；`places` 反查地点首现章。
-- `places.py --book "<书目录>" [check|write|audit]`：默认 `check`（只读体检 level / branch 与语义类型，有地点定不了级或类型越界退出码 1）、`write`（写回可确定的 level / branch 与 `places[].type`，推导同时写进 overrides）、`audit`（只读辅助审计：导出根节点、结构问题与简介线索，交 agent 判断）；三个都接受 `--report <md>`（逐条推导清单，供复核），`check` / `audit` 另有 `--quiet`。
-- `anomalies.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--live`、`--cutoff`、`--list`。
-- `project.py --book "<书目录>" --cutoff N`：`--out <目录>`（默认 `<book>/project-N`，不能是书目录本身）、`--text safe|strict|raw`（默认 safe）、`--name <文件>`（另存一份单文件 JSON，默认只出 `atlas/`）、`--skip-validate`。
-- `build.py --book "<书目录>"`：`--out <目录>`（默认书目录）、`--delivery single|assets|link`（默认 single）、`--template`、`--with-anomalies`、`--strict`、`--skip-validate`、`--allow-stale`（atlas 比批次旧时仍构建）。`--name` 仅用于另存副本；发布入口固定 `index.html`，不要用它改入口名。
-- `export.py --book "<书目录>" --format fs|md|csv|single|site|all`：`--out <目录>`、`--allow-stale`（同上）。
+所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，`catalog.py` 与 `failures.py export` 例外，写的是文件。`--out` 的解析口径全脚本统一：**给了相对路径按当前工作目录解析**，不按书目录；完全不传时才是书目录下的默认位置（`export` 的 `export/`、`project.py` 的 `project-N/` 等）。逐脚本的参数、默认值与子命令不在这里重复：看 `references/cli-contract.md`（由各脚本的参数定义生成）或 `脚本.py --help`。
 
 **批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 

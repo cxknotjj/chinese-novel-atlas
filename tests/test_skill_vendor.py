@@ -263,8 +263,7 @@ class SkillCliContractTest(unittest.TestCase):
         skill = ROOT / "skills" / "novel-atlas"
         entries = sorted(
             p for p in (skill / "scripts").glob("*.py")
-            if not p.name.startswith(("na_", "_"))
-            and p.name not in {"sync_skills.py", "pack_skill.py", "accuracy.py"}
+            if not p.name.startswith(("na_", "_")) and p.name not in sync_skills.NEVER_VENDOR
         )
         self.assertTrue(entries)
         for entry in entries:

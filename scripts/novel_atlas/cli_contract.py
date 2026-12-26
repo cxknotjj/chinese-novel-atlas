@@ -81,14 +81,24 @@ def _append_table(lines, rows):
     lines.append("")
 
 
+def has_json(parser) -> bool:
+    """主 parser 或任一子命令注册了 `--json`。"""
+    parsers = [parser, *subparsers_of(parser).values()]
+    return any("--json" in a.option_strings for p in parsers for a in p._actions)
+
+
 def render_markdown() -> str:
+    parsers = {script: load_parser(script) for script in TOOL_SCRIPTS}
+    with_json = [f"`{s}.py`" for s, p in parsers.items() if has_json(p)]
+    without = [f"`{s}.py`" for s, p in parsers.items() if not has_json(p)]
     lines = [CLI_MARK_BEGIN, "### CLI 参数表（由各脚本 `build_parser()` 生成）", "",
              "由 `cli_contract.render_markdown()` 从 `build_parser()` 生成；改参数后重跑，"
              "`test_contract_docs.py` 比对。", "",
              "通用参数：`--book <DIR>`（`compare.py` 用 `--book-a` / `--book-b`；"
-             "`atlas_map.py info` 不需要）；`--json` 可选。下表不重复。", ""]
-    for script in TOOL_SCRIPTS:
-        parser = load_parser(script)
+             "`atlas_map.py info` 不需要），下表不重复。",
+             f"认 `--json` 的入口：{' / '.join(with_json)}。"
+             f"不认的：{' / '.join(without)}。外壳与例外见文末「`--json` 逐脚本字段」。", ""]
+    for script, parser in parsers.items():
         lines += [f"#### `{script}.py`", ""]
         _append_table(lines, _action_rows(parser._actions, parser._defaults.get("bare_required")))
         subs = subparsers_of(parser)

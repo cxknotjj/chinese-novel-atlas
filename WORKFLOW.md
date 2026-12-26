@@ -456,56 +456,59 @@ python "<SKILL_DIR>/scripts/validate.py" --book "output/{书名}"
 - **脚本输出**：无文件（stdout 单 JSON）
 - **脚本文件**：`scripts/validate.py`
 
-# 阶段 7 · 地点 level 审计（必做，agent 主导）
+# 阶段 7 · 地点 level / branch / type（必做，agent 主导）
 
-## 7a · 审计与线索（脚本）
-
-```bash
-python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
-python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
-```
-
-- **输入**：`atlas/places.json`、`atlas/entities.json`、简介/原文
-- **产物**：`place-audit.md`（根节点/结构问题/简介线索报告）；`check` 退出码 0/1
-- **中间文件 / 日志**：`place-audit.md`
-- **模型输出**：无（报告供下一步判断）
-- **脚本输出**：`place-audit.md`；`check` 结果走 stdout
-- **脚本文件**：`scripts/places.py`（`audit` / `check`）
-
-validate 只能判 parent 结构，判不了地理关系对不对。`audit` 摊开根节点、结构问题、简介线索（「X 内/中/上、位于 X」可能是父级；「附近/交界/相邻」是邻居），由 agent 回原文判断。**level 是地理类型不是深度，允许跨级**（L3 城池直挂 L1 大陆合法），不要为「补级」虚构容器。
-
-## 7b · 判断并写 overrides（模型）
-
-- **输入**：`place-audit.md`、`atlas/places.json`、简介/原文
-- **产物**：`place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`）
-- **中间文件 / 日志**：无
-- **模型输出**：`place_levels.overrides.json` 的人工结论
-- **脚本输出**：无文件
-- **脚本文件**：无（人工/模型写 JSON；改完按 7c 重跑）
-
-**验收**：`check` 退出码 0（有地点定不了级则 1，出图前必须解决）。确认后把结论写进书根 `place_levels.overrides.json`（人工条目盖过脚本推导），按 `merge → places write → audit → validate` 重跑。只改 atlas 会被下次 merge 冲掉。
-
-## 7c · 回写与复验（脚本）
+## 7a · 回填与硬门槛（脚本）
 
 ```bash
 python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" write
 python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" check
 ```
 
-- **输入**：`atlas/places.json`、`place_levels.overrides.json`、`out/batch-*.json`（合并输入）
+- **输入**：`atlas/places.json`、`atlas/entities.json`、`place_levels.overrides.json`
 - **产物**：`atlas/places.json`（`write` 回写 level / branch / `type`）、`place_levels.overrides.json`（回写推导）
 - **中间文件 / 日志**：`--report` markdown 清单（可选）
 - **模型输出**：无（只写结构上无争议的推导）
-- **脚本输出**：`atlas/places.json`、`place_levels.overrides.json`
-- **脚本文件**：`scripts/places.py`（`write` / `check`；语义类型随 `write` 一并回填）
+- **脚本输出**：`atlas/places.json`、`place_levels.overrides.json`；`check` 退出码 0/1
+- **脚本文件**：`scripts/places.py`（`write` / `check`）
 
-## 可选 · `places.py write`
+`write` 把结构上能确定的 level / branch 与语义类型 `type` 回填进 atlas；`check` 是出图前的硬门槛，退出码 1 表示还有地点定不了级或类型越界。validate 只能判 parent 结构，判不了地理关系对不对。**level 是地理类型不是深度，允许跨级**（L3 城池直挂 L1 大陆合法），不要为「补级」虚构容器。
 
-把结构上无争议的 level/branch 推导与可推导的语义类型 `type` 写回 atlas 与 overrides。
+## 7b · 判断并写 overrides（模型）
+
+- **输入**：`atlas/places.json`、`--report` 清单、简介/原文（拿不准父级时先跑 7c 的 `audit`）
+- **产物**：`place_levels.overrides.json`（按地点 id 写 `level` / `branch` / `parent`）
+- **中间文件 / 日志**：无
+- **模型输出**：`place_levels.overrides.json` 的人工结论
+- **脚本输出**：无文件
+- **脚本文件**：无（人工/模型写 JSON；改完按 7a 重跑）
+
+**验收**：`check` 退出码 0（有地点定不了级或类型越界则 1，出图前必须解决）。确认后把结论写进书根 `place_levels.overrides.json`（人工条目盖过脚本推导），按 `merge → places write → validate → places check` 重跑。只改 atlas 会被下次 merge 冲掉。
+
+## 7c · 审计与线索（脚本，可选）
+
+**使用时机**：`check` 退出码 1，或想核对地理父子关系时；主线不要求。
+
+```bash
+python "<SKILL_DIR>/scripts/places.py" --book "output/{书名}" audit --report "output/{书名}/place-audit.md"
+```
+
+- **输入**：`atlas/places.json`、`atlas/entities.json`、简介/原文
+- **产物**：`place-audit.md`（根节点/结构问题/简介线索报告）
+- **中间文件 / 日志**：`place-audit.md`
+- **模型输出**：无（报告供 7b 判断）
+- **脚本输出**：`place-audit.md`；统计走 stdout
+- **脚本文件**：`scripts/places.py`（`audit`）
+
+`audit` 摊开根节点、结构问题、简介线索（「X 内/中/上、位于 X」可能是父级；「附近/交界/相邻」是邻居），由 agent 回原文判断；它不判定父级、不写回。
+
+## 可选 · `places.py write --report`
+
+把结构上无争议的 level/branch 推导与可推导的语义类型 `type` 写回 atlas 与 overrides，并导出两段的逐条推导清单。
 
 - **输入**：`atlas/` + `place_levels.overrides.json`
 - **产物**：`atlas/places.json` + overrides 回写
-- **中间文件 / 日志**：`--report` markdown 清单
+- **中间文件 / 日志**：`--report` markdown 清单（level / branch 与语义类型两段）
 - **模型输出**：无（只写结构上无争议的推导）
 - **脚本输出**：`atlas/places.json`、`place_levels.overrides.json`（及 `--report` markdown）
 - **脚本文件**：`scripts/places.py`

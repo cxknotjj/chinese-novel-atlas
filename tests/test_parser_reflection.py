@@ -27,13 +27,9 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas import schema as na_schema  # noqa: E402
 
-#: scripts/ 下所有带 argparse 的入口（含三个仓库维护脚本）
-CLI_SCRIPTS = (
-    "anomalies", "atlas_map", "audit", "build", "catalog", "chunk",
-    "compare", "export", "failures", "lint_batch", "mentions", "merge",
-    "pack_skill", "places", "project", "realms", "seek", "snapshot",
-    "sync_docs", "sync_skills", "validate",
-)
+#: scripts/ 下所有带 argparse 的入口（含仓库维护脚本），由目录生成：新增入口自动进契约
+CLI_SCRIPTS = tuple(sorted(p.stem for p in SCRIPTS.glob("*.py")
+                           if not p.name.startswith("_")))
 
 
 def visible(actions):
@@ -53,9 +49,9 @@ def parsers_of(parser):
 
 class ParserReflection(unittest.TestCase):
     def test_every_cli_has_build_parser(self):
-        """21 个入口都要有 build_parser()，且不解析参数就能建出来。
+        """每个入口都要有 build_parser()，且不解析参数就能建出来。
 
-        atlas_map 的子命令是 required=True：如果 build_parser 里顺手 parse 了，
+        atlas_map / snapshot 的子命令是 required=True：如果 build_parser 里顺手 parse 了，
         这里会直接 SystemExit。
         """
         for name in CLI_SCRIPTS:
@@ -154,6 +150,13 @@ class ParserReflection(unittest.TestCase):
                     self.assertIn("book", tool["inputSchema"].get("required", []))
                     self.assertIn("json", props)
                     self.assertEqual(props["json"]["type"], "boolean")
+
+    def test_tool_scripts_are_exactly_the_distributed_entries(self):
+        """对外入口名单只有一份：MCP 反射用的 TOOL_SCRIPTS 必须等于随 skill 分发的入口。"""
+        import sync_skills
+        distributed = sorted(Path(rel).stem for rel in sync_skills.entry_scripts_generated())
+        self.assertEqual(sorted(na_schema.TOOL_SCRIPTS),
+                         [name for name in distributed if name != "_bootstrap"])
 
     def test_tool_names_are_unique_and_plain(self):
         tools = na_schema.all_tools()

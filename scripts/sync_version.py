@@ -137,12 +137,17 @@ def write(root: Path = ROOT) -> list[str]:
     return changed
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """只建 parser，不解析参数；与其余入口同一约定（tests/test_parser_reflection.py）。"""
     parser = argparse.ArgumentParser(description="同步 VERSION 到发布标记")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true", help="只校验（默认）")
     group.add_argument("--write", action="store_true", help="写入版本标记")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         if args.write:
             write()

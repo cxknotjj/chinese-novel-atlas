@@ -75,14 +75,18 @@ The `map` flow is vendored too: flat assets and `atlas-kit/manifest.json` ship w
 ```bash
 # 1. split into chapters (pure text processing, no LLM)
 python scripts/chunk.py --book "output/mybook" --src "path/to/novel.txt"
+# realm ladder first, once for the whole book: every batch's power_history needs the same realm ids
+python scripts/realms.py --book "output/mybook" write
 
 # 2. extraction: the running agent reads 10-chapter batches and writes out/batch-XX.json
 #    (no API key, no external client)
 
-# 3. merge, track mentions, validate, build
+# 3. merge, track mentions, fill place levels, validate, build
 python scripts/merge.py --book "output/mybook" --genre xianxia --platform qidian
 python scripts/mentions.py --book "output/mybook" apply
+python scripts/places.py --book "output/mybook" write   # place level/branch/type are not produced by merge
 python scripts/validate.py --book "output/mybook"
+python scripts/places.py --book "output/mybook" check   # hard gate before rendering
 python scripts/build.py --book "output/mybook"
 # optional full-page ink-wash background (off by default; image supplied by the user)
 python scripts/build.py --book "output/mybook" --bg-image "path/to/art.jpg"
