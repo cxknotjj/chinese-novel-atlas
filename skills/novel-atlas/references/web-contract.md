@@ -192,4 +192,4 @@
   - `select` 重绘 `tpl-panel-entity` 后调用 `renderEntityBriefSection`；`applyCutoff` 后面板仍打开则重选当前实体，使拖动进度条时简介与生平即时刷新。
 - 面板 DOM 契约（全部 `textContent` 渲染）：
   - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-section` 前），带 `.sec-title` 标题「生平」。
-  - `.ent-brief-tl` 内按检查点升序渲染 `.ent-brief-stage-sum` 段落（连续人物小传，不显示 50 章窗口或任何章号标题）。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。
+  - `.ent-brief-tl` 内按检查点升序渲染 `.ent-brief-stage`：小号灰字 `.ent-brief-stage-range`（`window` 与角色 `first_ch` / `last_ch` 的交集）+ `.ent-brief-stage-body` 内按 `；` 拆分的 `.ent-brief-stage-sum` 短段落；单检查点加 `.ent-brief-tl-single` 不显示时间轴圆点与连线。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。

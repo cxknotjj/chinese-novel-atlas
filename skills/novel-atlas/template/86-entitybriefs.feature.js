@@ -1,5 +1,5 @@
 /* Novel Atlas viewer · 实体按进度简介与生平（可选功能：只有 atlas 有非空 entity_briefs 才注入）
-   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染连续人物小传、
+   职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染时间轴式人物小传、
    按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
 
 /* BRIEF_PURE_BEGIN */
@@ -13,6 +13,26 @@
     if (cls) el.className = cls;
     if (text !== undefined && text !== null) el.textContent = String(text);
     return el;
+  }
+
+  function briefStageRange(cp, ent) {
+    const win = Array.isArray(cp.window) ? cp.window : [];
+    let lo = Number(win[0]) || 1;
+    let hi = Number(win[1]) || Number(cp.ch) || lo;
+    const first = Number(ent && ent.first_ch);
+    const last = Number(ent && ent.last_ch);
+    if (Number.isFinite(first) && first > lo && first <= hi) lo = first;
+    if (Number.isFinite(last) && last >= lo && last < hi) hi = last;
+    return [lo, hi];
+  }
+
+  function briefRangeText([lo, hi]) {
+    return lo === hi ? `第 ${lo} 章` : `第 ${lo}–${hi} 章`;
+  }
+
+  function briefParagraphs(summary) {
+    return String(summary || '').split('；').map(s => s.trim()).filter(Boolean)
+      .map(s => /[。！？!?…]$/.test(s) ? s : `${s}。`);
   }
 
   function renderEntityBriefSection(id) {
@@ -30,9 +50,17 @@
     const section = briefEl('section', 'ent-brief-section');
     section.append(briefEl('div', 'sec-title ent-brief-title', '生平'));
 
-    const tl = briefEl('div', 'ent-brief-tl');
+    const tl = briefEl('div', cps.length > 1 ? 'ent-brief-tl' : 'ent-brief-tl ent-brief-tl-single');
     cps.forEach(cp => {
-      tl.append(briefEl('p', 'ent-brief-stage-sum', cp.summary));
+      const stage = briefEl('div', 'ent-brief-stage');
+      stage.append(briefEl('div', 'ent-brief-stage-range',
+        briefRangeText(briefStageRange(cp, ent))));
+      const stageBody = briefEl('div', 'ent-brief-stage-body');
+      briefParagraphs(cp.summary).forEach(text => {
+        stageBody.append(briefEl('p', 'ent-brief-stage-sum', text));
+      });
+      stage.append(stageBody);
+      tl.append(stage);
     });
     section.append(tl);
 
