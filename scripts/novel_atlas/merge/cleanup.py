@@ -10,6 +10,23 @@ def drop_dangling_relations(rels, alive):
     return kept
 
 
+def drop_self_battles(chaps):
+    """丢掉双方并簇成同一实体的 battles（如主角与自己的马甲演的对台戏）。
+
+    批次里两个 id 是不同人物，lint 合法；别名并簇后可能落到同一个 id，
+    变成 a==b，validate 规则 1 会直接判错，必须在合并阶段清掉。
+    """
+    dropped = 0
+    for c in chaps:
+        battles = c.get("battles") or []
+        keep = [b for b in battles if b.get("a") != b.get("b")]
+        dropped += len(battles) - len(keep)
+        c["battles"] = keep
+    if dropped:
+        print(f"  清理并簇后双方相同的 battles {dropped} 条")
+    return dropped
+
+
 def drop_unknown_chapter_refs(chaps, entity_ids, foreshadow_ids):
     """引用不到实体的 id 从章节里剔除，否则校验器直接报错。
 

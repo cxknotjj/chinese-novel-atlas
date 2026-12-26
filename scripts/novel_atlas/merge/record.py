@@ -21,27 +21,42 @@ def new_record(e, source=""):
     return rec
 
 
-def absorb(cur, e, source=""):
-    """把 e 的信息补进 cur（保留更全的那份）。"""
-    if len(e.get("desc") or "") > len(cur.get("desc") or ""):
-        cur["desc"] = e["desc"]
+def absorb(cur, e, source="", takeover=True):
+    """把 e 的信息补进 cur。
+
+    `takeover=True`：同一个实体在不同批次的记录，后出现的批次更接近当前状态，
+    非空 desc / attrs / last_ch 覆盖旧值；`takeover=False`：别名并簇时吸收
+    其它簇成员，只补主记录缺失的字段，不拿别名/马甲的身份覆盖主记录。
+    """
+    e_desc = e.get("desc") or ""
+    if takeover:
+        if e_desc:
+            cur["desc"] = e_desc
+    elif e_desc and not cur.get("desc"):
+        cur["desc"] = e_desc
     cur["aliases"] = list(dict.fromkeys(
         (cur.get("aliases") or []) + (e.get("aliases") or [])))
     fc = e.get("first_ch")
     if isinstance(fc, int) and (cur.get("first_ch") is None or fc < cur["first_ch"]):
         cur["first_ch"] = fc
-    # last_ch：只要后续批次仍认为“未退场”（null），就清掉早批次的误判退场章
-    if e.get("last_ch") is None:
-        cur["last_ch"] = None
-    elif cur.get("last_ch") is not None:
-        cur["last_ch"] = max(cur["last_ch"], e["last_ch"])
-    else:
-        cur["last_ch"] = e["last_ch"]
-    lc = e.get("last_ch")
-    if isinstance(lc, int) and (cur.get("last_ch") is None or lc > cur["last_ch"]):
-        cur["last_ch"] = lc
+    if takeover:
+        # last_ch：只要后续批次仍认为“未退场”（null），就清掉早批次的误判退场章
+        if e.get("last_ch") is None:
+            cur["last_ch"] = None
+        elif cur.get("last_ch") is not None:
+            cur["last_ch"] = max(cur["last_ch"], e["last_ch"])
+        else:
+            cur["last_ch"] = e["last_ch"]
+        lc = e.get("last_ch")
+        if isinstance(lc, int) and (cur.get("last_ch") is None or lc > cur["last_ch"]):
+            cur["last_ch"] = lc
     if e.get("attrs"):
-        cur.setdefault("attrs", {}).update(e["attrs"])
+        if takeover:
+            cur.setdefault("attrs", {}).update(e["attrs"])
+        else:
+            attrs = cur.setdefault("attrs", {})
+            for k, v in e["attrs"].items():
+                attrs.setdefault(k, v)
     if e.get("collection"):
         cur_cols = cur.get("collection")
         if not isinstance(cur_cols, list):
@@ -145,7 +160,7 @@ def build_head(pool, members, head_i):
         head["_sources"].update(rec.get("_sources") or set())
         if i != head_i:
             # absorb 只补字段，不覆盖主记录身份；频率在最后统一回写。
-            absorb(head, rec, "")
+            absorb(head, rec, "", takeover=False)
     # group 表示「当前所属」：取主记录在构建阶段累计到的最后一次 group，
     # 避免被并进来的别名实体（如「韩家老祖」的 group=韩家）覆盖；
     # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。

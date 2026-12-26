@@ -10,6 +10,7 @@ import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.merge.entities import merge_entities, normalize_groups  # noqa: E402
 from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
+from novel_atlas.merge.cleanup import drop_self_battles  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import apply_power_history  # noqa: E402
@@ -467,5 +468,77 @@ class ChaptersTest(unittest.TestCase):
         self.assertEqual(out[0]["title"], "自拟标题")
 
 
+class BatchOrderTest(unittest.TestCase):
+    def test_batch_files_sort_by_number_not_lexicographically(self):
+        """batch-100 不能排到 batch-11 前面：批次顺序决定后批覆盖前批的字段。"""
+        import json
+        import tempfile
+        from novel_atlas.batches import batch_index, batch_sort_key, load_batches
+
+        self.assertEqual(batch_index("batch-07.json"), 7)
+        self.assertEqual(batch_index("batch-100.json"), 100)
+        self.assertIsNone(batch_index("other.json"))
+        names = ["batch-01.json", "batch-02.json", "batch-11.json",
+                 "batch-99.json", "batch-100.json", "batch-101.json"]
+        with tempfile.TemporaryDirectory() as d:
+            for n in names:
+                (Path(d) / n).write_text(json.dumps({"entities": []}), encoding="utf-8")
+            got = [name for name, _ in load_batches(d)]
+        self.assertEqual(got, names)
+        self.assertTrue(batch_sort_key("batch-11.json") < batch_sort_key("batch-100.json"))
+
+
+class EntityFieldTakeoverTest(unittest.TestCase):
+    def test_desc_uses_latest_non_empty_batch_not_longest(self):
+        """简介描述当前状态：后批非空覆盖前批，哪怕更短；后批留空不擦除。"""
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character",
+                 "desc": "很早以前的冗长旧简介，字数更多但已经过时"}]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "desc": "最新状态"}]}),
+            ("batch-03.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "desc": ""}]}),
+        ]
+        ents, _, _ = merge_entities(batches)
+        self.assertEqual(ents[0]["desc"], "最新状态")
+
+    def test_alias_cluster_does_not_override_head_current_fields(self):
+        """别名/马甲的退场章与属性不能盖掉主记录的身份、修为和最后一章。"""
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_main", "name": "甲", "type": "character", "group": "新盟",
+                 "aliases": ["甲老魔"], "first_ch": 1, "desc": "主线状态",
+                 "attrs": {"身份": "盟主", "修为": "九转"}}]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_mask", "name": "甲老魔", "type": "character", "group": "旧宗",
+                 "first_ch": 2, "last_ch": 4, "desc": "甲的马甲，早已退场，简介更长",
+                 "attrs": {"身份": "马甲", "修为": "四转"}}]}),
+        ]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
+        e = ents[0]
+        self.assertEqual(e["name"], "甲")
+        self.assertEqual(e["desc"], "主线状态")
+        self.assertEqual(e["attrs"]["身份"], "盟主")
+        self.assertEqual(e["attrs"]["修为"], "九转")
+        self.assertIsNone(e.get("last_ch"))
+        self.assertEqual(e["group"], "新盟")
+        self.assertEqual(log["summary"]["output_entities"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelfBattleCleanupTest(unittest.TestCase):
+    def test_alias_collapsed_battle_is_dropped(self):
+        """别名并簇后双方落到同一实体的对战要在合并层清掉。"""
+        chaps = [
+            {"ch": 1, "battles": [{"a": "e_a", "b": "e_a"}, {"a": "e_a", "b": "e_b"}]},
+            {"ch": 2, "battles": None},
+        ]
+        dropped = drop_self_battles(chaps)
+        self.assertEqual(dropped, 1)
+        self.assertEqual(chaps[0]["battles"], [{"a": "e_a", "b": "e_b"}])
+        self.assertEqual(chaps[1]["battles"], [])

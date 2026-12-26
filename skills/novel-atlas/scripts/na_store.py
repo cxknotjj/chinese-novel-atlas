@@ -16,6 +16,8 @@ import os
 import shutil
 from pathlib import Path
 
+from .batches import batch_sort_key
+
 SCHEMA_VERSION = 3
 ATLAS_DIR = "atlas"
 MANIFEST = "manifest.json"
@@ -190,7 +192,7 @@ ALL_DOMAINS = tuple(SLICES)
 def batch_files(book: Path) -> list[Path]:
     """书目录下的抽取批次。批次是 atlas 的真相源，决定「下一步该 merge 还是 migrate」。"""
     out = book / "out"
-    return sorted(out.glob("batch-*.json")) if out.is_dir() else []
+    return sorted(out.glob("batch-*.json"), key=batch_sort_key) if out.is_dir() else []
 
 
 def missing_atlas_message(book: Path) -> str:

@@ -16,7 +16,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..batches import load_batches
+from ..batches import batch_sort_key, load_batches
 from ..book import read_meta
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
 from ..lint import check as _lint_check, check_cross_batch as _cross_check
@@ -24,7 +24,8 @@ from ..refs import EntityIndex
 from ..sources import (count_chars, find_source_file, parse_blurb,
                        parse_front_matter, parse_source_name)
 from .chapters import build_volumes, merge_chapters
-from .cleanup import drop_dangling_relations, drop_unknown_chapter_refs, repair_entity_parents
+from .cleanup import (drop_dangling_relations, drop_self_battles,
+                      drop_unknown_chapter_refs, repair_entity_parents)
 from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
 from .foreshadows import apply_status, attach_mentions, merge_foreshadows
@@ -53,7 +54,7 @@ def _write_progress(root, batch_dir, batches, cm, stamp=""):
     now = stamp or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     done = {name: _ch_range(b) for name, b in batches}
     rows = []
-    for f in sorted(batch_dir.glob("batch-*.json")):
+    for f in sorted(batch_dir.glob("batch-*.json"), key=batch_sort_key):
         status = "failed" if f.name.endswith(".failed.json") else (
             "done" if f.name in done else "pending")
         rng = done.get(f.name)
@@ -78,7 +79,7 @@ def _write_progress(root, batch_dir, batches, cm, stamp=""):
         idx = start // 10 + 1
         rows.append({"batch": f"batch-{idx:02d}",
                      "ch_range": [chunk[0], chunk[-1]], "status": "pending", "at": None})
-    rows.sort(key=lambda r: r["batch"])
+    rows.sort(key=lambda r: batch_sort_key(r["batch"]))
     (root / "progress.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -239,6 +240,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     alive = {e["id"] for e in ents}
     rels = drop_dangling_relations(rels, alive)
     drop_unknown_chapter_refs(chaps, alive, {f["id"] for f in fores})
+    drop_self_battles(chaps)
     repair_entity_parents(ents, alive)
 
     fm_title, fm_author = parse_front_matter(root)
