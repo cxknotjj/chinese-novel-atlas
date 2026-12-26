@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | WIP |
+| 状态 | ACTIVE |
 | 创建日期 | 2026-12-26 |
 | 所属模块 | skills |
 | 需求来源 | feature(plan).md #1 |
@@ -319,16 +319,16 @@
 
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
-| 基线 | 改动前 `.venv/Scripts/python.exe -m unittest discover -s tests` | 全绿 | 通过：1000 个测试，71 秒（2026-12-26，在 `a4bfd19` 上测；开工时 HEAD 已到 `da2370f`，需重跑一次作为新基线） |
-| 准备步（先红后绿） | `sync_docs.py`：在临时副本里制造过期块，`--check` 报出并以 1 退出，`--write` 后恢复一致；缺标记的副本上 `--write` 中止且不改文件。文档点名门禁：对当前全部文档通过，对临时去掉一个入口文件的副本失败并报出文件名与行号 | 新测试先失败、实现后通过 | 待验证 |
-| 单元 / 契约（先红后绿） | 新增：`skeleton` 增量对齐（已有坐标保留、缺失补上、消失删除、`--fresh` 全量）；`atlas_map.py` 子命令集合、缺书退出码 2、各子命令 `--json` 外壳；`build.py` 地图审计拦截与 `--skip-validate`；`places.py` 三个子命令的退出码与 `command` 标签；`seek.py show`；`snapshot.py save` / `diff`；分发模块可达性门禁 | 新测试先失败、实现后通过；断言错误码与行为，不按中文文案 | 待验证 |
-| 既有测试迁移（只改触及的） | 见第 5 节「影响（测试）」 | 全绿 | 待验证 |
-| 全量 | `.venv/Scripts/python.exe -m unittest discover -s tests -v` | 全绿 | 待验证 |
-| 生成物一致 | `python scripts/sync_skills.py --check`（删文件后先 `--prune`）、`python scripts/sync_version.py --check`、`python scripts/sync_docs.py --check`；`test_contract_docs.py` 比对四个生成块 | 一致 | 待验证 |
-| 样例 / CI 等价 | 对 `output/fictional` 跑 `validate.py`、`build.py`、`anomalies.py`、`atlas_map.py levels`；`python scripts/release_check.py` | 通过 | 待验证 |
-| 真实书回归 | 本机真实书改动前后用同一种子跑 `regen`，比较写出的 `spatial.json`；`places.py write` 写出的 `places.json` 与 overrides；`build.py` 产物 | 数据一致；差异只允许出现在方案列明项（`skeleton` 默认增量、`build.py` 新增审计门槛） | 待验证 |
-| 文档人工核对 | 全仓 grep `map_organic.py`、`map_levels.py`、`place_levels.py`、`place_types.py`、`preview.py`（CHANGELOG 历史与 `design/` 旧方案除外） | 零命中 | 待验证 |
-| 重装验证 | 以新用户视角重装 skill，复跑 `atlas_map.py info`、`atlas_map.py --book B levels`、`atlas_map.py --book B regen`、`places.py --book B check`、`seek.py --book B show --ch 1-3`、`snapshot.py --book B save` | 可用 | 待验证 |
+| 基线 | 改动前 `.venv/Scripts/python.exe -m unittest discover -s tests` | 全绿 | 通过：1000 个测试，71 秒（2026-12-26，在 `a4bfd19` 上测）；开工时 HEAD 已到 `da2370f`，在其上重跑：1004 个通过，69 秒 |
+| 准备步（先红后绿） | `sync_docs.py`：在临时副本里制造过期块，`--check` 报出并以 1 退出，`--write` 后恢复一致；缺标记的副本上 `--write` 中止且不改文件。文档点名门禁：对当前全部文档通过，对临时去掉一个入口文件的副本失败并报出文件名与行号 | 新测试先失败、实现后通过 | 通过：`tests/test_sync_docs.py`（过期块、缺标记、`--check` / `--write` 互斥）；`tests/test_docs_commands.py` 的点名门禁对现有文档零误报，合成副本上报出 `gone_entry.py` 的文件与行号。提交 `6425857` |
+| 单元 / 契约（先红后绿） | 新增：`skeleton` 增量对齐（已有坐标保留、缺失补上、消失删除、`--fresh` 全量）；`atlas_map.py` 子命令集合、缺书退出码 2、各子命令 `--json` 外壳；`build.py` 地图审计拦截与 `--skip-validate`；`places.py` 三个子命令的退出码与 `command` 标签；`seek.py show`；`snapshot.py save` / `diff`；分发模块可达性门禁 | 新测试先失败、实现后通过；断言错误码与行为，不按中文文案 | 通过：`tests/test_map_skeleton.py`、`tests/test_atlas_map.py`（含 `SeedNodesTest`、JSON 外壳、扁平分发下不带 `--project-root`）、`tests/test_build_gate.py`（反例用 `atlas.stampPolicy` 越界）、`tests/test_place_levels.py`、`tests/test_seek.py`、`tests/test_projection.py` 的 `SnapshotCliTest`、`tests/test_skill_vendor.py` 的可达性（改排除规则前因 `na_contracts.py` / `na_schema.py` 失败）。第 6 步的名单生成化与 `SkillMdScopeTest` 同样先红后绿 |
+| 既有测试迁移（只改触及的） | 见第 5 节「影响（测试）」 | 全绿 | 通过：只改点名到的文件；`tests/test_preview.py` 并入 `tests/test_seek.py`，没有批量重写 |
+| 全量 | `.venv/Scripts/python.exe -m unittest discover -s tests -v` | 全绿 | 通过：发布提交 `89ff78e` 上 1044 个测试通过、1 个跳过，87 秒（2026-12-26） |
+| 生成物一致 | `python scripts/sync_skills.py --check`（删文件后先 `--prune`）、`python scripts/sync_version.py --check`、`python scripts/sync_docs.py --check`；`test_contract_docs.py` 比对四个生成块 | 一致 | 通过：三项 `--check` 均一致（版本 4.36.0），`test_contract_docs.py` 通过 |
+| 样例 / CI 等价 | 对 `output/fictional` 跑 `validate.py`、`build.py`、`anomalies.py`、`atlas_map.py levels`；`python scripts/release_check.py` | 通过 | 通过：`validate.py` 结果「通过 · 警告 2」，其余三条正常；`release_check.py` 通过（4.36.0）。另在本机复刻了 CI 第二个 job——把 skill 拷到别处、在没有仓库的目录里跑 `validate` / `build` / `anomalies` / `project` / 五种 `export` / `audit stats` / `compare`，全部通过 |
+| 真实书回归 | 本机真实书改动前后用同一种子跑 `regen`，比较写出的 `spatial.json`；`places.py write` 写出的 `places.json` 与 overrides；`build.py` 产物 | 数据一致；差异只允许出现在方案列明项（`skeleton` 默认增量、`build.py` 新增审计门槛） | 通过：凡人修仙传、蛊真人、遮天三本书的临时副本上，改动前（`da2370f`）与改动后用 `--seed 7` 重生成，`atlas/spatial.json`、书根 `spatial.json`、`atlas/places.json`、`place_levels.overrides.json`、`atlas/manifest.json`、`index.html` 逐字节一致；`places.py` 的人读输出等于旧两个脚本输出拼接。差异只有方案列明的一项：新的 `build.py` 会打印地图审计的 warning。回归另量到 `regen` 重复审计（已修，见第 7 节）与 `build.py` 因审计变慢（未改，见第 7 节）。遮天没有 `map_layout`，`regen` 新旧都拒绝执行 |
+| 文档人工核对 | 全仓 grep `map_organic.py`、`map_levels.py`、`place_levels.py`、`place_types.py`、`preview.py`（CHANGELOG 历史与 `design/` 旧方案除外） | 零命中 | 通过：零命中（2026-12-26，`89ff78e`） |
+| 重装验证 | 以新用户视角重装 skill，复跑 `atlas_map.py info`、`atlas_map.py --book B levels`、`atlas_map.py --book B regen`、`places.py --book B check`、`seek.py --book B show --ch 1-3`、`snapshot.py --book B save` | 可用 | 通过：`pack_skill.py` 打包后解压到临时目录，从另一个工作目录复跑六条命令（`regen` 在真实书副本上跑，页面重建成功；`levels --json`、`snapshot diff`、`build` 也一并跑过），包内每个入口的 `--help` 正常且不指向仓库路径；包的顶层只有 `novel-atlas/`，没有混进仓库侧模块 |
 
 ## 7. 决策记录
 
@@ -390,3 +390,4 @@
   - 新增 `SkillMdScopeTest`：低频工具在各自流程文档里有说明；查找性内容（旧书迁移、`--json` 字段明细、逐脚本子命令清单）只在 references。
 - 2026-12-26（真实书回归带出的修正，未经用户确认）：第 3 步让 `build.py` 接管地图审计后，`atlas_map.py regen` 与 `spatial-sync --build` 会在写回前审计一次、重建页面时再审计一次（基线的 `map_organic.py --all` 只审计一次）。实测 521 个节点的书一次审计约 30 秒，`regen` 因此从约 45 秒涨到约 75 秒。改为这两处调用 `build.py --skip-validate`（它们刚对同一份数据跑过审计与校验），`regen` 回到与旧命令相同；`--skip-validate` 的说明与 `analyze.md` 同步，新增一条测试。
 - 同一次回归量到、**没有改**的事实（不在本方案范围内，留给用户决定）：`build.py` 在主路径上多了地图审计，大书上从不到 1 秒变成 30–55 秒。审计慢在 `novel_atlas/map/overlap.py` 的 `_valid_poly`：`region_contains` 每次调用都逐点重新校验同一个多边形，剖析里约九成时间花在这里（本分支没动过这个文件）。在临时进程里试过按多边形对象缓存校验结果：17.5 秒降到 2.8 秒，结果一致。
+- 2026-12-26（第 7 步发布，未经用户确认的取舍）：版本 4.36.0；CHANGELOG 新一节分「破坏性变更 / 新旧命令对照 / 新增与改进 / 文档 / 维护与门禁」，对照表取自第 4 节的命令映射，`--json` 的两个例外（`seek.py` 关键词查找、`migrate_realms.py`）写明。重装验证、CI 第二个 job 的本机复刻、三本真实书的回归与旧名 grep 的结果见第 6 节。验证全部通过后方案转为 ACTIVE。
