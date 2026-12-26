@@ -1,8 +1,10 @@
 # 按阅读进度生成实体简介与生平时间线：段落提及索引 + 检查点滚动摘要
 
+> 本方案已于 2026-12-26 被 `design/scripts/20261226-entity-briefs-narrative-only.active.md` 替代：生平检查点改为纯 50 章叙事概要，去掉关系/境界事件流水与原文 quote。`out/mentions-NN.json`、`entity_mentions`、`desc_by_ch` 简介投影、三区折叠等部分保持不变。
+
 | 项 | 内容 |
 |---|---|
-| 状态 | ACTIVE |
+| 状态 | SUPERSEDED |
 | 创建日期 | 2026-12-26 |
 | 所属模块 | scripts |
 | 需求来源 | 用户 2026-12-26 对话原话（见第 1 节；含当日追加的「点击人物看生平经历」需求） |

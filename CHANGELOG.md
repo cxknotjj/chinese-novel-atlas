@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.39.0 — 2026-12-26
+
+**生平检查点收敛为纯 50 章叙事概要：去掉关系/境界事件流水与原文 `quote`。**
+
+- 检查点 schema 改为 `{entity, ch, window, summary, coords?}`：每 50 章一段「这五十章经历了什么」的叙事概要，`coords` 只存段落号 `chN:pM`，**不再落盘 `quote` / `events` / `state` / `citations`**，避免上下文膨胀；`apply` 拒绝任何未声明字段、未来/非法段落号与剧透措辞。
+- `brief.py pack` 证据包只装窗口相关段落原文与上一阶段概要供生成侧临时读取，移除 `power_history` / `relations` / `battles` 结构化事件注入，不落盘。
+- 页面「生平」区改为按 50 章分组的概要段落；不再合并关系/境界轨迹，不再渲染事件条目与可展开原文；关系与境界轨迹留在原有分区（受三区折叠管理）。
+- 旧方案 `20261226-entity-briefs-by-progress.active.md` 转 SUPERSEDED，本轮方案见 `20261226-entity-briefs-narrative-only.active.md`；同步文档、测试与 skill 副本，迁移真实书检查点并重建页面。
+
 ## 4.38.0 — 2026-12-26
 
 **实体面板「境界轨迹 / 关系 / 相关伏笔」改为按阈值折叠，长列表不再把面板拉成清单墙。**

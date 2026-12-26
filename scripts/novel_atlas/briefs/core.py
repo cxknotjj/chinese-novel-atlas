@@ -1,7 +1,9 @@
-"""证据包生成、检查点引用/防剧透校验、落盘与 merge 持久化的纯规则。
+"""按 50 章窗口的叙事概要证据包、校验与落盘。
 
-- `build_pack`：只把 ≤ up_to 的证据与上一检查点摘要/状态装进证据包，不调 LLM；
-- `validate_checkpoints`：全量校验输入数组，任何一条失败由调用方保证整体不写；
+- `build_pack`：把 ≤ up_to 的实体相关段落原文与上一阶段概要临时装进证据包给生成侧读，
+  不落盘、不调 LLM；预算超限时降级为全窗章摘要 + 关键段落。
+- `validate_checkpoints`：全量校验检查点数组，任何一条失败由调用方保证整体不写；
+  检查点只存 `{entity, ch, window, summary, coords?}`，**不含原文 quote 或结构化事件**。
 - `apply_briefs`：原子写书根 `entity_briefs.json` 与 `atlas/`（含 `entities[].desc_by_ch`），
   书根是持久输入源，`merge` 每次按 `id_map` 重映射重建，重跑合并不会丢简介。
 """
@@ -10,11 +12,9 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 from pathlib import Path
 
 from ..diagnostics import LEVEL_ERROR, Report
-from ..enums import BRIEF_MODES, EVENT_KINDS
 from ..evidence import EvidenceChecker
 from ..mentions import entity_mention_coords, parse_para_coord
 from ..refs import ENTITY_FORMS, EntityIndex
@@ -23,20 +23,12 @@ from ..store import ALL_DOMAINS, atomic_write_text, load_atlas, write_atlas
 
 STORE_FILENAME = "entity_briefs.json"
 
-CP_KEYS = {"entity", "ch", "window", "summary", "state", "events", "citations", "mode"}
-CP_REQUIRED = CP_KEYS - {"mode"}
-STATE_KEYS = {"ch", "label", "text", "evidence"}
-EVENT_KEYS = {"ch", "kind", "text", "evidence"}
+CP_KEYS = {"entity", "ch", "window", "summary", "coords"}
+CP_REQUIRED = {"entity", "ch", "window", "summary"}
 
 
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
-
-
-def _ev_coord_ch(ev) -> int | None:
-    raw = ev.get("coordinate") if isinstance(ev, dict) else ev
-    m = re.match(r"ch(\d+)", str(raw or ""))
-    return int(m.group(1)) if m else None
 
 
 def apply_desc_by_ch(entities: list, checkpoints: list) -> None:
@@ -96,7 +88,11 @@ def find_brief_at(data: dict, entity_ref: str, cutoff: int | None = None):
 
 def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
                window: int = 50, budget_chars: int = 60000) -> dict:
-    """生成确定性的滚动证据包（不调用 LLM）。参数或实体非法抛 ValueError。"""
+    """生成确定性的滚动证据包（不调用 LLM）。参数或实体非法抛 ValueError。
+
+    证据包只是生成侧的临时输入：包含窗口内相关段落原文与上一阶段概要，
+    **不落盘到 atlas / 页面**，且不含关系/境界等结构化事件流水。
+    """
     if not _is_int(up_to) or up_to < 1:
         raise ValueError("--up-to 必须是正整数")
     if not _is_int(window) or window < 1:
@@ -109,9 +105,6 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     if not eid:
         raise ValueError(f"实体引用无法解析：{entity_ref!r}")
     ent_obj = next(e for e in ents if e.get("id") == eid)
-    name_map = {e.get("id"): e.get("name") or "" for e in ents}
-    realm_map = {r.get("id"): r.get("name") for r in (data.get("realms") or [])
-                 if isinstance(r, dict)}
 
     prev = find_previous_checkpoint(data.get("entity_briefs"), eid, up_to)
     w_from = (prev["ch"] + 1) if prev else max(1, up_to - window + 1)
@@ -122,16 +115,16 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     em_rows = [r for r in (data.get("entity_mentions") or [])
                if isinstance(r, dict) and r.get("entity") == eid]
     all_coords = set()
-    alias_disguise = {"alias": set(), "disguise": set()}
+    special_coords = {"alias": set(), "disguise": set()}
     for row in em_rows:
         all_coords |= entity_mention_coords(row)
         for it in row.get("items") or []:
             m = it.get("match")
-            if m in alias_disguise:
+            if m in special_coords:
                 for c in it.get("coords") or []:
                     parsed = parse_para_coord(c)
                     if parsed:
-                        alias_disguise[m].add(parsed[2])
+                        special_coords[m].add(parsed[2])
 
     checker = EvidenceChecker(Report(), chapters_dir=Path(chapters_dir))
     all_passages = []
@@ -148,22 +141,10 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     mode = "full"
     if total_chars > budget_chars:
         mode = "digest"
-        rels_all = [r for r in (data.get("relations") or [])
-                    if isinstance(r, dict) and (r.get("s") == eid or r.get("t") == eid)
-                    and _is_int(r.get("first_ch")) and r["first_ch"] <= up_to]
-        rels_all.sort(key=lambda r: (-(r.get("weight") or 0), r["first_ch"]))
-        partners = []
-        for r in rels_all[:5]:
-            oid = r.get("t") if r.get("s") == eid else r.get("s")
-            nm = name_map.get(oid)
-            if nm:
-                partners.append(nm)
-        power_chs = {ph.get("ch") for ph in (ent_obj.get("power_history") or [])
-                     if isinstance(ph, dict) and _is_int(ph.get("ch")) and w_from <= ph["ch"] <= w_to}
         pin_coords = set()
         if all_passages:
             pin_coords.add(all_passages[0]["coordinate"])
-        for cset in alias_disguise.values():
+        for cset in special_coords.values():
             in_win = [c for c in cset if w_from <= parse_para_coord(c)[0] <= w_to]
             if in_win:
                 pin_coords.add(min(in_win))
@@ -173,11 +154,7 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
                 return 0
             if p["coordinate"] in pin_coords:
                 return 1
-            if p["ch"] in power_chs:
-                return 2
-            if any(nm in p["text"] for nm in partners):
-                return 3
-            return 4
+            return 2
 
         chosen = []
         running = 0
@@ -194,46 +171,9 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
                 for c in (data.get("chapters") or [])
                 if isinstance(c, dict) and _is_int(c.get("ch")) and w_from <= c["ch"] <= w_to]
     chapters.sort(key=lambda c: c["ch"])
-
-    power_rows = []
-    for ph in (ent_obj.get("power_history") or []):
-        if isinstance(ph, dict) and _is_int(ph.get("ch")) and w_from <= ph["ch"] <= w_to:
-            row = copy.deepcopy(ph)
-            row["realm_name"] = realm_map.get(ph.get("realm"))
-            power_rows.append(row)
-    power_rows.sort(key=lambda r: r["ch"])
-
-    rel_rows = []
-    for r in (data.get("relations") or []):
-        if not (isinstance(r, dict) and (r.get("s") == eid or r.get("t") == eid)
-                and _is_int(r.get("first_ch")) and w_from <= r["first_ch"] <= w_to):
-            continue
-        evs = [copy.deepcopy(ev) for ev in (r.get("evidence") or [])
-               if _ev_coord_ch(ev) is not None and _ev_coord_ch(ev) <= up_to]
-        rel_rows.append({
-            "s": r.get("s"), "t": r.get("t"),
-            "s_name": name_map.get(r.get("s"), ""), "t_name": name_map.get(r.get("t"), ""),
-            "type": r.get("type"), "label": r.get("label"), "first_ch": r.get("first_ch"),
-            "weight": r.get("weight"), "evidence": evs,
-        })
-    rel_rows.sort(key=lambda r: (r["first_ch"], str(r["s"]), str(r["t"])))
-
-    battle_rows = []
-    ch_raw_by_num = {c.get("ch"): c for c in (data.get("chapters") or []) if isinstance(c, dict)}
-    for c in chapters:
-        raw = ch_raw_by_num.get(c["ch"]) or {}
-        for b in (raw.get("battles") or []):
-            if isinstance(b, dict) and (b.get("a") == eid or b.get("b") == eid):
-                battle_rows.append({
-                    "ch": c["ch"], "a": b.get("a"), "b": b.get("b"),
-                    "a_name": name_map.get(b.get("a"), ""), "b_name": name_map.get(b.get("b"), ""),
-                    "result": b.get("result"), "note": b.get("note"),
-                })
-
     previous = None
     if prev is not None:
-        previous = {"ch": prev["ch"], "summary": prev.get("summary") or "",
-                    "state": copy.deepcopy(prev.get("state") or [])}
+        previous = {"ch": prev["ch"], "summary": prev.get("summary") or ""}
 
     return {
         "entity": {"id": eid, "name": ent_obj.get("name") or "", "type": ent_obj.get("type"),
@@ -250,14 +190,11 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
         "previous": previous,
         "passages": selected,
         "chapters": chapters,
-        "power_history": power_rows,
-        "relations": rel_rows,
-        "battles": battle_rows,
     }
 
 
 def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
-    """全量校验输入检查点数组；返回 (normalized_list, problems)。problems 非空即整体无效。"""
+    """全量校验纯概要检查点数组；返回 (normalized_list, problems)。problems 非空即整体无效。"""
     problems: list[dict] = []
 
     def add(code, msg):
@@ -267,59 +204,7 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         add("brief_input_invalid", "apply 输入必须是检查点 JSON 数组")
         return [], problems
 
-    meta = data.get("meta") or {}
-    if chapters_total is None and isinstance(meta.get("chapters"), int):
-        chapters_total = meta["chapters"]
-    checker = EvidenceChecker(Report(), chapters_total=chapters_total,
-                              chapters_dir=Path(chapters_dir))
-
     entity_index = EntityIndex.from_entities(data.get("entities") or [])
-    mention_set_by_entity: dict[str, set] = {}
-    for row in data.get("entity_mentions") or []:
-        if isinstance(row, dict) and row.get("entity"):
-            mention_set_by_entity.setdefault(row["entity"], set()).update(entity_mention_coords(row))
-
-    def check_evidences(where, evs, bounds, mset):
-        if not isinstance(evs, list) or not evs:
-            add("brief_evidence_invalid", f"{where} 的 evidence / citations 必须是非空数组")
-            return []
-        norm_out = []
-        for i, ev in enumerate(evs):
-            ew = f"{where}[{i}]"
-            if not isinstance(ev, dict):
-                add("brief_evidence_invalid", f"{ew} 必须是 {{coordinate, quote}} 对象")
-                continue
-            sub = Report()
-            checker_sub = EvidenceChecker(sub, chapters_total=chapters_total,
-                                          chapters_dir=Path(chapters_dir))
-            got = checker_sub.check_evidence(ew, ev)
-            for d in sub.items:
-                code = d.detail_code or d.code
-                if d.level == LEVEL_ERROR and code not in ("evidence_para_mismatch",):
-                    problems.append({"code": code, "level": LEVEL_ERROR, "message": d.message})
-            parsed = parse_para_coord(ev.get("coordinate"))
-            if parsed is None:
-                if got is not None:
-                    add("brief_evidence_invalid", f"{ew} 坐标必须带段号 chN:pM")
-                continue
-            c_ch, c_p, canon = parsed
-            if bounds and any(c_ch > b for b in bounds):
-                add("brief_future_citation", f"{ew} 的 {canon} 晚于允许上界 {bounds}")
-                continue
-            if mset is not None and canon not in mset:
-                add("brief_citation_not_mentioned", f"{ew} 的 {canon} 不在该实体的提及索引内")
-                continue
-            quote = ev.get("quote")
-            q = re.sub(r"\s+", "", quote) if isinstance(quote, str) else ""
-            paras = checker.chapter_lines(c_ch)
-            para = paras[c_p - 1] if 1 <= c_p <= len(paras) else None
-            if para is None or (q and q not in re.sub(r"\s+", "", para)):
-                add("brief_quote_mismatch", f"{ew} 的 quote 不在 {canon} 所指段落内")
-                continue
-            if isinstance(quote, str):
-                norm_out.append({"coordinate": canon, "quote": quote})
-        return norm_out
-
     norm_items = []
     seen_cp: set[tuple[str, int]] = set()
     for idx, item in enumerate(items):
@@ -327,8 +212,10 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         if not isinstance(item, dict):
             add("brief_invalid_field", f"{where} 必须是 JSON 对象")
             continue
-        if set(item) - CP_KEYS:
-            add("brief_extra_fields", f"{where} 含未声明或全书视角字段：{sorted(set(item) - CP_KEYS)}")
+        extra = set(item) - CP_KEYS
+        if extra:
+            add("brief_extra_fields",
+                f"{where} 含未声明字段（不接受原文 quote / 事件 / 状态台账）：{sorted(extra)}")
         miss = CP_REQUIRED - set(item)
         if miss:
             add("brief_missing_field", f"{where} 缺少必填字段：{sorted(miss)}")
@@ -336,7 +223,6 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         eid = entity_index.ref(item.get("entity"), ENTITY_FORMS)
         if not eid:
             add("brief_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 不是已合并实体")
-        mset = mention_set_by_entity.get(eid, set()) if eid else None
 
         ch = item.get("ch")
         ch_ok = _is_int(ch) and ch > 0
@@ -356,80 +242,23 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
         elif first_spoiler_mark(summary):
             add("brief_spoiler_text", f"{where} 的 summary 含回收期措辞")
 
-        mode = item.get("mode", "full")
-        if mode not in BRIEF_MODES:
-            add("brief_invalid_field", f"{where} 的 mode 必须是 full 或 digest")
-
-        cits_norm = check_evidences(f"{where}.citations", item.get("citations"),
-                                    [ch] if ch_ok else [], mset)
-
-        state_in = item.get("state")
-        state_norm = []
-        if not isinstance(state_in, list):
-            add("brief_invalid_field", f"{where} 的 state 必须是数组")
-        else:
-            for si, st in enumerate(state_in):
-                sw = f"{where}.state[{si}]"
-                if not isinstance(st, dict):
-                    add("brief_invalid_field", f"{sw} 必须是对象")
-                    continue
-                if set(st) - STATE_KEYS:
-                    add("brief_extra_fields", f"{sw} 含未声明字段：{sorted(set(st) - STATE_KEYS)}")
-                if STATE_KEYS - set(st):
-                    add("brief_missing_field", f"{sw} 缺字段：{sorted(STATE_KEYS - set(st))}")
-                s_ch = st.get("ch")
-                s_ok = _is_int(s_ch) and 1 <= s_ch and (not ch_ok or s_ch <= ch)
-                if not s_ok:
-                    add("brief_invalid_field", f"{sw} 的 ch 必须在 1..检查点章内")
-                label, text = st.get("label"), st.get("text")
-                if not isinstance(label, str) or not label.strip() \
-                        or not isinstance(text, str) or not text.strip():
-                    add("brief_invalid_field", f"{sw} 的 label / text 必须是非空字符串")
-                elif first_spoiler_mark(text):
-                    add("brief_spoiler_text", f"{sw} 的 text 含回收期措辞")
-                bounds = ([x for x in (s_ch if _is_int(s_ch) else None,
-                                       ch if ch_ok else None) if x is not None])
-                ev_norm = check_evidences(f"{sw}.evidence", st.get("evidence"), bounds, mset)
-                if isinstance(s_ch, int) and isinstance(label, str) and isinstance(text, str):
-                    state_norm.append({"ch": s_ch, "label": label, "text": text,
-                                       "evidence": ev_norm})
-
-        ev_in = item.get("events")
-        events_norm = []
-        seen_ev = set()
-        if not isinstance(ev_in, list):
-            add("brief_invalid_field", f"{where} 的 events 必须是数组")
-        else:
-            for ei, ev in enumerate(ev_in):
-                ew = f"{where}.events[{ei}]"
-                if not isinstance(ev, dict):
-                    add("brief_invalid_field", f"{ew} 必须是对象")
-                    continue
-                if set(ev) - EVENT_KEYS:
-                    add("brief_extra_fields", f"{ew} 含未声明字段：{sorted(set(ev) - EVENT_KEYS)}")
-                if EVENT_KEYS - set(ev):
-                    add("brief_missing_field", f"{ew} 缺字段：{sorted(EVENT_KEYS - set(ev))}")
-                e_ch = ev.get("ch")
-                e_ok = _is_int(e_ch) and e_ch >= 1 and (not ch_ok or e_ch <= ch)
-                if not e_ok:
-                    add("brief_invalid_field", f"{ew} 的 ch 必须在 1..检查点章内")
-                kind, text = ev.get("kind"), ev.get("text")
-                if kind not in EVENT_KINDS:
-                    add("brief_kind_invalid", f"{ew} 的 kind 越界：{kind!r}")
-                if not isinstance(text, str) or not text.strip():
-                    add("brief_invalid_field", f"{ew} 的 text 必须是非空字符串")
-                elif first_spoiler_mark(text):
-                    add("brief_spoiler_text", f"{ew} 的 text 含回收期措辞")
-                if isinstance(e_ch, int) and isinstance(text, str):
-                    if (e_ch, text) in seen_ev:
-                        add("brief_duplicate_event", f"{ew} 与前面的关键事件重复 (ch, text)")
-                    seen_ev.add((e_ch, text))
-                bounds = [x for x in (e_ch if _is_int(e_ch) else None,
-                                      ch if ch_ok else None) if x is not None]
-                ev_norm = check_evidences(f"{ew}.evidence", ev.get("evidence"), bounds, mset)
-                if _is_int(e_ch) and kind in EVENT_KINDS and isinstance(text, str):
-                    events_norm.append({"ch": e_ch, "kind": kind, "text": text,
-                                        "evidence": ev_norm})
+        coords_raw = item.get("coords", [])
+        coords_norm = []
+        if coords_raw is not None:
+            if not isinstance(coords_raw, list):
+                add("brief_invalid_field", f"{where} 的 coords 必须是段落号数组")
+            else:
+                for ci, raw_c in enumerate(coords_raw):
+                    parsed = parse_para_coord(raw_c)
+                    if parsed is None:
+                        add("brief_coord_invalid", f"{where}.coords[{ci}] 不是合法的 chN:pM 段落号")
+                        continue
+                    if ch_ok and parsed[0] > ch:
+                        add("brief_future_coord", f"{where}.coords[{ci}] 超过检查点章 {ch}")
+                        continue
+                    if parsed[2] not in coords_norm:
+                        coords_norm.append(parsed[2])
+                coords_norm.sort(key=lambda s: parse_para_coord(s)[:2])
 
         if eid and ch_ok:
             key = (eid, ch)
@@ -439,8 +268,7 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None):
             norm_items.append({
                 "entity": eid, "ch": ch, "window": list(window) if w_ok else [],
                 "summary": summary if isinstance(summary, str) else "",
-                "state": state_norm, "events": events_norm,
-                "citations": cits_norm, "mode": mode if mode in BRIEF_MODES else "full",
+                "coords": coords_norm,
             })
 
     if problems:
@@ -459,7 +287,7 @@ def merge_checkpoints(existing: list, incoming: list) -> list[dict]:
 
 
 def apply_briefs(book, items):
-    """校验并原子写回检查点；返回 (applied_count, problems)。失败不写任何产物。"""
+    """校验并原子写回纯概要检查点；返回 (applied_count, problems)。失败不写任何产物。"""
     book = Path(book)
     data = load_atlas(book, ALL_DOMAINS)
     meta = data.get("meta") or {}

@@ -696,13 +696,11 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
 
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级实体提及索引，形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
-- **`entity_briefs`**（list，flat list 每项一个检查点，按 `(entity, ch)` 排序）：
-  - `entity`（最终实体 id）、`ch`（检查点章）、`window`（`[from, to]`）、`mode`（`full` / `digest`）；
-  - `summary`（该阶段读者可知简介，由 `brief.py apply` 同步写进对应实体 `desc_by_ch[str(ch)]`；`desc_by_ch` 本身按既有 `_text_at` / `textAt` 取 ≤ cutoff 最大章）；
-  - `state`：`[{ch, label, text, evidence: [{coordinate, quote}]}]` 状态台账；
-  - `events`：`[{ch, kind, text, evidence: [...]}]` 关键事件，`kind` 枚举见 `novel_atlas/enums.py::EVENT_KINDS`；
-  - `citations`：summary 的 `{coordinate, quote}` 证据数组。
-  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity`、同步 `desc_by_ch`，因此重跑 merge 不丢简介。`project.py`（`cutoff.py::filter_data`）把检查点、`events`、`state` 裁到 `ch <= cutoff`。
+- **`entity_briefs`**（list，flat list 每项一个 50 章检查点，按 `(entity, ch)` 排序）：
+  - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
+  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 同步写进对应实体 `desc_by_ch[str(ch)]`；`desc_by_ch` 本身按既有 `_text_at` / `textAt` 取 ≤ cutoff 最大章；
+  - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
+  - 持久输入源是书根 `<book>/entity_briefs.json`：`brief.py apply` 校验后写书根并重写 `atlas/`；`merge.py` 每次读回并按当次 `id_map` 重映射 `entity`、同步 `desc_by_ch`，因此重跑 merge 不丢简介。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
 
 ***
 

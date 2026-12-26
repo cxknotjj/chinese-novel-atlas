@@ -5,7 +5,7 @@
 
 ## 什么时候用
 
-- 读者翻页时不想让实体卡片一直挂着「简介含全书信息」：希望简介随阅读进度变化，点进人物能看到「此刻状态 + 阶段摘要 + 关键事件时间线」。
+- 读者翻页时不想让实体卡片一直挂着「简介含全书信息」：希望简介随阅读进度变化，点进人物能看到**每 50 章一段「这五十章他经历了什么」的叙事概要**，串起来就是生平。
 - 已有 `atlas/` 的书可补跑；新书也可在拆书第 3 步分析每批时顺带产出提及文件。
 
 **和 `mentions.py` 的区别**：`mentions.py` 是伏笔关键词的章级扫描（写书根 `mentions.json`，决定伏笔超期）；这里产出的是**实体级段落提及坐标**（`out/mentions-NN.json` → `atlas/entity_mentions.json`）与检查点简介（`atlas/entity_briefs.json`）。两者互不改写。
@@ -53,30 +53,29 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 ### 窗口怎么算
 
 - `pack` 找该实体在 atlas `entity_briefs` 中 `cp.ch < up_to` 的最近检查点 `prev`：窗口起点 `from = prev.ch + 1`（无 `prev` 时 `max(1, up_to - window + 1)`），终点 `to = up_to`。
-- 标准滚动：先 `--up-to 50`（窗口 `1–50`），apply 后 `--up-to 100` 自动得到窗口 `51–100` 并带上 ch=50 检查点的 `previous.summary` 与 `previous.state`。
+- 标准滚动：先 `--up-to 50`（窗口 `1–50`），apply 后 `--up-to 100` 自动得到窗口 `51–100` 并带上 ch=50 检查点的 `previous.summary`。
 - 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算结果默认不落盘。
 
 ### 证据包内容与预算降级
 
-`pack` 输出：`entity`（只含 `id / name / type / first_ch`）、`up_to`、`window`、`window_size`、`is_checkpoint`、`mode`、`budget_chars`、`passage_chars`、`total_passage_chars`、`omitted_passages`、`previous`、`passages`（提及坐标对应的原文段落，带 `coordinate / ch / p / text`）、`chapters`（窗口内每章摘要）、`power_history`、`relations`、`battles`。
+`pack` 输出：`entity`（只含 `id / name / type / first_ch`）、`up_to`、`window`、`window_size`、`is_checkpoint`、`mode`、`budget_chars`、`passage_chars`、`total_passage_chars`、`omitted_passages`、`previous`（上一检查点的 `{ch, summary}`）、`passages`（提及坐标对应的原文段落，带 `coordinate / ch / p / text`）、`chapters`（窗口内每章摘要）。
 
-- **绝不包含**全书视角 `desc` / `attrs` / 完整 `aliases` / `last_ch`，也不含任何章号 `> up_to` 的段落、关系证据或事件。
-- 预算比较口径是窗口提及段落的**正文字符总合**（默认 `--budget-chars 60000`）。超过预算时 `mode` 变为 `"digest"`：保留全窗 `chapters` 摘要，并在字符预算内优先保留窗口首段、别名/化名首现段、`power_history` 事件章段、与主要关系对象同段段落，再按时间补齐其余段落，`omitted_passages` 记录省略段数。
+- **证据包只是生成侧的临时输入，不落盘到 atlas / 页面**；**绝不包含**全书视角 `desc` / `attrs` / 完整 `aliases` / `last_ch`，也不含任何章号 `> up_to` 的段落，也不注入关系 / 境界等结构化事件流水——概要只依据相关段落与章摘要来写。
+- 预算比较口径是窗口提及段落的**正文字符总合**（默认 `--budget-chars 60000`）。超过预算时 `mode` 变为 `"digest"`：保留全窗 `chapters` 摘要，并在字符预算内优先保留窗口首段、别名/化名首现段，再按时间补齐其余段落，`omitted_passages` 记录省略段数。
 
 ### 交给 agent 的检查点写法
 
-`apply --in` 收**检查点 JSON 数组**（一次可传多个窗口或实体）。单个检查点：
+`apply --in` 收**检查点 JSON 数组**（一次可传多个窗口或实体）。单个检查点只写「这 50 章经历了什么」的一段概要与涉及段落号：**不写原文 `quote`、不写 `events` / `state` / `citations` 等结构化流水**。
 
 ```json
-[{"entity":"e_xxx","ch":50,"window":[1,50],"summary":"第1–50章阶段简介，只写这50章内读者知道的事。","state":[{"ch":48,"label":"修为","text":"在某境初期","evidence":[{"coordinate":"ch48:p2","quote":"原文片段"}]}],"events":[{"ch":12,"kind":"identity","text":"身份或处境变化","evidence":[{"coordinate":"ch12:p3","quote":"原文片段"}]}],"citations":[{"coordinate":"ch12:p3","quote":"原文片段"}],"mode":"full"}]
+[{"entity":"e_xxx","ch":50,"window":[1,50],"summary":"这五十章甲修拜入七玄门、随三叔离村，得神秘小瓶并开始修行，与墨大夫、铁奴相识。","coords":["ch1:p3","ch12:p5","ch48:p2"]}]
 ```
 
 字段要求：
 
-- `summary`：读者向口吻的阶段概要（写回 `entities[].desc_by_ch`），非空；`citations`：支撑 summary 的证据数组（≥1 条）。
-- `state`：此刻状态台账，每项 `{ch, label, text, evidence}`，`label` 用「身份 / 修为 / 所在 / 关系 / 持有 / 目标」等短标签，`1 <= ch <= checkpoint.ch`，每项 ≥1 条 `evidence`。下一窗口会带着它做状态比对。
-- `events`：本窗口内真正推进剧情或状态变化的关键事件，建议 2–6 条（证据不足可少于 2 条或空数组），每项 `{ch, kind, text, evidence}`；`kind` 取值 `realm`（修为突破）/ `relation`（关系变化）/ `identity`（身份揭露）/ `acquire`（获得器物功法）/ `location`（位置迁移）/ `battle`（重要战事）/ `death`（死亡）/ `other`。`1 <= event.ch <= checkpoint.ch`，`evidence` 坐标章 ≤ `event.ch`。
-- **所有证据**（`citations`、`state[].evidence`、`events[].evidence`）的 `coordinate` 都必须带段号、**在该实体的 `entity_mentions` 坐标集合内**，且 `quote` 落在坐标指向的那一段原文内。摘要或台账、事件文字里不得出现「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期口吻；输入里也不许带 `desc` / `attrs` / `aliases` / `last_ch` 等多余字段。
+- `summary`：读者向口吻、只覆盖本窗口的叙事概要（「这五十章他经历了什么」），非空，写回 `entities[].desc_by_ch[str(ch)]`；不得出现「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期口吻。
+- `coords`：可选，只存本窗口相关段落号 `chN:pM`（章号 ≤ `ch`），**不存正文**；分析期坐标源是 `entity_mentions`。
+- `apply` 拒绝任何未声明字段（含 `desc` / `attrs` / `aliases` / `last_ch` / `quote` / `events` / `state` / `citations`），坐标越界或剧透措辞同样拒绝。
 
 ### 失败原子性与重跑 merge
 
@@ -87,5 +86,5 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
 - 实体卡片简介沿用 `desc_by_ch`：进度 ≥ 检查点章时显示对应检查点 summary（标 safe，不打「简介含全书信息」），进度早于首个检查点时回落既有 `desc_safe`。
-- 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——顶部「此刻」（最新检查点 summary + state 台账）与按检查点分组的阶段时间线（阶段摘要 + 合并后的关键事件，每条可展开 `chN:pM` 与 `quote` 原文片段，无证据的确定性事件直接列出）。该实体原有独立「境界轨迹」并入时间线；无可见检查点的实体仍显示原来的「境界轨迹 + 关系」。
-- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点、`events`、`state` 截断到 `ch <= cutoff`，拖动进度滑块时打开的面板即时重算，不显示未来生平。
+- 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——按检查点分组（「第 1–50 章」「第 51–100 章」…），每组一段「这五十章经历了什么」的叙事概要。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区。
+- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，拖动进度滑块时打开的面板即时重算，不显示未来生平。

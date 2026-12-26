@@ -44,23 +44,9 @@ def copy_plain_book(tmp: Path) -> Path:
 def sample_briefs(entity_id: str):
     return [
         {"entity": entity_id, "ch": 10, "window": [1, 10],
-         "summary": "前十章的甲修", "mode": "full",
-         "state": [{"ch": 8, "label": "所在", "text": "在甲洲",
-                    "evidence": [{"coordinate": "ch8:p1", "quote": "甲修在山门"}]}],
-         "events": [{"ch": 5, "kind": "identity", "text": "拜入甲门",
-                     "evidence": [{"coordinate": "ch5:p1", "quote": "甲修拜入甲门"}]}],
-         "citations": [{"coordinate": "ch5:p1", "quote": "甲修拜入甲门"}]},
+         "summary": "前十章甲修在甲洲山村拜入甲门、初识修行", "coords": ["ch5:p1", "ch8:p2"]},
         {"entity": entity_id, "ch": 50, "window": [11, 50],
-         "summary": "五十章时的甲修", "mode": "digest",
-         "state": [{"ch": 48, "label": "修为", "text": "初境二层",
-                    "evidence": [{"coordinate": "ch48:p2", "quote": "初境二层"}]}],
-         "events": [
-             {"ch": 20, "kind": "battle", "text": "参加山门守卫战",
-              "evidence": [{"coordinate": "ch20:p1", "quote": "山门守卫战"}]},
-             {"ch": 49, "kind": "relation", "text": "结识乙修",
-              "evidence": [{"coordinate": "ch49:p3", "quote": "结识乙修"}]},
-         ],
-         "citations": [{"coordinate": "ch20:p1", "quote": "山门守卫战"}]},
+         "summary": "第 11 到 50 章甲修随师门历练、小有所成", "coords": ["ch20:p1", "ch48:p2"]},
     ]
 
 
@@ -69,7 +55,8 @@ def add_briefs_to_book(book: Path) -> str:
     ent = next(e for e in data["entities"] if (e.get("first_ch") or 1) <= 5)
     eid = ent["id"]
     data["entity_briefs"] = sample_briefs(eid)
-    ent["desc_by_ch"] = {"10": "前十章的甲修", "50": "五十章时的甲修"}
+    ent["desc_by_ch"] = {"10": "前十章甲修在甲洲山村拜入甲门、初识修行",
+                         "50": "第 11 到 50 章甲修随师门历练、小有所成"}
     data["entity_mentions"] = [
         {"entity": eid, "items": [{"match": "name", "confidence": "high",
                                    "coords": ["ch5:p1", "ch48:p2"]}]}
@@ -112,13 +99,18 @@ class BriefWebBuildTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             html = (out / "index.html").read_text(encoding="utf-8")
             self.assertTrue("cutBriefsForReader" in html, f"{mode} 未注入生平功能 JS")
-            self.assertTrue("entity_briefs" in html, f"{mode} 未内嵌 entity_briefs")
+            self.assertTrue("entity_briefs" in html)
             self.assertFalse("entity_mentions" in html, f"{mode} 页面泄漏了 entity_mentions")
+            self.assertFalse("ent-brief-ev" in html, f"{mode} 仍渲染事件条目")
+            self.assertFalse("ent-brief-quote" in html, f"{mode} 仍带原文 quote 样式")
             self.assertFalse((out / "atlas-web" / "entity_mentions.js").exists())
             if mode == "link":
                 eb_js = out / "atlas-web" / "entity_briefs.js"
                 self.assertTrue(eb_js.is_file(), "link 形态缺 entity_briefs.js")
-                self.assertIn(eid, eb_js.read_text(encoding="utf-8"))
+                body = eb_js.read_text(encoding="utf-8")
+                self.assertIn(eid, body)
+                for tok in ("quote", "evidence", "events", "state", "citations"):
+                    self.assertNotIn(tok, body, f"entity_briefs.js 含禁存字段 {tok}")
                 manifest_js = (out / "atlas-web" / "manifest.js").read_text(encoding="utf-8")
                 self.assertIn("entity_briefs", manifest_js)
                 self.assertNotIn("entity_mentions", manifest_js)
@@ -179,40 +171,6 @@ class BriefProjectionParityTest(unittest.TestCase):
                 + "\nprocess.stdout.write(JSON.stringify(out.entity_briefs));")
             py = filter_data(data, cutoff)["entity_briefs"]
             self.assertEqual(js, py, f"cutoff={cutoff} 两端 entity_briefs 不一致")
-
-    def test_timeline_pure_merge_orders_and_scopes_events(self):
-        pure = self.pure_js()
-        ent = {"id": "e1", "name": "甲修",
-               "power_history": [{"ch": 5, "realm": "r1", "stage": "初期", "note": "入门"},
-                                 {"ch": 15, "realm": "r1", "stage": "中期"}]}
-        cps = sample_briefs("e1")
-        # 第 50 章检查点的窗口是 [11, 50]，应包含 power_history ch15 与 relation first_ch 20
-        relations = [
-            {"s": "e1", "t": "e2", "first_ch": 20, "type": "social", "label": "好友",
-             "evidence": [{"coordinate": "ch20:p2", "quote": "与乙修结交"}]},
-            {"s": "e1", "t": "e3", "first_ch": 3, "type": "social", "label": "同乡",
-             "evidence": [{"coordinate": "ch3:p1", "quote": "同乡旧识"}]},
-        ]
-        names = {"e1": "甲修", "e2": "乙修", "e3": "丙修"}
-        out = self.run_node(
-            pure + "\nconst groups = mergeBriefTimeline("
-            + json.dumps(ent, ensure_ascii=False) + ", "
-            + json.dumps(cps, ensure_ascii=False) + ", "
-            + json.dumps(relations, ensure_ascii=False) + ", "
-            + json.dumps(names, ensure_ascii=False) + ", { r1: '初境' }"
-            + ");\nprocess.stdout.write(JSON.stringify(groups));")
-        self.assertEqual([g["ch"] for g in out], [10, 50])
-        # 第一组 [1,10]：ch3 关系 + ch5 模型事件 + ch5 power_history
-        g0_chs = [ev["ch"] for ev in out[0]["events"]]
-        self.assertEqual(g0_chs, sorted(g0_chs))
-        self.assertTrue(all(1 <= ch <= 10 for ch in g0_chs))
-        self.assertIn(3, g0_chs)
-        # 第二组 [11,50]：含 ch15 power_history、ch20 relation、ch20 模型 battle、ch49 模型事件；不含 ch55
-        g1 = out[1]
-        self.assertTrue(all(11 <= ev["ch"] <= 50 for ev in g1["events"]))
-        self.assertTrue(any(ev["kind"] == "realm" and ev["ch"] == 15 for ev in g1["events"]))
-        self.assertTrue(any(ev["kind"] == "relation" and ev["ch"] == 20 for ev in g1["events"]))
-        self.assertTrue(any(ev["ch"] == 49 for ev in g1["events"]))
 
 
 if __name__ == "__main__":

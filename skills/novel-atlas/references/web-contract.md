@@ -187,11 +187,9 @@
 - 切片：`entity_briefs` 是可选切片（结构见 `schema.md`），link 形态由 `_write_lazy_web` 按通用规则生成 `atlas-web/entity_briefs.js` 并记入 manifest；单文件 / `assets` 随 data 内嵌。`entity_mentions` 属于 `store.NON_WEB_SLICES`，link 不生成对应 `atlas-web/*.js`、manifest 不记，内嵌形态也不放进 `window.ATLAS_DATA`。
 - 功能注入：仅当 `data["entity_briefs"]` 非空时，`build.py` 把 `"entitybriefs"` 放进 `features`，由 `load_css_source` 追加 `template/entitybriefs.feature.css`、由 `load_viewer_source` 注入 `template/86-entitybriefs.feature.js`（skill 合并版 `viewer.js` 走 `// __ATLAS_FEATURE__ 86-entitybriefs.feature.js` 注入位）。**无 `entity_briefs` 的书 HTML 与未引入此功能时逐字节一致**，基础模板 `viewer.html` / `00-foundation.js` / `20-graph-interaction.js` / `83-theme-chrome.css` 不含此功能代码。
 - 功能模块在同一 IIFE 闭包内包装既有函数绑定：
-  - `cutForReader` 在原结果上覆写 `entity_briefs = cutBriefsForReader(full.entity_briefs, c)`：只留 `cp.ch <= c` 的检查点，各自把 `events`、`state` 过滤到 `ch <= c`，与 `novel_atlas/cutoff.py::filter_data` 完全一致。
+  - `cutForReader` 在原结果上覆写 `entity_briefs = cutBriefsForReader(full.entity_briefs, c)`：只留 `cp.ch <= c` 的检查点，与 `novel_atlas/cutoff.py::filter_data` 完全一致。
   - `VIEW_DOMAINS` 运行时向所有含 `entities` 的视图追加 `entity_briefs`（懒加载由 `setView` 现有机制完成）。搜索直达导致切片未加载时由功能模块调用 `loadSliceScript('entity_briefs')` + `mergeDomain('entity_briefs')` 补拉再渲染。
   - `select` 重绘 `tpl-panel-entity` 后调用 `renderEntityBriefSection`；`applyCutoff` 后面板仍打开则重选当前实体，使拖动进度条时简介与生平即时刷新。
 - 面板 DOM 契约（全部 `textContent` 渲染）：
-  - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-title` 前），带 `.sec-title` 标题「生平」。
-  - 顶部「此刻」：最新可见检查点 `summary`（`.ent-brief-now-sum`）与 `state` 台账（`.ent-brief-state-item` 显示 `label` + `text`）。
-  - 阶段时间线 `.ent-brief-tl`：每个可见检查点一组 `.ent-brief-stage`（标题 `第 from–to 章` + 阶段 `summary` + `.ent-brief-events`）。事件由三路合并（`mergeBriefTimeline`）：实体 `power_history` 中落在 `window` 内的节点（`kind=realm`）、`relations` 中涉及该实体且 `window[0] <= first_ch <= window[1]` 的关系（`kind=relation`）、检查点 `events`（过滤到 `window` 区间），按 `(ch, 来源优先级, text)` 排序并按 `(ch, kind, text)` 去重。有 `quote` 的事件用原生 `<details class="ent-brief-ev">` 展开 `coordinate` 与 `quote`（只显示片段，不做整章跳转），无证据事件用普通行展示。
-  - 有可见检查点时移除原独立 `.ent-power-history` 区块（并入时间线），保留「关系」「相关伏笔」「档案」；无可见检查点时**不插入生平区**，保留原有「境界轨迹 + 关系」。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。
+  - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-section` 前），带 `.sec-title` 标题「生平」。
+  - `.ent-brief-tl` 内按检查点升序分组 `.ent-brief-stage`：朱砂小标题 `第 from–to 章`（`.ent-brief-stage-range`）+ 一段叙事概要（`.ent-brief-stage-sum`）。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从 `desc_by_ch` 读取。

@@ -1,10 +1,13 @@
-"""brief.py 证据包、滚动检查点校验写回、按进度截断与 merge 持久化测试。"""
+"""brief.py 纯 50 章叙事概要：证据包、校验写回、按进度截断与 merge 持久化测试。
+
+检查点只存 {entity, ch, window, summary, coords}，不含原文 quote / 事件 / 状态台账。
+测试数据全部使用甲修 / 乙修 / 甲盟等虚构名。
+"""
 
 from __future__ import annotations
 
 import copy
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,7 +31,9 @@ def run_cli(script, *args):
                           capture_output=True, text=True, encoding="utf-8")
 
 
-FORBIDDEN_PACK_KEYS = {"desc", "attrs", "aliases", "last_ch", "attrs_by_ch", "desc_safe"}
+FORBIDDEN_PACK_KEYS = {"desc", "attrs", "aliases", "last_ch", "attrs_by_ch", "desc_safe",
+                       "power_history", "relations", "battles"}
+FORBIDDEN_SAVED_TOKENS = ("quote", "evidence", "events", "state", "citations")
 
 
 def assert_no_forbidden_keys(testcase, obj, path="root"):
@@ -92,7 +97,7 @@ def para_line(i, p):
     if p == 3:
         return "阿甲望向远方山脊。"
     if p == 4:
-        return "普通叙述。" * 25  # 125 字段落，便于构造超预算场景
+        return "普通叙述。" * 25
     return f"第{i}章的普通段落，记录日常琐事。"
 
 
@@ -109,13 +114,8 @@ def valid_checkpoint(ch=10, window=None, **overrides):
         "entity": "e_jia",
         "ch": ch,
         "window": w,
-        "summary": "甲修在甲盟山门修行并与乙修相识",
-        "state": [{"ch": ch, "label": "所在", "text": "在甲盟山门修行",
-                   "evidence": [{"coordinate": "ch5:p1", "quote": "甲修在第5章练剑"}]}],
-        "events": [{"ch": 6, "kind": "relation", "text": "与乙修相识",
-                    "evidence": [{"coordinate": "ch6:p2", "quote": "乙修与甲修在村口交谈"}]}],
-        "citations": [{"coordinate": "ch1:p1", "quote": "甲修在第1章练剑"}],
-        "mode": "full",
+        "summary": "这五十章甲修在甲盟山门修行并初识乙修",
+        "coords": ["ch1:p1", "ch6:p2"],
     }
     item.update(overrides)
     return item
@@ -139,7 +139,7 @@ class PackAndValidateTest(unittest.TestCase):
         _, problems = validate_checkpoints(data or self.data, self.chars, items, chapters_total=110)
         return [p["code"] for p in problems], problems
 
-    def test_pack_default_window_deterministic_and_spoiler_safe(self):
+    def test_pack_default_window_deterministic_and_no_structural_events(self):
         a = build_pack(self.data, self.chars, "甲修", 50)
         b = build_pack(self.data, self.chars, "甲修", 50)
         self.assertEqual(json.dumps(a, ensure_ascii=False), json.dumps(b, ensure_ascii=False))
@@ -156,18 +156,14 @@ class PackAndValidateTest(unittest.TestCase):
         for p in a["passages"]:
             self.assertLessEqual(p["ch"], 50)
             self.assertIn("p", p["coordinate"])
-        self.assertTrue(all(ev["coordinate"].startswith("ch6:")
-                            for r in a["relations"] for ev in r["evidence"]))
-        self.assertTrue(all(r["first_ch"] <= 50 for r in a["relations"]))
-        self.assertTrue(all(ph["ch"] <= 50 for ph in a["power_history"]))
+        self.assertEqual([c["ch"] for c in a["chapters"]], list(range(1, 51)))
 
-    def test_pack_uses_previous_checkpoint_and_tail_window(self):
+    def test_pack_uses_previous_summary_and_tail_window(self):
         data = copy.deepcopy(self.data)
-        data["entity_briefs"] = [dict(valid_checkpoint(50, [1, 50]), summary="前五十字段摘要")]
+        data["entity_briefs"] = [dict(valid_checkpoint(50, [1, 50]), summary="前五十章概要")]
         p100 = build_pack(data, self.chars, "e_jia", 100)
         self.assertEqual(p100["window"], [51, 100])
-        self.assertEqual(p100["previous"]["ch"], 50)
-        self.assertEqual(p100["previous"]["summary"], "前五十字段摘要")
+        self.assertEqual(p100["previous"], {"ch": 50, "summary": "前五十章概要"})
         self.assertTrue(all(51 <= p["ch"] <= 100 for p in p100["passages"]))
 
         tail = build_pack(data, self.chars, "e_jia", 80)
@@ -182,7 +178,7 @@ class PackAndValidateTest(unittest.TestCase):
         dig = build_pack(self.data, self.chars, "e_jia", 50, budget_chars=budget)
         self.assertEqual(dig["mode"], "digest")
         self.assertGreater(dig["omitted_passages"], 0)
-        self.assertLessEqual(dig["passage_chars"], max(budget, para_line(1, 1).__len__()))
+        self.assertLessEqual(dig["passage_chars"], max(budget, len(para_line(1, 1))))
         self.assertEqual([c["ch"] for c in dig["chapters"]],
                          [c["ch"] for c in full["chapters"]])
 
@@ -199,62 +195,37 @@ class PackAndValidateTest(unittest.TestCase):
                                               chapters_total=110)
         self.assertEqual(problems, [], problems)
         self.assertEqual(norm[0]["entity"], "e_jia")
+        self.assertEqual(set(norm[0]), {"entity", "ch", "window", "summary", "coords"})
 
-    def test_apply_rejects_future_citation_even_if_in_mentions(self):
-        bad = valid_checkpoint(10, citations=[{"coordinate": "ch20:p1", "quote": "甲修在第20章练剑"}])
-        codes, _ = self.codes([bad])
-        self.assertIn("brief_future_citation", codes)
-
-    def test_apply_rejects_citation_not_in_entity_mentions(self):
-        bad = valid_checkpoint(10, citations=[{"coordinate": "ch7:p1", "quote": "甲修在第7章练剑"}])
-        codes, _ = self.codes([bad])
-        self.assertIn("brief_citation_not_mentioned", codes)
-
-    def test_apply_rejects_event_evidence_after_event_ch(self):
-        bad = valid_checkpoint(10)
-        bad["events"][0]["evidence"] = [{"coordinate": "ch20:p1", "quote": "甲修在第20章练剑"}]
-        codes, _ = self.codes([bad])
-        self.assertIn("brief_future_citation", codes)
-
-    def test_apply_rejects_quote_not_in_pointed_paragraph(self):
-        # quote 在整章别段，以及全章都找不到两种情形都必须拒绝
-        for quote in ("阿甲望向远方山脊", "原文里根本没有这句话"):
-            bad = valid_checkpoint(10, citations=[{"coordinate": "ch1:p1", "quote": quote}])
-            codes, _ = self.codes([bad])
-            self.assertIn("brief_quote_mismatch", codes, quote)
-
-    def test_apply_rejects_non_aligned_boundary(self):
-        bad = valid_checkpoint(25, [6, 25])
-        codes, _ = self.codes([bad])
-        self.assertIn("brief_ch_not_boundary", codes)
-        tail = valid_checkpoint(18, [11, 18])
-        codes2, _ = self.codes([tail])
-        self.assertIn("brief_ch_not_boundary", codes2)
-
-    def test_apply_rejects_forbidden_or_extra_fields(self):
-        for key, val in (("desc", "全书简介"), ("attrs", {"身份": "长老"}), ("last_ch", 300)):
+    def test_apply_rejects_quote_events_state_citations(self):
+        for key, val in (
+            ("events", [{"ch": 6, "kind": "other", "text": "事件", "evidence": []}]),
+            ("state", [{"ch": 10, "label": "所在", "text": "甲盟"}]),
+            ("citations", [{"coordinate": "ch1:p1", "quote": "甲修在第1章练剑"}]),
+            ("mode", "full"),
+            ("desc", "全书视角简介"),
+        ):
             bad = valid_checkpoint(10, **{key: val})
             codes, _ = self.codes([bad])
-            self.assertIn("brief_extra_fields", codes)
+            self.assertIn("brief_extra_fields", codes, key)
+
+    def test_apply_rejects_future_and_invalid_coords(self):
+        bad = valid_checkpoint(10, coords=["ch20:p1"])
+        codes, _ = self.codes([bad])
+        self.assertIn("brief_future_coord", codes)
+        bad2 = valid_checkpoint(10, coords=["ch1"])
+        codes2, _ = self.codes([bad2])
+        self.assertIn("brief_coord_invalid", codes2)
+
+    def test_apply_rejects_non_aligned_boundary(self):
+        codes, _ = self.codes([valid_checkpoint(25, [6, 25])])
+        self.assertIn("brief_ch_not_boundary", codes)
+        codes2, _ = self.codes([valid_checkpoint(18, [11, 18])])
+        self.assertIn("brief_ch_not_boundary", codes2)
 
     def test_apply_rejects_spoiler_wording(self):
-        bad = valid_checkpoint(10, summary="甲修后来成为长老")
-        codes, _ = self.codes([bad])
+        codes, _ = self.codes([valid_checkpoint(10, summary="甲修后来成为长老")])
         self.assertIn("brief_spoiler_text", codes)
-        bad2 = valid_checkpoint(10)
-        bad2["events"][0]["text"] = "甲修最终获胜"
-        codes2, _ = self.codes([bad2])
-        self.assertIn("brief_spoiler_text", codes2)
-
-    def test_apply_rejects_bad_kind_and_empty_event_evidence(self):
-        bad = valid_checkpoint(10)
-        bad["events"][0]["kind"] = "romance_fake"
-        codes, _ = self.codes([bad])
-        self.assertIn("brief_kind_invalid", codes)
-        bad2 = valid_checkpoint(10)
-        bad2["events"][0]["evidence"] = []
-        codes2, _ = self.codes([bad2])
-        self.assertTrue(set(codes2) & {"brief_evidence_invalid", "evidence_empty"}, codes2)
 
     def test_apply_rejects_duplicate_checkpoint_in_batch_and_non_list(self):
         codes, _ = self.codes([valid_checkpoint(10), valid_checkpoint(10)])
@@ -273,7 +244,6 @@ class BriefApplyAndCliTest(unittest.TestCase):
             "chapters_found": 30, "chapters": [{"ch": i} for i in range(1, 31)],
         }), encoding="utf-8")
         self.data = make_sample_data(30)
-        # 收缩实体首现与提及范围到 30 章内
         self.data["entities"][0]["last_ch"] = None
         write_atlas(self.book, self.data)
         (self.book / "out").mkdir()
@@ -287,24 +257,25 @@ class BriefApplyAndCliTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_apply_show_and_failed_atomicity(self):
+    def test_apply_show_and_failed_atomicity_and_no_quote_saved(self):
         cp10 = valid_checkpoint(10)
         n, problems = apply_briefs(self.book, [cp10])
         self.assertEqual(problems, [])
         self.assertEqual(n, 1)
         self.assertEqual(check_atlas(self.book), [])
-        root_store = json.loads((self.book / "entity_briefs.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(root_store), 1)
+        root_text = (self.book / "entity_briefs.json").read_text(encoding="utf-8")
+        atlas_text = (self.book / "atlas" / "entity_briefs.json").read_text(encoding="utf-8")
+        for tok in FORBIDDEN_SAVED_TOKENS:
+            self.assertNotIn(tok, root_text, f"书根检查点含禁存字段 {tok}")
+            self.assertNotIn(tok, atlas_text, f"atlas 检查点含禁存字段 {tok}")
         ents = read_slice(self.book, "entities")
         jia = next(e for e in ents if e["id"] == "e_jia")
         self.assertEqual(jia["desc_by_ch"]["10"], cp10["summary"])
 
-        cp20 = valid_checkpoint(20, [11, 20], summary="二十章时的甲修",
-                                citations=[{"coordinate": "ch20:p1", "quote": "甲修在第20章练剑"}])
+        cp20 = valid_checkpoint(20, [11, 20], summary="二十章时的甲修")
         n2, problems2 = apply_briefs(self.book, [cp20])
         self.assertEqual((n2, problems2), (1, []))
 
-        # show --cutoff 15 命中 ch10；--cutoff 25 命中 ch20
         r = run_cli("brief.py", "--book", str(self.book), "show", "--entity", "甲修",
                     "--cutoff", "15", "--json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -313,12 +284,10 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(doc["summary"], cp10["summary"])
         self.assertEqual(doc["status"], "ok")
 
-        # 失败原子性：一条合法 + 一条未来引用 → 全部不写，文件逐字节不变
         watch = [self.book / "entity_briefs.json", self.book / "atlas" / "entity_briefs.json",
                  self.book / "atlas" / "entities.json", self.book / "atlas" / "manifest.json"]
         before = [p.read_bytes() for p in watch]
-        bad = valid_checkpoint(30, [21, 30],
-                               citations=[{"coordinate": "ch1:p1", "quote": "不在该段的引文"}])
+        bad = valid_checkpoint(30, [21, 30], summary="后来成为长老")
         n3, problems3 = apply_briefs(self.book, [cp20, bad])
         self.assertEqual(n3, 0)
         self.assertTrue(problems3)
@@ -327,21 +296,19 @@ class BriefApplyAndCliTest(unittest.TestCase):
     def test_cli_pack_apply_and_book_position(self):
         in_file = self.book / "ckpt.json"
         in_file.write_text(json.dumps([valid_checkpoint(10)], ensure_ascii=False), encoding="utf-8")
-        # --book 放子命令后
         r = run_cli("brief.py", "apply", "--book", str(self.book), "--in", str(in_file), "--json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(json.loads(r.stdout)["ok"])
-        # pack 写 --out 文件，--book 放子命令前
         out_file = self.book / "pack20.json"
         r2 = run_cli("brief.py", "--book", str(self.book), "pack", "--entity", "甲修",
                      "--up-to", "20", "--window", "10", "--out", str(out_file), "--json")
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         pack_doc = json.loads(out_file.read_text(encoding="utf-8"))
         self.assertEqual(pack_doc["window"], [11, 20])
-        # 缺 --book 退出码 2
+        self.assertNotIn("relations", pack_doc)
+        self.assertNotIn("power_history", pack_doc)
         r3 = run_cli("brief.py", "show", "--entity", "甲修")
         self.assertEqual(r3.returncode, 2, r3.stderr)
-        # apply 输入不是数组退出码 1
         in_file.write_text('{"entity":"e_jia"}', encoding="utf-8")
         r4 = run_cli("brief.py", "--book", str(self.book), "apply", "--in", str(in_file), "--json")
         self.assertEqual(r4.returncode, 1)
@@ -352,19 +319,15 @@ class BriefApplyAndCliTest(unittest.TestCase):
         data = load_atlas(self.book, ("meta", "entities", "chapters", "relations", "places",
                                       "concepts", "realms", "foreshadows", "entity_briefs",
                                       "entity_mentions", "volumes", "families", "view_index"))
-        data["relations"] = []  # 样本关系 evidence 含 ch95 在未来，避免无关项干扰
+        data["relations"] = []
         projected = filter_data(data, 15)
-        cps = projected["entity_briefs"]
-        self.assertEqual([c["ch"] for c in cps], [10])
-        self.assertTrue(all(e["ch"] <= 15 for c in cps for e in c["events"]))
-        self.assertTrue(all(s["ch"] <= 15 for c in cps for s in c["state"]))
+        self.assertEqual([c["ch"] for c in projected["entity_briefs"]], [10])
         jia = next(e for e in projected["entities"] if e["id"] == "e_jia")
         self.assertEqual(jia["desc"], valid_checkpoint(10)["summary"])
         self.assertEqual(jia["_text_safety"]["desc"], "safe")
         self.assertTrue(all(int(k) <= 15 for k in jia["desc_by_ch"]))
 
     def test_merge_preserves_and_remaps_briefs(self):
-        # 先用 out/batch-01.json + mentions 合并出干净 atlas
         b1 = json.loads((self.book / "out" / "batch-01.json").read_text(encoding="utf-8"))
         b1["entities"].append({"id": "e_beta", "name": "阿甲", "type": "character",
                                "aliases": [], "first_ch": 2})
@@ -376,14 +339,12 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
         ents = read_slice(self.book, "entities")
         beta = next(e for e in ents if e["name"] == "阿甲")
-        cp = valid_checkpoint(10, entity=beta["id"], citations=[
-            {"coordinate": "ch5:p3", "quote": "阿甲望向远方山脊"}],
-            state=[], events=[])
+        cp = valid_checkpoint(10, entity=beta["id"],
+                              summary="阿甲在甲盟山门修行", coords=["ch5:p3"])
         n, problems = apply_briefs(self.book, [cp])
         self.assertEqual(problems, [])
         self.assertEqual(n, 1)
 
-        # 写归并覆盖：把「阿甲」并进「甲修」，重跑 merge 后检查点应映射到甲修最终 id 且 desc_by_ch 保留
         (self.book / "merge_overrides.json").write_text(
             json.dumps({"merge": [[beta["id"], "e_jia"]]}), encoding="utf-8")
         r2 = run_cli("merge.py", "--book", str(self.book), "--json")
@@ -395,6 +356,8 @@ class BriefApplyAndCliTest(unittest.TestCase):
                    if "甲修" in ({e["name"]} | set(e.get("aliases") or [])))
         self.assertEqual(briefs[0]["entity"], jia["id"])
         self.assertEqual(jia.get("desc_by_ch", {}).get("10"), cp["summary"])
+        for tok in FORBIDDEN_SAVED_TOKENS:
+            self.assertNotIn(tok, (self.book / "atlas" / "entity_briefs.json").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
