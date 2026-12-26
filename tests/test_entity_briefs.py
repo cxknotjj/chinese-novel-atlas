@@ -327,7 +327,7 @@ class BriefApplyAndCliTest(unittest.TestCase):
         projected = filter_data(data, 15)
         self.assertEqual([c["ch"] for c in projected["entity_briefs"]], [10])
         jia = next(e for e in projected["entities"] if e["id"] == "e_jia")
-        self.assertEqual(jia["desc"], "原生第五章简介")
+        self.assertEqual(jia["desc"], "全书视角简介含后期身份")
         self.assertEqual(jia["_text_safety"]["desc"], "safe")
         self.assertEqual(jia["desc_by_ch"], {"5": "原生第五章简介"})
         self.assertTrue(all(int(k) <= 15 for k in jia["desc_by_ch"]))

@@ -37,7 +37,7 @@ def test_text_policy():
     data = load()
     e = next(x for x in data["entities"] if x["id"] == "e_linyun")
     e["desc"] = "全书视角：后来飞升成仙，又当了掌门"
-    e["desc_by_ch"] = {"1": "此刻：青云门杂役弟子"}
+    e["desc_by_ch"] = {"1": "此刻：青云门杂役弟子", "50": "第 50 章时的简介"}
     e["attrs"] = {"境界": "飞升"}
     e["attrs_by_ch"] = {"1": {"境界": "练气"}}
     other = next(x for x in data["entities"] if x["id"] != "e_linyun")
@@ -59,6 +59,20 @@ def test_text_policy():
     strict = filter_data(data, 20, redact_text="strict")
     leaked = next(x for x in strict["entities"] if x["id"] == other["id"])
     assert leaked["desc"] == "" and leaked["_text_safety"]["desc"] == "hidden"
+
+
+def test_desc_by_ch_switches_to_full_desc_at_last_key():
+    data = load()
+    e = next(x for x in data["entities"] if x["id"] == "e_linyun")
+    e["desc"] = "完整版人物介绍"
+    e["desc_by_ch"] = {"5": "第 5 章简介", "10": "第 10 章简介", "15": "第 15 章简介"}
+    for cutoff, want in ((4, ""), (5, "第 5 章简介"),
+                         (9, "第 5 章简介"), (10, "第 10 章简介"),
+                         (14, "第 10 章简介"), (15, "完整版人物介绍"),
+                         (20, "完整版人物介绍")):
+        got = next(x for x in filter_data(data, cutoff)["entities"] if x["id"] == "e_linyun")
+        assert got["desc"] == want, (cutoff, got["desc"])
+        assert got["_text_safety"]["desc"] == "safe"
 
 
 def test_realms_and_ancestors():

@@ -201,6 +201,19 @@ class CutoffTest(unittest.TestCase):
         raw = filter_data(data, 10, redact_text=False)
         self.assertEqual(raw["entities"][0]["desc_by_ch"], {"1": "少年", "18": "宗主", "30": "飞升"})
 
+    def test_desc_by_ch_switches_to_full_desc_after_last_key(self):
+        data = base_data()
+        data["entities"][0]["desc"] = "完整版人物介绍"
+        data["entities"][0]["desc_by_ch"] = {"5": "第 5 章", "10": "第 10 章", "15": "第 15 章"}
+        for cutoff, want in ((4, ""), (5, "第 5 章"), (9, "第 5 章"),
+                             (10, "第 10 章"), (14, "第 10 章"),
+                             (15, "完整版人物介绍"), (20, "完整版人物介绍")):
+            with self.subTest(cutoff=cutoff):
+                out = filter_data(data, cutoff)
+                got = next(e for e in out["entities"] if e["id"] == "e1")
+                self.assertEqual(got["desc"], want)
+                self.assertEqual(got["_text_safety"]["desc"], "safe")
+
     def test_knowledge_without_truth_chapter_is_dropped(self):
         """没有真相章的认知记录无从判断读者何时可知，不进投影（与 viewer 同口径）。"""
         data = base_data()

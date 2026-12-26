@@ -64,6 +64,8 @@
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
+`desc` 有 `desc_by_ch` 时：阅读进度未到最后快照章前显示 ≤cutoff 的最后一个快照（第一个快照前为空串），
+达到最后一个快照章后显示完整 `desc`；`attrs_by_ch` 仍取 ≤cutoff 最大章快照。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的

@@ -39,10 +39,12 @@ def _text_at(obj: dict, field: str, cutoff: int):
 
     抽取端写 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。
     老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
+    `desc` 有按章快照时：进度未到最后快照前取 ≤cutoff 的最后一个快照；
+    达到最后一个快照章后改为显示完整 `desc`；快照前无可用文本时给空串。
     """
     by_ch = obj.get(f"{field}_by_ch")
     if isinstance(by_ch, dict):
-        candidates = []
+        entries = []
         for key, value in by_ch.items():
             ch = _int(key)
             if ch is None:
@@ -50,8 +52,16 @@ def _text_at(obj: dict, field: str, cutoff: int):
                     ch = int(str(key).strip())
                 except (TypeError, ValueError):
                     continue
-            if 0 < ch <= cutoff:
-                candidates.append((ch, value))
+            if ch > 0:
+                entries.append((ch, value))
+        if entries and field == "desc":
+            if cutoff >= max(ch for ch, _ in entries):
+                return obj.get(field), "safe"
+            candidates = [(ch, value) for ch, value in entries if ch <= cutoff]
+            if candidates:
+                return max(candidates, key=lambda x: x[0])[1], "safe"
+            return "", "safe"
+        candidates = [(ch, value) for ch, value in entries if ch <= cutoff]
         if candidates:
             return max(candidates, key=lambda x: x[0])[1], "safe"
     if field in obj:

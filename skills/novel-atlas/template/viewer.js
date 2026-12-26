@@ -41,8 +41,15 @@
     const by = item[field + '_by_ch'];
     if (by && typeof by === 'object') {
       const keys = Object.keys(by).map(Number)
-        .filter(n => Number.isFinite(n) && n > 0 && n <= c).sort((a, b) => a - b);
-      if (keys.length) return { value: by[String(keys[keys.length - 1])], state: 'safe' };
+        .filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+      if (keys.length && field === 'desc') {
+        if (c >= keys[keys.length - 1]) return { value: item.desc, state: 'safe' };
+        const hit = keys.filter(n => n <= c);
+        if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
+        return { value: '', state: 'safe' };
+      }
+      const hit = keys.filter(n => n <= c);
+      if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
     }
     if (field in item) return { value: item[field], state: 'unbounded' };
     return { value: undefined, state: 'safe' };

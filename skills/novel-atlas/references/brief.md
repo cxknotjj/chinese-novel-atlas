@@ -154,6 +154,6 @@ JSON 数组，元素是以下两种之一：
 ## 6. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
-- 实体卡片简介由 `entities[].desc` / `desc_by_ch` 决定：完整版人物介绍由 `profile-apply` 写入 `desc`，分析期简短简介在未生成完整版时保留；生平检查点不写 `desc` / `desc_by_ch`。
+- 实体卡片简介由 `entities[].desc` / `desc_by_ch` 决定：有 `desc_by_ch` 时，阅读进度未到最后快照章前显示 ≤cutoff 最后一个快照，达到最后快照章后显示完整 `desc`；完整版人物介绍由 `profile-apply` 写入 `desc`，分析期简短简介在未生成完整版时保留；生平检查点不写 `desc` / `desc_by_ch`。
 - 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区。
 - link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，拖动进度滑块时打开的面板即时重算，不显示未来生平。
