@@ -1,9 +1,14 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/record.py 生成，请勿手改。
 """单条实体的合并：字段吸收、时间线排序、簇内主记录与输出记录。"""
 
+import re
 from collections import Counter
 
 from ..names import norm
+from .frequency import freq_count
+
+# desc 里出现这些自述词时仍可能是别名占位桶；不含则视为独立记载（保守）。
+ALIAS_BUCKET_DESC_RE = re.compile(r"化名|外号|绰号|别名|假名|代号|小名|乳名|自称|人称")
 
 
 def new_record(e, source=""):
@@ -104,28 +109,42 @@ def sort_history(hist):
     return sorted(out.values(), key=lambda x: x["ch"])
 
 
-def looks_like_alias_bucket(rec, owner_name):
-    """目标记录只是"别名桶"、还是另有独立记载的人物？
+def _record_refs(rec):
+    refs = {rec.get("id")} | set(rec.get("_ids") or set())
+    refs |= {norm(rec.get("name") or "")}
+    refs |= {norm(a) for a in rec.get("aliases") or [] if isinstance(a, str)}
+    return {x for x in refs if x}
 
-    别名恰好等于别人正名时，两种可能：同一人（主角绰号 = 外人眼中的主角），
-    或两个人（杜东、紫灵仙子）。宁可少并，不可错并，因此：
-    - 目标没有独立简介 → 视为别名桶，沿用旧的自动并簇；
-    - 目标简介里点名了 owner → "别人眼中的 X"这类，仍按别名桶处理；
-    - 其余一律当独立人物，交给 merge_overrides.json 的 merge 白名单裁决。
+
+def has_independent_record(rec, relation_refs=None):
+    """目标记录是否有独立记载，而非纯别名占位桶（替代 desc 点名判定）。
+
+    有 attrs / power_history / lore / collection、或 desc 非空且不含别名桶自述词
+    （化名/外号/绰号等）、或是关系端点 → 独立人物；否则只是纯称呼占位桶，
+    还须通过共现与全文提及频次检查才允许自动并簇。
     """
-    desc = norm(rec.get("desc") or "")
-    if not desc:
+    if rec.get("attrs") or rec.get("power_history") or rec.get("lore") or rec.get("collection"):
         return True
-    own = norm(owner_name or "")
-    return bool(own) and own in desc
+    desc = (rec.get("desc") or "").strip()
+    if desc and not ALIAS_BUCKET_DESC_RE.search(desc):
+        return True
+    if relation_refs and (_record_refs(rec) & relation_refs):
+        return True
+    return False
 
 
-def pick_head(pool, members, canonical):
-    """主记录：出现频次 > 首现章早 > 批次靠前；merge_overrides.json 可覆盖。"""
+def pick_head(pool, members, canonical, name_freqs=None):
+    """主记录：全文提及频次高 > 首现章早 > 批次靠前；merge_overrides.json 可覆盖。
+
+    `name_freqs` 缺省时退回批次摘要命中数 `_freq` 兜底。
+    """
     def rank(i):
         rec = pool[i]
         fc = rec.get("first_ch")
-        return (-rec.get("_freq", 0), fc if isinstance(fc, int) else 10 ** 9, i)
+        fc_key = fc if isinstance(fc, int) else 10 ** 9
+        if name_freqs is not None:
+            return (-freq_count(name_freqs, rec.get("name")), fc_key, i)
+        return (-rec.get("_freq", 0), fc_key, i)
 
     head_i = min(members, key=rank)
     for cluster_id, wanted in (canonical or {}).items():

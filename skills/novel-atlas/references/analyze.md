@@ -259,9 +259,9 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 {"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}
 ```
 
-主记录默认按「出现频次 > 首现章早」选，`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
+主记录默认按「正文全文提及频次高 > 首现章早 > 出现批次早」选（无 `chapters/` 正文时退回批次摘要命中数），`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
-**别名撞上他人正名时不并簇。** 某个实体的 `aliases` 里出现另一个独立实体的正名（A 的别名写着 B 的正名）时，merge 不再顺着别名把 A 并进 B。这类归并在长书上会把无关人物整片吸进主角，且被吸掉的角色再也不会单独成条。默认改为记冲突、两条保持独立：终端打印前几条，`merge-log.json` 的 `summary.alias_name_conflicts` 给总数、`alias_conflicts` 给全部明细。确实是同一个人的，在 `merge_overrides.json` 的 `merge` 里显式写一对即可并簇；目标条目本身没有 `desc`、或 `desc` 里点名了 owner（如「外人眼中的韩立」）这类明显的别名桶，仍按原逻辑自动并簇。
+**别名撞上他人正名时不并簇。** 某个实体的 `aliases` 里出现另一个实体的正名（A 的别名写着 B 的正名）时，merge 不再靠 `desc` 里是否点名 owner 判断别名桶，也不允许借别名↔别名分支或同批共现绕过冲突。默认保守：目标有独立记载（`attrs` / `power_history` / `lore` / `collection`、不含化名/外号/绰号等自述词的 `desc`，或自身是关系端点）、双方同批出现或已 `split`、目标全文提及频次与 owner 主名接近（不低于 owner 主名的 1/10）时，只记冲突、两条保持独立：终端打印前几条，`merge-log.json` 的 `summary.alias_name_conflicts` 给总数、`alias_conflicts` 给全部明细（含 `reason`：`cooccur` / `independent` / `frequency_ratio` / `not_bucket`，以及 `owner_mentions` / `target_mentions` / `cooccur_chapters` 诊断字段）。确实是同一个人的，在 `merge_overrides.json` 的 `merge` 里显式写一对即可并簇（记录 `reason: whitelist`）；仅无独立记载的纯称呼占位桶、无同批共现、且目标正名全文提及频次明显低于 owner 主名（`< 1/10`）时，才按别名桶证据自动并簇（`reason: alias_bucket_evidence`）。
 
 **外貌类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」这种「修饰 + 人称」的复合写法不该成为把两个人连起来的边：两个无关角色各自都有「巨汉」作别名时，会在别名层串成一条链被一起合并。这类写法默认视为泛称，不参与别名并簇。
 

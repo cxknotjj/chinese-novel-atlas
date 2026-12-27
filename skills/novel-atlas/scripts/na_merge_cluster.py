@@ -2,13 +2,18 @@
 """实体的分簇：按 (正名, 类型) 先并，再按别名做 union-find 并簇。
 
 并簇的边界都收在这里：同名同类型视为同一实体、`X氏` 泛名按 group 分开、
-共享别名的实体并簇、别名恰是别人正名时只记冲突、同批同现过的簇不再并。
+共享别名的实体并簇、别名恰是别人正名时按独立记载/共现/全文提及频次判定、
+同批同现过的簇不再并。
 """
 
 from collections import Counter
 
 from ..names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm
-from .record import absorb, looks_like_alias_bucket, new_record
+from .frequency import freq_chapters, freq_count
+from .record import absorb, has_independent_record, new_record
+
+# 别名桶自动并簇要求：目标正名全文提及频次明显低于 owner 主名（< 1/10）。
+ALIAS_BUCKET_MAX_FREQ_RATIO = 0.1
 
 
 def build_pool(batches):
@@ -66,6 +71,7 @@ class UnionFind:
         # 同一批次里同时出场的两个 id 一定是两个人：别名并簇若把这两个簇连起来，
         # 说明这个别名在两人之间共用（父子同姓、同门同称谓……），宁可少并。
         self.sources = [set(e.get("_sources") or set()) for e in pool]
+        self.ids = [{e.get("id")} - {None} | set(e.get("_ids") or set()) for e in pool]
         self.cooccur_blocks = 0
         self.id_to_idx = {}
         for i, e in enumerate(pool):
@@ -79,21 +85,21 @@ class UnionFind:
             x = self.parent[x]
         return x
 
-    def union(self, a, b, force=False, allow_cooccur=False):
+    def union(self, a, b, force=False):
         ra, rb = self.find(a), self.find(b)
         if ra == rb:
             return False
-        ids_a = set(self.pool[ra].get("_ids") or set()) | {self.pool[ra].get("id")}
-        ids_b = set(self.pool[rb].get("_ids") or set()) | {self.pool[rb].get("id")}
+        ids_a, ids_b = self.ids[ra], self.ids[rb]
         if any(x in self.split.get(y, set()) or y in self.split.get(x, set())
                for x in ids_a for y in ids_b):
             return False
-        if not (force or allow_cooccur) and self.sources[ra] & self.sources[rb]:
+        if not force and self.sources[ra] & self.sources[rb]:
             self.cooccur_blocks += 1
             return False
         root = min(ra, rb)
         self.parent[max(ra, rb)] = root
         self.sources[root] = self.sources[ra] | self.sources[rb]
+        self.ids[root] = ids_a | ids_b
         return True
 
     def apply_merge_pairs(self, pairs):
@@ -108,7 +114,43 @@ class UnionFind:
         return clusters
 
 
-def alias_stage(uf, merge_pairs):
+def _split_blocked(uf, a, b):
+    ids_a, ids_b = uf.ids[uf.find(a)], uf.ids[uf.find(b)]
+    return any(x in uf.split.get(y, set()) or y in uf.split.get(x, set())
+               for x in ids_a for y in ids_b)
+
+
+def _pair_whitelisted(merge_pairs, uf, a, b):
+    if not merge_pairs:
+        return False
+    ids_a, ids_b = uf.ids[uf.find(a)], uf.ids[uf.find(b)]
+    return any(
+        (pair[0] in ids_a and pair[1] in ids_b)
+        or (pair[0] in ids_b and pair[1] in ids_a)
+        for pair in merge_pairs
+    )
+
+
+def _canonical_evidence(uf, owner_idx, target_idx, name_freqs, relation_refs):
+    """owner 的别名恰是 target 正名时能否自动并簇；返回 (allowed, reason)。"""
+    if _split_blocked(uf, owner_idx, target_idx):
+        return False, "cooccur"
+    if uf.sources[uf.find(owner_idx)] & uf.sources[uf.find(target_idx)]:
+        return False, "cooccur"
+    if has_independent_record(uf.pool[target_idx], relation_refs):
+        return False, "independent"
+    if name_freqs is None:
+        return False, "not_bucket"
+    owner_mentions = freq_count(name_freqs, uf.pool[owner_idx].get("name"))
+    target_mentions = freq_count(name_freqs, uf.pool[target_idx].get("name"))
+    if owner_mentions <= 0:
+        return False, "not_bucket"
+    if target_mentions >= owner_mentions * ALIAS_BUCKET_MAX_FREQ_RATIO:
+        return False, "frequency_ratio"
+    return True, None
+
+
+def alias_stage(uf, merge_pairs, name_freqs=None, relation_refs=None):
     """第二级：按别名并簇。返回 (merged_alias, alias_merges, alias_conflicts)。"""
     pool = uf.pool
     name_to_idx = {}
@@ -125,54 +167,107 @@ def alias_stage(uf, merge_pairs):
 
     merged_alias = 0
     alias_merges = []
-    alias_conflicts = []
+    pending_conflicts = []  # (owner_idx, target_idx, conflict_dict)
+    whitelisted_logged = set()
+
+    def merge_entry(alias, merged_rec, target_rec, reason):
+        return {
+            "alias": alias,
+            "merged_name": merged_rec.get("name"),
+            "merged_id": merged_rec.get("id"),
+            "target_name": target_rec.get("name"),
+            "target_id": target_rec.get("id"),
+            "reason": reason,
+        }
+
+    def record_conflict(alias, owner_idx, target_idx, reason):
+        owner, target = pool[owner_idx], pool[target_idx]
+        conflict = {
+            "alias": alias,
+            "owner_id": owner.get("id"),
+            "owner_name": owner.get("name"),
+            "owner_first_ch": owner.get("first_ch"),
+            "target_id": target.get("id"),
+            "target_name": target.get("name"),
+            "target_first_ch": target.get("first_ch"),
+            "reason": reason,
+        }
+        if name_freqs is not None:
+            conflict["owner_mentions"] = freq_count(name_freqs, owner.get("name"))
+            conflict["target_mentions"] = freq_count(name_freqs, target.get("name"))
+            co = (freq_chapters(name_freqs, owner.get("name"))
+                  & freq_chapters(name_freqs, target.get("name")))
+            if co:
+                conflict["cooccur_chapters"] = sorted(co)
+        pending_conflicts.append((owner_idx, target_idx, conflict))
+
     for an, owners in alias_owner.items():
         target = name_to_idx.get(an)
-        # 别名↔别名：共用一个（非通用）别名的实体直接并簇。
         members = sorted(owners)
+        third_party = target is not None and target not in owners
+
+        # 别名↔别名：共用非通用别名的实体并簇。若该别名同时是第三方正名，
+        # 双方都要先通过正名冲突检查（独立记载 / 共现 / 频次悬殊），不能借
+        # 别名↔别名分支绕开冲突。
         if len(members) > 1:
+            base = members[0]
             for other in members[1:]:
-                if uf.union(members[0], other):
-                    alias_merges.append({
-                        "alias": an,
-                        "merged_name": pool[other].get("name"),
-                        "merged_id": pool[other].get("id"),
-                        "target_name": pool[members[0]].get("name"),
-                        "target_id": pool[members[0]].get("id"),
-                    })
+                if uf.find(base) == uf.find(other):
+                    continue
+                if third_party:
+                    ok_base = (uf.find(base) == uf.find(target)
+                               or _canonical_evidence(uf, base, target,
+                                                      name_freqs, relation_refs)[0])
+                    ok_other = (uf.find(other) == uf.find(target)
+                                or _canonical_evidence(uf, other, target,
+                                                       name_freqs, relation_refs)[0])
+                    if not (ok_base and ok_other):
+                        continue
+                if uf.union(base, other):
+                    alias_merges.append(merge_entry(an, pool[other], pool[base],
+                                                    "shared_alias"))
                     merged_alias += 1
-        if target is None or target in members:
+
+        if target is None or target in owners:
             continue
-        # 别名恰好是另一个实体的正名：可能是绰号桶（主角绰号=外人眼中的主角），
-        # 也可能是另一个人（杜东、紫灵仙子）。只有"对方没有独立记载"时才按
-        # 别名桶并簇；否则只记冲突，等 merge_overrides.json 的 merge 白名单确认。
-        owner_id = pool[members[0]].get("id")
-        target_id = pool[target].get("id")
-        if not looks_like_alias_bucket(pool[target], pool[members[0]].get("name")):
-            allowed = any(
-                (pair[0] in (owner_id, target_id) and pair[1] in (owner_id, target_id))
-                for pair in merge_pairs
-            )
-            if not allowed:
-                alias_conflicts.append({
-                    "alias": an,
-                    "owner_id": owner_id,
-                    "owner_name": pool[members[0]].get("name"),
-                    "owner_first_ch": pool[members[0]].get("first_ch"),
-                    "target_id": target_id,
-                    "target_name": pool[target].get("name"),
-                    "target_first_ch": pool[target].get("first_ch"),
-                })
+
+        # 别名恰好是另一个实体的正名：逐成员簇与正名目标两两检查，不只查第一个
+        # owner；是否并簇看白名单、共现/split、独立记载与全文提及频次。
+        seen_roots = set()
+        for i in members:
+            if uf.find(i) == uf.find(target):
+                if _pair_whitelisted(merge_pairs, uf, i, target):
+                    key = (an, uf.find(i))
+                    if key not in whitelisted_logged:
+                        whitelisted_logged.add(key)
+                        alias_merges.append(merge_entry(an, pool[i], pool[target],
+                                                        "whitelist"))
+                        merged_alias += 1
                 continue
-        if uf.union(members[0], target, allow_cooccur=True):
-            alias_merges.append({
-                "alias": an,
-                "merged_name": pool[members[0]].get("name"),
-                "merged_id": pool[members[0]].get("id"),
-                "target_name": pool[target].get("name"),
-                "target_id": pool[target].get("id"),
-            })
-            merged_alias += 1
+            root_i = uf.find(i)
+            if root_i in seen_roots:
+                continue
+            seen_roots.add(root_i)
+            if _pair_whitelisted(merge_pairs, uf, i, target):
+                if uf.union(i, target, force=True):
+                    alias_merges.append(merge_entry(an, pool[i], pool[target],
+                                                    "whitelist"))
+                    merged_alias += 1
+                continue
+            allowed, reason = _canonical_evidence(uf, i, target, name_freqs,
+                                                  relation_refs)
+            if not allowed:
+                record_conflict(an, i, target, reason)
+                continue
+            if uf.union(i, target):
+                alias_merges.append(merge_entry(an, pool[i], pool[target],
+                                                "alias_bucket_evidence"))
+                merged_alias += 1
+            else:
+                record_conflict(an, i, target, "cooccur")
+
+    alias_conflicts = [c for i, t, c in pending_conflicts
+                       if uf.find(i) != uf.find(t)]
     return merged_alias, alias_merges, alias_conflicts
 
 

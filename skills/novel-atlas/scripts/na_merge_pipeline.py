@@ -36,6 +36,7 @@ from .cleanup import (drop_dangling_relations, drop_self_battles,
 from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
 from .foreshadows import apply_status, attach_mentions, merge_foreshadows
+from .frequency import collect_candidate_names, count_name_mentions, read_chapter_texts
 from .places import apply_place_overrides, merge_places, read_place_overrides
 from .realms import (PENDING_FILE, apply_pending, apply_power_history, collect_pending,
                      load_realms, merge_pending, order_power_history, pending_status,
@@ -181,8 +182,17 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         # 先留一份干净的副本（否则早期快照会被后批的新值覆盖）。
         snap_batches = copy.deepcopy(batches)
 
+    name_freqs = None
+    if chapters_dir.is_dir():
+        candidate_names = collect_candidate_names(batches)
+        chapter_texts = read_chapter_texts(chapters_dir)
+        if candidate_names and chapter_texts:
+            name_freqs = count_name_mentions(chapter_texts, candidate_names)
+            print(f"  全文提及频次统计 {len(name_freqs)} 个称呼（chapters/）")
+
     ents, id_map, name_map, merge_log = merge_entities(
-        batches, overrides, generated_at="pending", with_names=True)
+        batches, overrides, generated_at="pending", with_names=True,
+        name_freqs=name_freqs)
     ents = normalize_groups(ents)
     # 合并阶段的引用索引：旧 id → 最终 id，正名 → 最终 id（歧义不猜）。
     index = EntityIndex.from_name_map(id_map, name_map)

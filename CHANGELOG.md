@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.44.0 — 2026-12-27
+
+**别名合并改按全文提及频次、独立记载与共现证据判定，废弃 `desc` 别名桶启发式。**
+
+- 新增 `merge/frequency.py`：用 Aho-Corasick 扫描 `chapters/` 正文，统计候选称呼的全文提及次数与出现章集合；`merge.py` 将 `name_freqs` 传入 `merge_entities`，`pick_head` 改按「全文提及频次高 > 首现章早 > 出现批次早」选主记录（无频次时退回批次摘要命中）。
+- 别名恰好是别人正名时不再靠 `desc` 是否点名 owner 判断别名桶，并删除 `allow_cooccur=True` 绕过：白名单强制合并记 `reason: whitelist`；同批共现或 `split` 记 `cooccur`；目标有独立记载（`attrs` / `power_history` / `lore` / `collection` / 非模板自述 `desc` / 关系端点）记 `independent`；纯占位桶但目标全文频次不低于 owner 主名 1/10 记 `frequency_ratio`；无频次证据记 `not_bucket`。仅无独立记载、无共现且频次明显偏低（`< 1/10`）的纯占位桶才自动并簇（`reason: alias_bucket_evidence`）。
+- 别名↔别名共用别名同时是第三方正名时同样先过正名冲突检查；`alias_conflicts` 新增 `reason`、`owner_mentions`、`target_mentions`、`cooccur_chapters` 诊断字段；终端提示补充原因。
+- 真实书回归：`凡人修仙传` 撤掉临时兜底后韩立不再吸收厉飞雨（`性格` 恢复「谨慎、能忍、手段果决」），`e_lifeiyu`/`e_lishixiong` 仍正确归拢；`蛊真人` 8 个旧 `desc` 别名桶簇改记冲突（核心人物不意外碎裂），`merge_overrides.json` 增补 canonical 固定 `e_yanhuang_leize → e_heipao_guxian` 保持角色类型；同步文档、测试与 skill 副本并重建两本书页面。
+
 ## 4.43.0 — 2026-12-27
 
 **`desc_by_ch` 纳入人物档案流程：完整版介绍、按章简介与生平检查点一次生成写回。**

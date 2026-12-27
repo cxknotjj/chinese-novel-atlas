@@ -12,11 +12,16 @@ from novel_atlas.merge.entities import merge_entities, normalize_groups  # noqa:
 from novel_atlas.merge.chapters import merge_chapters  # noqa: E402
 from novel_atlas.merge.cleanup import drop_self_battles  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status, merge_foreshadows  # noqa: E402
+from novel_atlas.merge.frequency import NameFreq, count_name_mentions  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import apply_power_history  # noqa: E402
 from novel_atlas.merge.relations import merge_relations  # noqa: E402
 from novel_atlas.names import is_generic_alias  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
+
+
+def make_freqs(**counts):
+    return {k: NameFreq(count=v, chapters=frozenset({1})) for k, v in counts.items()}
 
 
 class PowerHistoryMergeTest(unittest.TestCase):
@@ -36,15 +41,18 @@ class MergeEntitiesTest(unittest.TestCase):
             ("batch-01.json", {"entities": [
                 {"id": "e_han", "name": "甲", "type": "character", "group": "某宗",
                  "aliases": ["甲老魔"], "first_ch": 2, "desc": "少年"},
-                {"id": "e_old", "name": "甲老魔", "type": "character", "group": "某宗",
-                 "first_ch": 8, "desc": "外人眼中的甲"},
             ]}),
             ("batch-02.json", {"entities": [
                 {"id": "e_han2", "name": "甲", "type": "character", "group": "某宗",
                  "aliases": ["甲跑跑"], "first_ch": 1, "desc": "山村少年，后入某宗"},
             ]}),
+            ("batch-03.json", {"entities": [
+                {"id": "e_old", "name": "甲老魔", "type": "character", "group": "某宗",
+                 "first_ch": 8, "desc": "甲的外号"},
+            ]}),
         ]
-        ents, id_map, log = merge_entities(batches)
+        ents, id_map, log = merge_entities(
+            batches, name_freqs=make_freqs(**{"甲": 1000, "甲老魔": 2, "甲跑跑": 1}))
 
         self.assertEqual(len(ents), 1)
         self.assertEqual(ents[0]["id"], "e_han")
@@ -54,6 +62,7 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(id_map["e_han2"], "e_han")
         self.assertEqual(id_map["e_old"], "e_han")
         self.assertEqual(log["summary"]["output_entities"], 1)
+        self.assertEqual(log["alias_merges"][0]["reason"], "alias_bucket_evidence")
 
     def test_group_follows_latest_batch(self):
         """group 表示当前所属：取最后批次的值，不按早期高频值。"""
@@ -119,6 +128,189 @@ class AliasNameConflictTest(unittest.TestCase):
         ents, _, log = merge_entities(batches)
         self.assertEqual(len(ents), 2)
         self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
+
+
+class FrequencyTest(unittest.TestCase):
+    """全文提及频次：次数、出现章集合，重叠称呼都要数到。"""
+
+    def test_count_mentions_overlapping_names_and_chapters(self):
+        got = count_name_mentions({1: "甲乙甲", 2: "乙"}, ["甲", "乙", "甲乙", "丙"])
+        self.assertEqual(got["甲"].count, 2)
+        self.assertEqual(got["乙"].count, 2)
+        self.assertEqual(got["甲乙"].count, 1)
+        self.assertEqual(got["丙"].count, 0)
+        self.assertEqual(got["甲"].chapters, frozenset({1}))
+        self.assertEqual(got["乙"].chapters, frozenset({1, 2}))
+        self.assertEqual(got["乙"].first_ch, 1)
+        self.assertEqual(count_name_mentions({1: "x"}, []), {})
+
+
+class AliasEvidenceTest(unittest.TestCase):
+    """别名恰好是别人正名时，按独立记载 / 共现 / 全文频次证据判定。"""
+
+    def test_desc_mentioning_owner_is_still_independent(self):
+        # desc 里点名 owner 不再等价于别名桶（厉飞雨「韩立知交」误并回归）。
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的知交，某谷同门",
+                 "attrs": {"性格": "爽直"}},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches, name_freqs=make_freqs(**{"甲": 1000, "阿丙": 5}))
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 1)
+        conflict = log["alias_conflicts"][0]
+        self.assertEqual(conflict["reason"], "independent")
+        self.assertEqual(conflict["owner_mentions"], 1000)
+        self.assertEqual(conflict["target_mentions"], 5)
+
+    def test_same_batch_desc_mentioning_owner_does_not_merge(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_han", "name": "甲", "type": "character",
+             "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+            {"id": "e_bing", "name": "阿丙", "type": "character",
+             "first_ch": 2, "desc": "甲的知交", "attrs": {"性格": "爽直"}},
+        ]})]
+        ents, _, log = merge_entities(batches, name_freqs=make_freqs(**{"甲": 1000, "阿丙": 5}))
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["alias_conflicts"][0]["reason"], "cooccur")
+
+    def test_placeholder_bucket_merges_with_frequency_evidence(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "少年"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的化名"},
+            ]}),
+        ]
+        ents, id_map, log = merge_entities(batches, name_freqs=make_freqs(**{"甲": 1000, "阿丙": 2}))
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(ents[0]["id"], "e_han")
+        self.assertEqual(id_map["e_bing"], "e_han")
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 0)
+        self.assertEqual([m["reason"] for m in log["alias_merges"]],
+                         ["alias_bucket_evidence"])
+
+    def test_placeholder_bucket_without_freqs_is_conservative(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "少年"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的化名"},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        conflict = log["alias_conflicts"][0]
+        self.assertEqual(conflict["reason"], "not_bucket")
+        self.assertNotIn("owner_mentions", conflict)
+
+    def test_placeholder_bucket_with_similar_frequency_does_not_merge(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "少年"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的化名"},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches, name_freqs=make_freqs(**{"甲": 1000, "阿丙": 100}))
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["alias_conflicts"][0]["reason"], "frequency_ratio")
+
+    def test_relation_endpoint_target_is_independent(self):
+        batches = [
+            ("batch-01.json", {
+                "entities": [
+                    {"id": "e_han", "name": "甲", "type": "character",
+                     "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+                ],
+                "relations": [{"s": "e_bing", "t": "e_han", "type": "social"}],
+            }),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的化名"},
+            ]}),
+        ]
+        ents, _, log = merge_entities(batches, name_freqs=make_freqs(**{"甲": 1000, "阿丙": 2}))
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["alias_conflicts"][0]["reason"], "independent")
+
+    def test_all_alias_owners_checked_against_canonical_target(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+            ]}),
+            ("batch-03.json", {"entities": [
+                {"id": "e_yi", "name": "乙", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 3, "desc": "另一位"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的知交", "attrs": {"性格": "爽直"}},
+            ]}),
+        ]
+        ents, _, log = merge_entities(
+            batches, name_freqs=make_freqs(**{"甲": 1000, "乙": 10, "阿丙": 5}))
+        self.assertEqual(len(ents), 3)
+        self.assertEqual(log["summary"]["alias_name_conflicts"], 2)
+        self.assertEqual({c["owner_id"] for c in log["alias_conflicts"]},
+                         {"e_han", "e_yi"})
+        self.assertTrue(all(c["reason"] == "independent"
+                            for c in log["alias_conflicts"]))
+
+    def test_cooccur_chapters_are_recorded_as_diagnostic(self):
+        freqs = {
+            "甲": NameFreq(count=10, chapters=frozenset({1, 2, 3})),
+            "阿丙": NameFreq(count=5, chapters=frozenset({2, 3, 4})),
+        }
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_han", "name": "甲", "type": "character",
+                 "aliases": ["阿丙"], "first_ch": 1, "desc": "主角"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_bing", "name": "阿丙", "type": "character",
+                 "first_ch": 20, "desc": "甲的知交", "attrs": {"性格": "爽直"}},
+            ]}),
+        ]
+        _, _, log = merge_entities(batches, name_freqs=freqs)
+        self.assertEqual(log["alias_conflicts"][0]["cooccur_chapters"], [2, 3])
+
+
+class HeadFrequencyTest(unittest.TestCase):
+    def test_full_text_frequency_outranks_first_ch_for_head(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character",
+                 "aliases": ["阿号"], "first_ch": 10, "desc": "甲"},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_b", "name": "乙", "type": "character",
+                 "aliases": ["阿号"], "first_ch": 2, "desc": "乙"},
+            ]}),
+        ]
+        ents, _, _ = merge_entities(
+            batches, name_freqs=make_freqs(**{"甲": 100, "乙": 5, "阿号": 1}))
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(ents[0]["name"], "甲")
+        # 无频次数据时退回原有 _freq + 首现章兜底。
+        ents2, _, _ = merge_entities(batches)
+        self.assertEqual(ents2[0]["name"], "乙")
 
 
 class GenericAliasTest(unittest.TestCase):
@@ -515,7 +707,9 @@ class EntityFieldTakeoverTest(unittest.TestCase):
                  "first_ch": 2, "last_ch": 4, "desc": "甲的马甲，早已退场，简介更长",
                  "attrs": {"身份": "马甲", "修为": "四转"}}]}),
         ]
-        ents, _, log = merge_entities(batches)
+        # 目标有独立记载，按新策略不自动当别名桶；这里用白名单强制并簇来测主记录吸收规则。
+        ents, _, log = merge_entities(
+            batches, overrides={"merge": [["e_main", "e_mask"]]})
         self.assertEqual(len(ents), 1)
         e = ents[0]
         self.assertEqual(e["name"], "甲")

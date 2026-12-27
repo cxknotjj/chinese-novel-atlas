@@ -16,14 +16,25 @@ from .cluster import UnionFind, alias_stage, build_pool, split_failures
 from .overrides import canonical_map, merge_pairs, split_map
 from .record import build_head, collect_realm_vals, pick_head
 
+CONFLICT_REASON_TEXT = {
+    "cooccur": "同批出现或已 split",
+    "independent": "目标有独立记载",
+    "frequency_ratio": "目标提及频次与主名接近",
+    "not_bucket": "无全文提及频次证据",
+}
 
-def merge_entities(batches, overrides=None, generated_at="", with_names=False):
+
+def merge_entities(batches, overrides=None, generated_at="", with_names=False,
+                   name_freqs=None):
     """按 (正名, 类型) 归并，再按别名做第二级归并。返回 (entities, id_map, merge_log)。
 
     `with_names=True` 时多返回 `name_map`（正名 → 最终 id，供引用解析用）。
     值为 None 表示该正名同时对应多个实体，不猜。
 
     `generated_at` 由调用方传入稳定值（内容哈希），保证同输入重复合并字节一致。
+
+    `name_freqs` 是 `merge.frequency.count_name_mentions` 的全文提及频次；
+    不传时（如纯单测或 catalog 预览）跳过频次门槛，别名桶保守不自动并。
 
     `overrides` 来自 merge_overrides.json：
       merge     [[id, id], ...]      强制并簇
@@ -33,10 +44,25 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
     overrides = overrides or {}
     pool, name_merges = build_pool(batches)
 
+    relation_refs = set()
+    for _source, batch in batches or []:
+        if not isinstance(batch, dict):
+            continue
+        for rel in batch.get("relations") or []:
+            if not isinstance(rel, dict):
+                continue
+            for key in ("s", "t"):
+                val = rel.get(key)
+                if isinstance(val, str) and val.strip():
+                    raw = val.strip()
+                    relation_refs.add(raw)
+                    relation_refs.add(norm(raw))
+
     pairs = merge_pairs(overrides)
     uf = UnionFind(pool, split_map(overrides))
     uf.apply_merge_pairs(pairs)
-    merged_alias, alias_merges, alias_conflicts = alias_stage(uf, pairs)
+    merged_alias, alias_merges, alias_conflicts = alias_stage(
+        uf, pairs, name_freqs=name_freqs, relation_refs=relation_refs)
 
     clusters = uf.groups()
     split_failed = split_failures(uf, overrides.get("split"))
@@ -54,7 +80,7 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
     for root, members in sorted(clusters.items(), key=lambda kv: min(kv[1])):
         members = sorted(members)
         realm_vals = collect_realm_vals(pool, members)
-        head_i = pick_head(pool, members, canonical_overrides)
+        head_i = pick_head(pool, members, canonical_overrides, name_freqs=name_freqs)
         head = build_head(pool, members, head_i)
         ids = set(head.pop("_ids", set()))
         head.pop("_groups", None)
@@ -109,10 +135,12 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False):
         print(f"  别名归并 {merged_alias} 组（同一实体在不同批次用了不同名字）")
     if alias_conflicts:
         print(f"  别名跨实体冲突 {len(alias_conflicts)} 处（别名是别人的正名，未并簇；"
+              f"目标有独立记载或提及频次不足才未按别名桶自动并入，"
               f"确属同一人请写进 merge_overrides.json 的 merge 白名单）")
         for c in alias_conflicts[:5]:
+            why = CONFLICT_REASON_TEXT.get(c.get("reason"), c.get("reason") or "")
             print(f"    {c['owner_name']}({c['owner_id']}) 的别名「{c['alias']}」"
-                  f"= {c['target_name']}({c['target_id']}) 的正名")
+                  f"= {c['target_name']}({c['target_id']}) 的正名（{why}）")
     if split_failed:
         print(f"  split 未生效 {len(split_failed)} 组（仍在同一个实体里）：")
         for f in split_failed[:5]:
