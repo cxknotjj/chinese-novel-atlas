@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.45.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.46.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](tests/)
@@ -33,7 +33,7 @@ One `atlas/` archive projects into nine main views — overview, character graph
 - **Foreshadowing**: chapter-number axis (1 → total chapters) marking plant, last mention and payoff positions, with hatched silence spans.
 - **Collections (optional, custom extraction targets)**: when analysing a book you can name the categories you care most about (e.g. Gu worms, beasts, imperial weapons); the agent fills in extraction rules, examples, fields and enums into `collections.json` (or you pre-write `collections.request.json` with the category list). The page adds a Collections view with one tab per category, filtering by declared fields, sorting by first chapter or a field, pagination, and truncation by reading progress. Without a declaration the default fixed types stay and no Collections view is emitted.
 - **Custom background image**: pass your own image with `--bg-image <path>` at build time for a full-page ink-wash backdrop (fixed layer, multiply blend at 20% opacity, right-docked 46%, full width on narrow screens, vertical framing `center 4%`); it also hides the hero ink-wash. Off by default and never bundled.
-- **Progress-aware bios & life timeline (optional)**: with `out/mentions-NN.json` paragraph mention batches and `brief.py`, rolling 50-chapter checkpoints produce spoiler-checked life summaries, and `profile-pack / profile-apply` generate a character profile in one write (full `desc` plus optional `briefs` checkpoints); the detail panel's description falls back to the latest visible life summary, entities with visible checkpoints show a life-timeline section, and books/entities without briefs stay unchanged (see `references/brief.md`).
+- **Progress-aware bios & life timeline (optional)**: with `out/mentions-NN.json` paragraph mention batches and `brief.py`, a first-appearance checkpoint followed by rolling 50-chapter checkpoints produce spoiler-checked life summaries, and `profile-pack / profile-apply` generate a character profile in one write (full `desc` plus optional `briefs` checkpoints); the detail panel's description falls back to the latest visible life summary, entities with visible checkpoints show a life-timeline section, and books/entities without briefs stay unchanged (see `references/brief.md`).
 - **Shared**: cross-view search from the top bar (characters / aliases / places / concepts / foreshadowing; future hits only reveal the unlock chapter); every conclusion links back to `chN[:pM]` source text; `?view=` / `?cutoff=` URLs are shareable; the reading `cutoff` applies to every view; 390px mobile layout; pagers sit at the bottom of paged views.
 
 ---

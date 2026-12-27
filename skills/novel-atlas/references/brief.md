@@ -54,9 +54,11 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 
 ## 3. 生平检查点：`brief.py pack / apply / show`
 
-每 50 章一个检查点（窗口大小 `--window` 可调，默认 50），固定循环：**`pack` → agent 只读证据包写检查点 JSON 数组 → `apply` 校验写回**。父 agent 可按目标角色分派子 agent 并行跑各自负责角色，由父 agent 单点 `apply`。
+首个检查点固定在角色首次登场章（`window = [first_ch, first_ch]`，只写登场时读者已知的信息），此后每 50 章一个检查点（窗口大小 `--window` 可调，默认 50）；固定循环：**`pack` → agent 只读证据包写检查点 JSON 数组 → `apply` 校验写回**。父 agent 可按目标角色分派子 agent 并行跑各自负责角色，由父 agent 单点 `apply`。
 
 ```bash
+python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to <首次登场章> --window 1 --out pack-first.json
+python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" apply --in ckpt-first.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to 50 --out pack-050.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" apply --in ckpt-050.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to 100 --out pack-100.json
@@ -65,8 +67,8 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 ### 窗口怎么算
 
-- `pack` 找该实体在 atlas `entity_briefs` 中 `cp.ch < up_to` 的最近检查点 `prev`：窗口起点 `from = prev.ch + 1`（无 `prev` 时 `max(1, up_to - window + 1)`），终点 `to = up_to`。
-- 标准滚动：先 `--up-to 50`（窗口 `1–50`），apply 后 `--up-to 100` 自动得到窗口 `51–100` 并带上 ch=50 检查点的 `previous.summary`。
+- `pack` 找该实体在 atlas `entity_briefs` 中 `cp.ch < up_to` 的最近检查点 `prev`：窗口起点 `from = prev.ch + 1`；若 `prev` 是首现检查点（`window = [ch, ch]` 单章窗口）或无 `prev`，则 `from = max(1, up_to - window + 1)`，让下一窗口回到常规 50 章对齐，避免 `prev.ch + 1` 造成非对齐边界。
+- 标准滚动：先 `--up-to <first_ch> --window 1` 取窗口 `[first_ch, first_ch]`（首现检查点，从首次登场章起简介即非空），apply 后 `--up-to 50`（窗口 `1–50`，带上首现概要）、`--up-to 100`（窗口 `51–100`）依次滚动。首现检查点的 `ch` 应等于角色 `first_ch`；若存量书 `first_ch` 有明显噪声，先按原文首次出现修正 `first_ch` 与对应批次记录再补。
 - 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算结果默认不落盘。
 
 ### 证据包内容与预算降级
@@ -151,7 +153,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" profile-apply --i
 
 JSON 数组，元素是以下两种之一：
 
-- 检查点：`{entity, ch, window, summary, coords?}`（50 章窗口对齐）
+- 检查点：`{entity, ch, window, summary, coords?}`（首现单章窗口或 50 章窗口对齐）
 - 人物档案：`{entity, desc}`（完整版人物介绍，character，≤150 字）
 
 `brief.py apply` 只改检查点并保留 profile；`profile-apply` 同时写 profile 与传入的 `briefs` 并保留已有检查点；两者都原子写回。
@@ -159,6 +161,6 @@ JSON 数组，元素是以下两种之一：
 ## 6. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
-- 实体卡片简介：有生平检查点的实体，投影时简介取 ≤cutoff 的最后一条 `summary`（还没读到第一条概要时为空串），其余实体显示 `entities[].desc` 并标「简介含全书信息」；完整版人物介绍由 `profile-apply` 写入 `desc`（也可随档案一起写入 `briefs`），分析期简短简介在未生成完整版时保留；生平检查点不写 `desc`。
+- 实体卡片简介：有生平检查点的实体，投影时简介取 ≤cutoff 的最后一条 `summary`（按首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时仍为空串），其余实体显示 `entities[].desc` 并标「简介含全书信息」；完整版人物介绍由 `profile-apply` 写入 `desc`（也可随档案一起写入 `briefs`），分析期简短简介在未生成完整版时保留；生平检查点不写 `desc`。
 - 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区。
 - link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，拖动进度滑块时打开的面板即时重算，不显示未来生平。

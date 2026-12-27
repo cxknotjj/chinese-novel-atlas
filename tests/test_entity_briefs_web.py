@@ -176,5 +176,42 @@ class BriefProjectionParityTest(unittest.TestCase):
             self.assertEqual(js, want, f"cutoff={cutoff} 两端简介/检查点不一致")
 
 
+    def test_first_checkpoint_desc_matches_python_at_first_appearance(self):
+        data = {
+            "meta": {"title": "虚构书", "chapters": 60, "coverage": {"chapters_done": 60}},
+            "chapters": [{"ch": i} for i in range(1, 61)],
+            "entities": [{"id": "e1", "name": "甲修", "first_ch": 3, "type": "character"}],
+            "relations": [], "foreshadows": [], "knowledge": [], "places": [],
+            "concepts": [], "realms": [], "volumes": [],
+            "entity_briefs": [
+                {"entity": "e1", "ch": 3, "window": [3, 3],
+                 "summary": "初登场：甲修在甲洲山村练剑", "coords": ["ch3:p1"]},
+                {"entity": "e1", "ch": 50, "window": [1, 50],
+                 "summary": "前五十章甲修随师门历练", "coords": ["ch20:p1"]},
+            ],
+        }
+        data["entities"][0]["desc"] = "全书视角的甲修介绍"
+        pure = self.pure_js()
+        for cutoff in (2, 3, 5, 50):
+            js = self.run_node(
+                cut_fn_source() + "\n" + pure
+                + "\nconst full = " + json.dumps(data, ensure_ascii=False) + ";"
+                + f"\nconst out = cutForReader(full, {cutoff});"
+                + f"\nout.entity_briefs = cutBriefsForReader(full.entity_briefs, {cutoff});"
+                + f"\napplyBriefDesc(out, full.entity_briefs, {cutoff});"
+                + "\nprocess.stdout.write(JSON.stringify({ids: out.entities.map(e => e.id),"
+                + " desc: out.entities[0] ? out.entities[0].desc : null,"
+                + " state: out.entities[0] ? out.entities[0]._text_safety.desc : null}));")
+            py = filter_data(data, cutoff)
+            want = {"ids": [e["id"] for e in py["entities"]],
+                    "desc": py["entities"][0]["desc"] if py["entities"] else None,
+                    "state": py["entities"][0]["_text_safety"]["desc"] if py["entities"] else None}
+            self.assertEqual(js, want, f"cutoff={cutoff} 首现检查点简介不一致")
+            if cutoff == 2:
+                self.assertEqual(js["ids"], [], "首现前实体不可见")
+            elif cutoff in (3, 5):
+                self.assertEqual(js["desc"], "初登场：甲修在甲洲山村练剑")
+
+
 if __name__ == "__main__":
     unittest.main()

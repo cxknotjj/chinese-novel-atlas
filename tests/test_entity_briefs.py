@@ -159,6 +159,32 @@ class PackAndValidateTest(unittest.TestCase):
             self.assertIn("p", p["coordinate"])
         self.assertEqual([c["ch"] for c in a["chapters"]], list(range(1, 51)))
 
+    def test_pack_after_first_appearance_checkpoint_aligns_next_window(self):
+        data = copy.deepcopy(self.data)
+        data["entity_briefs"] = [{
+            "entity": "e_jia", "ch": 1, "window": [1, 1],
+            "summary": "初登场：甲修在甲洲山村练剑", "coords": ["ch1:p1"],
+        }]
+        p50 = build_pack(data, self.chars, "e_jia", 50)
+        self.assertEqual(p50["window"], [1, 50])
+        self.assertTrue(p50["is_checkpoint"])
+        self.assertEqual(p50["previous"], {"ch": 1, "summary": "初登场：甲修在甲洲山村练剑"})
+
+        data2 = copy.deepcopy(self.data)
+        data2["entity_briefs"] = [{
+            "entity": "e_yi", "ch": 3, "window": [3, 3],
+            "summary": "初登场：乙修在村口", "coords": ["ch3:p1"],
+        }]
+        p50b = build_pack(data2, self.chars, "e_yi", 50)
+        self.assertEqual(p50b["window"], [1, 50])
+        self.assertTrue(p50b["is_checkpoint"])
+        data2["entity_briefs"].append({
+            "entity": "e_yi", "ch": 50, "window": [1, 50],
+            "summary": "前五十章概要", "coords": ["ch6:p2"],
+        })
+        p100 = build_pack(data2, self.chars, "e_yi", 100)
+        self.assertEqual(p100["window"], [51, 100])
+
     def test_pack_uses_previous_summary_and_tail_window(self):
         data = copy.deepcopy(self.data)
         data["entity_briefs"] = [dict(valid_checkpoint(50, [1, 50]), summary="前五十章概要")]
@@ -190,6 +216,14 @@ class PackAndValidateTest(unittest.TestCase):
             build_pack(self.data, self.chars, "e_jia", 0)
         with self.assertRaises(ValueError):
             build_pack(self.data, self.chars, "e_jia", 50, window=0)
+
+    def test_first_appearance_checkpoint_passes(self):
+        norm, problems = validate_checkpoints(
+            self.data, self.chars,
+            [valid_checkpoint(1, [1, 1], summary="初登场：甲修在村里练剑", coords=["ch1:p1"])],
+            chapters_total=110)
+        self.assertEqual(problems, [], problems)
+        self.assertEqual(norm[0]["window"], [1, 1])
 
     def test_valid_checkpoint_passes_and_normalizes_entity(self):
         norm, problems = validate_checkpoints(self.data, self.chars, [valid_checkpoint(10)],
@@ -315,6 +349,30 @@ class BriefApplyAndCliTest(unittest.TestCase):
         r4 = run_cli("brief.py", "--book", str(self.book), "apply", "--in", str(in_file), "--json")
         self.assertEqual(r4.returncode, 1)
         self.assertEqual(json.loads(r4.stdout)["status"], "needs_attention")
+
+    def test_first_checkpoint_fills_desc_from_first_appearance(self):
+        n, problems = apply_briefs(self.book, [
+            valid_checkpoint(1, [1, 1], summary="初登场：甲修在村里练剑", coords=["ch1:p1"]),
+            valid_checkpoint(10, [1, 10], summary="前十章甲修在甲盟修行"),
+            valid_checkpoint(3, [3, 3], entity="e_yi", summary="初登场：乙修在村口",
+                             coords=["ch3:p1"]),
+        ])
+        self.assertEqual((n, problems), (3, []))
+        data = load_atlas(self.book, ALL_DOMAINS)
+        data["relations"] = []
+        p1 = filter_data(data, 1)
+        jia1 = next(e for e in p1["entities"] if e["id"] == "e_jia")
+        self.assertEqual(jia1["desc"], "初登场：甲修在村里练剑")
+        self.assertEqual(jia1["_text_safety"]["desc"], "safe")
+        self.assertNotIn("e_yi", [e["id"] for e in p1["entities"]])
+        p5 = filter_data(data, 5)
+        jia5 = next(e for e in p5["entities"] if e["id"] == "e_jia")
+        self.assertEqual(jia5["desc"], "初登场：甲修在村里练剑")
+        yi5 = next(e for e in p5["entities"] if e["id"] == "e_yi")
+        self.assertEqual(yi5["desc"], "初登场：乙修在村口")
+        p10 = filter_data(data, 10)
+        jia10 = next(e for e in p10["entities"] if e["id"] == "e_jia")
+        self.assertEqual(jia10["desc"], "前十章甲修在甲盟修行")
 
     def test_filter_data_cuts_briefs_and_uses_summary_as_desc(self):
         apply_briefs(self.book, [valid_checkpoint(10), valid_checkpoint(20, [11, 20])])

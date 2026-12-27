@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.45.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.46.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)
@@ -79,7 +79,7 @@
 - **伏笔**：章号轴（1 → 总章数）标出埋设、最近提及、回收位置与沉默区斜纹。
 - **图鉴（可选，自定义抽取对象）**：拆书时可指定自己最在意的类别（如「蛊虫」「妖兽」「帝兵」），由 agent 补全抽取口径、示例、字段与枚举写入 `collections.json`（也可预写 `collections.request.json` 列出类别）；页面按类别分 tab，支持按声明字段筛选、按首现章或字段排序、分页，并随阅读进度截断。不声明则只有默认固定类型、不产出此视图。
 - **自定义背景图**：构建时用 `--bg-image <图片>` 传入自定义图片。
-- **按进度生平与完整版人物介绍（可选、按目标角色）**：分析期只保留 `character` 的段落提及索引 `out/mentions-NN.json`，批次 `desc` 只写简短客观简介；需要时按书根 `bio_targets.json` 目标角色运行 `brief.py`：`pack/apply` 生成每 50 章的生平检查点，`profile-pack/profile-apply` 一次生成人物档案（完整版 `desc` 与可选一起写回的 `briefs` 检查点），覆盖 `entities[].desc`；实体「简介」在阅读进度下取最近一条生平概要；未生成的书与角色保持原样（流程见 `references/brief.md`）。
+- **按进度生平与完整版人物介绍（可选、按目标角色）**：分析期只保留 `character` 的段落提及索引 `out/mentions-NN.json`，批次 `desc` 只写简短客观简介；需要时按书根 `bio_targets.json` 目标角色运行 `brief.py`：`pack/apply` 先生成首次登场章的首现检查点、再生成每 50 章的生平检查点，`profile-pack/profile-apply` 一次生成人物档案（完整版 `desc` 与可选一起写回的 `briefs` 检查点），覆盖 `entities[].desc`；实体「简介」在阅读进度下取最近一条生平概要；未生成的书与角色保持原样（流程见 `references/brief.md`）。
 - **通用**：顶部跨视图搜索（人物 / 别名 / 地点 / 概念 / 伏笔，命中未来内容只提示解锁章）；结论可回到 `chN[:pM]` 原文；`?view=` / `?cutoff=` 地址可分享；阅读进度 `cutoff` 。
 
 ---

@@ -218,7 +218,15 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     ent_obj = next(e for e in ents if e.get("id") == eid)
 
     prev = find_previous_checkpoint(data.get("entity_briefs"), eid, up_to)
-    w_from = (prev["ch"] + 1) if prev else max(1, up_to - window + 1)
+    prev_win = prev.get("window") if prev else None
+    prev_is_first = bool(prev and isinstance(prev_win, list) and len(prev_win) == 2
+                         and prev_win[0] == prev_win[1] == prev.get("ch"))
+    if prev and not prev_is_first:
+        w_from = prev["ch"] + 1
+    else:
+        # 无上一检查点，或上一检查点是首现检查点（单章窗口）：按常规窗口对齐，
+        # 避免 prev.ch + 1 把下一窗口切成非对齐长度而通不过检查点边界校验。
+        w_from = max(1, up_to - window + 1)
     w_to = up_to
     size = w_to - w_from + 1
     is_checkpoint = size > 0 and w_to % size == 0

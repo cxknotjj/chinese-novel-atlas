@@ -65,7 +65,7 @@
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `attrs`，取 ≤cutoff 最大章快照。
 实体的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的实体，简介取 ≤cutoff 的最后一条
-`summary`（还没读到第一条概要时为空串）；没有生平的实体沿用全书视角 `desc`。
+`summary`（按首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时为空串）；没有生平的实体沿用全书视角 `desc`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
@@ -695,9 +695,9 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
 
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
-- **`entity_briefs`**（list，atlas 切片只含 50 章检查点，按 `(entity, ch)` 排序）：
+- **`entity_briefs`**（list，atlas 切片只含首现单章与 50 章检查点，按 `(entity, ch)` 排序）：
   - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc`**）；实体面板的「简介」在投影时取 ≤cutoff 的最后一条 `summary`，没有检查点的实体退回全书视角 `desc`；
+  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc`**）；实体面板的「简介」在投影时取 ≤cutoff 的最后一条 `summary`，没有检查点的实体退回全书视角 `desc`；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
   - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 `briefs` 数组把检查点一起原子写回。`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁，并用最后一条概要替换实体简介。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
