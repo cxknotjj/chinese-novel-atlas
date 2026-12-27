@@ -19,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.lint import check_mentions  # noqa: E402
+from novel_atlas.names import entity_id  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 from novel_atlas.store import (OPTIONAL_SLICES, SLICES, check_atlas,  # noqa: E402
                                load_atlas, read_slice, write_atlas)
@@ -200,6 +201,22 @@ class MentionLintTest(unittest.TestCase):
         _, _, codes, _ = self.check({"mentions": [{"entity": "e_jia", "match": "name", "coords": []}]})
         self.assertIn("mention_evidence_required", codes)
 
+    def test_idless_batch_entity_resolves_by_name_and_derived_id(self):
+        ents = [{"id": None, "name": "甲修", "type": "character",
+                 "aliases": [], "first_ch": 1}]
+        batches = [("batch-01.json", {"entities": ents})]
+        known = EntityIndex.from_batches(batches)
+        doc = {"mentions": [
+            {"entity": "甲修", "match": "name", "coords": ["ch1:p1"]},
+            {"entity": entity_id("甲修", "character"), "match": "name",
+             "coords": ["ch1:p1"]},
+        ]}
+        records = []
+        errs, _ = check_mentions(doc, {"chapters_found": 30}, self.book / "chapters",
+                                 records, known=known, entities=ents, batch_index=1)
+        codes = {r["code"] for r in records if r["level"] == "error"}
+        self.assertEqual(errs, [], f"unexpected errors: {errs}; codes={codes}")
+
 
 class MentionCliAndMergeTest(unittest.TestCase):
     def setUp(self):
@@ -265,6 +282,35 @@ class MentionCliAndMergeTest(unittest.TestCase):
         r2 = run_cli("merge.py", "--book", str(self.book), "--json")
         self.assertEqual(r2.returncode, 1, r2.stdout + r2.stderr)
         self.assertEqual((self.book / "atlas" / "manifest.json").read_bytes(), old_manifest)
+
+    def test_idless_entity_mentions_lint_and_merge(self):
+        book = Path(self.tmp.name) / "idless"
+        book.mkdir()
+        write_chapters(book, 30)
+        out = book / "out"
+        out.mkdir()
+        b1 = {
+            "entities": [{"id": None, "name": "甲修", "type": "character",
+                          "aliases": [], "first_ch": 1}],
+            "relations": [], "foreshadows": [], "realms": [], "places": [], "concepts": [],
+            "chapters": [{"ch": i, "summary": "甲修走进山门"}
+                         for i in range(1, 11)],
+        }
+        (out / "batch-01.json").write_text(json.dumps(b1, ensure_ascii=False), encoding="utf-8")
+        derived = entity_id("甲修", "character")
+        (out / "mentions-01.json").write_text(json.dumps({"mentions": [
+            {"entity": "甲修", "match": "name", "coords": ["ch1:p1"]},
+            {"entity": derived, "match": "name", "coords": ["ch1:p1"]},
+        ]}, ensure_ascii=False), encoding="utf-8")
+        r = run_cli("lint_batch.py", "--book", str(book), "--batch", "mentions-01",
+                    "--json", "--no-log")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(json.loads(r.stdout)["ok"])
+        r2 = run_cli("merge.py", "--book", str(book), "--json")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        em = read_slice(book, "entity_mentions")
+        self.assertEqual([row["entity"] for row in em], [derived])
+        self.assertEqual({c for it in em[0]["items"] for c in it["coords"]}, {"ch1:p1"})
 
 
 if __name__ == "__main__":

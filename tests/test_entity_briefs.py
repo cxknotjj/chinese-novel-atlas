@@ -262,6 +262,17 @@ class PackAndValidateTest(unittest.TestCase):
         codes, _ = self.codes([valid_checkpoint(10, summary="甲修后来成为长老")])
         self.assertIn("brief_spoiler_text", codes)
 
+    def test_checkpoint_ch_exceeds_total_chapters_rejected(self):
+        _, problems = validate_checkpoints(
+            self.data, self.chars, [valid_checkpoint(50, [1, 50])],
+            chapters_total=12)
+        self.assertIn("brief_ch_out_of_range", {p["code"] for p in problems})
+
+    def test_pack_rejects_up_to_beyond_total_chapters(self):
+        with self.assertRaises(ValueError) as ctx:
+            build_pack(self.data, self.chars, "e_jia", 120)
+        self.assertIn("总章数", str(ctx.exception))
+
     def test_apply_rejects_duplicate_checkpoint_in_batch_and_non_list(self):
         codes, _ = self.codes([valid_checkpoint(10), valid_checkpoint(10)])
         self.assertIn("brief_duplicate_checkpoint", codes)
@@ -371,6 +382,19 @@ class BriefApplyAndCliTest(unittest.TestCase):
         jia10 = next(e for e in filter_data(data, 10)["entities"] if e["id"] == "e_jia")
         self.assertEqual(jia10["desc"], valid_checkpoint(10, [1, 10])["summary"])
         self.assertEqual(jia10["_text_safety"]["desc"], "safe")
+
+    def test_apply_rejects_checkpoint_beyond_total_chapters(self):
+        # 样例书 meta.chapters = 30；ch=40 的合法对齐窗口也必须被拒
+        n, problems = apply_briefs(self.book, [valid_checkpoint(40, [1, 40])])
+        self.assertEqual(n, 0)
+        self.assertIn("brief_ch_out_of_range", {p["code"] for p in problems})
+        self.assertFalse((self.book / "entity_briefs.json").exists())
+
+    def test_pack_cli_rejects_up_to_beyond_total_chapters(self):
+        r = run_cli("brief.py", "--book", str(self.book), "pack", "--entity", "甲修",
+                    "--up-to", "50", "--json")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("总章数", r.stdout + r.stderr)
 
     def test_filter_data_cuts_briefs_and_uses_summary_as_desc(self):
         apply_briefs(self.book, [valid_checkpoint(10), valid_checkpoint(20, [11, 20])])
@@ -566,6 +590,9 @@ class BriefApplyAndCliTest(unittest.TestCase):
             ([{"entity": "e_jia", "desc": "甲修",
                "briefs": [valid_checkpoint(1, [1, 1])]}],
              "brief_first_checkpoint_reserved"),
+            ([{"entity": "e_jia", "desc": "甲修",
+               "briefs": [valid_checkpoint(150, [101, 150])]}],
+             "brief_ch_out_of_range"),
         ]
         for items, code in cases:
             with self.subTest(code=code):

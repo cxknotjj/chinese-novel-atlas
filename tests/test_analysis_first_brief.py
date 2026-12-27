@@ -305,6 +305,39 @@ class AnalysisBriefMergeTest(unittest.TestCase):
         self.assertFalse((book / "atlas").exists())
         self.assertFalse((book / "entity_briefs.json").exists())
 
+    def test_merge_error_message_uses_actual_brief_filename(self):
+        book = self.root / "fname"
+        book.mkdir()
+        write_book(book, with_briefs=True)
+        path = book / "out" / "briefs-01.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["briefs"][0]["entity"] = "不存在"
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        r = run_cli("merge.py", "--book", str(book))
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("briefs-01.json", out)
+        self.assertNotIn("briefs-1.json", out)
+
+    def test_validate_rejects_checkpoint_beyond_chapter_total(self):
+        book = self.root / "range"
+        book.mkdir()
+        write_book(book, with_briefs=True)
+        r = run_cli("merge.py", "--book", str(book), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = load_atlas(book, ALL_DOMAINS)
+        data["entity_briefs"] = [{
+            "entity": "e_jia", "ch": 30, "window": [1, 30],
+            "summary": "超出全书章数的检查点", "coords": [],
+        }]
+        write_atlas(book, data)
+        r2 = run_cli("validate.py", "--book", str(book), "--json")
+        self.assertEqual(r2.returncode, 1, r2.stdout + r2.stderr)
+        out = json.loads(r2.stdout)
+        self.assertTrue(out["errors"])
+        self.assertTrue(any("总章数" in e["message"] or "超过" in e["message"]
+                            for e in out["errors"]), out["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

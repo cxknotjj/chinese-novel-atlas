@@ -218,6 +218,21 @@ def check_enums_and_lengths(data, report):
             report.err("枚举", f"设定 {c.get('id')} kind 越界：{c.get('kind')}")
 
 
+def check_entity_briefs(data, report, chapters_dir=None):
+    """可选 entity_briefs 切片：复用检查点校验（分析期首现检查点允许）。"""
+    items = data.get("entity_briefs")
+    if not items:
+        return
+    from novel_atlas.briefs.core import validate_checkpoints
+    meta = data.get("meta") or {}
+    total = meta.get("chapters")
+    total = total if isinstance(total, int) and not isinstance(total, bool) else None
+    _, problems = validate_checkpoints(
+        data, chapters_dir, items, chapters_total=total)
+    for p in problems:
+        report.err("字段", p["message"], detail_code=p["code"])
+
+
 def check_volumes(data, report):
     """卷。"""
     vols = data.get("volumes") or []

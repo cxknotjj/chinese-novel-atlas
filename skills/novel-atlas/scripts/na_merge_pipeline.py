@@ -169,13 +169,13 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 首现简介批次 briefs-NN.json：与主批次同套 lint 规则，有 error 拒绝合并。
     if brief_docs:
         known_all = EntityIndex.from_batches(batches, include_domains=True)
-        for bnum, bdoc in brief_docs:
+        for bnum, bname, bdoc in brief_docs:
             entries = collect_brief_entries(batches, upto=bnum)
             errs, _ = _briefs_lint(
                 bdoc, cm, chapters_dir if chapters_dir.is_dir() else None, None,
                 known=known_all, entries=entries, batch_index=bnum)
             if errs:
-                problems.append((f"briefs-{bnum}.json", errs))
+                problems.append((bname, errs))
     if problems:
         if allow_lint_errors:
             print(f"批次复查：{len(problems)} 个批次有 lint error，"
@@ -190,7 +190,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             raise SystemExit(1)
     # 新式批次（同批号有 briefs-NN.json）残留的 desc 不再进产物；存量老批次没有
     # briefs 文件时保留既有 desc 合并，避免把已分析书的全书简介一次清空。
-    brief_nums = {num for num, _ in brief_docs}
+    brief_nums = {num for num, _name, _doc in brief_docs}
     if brief_nums:
         stripped = strip_residual_desc(batches, brief_nums)
         if stripped:

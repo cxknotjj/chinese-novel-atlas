@@ -49,6 +49,7 @@ def validate(data, report, chunk_meta=None, book=None):
     schema.check_foreshadow_status(data, report)
     # 枚举 / 长度 / 字段形态
     schema.check_enums_and_lengths(data, report)
+    schema.check_entity_briefs(data, report, book / "chapters" if book else None)
 
     # 证据坐标与原文片段，空间关系复用同一份章文本
     checker = evidence.check(data, report, meta, book)

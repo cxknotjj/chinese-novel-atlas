@@ -132,7 +132,7 @@ def merge_analysis_briefs(brief_docs, batches, ents, places, concepts, id_map):
         return fid if fid in final_ent else None
 
     incoming = []
-    for _num, doc in brief_docs or []:
+    for _num, _name, doc in brief_docs or []:
         for item in (doc or {}).get("briefs") or []:
             if not isinstance(item, dict):
                 continue

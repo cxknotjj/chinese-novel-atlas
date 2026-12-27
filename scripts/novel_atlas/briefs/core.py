@@ -217,6 +217,9 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
         raise ValueError("--window 必须是正整数")
     if not _is_int(budget_chars) or budget_chars < 1:
         raise ValueError("--budget-chars 必须是正整数")
+    chapters_total = (data.get("meta") or {}).get("chapters")
+    if _is_int(chapters_total) and chapters_total > 0 and up_to > chapters_total:
+        raise ValueError(f"--up-to {up_to} 超过全书总章数 {chapters_total}")
 
     ents = data.get("entities") or []
     eid = EntityIndex.from_entities(ents).ref(entity_ref, ENTITY_FORMS)
@@ -371,6 +374,9 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
 
         ch = item.get("ch")
         ch_ok = _is_int(ch) and ch > 0
+        if ch_ok and _is_int(chapters_total) and chapters_total > 0 and ch > chapters_total:
+            add("brief_ch_out_of_range",
+                f"{where} 的 ch={ch} 超过全书总章数 {chapters_total}")
         window = item.get("window")
         w_ok = (isinstance(window, list) and len(window) == 2
                 and _is_int(window[0]) and _is_int(window[1]))

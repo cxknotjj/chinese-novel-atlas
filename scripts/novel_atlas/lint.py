@@ -613,15 +613,20 @@ def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=N
     if not isinstance(chapters_total, int):
         chapters_total = len(meta.get("chapters") or []) or None
 
-    index = known if known is not None else EntityIndex.from_entities(entities or [])
+    index = (known if known is not None
+             else EntityIndex.from_batches([("", {"entities": entities or []})]))
     spec = spec_for("mentions.entity")
     info_by_id = {}
     for e in entities or []:
-        if not isinstance(e, dict) or not e.get("id"):
+        if not isinstance(e, dict):
             continue
-        raw_id = str(e["id"])
-        info_by_id[raw_id] = e
-        resolved = index.ref(raw_id, spec.forms) if spec else None
+        raw_id = e.get("id")
+        name = str(e.get("name") or "").strip()
+        if not raw_id and not name:
+            continue
+        ident = str(raw_id) if raw_id else entity_id(e.get("name"), e.get("type"))
+        info_by_id[ident] = e
+        resolved = index.ref(ident, spec.forms) if spec else None
         if resolved:
             info_by_id[resolved] = e
 

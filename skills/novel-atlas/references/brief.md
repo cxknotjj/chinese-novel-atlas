@@ -81,7 +81,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 - `pack` 找该实体在 atlas `entity_briefs` 中 `cp.ch < up_to` 的最近检查点 `prev`：窗口起点 `from = prev.ch + 1`；若 `prev` 是首现检查点（`window = [ch, ch]` 单章窗口）或无 `prev`，则 `from = max(1, up_to - window + 1)`，让下一窗口回到常规 50 章对齐，避免 `prev.ch + 1` 造成非对齐边界。
 - 标准滚动：确认分析期首现检查点已随 `out/briefs-NN.json` → `merge.py` 落盘后，`--up-to 50`（窗口 `1–50`，证据包 `previous` 带上首现概要）→ `--up-to 100`（窗口 `51–100`）依次滚动。若存量书 `first_ch` 有明显噪声，先按原文首次出现修正 `first_ch` 与对应批次记录再补。
-- 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐的非单章窗口检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算与单章首现结果都不落盘。
+- 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐的非单章窗口检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算与单章首现结果都不落盘。`--up-to` 超过全书总章数直接报错；`apply` / `profile-apply` 与 `validate.py` 拒绝 `ch` 超过全书总章数的检查点（`brief_ch_out_of_range`）。
 
 ### 证据包内容与预算降级
 

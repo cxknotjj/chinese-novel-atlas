@@ -33,8 +33,8 @@ def brief_batch_files(out_dir) -> list[tuple[int, Path]]:
     return sorted(out, key=lambda x: (x[0], x[1].name))
 
 
-def read_brief_docs(out_dir) -> list[tuple[int, dict]]:
-    """读取并按批号排序返回 [(批号, JSON 对象)]；非对象抛 SystemExit。"""
+def read_brief_docs(out_dir) -> list[tuple[int, str, dict]]:
+    """读取并按批号排序返回 [(批号, 文件名, JSON 对象)]；非对象抛 SystemExit。"""
     docs = []
     for num, path in brief_batch_files(out_dir):
         try:
@@ -43,7 +43,7 @@ def read_brief_docs(out_dir) -> list[tuple[int, dict]]:
             raise SystemExit(f"{path} 不是合法 JSON：{e}")
         if not isinstance(doc, dict):
             raise SystemExit(f"{path} 顶层必须是 JSON 对象")
-        docs.append((num, doc))
+        docs.append((num, path.name, doc))
     return docs
 
 
