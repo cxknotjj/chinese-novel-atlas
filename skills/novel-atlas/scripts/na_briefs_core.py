@@ -194,7 +194,7 @@ def find_previous_checkpoint(briefs: list, eid: str, up_to: int) -> dict | None:
 
 def find_brief_at(data: dict, entity_ref: str, cutoff: int | None = None):
     """返回 (entity_id, 该进度生效的检查点或 None)。实体引用不可解析时抛 ValueError。"""
-    eid = EntityIndex.from_atlas(data).ref(entity_ref, ENTITY_FORMS)
+    eid = EntityIndex.from_atlas(data).ref_domain(entity_ref, ENTITY_FORMS)
     if not eid:
         raise ValueError(f"实体引用无法解析：{entity_ref!r}")
     rows = [cp for cp in (data.get("entity_briefs") or [])
@@ -364,9 +364,11 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
         if miss:
             add("brief_missing_field", f"{where} 缺少必填字段：{sorted(miss)}")
 
-        eid = entity_index.ref(item.get("entity"), ENTITY_FORMS)
+        eid = entity_index.ref_domain(item.get("entity"), ENTITY_FORMS)
         if not eid:
-            add("brief_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 无法解析到实体/地点/概念")
+            add("brief_entity_unknown",
+                f"{where} 的 entity={item.get('entity')!r} 无法解析到实体/地点/概念"
+                + entity_index.domain_hint(item.get("entity")))
         else:
             ent = entity_by_id.get(eid) or {}
             if allowed_ids is not None and eid not in allowed_ids:

@@ -18,6 +18,7 @@ from novel_atlas.brief_batches import collect_brief_entries  # noqa: E402
 from novel_atlas.briefs import build_pack, validate_checkpoints  # noqa: E402
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from novel_atlas.lint import check, check_brief_batch  # noqa: E402
+from novel_atlas.names import entity_id, place_id  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, load_atlas, write_atlas  # noqa: E402
 
@@ -70,6 +71,30 @@ class BriefBatchLintTest(unittest.TestCase):
         ]})
         self.assertEqual((errs, warns), ([], []))
         self.assertEqual(codes, set())
+
+    def test_domain_qualified_refs_disambiguate_same_name_org_and_place(self):
+        batch = {
+            "entities": [{"name": "青岚宗", "type": "org", "group": "甲盟", "first_ch": 1}],
+            "places": [{"name": "青岚宗", "parent": None, "level": 1,
+                        "branch": "continent", "first_ch": 1}],
+            "concepts": [],
+        }
+        pairs = [("batch-01.json", batch)]
+        known = EntityIndex.from_batches(pairs, include_domains=True)
+        entries = collect_brief_entries(pairs, upto=1)
+        records = []
+        errs, warns = check_brief_batch(
+            {"briefs": [brief("entity:青岚宗", 1), brief("place:青岚宗", 1)]},
+            {}, None, records, known=known, entries=entries, batch_index=1)
+        self.assertEqual(errs, [], errs)
+        self.assertEqual(warns, [])
+        records2 = []
+        errs2, _ = check_brief_batch(
+            {"briefs": [brief("青岚宗", 1)]}, {}, None, records2,
+            known=known, entries=entries, batch_index=1)
+        self.assertTrue(errs2)
+        self.assertIn("brief_entity_unknown", {r["code"] for r in records2})
+        self.assertIn("entity:", " ".join(errs2))
 
     def test_validation_error_codes(self):
         cases = [
@@ -207,6 +232,33 @@ def write_book(root: Path, *, with_briefs: bool, residual_desc: bool = True):
         ]}, ensure_ascii=False), encoding="utf-8")
 
 
+def write_same_name_book(root: Path):
+    out = root / "out"
+    out.mkdir(parents=True)
+    (root / "chunk-meta.json").write_text(json.dumps({
+        "source": "测试.txt", "chapters_found": 20, "total_chars": 2000,
+        "chapters": [{"ch": i, "words": 100} for i in range(1, 21)],
+    }, ensure_ascii=False), encoding="utf-8")
+    batch = {
+        "entities": [{"id": None, "name": "青岚宗", "type": "org",
+                      "group": "甲盟", "aliases": [], "first_ch": 1}],
+        "places": [{"name": "青岚宗", "parent": None, "level": 1,
+                    "branch": "continent", "first_ch": 1}],
+        "concepts": [], "relations": [], "foreshadows": [], "realms": [],
+        "chapters": [{"ch": i, "title": f"第{i}章", "words": 100,
+                      "summary": f"第{i}章摘要", "hook": "", "hook_type": "悬念",
+                      "emotion": "平", "tension": 0.4,
+                      "new_entities": [], "new_foreshadows": [], "battles": []}
+                     for i in range(1, 11)],
+    }
+    (out / "batch-01.json").write_text(json.dumps(batch, ensure_ascii=False),
+                                       encoding="utf-8")
+    (out / "briefs-01.json").write_text(json.dumps({"briefs": [
+        brief("entity:青岚宗", 1, summary="初登场：青岚宗是本地宗门"),
+        brief("place:青岚宗", 1, summary="初登场：青岚宗坐落于山下"),
+    ]}, ensure_ascii=False), encoding="utf-8")
+
+
 class AnalysisBriefMergeTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -304,6 +356,16 @@ class AnalysisBriefMergeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertFalse((book / "atlas").exists())
         self.assertFalse((book / "entity_briefs.json").exists())
+
+    def test_merge_accepts_domain_qualified_same_name_refs(self):
+        book = self.root / "same"
+        book.mkdir()
+        write_same_name_book(book)
+        r = run_cli("merge.py", "--book", str(book), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = load_atlas(book, ALL_DOMAINS)
+        ids = {cp["entity"] for cp in data.get("entity_briefs") or []}
+        self.assertEqual(ids, {entity_id("青岚宗", "org"), place_id("青岚宗")})
 
     def test_merge_error_message_uses_actual_brief_filename(self):
         book = self.root / "fname"

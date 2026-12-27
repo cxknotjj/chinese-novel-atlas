@@ -836,7 +836,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
 | `chapters[].new_foreshadows` | 本批 | id | 只写本批显式写了 id 的伏笔；id 留空派生的不写 |
 | `mentions[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/mentions-NN.json 提及条目指向的实体 |
-| `briefs[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/briefs-NN.json 首现简介指向的实体 / 地点 / 概念 |
+| `briefs[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/briefs-NN.json 首现简介指向的实体 / 地点 / 概念；同名跨域可写 entity: / place: / concept: 前缀 |
 
 别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
 
@@ -855,11 +855,11 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 ### 首现简介批次 `out/briefs-NN.json`（与 batch-NN 同批号同一步产出）
 
 顶层为 `{"briefs": [...]}`。只为本批首次登场的 entities / places / concepts 各写一条
-首现检查点（`ch == first_ch`、`window == [ch, ch]`）；分析期批次不写 `desc`。
+首现检查点（`ch == first_ch`、`window == [ch, ch]`）；同名跨域可写 `entity:` / `place:` / `concept:` 前缀；分析期批次不写 `desc`。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `entity` | `ref` | ✓ | 实体 / 地点 / 概念引用，见下方「引用字段」的 `briefs[].entity` |
+| `entity` | `ref` | ✓ | 实体 / 地点 / 概念引用；同名跨域写 `entity:名字` / `place:名字` / `concept:名字`，其余见下方「引用字段」的 `briefs[].entity` |
 | `ch` | `int` | ✓ | 等于该条目 first_ch，且落在本批章段内 |
 | `window` | `list[int]` | ✓ | 固定 `[ch, ch]`（单章首现检查点） |
 | `summary` | `str` | ✓ | 依据首现批次 10 章内已知信息，≤100 字，无回收期措辞 |

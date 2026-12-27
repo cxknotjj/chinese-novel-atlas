@@ -133,7 +133,10 @@ MENTION_SECTION = SectionSpec("提及批次 `out/mentions-NN.json`（可选，�
 })
 
 BRIEF_SECTION = SectionSpec("首现简介批次 `out/briefs-NN.json`（与 batch-NN 同批号同一步产出）", {
-    "entity": FieldSpec("ref", True, "实体 / 地点 / 概念引用，见下方「引用字段」的 `briefs[].entity`"),
+    "entity": FieldSpec(
+        "ref", True,
+        "实体 / 地点 / 概念引用；同名跨域写 `entity:名字` / `place:名字` / `concept:名字`，"
+        "其余见下方「引用字段」的 `briefs[].entity`"),
     "ch": FieldSpec("int", True, "等于该条目 first_ch，且落在本批章段内"),
     "window": FieldSpec("list[int]", True, "固定 `[ch, ch]`（单章首现检查点）"),
     "summary": FieldSpec("str", True, "依据首现批次 10 章内已知信息，≤100 字，无回收期措辞"),
@@ -199,7 +202,8 @@ def render_markdown() -> str:
         f"### {BRIEF_SECTION.title}",
         "",
         "顶层为 `{\"briefs\": [...]}`。只为本批首次登场的 entities / places / concepts 各写一条",
-        "首现检查点（`ch == first_ch`、`window == [ch, ch]`）；分析期批次不写 `desc`。",
+        "首现检查点（`ch == first_ch`、`window == [ch, ch]`）；同名跨域可写 `entity:` / "
+        "`place:` / `concept:` 前缀；分析期批次不写 `desc`。",
         "",
         "| 字段 | 类型 | 必填 | 说明 |",
         "| --- | --- | --- | --- |",

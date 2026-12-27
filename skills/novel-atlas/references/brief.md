@@ -48,7 +48,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 {"briefs":[{"entity":"e_xxx","ch":12,"window":[12,12],"summary":"首现批次内的客观短介","coords":["ch12:p3"]}]}
 ```
 
-- `entity` 写实体 / 地点 / 概念的 id、派生 id 或唯一正名；`ch` 必须等于该条目的 `first_ch` 且落在本批 10 章区间内。
+- `entity` 写实体 / 地点 / 概念的 id、派生 id 或唯一正名；同一名字跨域重名（如势力实体与驻地地点同名）时写域限定前缀 `entity:名字` / `place:名字` / `concept:名字`；`ch` 必须等于该条目的 `first_ch` 且落在本批 10 章区间内。
 - `window` 固定 `[ch, ch]`；`summary` 依据首现批次 10 章内已知信息，非空且 ≤100 字，不得含回收期措辞；`coords` 只写 ≤ `ch` 的段落号或省略。
 - 分析期批次（`batch-NN.json` 的 entities / places / concepts）**不写 `desc`**；残留 `desc` 在 lint 报 `batch_desc_residual` warning，在新式批次（同批号有 `briefs-NN.json`）merge 时清理。
 - 校验：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch briefs-01`（或 `--all`）。`merge.py` 合并前用同一套规则复查，并按实体 `id_map`、地点规范名、概念 `(kind, 正名)` 映射到最终 id 后与书根已有检查点按 `(entity, ch)` 合并，保留已有 profile 记录，写回书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`。

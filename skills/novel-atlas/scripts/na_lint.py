@@ -816,10 +816,11 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
             err("brief_missing_field", f"{where} 缺少必填字段：{sorted(miss)}")
 
         raw_entity = item.get("entity")
-        eid = index.ref(raw_entity, ENTITY_FORMS)
+        eid = index.ref_domain(raw_entity, ENTITY_FORMS)
         if not eid:
             err("brief_entity_unknown",
-                f"{where} 的 entity={raw_entity!r} 无法解析到实体/地点/概念")
+                f"{where} 的 entity={raw_entity!r} 无法解析到实体/地点/概念"
+                + index.domain_hint(raw_entity))
         info = info_by_id.get(eid) or info_by_id.get(str(raw_entity))
 
         ch = item.get("ch")

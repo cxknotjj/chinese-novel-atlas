@@ -110,7 +110,7 @@ def merge_analysis_briefs(brief_docs, batches, ents, places, concepts, id_map):
     concept_map = _concept_map(batches, concepts)
 
     def resolve(ref):
-        bid = index_all.ref(ref, ENTITY_FORMS)
+        bid = index_all.ref_domain(ref, ENTITY_FORMS)
         if not bid:
             return None
         domain = index_all.domains.get(bid)
