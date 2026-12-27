@@ -81,6 +81,12 @@ class VisualPolishStructureTest(unittest.TestCase):
             footer = (base / "99-shell-footer.css").read_text(encoding="utf-8")
             self.assertIn("linear-gradient(180deg, #EAC884, #D2A355)", footer,
                           f"{label} 手机端反馈金色药丸未恢复")
+            # 反馈浮层：背景图功能把 .rail / #readerBar 都设成 z-index:1，打开时必须抬升侧栏，
+            # 否则浮层被进度条与正文压住叠字（手机端与桌面端都会）
+            self.assertRegex(footer, r"\.rail\.fb-open \{[^}]*z-index: 14",
+                             f"{label} 反馈浮层未抬升侧栏 z-index")
+            self.assertIn("feedbackRail.classList.toggle('fb-open', open)", boot,
+                          f"{label} 反馈开关未切换 .rail.fb-open")
         else:
             self.assertIn(".rail-gh {", css, f"{label} 原版 Star 样式未恢复")
 

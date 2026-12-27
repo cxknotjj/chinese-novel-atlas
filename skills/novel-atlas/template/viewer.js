@@ -10656,9 +10656,11 @@
   const feedbackBtn = document.getElementById('railFeedback');
   const feedbackPop = document.getElementById('feedbackPop');
   if (feedbackBtn && feedbackPop) {
+    const feedbackRail = feedbackPop.closest('.rail');
     const setFeedbackOpen = open => {
       feedbackPop.hidden = !open;
       feedbackBtn.setAttribute('aria-expanded', String(open));
+      if (feedbackRail) feedbackRail.classList.toggle('fb-open', open);
     };
     feedbackBtn.addEventListener('click', () => setFeedbackOpen(feedbackPop.hidden));
     feedbackPop.querySelector('.fb-pop-close').addEventListener('click', () => {

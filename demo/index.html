@@ -3188,6 +3188,9 @@
     background: var(--paper-2);
     color: var(--ink);
   }
+  /* 背景图功能把 .rail / #readerBar / main 都设成 z-index:1，浮层会被同级容器压住，
+     号码与进度条、正文叠字。浮层打开时把整个侧栏抬到内容之上（低于面板的 20）。 */
+  .rail.fb-open { z-index: 14; }
   .fb-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .fb-pop-title { font-family: var(--serif); font-size: 14px; letter-spacing: .12em; color: var(--ink-3); }
   .fb-pop-close {
@@ -14898,9 +14901,11 @@ body::before {
   const feedbackBtn = document.getElementById('railFeedback');
   const feedbackPop = document.getElementById('feedbackPop');
   if (feedbackBtn && feedbackPop) {
+    const feedbackRail = feedbackPop.closest('.rail');
     const setFeedbackOpen = open => {
       feedbackPop.hidden = !open;
       feedbackBtn.setAttribute('aria-expanded', String(open));
+      if (feedbackRail) feedbackRail.classList.toggle('fb-open', open);
     };
     feedbackBtn.addEventListener('click', () => setFeedbackOpen(feedbackPop.hidden));
     feedbackPop.querySelector('.fb-pop-close').addEventListener('click', () => {
