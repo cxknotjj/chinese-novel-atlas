@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.45.0 — 2026-12-27
+
+**取消 `desc_by_ch`：实体简介在阅读进度下改取最近一条生平概要，不再生成按章简介快照。**
+
+- 投影：`cutoff.py::filter_data` 与页面 `cutForReader`（`86-entitybriefs.feature.js` 包装）对有生平检查点的实体，简介取 `entity_briefs` 中 `ch ≤ cutoff` 的最后一条 `summary`（还没读到第一条时为空串，`_text_safety.desc = "safe"`）；没有生平的实体退回全书视角 `desc` 并标 `unbounded`。`_text_at` / `textAt` 去掉 `desc` 的 `*_by_ch` 特例，`attrs_by_ch` 与 `lore_by_ch` 不变。
+- 停止生成与接收：`brief.py profile-apply` 只收 `{entity, desc, briefs?}`，再传 `desc_by_ch` 按 `profile_extra_fields` 报错；`profile-pack` 证据包不再带 `entity.desc_by_ch`；`merge.py` 在旧字段清理处统一丢弃 entities / places / concepts 的 `desc_by_ch`，`merge/record.py` 不再跨批合并该字段。
+- 校验提示：`lint.py` 的 `entity_desc_spoiler` 不再以「有没有 `desc_by_ch`」为豁免条件（批次里没有生平）；`validate.py` 改为「desc 含回收期措辞且该实体没有生平检查点」才警告。
+- 真实书回归：`凡人修仙传`、`蛊真人` 书根 `entity_briefs.json` 的 profile 记录删掉 `desc_by_ch` 并重跑 merge；凡人 atlas 的 893 实体 / 358 地点 / 641 设定不再带该字段；浏览器实测韩立 cutoff 50/300/900/2411 简介分别为对应生平概要，无生平的齐云霄显示全书视角 `desc` + 「简介含全书信息」；两本书页面与 demo 重建。
+
 ## 4.44.0 — 2026-12-27
 
 **别名合并改按全文提及频次、独立记载与共现证据判定，废弃 `desc` 别名桶启发式。**

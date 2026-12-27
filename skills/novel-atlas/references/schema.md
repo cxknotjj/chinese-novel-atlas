@@ -60,21 +60,20 @@
 - 伏笔的 `note` 按契约放的是回收期的真相：读者进度还没到回收章、且没读到最新分析章时，
   投影去掉未回收伏笔的 `note`；页面虽不渲染它，但搜索与实体面板会拿它做关键词匹配。
 - `political_regions` 按势力实体的 `first_ch` 裁，控制的地点只留已读到的。
-- `desc_by_ch` / `attrs_by_ch` / `lore_by_ch` 只保留已读章的键。
+- `attrs_by_ch` / `lore_by_ch` 只保留已读章的键。
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
-`desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
-`desc` 有 `desc_by_ch` 时：阅读进度未到最后快照章前显示 ≤cutoff 的最后一个快照（第一个快照前为空串），
-达到最后一个快照章后显示完整 `desc`；`attrs_by_ch` 仍取 ≤cutoff 最大章快照。
-`entities[].desc_by_ch` 可由 `brief.py profile-apply` 随人物档案生成并写入（覆盖批次原生值）。
+`attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `attrs`，取 ≤cutoff 最大章快照。
+实体的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的实体，简介取 ≤cutoff 的最后一条
+`summary`（还没读到第一条概要时为空串）；没有生平的实体沿用全书视角 `desc`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
 `LAYOUT_ATTR_KEYS` 白名单（`safeCopy` 就是按它回填的），否则会跟着 `attrs` 一起被替换掉。
 老数据只有全书简介时保留原文并写 `_text_safety.desc = "unbounded"`，UI 必须标
 「简介含全书信息」；`redact_text="strict"` 则直接隐藏这类文字，并去掉所有伏笔的 `note`。
-所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没给 `desc_by_ch`，读者从 `first_ch` 起就会读到
-后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补 `desc_by_ch`，或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
+所以 `desc` 写成「后被用作阵眼」这类回收期口吻、又没有生平检查点，读者从 `first_ch` 起就会读到
+后面才发生的事——`validate.py` 对此报「剧透」警告，修法是补生平检查点（`brief.py`），或把真相写进 `lore_by_ch`（按章裁掉未来部分）。实体没有 `note` 字段，写进去不会渲染。
 投影还会对可见地点做祖先闭包，补进来的节点带 `_structure_only=true` 且无文字，
 保证 `parent` 不悬空、路径能落到 L1。
 
@@ -190,7 +189,7 @@
 | `verified` | bool | ✓ | 人核过为 `true`；`false` 即「机器猜的初稿」 |
 | `conflicts` | object\[] | — | `{with, quote_a, quote_b, note}`；证据互相矛盾时记录，**不决议** |
 | `evidence` | object | ✓ | `{coordinate, quote}`；`check` 会验证引文真的能在原文搜到 |
-| `desc_by_ch` / `attrs_by_ch` | — | — | 读者向投影用的按章安全文本，与 v3 并存 |
+| `attrs_by_ch` | — | — | 读者向投影用的按章安全文本，与 v3 并存 |
 
 ### families（可比域）
 
@@ -364,11 +363,11 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
-| `desc`                       | string          | ✓      | 分析期简短客观简介（≤100 字）；完整版人物介绍由 `brief.py profile-apply` 可选覆盖（character，身份 + 代表事迹 + 末句评价 ≤150 字，评价须依据角色实际行为与阵营定性）；投影时优先用按章文本 |
+| `desc`                       | string          | ✓      | 分析期简短客观简介（≤100 字）；完整版人物介绍由 `brief.py profile-apply` 可选覆盖（character，身份 + 代表事迹 + 末句评价 ≤150 字，评价须依据角色实际行为与阵营定性）；有生平检查点时投影用最近一条概要替代简介 |
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
-| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（按 cutoff 取最大章）；`desc_by_ch` 可由 `brief.py profile-apply` 随档案生成 |
+| `attrs_by_ch`                | object          | — | 章号 → 该章可知文本（按 cutoff 取最大章） |
 | `lore` / `lore_by_ch`        | object          | — | 全书视角补充设定；投影按章裁掉未来部分                       |
 | `power_history`              | array           | — | **战力时间线**，见下                              |
 | `ranks`                      | string\[]       | — | 仅 `org`：内部等级（宗主/长老/弟子），由低到高               |
@@ -536,10 +535,10 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 
 **别把回收期写进 `content` / `desc`**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
 **不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
-读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有 `desc_by_ch` 时，
+读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有生平检查点时，
 读者从 `first_ch` 起就会读到后面才发生的事。回收期的真相放 `note`（只参与关键词匹配、不渲染），
-或给实体补 `desc_by_ch`。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
-这类措辞报「剧透」警告（有 `desc_by_ch` 的实体不报）。
+或给实体补生平检查点（`brief.py`）。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
+这类措辞报「剧透」警告（有生平检查点的实体不报）。
 
 ### status 判定规则
 
@@ -632,7 +631,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 | `virtual`                    | bool            | 可选。无真实上位地名时使用的分支容器，不是剧情地点；`first_ch` 写 `0`                |
 | `map_layer`                  | bool            | 可选。该地点仍是地图层根；地图层计算到这里停止上溯                                 |
 | `geo_order`                  | int             | 可选。同层 L1 的阅读顺序，不参与 level 判定                                    |
-| `desc_by_ch` / `attrs_by_ch` | object          | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章                             |
+| `attrs_by_ch`                | object          | 章号 → 该章可知文本，投影取 ≤ cutoff 的最大章                             |
 | `_structure_only`            | bool            | 派生。投影时为补齐祖先后链加入的节点，只有结构没有文字                               |
 
 **硬规则**：
@@ -698,9 +697,9 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
 - **`entity_briefs`**（list，atlas 切片只含 50 章检查点，按 `(entity, ch)` 排序）：
   - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc` / `desc_by_ch`**）；实体简介仍由抽取端 `desc` / `desc_by_ch` 或 profile 记录决定；
+  - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc`**）；实体面板的「简介」在投影时取 ≤cutoff 的最后一条 `summary`，没有检查点的实体退回全书视角 `desc`；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc, desc_by_ch?}`（character，`desc` ≤150 字，`desc_by_ch` 为按章简介快照），由 `brief.py profile-apply` 写入；该命令还可同时接收 `briefs` 数组把检查点一起原子写回。`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc` 与 `desc_by_ch`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
+  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 `briefs` 数组把检查点一起原子写回。`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁，并用最后一条概要替换实体简介。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
 
 ## attrs.rules.json 与 attrs_by_ch（可选）
@@ -734,7 +733,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍与 desc_by_ch 由 brief.py profile 可选生成） |
+| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成） |
 | `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |

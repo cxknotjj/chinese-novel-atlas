@@ -241,10 +241,11 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     ents, pruned = prune_concept_duplicates(ents, rels, concepts)
     if pruned:
         print(f"  清理与设定重复的器物 {pruned} 个")
-    # 旧字段清理：desc_safe / attrs_safe 已从契约移除，存量批次里的残留不进产物。
+    # 旧字段清理：desc_safe / attrs_safe / desc_by_ch 已从契约移除，存量批次里的残留不进产物。
     for item in ents + places + concepts:
         item.pop("desc_safe", None)
         item.pop("attrs_safe", None)
+        item.pop("desc_by_ch", None)
     if declaration and declaration.get("collections"):
         col_stats = apply_declaration(ents, concepts, declaration)
         if col_stats["assigned"]:
@@ -363,7 +364,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
 
     # 人物档案：书根 entity_briefs.json 混存检查点与完整版介绍 profile。
-    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc 与 desc_by_ch。
+    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc。
     brief_path = root / STORE_FILENAME
     if brief_path.is_file():
         saved_items = json.loads(brief_path.read_text(encoding="utf-8"))

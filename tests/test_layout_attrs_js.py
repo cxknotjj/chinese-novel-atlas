@@ -18,7 +18,7 @@ NODE = shutil.which("node")
 def fn_source() -> str:
     """截出 textAt 与 safeCopy 之间的纯函数（含 LAYOUT_ATTR_KEYS 常量）。"""
     src = (ROOT / "template" / "00-foundation.js").read_text(encoding="utf-8")
-    start = src.index("  /* 按章取安全简介")
+    start = src.index("  /* 按章取安全文本")
     end = src.index("  /* 展示序号")
     return src[start:end]
 

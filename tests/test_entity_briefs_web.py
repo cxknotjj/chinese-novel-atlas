@@ -55,8 +55,6 @@ def add_briefs_to_book(book: Path) -> str:
     ent = next(e for e in data["entities"] if (e.get("first_ch") or 1) <= 5)
     eid = ent["id"]
     data["entity_briefs"] = sample_briefs(eid)
-    ent["desc_by_ch"] = {"10": "前十章甲修在甲洲山村拜入甲门、初识修行",
-                         "50": "第 11 到 50 章甲修随师门历练、小有所成"}
     data["entity_mentions"] = [
         {"entity": eid, "items": [{"match": "name", "confidence": "high",
                                    "coords": ["ch5:p1", "ch48:p2"]}]}
@@ -115,7 +113,7 @@ class BriefWebBuildTest(unittest.TestCase):
                 self.assertIn("entity_briefs", manifest_js)
                 self.assertNotIn("entity_mentions", manifest_js)
                 ents_js = (out / "atlas-web" / "entities.js").read_text(encoding="utf-8")
-                self.assertIn("desc_by_ch", ents_js)
+                self.assertNotIn("desc_by_ch", ents_js)
 
     def test_synced_skill_build_supports_brief_feature(self):
         skill_build = ROOT / "skills" / "novel-atlas" / "scripts" / "build.py"
@@ -161,6 +159,7 @@ class BriefProjectionParityTest(unittest.TestCase):
             "concepts": [], "realms": [], "volumes": [],
             "entity_briefs": sample_briefs("e1"),
         }
+        data["entities"][0]["desc"] = "全书视角的甲修介绍"
         pure = self.pure_js()
         for cutoff in (5, 10, 30, 55):
             js = self.run_node(
@@ -168,9 +167,13 @@ class BriefProjectionParityTest(unittest.TestCase):
                 + "\nconst full = " + json.dumps(data, ensure_ascii=False) + ";"
                 + f"\nconst out = cutForReader(full, {cutoff});"
                 + f"\nout.entity_briefs = cutBriefsForReader(full.entity_briefs, {cutoff});"
-                + "\nprocess.stdout.write(JSON.stringify(out.entity_briefs));")
-            py = filter_data(data, cutoff)["entity_briefs"]
-            self.assertEqual(js, py, f"cutoff={cutoff} 两端 entity_briefs 不一致")
+                + f"\napplyBriefDesc(out, full.entity_briefs, {cutoff});"
+                + "\nprocess.stdout.write(JSON.stringify({briefs: out.entity_briefs,"
+                + " desc: out.entities[0].desc, state: out.entities[0]._text_safety.desc}));")
+            py = filter_data(data, cutoff)
+            want = {"briefs": py["entity_briefs"], "desc": py["entities"][0]["desc"],
+                    "state": py["entities"][0]["_text_safety"]["desc"]}
+            self.assertEqual(js, want, f"cutoff={cutoff} 两端简介/检查点不一致")
 
 
 if __name__ == "__main__":

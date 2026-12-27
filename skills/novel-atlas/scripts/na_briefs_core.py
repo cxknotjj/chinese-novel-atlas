@@ -28,7 +28,7 @@ TARGETS_SCHEMA = "bio-targets/1"
 
 CP_KEYS = {"entity", "ch", "window", "summary", "coords"}
 CP_REQUIRED = {"entity", "ch", "window", "summary"}
-PROFILE_KEYS = {"entity", "desc", "desc_by_ch", "briefs"}
+PROFILE_KEYS = {"entity", "desc", "briefs"}
 PROFILE_REQUIRED = {"entity", "desc"}
 PROFILE_MAX_CHARS = 150
 
@@ -53,10 +53,7 @@ def split_brief_store(items) -> tuple[list[dict], list[dict]]:
 
 
 def merge_profiles(existing: list, incoming: list) -> list[dict]:
-    """按 entity 合并 profile 记录（新记录覆盖旧记录），按 entity 排序。
-
-    `desc_by_ch` 随 profile 保存；新记录未提供时沿用已有记录的快照。
-    """
+    """按 entity 合并 profile 记录（新记录覆盖旧记录），按 entity 排序。"""
     by_entity: dict[str, dict] = {}
     for item in (existing or []) + (incoming or []):
         if not isinstance(item, dict):
@@ -65,13 +62,7 @@ def merge_profiles(existing: list, incoming: list) -> list[dict]:
         desc = item.get("desc")
         if not isinstance(eid, str) or not eid or not isinstance(desc, str) or not desc.strip():
             continue
-        rec = {"entity": eid, "desc": desc}
-        dbc = item.get("desc_by_ch")
-        if isinstance(dbc, dict) and dbc:
-            rec["desc_by_ch"] = dict(dbc)
-        elif eid in by_entity and "desc_by_ch" in by_entity[eid]:
-            rec["desc_by_ch"] = by_entity[eid]["desc_by_ch"]
-        by_entity[eid] = rec
+        by_entity[eid] = {"entity": eid, "desc": desc}
     return [by_entity[eid] for eid in sorted(by_entity)]
 
 
@@ -139,7 +130,7 @@ def load_target_ids(book, data: dict) -> set[str] | None:
 
 
 def remap_profiles_for_merge(profiles: list, id_map: dict, alive_ids: set) -> list[dict]:
-    """重跑 merge 时按 id_map 重映射人物介绍与 desc_by_ch 并去重。"""
+    """重跑 merge 时按 id_map 重映射人物介绍并去重。"""
     merged: dict[str, dict] = {}
     for item in profiles or []:
         if not isinstance(item, dict):
@@ -150,34 +141,21 @@ def remap_profiles_for_merge(profiles: list, id_map: dict, alive_ids: set) -> li
         desc = item.get("desc")
         if not isinstance(desc, str) or not desc.strip():
             continue
-        rec = {"entity": eid, "desc": desc}
-        dbc = item.get("desc_by_ch")
-        if isinstance(dbc, dict) and dbc:
-            rec["desc_by_ch"] = copy.deepcopy(dbc)
-        elif eid in merged and "desc_by_ch" in merged[eid]:
-            rec["desc_by_ch"] = merged[eid]["desc_by_ch"]
-        merged[eid] = rec
+        merged[eid] = {"entity": eid, "desc": desc}
     return [merged[eid] for eid in sorted(merged)]
 
 
 def apply_profiles_to_entities(entities: list, profiles: list) -> None:
-    """把 profile 记录的 desc / desc_by_ch 覆盖写进对应实体（原地修改 entities）。"""
-    by_entity: dict[str, dict] = {}
+    """把 profile 记录的 desc 覆盖写进对应实体（原地修改 entities）。"""
+    by_entity: dict[str, str] = {}
     for p in profiles or []:
         if not isinstance(p, dict) or not p.get("entity") or not isinstance(p.get("desc"), str):
             continue
-        rec = {"desc": p["desc"]}
-        dbc = p.get("desc_by_ch")
-        if isinstance(dbc, dict) and dbc:
-            rec["desc_by_ch"] = copy.deepcopy(dbc)
-        by_entity[p["entity"]] = rec
+        by_entity[p["entity"]] = p["desc"]
     for e in entities or []:
-        rec = by_entity.get(e.get("id"))
-        if rec is None:
-            continue
-        e["desc"] = rec["desc"]
-        if "desc_by_ch" in rec:
-            e["desc_by_ch"] = copy.deepcopy(rec["desc_by_ch"])
+        desc = by_entity.get(e.get("id"))
+        if desc is not None:
+            e["desc"] = desc
 
 
 def remap_briefs_for_merge(saved_briefs: list, id_map: dict, alive_ids: set) -> list[dict]:
@@ -474,8 +452,7 @@ def validate_profiles(data: dict, items, allowed_ids=None, chapters_total=None,
                       chapters_dir=None):
     """校验人物档案数组；返回 (normalized_list, problems)。
 
-    每项必填 `{entity, desc}`，可选 `desc_by_ch`（按章简介快照）与 `briefs`
-    （生平检查点数组，实体必须与当前记录一致）。
+    每项必填 `{entity, desc}`，可选 `briefs`（生平检查点数组，实体必须与当前记录一致）。
     """
     problems: list[dict] = []
 
@@ -523,42 +500,6 @@ def validate_profiles(data: dict, items, allowed_ids=None, chapters_total=None,
             if first_spoiler_mark(desc):
                 add("profile_spoiler_text", f"{where} 的 desc 含回收期措辞")
 
-        norm_dbc = None
-        if "desc_by_ch" in item:
-            raw_dbc = item.get("desc_by_ch")
-            if not isinstance(raw_dbc, dict) or not raw_dbc:
-                add("profile_desc_by_ch_invalid",
-                    f"{where} 的 desc_by_ch 必须是非空的章号→简介对象")
-            else:
-                parsed = {}
-                first_ch = ent.get("first_ch")
-                for key, val in raw_dbc.items():
-                    if (not isinstance(key, str) or not key.isascii() or not key.isdigit()
-                            or int(key) <= 0 or key != str(int(key))):
-                        add("profile_desc_by_ch_key_invalid",
-                            f"{where} 的 desc_by_ch 键 {key!r} 不是正章号")
-                        continue
-                    ch = int(key)
-                    if _is_int(first_ch) and ch < first_ch:
-                        add("profile_desc_by_ch_before_first",
-                            f"{where} 的 desc_by_ch 键 {key} 早于实体首现章 {first_ch}")
-                        continue
-                    if _is_int(chapters_total) and ch > chapters_total:
-                        add("profile_desc_by_ch_future",
-                            f"{where} 的 desc_by_ch 键 {key} 超过总章数 {chapters_total}")
-                        continue
-                    if not isinstance(val, str) or not val.strip():
-                        add("profile_desc_by_ch_empty",
-                            f"{where} 的 desc_by_ch[{key}] 必须是非空字符串")
-                        continue
-                    if first_spoiler_mark(val):
-                        add("profile_desc_by_ch_spoiler",
-                            f"{where} 的 desc_by_ch[{key}] 含回收期措辞")
-                        continue
-                    parsed[str(ch)] = val.strip()
-                if parsed:
-                    norm_dbc = {k: parsed[k] for k in sorted(parsed, key=int)}
-
         norm_briefs = None
         if "briefs" in item:
             raw_briefs = item.get("briefs")
@@ -581,8 +522,6 @@ def validate_profiles(data: dict, items, allowed_ids=None, chapters_total=None,
                 add("profile_duplicate_entity", f"{where} 与输入中另一人物档案实体重复：{eid}")
             seen.add(eid)
             rec = {"entity": eid, "desc": desc.strip()}
-            if norm_dbc is not None:
-                rec["desc_by_ch"] = norm_dbc
             if norm_briefs:
                 rec["briefs"] = norm_briefs
             norm_items.append(rec)
@@ -594,10 +533,10 @@ def validate_profiles(data: dict, items, allowed_ids=None, chapters_total=None,
 
 
 def apply_profiles(book, items):
-    """校验并原子写回人物档案（desc / desc_by_ch / 可选 briefs）。
+    """校验并原子写回人物档案（desc / 可选 briefs）。
 
     写回书根 `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`
-    （实体 desc / desc_by_ch、entity_briefs 检查点切片）；任一校验失败不写任何文件。
+    （实体 desc、entity_briefs 检查点切片）；任一校验失败不写任何文件。
     """
     book = Path(book)
     data = load_atlas(book, ALL_DOMAINS)
@@ -681,7 +620,6 @@ def build_profile_pack(data: dict, entity_ref: str) -> dict:
             "group": ent.get("group"), "first_ch": ent.get("first_ch"),
             "last_ch": ent.get("last_ch"), "aliases": ent.get("aliases") or [],
             "desc": ent.get("desc") or "",
-            "desc_by_ch": dict(ent.get("desc_by_ch") or {}),
         },
         "briefs": briefs,
         "attrs": ent.get("attrs") or {},

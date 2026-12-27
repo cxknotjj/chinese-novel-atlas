@@ -186,33 +186,41 @@ class CutoffTest(unittest.TestCase):
         self.assertIn("第 28 章", notes(filter_data(data, 10, redact_text=False))["f1"])
 
     def test_by_ch_text_maps_are_trimmed_to_cutoff(self):
-        """desc_by_ch / attrs_by_ch 与 lore_by_ch 同待遇：只留已读章。"""
+        """attrs_by_ch / lore_by_ch 只留已读章；旧字段 desc_by_ch 不进投影。"""
         data = base_data()
         data["entities"][0]["desc_by_ch"] = {"1": "少年", "18": "宗主", "30": "飞升"}
         data["entities"][0]["attrs_by_ch"] = {"1": {"身份": "弟子"}, "22": {"身份": "长老"}}
         # lore_by_ch 原先用 _int 判断键，JSON 里的字符串键解不出来，从未真正裁过
         data["entities"][0]["lore_by_ch"] = {"1": "开山", "18": "后山禁地"}
         out = filter_data(data, 10)
-        self.assertEqual(out["entities"][0]["desc_by_ch"], {"1": "少年"})
+        self.assertNotIn("desc_by_ch", out["entities"][0])
         self.assertEqual(out["entities"][0]["attrs_by_ch"], {"1": {"身份": "弟子"}})
         self.assertEqual(out["entities"][0]["lore_by_ch"], {"1": "开山"})
-        self.assertEqual(out["entities"][0]["desc"], "少年")
         self.assertEqual(out["entities"][0]["attrs"], {"身份": "弟子"})
-        raw = filter_data(data, 10, redact_text=False)
-        self.assertEqual(raw["entities"][0]["desc_by_ch"], {"1": "少年", "18": "宗主", "30": "飞升"})
 
-    def test_desc_by_ch_switches_to_full_desc_after_last_key(self):
+    def test_brief_summary_replaces_desc_by_progress(self):
+        """有生平检查点的实体，简介取 ≤cutoff 的最后一条概要；没有生平的退回 desc。"""
         data = base_data()
-        data["entities"][0]["desc"] = "完整版人物介绍"
-        data["entities"][0]["desc_by_ch"] = {"5": "第 5 章", "10": "第 10 章", "15": "第 15 章"}
-        for cutoff, want in ((4, ""), (5, "第 5 章"), (9, "第 5 章"),
-                             (10, "第 10 章"), (14, "第 10 章"),
-                             (15, "完整版人物介绍"), (20, "完整版人物介绍")):
+        data["entities"][0]["desc"] = "全书视角的甲修介绍"
+        data["entity_briefs"] = [
+            {"entity": "e1", "ch": 5, "window": [1, 5], "summary": "第 5 章概要"},
+            {"entity": "e1", "ch": 10, "window": [6, 10], "summary": "第 10 章概要"},
+            {"entity": "e1", "ch": 15, "window": [11, 15], "summary": "第 15 章概要"},
+        ]
+        for cutoff, want in ((4, ""), (5, "第 5 章概要"), (9, "第 5 章概要"),
+                             (10, "第 10 章概要"), (14, "第 10 章概要"),
+                             (15, "第 15 章概要"), (19, "第 15 章概要")):
             with self.subTest(cutoff=cutoff):
                 out = filter_data(data, cutoff)
                 got = next(e for e in out["entities"] if e["id"] == "e1")
                 self.assertEqual(got["desc"], want)
                 self.assertEqual(got["_text_safety"]["desc"], "safe")
+        # 没有生平的实体：全书视角 desc + unbounded
+        plain = base_data()
+        plain["entities"][0]["desc"] = "全书视角的甲修介绍"
+        got = next(e for e in filter_data(plain, 10)["entities"] if e["id"] == "e1")
+        self.assertEqual(got["desc"], "全书视角的甲修介绍")
+        self.assertEqual(got["_text_safety"]["desc"], "unbounded")
 
     def test_knowledge_without_truth_chapter_is_dropped(self):
         """没有真相章的认知记录无从判断读者何时可知，不进投影（与 viewer 同口径）。"""

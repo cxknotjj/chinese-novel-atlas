@@ -38,10 +38,10 @@ def _visible_ch(obj: dict, cutoff: int) -> bool:
 def _text_at(obj: dict, field: str, cutoff: int):
     """按章取安全文本；返回 (值, 状态)，状态为 safe / unbounded。
 
-    抽取端写 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）。
+    按章表 `attrs_by_ch`（章号 → 该章可知文本）取 ≤cutoff 的最后一个快照。
     老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
-    `desc` 有按章快照时：进度未到最后快照前取 ≤cutoff 的最后一个快照；
-    达到最后一个快照章后改为显示完整 `desc`；快照前无可用文本时给空串。
+    简介不走这里：有生平检查点的实体，简介取 ≤cutoff 的最后一条概要（见
+    `filter_data`）。
     """
     by_ch = obj.get(f"{field}_by_ch")
     if isinstance(by_ch, dict):
@@ -55,13 +55,6 @@ def _text_at(obj: dict, field: str, cutoff: int):
                     continue
             if ch > 0:
                 entries.append((ch, value))
-        if entries and field == "desc":
-            if cutoff >= max(ch for ch, _ in entries):
-                return obj.get(field), "safe"
-            candidates = [(ch, value) for ch, value in entries if ch <= cutoff]
-            if candidates:
-                return max(candidates, key=lambda x: x[0])[1], "safe"
-            return "", "safe"
         candidates = [(ch, value) for ch, value in entries if ch <= cutoff]
         if candidates:
             return max(candidates, key=lambda x: x[0])[1], "safe"
@@ -85,6 +78,21 @@ def _ch_key(k: Any) -> int:
     return n
 
 
+def _brief_summaries(briefs: Any, cutoff: int) -> tuple[set, dict]:
+    """生平检查点 → (有生平的实体 id 集合, {实体 id: (章, ≤cutoff 的最后一条概要)})。"""
+    ids, last = set(), {}
+    for cp in briefs or []:
+        if not isinstance(cp, dict):
+            continue
+        eid, ch = cp.get("entity"), _int(cp.get("ch"))
+        if not isinstance(eid, str) or ch is None:
+            continue
+        ids.add(eid)
+        if ch <= cutoff and (eid not in last or ch > last[eid][0]):
+            last[eid] = (ch, str(cp.get("summary") or ""))
+    return ids, last
+
+
 def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
     """处理简介/属性/后期设定；返回新对象，不改动入参。"""
     if not redact_text:
@@ -92,6 +100,7 @@ def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
     out = copy.deepcopy(obj)
     out.pop("desc_safe", None)
     out.pop("attrs_safe", None)
+    out.pop("desc_by_ch", None)
     if obj.get("_structure_only"):
         # 祖先闭包节点只用来撑住地理树，不能带未来章节的文字。
         out["desc"] = ""
@@ -111,10 +120,10 @@ def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
         elif value is not None:
             out[field] = value
         flags[field] = state
-        # 按章表只留已读章：页面会按进度自己挑，但冻结副本的文件里不该带着未来章的文本
-        by_ch = obj.get(f"{field}_by_ch")
-        if isinstance(by_ch, dict):
-            out[f"{field}_by_ch"] = {k: v for k, v in by_ch.items() if _ch_key(k) <= cutoff}
+    # 按章表只留已读章：页面会按进度自己挑，但冻结副本的文件里不该带着未来章的文本
+    attrs_by_ch = obj.get("attrs_by_ch")
+    if isinstance(attrs_by_ch, dict):
+        out["attrs_by_ch"] = {k: v for k, v in attrs_by_ch.items() if _ch_key(k) <= cutoff}
     if flags:
         out["_text_safety"] = flags
     # lore 是全书视角的补充设定；按章表只放读者已读到的部分。
@@ -332,7 +341,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     """返回只包含第 1..cutoff 章读者可知内容的数据副本。
 
     `redact_text`：
-      - True（默认）：优先用 `desc_by_ch` / `attrs_by_ch` 等按章安全文本；
+      - True（默认）：优先用 `attrs_by_ch` 等按章安全文本，实体简介用最近一条生平概要；
         老数据只有全书视角简介时保留原文并打 `_text_safety=unbounded`，UI 标注。
       - "strict"：没有安全文本的简介/属性直接隐藏（适合真正不剧透的冻结副本），
         未回收伏笔的 `note` 也一并去掉。
@@ -340,8 +349,9 @@ def filter_data(data: dict, cutoff: int | None = None, *,
 
     除了按 `first_ch` 过滤条目，几类不带章号、却可能写着后文的内容也一并处理：
     关系的 `evidence` 只留已读章（证据全在未来的关系整条不保留）；读者进度还没到
-    回收章的伏笔去掉 `note`（契约上它放的是回收期的真相）；`desc_by_ch` /
-    `attrs_by_ch` / `lore_by_ch` 只留已读章；地图的势力面按势力实体的 `first_ch` 裁。
+    回收章的伏笔去掉 `note`（契约上它放的是回收期的真相）；`attrs_by_ch` /
+    `lore_by_ch` 只留已读章；有生平检查点的实体，简介取 ≤cutoff 的最后一条概要；
+    地图的势力面按势力实体的 `first_ch` 裁。
 
     注意：这是 UI 投影，不替代服务端鉴权。静态单文件 HTML 仍携带完整
     data.json；若要真正不发布未来内容，应由发布端按 cutoff 生成对应副本。
@@ -350,12 +360,19 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     c = meta["cutoff_ch"]
     out = copy.deepcopy(data)
 
+    brief_ids, brief_last = _brief_summaries(data.get("entity_briefs"), c)
     entities = []
     entity_ids = set()
     for e in out.get("entities") or []:
         if not _visible_ch(e, c):
             continue
         e = _apply_text_policy(e, c, redact_text)
+        if redact_text and e.get("id") in brief_ids:
+            # 简介用最近一条生平概要；还没读到第一条概要时为空串（安全态）
+            e["desc"] = brief_last.get(e.get("id"), (0, ""))[1]
+            flags = dict(e.get("_text_safety") or {})
+            flags["desc"] = "safe"
+            e["_text_safety"] = flags
         e["power_history"] = [p for p in (e.get("power_history") or [])
                               if (_int(p.get("ch"), 0) or 0) <= c]
         last = _int(e.get("last_ch"))

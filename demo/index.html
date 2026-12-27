@@ -4134,18 +4134,12 @@ body::before {
     if (!Number.isFinite(value) || value <= 0) value = max;
     return Math.max(1, Math.min(Math.round(value), max));
   }
-  /* 按章取安全简介：desc_by_ch / attrs_by_ch 优先；老数据标 unbounded 由 UI 打标 */
+  /* 按章取安全文本：attrs_by_ch 取 ≤cutoff 最后一条；简介由生平概要派生（见 cutForReader） */
   function textAt(item, field, c) {
     const by = item[field + '_by_ch'];
     if (by && typeof by === 'object') {
       const keys = Object.keys(by).map(Number)
         .filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
-      if (keys.length && field === 'desc') {
-        if (c >= keys[keys.length - 1]) return { value: item.desc, state: 'safe' };
-        const hit = keys.filter(n => n <= c);
-        if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
-        return { value: '', state: 'safe' };
-      }
       const hit = keys.filter(n => n <= c);
       if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
     }
@@ -4170,6 +4164,7 @@ body::before {
     const x = JSON.parse(JSON.stringify(item));
     delete x.desc_safe;
     delete x.attrs_safe;
+    delete x.desc_by_ch;
     if (x._structure_only) return x;
     const flags = {};
     ['desc', 'attrs'].forEach(field => {
@@ -4287,7 +4282,7 @@ body::before {
         stub._structure_only = true;
         stub.desc = ''; stub.attrs = {};
         stub._text_safety = { desc: 'hidden', attrs: 'hidden' };
-        ['lore', 'lore_by_ch', 'desc_by_ch', 'attrs_by_ch']
+        ['lore', 'lore_by_ch', 'attrs_by_ch']
           .forEach(k => delete stub[k]);
         copy.places.push(stub);
         placeIds.add(anc.id);
@@ -14542,6 +14537,24 @@ body::before {
   function cutBriefsForReader(list, c) {
     return (list || []).filter(cp => cp && cp.ch <= c);
   }
+
+  // 有生平检查点的实体：简介取 ≤cutoff 的最后一条概要（还没读到第一条时为空串），
+  // 与 cutoff.py 的 filter_data 同口径。没有检查点的实体保持 desc + unbounded。
+  function applyBriefDesc(data, briefs, c) {
+    if (!data || !Array.isArray(data.entities)) return;
+    const ids = new Set();
+    const last = {};
+    (briefs || []).forEach(cp => {
+      if (!cp || typeof cp.entity !== 'string' || typeof cp.ch !== 'number') return;
+      ids.add(cp.entity);
+      if (cp.ch <= c && (!last[cp.entity] || cp.ch > last[cp.entity].ch)) last[cp.entity] = cp;
+    });
+    data.entities.forEach(e => {
+      if (!e || !ids.has(e.id)) return;
+      e.desc = last[e.id] ? String(last[e.id].summary || '') : '';
+      e._text_safety = Object.assign({}, e._text_safety, { desc: 'safe' });
+    });
+  }
 /* BRIEF_PURE_END */
 
   function briefEl(tag, cls, text) {
@@ -14611,18 +14624,20 @@ body::before {
     }
   }
 
-  // 包装 cutForReader：只留 ch <= cutoff 的检查点（与 cutoff.py 同口径）
+  // 包装 cutForReader：只留 ch <= cutoff 的检查点（与 cutoff.py 同口径），并按检查点改简介
   const entBriefBaseCut = cutForReader;
   cutForReader = function(full, cutoff) {
     const out = entBriefBaseCut(full, cutoff);
     if (full && Array.isArray(full.entity_briefs)) {
       const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
       out.entity_briefs = cutBriefsForReader(full.entity_briefs, c);
+      applyBriefDesc(out, full.entity_briefs, c);
     }
     return out;
   };
   if (FULL_D && Array.isArray(FULL_D.entity_briefs) && D) {
     D.entity_briefs = cutBriefsForReader(FULL_D.entity_briefs, CUTOFF);
+    applyBriefDesc(D, FULL_D.entity_briefs, CUTOFF);
   }
 
   // 实体面板可能打开的视图按 entities 依赖顺带加载 entity_briefs；基础 VIEW_DOMAINS 字面块不动。

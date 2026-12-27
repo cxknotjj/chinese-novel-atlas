@@ -43,7 +43,7 @@ CODES = {
     "entity_type_invalid": (LEVEL_ERROR, "实体 type 越界"),
     "entity_name_ambiguous": (LEVEL_ERROR, "同名不同类型，引用写正名指不清"),
     "entity_desc_too_long": (LEVEL_WARNING, "实体简介超过 100 字"),
-    "entity_desc_spoiler": (LEVEL_WARNING, "实体 desc 含剧透词且没有 desc_by_ch"),
+    "entity_desc_spoiler": (LEVEL_WARNING, "实体 desc 含剧透词"),
     "entity_alias_generic": (LEVEL_WARNING, "别名是职务/泛称，merge 不会用它并簇"),
     "power_history_not_object": (LEVEL_ERROR, "power_history 含非对象条目"),
     "power_history_ch_invalid": (LEVEL_ERROR, "power_history 章号不是整数"),

@@ -109,18 +109,20 @@ class ReaderCutParityTest(unittest.TestCase):
         self.assertEqual([f.get("note") for f in cut["foreshadows"]],
                          ["回收期的真相", "第 22 章的真相"])
 
-    def test_js_desc_by_ch_switches_to_full_desc_at_last_key(self):
-        script = (cut_fn_source() + "\nconst item = {desc: '完整版人物介绍', "
-                  "desc_by_ch: {'50': '第 50 章', '100': '第 100 章', '150': '第 150 章'}};"
-                  "\nprocess.stdout.write(JSON.stringify([49, 50, 100, 150, 200]"
-                  ".map(c => textAt(item, 'desc', c))));")
+    def test_js_text_at_picks_latest_attrs_snapshot(self):
+        script = (cut_fn_source() + "\nconst item = {attrs: {'身份': '长老'}, "
+                  "attrs_by_ch: {'10': {'身份': '弟子'}, '50': {'身份': '长老'}}};"
+                  "\nprocess.stdout.write(JSON.stringify([5, 10, 30, 50, 99]"
+                  ".map(c => textAt(item, 'attrs', c))));")
         proc = subprocess.run([NODE, "-"], input=script, text=True,
                               capture_output=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         got = json.loads(proc.stdout)
         self.assertEqual([x["value"] for x in got],
-                         ["", "第 50 章", "第 100 章", "完整版人物介绍", "完整版人物介绍"])
-        self.assertTrue(all(x["state"] == "safe" for x in got))
+                         [{"身份": "长老"}, {"身份": "弟子"}, {"身份": "弟子"},
+                          {"身份": "长老"}, {"身份": "长老"}])
+        self.assertEqual([x["state"] for x in got],
+                         ["unbounded", "safe", "safe", "safe", "safe"])
 
     def test_skill_bundle_carries_the_same_function(self):
         """skill 只带合并后的 viewer.js：源码改了没同步，装出去的就是旧口径。"""

@@ -207,11 +207,13 @@ def check_enums_and_lengths(data, report):
         if hit:
             report.warn("剧透", f"伏笔 {f.get('id')} content 含「{hit}」，像回收期视角；"
                                 f"reader 在 plant_ch 之后原样显示，改成埋设时可见的信息")
+    brief_ids = {b.get("entity") for b in data.get("entity_briefs") or []
+                 if isinstance(b, dict)}
     for e in data.get("entities") or []:
         desc = e.get("desc") or ""
         hit = first_spoiler_mark(desc)
-        if hit and not e.get("desc_by_ch"):
-            report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有 desc_by_ch；"
+        if hit and e.get("id") not in brief_ids:
+            report.warn("剧透", f"实体 {e.get('id')} desc 含「{hit}」，且没有生平检查点；"
                                 f"页面会原样展示全书视角说明")
     for c in data.get("concepts") or []:
         if c.get("kind") not in CONCEPT_KINDS:

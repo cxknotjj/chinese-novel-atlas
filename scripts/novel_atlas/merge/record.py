@@ -62,8 +62,6 @@ def absorb(cur, e, source="", takeover=True):
             attrs = cur.setdefault("attrs", {})
             for k, v in e["attrs"].items():
                 attrs.setdefault(k, v)
-    if isinstance(e.get("desc_by_ch"), dict) and e["desc_by_ch"]:
-        cur.setdefault("desc_by_ch", {}).update(e["desc_by_ch"])
     if e.get("collection"):
         cur_cols = cur.get("collection")
         if not isinstance(cur_cols, list):

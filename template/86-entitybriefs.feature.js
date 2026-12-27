@@ -6,6 +6,24 @@
   function cutBriefsForReader(list, c) {
     return (list || []).filter(cp => cp && cp.ch <= c);
   }
+
+  // 有生平检查点的实体：简介取 ≤cutoff 的最后一条概要（还没读到第一条时为空串），
+  // 与 cutoff.py 的 filter_data 同口径。没有检查点的实体保持 desc + unbounded。
+  function applyBriefDesc(data, briefs, c) {
+    if (!data || !Array.isArray(data.entities)) return;
+    const ids = new Set();
+    const last = {};
+    (briefs || []).forEach(cp => {
+      if (!cp || typeof cp.entity !== 'string' || typeof cp.ch !== 'number') return;
+      ids.add(cp.entity);
+      if (cp.ch <= c && (!last[cp.entity] || cp.ch > last[cp.entity].ch)) last[cp.entity] = cp;
+    });
+    data.entities.forEach(e => {
+      if (!e || !ids.has(e.id)) return;
+      e.desc = last[e.id] ? String(last[e.id].summary || '') : '';
+      e._text_safety = Object.assign({}, e._text_safety, { desc: 'safe' });
+    });
+  }
 /* BRIEF_PURE_END */
 
   function briefEl(tag, cls, text) {
@@ -75,18 +93,20 @@
     }
   }
 
-  // 包装 cutForReader：只留 ch <= cutoff 的检查点（与 cutoff.py 同口径）
+  // 包装 cutForReader：只留 ch <= cutoff 的检查点（与 cutoff.py 同口径），并按检查点改简介
   const entBriefBaseCut = cutForReader;
   cutForReader = function(full, cutoff) {
     const out = entBriefBaseCut(full, cutoff);
     if (full && Array.isArray(full.entity_briefs)) {
       const c = Math.max(1, Math.min(cutoff, maxChapter(full)));
       out.entity_briefs = cutBriefsForReader(full.entity_briefs, c);
+      applyBriefDesc(out, full.entity_briefs, c);
     }
     return out;
   };
   if (FULL_D && Array.isArray(FULL_D.entity_briefs) && D) {
     D.entity_briefs = cutBriefsForReader(FULL_D.entity_briefs, CUTOFF);
+    applyBriefDesc(D, FULL_D.entity_briefs, CUTOFF);
   }
 
   // 实体面板可能打开的视图按 entities 依赖顺带加载 entity_briefs；基础 VIEW_DOMAINS 字面块不动。

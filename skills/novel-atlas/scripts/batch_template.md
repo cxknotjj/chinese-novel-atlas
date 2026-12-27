@@ -20,7 +20,7 @@
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
-7. **简介与属性按进度分层**：`desc` 写简短客观简介（全书视角，≤100 字；完整版人物介绍与按章简介 `desc_by_ch` 由后置可选 `brief.py profile-*` 步骤生成，不在批次里手写；批次里已有的原生 `desc_by_ch` 仍兼容展示）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
+7. **简介与属性按进度分层**：`desc` 写简短客观简介（全书视角，≤100 字；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成，不在批次里手写；实体简介按进度展示由生平检查点派生）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
 9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
 
@@ -71,7 +71,6 @@
 
 补充要求：
 
-- `realms` 每条可带 `desc_by_ch`（防提前剧透）。
 - `foreshadows.keywords` 可选：1–3 个只在少数章节出现的**稀有专名**（物名/地名/术语，排除主角名）；`mentions.py` 按描述里出现的实体名重算并**覆盖**它，手填只作参考；想让伏笔被追踪到，`content` 至少写进一个实体名。
 - `foreshadows.content` 只写 `plant_ch` 时读者可见的信息（如「令牌上刻着一个丙字」）；「后来 / 后被 / 最终 / 结局」等回收期口吻会被 `lint_batch.py` 与 `validate.py` 报「剧透」（页面按 `plant_ch` 截断、不改写文本），真相写 `note`（不渲染）。`power_history[].note` 的境界名要与同条 `realm` 的 id 对上，否则 `lint_batch.py` 提示核对。`evergreen: true` 表示长期世界设定，不计超期。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`places` 收宗门/城池/山川/秘境等可复用地点；`concepts` 按 kind 收：`technique` 功法/技能（如九转玄功）、`item_grade` 品阶体系（如黄玄地天、凡品灵品仙品）、`organization_rule` 组织制度（如宗门贡献点制度）、`worldview` 世界规则（如灵气复苏）、`golden_finger` 金手指、`prophecy` 预言。**目录里已有的概念沿用其 id 与正名**，同义别称写进 `aliases`（merge 会在同 kind 内按正名/别名并簇）；两表别整批空着。

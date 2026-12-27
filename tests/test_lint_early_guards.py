@@ -1,6 +1,6 @@
 """批次阶段前移的不依赖 atlas 的校验（bug 前移项）。
 
-- 剧透词扫描：伏笔 content、实体 desc（无 desc_by_ch 时）在批次阶段
+- 剧透词扫描：伏笔 content、实体 desc 在批次阶段
   就给 warning，不等 merge 后 validate。
 - power_history 的 realm id 与同条 note 里写的境界名不一致：由 realms.json 提供
   名称索引，只做保守判断（含本境名、同名跨族、别族体系、单字别名都不判）。
@@ -57,12 +57,13 @@ class SpoilerScanTest(unittest.TestCase):
         self.assertIn("entity_desc_spoiler", codes)
         self.assertEqual(codes["entity_desc_spoiler"]["level"], "warning")
 
-    def test_entity_desc_spoiler_skipped_with_desc_by_ch(self):
+    def test_entity_desc_spoiler_not_exempted_by_removed_desc_by_ch(self):
+        """desc_by_ch 已取消：批次里残留该字段也不能豁免 desc 的剧透警告。"""
         entity = {"id": "e_a", "name": "甲", "type": "character",
                   "desc": "最终成为一代强者",
-                  "desc_by_ch": [{"ch": 1, "text": "一名少年"}]}
+                  "desc_by_ch": {"1": "一名少年"}}
         _, _, codes = run_check({"entities": [entity]})
-        self.assertNotIn("entity_desc_spoiler", codes)
+        self.assertIn("entity_desc_spoiler", codes)
 
     def test_clean_entity_desc_does_not_warn(self):
         batch = {"entities": [{

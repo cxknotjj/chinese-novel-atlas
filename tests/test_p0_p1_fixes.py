@@ -37,14 +37,14 @@ def test_text_policy():
     data = load()
     e = next(x for x in data["entities"] if x["id"] == "e_linyun")
     e["desc"] = "全书视角：后来飞升成仙，又当了掌门"
-    e["desc_by_ch"] = {"1": "此刻：青云门杂役弟子", "50": "第 50 章时的简介"}
     e["attrs"] = {"境界": "飞升"}
     e["attrs_by_ch"] = {"1": {"境界": "练气"}}
+    data["entity_briefs"] = [
+        {"entity": "e_linyun", "ch": 1, "window": [1, 1], "summary": "此刻：青云门杂役弟子"},
+        {"entity": "e_linyun", "ch": 50, "window": [2, 50], "summary": "第 50 章时的简介"},
+    ]
     other = next(x for x in data["entities"] if x["id"] != "e_linyun")
     other["desc"] = "全书视角：后来叛出师门"
-    by_ch = next(x for x in data["entities"]
-                 if x["id"] != "e_linyun" and x is not other)
-    by_ch["desc_by_ch"] = {"2": "第 2 章可知", "40": "第 40 章可知"}
 
     out = filter_data(data, 20)
     got = next(x for x in out["entities"] if x["id"] == "e_linyun")
@@ -53,23 +53,25 @@ def test_text_policy():
     assert got["_text_safety"]["desc"] == "safe"
     leaked = next(x for x in out["entities"] if x["id"] == other["id"])
     assert leaked["_text_safety"]["desc"] == "unbounded"
-    staged = next(x for x in out["entities"] if x["id"] == by_ch["id"])
-    assert staged["desc"] == "第 2 章可知" and staged["_text_safety"]["desc"] == "safe"
 
     strict = filter_data(data, 20, redact_text="strict")
     leaked = next(x for x in strict["entities"] if x["id"] == other["id"])
     assert leaked["desc"] == "" and leaked["_text_safety"]["desc"] == "hidden"
 
 
-def test_desc_by_ch_switches_to_full_desc_at_last_key():
+def test_brief_summary_switches_by_progress():
     data = load()
     e = next(x for x in data["entities"] if x["id"] == "e_linyun")
     e["desc"] = "完整版人物介绍"
-    e["desc_by_ch"] = {"5": "第 5 章简介", "10": "第 10 章简介", "15": "第 15 章简介"}
-    for cutoff, want in ((4, ""), (5, "第 5 章简介"),
-                         (9, "第 5 章简介"), (10, "第 10 章简介"),
-                         (14, "第 10 章简介"), (15, "完整版人物介绍"),
-                         (20, "完整版人物介绍")):
+    data["entity_briefs"] = [
+        {"entity": "e_linyun", "ch": 5, "window": [1, 5], "summary": "第 5 章概要"},
+        {"entity": "e_linyun", "ch": 10, "window": [6, 10], "summary": "第 10 章概要"},
+        {"entity": "e_linyun", "ch": 15, "window": [11, 15], "summary": "第 15 章概要"},
+    ]
+    for cutoff, want in ((4, ""), (5, "第 5 章概要"),
+                         (9, "第 5 章概要"), (10, "第 10 章概要"),
+                         (14, "第 10 章概要"), (15, "第 15 章概要"),
+                         (20, "第 15 章概要")):
         got = next(x for x in filter_data(data, cutoff)["entities"] if x["id"] == "e_linyun")
         assert got["desc"] == want, (cutoff, got["desc"])
         assert got["_text_safety"]["desc"] == "safe"

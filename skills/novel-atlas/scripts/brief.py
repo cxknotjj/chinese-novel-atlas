@@ -9,11 +9,11 @@
   通过后原子写回书根 `entity_briefs.json` 与 `atlas/`（只维护检查点切片，保留已有 profile）。
 - `show`：查看某阅读进度下生效的生平检查点。
 - `profile-pack`：按目标角色（`--entity` 可重复 / `--entities` / 书根 `bio_targets.json`）输出
-  人物档案证据包（实体资料含 desc_by_ch + 全部检查点含 coords + 关系 + 境界轨迹等，不调 LLM）；
+  人物档案证据包（实体资料 + 全部检查点含 coords + 关系 + 境界轨迹等，不调 LLM）；
   `--save-targets` 持久化名单。
-- `profile-apply`：校验人物档案 JSON 数组（`{entity, desc, desc_by_ch?, briefs?}`，character、
-  desc ≤150 字、desc_by_ch 按章快照、可选生平检查点、无剧透词），原子写回书根
-  `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`（实体 desc / desc_by_ch 与检查点切片）。
+- `profile-apply`：校验人物档案 JSON 数组（`{entity, desc, briefs?}`，character、
+  desc ≤150 字、可选生平检查点、无剧透词），原子写回书根
+  `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`（实体 desc 与检查点切片）。
 
 用法：
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" pack --entity "<实体>" --up-to 50
@@ -98,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_profile.set_defaults(needs_book=True)
 
     p_profile_apply = sub.add_parser(
-        "profile-apply", help="校验并写回人物档案（desc / desc_by_ch / 可选生平检查点）")
+        "profile-apply", help="校验并写回人物档案（desc / 可选生平检查点）")
     p_profile_apply.add_argument("--in", required=True, dest="in_path",
                                  help="人物档案 JSON 数组文件路径")
     add_book(p_profile_apply, hidden=True)
@@ -229,7 +229,7 @@ def main() -> int:
                 print(f"人物档案写回失败：{len(problems)} 个错误，未写任何文件")
             else:
                 print(f"人物档案写回 {n} 个 → {book / 'entity_briefs.json'}"
-                      "（profile + 检查点）与 atlas/（desc / desc_by_ch / entity_briefs）")
+                      "（profile + 检查点）与 atlas/（desc / entity_briefs）")
         return code
 
     data = load_atlas(book, ALL_DOMAINS)

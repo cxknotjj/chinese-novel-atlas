@@ -34,18 +34,12 @@
     if (!Number.isFinite(value) || value <= 0) value = max;
     return Math.max(1, Math.min(Math.round(value), max));
   }
-  /* 按章取安全简介：desc_by_ch / attrs_by_ch 优先；老数据标 unbounded 由 UI 打标 */
+  /* 按章取安全文本：attrs_by_ch 取 ≤cutoff 最后一条；简介由生平概要派生（见 cutForReader） */
   function textAt(item, field, c) {
     const by = item[field + '_by_ch'];
     if (by && typeof by === 'object') {
       const keys = Object.keys(by).map(Number)
         .filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
-      if (keys.length && field === 'desc') {
-        if (c >= keys[keys.length - 1]) return { value: item.desc, state: 'safe' };
-        const hit = keys.filter(n => n <= c);
-        if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
-        return { value: '', state: 'safe' };
-      }
       const hit = keys.filter(n => n <= c);
       if (hit.length) return { value: by[String(hit[hit.length - 1])], state: 'safe' };
     }
@@ -70,6 +64,7 @@
     const x = JSON.parse(JSON.stringify(item));
     delete x.desc_safe;
     delete x.attrs_safe;
+    delete x.desc_by_ch;
     if (x._structure_only) return x;
     const flags = {};
     ['desc', 'attrs'].forEach(field => {
@@ -187,7 +182,7 @@
         stub._structure_only = true;
         stub.desc = ''; stub.attrs = {};
         stub._text_safety = { desc: 'hidden', attrs: 'hidden' };
-        ['lore', 'lore_by_ch', 'desc_by_ch', 'attrs_by_ch']
+        ['lore', 'lore_by_ch', 'attrs_by_ch']
           .forEach(k => delete stub[k]);
         copy.places.push(stub);
         placeIds.add(anc.id);
