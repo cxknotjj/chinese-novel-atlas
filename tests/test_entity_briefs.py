@@ -411,6 +411,90 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(jia2["desc"], desc)
         self.assertEqual(len(read_slice(self.book, "entity_briefs")), 2)
 
+    def test_profile_combined_apply_writes_desc_desc_by_ch_and_briefs(self):
+        desc = "甲修是甲盟剑修，早年随师门修行，后在山道结识乙修，一生守诺重情，可敬可叹。"
+        dbc = {"20": "第二十章时甲修的简介", "3": "第三章起甲修的简介"}
+        cp10 = valid_checkpoint(10)
+        n, problems = apply_profiles(self.book, [
+            {"entity": "甲修", "desc": desc, "desc_by_ch": dbc, "briefs": [cp10]},
+        ])
+        self.assertEqual((n, problems), (1, []))
+        self.assertEqual(check_atlas(self.book), [])
+        root = json.loads((self.book / "entity_briefs.json").read_text(encoding="utf-8"))
+        self.assertEqual([x for x in root if "summary" in x], [cp10])
+        profiles = [x for x in root if "desc" in x]
+        self.assertEqual(profiles, [{"entity": "e_jia", "desc": desc,
+                                     "desc_by_ch": {"3": dbc["3"], "20": dbc["20"]}}])
+        self.assertEqual(list(profiles[0]["desc_by_ch"]), ["3", "20"])
+        ents = read_slice(self.book, "entities")
+        jia = next(e for e in ents if e["id"] == "e_jia")
+        self.assertEqual(jia["desc"], desc)
+        self.assertEqual(jia["desc_by_ch"], dbc)
+        self.assertEqual([c["ch"] for c in read_slice(self.book, "entity_briefs")], [10])
+
+        watch = [self.book / "entity_briefs.json", self.book / "atlas" / "entity_briefs.json",
+                 self.book / "atlas" / "entities.json", self.book / "atlas" / "manifest.json"]
+        before = [p.read_bytes() for p in watch]
+        n2, problems2 = apply_profiles(self.book, [
+            {"entity": "甲修", "desc": "甲修短介", "desc_by_ch": {"31": "超过总章数"},
+             "briefs": [valid_checkpoint(20, [11, 20])]},
+        ])
+        self.assertEqual(n2, 0)
+        self.assertIn("profile_desc_by_ch_future", {p["code"] for p in problems2})
+        n3, problems3 = apply_profiles(self.book, [
+            {"entity": "甲修", "desc": "甲修短介",
+             "briefs": [valid_checkpoint(20, [11, 20], entity="e_yi")]},
+        ])
+        self.assertEqual(n3, 0)
+        self.assertIn("profile_briefs_entity_mismatch", {p["code"] for p in problems3})
+        self.assertEqual([p.read_bytes() for p in watch], before)
+
+    def test_apply_briefs_and_merge_preserve_profile_desc_by_ch(self):
+        desc = "甲修是甲盟剑修，一生守诺重情，可敬可叹。"
+        dbc = {"3": "第三章起甲修的简介", "20": "第二十章时甲修的简介"}
+        n, problems = apply_profiles(self.book, [
+            {"entity": "e_jia", "desc": desc, "desc_by_ch": dbc},
+        ])
+        self.assertEqual((n, problems), (1, []))
+        n2, problems2 = apply_briefs(self.book, [valid_checkpoint(10)])
+        self.assertEqual((n2, problems2), (1, []))
+        jia = next(e for e in read_slice(self.book, "entities") if e["id"] == "e_jia")
+        self.assertEqual(jia["desc"], desc)
+        self.assertEqual(jia["desc_by_ch"], dbc)
+        root = json.loads((self.book / "entity_briefs.json").read_text(encoding="utf-8"))
+        self.assertEqual([x for x in root if "desc" in x],
+                         [{"entity": "e_jia", "desc": desc, "desc_by_ch": dbc}])
+
+        # 重跑 merge：profile 记录覆盖批次的原生 desc_by_ch，不丢按章简介
+        r = run_cli("merge.py", "--book", str(self.book), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        jia2 = next(e for e in read_slice(self.book, "entities") if e["id"] == "e_jia")
+        self.assertEqual(jia2["desc"], desc)
+        self.assertEqual(jia2["desc_by_ch"], dbc)
+
+    def test_merge_remaps_profile_desc_by_ch_by_id_map(self):
+        b1 = json.loads((self.book / "out" / "batch-01.json").read_text(encoding="utf-8"))
+        b1["entities"].append({"id": "e_beta", "name": "阿甲", "type": "character",
+                               "aliases": [], "first_ch": 2})
+        (self.book / "out" / "batch-01.json").write_text(json.dumps(b1), encoding="utf-8")
+        r1 = run_cli("merge.py", "--book", str(self.book), "--json")
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        beta = next(e for e in read_slice(self.book, "entities") if e["name"] == "阿甲")
+        desc = "阿甲是甲修早年所用的别名身份，行事低调。"
+        dbc = {"2": "第二章阿甲的简介", "25": "第二十五章阿甲的简介"}
+        n, problems = apply_profiles(self.book, [
+            {"entity": beta["id"], "desc": desc, "desc_by_ch": dbc},
+        ])
+        self.assertEqual((n, problems), (1, []))
+        (self.book / "merge_overrides.json").write_text(
+            json.dumps({"merge": [[beta["id"], "e_jia"]]}), encoding="utf-8")
+        r2 = run_cli("merge.py", "--book", str(self.book), "--json")
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        jia = next(e for e in read_slice(self.book, "entities")
+                   if "甲修" in ({e["name"]} | set(e.get("aliases") or [])))
+        self.assertEqual(jia["desc"], desc)
+        self.assertEqual(jia["desc_by_ch"], dbc)
+
     def test_profile_validation_rejects_bad_inputs(self):
         data = copy.deepcopy(self.data)
         data["entities"].append({"id": "e_org", "name": "甲盟", "type": "org", "first_ch": 1})
@@ -424,10 +508,29 @@ class BriefApplyAndCliTest(unittest.TestCase):
             ([{"entity": "e_missing", "desc": "不存在"}], "profile_entity_unknown"),
             ([{"entity": "e_jia", "desc": ""}], "profile_invalid_field"),
             ("not-a-list", "profile_input_invalid"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {}}],
+             "profile_desc_by_ch_invalid"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {"0": "零章"}}],
+             "profile_desc_by_ch_key_invalid"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {"x": "非章号"}}],
+             "profile_desc_by_ch_key_invalid"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {"1": ""}}],
+             "profile_desc_by_ch_empty"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {"1": "甲修最终成为长老"}}],
+             "profile_desc_by_ch_spoiler"),
+            ([{"entity": "e_yi", "desc": "乙修", "desc_by_ch": {"1": "早于首现章"}}],
+             "profile_desc_by_ch_before_first"),
+            ([{"entity": "e_jia", "desc": "甲修", "desc_by_ch": {"106": "超过总章数"}}],
+             "profile_desc_by_ch_future"),
+            ([{"entity": "e_jia", "desc": "甲修", "briefs": "not-a-list"}],
+             "brief_input_invalid"),
+            ([{"entity": "e_jia", "desc": "甲修",
+               "briefs": [valid_checkpoint(10, entity="e_yi")]}],
+             "profile_briefs_entity_mismatch"),
         ]
         for items, code in cases:
             with self.subTest(code=code):
-                _, problems = validate_profiles(data, items)
+                _, problems = validate_profiles(data, items, chapters_total=105)
                 self.assertIn(code, {p["code"] for p in problems})
 
     def test_targets_file_restricts_apply_and_pack_uses_targets(self):
@@ -462,8 +565,13 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(pack["entity"]["id"], "e_jia")
         self.assertEqual([b["ch"] for b in pack["briefs"]], [10])
         self.assertEqual(pack["briefs"][0]["summary"], valid_checkpoint(10)["summary"])
+        self.assertEqual(pack["briefs"][0]["coords"], valid_checkpoint(10)["coords"])
+        self.assertEqual(pack["entity"]["desc_by_ch"], {"5": "原生第五章简介"})
         self.assertTrue(any(r["other"] == "乙修" for r in pack["relations"]))
         self.assertIn("desc", pack["entity"])
+        other = build_profile_pack(data, "乙修")
+        self.assertEqual(other["entity"]["desc_by_ch"], {})
+        self.assertEqual(other["briefs"], [])
 
 
 if __name__ == "__main__":

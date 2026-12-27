@@ -353,7 +353,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
 
     # 人物档案：书根 entity_briefs.json 混存检查点与完整版介绍 profile。
-    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc。
+    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc 与 desc_by_ch。
     brief_path = root / STORE_FILENAME
     if brief_path.is_file():
         saved_items = json.loads(brief_path.read_text(encoding="utf-8"))

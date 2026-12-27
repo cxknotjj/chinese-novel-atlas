@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # 由 scripts/sync_skills.py 从 scripts/brief.py 生成，请勿手改。
-"""brief.py — 按阅读进度生成人物生平检查点与完整版介绍（离线证据包 + 校验写回）。
+"""brief.py — 按阅读进度生成人物生平检查点与人物档案（离线证据包 + 校验写回）。
 
 五个子命令（`--book` / `--json` 在子命令前后都可写）：
 - `pack`：确定性产出滚动证据包（上一检查点摘要/状态 + 窗口内提及段落原文 + 结构化事件），
@@ -9,9 +9,11 @@
   通过后原子写回书根 `entity_briefs.json` 与 `atlas/`（只维护检查点切片，保留已有 profile）。
 - `show`：查看某阅读进度下生效的生平检查点。
 - `profile-pack`：按目标角色（`--entity` 可重复 / `--entities` / 书根 `bio_targets.json`）输出
-  完整版人物介绍证据包（实体资料 + 检查点 + 关系 + 境界轨迹等，不调 LLM）；`--save-targets` 持久化名单。
-- `profile-apply`：校验完整版介绍 JSON 数组（`{entity, desc}`，character、≤150 字、无剧透词），
-  原子写回书根 `entity_briefs.json` 的 profile 记录并更新 `atlas/entities.json` 的 `desc`。
+  人物档案证据包（实体资料含 desc_by_ch + 全部检查点含 coords + 关系 + 境界轨迹等，不调 LLM）；
+  `--save-targets` 持久化名单。
+- `profile-apply`：校验人物档案 JSON 数组（`{entity, desc, desc_by_ch?, briefs?}`，character、
+  desc ≤150 字、desc_by_ch 按章快照、可选生平检查点、无剧透词），原子写回书根
+  `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`（实体 desc / desc_by_ch 与检查点切片）。
 
 用法：
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" pack --entity "<实体>" --up-to 50
@@ -49,7 +51,7 @@ def _collect_refs(args) -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     """只建 parser，不解析参数；供 MCP / JSON Schema 反射使用。"""
-    ap = argparse.ArgumentParser(description="按阅读进度生成人物生平检查点与完整版介绍")
+    ap = argparse.ArgumentParser(description="按阅读进度生成人物生平检查点与人物档案")
     add_book(ap, required=False)
     add_json(ap)
     sub = ap.add_subparsers(
@@ -82,7 +84,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(p_show, hidden=True)
     p_show.set_defaults(needs_book=True)
 
-    p_profile = sub.add_parser("profile-pack", help="输出目标角色的完整版介绍证据包（不调 LLM）")
+    p_profile = sub.add_parser(
+        "profile-pack", help="输出目标角色的完整版介绍与按章简介证据包（不调 LLM）")
     p_profile.add_argument("--entity", action="append", default=[],
                            help="目标角色 id、派生 id 或唯一正名；可重复")
     p_profile.add_argument("--entities", default="",
@@ -95,9 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_profile.set_defaults(needs_book=True)
 
     p_profile_apply = sub.add_parser(
-        "profile-apply", help="校验并写回完整版人物介绍（entity_briefs.json 的 profile 记录）")
+        "profile-apply", help="校验并写回人物档案（desc / desc_by_ch / 可选生平检查点）")
     p_profile_apply.add_argument("--in", required=True, dest="in_path",
-                                 help="人物介绍 JSON 数组文件路径")
+                                 help="人物档案 JSON 数组文件路径")
     add_book(p_profile_apply, hidden=True)
     add_json(p_profile_apply, hidden=True)
     p_profile_apply.set_defaults(needs_book=True)
@@ -203,7 +206,7 @@ def main() -> int:
                 emit_json(command, book, 0, output=str(out_path), targets=ids,
                           profiles=len(packs))
             else:
-                print(f"人物介绍证据包 {len(packs)} 个角色 → {out_path}")
+                print(f"人物档案证据包 {len(packs)} 个角色 → {out_path}")
             return 0
         if args.json:
             emit_json(command, book, 0, targets=ids, profiles=len(packs), packs=packs)
@@ -223,9 +226,10 @@ def main() -> int:
             for p in problems:
                 print(f"  ✗ [{p['code']}] {p['message']}")
             if problems:
-                print(f"人物介绍写回失败：{len(problems)} 个错误，未写任何文件")
+                print(f"人物档案写回失败：{len(problems)} 个错误，未写任何文件")
             else:
-                print(f"人物介绍写回 {n} 个 → {book / 'entity_briefs.json'}（profile）与 atlas/entities.json")
+                print(f"人物档案写回 {n} 个 → {book / 'entity_briefs.json'}"
+                      "（profile + 检查点）与 atlas/（desc / desc_by_ch / entity_briefs）")
         return code
 
     data = load_atlas(book, ALL_DOMAINS)

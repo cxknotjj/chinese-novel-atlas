@@ -66,6 +66,7 @@
 `desc_by_ch` / `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `desc` / `attrs`。
 `desc` 有 `desc_by_ch` 时：阅读进度未到最后快照章前显示 ≤cutoff 的最后一个快照（第一个快照前为空串），
 达到最后一个快照章后显示完整 `desc`；`attrs_by_ch` 仍取 ≤cutoff 最大章快照。
+`entities[].desc_by_ch` 可由 `brief.py profile-apply` 随人物档案生成并写入（覆盖批次原生值）。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
@@ -367,7 +368,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
-| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（按 cutoff 取最大章）               |
+| `desc_by_ch` / `attrs_by_ch` | object          | — | 章号 → 该章可知文本（按 cutoff 取最大章）；`desc_by_ch` 可由 `brief.py profile-apply` 随档案生成 |
 | `lore` / `lore_by_ch`        | object          | — | 全书视角补充设定；投影按章裁掉未来部分                       |
 | `power_history`              | array           | — | **战力时间线**，见下                              |
 | `ranks`                      | string\[]       | — | 仅 `org`：内部等级（宗主/长老/弟子），由低到高               |
@@ -699,7 +700,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
   - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
   - `summary`：该 50 章窗口内「经历了什么」的叙事概要（不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc` / `desc_by_ch`**）；实体简介仍由抽取端 `desc` / `desc_by_ch` 或 profile 记录决定；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物介绍 profile 记录 `{entity, desc}`（character，≤150 字，由 `brief.py profile-apply` 写入）；`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
+  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc, desc_by_ch?}`（character，`desc` ≤150 字，`desc_by_ch` 为按章简介快照），由 `brief.py profile-apply` 写入；该命令还可同时接收 `briefs` 数组把检查点一起原子写回。`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc` 与 `desc_by_ch`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
 
 ## attrs.rules.json 与 attrs_by_ch（可选）
@@ -733,7 +734,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成） |
+| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍与 desc_by_ch 由 brief.py profile 可选生成） |
 | `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |

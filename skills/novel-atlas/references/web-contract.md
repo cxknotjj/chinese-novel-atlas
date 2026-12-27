@@ -184,7 +184,7 @@
 
 ## 实体按进度简介与「生平」可选功能（`entity_briefs`）
 
-- 数据面：`atlas/entity_briefs.json` 只含检查点；书根 `entity_briefs.json` 的 `{entity, desc}` profile 记录由 `merge.py` 覆盖写入 `entities[].desc`，不进入页面 `entity_briefs` 切片。
+- 数据面：`atlas/entity_briefs.json` 只含检查点；书根 `entity_briefs.json` 的 `{entity, desc, desc_by_ch?}` profile 记录由 `merge.py` 覆盖写入 `entities[].desc` 与 `entities[].desc_by_ch`，不进入页面 `entity_briefs` 切片。
 
 - 切片：`entity_briefs` 是可选切片（结构见 `schema.md`），link 形态由 `_write_lazy_web` 按通用规则生成 `atlas-web/entity_briefs.js` 并记入 manifest；单文件 / `assets` 随 data 内嵌。`entity_mentions` 属于 `store.NON_WEB_SLICES`，link 不生成对应 `atlas-web/*.js`、manifest 不记，内嵌形态也不放进 `window.ATLAS_DATA`。
 - 功能注入：仅当 `data["entity_briefs"]` 非空时，`build.py` 把 `"entitybriefs"` 放进 `features`，由 `load_css_source` 追加 `template/entitybriefs.feature.css`、由 `load_viewer_source` 注入 `template/86-entitybriefs.feature.js`（skill 合并版 `viewer.js` 走 `// __ATLAS_FEATURE__ 86-entitybriefs.feature.js` 注入位）。**无 `entity_briefs` 的书 HTML 与未引入此功能时逐字节一致**，基础模板 `viewer.html` / `00-foundation.js` / `20-graph-interaction.js` / `83-theme-chrome.css` 不含此功能代码。
@@ -194,4 +194,4 @@
   - `select` 重绘 `tpl-panel-entity` 后调用 `renderEntityBriefSection`；`applyCutoff` 后面板仍打开则重选当前实体，使拖动进度条时简介与生平按进度刷新。
 - 面板 DOM 契约（全部 `textContent` 渲染）：
   - 根节点 `<section class="ent-brief-section">` 插在 `.ent-attrs` 之后（无 `.ent-attrs` 则插在 `.ent-rel-section` 前），带 `.sec-title` 标题「生平」。
-  - `.ent-brief-tl` 内按检查点升序渲染 `.ent-brief-stage`：小号灰字 `.ent-brief-stage-range`（`window` 与角色 `first_ch` / `last_ch` 的交集）+ `.ent-brief-stage-body` 内按 `；` 拆分的 `.ent-brief-stage-sum` 短段落；单检查点加 `.ent-brief-tl-single` 不显示时间轴圆点与连线。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从抽取端 `desc` / `desc_by_ch` 读取，不由生平检查点写入。
+  - `.ent-brief-tl` 内按检查点升序渲染 `.ent-brief-stage`：小号灰字 `.ent-brief-stage-range`（`window` 与角色 `first_ch` / `last_ch` 的交集）+ `.ent-brief-stage-body` 内按 `；` 拆分的 `.ent-brief-stage-sum` 短段落；单检查点加 `.ent-brief-tl-single` 不显示时间轴圆点与连线。**不合并 `relations` / `power_history`，不渲染事件条目与原文 `quote`**；关系与境界轨迹留在原有分区（受三区折叠管理），无可见检查点时**不插入生平区**。简介卡片本身仍由既有 `textAt(e, 'desc', c)` 从实体 `desc` / `desc_by_ch` 读取（可来自抽取端或 profile 记录），不由生平检查点写入。

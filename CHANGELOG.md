@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.43.0 — 2026-12-27
+
+**`desc_by_ch` 纳入人物档案流程：完整版介绍、按章简介与生平检查点一次生成写回。**
+
+- `brief.py profile-pack` 证据包补齐 `briefs[].coords` 与当前 `entity.desc_by_ch`（无则 `{}`）供重写参考。
+- `brief.py profile-apply` 输入扩展为 `{entity, desc, desc_by_ch?, briefs?}`：新增 `desc_by_ch` 校验（正章号键、不早于 `first_ch`、不超总章数、值非空、无回收期措辞、按章号排序）与 `briefs` 校验（复用检查点校验、实体必须与档案一致）；一次调用原子写回书根 `entity_briefs.json`（profile + 合并检查点）与 `atlas/`（`entities[].desc` / `desc_by_ch` 与 `entity_briefs` 切片）。
+- 书根 profile 记录扩展为 `{entity, desc, desc_by_ch?}`；`merge.py` 按 `id_map` 重映射并覆盖写入 `entities[].desc_by_ch`，`apply_briefs` 保留已有 profile 及其 `desc_by_ch`。
+- 分析期 `batch_template.md` 不再要求在批次手写 `desc_by_ch`（改由 `profile-*` 生成，批次已有原生值仍兼容）；同步文档、测试与 skill 副本，龙公示例的 `desc_by_ch` 迁移到 profile 记录并重建页面。
+
 ## 4.42.0 — 2026-12-26
 
 **人物生平与完整版介绍改为可选、按目标角色生成；分析期只保留人物段落提及与简短简介。**

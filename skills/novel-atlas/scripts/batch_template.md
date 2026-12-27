@@ -20,7 +20,7 @@
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
-7. **简介与属性按进度分层**：`desc` 写简短客观简介（全书视角，≤100 字；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成，不在批次里写完整版）；`desc` 要按进度展示时写 `desc_by_ch`；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
+7. **简介与属性按进度分层**：`desc` 写简短客观简介（全书视角，≤100 字；完整版人物介绍与按章简介 `desc_by_ch` 由后置可选 `brief.py profile-*` 步骤生成，不在批次里手写；批次里已有的原生 `desc_by_ch` 仍兼容展示）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
 9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
 
