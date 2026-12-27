@@ -252,8 +252,8 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--batch` | 字符串 | — | — | 批次名（batch-08 / mentions-08）或批次文件路径 |
-| `--all` | 开关 | `false` | — | 校验书目录 out/ 下所有 batch-*.json 与 mentions-*.json（逐批 + 跨批一致性） |
+| `--batch` | 字符串 | — | — | 批次名（batch-08 / mentions-08 / briefs-08）或批次文件路径 |
+| `--all` | 开关 | `false` | — | 校验书目录 out/ 下所有 batch-*.json、mentions-*.json 与 briefs-*.json（逐批 + 跨批一致性） |
 | `--no-log` | 开关 | `false` | — | 不往 out/failures.jsonl 追加失败记录（调试用） |
 
 #### `mentions.py`

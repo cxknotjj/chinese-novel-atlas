@@ -12,10 +12,12 @@ lint 的 `KnownRefs` 与 merge 的 `name_map` / `resolve_ref` 各写一套，bug
 
 from dataclasses import dataclass, field
 
-from .names import GENERIC_NAME_RE, entity_id, norm
+from .names import GENERIC_NAME_RE, entity_id, norm, place_id
 
 # 实体引用的三种写法。别名不在其中：别名用于并簇，不用于引用。
 ENTITY_FORMS = frozenset({"id", "derived", "name"})
+# 生平检查点 / 首现简介可引用的三类域（各自 id 空间，正名跨域同名算歧义）。
+ATLAS_DOMAINS = ("entities", "places", "concepts")
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,8 @@ REFERENCES: dict[str, RefSpec] = {
                                         "只写本批显式写了 id 的伏笔；id 留空派生的不写"),
     "mentions.entity": RefSpec("catalog", ENTITY_FORMS, "mentions[].entity",
                                "out/mentions-NN.json 提及条目指向的实体"),
+    "briefs.entity": RefSpec("catalog", ENTITY_FORMS, "briefs[].entity",
+                             "out/briefs-NN.json 首现简介指向的实体 / 地点 / 概念"),
 }
 
 
@@ -79,9 +83,10 @@ class EntityIndex:
     name_ids: dict[str, str] = field(default_factory=dict)
     ambiguous: set[str] = field(default_factory=set)
     renames: dict[str, str] = field(default_factory=dict)
+    domains: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def from_batches(cls, batches) -> "EntityIndex":
+    def from_batches(cls, batches, include_domains: bool = False) -> "EntityIndex":
         """汇总批次里可引用的实体，口径与 merge 的批次读取一致。
 
         留空 id 的实体按 `entity_id(name, type)` 派生（引用端算不出 sha1，只能
@@ -91,7 +96,7 @@ class EntityIndex:
         「姓氏+氏」是特例：merge 会按 group 拆成不同记录，正名无法唯一指向。
         只有同名分属多个 group 时才判为歧义；同一 group 或唯一记录仍可解析。
         """
-        ids, derived, types = set(), set(), {}
+        ids, derived, types, domains = set(), set(), {}, {}
         name_types, name_ids, name_groups = {}, {}, {}
         for _, batch in batches:
             if not isinstance(batch, dict):
@@ -107,16 +112,28 @@ class EntityIndex:
                     elif key == "entities":
                         ident = entity_id(item.get("name"), item.get("type"))
                         derived.add(ident)
+                    elif key == "places" and include_domains and str(item.get("name") or "").strip():
+                        ident = place_id(str(item.get("name")).strip())
+                        if ident:
+                            derived.add(ident)
                     else:
                         continue
-                    if key != "entities":
-                        continue
-                    types[ident] = item.get("type")
-                    nk = norm(item.get("name") or "")
-                    if nk:
-                        name_types.setdefault(nk, set()).add(item.get("type"))
-                        name_ids.setdefault(nk, set()).add(ident)
-                        name_groups.setdefault(nk, set()).add(item.get("group") or "")
+                    if key == "entities":
+                        types[ident] = item.get("type")
+                        if include_domains:
+                            domains[ident] = key
+                        nk = norm(item.get("name") or "")
+                        if nk:
+                            name_types.setdefault(nk, set()).add(item.get("type"))
+                            name_ids.setdefault(nk, set()).add(ident)
+                            name_groups.setdefault(nk, set()).add(item.get("group") or "")
+                    elif include_domains and key in ("places", "concepts"):
+                        domains.setdefault(ident, key)
+                        nk = norm(item.get("name") or "")
+                        if nk:
+                            label = key if key == "places" else f"concepts:{item.get('kind') or ''}"
+                            name_types.setdefault(nk, set()).add(label)
+                            name_ids.setdefault(nk, set()).add(ident)
         split_generic = {
             nk for nk, groups in name_groups.items()
             if GENERIC_NAME_RE.match(nk) and len(groups) > 1
@@ -129,6 +146,36 @@ class EntityIndex:
                       if len(name_types[nk]) == 1 and nk not in split_generic},
             ambiguous={nk for nk, kinds in name_types.items() if len(kinds) > 1}
                       | split_generic,
+            domains=domains,
+        )
+
+    @classmethod
+    def from_atlas(cls, data: dict) -> "EntityIndex":
+        """由 atlas 数据构建三类域（entities / places / concepts）的可解析索引。
+
+        引用允许字面 id 或跨三类域唯一的正名；同一正名落在两个不同 id（含跨域同名）
+        时记为歧义，不猜。
+        """
+        ids, types, domains = set(), {}, {}
+        name_ids: dict[str, set[str]] = {}
+        for domain in ATLAS_DOMAINS:
+            for item in data.get(domain) or []:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                ident = str(item["id"])
+                ids.add(ident)
+                domains[ident] = domain
+                if domain == "entities":
+                    types[ident] = item.get("type")
+                nk = norm(item.get("name") or "")
+                if nk:
+                    name_ids.setdefault(nk, set()).add(ident)
+        return cls(
+            ids=ids,
+            types=types,
+            name_ids={nk: sorted(hits)[0] for nk, hits in name_ids.items() if len(hits) == 1},
+            ambiguous={nk for nk, hits in name_ids.items() if len(hits) > 1},
+            domains=domains,
         )
 
     @classmethod
@@ -173,6 +220,7 @@ class EntityIndex:
             name_ids={**other.name_ids, **self.name_ids},
             ambiguous=self.ambiguous | other.ambiguous,
             renames={**other.renames, **self.renames},
+            domains={**other.domains, **self.domains},
         )
 
     def ref(self, value, forms=ENTITY_FORMS):

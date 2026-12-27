@@ -48,15 +48,11 @@ def check_relation_refs(data, report, index):
 
 
 def check_place_refs(data, report, index):
-    """规则1 地点 parent 与地点 desc。"""
+    """规则1 地点 parent。"""
     place = index.place
     for p in data.get("places") or []:
         if p.get("parent") and p["parent"] not in place:
             report.err("规则1", f"地点 {p.get('id')} 的 parent 不存在：{p['parent']}")
-        # virtual 是纯挂载容器、_structure_only 是投影补的祖先桩：两者都按
-        # taxonomy 约定不带剧情文字，空 desc 是正常形态，不该判错。
-        if not p.get("desc") and not p.get("virtual") and not p.get("_structure_only"):
-            report.err("字段", f"地点 {p.get('name')} 缺少 desc")
 
 
 def check_entity_parents(data, report, index):

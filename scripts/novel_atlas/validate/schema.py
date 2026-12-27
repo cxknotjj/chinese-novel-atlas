@@ -185,10 +185,8 @@ def check_enums_and_lengths(data, report):
             report.err("字段", f"实体 {e.get('name')} 缺少 group")
         if "aliases" not in e:
             report.err("字段", f"实体 {e.get('name')} 缺少 aliases（可为空数组）")
-        if not e.get("desc"):
-            report.err("字段", f"实体 {e.get('name')} 缺少 desc")
-        if len(e.get("desc") or "") > 100:
-            report.warn("长度", f"实体 {e.get('name')} 简介超过 100 字")
+        if len(e.get("desc") or "") > 150:
+            report.warn("长度", f"实体 {e.get('name')} 简介超过 150 字")
     for c in data.get("chapters") or []:
         if c.get("hook_type") not in (None, "") and c.get("hook_type") not in HOOK_TYPES:
             report.err("枚举", f"ch{c.get('ch')} hook_type 越界：{c.get('hook_type')}")

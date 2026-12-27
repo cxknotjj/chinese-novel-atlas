@@ -37,6 +37,15 @@ def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def is_first_checkpoint(cp) -> bool:
+    """单章窗口 `[ch, ch]` 是首现检查点（分析期 out/briefs-NN.json 产出）。"""
+    if not isinstance(cp, dict):
+        return False
+    win = cp.get("window")
+    return (isinstance(win, list) and len(win) == 2
+            and win[0] == win[1] == cp.get("ch"))
+
+
 def split_brief_store(items) -> tuple[list[dict], list[dict]]:
     """拆分书根 entity_briefs.json：返回 (检查点记录, 人物介绍 profile 记录)。"""
     if not isinstance(items, list):
@@ -185,8 +194,7 @@ def find_previous_checkpoint(briefs: list, eid: str, up_to: int) -> dict | None:
 
 def find_brief_at(data: dict, entity_ref: str, cutoff: int | None = None):
     """返回 (entity_id, 该进度生效的检查点或 None)。实体引用不可解析时抛 ValueError。"""
-    ents = data.get("entities") or []
-    eid = EntityIndex.from_entities(ents).ref(entity_ref, ENTITY_FORMS)
+    eid = EntityIndex.from_atlas(data).ref(entity_ref, ENTITY_FORMS)
     if not eid:
         raise ValueError(f"实体引用无法解析：{entity_ref!r}")
     rows = [cp for cp in (data.get("entity_briefs") or [])
@@ -230,6 +238,9 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
     w_to = up_to
     size = w_to - w_from + 1
     is_checkpoint = size > 0 and w_to % size == 0
+    if is_checkpoint and size == 1:
+        raise ValueError(
+            "单章首现检查点由分析期 out/briefs-NN.json 产出，brief.py pack 不再生成")
 
     em_rows = [r for r in (data.get("entity_mentions") or [])
                if isinstance(r, dict) and r.get("entity") == eid]
@@ -313,8 +324,13 @@ def build_pack(data: dict, chapters_dir, entity_ref: str, up_to: int, *,
 
 
 def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
-                         allowed_ids=None):
-    """全量校验纯概要检查点数组；返回 (normalized_list, problems)。problems 非空即整体无效。"""
+                         allowed_ids=None, allow_first_checkpoint=True):
+    """全量校验纯概要检查点数组；返回 (normalized_list, problems)。problems 非空即整体无效。
+
+    `entity` 可引用 entities / places / concepts 三类域（id 或跨域唯一正名）。
+    `allow_first_checkpoint=False` 时拒绝单章窗口 `[ch, ch]` 的首现检查点
+    （首现检查点只由分析期 `out/briefs-NN.json` 产出）。
+    """
     problems: list[dict] = []
 
     def add(code, msg):
@@ -324,9 +340,12 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
         add("brief_input_invalid", "apply 输入必须是检查点 JSON 数组")
         return [], problems
 
-    entities = data.get("entities") or []
-    entity_index = EntityIndex.from_entities(entities)
-    entity_by_id = {e.get("id"): e for e in entities}
+    entity_index = EntityIndex.from_atlas(data)
+    entity_by_id = {}
+    for domain in ("entities", "places", "concepts"):
+        for e in data.get(domain) or []:
+            if isinstance(e, dict) and e.get("id"):
+                entity_by_id[str(e["id"])] = e
     norm_items = []
     seen_cp: set[tuple[str, int]] = set()
     for idx, item in enumerate(items):
@@ -344,12 +363,9 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
 
         eid = entity_index.ref(item.get("entity"), ENTITY_FORMS)
         if not eid:
-            add("brief_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 不是已合并实体")
+            add("brief_entity_unknown", f"{where} 的 entity={item.get('entity')!r} 无法解析到实体/地点/概念")
         else:
             ent = entity_by_id.get(eid) or {}
-            if ent.get("type") != "character":
-                add("brief_entity_not_character",
-                    f"{where} 只支持 character 实体：{item.get('entity')!r}")
             if allowed_ids is not None and eid not in allowed_ids:
                 add("brief_entity_not_target",
                     f"{where} 的 {ent.get('name') or eid} 不在 {TARGETS_FILENAME} 目标名单内")
@@ -365,6 +381,10 @@ def validate_checkpoints(data: dict, chapters_dir, items, chapters_total=None,
             boundary_ok = size > 0 and ch % size == 0
         if not boundary_ok:
             add("brief_ch_not_boundary", f"{where} 的 ch/window 不是对齐的检查点边界")
+        elif not allow_first_checkpoint and w_ok and window[0] == window[1]:
+            add("brief_first_checkpoint_reserved",
+                f"{where} 是单章首现检查点（window=[{window[0]}, {window[1]}]）；"
+                "首现检查点只由分析期 out/briefs-NN.json 产出，brief.py 不再生成")
 
         summary = item.get("summary")
         if not isinstance(summary, str) or not summary.strip():
@@ -425,7 +445,8 @@ def apply_briefs(book, items):
     target_ids = load_target_ids(book, data)
     norm, problems = validate_checkpoints(data, book / "chapters", items,
                                           chapters_total=chapters_total,
-                                          allowed_ids=target_ids)
+                                          allowed_ids=target_ids,
+                                          allow_first_checkpoint=False)
     if problems:
         return 0, problems
 
@@ -513,7 +534,8 @@ def validate_profiles(data: dict, items, allowed_ids=None, chapters_total=None,
             raw_briefs = item.get("briefs")
             briefs_norm, brief_problems = validate_checkpoints(
                 data, chapters_dir, raw_briefs,
-                chapters_total=chapters_total, allowed_ids=allowed_ids)
+                chapters_total=chapters_total, allowed_ids=allowed_ids,
+                allow_first_checkpoint=False)
             if brief_problems:
                 problems.extend(brief_problems)
             elif raw_briefs:

@@ -19,16 +19,19 @@ from pathlib import Path
 from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
 from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
+from ..brief_batches import collect_brief_entries, read_brief_docs
 from ..briefs import (STORE_FILENAME, apply_profiles_to_entities,
-                      remap_briefs_for_merge, remap_profiles_for_merge,
+                      remap_profiles_for_merge, serialize_brief_store,
                       split_brief_store)
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
-from ..lint import (check as _lint_check, check_cross_batch as _cross_check,
+from ..lint import (check as _lint_check, check_brief_batch as _briefs_lint,
+                    check_cross_batch as _cross_check,
                     check_mentions as _mentions_lint)
 from ..mentions import read_mention_docs
 from ..refs import EntityIndex
 from ..sources import (count_chars, find_source_file, parse_blurb,
                        parse_front_matter, parse_source_name)
+from .briefs import combine_brief_records, merge_analysis_briefs, strip_residual_desc
 from .chapters import build_volumes, merge_chapters
 from .cleanup import (drop_dangling_relations, drop_self_battles,
                       drop_unknown_chapter_refs, repair_entity_parents)
@@ -94,9 +97,11 @@ def _write_progress(root, batch_dir, batches, cm, stamp=""):
 
 def merge_book(root, *, out="", batches="", title="", author="", genre="未标注",
                platform="", status="完结", elapsed=0, allow_lint_errors=False):
-    """读输入、写 atlas/ 与 merge-log.json，返回 (data, log, out, stats)。
+    """读输入、写 atlas/ 与 merge-log.json，返回 (data, log, out, stats, brief_update)。
 
     `out` 只决定 merge-log.json 的父目录；atlas/ 与 progress.json 固定写在 root。
+    `brief_update` 为 None 或 `(书根 entity_briefs.json 路径, 待写文本)`：有新式
+    `out/briefs-NN.json` 时由调用方原子写回书根并负责失败回滚。
     """
     root = Path(root)
     if batches:
@@ -106,6 +111,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         batch_dir = root / "out"
     batches = load_batches(batch_dir)
     print(f"读入 {len(batches)} 个批次（{batch_dir}）")
+    brief_docs = read_brief_docs(batch_dir)
+    if brief_docs:
+        print(f"读入 {len(brief_docs)} 个首现简介批次（{batch_dir}）")
 
     cm_path = root / "chunk-meta.json"
     cm = json.loads(cm_path.read_text(encoding="utf-8")) if cm_path.exists() else {}
@@ -156,6 +164,17 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             known=known, entities=entities_upto, batch_index=mnum)
         if errs:
             problems.append((f"mentions-{mnum}.json", errs))
+
+    # 首现简介批次 briefs-NN.json：与主批次同套 lint 规则，有 error 拒绝合并。
+    if brief_docs:
+        known_all = EntityIndex.from_batches(batches, include_domains=True)
+        for bnum, bdoc in brief_docs:
+            entries = collect_brief_entries(batches, upto=bnum)
+            errs, _ = _briefs_lint(
+                bdoc, cm, chapters_dir if chapters_dir.is_dir() else None, None,
+                known=known_all, entries=entries, batch_index=bnum)
+            if errs:
+                problems.append((f"briefs-{bnum}.json", errs))
     if problems:
         if allow_lint_errors:
             print(f"批次复查：{len(problems)} 个批次有 lint error，"
@@ -168,6 +187,13 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
                     print(f"    - {e}")
             print("  修好批次后重跑；确需强行合并加 --allow-lint-errors")
             raise SystemExit(1)
+    # 新式批次（同批号有 briefs-NN.json）残留的 desc 不再进产物；存量老批次没有
+    # briefs 文件时保留既有 desc 合并，避免把已分析书的全书简介一次清空。
+    brief_nums = {num for num, _ in brief_docs}
+    if brief_nums:
+        stripped = strip_residual_desc(batches, brief_nums)
+        if stripped:
+            print(f"  清理残留 desc {stripped} 条（已有 briefs-NN.json 的批次）")
     ov_path = root / "merge_overrides.json"
     overrides = json.loads(ov_path.read_text(encoding="utf-8")) if ov_path.exists() else {}
     if overrides:
@@ -363,17 +389,28 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         data["meta"]["entity_mention_batches"] = sorted({num for num, _ in mention_docs})
 
     # 人物档案：书根 entity_briefs.json 混存检查点与完整版介绍 profile。
-    # 检查点按 id_map 重映射后写 entity_briefs 切片；profile 重映射后覆盖 entities[].desc。
+    # 检查点来自分析期 briefs-NN.json（三类域）与已有书根记录，按 (entity, ch)
+    # 合并后写 entity_briefs 切片；有 briefs 批次时同时把合并结果写回书根。
+    # profile 重映射后只覆盖 entities[].desc，不碰地点/概念。
     brief_path = root / STORE_FILENAME
+    saved_items = []
     if brief_path.is_file():
         saved_items = json.loads(brief_path.read_text(encoding="utf-8"))
-        checkpoints, profiles = split_brief_store(saved_items)
-        remapped = remap_briefs_for_merge(checkpoints, id_map, alive)
-        if remapped:
-            data["entity_briefs"] = remapped
-        remapped_profiles = remap_profiles_for_merge(profiles, id_map, alive)
-        if remapped_profiles:
-            apply_profiles_to_entities(data["entities"], remapped_profiles)
+    checkpoints, profiles = split_brief_store(saved_items)
+    alive_all = (alive
+                 | {p["id"] for p in places if isinstance(p, dict) and p.get("id")}
+                 | {c["id"] for c in concepts if isinstance(c, dict) and c.get("id")})
+    incoming = merge_analysis_briefs(
+        brief_docs, batches, ents, places, concepts, id_map)
+    merged_briefs = combine_brief_records(checkpoints, incoming, id_map, alive_all)
+    if merged_briefs:
+        data["entity_briefs"] = merged_briefs
+    remapped_profiles = remap_profiles_for_merge(profiles, id_map, alive)
+    if remapped_profiles:
+        apply_profiles_to_entities(data["entities"], remapped_profiles)
+    brief_update = None
+    if brief_docs:
+        brief_update = (brief_path, serialize_brief_store(merged_briefs, profiles))
 
     n_m = attach_mentions(root, fores)
     if n_m:
@@ -420,4 +457,4 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     }
     if declaration and declaration.get("collections"):
         stats["collections"] = len(declaration["collections"])
-    return data, merge_log, out_path, stats
+    return data, merge_log, out_path, stats, brief_update

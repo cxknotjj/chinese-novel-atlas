@@ -42,8 +42,11 @@ from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: 
                               chunk_meta, emit_json, read_json)
 from novel_atlas.attrs_rules import load_rules  # noqa: E402
 from novel_atlas.batches import batch_index, load_batches  # noqa: E402
+from novel_atlas.brief_batches import (brief_batch_files, brief_batch_index,  # noqa: E402
+                                       collect_brief_entries)
 from novel_atlas.collections import load_declaration  # noqa: E402
-from novel_atlas.lint import check, check_cross_batch, check_mentions  # noqa: E402
+from novel_atlas.lint import (check, check_brief_batch, check_cross_batch,  # noqa: E402
+                              check_mentions)
 from novel_atlas.mentions import mention_batch_files, mention_batch_index  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 
@@ -113,9 +116,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="抽取批次校验（单批或全部批次）")
     add_book(ap)
     group = ap.add_mutually_exclusive_group(required=True)
-    group.add_argument("--batch", help="批次名（batch-08 / mentions-08）或批次文件路径")
+    group.add_argument("--batch", help="批次名（batch-08 / mentions-08 / briefs-08）或批次文件路径")
     group.add_argument("--all", action="store_true",
-                       help="校验书目录 out/ 下所有 batch-*.json 与 mentions-*.json（逐批 + 跨批一致性）")
+                       help="校验书目录 out/ 下所有 batch-*.json、mentions-*.json 与 briefs-*.json"
+                            "（逐批 + 跨批一致性）")
     ap.add_argument("--no-log", action="store_true",
                     help="不往 out/failures.jsonl 追加失败记录（调试用）")
     add_json(ap)
@@ -169,6 +173,21 @@ def main():
             all_warnings.extend(f"{mpath.name}: {w}" for w in warns)
             rows.append({"batch": mpath.name, "errors": len(errs), "warnings": len(warns)})
 
+        # 分析期首现简介批次 briefs-NN.json：与主批次同批号，引用三类域。
+        known_all = EntityIndex.from_batches(pairs, include_domains=True)
+        for bnum, bpath in brief_batch_files(book / "out"):
+            doc = read_json(bpath)
+            entries = collect_brief_entries(pairs, upto=bnum)
+            records = []
+            errs, warns = check_brief_batch(doc, meta, chapters_dir, records,
+                                            known=known_all, entries=entries,
+                                            batch_index=bnum)
+            if errs:
+                log.append(bpath.stem, bpath, records)
+            all_errors.extend(f"{bpath.name}: {e}" for e in errs)
+            all_warnings.extend(f"{bpath.name}: {w}" for w in warns)
+            rows.append({"batch": bpath.name, "errors": len(errs), "warnings": len(warns)})
+
         # 跨批一致性：单批都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
         cross_errors, cross_warnings = check_cross_batch(pairs)
         # parent 写实体 id 单批 check 已经报过同一条文案，总表里不再重复。
@@ -206,12 +225,20 @@ def main():
     known = EntityIndex.from_batches(pairs)
     records = []
     mnum = mention_batch_index(path)
+    bnum = brief_batch_index(path)
     if mnum is not None:
         entities_upto = [e for bname, b in pairs if (batch_index(bname) or 0) <= mnum
                          for e in (b.get("entities") or []) if isinstance(e, dict)]
         errors, warnings = check_mentions(batch, meta, chapters_dir, records, known=known,
                                           entities=entities_upto, batch_index=mnum)
         mode = "mention"
+    elif bnum is not None:
+        known_all = EntityIndex.from_batches(pairs, include_domains=True)
+        entries = collect_brief_entries(pairs, upto=bnum)
+        errors, warnings = check_brief_batch(batch, meta, chapters_dir, records,
+                                             known=known_all, entries=entries,
+                                             batch_index=bnum)
+        mode = "brief"
     else:
         errors, warnings = check(batch, meta, chapters_dir, records, known=known,
                                  declaration=declaration, realms=realms,

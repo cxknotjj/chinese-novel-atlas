@@ -350,29 +350,27 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertEqual(r4.returncode, 1)
         self.assertEqual(json.loads(r4.stdout)["status"], "needs_attention")
 
-    def test_first_checkpoint_fills_desc_from_first_appearance(self):
+    def test_apply_rejects_first_checkpoint_reserved_for_analysis(self):
+        watch = self.book / "entity_briefs.json"
+        self.assertFalse(watch.exists())
         n, problems = apply_briefs(self.book, [
             valid_checkpoint(1, [1, 1], summary="初登场：甲修在村里练剑", coords=["ch1:p1"]),
             valid_checkpoint(10, [1, 10], summary="前十章甲修在甲盟修行"),
-            valid_checkpoint(3, [3, 3], entity="e_yi", summary="初登场：乙修在村口",
-                             coords=["ch3:p1"]),
         ])
-        self.assertEqual((n, problems), (3, []))
+        self.assertEqual(n, 0)
+        self.assertIn("brief_first_checkpoint_reserved", {p["code"] for p in problems})
+        self.assertFalse(watch.exists())
+        # 50 章窗口检查点仍正常写回并由投影取代简介
+        n2, problems2 = apply_briefs(self.book, [valid_checkpoint(10, [1, 10])])
+        self.assertEqual((n2, problems2), (1, []))
         data = load_atlas(self.book, ALL_DOMAINS)
         data["relations"] = []
-        p1 = filter_data(data, 1)
-        jia1 = next(e for e in p1["entities"] if e["id"] == "e_jia")
-        self.assertEqual(jia1["desc"], "初登场：甲修在村里练剑")
-        self.assertEqual(jia1["_text_safety"]["desc"], "safe")
-        self.assertNotIn("e_yi", [e["id"] for e in p1["entities"]])
-        p5 = filter_data(data, 5)
-        jia5 = next(e for e in p5["entities"] if e["id"] == "e_jia")
-        self.assertEqual(jia5["desc"], "初登场：甲修在村里练剑")
-        yi5 = next(e for e in p5["entities"] if e["id"] == "e_yi")
-        self.assertEqual(yi5["desc"], "初登场：乙修在村口")
-        p10 = filter_data(data, 10)
-        jia10 = next(e for e in p10["entities"] if e["id"] == "e_jia")
-        self.assertEqual(jia10["desc"], "前十章甲修在甲盟修行")
+        jia5 = next(e for e in filter_data(data, 5)["entities"] if e["id"] == "e_jia")
+        self.assertEqual(jia5["desc"], "")
+        self.assertEqual(jia5["_text_safety"]["desc"], "safe")
+        jia10 = next(e for e in filter_data(data, 10)["entities"] if e["id"] == "e_jia")
+        self.assertEqual(jia10["desc"], valid_checkpoint(10, [1, 10])["summary"])
+        self.assertEqual(jia10["_text_safety"]["desc"], "safe")
 
     def test_filter_data_cuts_briefs_and_uses_summary_as_desc(self):
         apply_briefs(self.book, [valid_checkpoint(10), valid_checkpoint(20, [11, 20])])
@@ -565,6 +563,9 @@ class BriefApplyAndCliTest(unittest.TestCase):
             ([{"entity": "e_jia", "desc": "甲修",
                "briefs": [valid_checkpoint(10, entity="e_yi")]}],
              "profile_briefs_entity_mismatch"),
+            ([{"entity": "e_jia", "desc": "甲修",
+               "briefs": [valid_checkpoint(1, [1, 1])]}],
+             "brief_first_checkpoint_reserved"),
         ]
         for items, code in cases:
             with self.subTest(code=code):

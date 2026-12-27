@@ -40,8 +40,8 @@ def _text_at(obj: dict, field: str, cutoff: int):
 
     按章表 `attrs_by_ch`（章号 → 该章可知文本）取 ≤cutoff 的最后一个快照。
     老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
-    简介不走这里：有生平检查点的实体，简介取 ≤cutoff 的最后一条概要（见
-    `filter_data`）。
+    简介不走这里：有生平检查点的实体/地点/概念，简介取 ≤cutoff 的最后一条概要
+    （见 `filter_data`）。
     """
     by_ch = obj.get(f"{field}_by_ch")
     if isinstance(by_ch, dict):
@@ -91,6 +91,17 @@ def _brief_summaries(briefs: Any, cutoff: int) -> tuple[set, dict]:
         if ch <= cutoff and (eid not in last or ch > last[eid][0]):
             last[eid] = (ch, str(cp.get("summary") or ""))
     return ids, last
+
+
+def _apply_brief_desc(obj: dict, brief_ids: set, brief_last: dict) -> None:
+    """有生平检查点的条目：简介取 ≤cutoff 的最后一条概要并标 safe。"""
+    oid = obj.get("id")
+    if oid not in brief_ids:
+        return
+    obj["desc"] = brief_last.get(oid, (0, ""))[1]
+    flags = dict(obj.get("_text_safety") or {})
+    flags["desc"] = "safe"
+    obj["_text_safety"] = flags
 
 
 def _apply_text_policy(obj: dict, cutoff: int, redact_text: bool | str) -> dict:
@@ -350,8 +361,8 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     除了按 `first_ch` 过滤条目，几类不带章号、却可能写着后文的内容也一并处理：
     关系的 `evidence` 只留已读章（证据全在未来的关系整条不保留）；读者进度还没到
     回收章的伏笔去掉 `note`（契约上它放的是回收期的真相）；`attrs_by_ch` /
-    `lore_by_ch` 只留已读章；有生平检查点的实体，简介取 ≤cutoff 的最后一条概要；
-    地图的势力面按势力实体的 `first_ch` 裁。
+    `lore_by_ch` 只留已读章；有生平检查点的实体/地点/概念，简介取 ≤cutoff 的最后
+    一条概要；地图的势力面按势力实体的 `first_ch` 裁。
 
     注意：这是 UI 投影，不替代服务端鉴权。静态单文件 HTML 仍携带完整
     data.json；若要真正不发布未来内容，应由发布端按 cutoff 生成对应副本。
@@ -367,12 +378,9 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         if not _visible_ch(e, c):
             continue
         e = _apply_text_policy(e, c, redact_text)
-        if redact_text and e.get("id") in brief_ids:
+        if redact_text:
             # 简介用最近一条生平概要；还没读到第一条概要时为空串（安全态）
-            e["desc"] = brief_last.get(e.get("id"), (0, ""))[1]
-            flags = dict(e.get("_text_safety") or {})
-            flags["desc"] = "safe"
-            e["_text_safety"] = flags
+            _apply_brief_desc(e, brief_ids, brief_last)
         e["power_history"] = [p for p in (e.get("power_history") or [])
                               if (_int(p.get("ch"), 0) or 0) <= c]
         last = _int(e.get("last_ch"))
@@ -451,7 +459,10 @@ def filter_data(data: dict, cutoff: int | None = None, *,
             continue
         visible_places.append(p)
     for p in _close_place_ancestors(source_places, visible_places):
-        places.append(_apply_text_policy(p, c, redact_text))
+        p = _apply_text_policy(p, c, redact_text)
+        if redact_text and not p.get("_structure_only"):
+            _apply_brief_desc(p, brief_ids, brief_last)
+        places.append(p)
         place_ids.add(p.get("id"))
     out["places"] = places
     out["spatial_relations"] = [
@@ -461,8 +472,15 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         and (_evidence_ch(r.get("evidence")) or c) <= c
     ]
 
-    out["concepts"] = [_apply_text_policy(x, c, redact_text)
-                       for x in out.get("concepts") or [] if _visible_ch(x, c)]
+    concepts = []
+    for x in out.get("concepts") or []:
+        if not _visible_ch(x, c):
+            continue
+        x = _apply_text_policy(x, c, redact_text)
+        if redact_text:
+            _apply_brief_desc(x, brief_ids, brief_last)
+        concepts.append(x)
+    out["concepts"] = concepts
     # 境界同样是全书视角：某级之后还有几个大境界，不能贴在早期章首页。
     # 但已读章节的 power_history 可能引用标注 first_ch 偏晚的境界，
     # 这类境界只作为结构性定义保留（无说明文字），避免校验器报悬空引用。

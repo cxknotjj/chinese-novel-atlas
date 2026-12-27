@@ -212,6 +212,46 @@ class BriefProjectionParityTest(unittest.TestCase):
             elif cutoff in (3, 5):
                 self.assertEqual(js["desc"], "初登场：甲修在甲洲山村练剑")
 
+    def test_three_domain_brief_desc_matches_python(self):
+        data = {
+            "meta": {"title": "虚构书", "chapters": 30, "coverage": {"chapters_done": 30}},
+            "chapters": [{"ch": i} for i in range(1, 31)],
+            "entities": [{"id": "e1", "name": "甲修", "first_ch": 1, "type": "character",
+                          "desc": "甲修全书简介"}],
+            "places": [{"id": "p1", "name": "甲山", "first_ch": 2,
+                        "desc": "甲山全书简介"}],
+            "concepts": [{"id": "c1", "name": "甲功", "first_ch": 3, "kind": "technique",
+                          "desc": "甲功全书简介"}],
+            "relations": [], "foreshadows": [], "knowledge": [],
+            "realms": [], "volumes": [],
+            "entity_briefs": [
+                {"entity": "e1", "ch": 1, "window": [1, 1],
+                 "summary": "初登场：甲修在山村练剑", "coords": ["ch1:p1"]},
+                {"entity": "p1", "ch": 2, "window": [2, 2],
+                 "summary": "初登场：甲山是村庄后的山脉", "coords": ["ch2:p1"]},
+                {"entity": "c1", "ch": 3, "window": [3, 3],
+                 "summary": "初登场：甲功是修炼功法", "coords": ["ch3:p1"]},
+            ],
+        }
+        pure = self.pure_js()
+        for cutoff in (1, 2, 3, 10):
+            js = self.run_node(
+                cut_fn_source() + "\n" + pure
+                + "\nconst full = " + json.dumps(data, ensure_ascii=False) + ";"
+                + f"\nconst out = cutForReader(full, {cutoff});"
+                + f"\nout.entity_briefs = cutBriefsForReader(full.entity_briefs, {cutoff});"
+                + f"\napplyBriefDesc(out, full.entity_briefs, {cutoff});"
+                + "\nconst pick = arr => Object.fromEntries((arr || []).map("
+                + "x => [x.id, [x.desc, (x._text_safety || {}).desc]]));"
+                + "\nprocess.stdout.write(JSON.stringify({entities: pick(out.entities),"
+                + " places: pick(out.places), concepts: pick(out.concepts)}));")
+            py = filter_data(data, cutoff)
+            want = {}
+            for key in ("entities", "places", "concepts"):
+                want[key] = {x["id"]: [x.get("desc"), (x.get("_text_safety") or {}).get("desc")]
+                             for x in py[key]}
+            self.assertEqual(js, want, f"cutoff={cutoff} 三类域简介不一致")
+
 
 if __name__ == "__main__":
     unittest.main()

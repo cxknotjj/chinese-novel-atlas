@@ -64,8 +64,9 @@
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `attrs`，取 ≤cutoff 最大章快照。
-实体的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的实体，简介取 ≤cutoff 的最后一条
-`summary`（按首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时为空串）；没有生平的实体沿用全书视角 `desc`。
+实体 / 地点 / 概念的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的条目，简介取 ≤cutoff 的最后一条
+`summary`（分析期首现检查点从首次登场起即非空；老数据缺首现检查点时为空串），并标 `_text_safety.desc = "safe"`；
+没有检查点的条目沿用全书视角 `desc`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
 区域面积怎么算，不属于剧透文本；其余键仍按 safe 值截断。以后新增同类布局键，要加进投影的
@@ -363,7 +364,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
-| `desc`                       | string          | ✓      | 分析期简短客观简介（≤100 字）；完整版人物介绍由 `brief.py profile-apply` 可选覆盖（character，身份 + 代表事迹 + 末句评价 ≤150 字，评价须依据角色实际行为与阵营定性）；有生平检查点时投影用最近一条概要替代简介 |
+| `desc`                       | string          | —      | 完整版简介（≤150 字），由后置可选 `brief.py profile-apply` 生成（character，身份 + 代表事迹 + 末句评价，评价须依据角色实际行为与阵营定性）；分析期批次不写 `desc`，首现简介由 `out/briefs-NN.json` 写入生平并在投影时替代简介 |
 | `first_ch`                   | int             | ✓      | 名字/别名首次出现章，不是获得当前身份的章                     |
 | `last_ch`                    | int \| null     | — | 最后出现章；`null` 表示仍未退场                       |
 | `attrs`                      | object          | — | 全书视角自由键值                                  |
@@ -533,12 +534,12 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `confidence`      | enum        | — | `high` / `medium` / `low`，缺省按 `medium`；只用于分流人工复核，不参与门禁 |
 | `note`            | string      | — | 补充说明                                                   |
 
-**别把回收期写进 `content` / `desc`**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
+**别把回收期写进 `content` / `desc` / 首现简介**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
 **不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
-读者在埋设章就会看到结局；实体 `desc` 同理，写成全书视角又没有生平检查点时，
+读者在埋设章就会看到结局；`desc` 与首现检查点 `summary` 同理，写成全书视角且没有首现检查点时，
 读者从 `first_ch` 起就会读到后面才发生的事。回收期的真相放 `note`（只参与关键词匹配、不渲染），
-或给实体补生平检查点（`brief.py`）。`validate.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
-这类措辞报「剧透」警告（有生平检查点的实体不报）。
+首现简介在分析期写进 `out/briefs-NN.json`。`validate.py` 与 `lint_batch.py` 对「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」
+这类措辞报「剧透」警告/错误（有生平检查点的条目按概要显示，不读全书 `desc`）。
 
 ### status 判定规则
 
@@ -695,12 +696,13 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
 
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
-- **`entity_briefs`**（list，atlas 切片只含首现单章与 50 章检查点，按 `(entity, ch)` 排序）：
-  - `entity`（最终实体 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件），由 `brief.py apply` 只写进 `entity_briefs`（**不写入实体 `desc`**）；实体面板的「简介」在投影时取 ≤cutoff 的最后一条 `summary`，没有检查点的实体退回全书视角 `desc`；
+- **`entity_briefs`**（list，atlas 切片含首现单章与 50 章检查点，按 `(entity, ch)` 排序；`entity` 可指向 entities / places / concepts）：
+  - `entity`（最终实体/地点/概念 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
+  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件）。首现检查点由分析期 `out/briefs-NN.json` 产出（`ch == first_ch`、`window == [ch, ch]`、≤100 字、依据首现批次 10 章内已知信息），经 `merge.py` 汇总；50 章检查点由 `brief.py apply` 写入。检查点都**不写入条目 `desc`**；投影时简介取 ≤cutoff 的最后一条 `summary`，没有检查点的条目退回全书视角 `desc`；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 `briefs` 数组把检查点一起原子写回。`merge.py` 每次读回并按当次 `id_map` 重映射，检查点写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）把检查点按 `ch <= cutoff` 裁，并用最后一条概要替换实体简介。
+  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 50 章 `briefs` 数组把检查点一起原子写回（单章首现检查点报 `brief_first_checkpoint_reserved`）。`merge.py` 读回书根，并按 `out/briefs-NN.json` 合并首现检查点（保留 profile 与已有检查点），检查点按 `id_map` / 地点规范名 / 概念 `(kind, 正名)` 重映射写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）与页面 `cutForReader` 把检查点按 `ch <= cutoff` 裁，并用最后一条概要替换 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`）。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
+  - 存量书没有 `out/briefs-NN.json` 时，merge 保留既有批次 `desc` 合并；新式批次（同批号有 `briefs-NN.json`）里残留的 `desc` 在 merge 时清理。
 
 ## attrs.rules.json 与 attrs_by_ch（可选）
 
@@ -733,7 +735,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
-| `desc` | str | — | 简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成） |
 | `attrs` | object | — | 属性 |
 | `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
@@ -805,7 +806,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `level` | int | ✓ | 1–4，口径见 references/place-taxonomy.md |
 | `branch` | enum | ✓ | continent / ocean / realm |
 | `type` | enum | — | city / town / village / market / sect / cave / pass / island / mountain / water；L1 留空用 branch；缺省由 places.py 推断 |
-| `desc` | str | — | 全书视角 |
 | `first_ch` | int | — | 地名首次出现章 |
 | `attrs` | object | — | `attrs.所属势力` 放势力归属 |
 | `aliases` | list[str] | — | 别名 |
@@ -817,7 +817,6 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `id` | str | ✓ | `c_<slug>` |
 | `kind` | enum | ✓ | worldview / golden_finger / technique / item_grade / organization_rule / prophecy |
 | `name` | str | ✓ | 概念名 |
-| `desc` | str | — | 全书视角 |
 | `first_ch` | int | — | 首次出现章 |
 | `rules` | list[str] | — | 金手指必填 |
 | `limits` | list[str] | — | 金手指必填：代价 |
@@ -837,6 +836,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `chapters[].new_entities` | 本批 | id / 派生 id / 正名 | 本批首次登场；跨批的已在前面批次登记过 |
 | `chapters[].new_foreshadows` | 本批 | id | 只写本批显式写了 id 的伏笔；id 留空派生的不写 |
 | `mentions[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/mentions-NN.json 提及条目指向的实体 |
+| `briefs[].entity` | 本批 + 目录 | id / 派生 id / 正名 | out/briefs-NN.json 首现简介指向的实体 / 地点 / 概念 |
 
 别名一律不可引用（别名用于并簇，不用于引用）；合并不动 id，旧 id → 最终 id 的重映射在 merge 阶段完成。
 
@@ -852,6 +852,18 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `confidence` | enum | — | high / medium / low；缺省 medium |
 | `coords` | list[str] | — | 段级坐标 `chN:pM`；与 evidence 至少一项非空 |
 | `evidence` | list[object] | — | `{coordinate, quote}`；quote 落在坐标段内；disguise / title 必填 |
+### 首现简介批次 `out/briefs-NN.json`（与 batch-NN 同批号同一步产出）
+
+顶层为 `{"briefs": [...]}`。只为本批首次登场的 entities / places / concepts 各写一条
+首现检查点（`ch == first_ch`、`window == [ch, ch]`）；分析期批次不写 `desc`。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `entity` | `ref` | ✓ | 实体 / 地点 / 概念引用，见下方「引用字段」的 `briefs[].entity` |
+| `ch` | `int` | ✓ | 等于该条目 first_ch，且落在本批章段内 |
+| `window` | `list[int]` | ✓ | 固定 `[ch, ch]`（单章首现检查点） |
+| `summary` | `str` | ✓ | 依据首现批次 10 章内已知信息，≤100 字，无回收期措辞 |
+| `coords` | `list[str]` | — | 段级坐标 `chN:pM`，只写 ≤ ch 或省略 |
 
 <!-- END batch-contract -->
 

@@ -22,8 +22,9 @@ from .evidence import EvidenceChecker
 from .mentions import parse_para_coord
 from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm, place_id
 from .places_taxonomy import type_level as place_type_level
-from .refs import EntityIndex, resolve_value, spec_for
+from .refs import ENTITY_FORMS, EntityIndex, resolve_value, spec_for
 from .spoilers import first_spoiler_mark
+from .briefs.core import CP_KEYS, CP_REQUIRED
 
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -145,6 +146,10 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 err("id_duplicate", f"id 重复：{ident}")
             else:
                 ids.add(ident)
+            if key in ("entities", "places", "concepts") and item.get("desc"):
+                warn("batch_desc_residual",
+                     f"{key} 条目 {ident or item.get('name') or '?'} 写了 desc；"
+                     "分析期不再写简介，首现简介请写 out/briefs-NN.json")
             if key == "entities":
                 # 留空 id 的实体按 merge 的规则派生 id；这里只为收集正名与类型，
                 # 引用解析统一走 EntityIndex.from_batches。
@@ -154,8 +159,8 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                     name_index.setdefault(nkey, set()).add(eid)
                 if item.get("type") not in ENTITY_TYPES:
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
-                if len(item.get("desc") or "") > 100:
-                    warn("entity_desc_too_long", f"实体 {ident} 简介超过 100 字")
+                if len(item.get("desc") or "") > 150:
+                    warn("entity_desc_too_long", f"实体 {ident} 简介超过 150 字")
                 hit = first_spoiler_mark(item.get("desc"))
                 if hit:
                     warn("entity_desc_spoiler",
@@ -759,6 +764,114 @@ def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=N
                         err("mention_text_missing",
                             f"{where} 的 {canon} 段落未出现实体正名或已激活别名")
 
+    return result()
+
+
+def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries=None,
+                      batch_index=None):
+    """校验分析期首现简介批次 `out/briefs-NN.json`（与主批次同批号同一步产出）。
+
+    - 顶层 `{"briefs": [...]}`，每条只含检查点字段（不接受 desc / quote 等）；
+    - entity 引用三类域（entities / places / concepts）的 id 或唯一正名；
+    - `ch == first_ch` 且落在本批章段内，`window == [ch, ch]`；
+    - summary 非空、≤100 字、无回收期措辞；coords 只写 ≤ ch 的段落号或省略。
+    返回 (errors, warnings)。
+    """
+    report = Report()
+
+    def err(code, msg):
+        report.err(code, msg)
+
+    def result():
+        if records is not None:
+            records.extend(report.records())
+        return report.messages(LEVEL_ERROR), report.messages(LEVEL_WARNING)
+
+    if not isinstance(doc, dict) or not isinstance(doc.get("briefs"), list):
+        err("brief_batch_invalid", "首现简介批次必须是含 briefs 数组的 JSON 对象")
+        return result()
+
+    index = known if known is not None else EntityIndex()
+    info_by_id = {}
+    for entry in entries or []:
+        if isinstance(entry, dict) and entry.get("id"):
+            info_by_id[str(entry["id"])] = entry
+    rng = batch_range(batch_index) if isinstance(batch_index, int) and batch_index > 0 else None
+    seen: set[tuple[str, int]] = set()
+    for bi, item in enumerate(doc["briefs"]):
+        where = f"briefs[{bi}]"
+        if not isinstance(item, dict):
+            err("brief_invalid_field", f"{where} 必须是 JSON 对象")
+            continue
+        extra = set(item) - CP_KEYS
+        if extra:
+            err("brief_extra_fields", f"{where} 含未声明字段：{sorted(extra)}")
+        miss = CP_REQUIRED - set(item)
+        if miss:
+            err("brief_missing_field", f"{where} 缺少必填字段：{sorted(miss)}")
+
+        raw_entity = item.get("entity")
+        eid = index.ref(raw_entity, ENTITY_FORMS)
+        if not eid:
+            err("brief_entity_unknown",
+                f"{where} 的 entity={raw_entity!r} 无法解析到实体/地点/概念")
+        info = info_by_id.get(eid) or info_by_id.get(str(raw_entity))
+
+        ch = item.get("ch")
+        ch_ok = isinstance(ch, int) and not isinstance(ch, bool) and ch > 0
+        if not ch_ok:
+            err("brief_invalid_field", f"{where} 的 ch 必须是正整数")
+        window = item.get("window")
+        w_ok = (isinstance(window, list) and len(window) == 2
+                and all(isinstance(x, int) and not isinstance(x, bool) for x in window))
+        if not (w_ok and ch_ok and window == [ch, ch]):
+            err("brief_window_invalid", f"{where} 的首现检查点必须 window=[ch, ch]")
+        if ch_ok and rng is not None and not (rng[0] <= ch <= rng[1]):
+            err("brief_out_of_batch",
+                f"{where} 的 ch={ch} 不在 batch-{batch_index} 章段 {rng[0]}–{rng[1]} 内")
+        if eid and info is None:
+            err("brief_not_first_ch",
+                f"{where} 的 entity={raw_entity!r} 不在截至 batch-{batch_index} 的批次条目里，"
+                "无法确认首次登场")
+        elif ch_ok and info is not None:
+            first_ch = info.get("first_ch")
+            if not (isinstance(first_ch, int) and not isinstance(first_ch, bool) and first_ch > 0):
+                err("brief_not_first_ch",
+                    f"{where} 的 {info.get('name') or eid} 缺少有效 first_ch，无法写首现简介")
+            elif ch != first_ch:
+                err("brief_not_first_ch",
+                    f"{where} 的 ch={ch} 不等于 {info.get('name') or eid} 的 first_ch={first_ch}")
+
+        summary = item.get("summary")
+        if not isinstance(summary, str) or not summary.strip():
+            err("brief_invalid_field", f"{where} 的 summary 必须是非空字符串")
+        else:
+            if len(summary.strip()) > 100:
+                err("brief_summary_too_long",
+                    f"{where} 的 summary 超过 100 字（{len(summary.strip())} 字）")
+            if first_spoiler_mark(summary):
+                err("brief_spoiler_text", f"{where} 的 summary 含回收期措辞")
+
+        coords_raw = item.get("coords", [])
+        if coords_raw is not None:
+            if not isinstance(coords_raw, list):
+                err("brief_invalid_field", f"{where} 的 coords 必须是段落号数组")
+            else:
+                for ci, raw_c in enumerate(coords_raw):
+                    parsed = parse_para_coord(raw_c)
+                    if parsed is None:
+                        err("brief_coord_invalid",
+                            f"{where}.coords[{ci}] 不是合法的 chN:pM 段落号")
+                        continue
+                    if ch_ok and parsed[0] > ch:
+                        err("brief_future_coord",
+                            f"{where}.coords[{ci}] 超过首现检查点章 {ch}")
+        if eid and ch_ok:
+            key = (eid, ch)
+            if key in seen:
+                err("brief_duplicate_checkpoint",
+                    f"{where} 与输入中另一首现检查点重复：{eid}")
+            seen.add(key)
     return result()
 
 

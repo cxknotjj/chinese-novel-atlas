@@ -13,7 +13,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json, resolve_profile, write_meta  # noqa: E402
 from novel_atlas.merge.foreshadows import apply_status  # noqa: F401,E402  (mentions.py 兼容)
 from novel_atlas.merge.pipeline import merge_book  # noqa: E402
-from novel_atlas.store import write_atlas  # noqa: E402
+from novel_atlas.store import atomic_write_text, write_atlas  # noqa: E402
 
 
 def _origin_hint(key: str, origins: dict) -> str:
@@ -64,7 +64,7 @@ def main():
     if args.json:
         sys.stdout = sys.stderr
 
-    data, merge_log, out, stats = merge_book(
+    data, merge_log, out, stats, brief_update = merge_book(
         book,
         out="",
         batches="",
@@ -77,12 +77,28 @@ def main():
         allow_lint_errors=args.allow_lint_errors,
     )
 
-    # 第一次合并把身份落盘：之后重跑 merge 不再需要任何标注参数。
-    mpath = write_meta(book, {k: data["meta"].get(k) for k in
-                              ("title", "author", "genre", "platform", "status")})
+    # 新式首现简介批次合并后写回书根持久输入（保留 profile 记录）；后两步失败时回滚。
+    old_brief = None
+    if brief_update:
+        brief_path, brief_text = brief_update
+        old_brief = brief_path.read_bytes() if brief_path.is_file() else None
+        atomic_write_text(brief_path, brief_text, encoding="utf-8", newline="\n")
+    try:
+        # 第一次合并把身份落盘：之后重跑 merge 不再需要任何标注参数。
+        mpath = write_meta(book, {k: data["meta"].get(k) for k in
+                                  ("title", "author", "genre", "platform", "status")})
 
-    # 按域生成 atlas/ 切片：agent 与前端都只读切片。
-    atlas_path = write_atlas(book, data)
+        # 按域生成 atlas/ 切片：agent 与前端都只读切片。
+        atlas_path = write_atlas(book, data)
+    except BaseException:
+        if brief_update:
+            if old_brief is None:
+                if brief_path.exists():
+                    brief_path.unlink()
+            else:
+                atomic_write_text(brief_path, old_brief.decode("utf-8"),
+                                  encoding="utf-8", newline="\n")
+        raise
 
     # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志
     # 与地图分层会静默退化，所以在合并出口就点出来。

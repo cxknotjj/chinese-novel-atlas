@@ -470,12 +470,13 @@
   }
 
   const keyName = s => String(s || '').replace(/\s+/g, '').trim();
-  /* 老数据的 desc/attrs 是全书视角，投影无法按章拆开时必须显式告知读者 */
+  /* 老数据的 desc 是全书视角，投影无法按章拆开时必须显式告知读者；徽章挂在简介旁，
+     只按 desc 状态提示，attrs 是否安全不改变简介状态。 */
   function textSafetyBadge(item) {
     const f = (item && item._text_safety) || {};
     let text = '', title = '';
-    if (f.desc === 'hidden' || f.attrs === 'hidden') text = '简介按进度隐藏';
-    else if (f.desc === 'unbounded' || f.attrs === 'unbounded') {
+    if (f.desc === 'hidden') text = '简介按进度隐藏';
+    else if (f.desc === 'unbounded') {
       text = '简介含全书信息';
       title = '该条目来自全书视角抽取，无法可靠按章裁剪';
     } else return null;

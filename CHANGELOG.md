@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.47.0 — 2026-12-27
+
+**分析期只写首现简介进生平，完整版简介由后置可选步骤生成。**
+
+- 分析期新增伴生文件 `out/briefs-NN.json`：与主批次同批号、同一步产出，只为本批首次登场的 `entities` / `places` / `concepts` 各写一条单章首现检查点（`ch == first_ch`、`window == [ch, ch]`、`summary` ≤100 字且依据首现批次 10 章内已知信息、`coords ≤ ch` 或省略）；`lint_batch.py --batch briefs-NN / --all` 校验并登记新错误码，`merge.py` 汇总进书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`（三类域按实体 `id_map`、地点规范名、概念 `(kind, 正名)` 映射），按 `(entity, ch)` 合并并保留已有 profile 与检查点。
+- 主批次契约移除 `entities` / `places` / `concepts` 的 `desc`：批次残留 `desc` 报 `batch_desc_residual` warning；新式批次（同批号有 `briefs-NN.json`）在 merge 时清理 `desc`，存量无 briefs 批次的书按方案偏差保留既有 `desc` 合并，产物不变。
+- `brief.py` 职责收口：`pack / apply` 与 `profile-apply` 不再生成或接收单章首现检查点（报 `brief_first_checkpoint_reserved`），只生成 50 章窗口检查点与 profile 完整版 `desc`（≤150 字）；`validate_checkpoints` / `entity_briefs` 扩展支持三类域，`brief.py show` 支持三类域名称。
+- 投影：`cutoff.py::filter_data` 与 `template/86-entitybriefs.feature.js::applyBriefDesc` 把 ≤cutoff 最后一条概要回写到 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`，跳过 `_structure_only`）；无检查点的条目退回各自 `desc`；无 `entity_briefs` 的书页面逐字节不变。
+- 真实书回归：凡人 / 蛊真人 19 个目标角色首现检查点复核保留，两本书 `desc` 与 profile 保留，重跑 merge/validate/build 并重建页面与 demo。文档、schema / brief / web-contract / analyze / README / 功能文档 / ARCHITECTURE 与 skill 副本同步；方案见 `design/scripts/20261227-analysis-first-brief.active.md`。
+
 ## 4.46.0 — 2026-12-27
 
 **补首现检查点：有生平的实体从首次登场章起就有简介，不再出现首检查点前空白。**

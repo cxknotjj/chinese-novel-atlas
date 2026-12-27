@@ -4,8 +4,9 @@
 五个子命令（`--book` / `--json` 在子命令前后都可写）：
 - `pack`：确定性产出滚动证据包（上一检查点摘要/状态 + 窗口内提及段落原文 + 结构化事件），
   不调 LLM；超 `--budget-chars` 自动降级为全窗章摘要 + 关键段落。
-- `apply`：校验检查点 JSON 数组（坐标在提及索引内、quote 落在所指段、不超进度、无剧透措辞），
-  通过后原子写回书根 `entity_briefs.json` 与 `atlas/`（只维护检查点切片，保留已有 profile）。
+- `apply`：校验 50 章窗口检查点 JSON 数组（拒绝单章首现检查点——首现检查点只由分析期
+  `out/briefs-NN.json` 产出；坐标不超进度、无剧透措辞），通过后原子写回书根
+  `entity_briefs.json` 与 `atlas/`（只维护检查点切片，保留已有 profile）。
 - `show`：查看某阅读进度下生效的生平检查点。
 - `profile-pack`：按目标角色（`--entity` 可重复 / `--entities` / 书根 `bio_targets.json`）输出
   人物档案证据包（实体资料 + 全部检查点含 coords + 关系 + 境界轨迹等，不调 LLM）；
@@ -68,7 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(p_pack, hidden=True)
     p_pack.set_defaults(needs_book=True)
 
-    p_apply = sub.add_parser("apply", help="校验并写回检查点 JSON 数组（只写 entity_briefs 检查点）")
+    p_apply = sub.add_parser(
+        "apply", help="校验并写回 50 章检查点 JSON 数组（拒绝单章首现检查点）")
     p_apply.add_argument("--in", required=True, dest="in_path",
                          help="检查点 JSON 数组文件路径")
     add_book(p_apply, hidden=True)
@@ -245,7 +247,8 @@ def main() -> int:
         emit_json(command, book, 0, entity=eid, cutoff=cutoff_eff, checkpoint=cp,
                   summary=summary)
         return 0
-    name = next((e.get("name") for e in data.get("entities") or [] if e.get("id") == eid), eid)
+    name = next((x.get("name") for domain in ("entities", "places", "concepts")
+                 for x in data.get(domain) or [] if x.get("id") == eid), eid)
     if not cp:
         where = f"≤ 第 {cutoff_eff} 章" if cutoff_eff else ""
         print(f"{name}（{eid}）在 {where} 没有已落盘的生平检查点")

@@ -5,11 +5,11 @@
 
 ## 什么时候用
 
-- 分析期默认只产出结构数据与 `out/mentions-NN.json`（只记录 **character 人物**的段落级坐标）；不要求生成 50 章生平，也不要求在批次里写完整版人物介绍。
+- 分析期默认产出结构数据、`out/mentions-NN.json`（只记录 **character 人物**的段落级坐标）与 `out/briefs-NN.json`（本批首次登场的 entities / places / concepts 各一条首现简介）；不在主批次里写 `desc`，也不要求生成 50 章生平。
 - 需要人物档案时，按目标角色可选运行：
-  - `brief.py pack / apply / show`：按 50 章窗口滚动生成生平检查点（`entity_briefs`）；
-  - `brief.py profile-pack / profile-apply`：读取检查点与结构化资料生成人物档案——完整版 `desc` 与可选生平检查点 `briefs`，一次校验原子写回（覆盖 `entities[].desc`）。
-- 已有 `atlas/` 的书可补跑；新书可在拆书第 3 步分析每批时顺带产出 `out/mentions-NN.json`。
+  - `brief.py pack / apply / show`：按 50 章窗口滚动生成生平检查点（`entity_briefs`），**不再生成首现检查点**；
+  - `brief.py profile-pack / profile-apply`：读取检查点与结构化资料生成人物档案——完整版 `desc` 与可选 50 章生平检查点 `briefs`，一次校验原子写回（覆盖 `entities[].desc`）。
+- 已有 `atlas/` 的书可补跑；新书在拆书第 3 步分析每批时顺带产出 `out/mentions-NN.json` 与 `out/briefs-NN.json`。
 
 **和 `mentions.py` 的区别**：`mentions.py` 是伏笔关键词的章级扫描（写书根 `mentions.json`，决定伏笔超期）；这里产出的是**人物段落提及坐标**（`out/mentions-NN.json` → `atlas/entity_mentions.json`）与人物档案（书根 `entity_briefs.json` → `atlas/entity_briefs.json`）。两者互不改写。
 
@@ -40,6 +40,20 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 
 `lint_batch.py --all` 与 `merge.py` 都会复查存在的 `mentions-*.json`；缺失某些批次的提及文件**不阻塞合并**。`merge` 产出可选切片 `atlas/entity_mentions.json`（每项 `{"entity", "items": [{"match", "confidence", "coords"}]}`，只保留 character），并在 `meta.entity_mention_batches` 记录覆盖批号。`entity_mentions` 只留在 atlas 供 CLI 与校验使用，**不进入任何页面产物**。
 
+## 1.5 首现简介：`out/briefs-NN.json`
+
+与主批次 `out/batch-NN.json` 同批号、同一分析步骤产出，字段契约见 `schema.md` 的「首现简介批次」表。只为**本批首次登场**的 `entities` / `places` / `concepts` 各写一条单章首现检查点：
+
+```json
+{"briefs":[{"entity":"e_xxx","ch":12,"window":[12,12],"summary":"首现批次内的客观短介","coords":["ch12:p3"]}]}
+```
+
+- `entity` 写实体 / 地点 / 概念的 id、派生 id 或唯一正名；`ch` 必须等于该条目的 `first_ch` 且落在本批 10 章区间内。
+- `window` 固定 `[ch, ch]`；`summary` 依据首现批次 10 章内已知信息，非空且 ≤100 字，不得含回收期措辞；`coords` 只写 ≤ `ch` 的段落号或省略。
+- 分析期批次（`batch-NN.json` 的 entities / places / concepts）**不写 `desc`**；残留 `desc` 在 lint 报 `batch_desc_residual` warning，在新式批次（同批号有 `briefs-NN.json`）merge 时清理。
+- 校验：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch briefs-01`（或 `--all`）。`merge.py` 合并前用同一套规则复查，并按实体 `id_map`、地点规范名、概念 `(kind, 正名)` 映射到最终 id 后与书根已有检查点按 `(entity, ch)` 合并，保留已有 profile 记录，写回书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`。
+- 存量书没有 `out/briefs-NN.json` 时，merge 保留既有批次 `desc` 合并与已有书根检查点，产物不变。
+
 ## 2. 目标角色名单：`bio_targets.json`
 
 书根可选文件，持久化「为哪些角色生成生平与完整版介绍」：
@@ -54,11 +68,9 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 
 ## 3. 生平检查点：`brief.py pack / apply / show`
 
-首个检查点固定在角色首次登场章（`window = [first_ch, first_ch]`，只写登场时读者已知的信息），此后每 50 章一个检查点（窗口大小 `--window` 可调，默认 50）；固定循环：**`pack` → agent 只读证据包写检查点 JSON 数组 → `apply` 校验写回**。父 agent 可按目标角色分派子 agent 并行跑各自负责角色，由父 agent 单点 `apply`。
+首现检查点（`window = [first_ch, first_ch]`）已由分析期 `out/briefs-NN.json` 产出；本入口只负责此后每 50 章一个检查点（窗口大小 `--window` 可调，默认 50），**拒绝新增单章窗口**（`brief_first_checkpoint_reserved`）。固定循环：**`pack` → agent 只读证据包写检查点 JSON 数组 → `apply` 校验写回**。父 agent 可按目标角色分派子 agent 并行跑各自负责角色，由父 agent 单点 `apply`。
 
 ```bash
-python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to <首次登场章> --window 1 --out pack-first.json
-python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" apply --in ckpt-first.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to 50 --out pack-050.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" apply --in ckpt-050.json
 python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" pack --entity "<人物id或正名>" --up-to 100 --out pack-100.json
@@ -68,8 +80,8 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 ### 窗口怎么算
 
 - `pack` 找该实体在 atlas `entity_briefs` 中 `cp.ch < up_to` 的最近检查点 `prev`：窗口起点 `from = prev.ch + 1`；若 `prev` 是首现检查点（`window = [ch, ch]` 单章窗口）或无 `prev`，则 `from = max(1, up_to - window + 1)`，让下一窗口回到常规 50 章对齐，避免 `prev.ch + 1` 造成非对齐边界。
-- 标准滚动：先 `--up-to <first_ch> --window 1` 取窗口 `[first_ch, first_ch]`（首现检查点，从首次登场章起简介即非空），apply 后 `--up-to 50`（窗口 `1–50`，带上首现概要）、`--up-to 100`（窗口 `51–100`）依次滚动。首现检查点的 `ch` 应等于角色 `first_ch`；若存量书 `first_ch` 有明显噪声，先按原文首次出现修正 `first_ch` 与对应批次记录再补。
-- 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算结果默认不落盘。
+- 标准滚动：确认分析期首现检查点已随 `out/briefs-NN.json` → `merge.py` 落盘后，`--up-to 50`（窗口 `1–50`，证据包 `previous` 带上首现概要）→ `--up-to 100`（窗口 `51–100`）依次滚动。若存量书 `first_ch` 有明显噪声，先按原文首次出现修正 `first_ch` 与对应批次记录再补。
+- 要精确到任意非整倍数章 N（如 80）：`pack --up-to 80` 得到尾部窗口 `[51, 80]`（`is_checkpoint: false`），供现算参考；**`apply` 只接受对齐的非单章窗口检查点**（`window=[from,to]`、`to == ch`、`size = to - from + 1` 且 `ch % size == 0`），尾部现算与单章首现结果都不落盘。
 
 ### 证据包内容与预算降级
 
@@ -90,7 +102,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 - `summary`：读者向口吻、只覆盖本窗口的叙事概要（「这五十章他经历了什么」），非空，写入 `entity_briefs` 的 `summary` 字段；**不写进实体 `desc`**；不得出现「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期口吻。
 - `coords`：可选，只存本窗口相关段落号 `chN:pM`（章号 ≤ `ch`），**不存正文**；分析期坐标源是 `entity_mentions`。
-- `apply` 拒绝任何未声明字段（含 `desc` / `attrs` / `aliases` / `last_ch` / `quote` / `events` / `state` / `citations`）；只接受 character 实体且在配置了 `bio_targets.json` 时必须是目标角色；坐标越界或剧透措辞同样拒绝。
+- `apply` 拒绝任何未声明字段（含 `desc` / `attrs` / `aliases` / `last_ch` / `quote` / `events` / `state` / `citations`）；检查点 `entity` 可引用 entities / places / concepts 三类域（`pack` 证据包仍只面向人物实体），配置了 `bio_targets.json` 时 `apply` 必须是目标角色；单章窗口首现检查点、坐标越界或剧透措辞同样拒绝。
 
 ### 失败原子性与重跑 merge
 
@@ -99,7 +111,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 ## 4. 人物档案（完整版介绍 + 生平检查点）：`brief.py profile-pack / profile-apply`
 
-人物档案一次生成并在同一个 `profile-apply` 输入里一起写回：完整版 `desc` 与 `briefs`（可选，把本阶段 `pack` 生成、与档案同实体的生平检查点一并落盘）。实体面板的「简介」在投影时取 ≤cutoff 的最后一条生平概要，不再单独生成按章简介字段。
+人物档案一次生成并在同一个 `profile-apply` 输入里一起写回：完整版 `desc` 与 `briefs`（可选，把本阶段 `pack` 生成、与档案同实体的 50 章检查点一并落盘；首现检查点是分析期事实，不在 `briefs` 里重写）。实体面板的「简介」在投影时取 ≤cutoff 的最后一条生平概要，不再单独生成按章简介字段。
 
 ### 证据包（`profile-pack`）
 
@@ -120,7 +132,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" profile-pack --ou
 ```
 
 - 不调 LLM；证据包不落盘到 atlas。
-- 没有检查点时 `briefs` 为空，agent 依据 `attrs` / `lore` / `power_history` / `relations` / 原文事实归纳。
+- 没有检查点时 `briefs` 为空，agent 依据 `attrs` / `lore` / `power_history` / `relations` / 原文事实归纳；`briefs` 里已有的首现检查点是背景事实，不要重写或并入新生成的 `briefs`。
 - `briefs[].coords` 是该检查点的段落号。
 
 ### 交给 agent 的人物档案写法
@@ -131,7 +143,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" profile-pack --ou
   - 写法：一句话身份定位 + 3–5 件代表事迹 + **最后单独一句角色评价**；
   - 评价必须依据角色实际行为与阵营定性，如实写其善恶（反派就写其恶），不套「可敬可叹」「为众生开路」等拔高式空话；
   - 含标点 **≤150 字**；不照搬 50 章检查点概要，避开「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期措辞。
-- `briefs`（可选）：元素即 `brief.py pack / apply` 的检查点格式（`{entity, ch, window, summary, coords?}`），实体必须与当前档案实体一致；校验与 `apply` 相同，按 `(entity, ch)` 合并进书根检查点记录。
+- `briefs`（可选）：元素即 `brief.py pack / apply` 的 50 章检查点格式（`{entity, ch, window, summary, coords?}`），实体必须与当前档案实体一致；单章首现检查点会被 `brief_first_checkpoint_reserved` 拒绝；校验与 `apply` 相同，按 `(entity, ch)` 合并进书根检查点记录。
 - 输出 JSON 数组，每项只写 `{entity, desc, briefs?}`，不写其它字段。
 
 ```json
@@ -146,21 +158,21 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" profile-apply --i
 
 - 校验：输入为数组、每项只有 `{entity, desc, briefs?}`、实体可解析且为 character（配置了 `bio_targets.json` 时必须在名单内）、`desc` 非空 ≤150 字且无回收期剧透措辞；`briefs` 按检查点规则校验且实体与当前档案一致；同批无重复实体。一次 `profile-apply` 锁定整个数组，任一错误不写任何文件。
 - 持久化：在书根 `entity_briefs.json` 写入/覆盖 `{entity, desc}` profile 记录并把 `briefs` 合并进检查点记录（保留已有检查点与 profile）；同时把 `desc` 覆盖写入 `atlas/entities.json` 对应实体、刷新 `atlas/entity_briefs.json` 检查点切片与 manifest。
-- `merge.py` 每次读回书根文件：检查点按 `id_map` 重映射写入 `entity_briefs` 切片；profile 按 `id_map` 重映射后覆盖 `entities[].desc`——重跑 merge 不丢完整版介绍。
+- `merge.py` 每次读回书根文件：检查点按 `id_map` 重映射写入 `entity_briefs` 切片；profile 按 `id_map` 重映射后覆盖 `entities[].desc`——重跑 merge 不丢完整版介绍。存在 `out/briefs-NN.json` 时，merge 还会把首现检查点合并进书根并写回。
 - `atlas/entity_briefs.json` 切片仍只含检查点记录，profile 记录不进页面切片（它表现为 `entities[].desc`）。
 
 ## 5. 书根 `entity_briefs.json` 混合格式
 
 JSON 数组，元素是以下两种之一：
 
-- 检查点：`{entity, ch, window, summary, coords?}`（首现单章窗口或 50 章窗口对齐）
+- 检查点：`{entity, ch, window, summary, coords?}`（分析期首现单章窗口 `[first_ch, first_ch]` 或 50 章窗口对齐；`entity` 可指向 entities / places / concepts）
 - 人物档案：`{entity, desc}`（完整版人物介绍，character，≤150 字）
 
-`brief.py apply` 只改检查点并保留 profile；`profile-apply` 同时写 profile 与传入的 `briefs` 并保留已有检查点；两者都原子写回。
+`brief.py apply` 只改检查点并保留 profile；`profile-apply` 同时写 profile 与传入的 `briefs` 并保留已有检查点；`merge.py` 读取 `out/briefs-NN.json` 并与已有检查点合并、保留 profile，再原子写回书根与 `atlas/`。
 
 ## 6. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
-- 实体卡片简介：有生平检查点的实体，投影时简介取 ≤cutoff 的最后一条 `summary`（按首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时仍为空串），其余实体显示 `entities[].desc` 并标「简介含全书信息」；完整版人物介绍由 `profile-apply` 写入 `desc`（也可随档案一起写入 `briefs`），分析期简短简介在未生成完整版时保留；生平检查点不写 `desc`。
-- 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区。
-- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，拖动进度滑块时打开的面板即时重算，不显示未来生平。
+- 简介卡片：有生平检查点的实体 / 地点 / 概念，投影时简介取 ≤cutoff 的最后一条 `summary`（按分析期首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时仍为空串），其余条目显示各自 `desc` 并标「简介含全书信息」；完整版人物介绍由 `profile-apply` 写入 `entities[].desc`，`profile`/检查点不写 `desc`。首现简介来自分析期 `out/briefs-NN.json`，后置 `brief.py` 不再写首现检查点。
+- 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区；地点 / 概念不扩展生平时间轴，只在各自卡片 / 档案描述位显示首现简介。
+- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，并把 ≤cutoff 最后一条概要回写到 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`），拖动进度滑块时即时重算，不显示未来生平。

@@ -18,7 +18,7 @@
 - `id_duplicate`（error）：同一批次里 id 重复
 - `entity_type_invalid`（error）：实体 type 越界
 - `entity_name_ambiguous`（error）：同名不同类型，引用写正名指不清
-- `entity_desc_too_long`（warning）：实体简介超过 100 字
+- `entity_desc_too_long`（warning）：实体简介超过 150 字
 - `entity_desc_spoiler`（warning）：实体 desc 含剧透词
 - `entity_alias_generic`（warning）：别名是职务/泛称，merge 不会用它并簇
 - `power_history_not_object`（error）：power_history 含非对象条目
@@ -90,6 +90,20 @@
 - `mention_evidence_required`（error）：提及缺少坐标证据，或 disguise/title 缺少 evidence
 - `mention_text_missing`（error）：name/alias 提及段落未含已激活正名或别名
 - `mention_generic_alias`（error）：泛称不能标成 match=alias
+- `batch_desc_residual`（warning）：分析期批次残留 desc（已废止，首现简介写 out/briefs-NN.json）
+- `brief_batch_invalid`（error）：首现简介批次不是对象或 briefs 不是数组
+- `brief_invalid_field`（error）：首现简介检查点字段类型或取值问题
+- `brief_extra_fields`（error）：首现简介检查点含未声明字段
+- `brief_missing_field`（error）：首现简介检查点缺少必填字段
+- `brief_entity_unknown`（error）：首现简介的 entity 引用无法解析
+- `brief_window_invalid`（error）：首现简介检查点必须 window=[ch, ch]
+- `brief_out_of_batch`（error）：首现简介 ch 不在该批次章段内
+- `brief_not_first_ch`（error）：首现简介 ch 不等于条目 first_ch
+- `brief_summary_too_long`（error）：首现简介 summary 超过 100 字
+- `brief_spoiler_text`（error）：首现简介 summary 含回收期措辞
+- `brief_coord_invalid`（error）：首现简介 coords 不是合法 chN:pM 段落号
+- `brief_future_coord`（error）：首现简介 coords 超过首现章
+- `brief_duplicate_checkpoint`（error）：首现简介批次内同实体重复
 
 **`validate`**
 

@@ -33,9 +33,9 @@
 |---|---|---|---|---|
 | `chunk.py` | skill 主流程 | `novel_atlas/chunking/` | 原文 | `chapters/`、`chapters-batch/`、`chunk-meta.json`、`front-matter.txt` |
 | `catalog.py` | skill 主流程 | `novel_atlas/batches.py`、`merge/` | `out/batch-*.json` | 终端 / `--out` 文件 |
-| `lint_batch.py` | skill 主流程 | `novel_atlas/lint.py`（`check` 与 `check_mentions`）、`refs.py`、`mentions.py` | `out/batch-*.json`、可选 `out/mentions-*.json` | `out/failures.jsonl`、退出码 |
-| `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块（含 `merge/mentions.py` 提及聚合） | `out/batch-*.json`、`out/mentions-*.json`（可选）、书根 `entity_briefs.json`（可选）、`chapters/` | `atlas/*.json`、`merge-log.json` |
-| `brief.py` | skill 主流程 | `novel_atlas/briefs/`（`pack` 证据包 / `apply` 校验写回检查点 / `show` 按进度查看 / `profile-pack` 人物档案证据包 / `profile-apply` 写回人物档案；配 `entity_mentions`） | `atlas/`（含可选 `entity_mentions` / `entity_briefs`）、`chapters/`、书根 `entity_briefs.json`、`bio_targets.json` | `pack` 写 `--out` 或 stdout；`apply` 写书根 `entity_briefs.json` 检查点与 `atlas/entity_briefs.json`；`profile-apply` 写书根 `entity_briefs.json` profile + 检查点与 `atlas/`（`entities.json` 的 `desc`、`entity_briefs.json`） |
+| `lint_batch.py` | skill 主流程 | `novel_atlas/lint.py`（`check` / `check_brief_batch` / `check_mentions`）、`refs.py`、`brief_batches.py`、`mentions.py` | `out/batch-*.json`、可选 `out/briefs-*.json`、`out/mentions-*.json` | `out/failures.jsonl`、退出码 |
+| `merge.py` | skill 主流程 | `novel_atlas/merge/pipeline.py` 及其模块（含 `merge/briefs.py` 首现简介汇总、`merge/mentions.py` 提及聚合） | `out/batch-*.json`、`out/briefs-*.json`（可选）、`out/mentions-*.json`（可选）、书根 `entity_briefs.json`（可选）、`chapters/` | `atlas/*.json`、`merge-log.json`、书根 `entity_briefs.json`（有新式 briefs 批次时写回） |
+| `brief.py` | skill 主流程 | `novel_atlas/briefs/`（`pack` 证据包 / `apply` 校验写回 50 章检查点 / `show` 按进度查看 / `profile-pack` 人物档案证据包 / `profile-apply` 写回人物档案；配 `entity_mentions`） | `atlas/`（含可选 `entity_mentions` / `entity_briefs`）、`chapters/`、书根 `entity_briefs.json`、`bio_targets.json` | `pack` 写 `--out` 或 stdout；`apply` 写书根 `entity_briefs.json` 检查点与 `atlas/entity_briefs.json`（拒绝单章首现检查点）；`profile-apply` 写书根 `entity_briefs.json` profile + 检查点与 `atlas/`（`entities.json` 的 `desc`、`entity_briefs.json`） |
 | `realms.py` | skill 主流程 | `novel_atlas/realms/` | `chapters/` | `realms.scan.json`、`realms.json` |
 | `places.py` | skill 主流程 | `novel_atlas/places/`、`novel_atlas/places_taxonomy.py`（`check` / `write` / `audit`） | `atlas/`、`atlas-kit/manifest.json` | `atlas/places.json`、`place_levels.overrides.json` |
 | `validate.py` | skill 主流程 | `novel_atlas/validate/` | `atlas/` | 终端 / 退出码 |
@@ -124,7 +124,8 @@
 | 文档生成块 ↔ 渲染函数 | `scripts/sync_docs.py` 的 `BLOCKS`（`--check` 比对，`--write` 写回） |
 | 各校验器规则标签 / 错误码表 | `novel_atlas/diagnostics.py` 的 `VALIDATOR_CODES`（生成 `error-codes.md`） |
 | 提及文件匹配、段级坐标规范化与提及聚合 | `novel_atlas/mentions.py` |
-| 提及字段表 / 检查点校验与证据包 | `novel_atlas/contracts.py` 的 `MENTION_FIELDS` / `novel_atlas/briefs/core.py` |
+| 提及字段表 / 首现简介批次字段表 / 检查点校验与证据包 | `novel_atlas/contracts.py` 的 `MENTION_SECTION` / `BRIEF_SECTION` / `novel_atlas/briefs/core.py` |
+| 首现简介引用解析（三类域）与合并 | `novel_atlas/refs.py` 的 `EntityIndex` / `novel_atlas/merge/briefs.py` |
 | 只留 atlas 不注入页面的切片 | `novel_atlas/store.py` 的 `NON_WEB_SLICES`；前端裁剪由 `cutoff.py` 与 `template/86-entitybriefs.feature.js` 对照 |
 | 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |
 

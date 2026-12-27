@@ -181,7 +181,7 @@ class SuggestTest(unittest.TestCase):
 class LintTest(unittest.TestCase):
     def _batch(self, attrs):
         return {"entities": [{"id": "e_a", "name": "甲", "type": "character",
-                              "group": "某宗", "aliases": [], "desc": "甲",
+                              "group": "某宗", "aliases": [],
                               "first_ch": 1, "attrs": attrs}]}
 
     def test_undeclared_key_warns_with_rules(self):

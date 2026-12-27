@@ -15,12 +15,12 @@
 ## 硬规则
 
 1. **宁缺毋滥**：原文没写的关系、身份、境界不要猜，抽不到就留空数组。
-2. **id 规则**：目录里已有的实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生，跨批同 id。只有同名确是两人（如两个「白姓妇人」）才手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 `desc` 写明区别；正名是「姓氏+氏」且分属不同 group 时必须手写可区分 id。**禁止 `e_new_001` / `e_001` 占位 id**（跨批检查直接拒绝）。`concepts` 的 id 必须显式写；`places` 可留空；伏笔 id 可留空（merge 按 `content` 派生 `f_` + 哈希，手写可读 slug 或沿用目录 id 则保留）。
+2. **id 规则**：目录里已有的实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生，跨批同 id。只有同名确是两人（如两个「白姓妇人」）才手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`），并在对应首现简介 `out/briefs-NN.json` 的 summary 写明区别；正名是「姓氏+氏」且分属不同 group 时必须手写可区分 id。**禁止 `e_new_001` / `e_001` 占位 id**（跨批检查直接拒绝）。`concepts` 的 id 必须显式写；`places` 可留空；伏笔 id 可留空（merge 按 `content` 派生 `f_` + 哈希，手写可读 slug 或沿用目录 id 则保留）。
 3. **关系两端与 `new_entities` 只能是实体**：`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批**显式写了 id** 的伏笔（id 留空派生的不写，可省略）。字段范围见 `references/schema.md`「批次输入」。
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
-6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `desc` / `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
-7. **简介与属性按进度分层**：`desc` 写简短客观简介（全书视角，≤100 字；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成，不在批次里手写；实体简介按进度展示由生平检查点派生）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
+6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
+7. **简介与属性按进度分层**：分析期批次**不再写 `desc`**；本批首次登场的条目把首现简介写进同批号 `out/briefs-NN.json`（依据本批 10 章内已知信息，`ch = first_ch`、`window = [first_ch, first_ch]`、≤100 字）；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成并写入实体 `desc`（≤150 字）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
 9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
 
@@ -66,7 +66,7 @@
 （单行示例：实际输出也必须是一行，不要缩进、不要换行。）
 
 ```json
-{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"desc":"简短客观简介≤100字","first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","desc":"全书视角","first_ch":1,"attrs":{"所属":"东域"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"desc":"全书视角","first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_by_ch":{}}]}
+{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","first_ch":1,"attrs":{"所属":"东域"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_by_ch":{}}]}
 ```
 
 补充要求：
@@ -84,3 +84,4 @@
 - `battles` 的 `gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted`/`paid`，最终由 merge 重算。
 - **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成人物生平用，与 `batch-NN` 同批号、同一分析步骤产出）：顶层 `{"mentions":[...]}`，**只记录 `character` 人物实体**，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批 10 章内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。
+- **首现简介伴生文件 `out/briefs-NN.json`**（与 `batch-NN` 同批号同一步产出）：顶层 `{"briefs":[...]}`，只为本批首次登场的 entities/places/concepts 各写 `{entity, ch, window:[ch,ch], summary, coords?}`：`ch == first_ch` 且在本批章段、`summary` 依据本批 10 章已知信息、≤100 字且无回收期措辞、`coords ≤ ch` 或省略；分析期不写 `desc`。用 `lint_batch.py --batch briefs-NN` 校验，merge 汇总进 `entity_briefs`。

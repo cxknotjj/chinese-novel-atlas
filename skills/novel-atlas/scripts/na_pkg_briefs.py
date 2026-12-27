@@ -3,8 +3,8 @@
 
 from .core import (STORE_FILENAME, TARGETS_FILENAME, TARGETS_SCHEMA,  # noqa: F401
                    apply_briefs, apply_profiles, apply_profiles_to_entities,
-                   build_pack, build_profile_pack, find_brief_at, load_target_ids,
-                   merge_profiles, read_bio_targets, remap_briefs_for_merge,
+                   build_pack, build_profile_pack, find_brief_at, is_first_checkpoint, load_target_ids,
+                   merge_checkpoints, merge_profiles, read_bio_targets, remap_briefs_for_merge,
                    remap_profiles_for_merge, resolve_character_refs,
                    serialize_brief_store, split_brief_store, validate_checkpoints,
                    validate_profiles, write_bio_targets)

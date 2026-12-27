@@ -7,10 +7,11 @@
     return (list || []).filter(cp => cp && cp.ch <= c);
   }
 
-  // 有生平检查点的实体：简介取 ≤cutoff 的最后一条概要（还没读到第一条时为空串），
-  // 与 cutoff.py 的 filter_data 同口径。没有检查点的实体保持 desc + unbounded。
+  // 有生平检查点的实体/地点/概念：简介取 ≤cutoff 的最后一条概要（还没读到第一条时
+  // 为空串），与 cutoff.py 的 filter_data 同口径。没有检查点的条目保持 desc + unbounded；
+  // 祖先闭包补进来的结构节点 (_structure_only) 不参与回写。
   function applyBriefDesc(data, briefs, c) {
-    if (!data || !Array.isArray(data.entities)) return;
+    if (!data) return;
     const ids = new Set();
     const last = {};
     (briefs || []).forEach(cp => {
@@ -18,10 +19,13 @@
       ids.add(cp.entity);
       if (cp.ch <= c && (!last[cp.entity] || cp.ch > last[cp.entity].ch)) last[cp.entity] = cp;
     });
-    data.entities.forEach(e => {
-      if (!e || !ids.has(e.id)) return;
-      e.desc = last[e.id] ? String(last[e.id].summary || '') : '';
-      e._text_safety = Object.assign({}, e._text_safety, { desc: 'safe' });
+    ['entities', 'places', 'concepts'].forEach(key => {
+      if (!Array.isArray(data[key])) return;
+      data[key].forEach(e => {
+        if (!e || e._structure_only || !ids.has(e.id)) return;
+        e.desc = last[e.id] ? String(last[e.id].summary || '') : '';
+        e._text_safety = Object.assign({}, e._text_safety, { desc: 'safe' });
+      });
     });
   }
 /* BRIEF_PURE_END */
@@ -107,6 +111,8 @@
   if (FULL_D && Array.isArray(FULL_D.entity_briefs) && D) {
     D.entity_briefs = cutBriefsForReader(FULL_D.entity_briefs, CUTOFF);
     applyBriefDesc(D, FULL_D.entity_briefs, CUTOFF);
+    // 单文件形态的索引在基础模块已按未套用概要的 D 建过，回写后重建索引。
+    rebuildIndexes();
   }
 
   // 实体面板可能打开的视图按 entities 依赖顺带加载 entity_briefs；基础 VIEW_DOMAINS 字面块不动。
@@ -125,6 +131,8 @@
       mergeDomain('entity_briefs');
       D = cutForReader(FULL_D, CUTOFF);
       window.ATLAS_DATA = D;
+      rebuildIndexes();
+      resetSearchIndex();
       entBriefSliceLoading = false;
       const p = document.getElementById('panel');
       if (selectId && p && p.classList.contains('open')) renderEntityBriefSection(selectId);

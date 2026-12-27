@@ -41,7 +41,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
-        "desc": FieldSpec("str", False, "简短客观简介，全书视角，≤100 字（完整版人物介绍由 brief.py profile 可选生成）"),
         "attrs": FieldSpec("object", False, "属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),
@@ -103,7 +102,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "type": FieldSpec("enum", False, "city / town / village / market / sect / cave / "
                                         "pass / island / mountain / water；L1 留空用 branch；"
                                         "缺省由 places.py 推断"),
-        "desc": FieldSpec("str", False, "全书视角"),
         "first_ch": FieldSpec("int", False, "地名首次出现章"),
         "attrs": FieldSpec("object", False, "`attrs.所属势力` 放势力归属"),
         "aliases": FieldSpec("list[str]", False, "别名"),
@@ -113,7 +111,6 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "kind": FieldSpec("enum", True, "worldview / golden_finger / technique / "
                                        "item_grade / organization_rule / prophecy"),
         "name": FieldSpec("str", True, "概念名"),
-        "desc": FieldSpec("str", False, "全书视角"),
         "first_ch": FieldSpec("int", False, "首次出现章"),
         "rules": FieldSpec("list[str]", False, "金手指必填"),
         "limits": FieldSpec("list[str]", False, "金手指必填：代价"),
@@ -133,6 +130,14 @@ MENTION_SECTION = SectionSpec("提及批次 `out/mentions-NN.json`（可选，�
     "coords": FieldSpec("list[str]", False, "段级坐标 `chN:pM`；与 evidence 至少一项非空"),
     "evidence": FieldSpec("list[object]", False,
                           "`{coordinate, quote}`；quote 落在坐标段内；disguise / title 必填"),
+})
+
+BRIEF_SECTION = SectionSpec("首现简介批次 `out/briefs-NN.json`（与 batch-NN 同批号同一步产出）", {
+    "entity": FieldSpec("ref", True, "实体 / 地点 / 概念引用，见下方「引用字段」的 `briefs[].entity`"),
+    "ch": FieldSpec("int", True, "等于该条目 first_ch，且落在本批章段内"),
+    "window": FieldSpec("list[int]", True, "固定 `[ch, ch]`（单章首现检查点）"),
+    "summary": FieldSpec("str", True, "依据首现批次 10 章内已知信息，≤100 字，无回收期措辞"),
+    "coords": FieldSpec("list[str]", False, "段级坐标 `chN:pM`，只写 ≤ ch 或省略"),
 })
 
 SCOPE_TEXT = {"local": "本批", "catalog": "本批 + 目录"}
@@ -191,7 +196,19 @@ def render_markdown() -> str:
         mark = "✓" if spec.required else "—"
         lines.append(f"| `{field}` | {_cell(spec.kind)} | {mark} | {_cell(spec.note)} |")
     lines += [
+        f"### {BRIEF_SECTION.title}",
         "",
+        "顶层为 `{\"briefs\": [...]}`。只为本批首次登场的 entities / places / concepts 各写一条",
+        "首现检查点（`ch == first_ch`、`window == [ch, ch]`）；分析期批次不写 `desc`。",
+        "",
+        "| 字段 | 类型 | 必填 | 说明 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for field, spec in BRIEF_SECTION.fields.items():
+        mark = "✓" if spec.required else "—"
+        lines.append(f"| `{field}` | `{_cell(spec.kind)}` | {mark} | {_cell(spec.note)} |")
+    lines.append("")
+    lines += [
         MARK_END,
     ]
     return "\n".join(lines)
