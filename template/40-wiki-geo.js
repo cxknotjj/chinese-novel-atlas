@@ -164,6 +164,7 @@
       } else typeEl.remove();
       const nameEl = card.querySelector('.n');
       nameEl.textContent = String(it.name || '');
+      nameEl.append(...buildEntityTagNodes(it, entityTagCtx(), 'name'));
       if (typeof it.first_ch === 'number' && it.first_ch > 0) {
         const chTag = document.createElement('span');
         chTag.className = 'wk-ch';
@@ -172,8 +173,7 @@
       }
       const descEl = card.querySelector('.d');
       descEl.textContent = (it.desc || '').slice(0, 64);
-      const badge = textSafetyBadge(it);
-      if (badge) descEl.append(badge);
+      descEl.append(...buildEntityTagNodes(it, entityTagCtx(), 'desc'));
       grid.append(card);
     });
     if (active.attr) {
@@ -266,16 +266,7 @@
       b.dataset.org = o.id;
       return b;
     });
-    if (info.disputed) {
-      const s = tplEl('tpl-geo-warn-badge');
-      s.textContent = '交界 · 双方主张';
-      out.push(s);
-    }
-    if (info.special) {
-      const s = tplEl('tpl-geo-warn-badge');
-      s.textContent = info.special;
-      out.push(s);
-    }
+    out.push(...buildEntityTagNodes(info, entityTagCtx(), 'geo-badges'));
     if (!out.length) {
       const s = tplEl('tpl-geo-empty-span');
       s.textContent = '未标注势力归属';
@@ -395,8 +386,7 @@
     badges.querySelector('.geo-child-count').textContent = `${kids.length} 个下级地点`;
     const descEl = frag.querySelector('.geo-desc');
     descEl.textContent = p.desc || '暂无档案描述。';
-    const descBadge = textSafetyBadge(p);
-    if (descBadge) descEl.append(descBadge);
+    descEl.append(...buildEntityTagNodes(p, entityTagCtx(), 'desc'));
 
     const kv = frag.querySelector('.geo-kv');
     const pathHost = kv.querySelector('.geo-path');

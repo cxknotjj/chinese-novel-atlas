@@ -77,10 +77,10 @@
   }
   .view h2.view-title:before { content: none; }
 
-  /* 全书面信息提示压成页边小字，避免打断条目阅读 */
+  /* 全书面信息提示压成页边小字，避免打断条目阅读（辅助级：米金细线 + 宋体墨灰字） */
   .spoiler-badge {
     border: 0;
-    border-left: 1px solid var(--line);
+    border-left: 1px solid var(--gold);
     border-radius: 0;
     background: none;
     color: var(--ink-3);
@@ -88,6 +88,7 @@
     margin-left: 7px;
     vertical-align: 1px;
     letter-spacing: .03em;
+    font-family: var(--serif);
     font-weight: 400;
   }
 

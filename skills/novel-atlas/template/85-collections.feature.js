@@ -192,8 +192,7 @@
         card.querySelector('.cc-type').textContent = row.typeLabel;
         const desc = card.querySelector('.cc-desc');
         desc.textContent = (row.item.desc || '').slice(0, 72);
-        const badge = textSafetyBadge(row.item);
-        if (badge) desc.append(badge);
+        desc.append(...buildEntityTagNodes(row.item, entityTagCtx(), 'desc'));
         const fieldsHost = card.querySelector('.cc-fields');
         (active.fields || []).forEach(f => {
           const val = (row.item.attrs || {})[f.key];

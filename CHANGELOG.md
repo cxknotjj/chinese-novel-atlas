@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.49.0 — 2026-12-28
+
+**基础层统一标签机制 + 生平牌匾：派生徽标走注册表与槽位，有生平的实体在百科卡片与实体面板亮出「生平」牌匾。**
+
+- 基础层新增 `template/05-entity-tags.js`：`ENTITY_TAG_RULES` 注册表（`text_safety` / `geo_status` / `has_bio`）与 `buildEntityTagNodes(item, ctx, slot)` 槽位渲染器，只读、纯函数判定、每次渲染全量重算；删除 `00-foundation.js::textSafetyBadge` 与 `tpl-spoiler-badge` / `tpl-geo-warn-badge` 模板，6 处简介徽标调用点与地点志 warn 分支改走槽位渲染器，DOM / 文本 / 视觉等价。
+- 生平标签 `has_bio`：基础层按 `entity_briefs` 的非首现单章生平检查点（与 `briefProjection().lastCh` 同口径）派生，首现起常显；展示在百科卡片名字旁与实体面板 `.ent-name` 标题旁，DOM 为 `.ent-tag-bio` + `.ent-tag-bio-text` 文本节点（文案「生平」，`title` 悬停说明）。
+- 独立牌匾资产：新增 `template/entity-tag-bio.svg`（134×46 海棠委角朱砂牌匾，去 `<text>` 与 `ir-emboss` 滤镜，只留背景与米金内纹）；`entitybriefs.feature.css` 以 `__ASSET__:template/entity-tag-bio.svg` 引用，`export/assets.py::asset_source` 新增 `template/` 前缀解析（single 内联 data URI，assets / link 拷到 `<out>/assets/template/`），`sync_skills.py` 同步平铺 `.svg`；印文浮雕感由 CSS `text-shadow` 实现。
+- 辅助级徽标同族轻量对齐：`.spoiler-badge` 与 `.geo-badge.warn` 改为透明底 + 米金细线 + 宋体字，不再铺底色。
+- 契约与文档：`web-contract.md` / `brief.md` / `功能文档.md` / `ARCHITECTURE.md` / `template/README.md` 更新（功能注入条件不变，基础层标签机制对所有书生效，无 `entity_briefs` 的书不渲染 `has_bio`）；版本 4.49.0；skill 副本同步；方案见 `design/template/20261228-entity-tag-mechanism.active.md`。
+
 ## 4.48.0 — 2026-12-28
 
 **简介按阅读进度三档递进：首现/生平概要 → 越过最后生平检查点后显示完整版人物介绍。**

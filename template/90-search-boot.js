@@ -127,8 +127,7 @@
       row.querySelector('.sp-name').textContent = x.name;
       const descEl = row.querySelector('.sp-desc');
       descEl.textContent = (x.desc || '').slice(0, 90);
-      const badge = textSafetyBadge(x.badgeItem);
-      if (badge) descEl.append(badge);
+      descEl.append(...buildEntityTagNodes(x.badgeItem, entityTagCtx(), 'desc'));
       rowsHost.append(row);
     });
     future.forEach(x => {

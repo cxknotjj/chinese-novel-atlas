@@ -31,3 +31,34 @@
   color: var(--ink);
 }
 .ent-brief-stage-sum + .ent-brief-stage-sum { margin-top: 6px; }
+
+/* 系统派生标签 · 生平牌匾（强调级，仅 has_bio 使用）：牌面为独立 SVG 资产，
+   印文用 HTML 文本节点叠加，改字不碰资产；辅助级徽标样式见基础 CSS。 */
+.ent-tag-bio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 134px;
+  height: 46px;
+  vertical-align: middle;
+  background: url("__ASSET__:template/entity-tag-bio.svg") center / 100% 100% no-repeat;
+  font-size: 26px;
+  line-height: 1;
+}
+.ent-tag-bio-text {
+  font-family: var(--serif);
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-indent: .14em;
+  color: var(--paper-2);
+  text-shadow: 0 1px 0 rgba(255, 244, 214, .4), 0 -1px 1px rgba(46, 8, 5, .55);
+  white-space: nowrap;
+}
+#wiki .card .n .ent-tag-bio {
+  width: 52px;
+  height: 18px;
+  font-size: 10px;
+  margin-left: 2px;
+}

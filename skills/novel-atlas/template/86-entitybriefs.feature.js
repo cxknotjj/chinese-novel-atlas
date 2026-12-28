@@ -1,6 +1,7 @@
 /* Novel Atlas viewer · 实体按进度简介与生平（可选功能：只有 atlas 有非空 entity_briefs 才注入）
    职责：扩展 cutForReader 裁剪 entity_briefs、在实体面板渲染时间轴式人物小传、
-   按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
+   按需懒加载切片；不改基础模板文件，无 entity_briefs 的书不注入本模块、
+   不渲染生平时间轴与 has_bio 标签（基础层标签机制对所有书生效）。 */
 
 /* BRIEF_PURE_BEGIN */
   function briefProjection(briefs, c) {

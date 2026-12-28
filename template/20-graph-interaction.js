@@ -272,7 +272,9 @@
     const iconHost = panelBody.querySelector('.ent-icon-lg');
     const ic = entityIcon(e.type, 'entity-icon-lg');
     if (ic) iconHost.append(ic);
-    panelBody.querySelector('.ent-name-text').textContent = e.name;
+    const nameText = panelBody.querySelector('.ent-name-text');
+    nameText.textContent = e.name;
+    nameText.after(...buildEntityTagNodes(e, entityTagCtx(), 'name'));
     panelBody.querySelector('.ent-meta').textContent =
       `${TYPE_NAME[e.type] || ''} · 第 ${e.first_ch} 章登场${e.last_ch ? ` · 第 ${e.last_ch} 章退场` : ''}` +
       `${power ? ` · 当前 ${powerFull(power)}` : ''}`;
@@ -287,8 +289,7 @@
     });
     const descEl = panelBody.querySelector('.ent-desc');
     descEl.textContent = e.desc || '';
-    const badge = textSafetyBadge(e);
-    if (badge) descEl.append(badge);
+    descEl.append(...buildEntityTagNodes(e, entityTagCtx(), 'desc'));
 
     const attrsSec = panelBody.querySelector('.ent-attrs');
     if (e.attrs) {

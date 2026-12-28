@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="134" height="46" viewBox="0 0 134 46" role="img" aria-hidden="true">
+  <defs>
+    <path id="ir-sil" d="M12 4H122A8 8 0 0 0 130 12V34A8 8 0 0 0 122 42H12A8 8 0 0 0 4 34V12A8 8 0 0 0 12 4Z"/>
+    <clipPath id="ir-clip"><use href="#ir-sil"/></clipPath>
+    <radialGradient id="ir-face" cx="50%" cy="36%" r="76%">
+      <stop offset="0" stop-color="#BC4B3D"/>
+      <stop offset=".52" stop-color="#A3352C"/>
+      <stop offset="1" stop-color="#78241E"/>
+    </radialGradient>
+    <linearGradient id="ir-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".5" stop-color="#2A0906" stop-opacity="0"/>
+      <stop offset="1" stop-color="#2A0906" stop-opacity=".42"/>
+    </linearGradient>
+    <filter id="ir-grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 .93  0 0 0 0 .8  0 0 0 .22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+  </defs>
+  <use href="#ir-sil" fill="url(#ir-face)"/>
+  <g clip-path="url(#ir-clip)">
+    <rect width="134" height="46" fill="#000" filter="url(#ir-grain)"/>
+    <rect width="134" height="46" fill="url(#ir-shade)"/>
+  </g>
+  <use href="#ir-sil" fill="none" stroke="#4F1712" stroke-opacity=".6" stroke-width="1"/>
+  <path d="M13 7H121A6 6 0 0 0 127 13V33A6 6 0 0 0 121 39H13A6 6 0 0 0 7 33V13A6 6 0 0 0 13 7Z" fill="none" stroke="#E4C88E" stroke-opacity=".86" stroke-width="1.1"/>
+  <g fill="none" stroke="#E4C88E" stroke-opacity=".9" stroke-width="1" stroke-linecap="square">
+    <path d="M13 13H20V20H16V16H18.5"/>
+    <path d="M13 13H20V20H16V16H18.5" transform="translate(134 0) scale(-1 1)"/>
+    <path d="M13 13H20V20H16V16H18.5" transform="translate(0 46) scale(1 -1)"/>
+    <path d="M13 13H20V20H16V16H18.5" transform="translate(134 46) scale(-1 -1)"/>
+  </g>
+</svg>

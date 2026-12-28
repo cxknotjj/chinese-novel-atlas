@@ -43,6 +43,9 @@ def asset_source(tpl_path: Path, rel: str) -> Path:
     # 仓库与 skill 统一使用 atlas-kit 下平铺的 resource_*.webp；路径来自 manifest。
     if rel.startswith("resource_"):
         return ROOT / "atlas-kit" / rel
+    # 模板级平铺资产（如 entity-tag-bio.svg）写 template/<name>，仓库与 skill 包同路径。
+    if rel.startswith("template/"):
+        return tpl_path.parent / rel[len("template/"):]
     return tpl_path.parent / "assets" / rel
 
 
@@ -88,7 +91,8 @@ def resolve_asset_manifest(manifest: dict, tpl_path: Path, mode: str, out_dir: P
 def inline_images(text, tpl_path, mode="inline", out_dir=None):
     """把 __ASSET__:<路径> 换成 base64 data URI。
 
-    `resource/` 前缀读 atlas-kit/resource/，其余相对 template/assets/。
+    `resource_` 前缀读 atlas-kit/，`template/` 前缀读 template/ 下平铺资产，
+    其余相对 template/assets/。
     mode="link" 时改成相对路径 assets/<rel>，并把文件拷到 out_dir/assets/。
     单文件交付仍然默认 inline；站点 demo 用 link——素材不必跟着首屏一起下载。
     """
@@ -96,7 +100,7 @@ def inline_images(text, tpl_path, mode="inline", out_dir=None):
         rel = m.group(1)
         src = asset_source(tpl_path, rel)
         if not src.exists():
-            raise SystemExit(f"找不到占位图片 {rel}（应在 atlas-kit/resource/ 或 {tpl_path.parent / 'assets'} 下）")
+            raise SystemExit(f"找不到占位图片 {rel}（应在 atlas-kit/resource/、template/ 或 {tpl_path.parent / 'assets'} 下）")
         if mode == "link":
             if out_dir is None:
                 raise SystemExit("link 模式必须提供 out_dir")

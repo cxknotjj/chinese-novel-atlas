@@ -204,8 +204,7 @@
     host.querySelector('.map-source').textContent = sourceNote;
     const descEl = host.querySelector('.ent-desc');
     descEl.textContent = p.desc || '暂无档案描述。';
-    const descBadge = textSafetyBadge(p);
-    if (descBadge) descEl.append(descBadge);
+    descEl.append(...buildEntityTagNodes(p, entityTagCtx(), 'desc'));
 
     const pathHost = host.querySelector('.map-path');
     if (path.length) {

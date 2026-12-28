@@ -72,15 +72,19 @@ class BriefWebBuildTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_no_briefs_book_page_has_no_feature_or_new_domains(self):
+        """无 entity_briefs 的书：不注入生平功能模块、数据里没有该切片；基础层标签机制对所有书生效。"""
         book = copy_plain_book(self.root)
         for mode in ("single", "link"):
             out = self.root / f"out-{mode}"
             r = run_build(SCRIPTS / "build.py", book, out, mode)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             html = (out / "index.html").read_text(encoding="utf-8")
-            self.assertNotIn("entity_briefs", html)
+            self.assertNotIn('"entity_briefs":', html)
             self.assertNotIn("entity_mentions", html)
             self.assertNotIn("cutBriefsForReader", html)
+            self.assertNotIn("renderEntityBriefSection", html)
+            self.assertNotIn("ent-brief-section", html)
+            self.assertNotIn("__ATLAS_FEATURE__", html)
             self.assertFalse((out / "atlas-web" / "entity_briefs.js").exists())
             self.assertFalse((out / "atlas-web" / "entity_mentions.js").exists())
             if mode == "link":

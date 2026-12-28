@@ -34,6 +34,7 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 | 文件 | 职责 |
 | --- | --- |
 | `00-foundation.js` | 数据装载、`cutoff_ch` 截断、阅读进度条、调色板、实体索引、主题取色 `CSS_VARS` / `withAlpha`、伏笔状态与情绪文字色（`STATUS_META` / `EMOTION_INK`） |
+| `05-entity-tags.js` | 系统派生标签机制：`ENTITY_TAG_RULES` 注册表（`text_safety` / `geo_status` 等）与 `buildEntityTagNodes` 按槽位渲染，只读、不落盘 |
 | `10-graph.js` | 图谱画布、力导向布局、节点/关系线/相机 |
 | `20-graph-interaction.js` | 图谱命中、拖拽、缩放、选中与详情面板 |
 | `30-views.js` | 视图切换、总览、疑点索引 |
@@ -56,7 +57,8 @@ CSS 与 JS 同样按职责拆成多个 `*.css`（见下表），`scripts/build.p
 2. 新增模块用两位数字前缀保证拼装顺序，文件名保持小写短横线。
 3. 模块内不写 `(function () { ... })();`，入口已经提供闭包。
 4. 可选功能用 `*.feature.js` / `*.feature.css` / `*.feature.html` 平铺在 `template/`：基础加载器会跳过它们，`build.py` 只在数据里有对应切片（如 `collections`）或显式启用构建参数（如 `--bg-image` 注入 `bgimage.feature.css`）时注入；未启用时页面输出与改动前逐字节一致。skill 包限制两级目录，不能把功能文件放进子目录。
-5. 改完跑：
+5. 系统派生标签只往 `05-entity-tags.js` 的 `ENTITY_TAG_RULES` 加一条规则（`id / slot / cls / match(item, ctx)`，可选 `title` / `inner`），由 `buildEntityTagNodes` 按槽位全量重算，不新增渲染分支；标签只读、不落盘、不绑跳转。模板级平铺静态资产（如 `entity-tag-bio.svg`）用 `__ASSET__:template/<文件名>` 引用，构建时 single 内联、assets / link 拷到 `<out>/assets/template/`。
+6. 改完跑：
 
 ```powershell
 node --check template/viewer.js
@@ -120,7 +122,7 @@ python -m unittest discover -s tests
 
 - **分页条**（`.pager`）：透明底、无实框、直角；普通按钮字色 `--ink-3`、14px，悬停变朱砂下划线，当前项是朱砂文字 + 2px 内下划线；每页条数下拉 `select.pager-size` 是同款下划线文字（底部细线、14px、`--ink-3`）。
 - **标题行排序/筛选下拉**（`.ch-sort`）：已与分页下拉统一为透明底 + 底部细线 + 直角 + 14px + `--ink-3`，不要再改回纸面底 + 细边框。
-- **标签/徽章**：`.chip` 是透明底 + `1px solid var(--line-2)` 直角细线；情绪/状态徽章（`.ch-badge` / `.fs-badge` / `.anomaly-sev`）是透明底 + `1px currentColor` 描边，状态色只留在字与线上。不要用基础区的圆角胶囊或任何填充底色。
+- **标签/徽章**：`.chip` 是透明底 + `1px solid var(--line-2)` 直角细线；情绪/状态徽章（`.ch-badge` / `.fs-badge` / `.anomaly-sev`）是透明底 + `1px currentColor` 描边，状态色只留在字与线上。不要用基础区的圆角胶囊或任何填充底色。**受控例外 · 生平牌匾风格族**（独立资产 `template/entity-tag-bio.svg`，`.ent-tag-bio`）：**强调级**仅用于生平，采用海棠委角牌匾轮廓、朱砂渐变印面（带印面颗粒与底部压暗）、米金内纹（直线 + 四角回纹折钩）、米金宋体浮雕印文，纯 SVG/CSS 无位图；**辅助级**其余派生徽标沿用同族的米金细线与宋体语言，但降级为透明底细线，不铺实底、不做回纹。该实底牌匾样式仅此一处，与「画布工具条选中态是朱砂底纸字」同属受控例外。
 - **按钮选中态**：筛选/分类（`.power-filter.on`、`.wiki-tab.on` 等）是朱砂文字 + 2px 下划线；画布工具条（`#graphTools button.on`、`#map .map-mode button.on`）是朱砂底纸字。不要用基础区的纯黑底。
 - **卡片与列表**：正文里不要再造带底色、圆角或投影的卡片；疑点卡片、版图附加卡、地点志组织卡（`.anomaly-card` / `.power-extra-card` / `.geo-org-card`）都是透明底 + 1px 发丝线行，表格只留横线，指标条只留上下两条线。
 - **折叠明细**：版图每行据点清单（`.power-places-fold`）与附注卡（`.power-extra-card`）都用原生 `<details>` 默认收起，摘要前用朱砂 `＋` / 展开后 `－` 小记，不写 `open` 默认展开；需要铺开的明细列表先折叠，避免长表把页面拉成清单墙。实体面板的「境界轨迹 / 关系 / 相关伏笔」三区（`.ent-fold`，样式集中在 `83-theme-chrome.css`）沿用同一套朱砂 `＋` / `－` 与细线，但**仅超阈值才默认折叠**（`20-graph-interaction.js` 的 `ENT_FOLD_LIMITS`：境界轨迹 > 5 条、关系 > 8 条、相关伏笔 > 5 条），每次重新选中实体按阈值重算开合，不保存跨人物状态；空数据区整块移除。

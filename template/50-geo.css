@@ -111,7 +111,7 @@
     border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px;
     background: #FAF8F3; color: var(--ink-2); font-size: 14px;
   }
-  .geo-badge.warn { color: var(--gold-ink); background: #FDF8EC; border-color: #F0E3C8; }
+  .geo-badge.warn { color: var(--gold-ink); background: transparent; border-color: var(--gold); font-family: var(--serif); }
   .geo-desc { font-size: 16px; line-height: 1.8; color: var(--ink-2); margin: 0 0 12px; }
   .geo-sec-title {
     color: var(--ink-3);

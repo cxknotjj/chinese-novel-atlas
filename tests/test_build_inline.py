@@ -231,6 +231,25 @@ class InlineAssetTest(unittest.TestCase):
         self.assertGreater(len(out), len(raw))
 
 
+    # 10b. template/ 前缀：平铺在模板目录的资产（如 entity-tag-bio.svg）内联与 link 拷出。
+    def test_template_flat_asset_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tpl, _ = self._make_template(tmp)
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>'
+            (tpl.parent / "entity-tag-bio.svg").write_bytes(svg)
+            out = build.inline_images('url("__ASSET__:template/entity-tag-bio.svg")', tpl)
+            self.assertIn("data:image/svg+xml;base64,", out)
+            self.assertNotIn("__ASSET__:", out)
+            payload = out.split("data:image/svg+xml;base64,", 1)[1].split('"', 1)[0]
+            self.assertEqual(base64.b64decode(payload), svg)
+
+            out_dir = Path(tmp) / "site"
+            linked = build.inline_images('url("__ASSET__:template/entity-tag-bio.svg")',
+                                         tpl, "link", out_dir)
+            self.assertIn('url("assets/template/entity-tag-bio.svg")', linked)
+            copied = out_dir / "assets" / "template" / "entity-tag-bio.svg"
+            self.assertEqual(copied.read_bytes(), svg)
+
     # 11. link 模式：占位改成相对路径，并把素材拷到 <out>/assets/。
     def test_link_mode_copies_assets(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -263,6 +263,10 @@ def plan(skill: str) -> list[tuple[Path, Path]]:
         for f in sorted(tpl.glob("*.feature.*")):
             if f.is_file():
                 out.append((f, dst_root / "template" / f.name))
+        # 模板级平铺静态资产（如 entity-tag-bio.svg）由 __ASSET__:template/<name> 引用。
+        for f in sorted(tpl.glob("*.svg")):
+            if f.is_file():
+                out.append((f, dst_root / "template" / f.name))
 
     return out
 

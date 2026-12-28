@@ -129,6 +129,8 @@
 | 只留 atlas 不注入页面的切片 | `novel_atlas/store.py` 的 `NON_WEB_SLICES`；前端裁剪由 `cutoff.py` 与 `template/86-entitybriefs.feature.js` 对照 |
 | 简介按进度三档递进（生平概要 / 完整版 profile 门槛） | `novel_atlas/cutoff.py` 的 `_brief_summaries` / `_apply_brief_desc`；前端对照 `template/86-entitybriefs.feature.js` 的 `briefProjection` / `cutBriefsForReader` / `applyBriefDesc` |
 | 版本号 | 根目录 `VERSION`；其余标记由 `scripts/sync_version.py` 写入 |
+| 系统派生标签（`text_safety` / `geo_status` / `has_bio`） | `template/05-entity-tags.js` 的 `ENTITY_TAG_RULES` 与 `buildEntityTagNodes`（槽位渲染；`has_bio` 与 `briefProjection().lastCh` 同口径） |
+| 模板级静态资产（`template/entity-tag-bio.svg`）的路径解析 | `novel_atlas/export/assets.py::asset_source`（`__ASSET__:template/<name>` → `template/<name>`） |
 
 ## 5. 目录职责
 
