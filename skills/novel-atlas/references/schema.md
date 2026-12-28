@@ -64,8 +64,9 @@
 
 文字同样按进度裁：`entities / places / concepts / realms` 上的
 `attrs_by_ch`（章号 → 该章可知文本）优先于全书视角的 `attrs`，取 ≤cutoff 最大章快照。
-实体 / 地点 / 概念的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的条目，简介取 ≤cutoff 的最后一条
-`summary`（分析期首现检查点从首次登场起即非空；老数据缺首现检查点时为空串），并标 `_text_safety.desc = "safe"`；
+实体 / 地点 / 概念的 `desc` 不走按章快照：有生平检查点（`entity_briefs`）的条目，设最后一个非首现单章窗口的生平检查点章号为 `chₙ`（无生平检查点时不放行完整版），
+进度 `c < chₙ` 时简介取 ≤cutoff 的最后一条 `summary`（分析期首现检查点从首次登场起即非空；老数据缺首现检查点时为空串），
+`c ≥ chₙ` 且存在 profile 完整版时显示完整版 `desc`，无 profile 则保持最后一条概要，均标 `_text_safety.desc = "safe"`；
 没有检查点的条目沿用全书视角 `desc`。
 `attrs` 被 safe 值整块替换时，两个**布局开关** `mainStamp` / `extent` 会从原始 `attrs` 回填保留
 （页面读的就是这两个键，见 [schema-spatial.md](schema-spatial.md) 与 [map.md](map.md)）：它们决定主图是否强制显示、
@@ -696,11 +697,11 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 两个域都由 `store.py` 登记为可选切片（`OPTIONAL_SLICES`）：空则不写文件、manifest 不记，`slices.py read` 与 `read_slice` 缺文件返回 `[]`。完整流程与命令见 `references/brief.md`。
 
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
-- **`entity_briefs`**（list，atlas 切片含首现单章与 50 章检查点，按 `(entity, ch)` 排序；`entity` 可指向 entities / places / concepts）：
+- **`entity_briefs`**（list，atlas 切片含首现单章与 50 章检查点，按 `(entity, ch)` 排序，末尾附带 `{entity, desc}` profile 记录；`entity` 可指向 entities / places / concepts）：
   - `entity`（最终实体/地点/概念 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件）。首现检查点由分析期 `out/briefs-NN.json` 产出（`ch == first_ch`、`window == [ch, ch]`、≤100 字、依据首现批次 10 章内已知信息），经 `merge.py` 汇总；50 章检查点由 `brief.py apply` 写入。检查点都**不写入条目 `desc`**；投影时简介取 ≤cutoff 的最后一条 `summary`，没有检查点的条目退回全书视角 `desc`；
+  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件）。首现检查点由分析期 `out/briefs-NN.json` 产出（`ch == first_ch`、`window == [ch, ch]`、≤100 字、依据首现批次 10 章内已知信息），经 `merge.py` 汇总；50 章检查点由 `brief.py apply` 写入。检查点都**不写入条目 `desc`**；投影时简介按进度三档取 ≤cutoff 的最后一条 `summary` 或越过最后检查点后的 profile 完整版，没有检查点的条目退回全书视角 `desc`；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
-  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 50 章 `briefs` 数组把检查点一起原子写回（单章首现检查点报 `brief_first_checkpoint_reserved`）。`merge.py` 读回书根，并按 `out/briefs-NN.json` 合并首现检查点（保留 profile 与已有检查点），检查点按 `id_map` / 地点规范名 / 概念 `(kind, 正名)` 重映射写回 `entity_briefs` 切片，profile 覆盖 `entities[].desc`（不进 `entity_briefs` 切片）。`project.py`（`cutoff.py::filter_data`）与页面 `cutForReader` 把检查点按 `ch <= cutoff` 裁，并用最后一条概要替换 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`）。
+  - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 50 章 `briefs` 数组把检查点一起原子写回（单章首现检查点报 `brief_first_checkpoint_reserved`）。`merge.py` 读回书根，并按 `out/briefs-NN.json` 合并首现检查点（保留 profile 与已有检查点），检查点按 `id_map` / 地点规范名 / 概念 `(kind, 正名)` 重映射，profile 覆盖 `entities[].desc`，两者一起写回 `entity_briefs` 切片。`project.py`（`cutoff.py::filter_data`）与页面 `cutForReader` 把检查点按 `ch <= cutoff` 裁、只在 `c ≥ chₙ` 时放行该实体的 profile 记录，并按三档规则替换 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`）；`c < chₙ` 的冻结副本不含完整版简介文本。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
   - 存量书没有 `out/briefs-NN.json` 时，merge 保留既有批次 `desc` 合并；新式批次（同批号有 `briefs-NN.json`）里残留的 `desc` 在 merge 时清理。
 

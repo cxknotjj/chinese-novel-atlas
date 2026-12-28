@@ -111,7 +111,7 @@ python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" show --entity "<�
 
 ## 4. 人物档案（完整版介绍 + 生平检查点）：`brief.py profile-pack / profile-apply`
 
-人物档案一次生成并在同一个 `profile-apply` 输入里一起写回：完整版 `desc` 与 `briefs`（可选，把本阶段 `pack` 生成、与档案同实体的 50 章检查点一并落盘；首现检查点是分析期事实，不在 `briefs` 里重写）。实体面板的「简介」在投影时取 ≤cutoff 的最后一条生平概要，不再单独生成按章简介字段。
+人物档案一次生成并在同一个 `profile-apply` 输入里一起写回：完整版 `desc` 与 `briefs`（可选，把本阶段 `pack` 生成、与档案同实体的 50 章检查点一并落盘；首现检查点是分析期事实，不在 `briefs` 里重写）。实体面板的「简介」按进度三档递进：首现/生平概要 → 越过最后生平检查点（`c ≥ chₙ`）后显示完整版 `desc`，不再单独生成按章简介字段。
 
 ### 证据包（`profile-pack`）
 
@@ -168,11 +168,11 @@ JSON 数组，元素是以下两种之一：
 - 检查点：`{entity, ch, window, summary, coords?}`（分析期首现单章窗口 `[first_ch, first_ch]` 或 50 章窗口对齐；`entity` 可指向 entities / places / concepts）
 - 人物档案：`{entity, desc}`（完整版人物介绍，character，≤150 字）
 
-`brief.py apply` 只改检查点并保留 profile；`profile-apply` 同时写 profile 与传入的 `briefs` 并保留已有检查点；`merge.py` 读取 `out/briefs-NN.json` 并与已有检查点合并、保留 profile，再原子写回书根与 `atlas/`。
+`brief.py apply` 只改检查点并保留 profile；`profile-apply` 同时写 profile 与传入的 `briefs` 并保留已有检查点；`merge.py` 读取 `out/briefs-NN.json` 并与已有检查点合并、保留 profile，再原子写回书根与 `atlas/`。`atlas/entity_briefs.json` 切片与书根同构，检查点之后附带 `{entity, desc}` profile 记录，供投影按最后检查点门槛放行完整版简介。
 
 ## 6. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书页面与未启用时**逐字节一致**。
-- 简介卡片：有生平检查点的实体 / 地点 / 概念，投影时简介取 ≤cutoff 的最后一条 `summary`（按分析期首现检查点规则生成时从首次登场起即非空；老数据缺首现检查点时仍为空串），其余条目显示各自 `desc` 并标「简介含全书信息」；完整版人物介绍由 `profile-apply` 写入 `entities[].desc`，`profile`/检查点不写 `desc`。首现简介来自分析期 `out/briefs-NN.json`，后置 `brief.py` 不再写首现检查点。
+- 简介卡片：有生平检查点的实体 / 地点 / 概念，设 `ch₁ = first_ch` 首现检查点、`chₙ` 为最后一个非首现单章窗口的生平检查点：进度 `c < chₙ` 时简介取 ≤cutoff 的最后一条 `summary`（从首现章起即非空，首现到下一检查点之间显示首现章简介；老数据缺首现检查点时仍为空串）；`c ≥ chₙ` 且存在 profile 完整版时改显示 `profile-apply` 写入的完整版 `desc`，没有 profile 则保持最后一条概要；只有首现检查点（无生平检查点）时不放行完整版。其余无检查点条目显示各自 `desc` 并标「简介含全书信息」。首现简介来自分析期 `out/briefs-NN.json`，后置 `brief.py` 不再写首现检查点。
 - 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区；地点 / 概念不扩展生平时间轴，只在各自卡片 / 档案描述位显示首现简介。
-- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断，并把 ≤cutoff 最后一条概要回写到 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`），拖动进度滑块时即时重算，不显示未来生平。
+- link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断、只在 `c ≥ chₙ` 时放行该实体的 profile 记录，并按三档规则回写 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`），拖动进度滑块时即时重算，不显示未来生平；`c < chₙ` 的冻结副本不含完整版简介文本。

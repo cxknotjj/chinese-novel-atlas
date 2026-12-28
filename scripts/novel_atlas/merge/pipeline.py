@@ -390,8 +390,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
 
     # 人物档案：书根 entity_briefs.json 混存检查点与完整版介绍 profile。
     # 检查点来自分析期 briefs-NN.json（三类域）与已有书根记录，按 (entity, ch)
-    # 合并后写 entity_briefs 切片；有 briefs 批次时同时把合并结果写回书根。
-    # profile 重映射后只覆盖 entities[].desc，不碰地点/概念。
+    # 合并；profile 重映射后覆盖 entities[].desc，并随检查点一起写进
+    # entity_briefs 切片，供投影按「最后检查点章」门槛放行完整版简介。
+    # 有 briefs 批次时同时把合并结果写回书根。
     brief_path = root / STORE_FILENAME
     saved_items = []
     if brief_path.is_file():
@@ -403,9 +404,9 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     incoming = merge_analysis_briefs(
         brief_docs, batches, ents, places, concepts, id_map)
     merged_briefs = combine_brief_records(checkpoints, incoming, id_map, alive_all)
-    if merged_briefs:
-        data["entity_briefs"] = merged_briefs
     remapped_profiles = remap_profiles_for_merge(profiles, id_map, alive)
+    if merged_briefs or remapped_profiles:
+        data["entity_briefs"] = merged_briefs + remapped_profiles
     if remapped_profiles:
         apply_profiles_to_entities(data["entities"], remapped_profiles)
     brief_update = None

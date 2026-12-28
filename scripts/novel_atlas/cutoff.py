@@ -39,7 +39,7 @@ def _text_at(obj: dict, field: str, cutoff: int):
 
     按章表 `attrs_by_ch`（章号 → 该章可知文本）取 ≤cutoff 的最后一个快照。
     老数据只有全书视角的 `desc` / `attrs`，标 unbounded 让 UI 能提示读者。
-    简介不走这里：有生平检查点的实体/地点/概念，简介取 ≤cutoff 的最后一条概要
+    简介不走这里：有生平检查点的实体/地点/概念，简介按进度取生平概要或完整版
     （见 `filter_data`）。
     """
     by_ch = obj.get(f"{field}_by_ch")
@@ -77,27 +77,41 @@ def _ch_key(k: Any) -> int:
     return n
 
 
-def _brief_summaries(briefs: Any, cutoff: int) -> tuple[set, dict]:
-    """生平检查点 → (有生平的实体 id 集合, {实体 id: (章, ≤cutoff 的最后一条概要)})。"""
-    ids, last = set(), {}
+def _brief_summaries(briefs: Any, cutoff: int) -> tuple[set, dict, dict, dict]:
+    """生平检查点与 profile 记录 → (有生平的 id, ≤cutoff 的最后概要, 最后检查点章, profile 文本)。
+
+    profile 记录是 `{"entity": eid, "desc": "..."}`（无章号），与检查点同在 entity_briefs。
+    `last_ch` 只计非首现单章窗口的生平检查点，避免只有首现检查点时就放行完整版。
+    """
+    ids, last, last_ch, profiles = set(), {}, {}, {}
     for cp in briefs or []:
         if not isinstance(cp, dict):
             continue
         eid, ch = cp.get("entity"), _int(cp.get("ch"))
-        if not isinstance(eid, str) or ch is None:
+        if not isinstance(eid, str):
+            continue
+        if ch is None:
+            if isinstance(cp.get("desc"), str):
+                profiles[eid] = cp["desc"]
             continue
         ids.add(eid)
+        win = cp.get("window")
+        first_only = isinstance(win, list) and len(win) == 2 and win[0] == win[1]
+        if not first_only and (eid not in last_ch or ch > last_ch[eid]):
+            last_ch[eid] = ch
         if ch <= cutoff and (eid not in last or ch > last[eid][0]):
             last[eid] = (ch, str(cp.get("summary") or ""))
-    return ids, last
+    return ids, last, last_ch, profiles
 
 
-def _apply_brief_desc(obj: dict, brief_ids: set, brief_last: dict) -> None:
-    """有生平检查点的条目：简介取 ≤cutoff 的最后一条概要并标 safe。"""
+def _apply_brief_desc(obj: dict, brief_ids: set, brief_last: dict,
+                      last_ch: dict, profiles: dict, cutoff: int) -> None:
+    """有生平检查点的条目：≤最后检查点取生平概要，越过最后检查点且有 profile 取完整版。"""
     oid = obj.get("id")
-    if oid not in brief_ids:
+    if oid not in brief_ids or obj.get("_structure_only"):
         return
-    obj["desc"] = brief_last.get(oid, (0, ""))[1]
+    unlocked = oid in last_ch and last_ch[oid] <= cutoff and oid in profiles
+    obj["desc"] = profiles[oid] if unlocked else brief_last.get(oid, (0, ""))[1]
     flags = dict(obj.get("_text_safety") or {})
     flags["desc"] = "safe"
     obj["_text_safety"] = flags
@@ -360,8 +374,9 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     除了按 `first_ch` 过滤条目，几类不带章号、却可能写着后文的内容也一并处理：
     关系的 `evidence` 只留已读章（证据全在未来的关系整条不保留）；读者进度还没到
     回收章的伏笔去掉 `note`（契约上它放的是回收期的真相）；`attrs_by_ch` /
-    `lore_by_ch` 只留已读章；有生平检查点的实体/地点/概念，简介取 ≤cutoff 的最后
-    一条概要；地图的势力面按势力实体的 `first_ch` 裁。
+    `lore_by_ch` 只留已读章；有生平检查点的实体/地点/概念，简介按进度取 ≤cutoff 的最后
+    一条生平概要，越过最后检查点且有 profile 完整版时改显示完整版；地图的势力面按势力实体的
+    `first_ch` 裁。
 
     注意：这是 UI 投影，不替代服务端鉴权。静态单文件 HTML 仍携带完整
     data.json；若要真正不发布未来内容，应由发布端按 cutoff 生成对应副本。
@@ -370,7 +385,8 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     c = meta["cutoff_ch"]
     out = copy.deepcopy(data)
 
-    brief_ids, brief_last = _brief_summaries(data.get("entity_briefs"), c)
+    brief_ids, brief_last, brief_last_ch, brief_profiles = _brief_summaries(
+        data.get("entity_briefs"), c)
     entities = []
     entity_ids = set()
     for e in out.get("entities") or []:
@@ -378,8 +394,8 @@ def filter_data(data: dict, cutoff: int | None = None, *,
             continue
         e = _apply_text_policy(e, c, redact_text)
         if redact_text:
-            # 简介用最近一条生平概要；还没读到第一条概要时为空串（安全态）
-            _apply_brief_desc(e, brief_ids, brief_last)
+            # 简介按进度三档：首现/生平概要 → 越过最后检查点且有 profile 时完整版
+            _apply_brief_desc(e, brief_ids, brief_last, brief_last_ch, brief_profiles, c)
         e["power_history"] = [p for p in (e.get("power_history") or [])
                               if (_int(p.get("ch"), 0) or 0) <= c]
         last = _int(e.get("last_ch"))
@@ -460,7 +476,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
     for p in _close_place_ancestors(source_places, visible_places):
         p = _apply_text_policy(p, c, redact_text)
         if redact_text and not p.get("_structure_only"):
-            _apply_brief_desc(p, brief_ids, brief_last)
+            _apply_brief_desc(p, brief_ids, brief_last, brief_last_ch, brief_profiles, c)
         places.append(p)
         place_ids.add(p.get("id"))
     out["places"] = places
@@ -477,7 +493,7 @@ def filter_data(data: dict, cutoff: int | None = None, *,
             continue
         x = _apply_text_policy(x, c, redact_text)
         if redact_text:
-            _apply_brief_desc(x, brief_ids, brief_last)
+            _apply_brief_desc(x, brief_ids, brief_last, brief_last_ch, brief_profiles, c)
         concepts.append(x)
     out["concepts"] = concepts
     # 境界同样是全书视角：某级之后还有几个大境界，不能贴在早期章首页。
@@ -544,11 +560,21 @@ def filter_data(data: dict, cutoff: int | None = None, *,
         meta["analysis_complete"] = bool(total and c >= total)
         meta["is_spoiler_safe"] = c < source_chapter_max
 
-    # 可选域 entity_briefs：只留 ch <= cutoff 的 50 章概要检查点，
-    # 与浏览器 86-entitybriefs.feature.js 的 cutBriefsForReader 同口径。
+    # 可选域 entity_briefs：只留 ch <= cutoff 的检查点；profile 记录仅在
+    # cutoff >= 该实体最后检查点章时放行，与浏览器 cutBriefsForReader 同口径。
     if "entity_briefs" in out and isinstance(out.get("entity_briefs"), list):
-        out["entity_briefs"] = [cp for cp in out["entity_briefs"]
-                                if 0 < (_int(cp.get("ch"), 0) or 0) <= c]
+        kept_briefs = []
+        for cp in out["entity_briefs"]:
+            if not isinstance(cp, dict) or cp.get("entity") not in brief_ids:
+                continue
+            ch = _int(cp.get("ch"))
+            if ch is not None:
+                if 0 < ch <= c:
+                    kept_briefs.append(cp)
+            elif ("desc" in cp and cp["entity"] in brief_last_ch
+                  and c >= brief_last_ch[cp["entity"]]):
+                kept_briefs.append(cp)
+        out["entity_briefs"] = kept_briefs
 
     # entity_mentions 不进页面，但 project.py 冻结副本不该带未来章的提及坐标。
     if "entity_mentions" in out and isinstance(out.get("entity_mentions"), list):

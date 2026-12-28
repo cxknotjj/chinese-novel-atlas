@@ -289,7 +289,8 @@ class AnalysisBriefMergeTest(unittest.TestCase):
             [("c_gong", 3), ("e_jia", 1), ("p_shan", 2), ("p_shan", 10)])
 
         data = load_atlas(book, ALL_DOMAINS)
-        self.assertEqual(len(data["entity_briefs"]), 4)
+        self.assertEqual(len([x for x in data["entity_briefs"] if "ch" in x]), 4)
+        self.assertIn({"entity": "e_jia", "desc": "完整版甲修介绍"}, data["entity_briefs"])
         # 分析期残留 desc 被清理；profile 覆盖实体完整版 desc
         ent = next(e for e in data["entities"] if e["id"] == "e_jia")
         place = next(p for p in data["places"] if p["id"] == "p_shan")

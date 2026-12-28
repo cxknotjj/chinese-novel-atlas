@@ -3,27 +3,49 @@
    按需懒加载切片；不改基础模板文件，无 entity_briefs 的书页面输出与启用前逐字节一致。 */
 
 /* BRIEF_PURE_BEGIN */
-  function cutBriefsForReader(list, c) {
-    return (list || []).filter(cp => cp && cp.ch <= c);
-  }
-
-  // 有生平检查点的实体/地点/概念：简介取 ≤cutoff 的最后一条概要（还没读到第一条时
-  // 为空串），与 cutoff.py 的 filter_data 同口径。没有检查点的条目保持 desc + unbounded；
-  // 祖先闭包补进来的结构节点 (_structure_only) 不参与回写。
-  function applyBriefDesc(data, briefs, c) {
-    if (!data) return;
-    const ids = new Set();
-    const last = {};
+  function briefProjection(briefs, c) {
+    const ids = new Set(), last = {}, lastCh = {}, profiles = {};
     (briefs || []).forEach(cp => {
-      if (!cp || typeof cp.entity !== 'string' || typeof cp.ch !== 'number') return;
+      if (!cp || typeof cp.entity !== 'string') return;
+      if (typeof cp.ch !== 'number') {
+        if (typeof cp.desc === 'string') profiles[cp.entity] = cp.desc;
+        return;
+      }
       ids.add(cp.entity);
+      const firstOnly = Array.isArray(cp.window) && cp.window.length === 2
+        && cp.window[0] === cp.window[1];
+      if (!firstOnly && (!lastCh[cp.entity] || cp.ch > lastCh[cp.entity])) {
+        lastCh[cp.entity] = cp.ch;
+      }
       if (cp.ch <= c && (!last[cp.entity] || cp.ch > last[cp.entity].ch)) last[cp.entity] = cp;
     });
+    return { ids, last, lastCh, profiles };
+  }
+
+  function cutBriefsForReader(list, c) {
+    const p = briefProjection(list, c);
+    return (list || []).filter(cp => {
+      if (!cp || typeof cp.entity !== 'string') return false;
+      if (typeof cp.ch === 'number') return cp.ch <= c;
+      return typeof cp.desc === 'string' && p.lastCh[cp.entity] !== undefined
+        && c >= p.lastCh[cp.entity];
+    });
+  }
+
+  // 有生平检查点的实体/地点/概念：≤最后检查点取 ≤cutoff 的最后一条概要，
+  // 越过最后检查点且有 profile 记录时取完整版简介，与 cutoff.py 的 filter_data 同口径。
+  // 没有检查点的条目保持 desc + unbounded；祖先闭包结构节点 (_structure_only) 不参与回写。
+  function applyBriefDesc(data, briefs, c) {
+    if (!data) return;
+    const p = briefProjection(briefs, c);
     ['entities', 'places', 'concepts'].forEach(key => {
       if (!Array.isArray(data[key])) return;
       data[key].forEach(e => {
-        if (!e || e._structure_only || !ids.has(e.id)) return;
-        e.desc = last[e.id] ? String(last[e.id].summary || '') : '';
+        if (!e || e._structure_only || !p.ids.has(e.id)) return;
+        const unlocked = p.lastCh[e.id] !== undefined && c >= p.lastCh[e.id]
+          && Object.prototype.hasOwnProperty.call(p.profiles, e.id);
+        e.desc = unlocked ? String(p.profiles[e.id])
+          : (p.last[e.id] ? String(p.last[e.id].summary || '') : '');
         e._text_safety = Object.assign({}, e._text_safety, { desc: 'safe' });
       });
     });
@@ -65,8 +87,8 @@
     if (!id) return;
     const ent = allById.get(id);
     if (!ent || ent._kind !== 'entity') return;
-    const cps = (D.entity_briefs || []).filter(cp => cp.entity === id)
-      .sort((a, b) => a.ch - b.ch);
+    const cps = (D.entity_briefs || []).filter(cp => cp && cp.entity === id
+      && typeof cp.ch === 'number').sort((a, b) => a.ch - b.ch);
     if (!cps.length) return;  // 无生平概要：保留原有「境界轨迹 + 关系」
 
     const section = briefEl('section', 'ent-brief-section');

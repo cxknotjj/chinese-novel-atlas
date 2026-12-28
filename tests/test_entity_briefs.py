@@ -470,8 +470,9 @@ class BriefApplyAndCliTest(unittest.TestCase):
         jia = next(e for e in ents if e["id"] == "e_jia")
         self.assertEqual(jia["desc"], desc)
         atlas_briefs = read_slice(self.book, "entity_briefs")
-        self.assertEqual([c["ch"] for c in atlas_briefs], [10])
-        self.assertNotIn("desc", atlas_briefs[0])
+        self.assertEqual([c["ch"] for c in atlas_briefs if "ch" in c], [10])
+        self.assertEqual([x for x in atlas_briefs if "desc" in x],
+                         [{"entity": "e_jia", "desc": desc}])
 
         # 再补检查点不应丢 profile
         n2, problems2 = apply_briefs(self.book, [valid_checkpoint(20, [11, 20])])
@@ -481,13 +482,15 @@ class BriefApplyAndCliTest(unittest.TestCase):
                          [{"entity": "e_jia", "desc": desc}])
         self.assertEqual(len([x for x in root2 if "summary" in x]), 2)
 
-        # 重跑 merge：profile 覆盖 desc，检查点仍只进 entity_briefs 切片
+        # 重跑 merge：profile 覆盖 desc，检查点与 profile 一起进 entity_briefs 切片
         r = run_cli("merge.py", "--book", str(self.book), "--json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         ents2 = read_slice(self.book, "entities")
         jia2 = next(e for e in ents2 if e["id"] == "e_jia")
         self.assertEqual(jia2["desc"], desc)
-        self.assertEqual(len(read_slice(self.book, "entity_briefs")), 2)
+        slice2 = read_slice(self.book, "entity_briefs")
+        self.assertEqual(len([x for x in slice2 if "ch" in x]), 2)
+        self.assertIn({"entity": "e_jia", "desc": desc}, slice2)
 
     def test_profile_combined_apply_writes_desc_and_briefs(self):
         desc = "甲修是甲盟剑修，早年随师门修行，后在山道结识乙修，一生守诺重情，可敬可叹。"
@@ -505,7 +508,9 @@ class BriefApplyAndCliTest(unittest.TestCase):
         jia = next(e for e in ents if e["id"] == "e_jia")
         self.assertEqual(jia["desc"], desc)
         self.assertNotIn("desc_by_ch", jia)
-        self.assertEqual([c["ch"] for c in read_slice(self.book, "entity_briefs")], [10])
+        slice_items = read_slice(self.book, "entity_briefs")
+        self.assertEqual([c["ch"] for c in slice_items if "ch" in c], [10])
+        self.assertIn({"entity": "e_jia", "desc": desc}, slice_items)
 
         watch = [self.book / "entity_briefs.json", self.book / "atlas" / "entity_briefs.json",
                  self.book / "atlas" / "entities.json", self.book / "atlas" / "manifest.json"]

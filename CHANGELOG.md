@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.48.0 — 2026-12-28
+
+**简介按阅读进度三档递进：首现/生平概要 → 越过最后生平检查点后显示完整版人物介绍。**
+
+- 切片：`atlas/entity_briefs.json` 与书根同构，在检查点之后附带 `{entity, desc}` profile 记录；`merge.py`、`brief.py apply` / `profile-apply` 写回时同步维护，`validate.py::check_entity_briefs` 分别按检查点与 profile 规则校验。
+- 投影：`cutoff.py::filter_data` 与 `template/86-entitybriefs.feature.js` 统一按「最后一个非首现单章窗口的生平检查点章 `chₙ`」放行 profile：`c < chₙ` 显示 ≤cutoff 最后一条生平概要且冻结副本不含完整版文本；`c ≥ chₙ` 且有 profile 显示完整版 `desc`，无 profile 保持最后一条概要；只有首现检查点时不放行完整版，无检查点老书维持 `desc + unbounded`；生平时间轴只渲染带数字 `ch` 的检查点。
+- 生成侧不变：生平与完整版仍由同一个 `profile-pack / profile-apply` 一次产出、一次原子写回。
+- 文档、测试与 skill 副本同步；方案见 `design/scripts/20261228-profile-desc-progression.active.md`。
+
 ## 4.47.0 — 2026-12-27
 
 **分析期只写首现简介进生平，完整版简介由后置可选步骤生成。**

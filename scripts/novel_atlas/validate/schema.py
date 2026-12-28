@@ -219,17 +219,20 @@ def check_enums_and_lengths(data, report):
 
 
 def check_entity_briefs(data, report, chapters_dir=None):
-    """可选 entity_briefs 切片：复用检查点校验（分析期首现检查点允许）。"""
+    """可选 entity_briefs 切片：混存检查点与 profile 记录，分别复用对应校验。"""
     items = data.get("entity_briefs")
     if not items:
         return
-    from novel_atlas.briefs.core import validate_checkpoints
+    from novel_atlas.briefs.core import (split_brief_store, validate_checkpoints,
+                                         validate_profiles)
+    checkpoints, profiles = split_brief_store(items)
     meta = data.get("meta") or {}
     total = meta.get("chapters")
     total = total if isinstance(total, int) and not isinstance(total, bool) else None
     _, problems = validate_checkpoints(
-        data, chapters_dir, items, chapters_total=total)
-    for p in problems:
+        data, chapters_dir, checkpoints, chapters_total=total)
+    _, profile_problems = validate_profiles(data, profiles, chapters_dir=chapters_dir)
+    for p in problems + profile_problems:
         report.err("字段", p["message"], detail_code=p["code"])
 
 

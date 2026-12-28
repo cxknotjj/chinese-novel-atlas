@@ -466,7 +466,7 @@ def apply_briefs(book, items):
     merged = merge_checkpoints(checkpoints, norm)
     profiles = merge_profiles(profiles, [])
     new_data = copy.deepcopy(data)
-    new_data["entity_briefs"] = merged
+    new_data["entity_briefs"] = merged + profiles
     apply_profiles_to_entities(new_data.get("entities") or [], profiles)
 
     old_root = root_path.read_bytes() if root_path.is_file() else None
@@ -597,8 +597,8 @@ def apply_profiles(book, items):
     merged_checkpoints = merge_checkpoints(checkpoints, incoming_briefs)
     new_data = copy.deepcopy(data)
     apply_profiles_to_entities(new_data.get("entities") or [], merged_profiles)
-    if merged_checkpoints:
-        new_data["entity_briefs"] = merged_checkpoints
+    if merged_checkpoints or merged_profiles:
+        new_data["entity_briefs"] = merged_checkpoints + merged_profiles
 
     old_root = root_path.read_bytes() if root_path.is_file() else None
     atomic_write_text(root_path, serialize_brief_store(merged_checkpoints, merged_profiles),
