@@ -94,7 +94,7 @@
 
 - 印文用 HTML `<span class="ent-tag-bio-text">` 叠在牌面上，`textContent` 写入、`font-family: var(--serif)`、米金字色，随字数自动居中，不依赖 SVG 坐标系；改字不碰背景资产。
 - 浮雕感用 CSS `text-shadow`（亮边 + 暗影）实现，不用 SVG 滤镜：背景 SVG 独立成文件后滤镜定义对 HTML 文本不可达。
-- 尺寸适配：原始 134×46（约 2.9:1）用于实体面板标题；百科卡片名字旁等比缩放（约 48–60px 宽），背景图用 `width:100%; height:100%` 自适应，文字尺寸用 `em` 跟随，避免缩小后印文糊掉。
+- 尺寸适配：原始 134×46（约 2.9:1）用于实体面板标题（2026-12-29 用户反馈过大，面板牌匾缩为 76×26 / 15px，见 `design/template/20261229-bio-tag-size.active.md`）；百科卡片名字旁等比缩放（约 48–60px 宽），背景图用 `width:100%; height:100%` 自适应，文字尺寸用 `em` 跟随，避免缩小后印文糊掉。
 - 配套样式放 `entitybriefs.feature.css`（牌匾背景的 `__ASSET__` 引用由本方案写入，资产由静态资产方案提供），不改基础 CSS 文件顺序。
 
 - **README 例外登记**：已在 `template/README.md:123` 登记「生平牌匾风格族」受控例外（强调级仅生平使用海棠委角朱砂牌匾，辅助级沿用同族米金细线与宋体但透明底细线），避免后续误改。
@@ -149,5 +149,5 @@
   - `__ASSET__` 路径选型定为 `template/` 前缀：`asset_source` 识别 `template/<name>` → `tpl_path.parent / <name>`（仓库与 skill 包同路径），single 内联 data URI，assets / link 拷到 `<out>/assets/template/<name>`；`sync_skills.py::plan()` 补平铺 `*.svg` 分发（原 WIP 误以为会自动同步）。
   - `has_bio` 数据来源定为基础层直接算：`bioLastChSet(FULL_D.entity_briefs)` 按 `briefProjection().lastCh` 同口径（非首现单章窗口检查点，跳过无数字 `ch` 的 profile 记录），按数组引用缓存；不依赖 `86-entitybriefs.feature.js` 注入，link 形态切片合并后自动失效重算。`ctx = { cutoff: CURRENT_CH, bioLastCh }`；标签文案「生平」、`title`「有生平时间轴与完整介绍」。
   - 牌匾资产说明：用户原始 SVG 代码未随仓库/会话留存，本轮按设计规格重建 `template/entity-tag-bio.svg`（134×46、海棠委角轮廓、朱砂径向渐变印面、颗粒、底部压暗、米金内纹与四角回纹，无 `<text>` 与 `ir-emboss`）；如需与用户原图逐像素一致，直接替换该文件即可，DOM / CSS / 分发不变。
-  - 辅助级样式：`.spoiler-badge` 与 `.geo-badge.warn` 统一透明底 + 米金细线（`var(--gold)`）+ 宋体，geo warn 保留 `--gold-ink` 字色；`has_bio` 牌匾与印文样式放 `entitybriefs.feature.css`（卡片 52×18 / 10px，面板 134×46 / 26px，印文 `--paper-2` + CSS `text-shadow` 浮雕）。
+  - 辅助级样式：`.spoiler-badge` 与 `.geo-badge.warn` 统一透明底 + 米金细线（`var(--gold)`）+ 宋体，geo warn 保留 `--gold-ink` 字色；`has_bio` 牌匾与印文样式放 `entitybriefs.feature.css`（卡片 52×18 / 10px，面板 76×26 / 15px，原 134×46 / 26px 于 2026-12-29 缩小，印文 `--paper-2` + CSS `text-shadow` 浮雕）。
   - 版本 4.49.0，CHANGELOG / 文档 / skill 副本 / demo / 两本真实书页面同步；方案转为 ACTIVE。
