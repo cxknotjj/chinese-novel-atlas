@@ -250,6 +250,33 @@ class InlineAssetTest(unittest.TestCase):
             copied = out_dir / "assets" / "template" / "entity-tag-bio.svg"
             self.assertEqual(copied.read_bytes(), svg)
 
+    # 10c. paper-grain.svg：纸纹平铺在模板目录，内联回 base64 且解回原字节。
+    def test_paper_grain_svg_asset(self):
+        svg_path = ROOT / "template" / "paper-grain.svg"
+        if not svg_path.exists():
+            self.skipTest("paper-grain.svg 未就位")
+        raw = svg_path.read_bytes()
+        out = build.inline_images('url("__ASSET__:template/paper-grain.svg")',
+                                  ROOT / "template" / "viewer.html")
+        self.assertIn("data:image/svg+xml;base64,", out)
+        self.assertNotIn("__ASSET__:", out)
+        payload = out.split("data:image/svg+xml;base64,", 1)[1].split('"', 1)[0]
+        self.assertEqual(base64.b64decode(payload), raw)
+
+    # 10d. paper-grain.svg link 模式：相对路径 assets/template/paper-grain.svg 并拷出素材。
+    def test_paper_grain_svg_link_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tpl, _ = self._make_template(tmp)
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#fff"/></svg>'
+            (tpl.parent / "paper-grain.svg").write_bytes(svg)
+            out_dir = Path(tmp) / "site"
+            linked = build.inline_images('url("__ASSET__:template/paper-grain.svg")',
+                                         tpl, "link", out_dir)
+            self.assertIn('url("assets/template/paper-grain.svg")', linked)
+            self.assertNotIn("data:image/svg+xml", linked)
+            copied = out_dir / "assets" / "template" / "paper-grain.svg"
+            self.assertEqual(copied.read_bytes(), svg)
+
     # 11. link 模式：占位改成相对路径，并把素材拷到 <out>/assets/。
     def test_link_mode_copies_assets(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -31,7 +31,7 @@
     background-color: var(--paper);
     /* 最上层是内联 SVG 纸纹颗粒（不引用外部图片），下面三层是纸面光感 */
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.29 0 0 0 0 0.19 0 0 0 0.055 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url(__ASSET__:template/paper-grain.svg),
       radial-gradient(1100px 520px at 8% -8%, rgba(255,255,255,.55), transparent 62%),
       radial-gradient(900px 480px at 96% -4%, rgba(163,53,44,.045), transparent 66%),
       linear-gradient(180deg, rgba(255,255,255,.18), rgba(210,196,168,.10));
