@@ -5459,7 +5459,7 @@ body::before {
 
   /* 布局缓存：按「书名 + 进度 + 节点集合」存最终坐标。
      刷新时若命中，直接落位并取景，既省掉预热也不再抖动。 */
-  const LAYOUT_CACHE_PREFIX = 'novel-atlas.layout.v1.';
+  const LAYOUT_CACHE_PREFIX = 'novel-atlas.layout.v2.';   // v2：力分摊/软核修正后旧缓存（可能存过发散坐标）作废
 
   function layoutCacheKey() {
     let h = 5381;

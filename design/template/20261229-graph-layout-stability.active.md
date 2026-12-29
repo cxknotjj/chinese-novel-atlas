@@ -48,6 +48,7 @@
 
 1. **弹簧力按度数分摊**（`tick()` 的 `simL.forEach`）：每条边总力 `f` 按两端度数占比分给端点——`share = 2 * other / (ds + dt)`（`ds` / `dt` 为两端 `deg`，至少 1）。两端度数相同 share=1（与现状一致），枢纽每条边只拿很小一份，节点总弹簧刚度有上界；边的总拉力仍作用于两端（share 之和为 2），不改变边的整体约束方向。
 2. **近场斥力软核**（`bhPairForce`）：先算 `minD = a.r + b.r + 16`；`d < minD` 时保留原有推开量 `(minD-d)*0.42*alpha`，并把斥力计算距离钳到 `minD`，消除 `1/d²` 奇异（原 `d<1` 时 `d2=1` 产生 3400 的单 tick 速度）。
+3. **作废旧布局缓存**：`LAYOUT_CACHE_PREFIX` 由 `novel-atlas.layout.v1.` 升到 `v2`。修复前 `saveLayoutCache` 会把发散的有限大坐标写进 localStorage，浏览器重开后会直接加载坏缓存继续空白；升版本让旧缓存失效一次，按新公式重算。
 
 ### 关键决策
 
