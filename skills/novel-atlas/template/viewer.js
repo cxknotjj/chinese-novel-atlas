@@ -1643,14 +1643,17 @@
       const ang = hash01(a.id + '|' + b.id) * Math.PI * 2;
       dx = Math.cos(ang); dy = Math.sin(ang); d2 = 1;
     }
-    const d = Math.sqrt(d2);
-    const f = (3400 * alpha) / d2;
-    const fx = (dx / d) * f, fy = (dy / d) * f;
     const minD = a.r + b.r + 16;
+    let d = Math.sqrt(d2);
     if (d < minD) {
+      // 软核：贴靠/重合时先按碰撞半径推开，斥力也按 minD 算，避免 1/d² 爆成几千像素的位移
       const push = (minD - d) * 0.42 * alpha;
       a.vx -= (dx / d) * push; a.vy -= (dy / d) * push;
+      d = minD;
+      d2 = d * d;
     }
+    const f = (3400 * alpha) / d2;
+    const fx = (dx / d) * f, fy = (dy / d) * f;
     a.vx -= fx; a.vy -= fy;
   }
 
@@ -1723,8 +1726,12 @@
       const target = 104 + (1 - l.w) * 52;
       const f = (d - target) * 0.015 * l.w * alpha;
       const fx = (dx / d) * f, fy = (dy / d) * f;
-      l.s.vx += fx; l.s.vy += fy;
-      l.t.vx -= fx; l.t.vy -= fy;
+      // 按两端度数分摊边力：高连接度枢纽每条边只承担很小一份，总刚度不随度数增长而发散
+      const ds = Math.max(1, deg.get(l.s.id) || 1);
+      const dt = Math.max(1, deg.get(l.t.id) || 1);
+      const shareS = (2 * dt) / (ds + dt), shareT = (2 * ds) / (ds + dt);
+      l.s.vx += fx * shareS; l.s.vy += fy * shareS;
+      l.t.vx -= fx * shareT; l.t.vy -= fy * shareT;
     });
     simN.forEach(n => {
       if (n.fixed) { n.vx = n.vy = 0; return; }
