@@ -117,7 +117,7 @@ class SkeletonUnitTest(unittest.TestCase):
             "regions": [{"id": "r_old", "name": "甲", "shape": "land", "layer": "p_land",
                          "polygon": [[0, 0], [240, 0], [240, 100], [0, 100]]}],
             "nodes": [{"place": "p_a", "x": 20, "y": 30, "layer": "p_land", "rank": 1,
-                       "label": False, "marker": "手工键"},
+                       "label": False, "marker": "none"},
                       {"place": "p_old", "x": 1, "y": 1, "layer": "p_land", "rank": 2}],
             "terrain": {"ridges": [{"name": "旧山", "region": "r_land"},
                                    {"name": "旧山2", "points": [[1, 1], [2, 2]]}]},

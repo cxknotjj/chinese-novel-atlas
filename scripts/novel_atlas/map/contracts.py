@@ -25,7 +25,7 @@ def canvas_size(ml) -> tuple[float, float]:
 NOTE_MAX = 120
 REGION_SHAPES = ("land", "sea", "void")
 ROUTE_KINDS = ("portal", "travel_path", "road", "river")
-MARKER_TYPES = ("city", "sect", "secret", "danger", "place", "none")
+NODE_MARKERS = ("none",)
 TERRAIN_KEYS = ("ridges", "rivers", "lakes")
 STAMP_POLICIES = ("all", "landmarks", "containers", "none")
 DETAIL_MODES = ("pixel-field", "list")
@@ -95,7 +95,9 @@ MAP_CONTRACT_ROWS = (
      "由 `atlas_map.py regen` 生成；都没有 error", "—"),
     ("`routes[].kind`", " / ".join(f"`{v}`" for v in ROUTE_KINDS), "—"),
     ("`terrain` 子键", " / ".join(f"`{v}`" for v in TERRAIN_KEYS), "—"),
-    ("`atlas.markers` 值", " / ".join(f"`{v}`" for v in MARKER_TYPES), "—"),
+    ("`nodes[].marker` 值", " / ".join(f"`{v}`" for v in NODE_MARKERS)
+     + "（不画几何符号、不占标签保留框）；缺省按 `places[].type` 推导符号，"
+       "无 `type` 时按地名兜底", "—"),
     ("`atlas.stampPolicy`", " / ".join(f"`{v}`" for v in STAMP_POLICIES),
      "`landmarks`"),
     ("`atlas.maxPerRegion`", "非负整数", "`2`"),

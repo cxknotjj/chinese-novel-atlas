@@ -383,6 +383,27 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(any("rank 越界" in msg for _, msg in report.errors),
                         f"没有拒绝越界 rank：{report.errors[:5]}")
 
+    def test_map_node_marker_none_accepts(self):
+        nodes = [self._map_node(p, marker="none") for p in
+                 ("p_dongyu", "p_qingyunshan", "p_zayiyuan", "p_yanwuchang", "p_houshan")]
+        report = self.check(self._load_layout(self._map_layout(nodes=nodes)))
+        self.assertFalse(report.errors, f"marker none 不应报错：{report.errors[:5]}")
+
+    def test_map_node_marker_invalid_rejected(self):
+        nodes = [self._map_node("p_dongyu", marker="city")] + [
+            self._map_node(p) for p in
+            ("p_qingyunshan", "p_zayiyuan", "p_yanwuchang", "p_houshan")]
+        report = self.check(self._load_layout(self._map_layout(nodes=nodes)))
+        self.assertTrue(any("marker" in msg for _, msg in report.errors),
+                        f"没有拒绝非法 marker：{report.errors[:5]}")
+
+    def test_map_legacy_atlas_markers_ignored(self):
+        layout = self._map_layout()
+        layout["atlas"] = {"markers": {"p_ghost": "none", "p_dongyu": "city"}}
+        report = self.check(self._load_layout(layout))
+        self.assertFalse(any(rule == "地图" for rule, _ in report.errors),
+                         f"旧 atlas.markers 应静默忽略：{report.errors[:5]}")
+
     def test_map_polygon_too_few_points_rejected(self):
         region = self._map_region(polygon=[[1, 1], [2, 2]])
         report = self.check(self._load_layout(self._map_layout(regions=[region])))

@@ -237,10 +237,6 @@
       if (ml.atlas && typeof ml.atlas === 'object') {
         ml.atlas.stamps = (ml.atlas.stamps || []).filter(s =>
           (!s.attach || placeIds.has(s.attach)) && (!s.layer || placeIds.has(s.layer)));
-        if (ml.atlas.markers) {
-          ml.atlas.markers = Object.fromEntries(
-            Object.entries(ml.atlas.markers).filter(([id]) => placeIds.has(id)));
-        }
       }
       // 势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的（org 为必填）
       ml.political_regions = (ml.political_regions || [])

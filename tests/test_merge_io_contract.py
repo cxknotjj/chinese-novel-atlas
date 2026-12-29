@@ -120,6 +120,41 @@ class PlaceOverridesTest(unittest.TestCase):
             b = next(p for p in places if p["id"] == "p_b")
             self.assertIsInstance(b.get("level"), int)
 
+    def test_apply_overrides_supports_type(self):
+        places = [{"id": "p_a", "name": "某地"}]
+        self.assertEqual(apply_place_overrides(places, [{"id": "p_a", "type": "cave"}]), 1)
+        self.assertEqual(places[0]["type"], "cave")
+
+    def test_merge_applies_manual_type_and_write_keeps_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp)
+            dump(book / OV, {"schema": "place-levels-overrides/1",
+                             "items": [{"id": "p_a", "type": "cave"}]})
+            done = run("merge.py", "--book", str(book))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            places = json.loads((book / "atlas/places.json").read_text(encoding="utf-8"))
+            self.assertEqual(next(p for p in places if p["id"] == "p_a").get("type"), "cave")
+            done = run("places.py", "--book", str(book), "write")
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            places = json.loads((book / "atlas/places.json").read_text(encoding="utf-8"))
+            self.assertEqual(next(p for p in places if p["id"] == "p_a").get("type"), "cave",
+                             "人工 type 不被 write 覆盖")
+            items = json.loads((book / OV).read_text(encoding="utf-8"))["items"]
+            by_id = {it["id"]: it for it in items}
+            self.assertEqual(by_id["p_a"], {"id": "p_a", "type": "cave"},
+                             "已有 overrides 条目原样保留")
+            self.assertIn("p_b", by_id)
+            self.assertNotIn("type", by_id["p_b"], "write 不把推导 type 回灌 overrides")
+
+    def test_read_overrides_rejects_invalid_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book(tmp)
+            dump(book / OV, {"schema": "place-levels-overrides/1",
+                             "items": [{"id": "p_a", "type": "planet"}]})
+            done = run("merge.py", "--book", str(book))
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("type", done.stderr + done.stdout)
+
     def test_derived_survives_next_merge(self):
         with tempfile.TemporaryDirectory() as tmp:
             book = write_book(tmp)

@@ -1,6 +1,6 @@
 ---
 name: webnovel-world-atlas
-version: 4.49.0
+version: 4.50.0
 display_name: 网文小说世界档案
 display_name_en: Novel Atlas
 description_zh: "把一部网文编译成可查、可分享、按进度不剧透的小说设定地图集：结构化拆书、带原文坐标的书内问答、疑点复核、跨书对比、设定集导出与小说地图渲染。"
@@ -68,7 +68,7 @@ output/{书名}/             ← --book 就是这一层
 ├── realms.scan.json       境界扫描层（机器，可重写）
 ├── realms.overrides.json  境界人工层（不会被重扫覆盖）
 ├── realms.pending.json    抽取时的体系外境界名（merge 收集，agent 写结论）
-├── place_levels.overrides.json  地点 level 的人工结论（优先级高于脚本推导）
+├── place_levels.overrides.json  地点 level / type 的人工结论（优先级高于脚本推导）
 └── index.html             单页地图集（build 产出）
 ```
 
@@ -78,8 +78,8 @@ output/{书名}/             ← --book 就是这一层
 | --- | --- |
 | 人物/势力误并、漏并、主记录选错 | `merge_overrides.json` 的 `merge` / `split` / `canonical` |
 | 境界顺序、补境界、体系外境界结论 | `realms.overrides.json`；清单里的结论写 `realms.pending.json` |
-| 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `places.py audit` 看线索） |
-| 地点的 `type`（语义类型） | 批次里的 `places[].type`，或 merge 后跑 `places.py write` 回填 |
+| 地点的 `level` / `branch` / `parent` / `type` | `place_levels.overrides.json`（先跑 `places.py audit` 看线索） |
+| 地点的 `type`（语义类型） | 分析期写批次 `places[].type`；漏的跑 `places.py write` 回填；名称规则看不出的由 agent 判断后写 `place_levels.overrides.json` 的 `type` |
 | 地图布局、地点与空间关系 | 书目录 `spatial.json`（唯一编辑源，不手改 `atlas/spatial.json`）；写回走 `atlas_map.py skeleton` / `spatial-sync` / `apply-layout` / `regen`，骨架与缺省几何由脚本生成 |
 | 人物、地点、伏笔的抽取内容 | 对应的 `out/batch-XX.json` |
 | 书名、作者、题材、平台、状态 | `meta.json` |

@@ -11,7 +11,7 @@ from .common import num
 
 # 空间关系与 2D 示意布局的枚举/范围统一来自 map.contracts（与地图审计共用）。
 from novel_atlas.map.contracts import (
-    CANVAS_MAX, CANVAS_MIN, CANVAS_MODES, MAP_MODE, MARKER_TYPES, REGION_SHAPES as MAP_SHAPES,
+    CANVAS_MAX, CANVAS_MIN, CANVAS_MODES, MAP_MODE, NODE_MARKERS, REGION_SHAPES as MAP_SHAPES,
     ROUTE_KINDS, TERRAIN_KEYS, canvas_size, canvas_valid,
 )
 from novel_atlas.map.spatial import check_spatial_relations
@@ -258,6 +258,9 @@ def check_map_layout(data, report, index):
                 label = node.get("label")
                 if label is not None and not isinstance(label, bool):
                     report.err("地图", f"{where} label 必须是布尔：{label}")
+                marker = node.get("marker")
+                if marker is not None and marker not in NODE_MARKERS:
+                    report.err("地图", f"{where} marker 只能是 none：{marker}")
 
             if len(nodes) < 5 and len(data.get("places") or []) >= 5:
                 report.warn("地图", "示意地图过于稀疏")
@@ -399,17 +402,6 @@ def check_map_layout(data, report, index):
                                 report.err("地图", f"atlas.compass.size 越界：{compass['size']}")
                             if compass.get("opacity") is not None and not (num(compass["opacity"]) and 0 <= compass["opacity"] <= 1):
                                 report.err("地图", f"atlas.compass.opacity 越界：{compass.get('opacity')}")
-
-                    marks = atlas.get("markers")
-                    if marks is not None:
-                        if not isinstance(marks, dict):
-                            report.err("地图", "atlas.markers 必须是对象")
-                        else:
-                            for pid, kind in marks.items():
-                                if pid not in node_places:
-                                    report.err("地图", f"atlas.markers 引用了不存在的节点：{pid}")
-                                if kind not in MARKER_TYPES:
-                                    report.err("地图", f"atlas.markers[{pid}] 类型越界：{kind}")
 
                     stamps = atlas.get("stamps")
                     if stamps is not None:

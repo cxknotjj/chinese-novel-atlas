@@ -239,10 +239,6 @@
       if (ml.atlas && typeof ml.atlas === 'object') {
         ml.atlas.stamps = (ml.atlas.stamps || []).filter(s =>
           (!s.attach || placeIds.has(s.attach)) && (!s.layer || placeIds.has(s.layer)));
-        if (ml.atlas.markers) {
-          ml.atlas.markers = Object.fromEntries(
-            Object.entries(ml.atlas.markers).filter(([id]) => placeIds.has(id)));
-        }
       }
       // 势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的（org 为必填）
       ml.political_regions = (ml.political_regions || [])
@@ -6202,14 +6198,17 @@
   }
   function atlasMarkerTypeOf(n) {
     if (n.marker === 'none') return 'none';
-    const explicit = (ATLAS.markers || {})[n.id];
-    if (explicit) return explicit;
-    if (n.marker) return n.marker;
+    const pt = n.ref && n.ref.type;
+    if (pt === 'sect') return 'sect';
+    if (pt === 'cave') return 'secret';
+    if (pt === 'city' || pt === 'town' || pt === 'village' || pt === 'market') return 'city';
+    if (pt === 'island') return 'island';
+    if (pt) return 'place';
     const name = n.name || '';
     if (/禁地|秘境|遗迹|洞府|古墓|深渊|墟/.test(name)) return 'secret';
-    if (/险|魔|绝|死|断魂|血|凶|禁/.test(name)) return 'danger';
     if (/宗|门|派|阁|殿|寺|观|山门|道观/.test(name)) return 'sect';
     if (/城|京|都|镇|堡|关|州|国|村|寨|集|市|街/.test(name)) return 'city';
+    if (/岛|屿|礁/.test(name)) return 'island';
     return 'place';
   }
 
@@ -6903,13 +6902,6 @@
       ctx.fillStyle = atlasRgba(ATLAS_THEME.seal, 0.78); ctx.fill();
       ctx.beginPath(); ctx.arc(66, 34, 1.7, 0, Math.PI * 2);
       ctx.fillStyle = atlasRgba(ATLAS_THEME.accent, 0.55); ctx.fill();
-    } else if (type === 'danger') {
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.86); ctx.lineWidth = px(1.3);
-      ctx.beginPath(); ctx.moveTo(50, 26); ctx.lineTo(74, 68); ctx.lineTo(26, 68); ctx.closePath(); ctx.stroke();
-      ctx.lineWidth = px(1.2);
-      ctx.beginPath(); ctx.moveTo(50, 43); ctx.lineTo(50, 56); ctx.stroke();
-      ctx.beginPath(); ctx.arc(50, 61, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = atlasRgba(ATLAS_THEME.seal, 0.86); ctx.fill();
     } else {
       ctx.beginPath(); ctx.arc(50, 50, 11, 0, Math.PI * 2);
       ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.52); ctx.lineWidth = px(1); ctx.stroke();
@@ -6926,13 +6918,10 @@
   function atlasGlyphOf(n) {
     const type = atlasMarkerTypeOf(n);
     if (type === 'none') return 'none';
-    // 显式指定的标记类型优先；没指定时岛礁按名字认
-    const explicit = (ATLAS.markers || {})[n.id] || n.marker;
-    if (!explicit && /岛|屿|礁/.test(String(n.name || ''))) return 'circle';
-    if (type === 'danger') return 'danger';
     if (type === 'city') return 'square';
     if (type === 'sect') return 'triangle';
     if (type === 'secret') return 'diamond';
+    if (type === 'island') return 'circle';
     return 'dot';
   }
   function atlasGlyphColor(n) {
@@ -6970,15 +6959,9 @@
     } else if (glyph === 'square') {
       poly([[-h * 0.62, -h * 0.62], [h * 0.62, -h * 0.62], [h * 0.62, h * 0.62], [-h * 0.62, h * 0.62]]);
       ctx.fill(); ctx.stroke();
-    } else if (glyph === 'triangle' || glyph === 'danger') {
+    } else if (glyph === 'triangle') {
       poly([[0, -h * 0.78], [h * 0.74, h * 0.56], [-h * 0.74, h * 0.56]]);
       ctx.fill(); ctx.stroke();
-      if (glyph === 'danger') {
-        // 险地：三角里加一道竖线和一点，保留警示语义
-        ctx.beginPath(); ctx.moveTo(0, -h * 0.28); ctx.lineTo(0, h * 0.16); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, h * 0.36, Math.max(0.8, ctx.lineWidth * 0.45), 0, Math.PI * 2);
-        ctx.fillStyle = color; ctx.fill();
-      }
     } else if (glyph === 'diamond') {
       poly([[0, -h * 0.82], [h * 0.62, 0], [0, h * 0.82], [-h * 0.62, 0]]);
       ctx.fill(); ctx.stroke();
@@ -9007,7 +8990,7 @@
       const has = !!(n && isFinite(n.x) && isFinite(n.y));
       return {
         id: k.id, name: k.name, level: placeLevel(k), firstCh: k.first_ch || 0, rank: (n && n.rank) || 2,
-        glyph: atlasGlyphOf({ id: k.id, name: k.name, marker: n ? n.marker : null }),
+        glyph: atlasGlyphOf({ id: k.id, name: k.name, marker: n ? n.marker : null, ref: k }),
         ref: k, kids: (placeChildren.get(k.id) || []).length,
         isContainer: atlasDetailDrillable(k),
         x: has ? n.x : null, y: has ? n.y : null

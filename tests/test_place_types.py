@@ -203,9 +203,14 @@ class AutoStampByPlaceTypeTest(unittest.TestCase):
                       ref: { id: 'p_m2', name: '无名', branch: 'continent', type: 'mountain' } };
           const fallback = { id: 'p_f', name: '甲城', rank: 1,
                              ref: { id: 'p_f', name: '甲城', branch: 'continent' } };
+          const noneTyped = { id: 'p_n', name: '甲城', rank: 1, marker: 'none',
+                              ref: { id: 'p_n', name: '甲城', branch: 'continent', type: 'city' } };
+          const noneFallback = { id: 'p_n2', name: '甲城', rank: 1, marker: 'none',
+                                 ref: { id: 'p_n2', name: '甲城', branch: 'continent' } };
           const out = {
             first: api.autoStamp(a), second: api.autoStamp(a), other: api.autoStamp(b),
             fallback: api.autoStamp(fallback),
+            noneTyped: api.autoStamp(noneTyped), noneFallback: api.autoStamp(noneFallback),
             widths: api.placeTypeWidths(),
             pools: api.placeTypePools()
           };
@@ -216,6 +221,9 @@ class AutoStampByPlaceTypeTest(unittest.TestCase):
         self.assertIn(out["first"]["asset"], out["pools"]["mountain"])
         self.assertEqual(out["first"]["w"], 4.2)
         self.assertEqual(out["fallback"]["asset"], "arch_city_wall_01")
+        self.assertIn(out["noneTyped"]["asset"], out["pools"]["city"],
+                      "marker none 不阻断 place_type 配图")
+        self.assertIsNone(out["noneFallback"], "marker none 阻断地名兜底配图")
         self.assertEqual(set(out["widths"]), set(PLACE_TYPES))
         self.assertEqual(set(out["pools"]), set(PLACE_TYPES))
 

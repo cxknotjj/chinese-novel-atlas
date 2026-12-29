@@ -126,7 +126,7 @@
       const has = !!(n && isFinite(n.x) && isFinite(n.y));
       return {
         id: k.id, name: k.name, level: placeLevel(k), firstCh: k.first_ch || 0, rank: (n && n.rank) || 2,
-        glyph: atlasGlyphOf({ id: k.id, name: k.name, marker: n ? n.marker : null }),
+        glyph: atlasGlyphOf({ id: k.id, name: k.name, marker: n ? n.marker : null, ref: k }),
         ref: k, kids: (placeChildren.get(k.id) || []).length,
         isContainer: atlasDetailDrillable(k),
         x: has ? n.x : null, y: has ? n.y : null

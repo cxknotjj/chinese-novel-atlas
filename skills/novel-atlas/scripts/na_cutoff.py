@@ -325,9 +325,6 @@ def _cut_map_layout(layout: dict, visible_places: set[str], cutoff: int,
                 continue
             stamps.append(s)
         atlas["stamps"] = stamps
-        markers = atlas.get("markers")
-        if isinstance(markers, dict):
-            atlas["markers"] = {k: v for k, v in markers.items() if k in visible_places}
         out["atlas"] = atlas
 
     # 势力面是叠加层：势力还没登场就不画，控制的地点也只留已读到的。

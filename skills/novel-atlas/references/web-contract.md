@@ -82,7 +82,6 @@
 | `seal`          | object       | `{ch,x,y,size,angle}`；`ch` 必须单字；省略 `x/y` 自动落在题签下方                      |
 | `compass`       | object/false | `{x,y,size,opacity}`；`false` 关闭                                        |
 | `disclaimer`    | object       | `{text,x,y}`；建议“示意舆图 · 方位与比例非精确”                                       |
-| `markers`       | object       | `{place_id: "city" / "sect" / "secret" / "danger" / "place" / "none"}` |
 | `titleByLayer`  | object       | `{layer_id: {text,sealCh,...}}`；切层时替换题签                                |
 | `stamps`        | array        | manifest 中 web 资产的摆放                                                   |
 | `stampPolicy`   | string       | 主图自动配楼的范围：`landmarks`（默认）/ `all` / `containers` / `none`；见下「主图双尺度」     |

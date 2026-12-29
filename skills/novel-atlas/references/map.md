@@ -57,6 +57,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" info
 
 新书没有 `map_layout`，先让脚本生成完整节点骨架，模型只补语义/美术字段，几何与区块由 `atlas_map.py regen` 生成。顺序固定为：**骨架 → 语义字段 → 同步 → 重排**。已有 `map_layout` 的书走同一条命令：骨架那一步默认是增量对齐，不会丢编排过的坐标。
 
+0. **语义类型（脚本，旧书补跑）**：`python "<SKILL_DIR>/scripts/places.py" --book "<书目录>" write` 回填 `places[].type`（名称规则推不出的可由 agent 判断后写进 `place_levels.overrides.json` 的 `type`）；自动配图与节点几何符号都优先读它。
+
 1. **骨架（脚本）**：
 
 ```bash
@@ -75,10 +77,10 @@ python "<SKILL_DIR>/scripts/atlas_map.py" skeleton --book "<书目录>" --apply
    - `political_regions`：`org`（实体 id）、`name`、`layer`/`layers`（挂已有层，不新增层）、`places`、`color`、`opacity`；`polygon`/`label_at` 可省略（`places` 或其子树有可定位节点时由脚本生成：并入 `places` 行政子树拥有的 `regions` 区块面与成员节点核心，生成排斥外部 L1/L2 区块与节点的单环 180 点凹轮廓；`places` 为空或子树都没有节点时仍需手写）。
    - `terrain`：`ridges`/`rivers`/`lakes` 条目写 `name`、`region`、`width` 等；`points`/`polygon` 可省略。
    - `routes`：`s`/`t`（必须是 `places` id）、`kind`（`portal`/`travel_path`/`road`/`river`）、`id`、`label`；`curve` 可省略。
-   - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion`、`markers` 等）按需覆盖默认值。
+   - `atlas.stamps`：显式配图写 `attach`，自由景物写 `asset`/`layer`/`w`/`opacity`（`x/y` 可省略）；其余 `atlas` 字段（`sealCh`、`stampPolicy`、`maxPerRegion` 等）按需覆盖默认值。
    - `time_slices`、`map_layer` 标记、`detailView`、`places[].attrs.mainStamp` / `extent` 等。
    - 区域形态：手写 `regions` 子区域时只写 `id`/`name`/`shape`/`layer` 壳，`polygon` 可省略；子树内有坐标节点的 L1/L2 区块（含叶子 L2）由 `atlas_map.py organic` / `regen` 自动补壳与底形。需要离岸岛链或海湾的区块，在 `regions[]` 壳上写 `"islands": true` / `"bays": true`（**所有 level 缺省都关闭**，不写就不生成；群岛海域才开，内陆/秘境不写）。
-   - 节点按叙事重要性改 `rank` / `label`；场景摆放与 `place_type` 见 §3，字段细则见 [web-contract.md](web-contract.md) 与 [schema-spatial.md](schema-spatial.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
+   - 节点按叙事重要性改 `rank` / `label` / `marker`（`marker` 仅 `"none"`：不画几何符号、不占标签保留框）；场景摆放与 `place_type` 见 §3，字段细则见 [web-contract.md](web-contract.md) 与 [schema-spatial.md](schema-spatial.md)，可用资产 id 以 `atlas-kit/manifest.json` 为准。
 
 3. **同步（脚本）**：
 
@@ -188,7 +190,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" levels --book "<书目录>"
 | `mountain` | 山 / 峰 / 岭 / 谷 / 林 / 沙漠 | `terrain_far_02`、`terrain_peak_01`、`terrain_ridge_01`、`terrain_slope_01` |
 | `water` | 湖 / 河 / 海 / 泉 / 潭 / 瀑布 | `water_cloud_01`、`water_bank_02` |
 
-自动配图优先读 `places[].type`，从同 `place_type` 素材池里按地点 id 确定性哈希挑一张；显式 `atlas.stamps` 仍优先，没有 `type` 时回退旧名称规则。具体清单以 `atlas-kit/manifest.json` 为准。
+自动配图优先读 `places[].type`，从同 `place_type` 素材池里按地点 id 确定性哈希挑一张；显式 `atlas.stamps` 仍优先，没有 `type` 时回退旧名称规则。节点几何符号同口径：优先 `places[].type`（城/镇/村→方、宗→三角、洞府/秘境→菱、岛→圆、其余→点），无 `type` 时按地名兜底；`nodes[].marker: "none"` 隐藏符号且不占标签保留框。具体清单以 `atlas-kit/manifest.json` 为准。
 
 摆放规则：
 
@@ -220,7 +222,7 @@ python "<SKILL_DIR>/scripts/atlas_map.py" audit --book "<书目录>"
 - 节点越界：节点最终渲染位置（配图避让、L4 收拢、画布夹取后）不在所属最深区块有效边界内时输出 warning，逐条给出节点名、level、最终位置与所属区块；所属区块按自身/祖先地点匹配的最深区块算（与编排检查器「所在区块」同口径）。固定底形区块会先按节点位置做局部鼓包，节点被拖到底形外且鼓包包住它时不告警
 - 区块覆盖其他分支地点：固定底形区块有效边界内出现同父其他分支（父地点下其他子地点及其后代）节点时输出 warning；本区块子树内的节点不报。
 - 避让约束：素材框同父避让、画布夹取与 L4 收拢会把节点限制在所属手写区块多边形内；无手写区块或原始坐标已在区块外时用所属 L1 原始节点凸包兜底（拖出底形的节点原始坐标已在底形外，凸包包含它的新位置，不会被拉回底形）。边界挡住主轴时改推另一轴
-- `atlas.markers` 类型
+- `nodes[].marker` 取值（仅 `none`）
 - `atlas.stamps.asset` 是否属于 manifest 的 web 资产，`atlas.stamps[].w` 是否偏大（建筑/景物 > 6）
 - `attach` 是否有对应节点
 - 题签/印章/罗盘/免责声明的必填项

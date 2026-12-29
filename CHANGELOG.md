@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.50.0 — 2026-12-29
+
+**地图标记简化：下线 `atlas.markers`，符号改由 `places[].type` 推导，`nodes[].marker` 仅保留 `none`；地点 overrides 支持人工 `type`。**
+
+- 删除 `map_layout.atlas.markers` 及其契约常量、校验、裁剪过滤与渲染读取（`map/contracts.py`、`map/audit.py`、`validate/places.py`、`cutoff.py`、`00-foundation.js`、`60-map-surface.js`、`65-map-overlays.js`、`map/derived.py`）；旧字段不迁移、静默忽略，`bug.md` #86 随下线关闭。
+- `nodes[].marker` 成为唯一符号覆盖入口，只允许 `"none"`（不画几何符号、不占标签保留框）；`validate` / `audit` 对非 `none` 值报 error；补进 `schema-spatial.md` 的 `nodes[]` 字段表与契约速查。
+- 节点几何符号默认按 `places[].type` 推导（city/town/village/market→方、sect→三角、cave→菱、island→圆、其余→点），无 `type` 时按地名兜底；删除 `danger` 类型及其绘制、正则分支；局部图补传 `ref` 同口径推导；自动配图口径不变（`place_type` 池 → 渡口/岛礁/海上山 → 地名兜底，`marker: "none"` 仍只阻断地名兜底配楼）。
+- `place_levels.overrides.json` 支持人工 `type`：`merge/places.py` 拆 `OVERRIDE_FIELDS = PLACE_FIELDS + ("type",)`，`apply_place_overrides` 套用 `type`，读取时按 `PLACE_TYPES` 越界早停；`places.py write` 不把自动推导的 `type` 回灌 overrides；`analyze.md` / `SKILL.md` / `map.md` 同步。
+- 另含未单独发版的纸纹迁移：背景纸纹改为独立 `template/paper-grain.svg`，CSS 以 `__ASSET__:template/paper-grain.svg` 引用（single 内联，assets / link 拷到 `assets/template/`）。
+
 ## 4.49.0 — 2026-12-28
 
 **基础层统一标签机制 + 生平牌匾：派生徽标走注册表与槽位，有生平的实体在百科卡片与实体面板亮出「生平」牌匾。**

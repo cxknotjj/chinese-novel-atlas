@@ -77,7 +77,6 @@ class MapRegenTest(unittest.TestCase):
                     {"asset": "arch_city_wall_01", "attach": "p_a", "w": 3},
                     {"asset": "terrain_far_02", "x": 20, "y": 20, "w": 12, "layer": "p_land"},
                 ],
-                "markers": {"p_a": "city"},
             },
         }
         data = {
@@ -212,7 +211,7 @@ class MapRegenTest(unittest.TestCase):
         layout = {
             "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
             "regions": [region("r_land", "甲洲", "p_land", rect(5, 5, 95, 95))],
-            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {"markers": {}},
+            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {},
         }
         data = {"meta": {"title": "测试书", "chapters": 10}, "entities": [],
                 "places": places, "relations": [], "spatial_relations": [],
@@ -257,7 +256,7 @@ class MapRegenTest(unittest.TestCase):
         layout = {
             "mode": "schematic", "canvas": [100, 100], "note": "示意坐标，非经纬度",
             "regions": [region("r_land", "甲洲", "p_land", rect(5, 5, 95, 95))],
-            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {"markers": {}},
+            "nodes": nodes, "terrain": {}, "routes": [], "atlas": {},
         }
         out = regenerate_map_layout(layout, places, seed="scatter")
         pos = [(n["x"], n["y"]) for n in out["nodes"]]

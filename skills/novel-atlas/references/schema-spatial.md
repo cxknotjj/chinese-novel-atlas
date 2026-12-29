@@ -135,6 +135,7 @@ M0 只有地点列表；M1 只有示意坐标/拓扑；M2 由证据方位视图�
 | `nodes[].rank`          | 可选，1=关键（低缩放显示）、2=次级、3=细节；默认 2                                                  |
 | `nodes[].label`         | 可选布尔，默认 `true`（受 LOD 控制）                                                       |
 | `nodes[].stamp`         | 可选布尔，默认 `true`；`false` 表示不使用自动兜底建筑素材（显式 `atlas.stamps` 仍可指定）                   |
+| `nodes[].marker`        | 可选，仅 `"none"`：不画几何符号，也不占标签保留框；缺省按 `places[].type` 推导符号（city/town/village/market→方、sect→三角、cave→菱、island→圆、其余→点），无 `type` 时按地名兜底 |
 | `political_regions[].id` | `pr_` 前缀，唯一                                                                     |
 | `political_regions[].org` | 必填，必须是 `entities` 里 `type=org` 的实体 id；势力面不是 `places` 节点                                      |
 | `political_regions[].name` | 可选显示名，缺省取 org 的 name                                                          |
@@ -228,7 +229,6 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
   "seal": { "ch": "越", "size": 2.55, "angle": -0.035 },
   "compass": { "x": 8.5, "y": 88, "size": 6.2, "opacity": 0.38 },
   "disclaimer": { "text": "示意舆图 · 方位与比例非精确", "x": 1.7, "y": 95.5 },
-  "markers": { "p_yuejing": "city", "p_huangfenggu": "sect", "p_xutian_dian": "secret" },
   "titleByLayer": { "p_luanxinghai": { "text": "乱星海舆图", "sealCh": "乱" } },
   "stamps": [
     { "asset": "terrain_peak_02", "x": 28, "y": 32, "w": 13, "opacity": 0.6, "layer": "p_yueguo" },
@@ -245,7 +245,6 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 | `seal`          | 单字 `ch` 必填（不含空白）；`size`、`angle`；`x/y` 省略时自动落在题签正下方，题签变长也不会压住末字                             |
 | `compass`       | `{x,y,size,opacity}` 或 `false` 关闭；固定 UI，不随地图缩放                                             |
 | `disclaimer`    | 左下免责小印：`text` / `x` / `y`                                                                  |
-| `markers`       | `place_id → "city" / "sect" / "secret" / "danger" / "place" / "none"`；`none` 不画标记，也不占标签保留框 |
 | `titleByLayer`  | 层 id → 题签覆盖项（`text` / `sealCh` / 可选 `size`）；只在该层筛选时生效                                      |
 | `stamps[]`      | 见下表                                                                                        |
 | `stampPolicy`   | 可选，主图给谁自动配楼：`landmarks`（默认）/ `all` / `containers` / `none`，见下「主图双尺度」                     |
@@ -362,7 +361,7 @@ M4 只表示“数据里有时态切片”，不表示渲染器必须做动画�
 
 规则标签「地图」。规则类别如下（error/warning 具体条数以 `validate.py` 实际实现为准）：
 
-- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[W,H]`（20–1000）；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或越出 0–W / 0–H；`nodes[].place` 不存在或重复；`x` / `y` 越出 0–W / 0–H；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出画布；`atlas.title` / `atlas.seal` / `atlas.markers` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
+- **error 类别**：`mode` 非 `schematic`；`canvas` 非 `[W,H]`（20–1000）；`note` 超长或缺「非经纬度/示意」字样；`regions` / `nodes` 条目非对象；`regions[].id` 缺 `r_` 前缀或重复；`shape` 不在 `land/sea/void`；`layer` 指向不存在的 `places` id；`polygon` 不足 3 点或越出 0–W / 0–H；`nodes[].place` 不存在或重复；`nodes[].marker` 非 `none`；`x` / `y` 越出 0–W / 0–H；`terrain` 内 `ridges` / `rivers` 折点不足或越界、`lakes.polygon` 不足 3 点、`region` 指向不存在的 region id；`routes[].s` / `t` 不存在，`kind` 不在 `portal/travel_path/road/river`，`curve` 控制点越出画布；`atlas.title` / `atlas.seal` / `atlas.stamps` 条目非对象、`seal.ch` 非单字、`asset` 不在 manifest 的 web 资产、`attach` 指向不存在节点、`stamps[].x/y` 无 `attach` 时缺失或越界。
 - **warning 类别**：`label_at` 坐标越界或格式异常；`rank` / `label` 取值非法。`terrain` 缺失不触发回退告警。
 
 ### validate 空间规则
@@ -447,7 +446,7 @@ merge 行为：
 | 自由 `atlas.stamps[].x/y` | 无 `attach` 时与 `layer` 二选一；只有 `layer` 缺省 warning、由 `atlas_map.py regen` 生成；都没有 error | — |
 | `routes[].kind` | `portal` / `travel_path` / `road` / `river` | — |
 | `terrain` 子键 | `ridges` / `rivers` / `lakes` | — |
-| `atlas.markers` 值 | `city` / `sect` / `secret` / `danger` / `place` / `none` | — |
+| `nodes[].marker` 值 | `none`（不画几何符号、不占标签保留框）；缺省按 `places[].type` 推导符号，无 `type` 时按地名兜底 | — |
 | `atlas.stampPolicy` | `all` / `landmarks` / `containers` / `none` | `landmarks` |
 | `atlas.maxPerRegion` | 非负整数 | `2` |
 | `atlas.regionPadding` | 非负数 | `0.8` |

@@ -135,13 +135,6 @@
       ctx.fillStyle = atlasRgba(ATLAS_THEME.seal, 0.78); ctx.fill();
       ctx.beginPath(); ctx.arc(66, 34, 1.7, 0, Math.PI * 2);
       ctx.fillStyle = atlasRgba(ATLAS_THEME.accent, 0.55); ctx.fill();
-    } else if (type === 'danger') {
-      ctx.strokeStyle = atlasRgba(ATLAS_THEME.seal, 0.86); ctx.lineWidth = px(1.3);
-      ctx.beginPath(); ctx.moveTo(50, 26); ctx.lineTo(74, 68); ctx.lineTo(26, 68); ctx.closePath(); ctx.stroke();
-      ctx.lineWidth = px(1.2);
-      ctx.beginPath(); ctx.moveTo(50, 43); ctx.lineTo(50, 56); ctx.stroke();
-      ctx.beginPath(); ctx.arc(50, 61, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = atlasRgba(ATLAS_THEME.seal, 0.86); ctx.fill();
     } else {
       ctx.beginPath(); ctx.arc(50, 50, 11, 0, Math.PI * 2);
       ctx.strokeStyle = atlasRgba(ATLAS_THEME.ink, 0.52); ctx.lineWidth = px(1); ctx.stroke();
@@ -158,13 +151,10 @@
   function atlasGlyphOf(n) {
     const type = atlasMarkerTypeOf(n);
     if (type === 'none') return 'none';
-    // 显式指定的标记类型优先；没指定时岛礁按名字认
-    const explicit = (ATLAS.markers || {})[n.id] || n.marker;
-    if (!explicit && /岛|屿|礁/.test(String(n.name || ''))) return 'circle';
-    if (type === 'danger') return 'danger';
     if (type === 'city') return 'square';
     if (type === 'sect') return 'triangle';
     if (type === 'secret') return 'diamond';
+    if (type === 'island') return 'circle';
     return 'dot';
   }
   function atlasGlyphColor(n) {
@@ -202,15 +192,9 @@
     } else if (glyph === 'square') {
       poly([[-h * 0.62, -h * 0.62], [h * 0.62, -h * 0.62], [h * 0.62, h * 0.62], [-h * 0.62, h * 0.62]]);
       ctx.fill(); ctx.stroke();
-    } else if (glyph === 'triangle' || glyph === 'danger') {
+    } else if (glyph === 'triangle') {
       poly([[0, -h * 0.78], [h * 0.74, h * 0.56], [-h * 0.74, h * 0.56]]);
       ctx.fill(); ctx.stroke();
-      if (glyph === 'danger') {
-        // 险地：三角里加一道竖线和一点，保留警示语义
-        ctx.beginPath(); ctx.moveTo(0, -h * 0.28); ctx.lineTo(0, h * 0.16); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, h * 0.36, Math.max(0.8, ctx.lineWidth * 0.45), 0, Math.PI * 2);
-        ctx.fillStyle = color; ctx.fill();
-      }
     } else if (glyph === 'diamond') {
       poly([[0, -h * 0.82], [h * 0.62, 0], [0, h * 0.82], [-h * 0.62, 0]]);
       ctx.fill(); ctx.stroke();

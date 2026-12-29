@@ -324,14 +324,17 @@
   }
   function atlasMarkerTypeOf(n) {
     if (n.marker === 'none') return 'none';
-    const explicit = (ATLAS.markers || {})[n.id];
-    if (explicit) return explicit;
-    if (n.marker) return n.marker;
+    const pt = n.ref && n.ref.type;
+    if (pt === 'sect') return 'sect';
+    if (pt === 'cave') return 'secret';
+    if (pt === 'city' || pt === 'town' || pt === 'village' || pt === 'market') return 'city';
+    if (pt === 'island') return 'island';
+    if (pt) return 'place';
     const name = n.name || '';
     if (/禁地|秘境|遗迹|洞府|古墓|深渊|墟/.test(name)) return 'secret';
-    if (/险|魔|绝|死|断魂|血|凶|禁/.test(name)) return 'danger';
     if (/宗|门|派|阁|殿|寺|观|山门|道观/.test(name)) return 'sect';
     if (/城|京|都|镇|堡|关|州|国|村|寨|集|市|街/.test(name)) return 'city';
+    if (/岛|屿|礁/.test(name)) return 'island';
     return 'place';
   }
 

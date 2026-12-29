@@ -289,21 +289,46 @@ class SurfaceMaskTest(unittest.TestCase):
 
 class GlyphTest(unittest.TestCase):
     @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
-    def test_glyph_encodes_place_type(self):
-        places = [place("p_land", "甲大陆", 1),
-                  place("p_cheng", "甲城", 3, "p_land"), place("p_zong", "甲宗", 3, "p_land"),
-                  place("p_jing", "甲秘境", 3, "p_land"), place("p_dao", "甲岛", 3, "p_land"),
-                  place("p_shan", "甲山", 3, "p_land"), place("p_yi", "乙岛", 3, "p_land")]
-        nodes = [node("p_cheng", 20, 40), node("p_zong", 40, 40), node("p_jing", 60, 40),
-                 node("p_dao", 80, 40), node("p_shan", 20, 70), node("p_yi", 40, 70)]
-        out = run(book(places, nodes, {"markers": {"p_yi": "secret"}}), """
+    def test_glyph_derives_from_place_type_and_none_marker(self):
+        places = [
+            place("p_land", "甲大陆", 1),
+            place("p_cheng", "甲城", 3, "p_land", type="city"),
+            place("p_zhen", "甲镇", 3, "p_land", type="town"),
+            place("p_zong", "甲宗", 3, "p_land", type="sect"),
+            place("p_dong", "甲洞", 3, "p_land", type="cave"),
+            place("p_dao", "甲岛", 3, "p_land", type="island"),
+            place("p_shan", "甲山", 3, "p_land", type="mountain"),
+            place("p_yi", "乙岛", 3, "p_land"),
+            place("p_xue", "血魔宗", 3, "p_land"),
+            place("p_none", "丙城", 3, "p_land", type="city"),
+        ]
+        nodes = [node("p_cheng", 20, 40), node("p_zhen", 30, 40), node("p_zong", 40, 40),
+                 node("p_dong", 50, 40), node("p_dao", 60, 40), node("p_shan", 70, 40),
+                 node("p_yi", 80, 40), node("p_xue", 20, 70),
+                 node("p_none", 30, 70, marker="none")]
+        out = run(book(places, nodes), """
           api.build();
           process.stdout.write(JSON.stringify(Object.fromEntries(
             api.nodes().filter(n => n.id !== 'p_land').map(n => [n.id, api.glyph(n)]))));
         """)
-        self.assertEqual(out, {"p_cheng": "square", "p_zong": "triangle", "p_jing": "diamond",
-                               "p_dao": "circle", "p_shan": "dot", "p_yi": "diamond"},
-                         "方=城 三角=宗门 菱=秘境 圆=岛 点=普通地点；显式 markers 优先")
+        self.assertEqual(out, {
+            "p_cheng": "square", "p_zhen": "square", "p_zong": "triangle",
+            "p_dong": "diamond", "p_dao": "circle", "p_shan": "dot",
+            "p_yi": "circle", "p_xue": "triangle", "p_none": "none",
+        }, "place_type 决定符号；无 type 时地名兜底（danger 已移除）；marker none 不画符号")
+
+    @unittest.skipIf(NODE is None, "没有 node：无法执行 viewer 的地图模型")
+    def test_detail_glyph_uses_place_type_and_none(self):
+        places = [place("p_land", "甲大陆", 1),
+                  place("p_guo", "甲国", 2, "p_land"),
+                  place("p_zong", "甲宗", 3, "p_guo", type="sect"),
+                  place("p_dong", "甲洞", 4, "p_zong", type="cave"),
+                  place("p_shi", "甲石室", 4, "p_zong")]
+        nodes = [node("p_guo", 30, 30), node("p_zong", 30, 30), node("p_dong", 31, 30),
+                 node("p_shi", 29, 30, marker="none")]
+        out = detail(book(places, nodes), "p_zong")
+        self.assertEqual({k["id"]: k["glyph"] for k in out["kids"]},
+                         {"p_dong": "diamond", "p_shi": "none"})
 
 
 DETAIL_BODY = r'''

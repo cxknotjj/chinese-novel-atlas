@@ -201,6 +201,24 @@ class SpatialAuditTest(unittest.TestCase):
         self.assertIn("起点不存在", bad[1])
 
 
+class NodeMarkerAuditTest(unittest.TestCase):
+    def test_node_marker_only_allows_none(self):
+        data = {"places": [P("p_a", "甲地", 1), P("p_b", "乙地", 1)],
+                "map_layout": layout([R("r_a", "甲地", "p_a")],
+                                     [dict(N("p_a", "p_a"), marker="none"),
+                                      dict(N("p_b", "p_b"), marker="city")])}
+        errors = atlas_map.audit_data(data, ROOT)["errors"]
+        self.assertTrue(any("nodes[1].marker" in e for e in errors), errors)
+        self.assertFalse(any("nodes[0].marker" in e for e in errors), errors)
+
+    def test_legacy_atlas_markers_ignored(self):
+        data = {"places": [P("p_a", "甲地", 1)],
+                "map_layout": dict(layout([R("r_a", "甲地", "p_a")], [N("p_a", "p_a")]),
+                                   atlas={"markers": {"p_ghost": "none"}})}
+        errors = atlas_map.audit_data(data, ROOT)["errors"]
+        self.assertFalse(any("markers" in e for e in errors), errors)
+
+
 class MapLayerAuditTest(unittest.TestCase):
     def test_clean_layers_have_no_warnings(self):
         data = {

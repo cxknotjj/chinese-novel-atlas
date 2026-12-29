@@ -4,17 +4,19 @@
 import json
 from pathlib import Path
 
+from ..enums import PLACE_TYPES
 from ..names import norm, place_id
 from ..store import atomic_write_text
 
 PLACE_OVERRIDES = "place_levels.overrides.json"
 PLACE_OVERRIDES_SCHEMA = "place-levels-overrides/1"
-# overrides 里可改的 level 字段。人工条目盖过批次值；其余字段不在此文件里管。
+# overrides 里可改的字段：level/branch/parent 由 places.py write 回填，type 只接受人工结论。
 PLACE_FIELDS = ("level", "branch", "parent")
+OVERRIDE_FIELDS = PLACE_FIELDS + ("type",)
 
 
 def read_place_overrides(root):
-    """读书目录的地点 level 人工结论。没有文件返回空列表，坏文件直接停。"""
+    """读书目录的地点人工结论。没有文件返回空列表，坏文件或越界 type 直接停。"""
     p = Path(root) / PLACE_OVERRIDES
     if not p.is_file():
         return []
@@ -24,9 +26,12 @@ def read_place_overrides(root):
         if not isinstance(items, list) or not all(
                 isinstance(it, dict) and it.get("id") for it in items):
             raise ValueError("items 应为数组，每条带 id")
-        return items
     except (OSError, ValueError, AttributeError, TypeError) as e:
         raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑 merge")
+    for it in items:
+        if "type" in it and it["type"] not in PLACE_TYPES:
+            raise SystemExit(f"{p} 的 type 越界：{it['type']}（地点 {it['id']}）")
+    return items
 
 
 def apply_place_overrides(places, items):
@@ -37,7 +42,7 @@ def apply_place_overrides(places, items):
         target = by_id.get(it.get("id"))
         if target is None:
             continue
-        for k in PLACE_FIELDS:
+        for k in OVERRIDE_FIELDS:
             if k in it:
                 target[k] = it[k]
         applied += 1

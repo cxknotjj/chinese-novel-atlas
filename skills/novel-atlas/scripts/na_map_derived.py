@@ -456,7 +456,21 @@ def _default_asset_w(asset_id, asset_types):
     return STAMP_DEFAULT_W.get(kind, 5)
 
 
-def _auto_stamp_w(n, atlas):
+def _name_marker_kind(name: str) -> str:
+    """无 place_type 时的地名兜底符号类型（与前端 atlasMarkerTypeOf 同规则）。"""
+    if any(k in name for k in ("禁地", "秘境", "遗迹", "洞府", "古墓", "深渊", "墟")):
+        return "secret"
+    if any(k in name for k in ("宗", "门", "派", "阁", "殿", "寺", "观", "山门", "道观")):
+        return "sect"
+    if any(k in name for k in ("城", "京", "都", "镇", "堡", "关", "州", "国",
+                               "村", "寨", "集", "市", "街")):
+        return "city"
+    if any(k in name for k in ("岛", "屿", "礁")):
+        return "island"
+    return "place"
+
+
+def _auto_stamp_w(n):
     """对应 `atlasAutoStamp` 的宽度；配不出图返回 None。"""
     ref = n["ref"]
     place_type = ref.get("type")
@@ -469,33 +483,18 @@ def _auto_stamp_w(n, atlas):
         return AUTO_STAMP_W["reef"] if n["rank"] == 3 else AUTO_STAMP_W["island"]
     if ref.get("branch") == "ocean" and any(k in name for k in ("山", "峰", "崖", "岭")):
         return AUTO_STAMP_W["seaPeak"]
-    marker = n["marker"]
-    if marker == "none":
+    if n.get("marker") == "none":
         return None
-    explicit = (atlas.get("markers") or {}).get(n["id"])
-    if explicit:
-        marker = explicit
-    elif not marker:
-        if any(k in name for k in ("禁地", "秘境", "遗迹", "洞府", "古墓", "深渊", "墟")):
-            marker = "secret"
-        elif any(k in name for k in ("险", "魔", "绝", "死", "断魂", "血", "凶", "禁")):
-            marker = "danger"
-        elif any(k in name for k in ("宗", "门", "派", "阁", "殿", "寺", "观", "山门", "道观")):
-            marker = "sect"
-        elif any(k in name for k in ("城", "京", "都", "镇", "堡", "关", "州", "国",
-                                     "村", "寨", "集", "市", "街")):
-            marker = "city"
-        else:
-            marker = "place"
-    if marker == "city":
+    kind = _name_marker_kind(name)
+    if kind == "city":
         if any(k in name for k in ("村", "寨", "集", "乡")):
             return AUTO_STAMP_W["village"]
         if any(k in name for k in ("堡", "镇", "街")) or n["rank"] == 3:
             return AUTO_STAMP_W["hamlet"]
         return AUTO_STAMP_W["city"] if n["rank"] == 1 else AUTO_STAMP_W["town"]
-    if marker == "sect":
+    if kind == "sect":
         return AUTO_STAMP_W["sect"]
-    if marker == "secret":
+    if kind == "secret":
         return AUTO_STAMP_W["secret"]
     return None
 
@@ -641,12 +640,12 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
         if policy == "none":
             continue
         if policy == "all":
-            if _auto_stamp_w(n, atlas) is not None:
+            if _auto_stamp_w(n) is not None:
                 n["main_stamp"] = "auto"
             continue
         if not n["landmark"] or (policy == "containers" and not n["is_container"]):
             continue
-        if _auto_stamp_w(n, atlas) is None:
+        if _auto_stamp_w(n) is None:
             continue
         groups.setdefault(n["parent_l2"], []).append(n)
     for key, items in groups.items():
@@ -684,7 +683,7 @@ def resolve_nodes(data: dict, levels: dict = None, asset_types: dict = None):
                 if dw is not None:
                     w = dw * STAMP_SCALE
         if w is None:
-            aw = _auto_stamp_w(n, atlas)
+            aw = _auto_stamp_w(n)
             if aw is None:
                 continue
             rank_scale = 1.1 if n["rank"] == 1 else (0.85 if n["rank"] == 3 else 1)

@@ -390,14 +390,6 @@
     "y": 95.5,
     "text": "示意舆图 · 方位与比例非精确"
    },
-   "markers": {
-    "p_dongyu": "none",
-    "p_qingyunshan": "sect",
-    "p_zayiyuan": "place",
-    "p_yanwuchang": "place",
-    "p_houshan": "secret",
-    "p_jishiji": "city"
-   },
    "stamps": [
     {
      "asset": "terrain_far_02",

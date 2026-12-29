@@ -12,7 +12,7 @@ from ..diagnostics import Report
 from .common import _is_int, is_num, point_in_poly
 from .context import atlas_asset_ids, atlas_asset_types
 from .contracts import (CANVAS_MAX, CANVAS_MIN, CANVAS_MODES, DETAIL_GRID_RANGE, DETAIL_MODES,
-                        MAP_MODE, MARKER_TYPES, NOTE_MAX, REGION_OVERLAP_MIN_RATIO,
+                        MAP_MODE, NODE_MARKERS, NOTE_MAX, REGION_OVERLAP_MIN_RATIO,
                         REGION_SHAPES, ROUTE_KINDS, STAMP_POLICIES,
                         STAMP_W_RECOMMENDED, STAMP_W_WARN, TERRAIN_KEYS,
                         canvas_size, canvas_valid)
@@ -377,6 +377,8 @@ def audit_data(data: dict, root: Path) -> dict:
             report.err("map", f"{where}.rank 必须是 1/2/3")
         if "label" in n and not isinstance(n["label"], bool):
             report.err("map", f"{where}.label 必须是布尔")
+        if "marker" in n and n["marker"] not in NODE_MARKERS:
+            report.err("map", f"{where}.marker 只能是 none：{n['marker']}")
         if n.get("layer"):
             if n["layer"] not in places:
                 report.err("map", f"{where}.layer 指向不存在的 place：{n['layer']}")
@@ -615,16 +617,6 @@ def audit_data(data: dict, root: Path) -> dict:
             report.err("map", "atlas.compass 必须是对象或 false")
         if isinstance(compass, dict) and not (in_pct(compass.get("x")) and in_pct(compass.get("y"))):
             report.err("map", "atlas.compass.x/y 必须是 0–100")
-
-        markers = atlas.get("markers", {})
-        if markers is not None and not isinstance(markers, dict):
-            report.err("map", "atlas.markers 必须是对象")
-        elif isinstance(markers, dict):
-            for place, kind in markers.items():
-                if place not in places:
-                    report.err("map", f"atlas.markers 指向不存在的 place：{place}")
-                if kind not in MARKER_TYPES:
-                    report.err("map", f"atlas.markers[{place}] 非法类型：{kind}")
 
         title_by_layer = atlas.get("titleByLayer", {})
         if title_by_layer is not None and not isinstance(title_by_layer, dict):
