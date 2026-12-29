@@ -34,7 +34,7 @@
       cls: 'ent-tag-bio',
       inner: 'ent-tag-bio-text',
       match(item, ctx) {
-        return item && ctx && ctx.bioLastCh && ctx.bioLastCh.has(item.id) ? '生平' : null;
+        return item && ctx && ctx.bioLastCh && ctx.bioLastCh.has(item.id) ? '重要人物' : null;
       },
       title: '有生平时间轴与完整介绍',
     },

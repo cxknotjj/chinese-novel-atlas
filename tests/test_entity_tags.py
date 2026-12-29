@@ -138,7 +138,7 @@ class EntityTagRulesTest(unittest.TestCase):
         got = run_tags(cases)
         self.assertEqual(got[0]["nodes"], [{
             "tag": "SPAN", "cls": "ent-tag-bio", "text": "", "title": "有生平时间轴与完整介绍",
-            "inner": [{"tag": "SPAN", "cls": "ent-tag-bio-text", "text": "生平"}],
+            "inner": [{"tag": "SPAN", "cls": "ent-tag-bio-text", "text": "重要人物"}],
         }])
         self.assertEqual(got[1]["nodes"], [])
         self.assertEqual(got[2]["nodes"], [])

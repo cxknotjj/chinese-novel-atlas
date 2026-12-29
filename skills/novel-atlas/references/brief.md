@@ -173,7 +173,7 @@ JSON 数组，元素是以下两种之一：
 ## 6. 页面展示契约
 
 - 只要 atlas 有非空 `entity_briefs`，`build.py` 自动启用可选功能 `entitybriefs`（`template/86-entitybriefs.feature.js` 与 `entitybriefs.feature.css`）；无 `entity_briefs` 的书不注入该功能模块、不渲染生平时间轴与 `has_bio` 标签（基础层标签机制 `template/05-entity-tags.js` 对所有书生效，现有两项徽标渲染等价）。
-- 有非首现单章生平检查点的实体在百科卡片名字旁与实体面板标题旁显示「生平」牌匾标签（`has_bio`，独立资产 `template/entity-tag-bio.svg` + HTML 文本叠字），首现起常显、不随进度隐藏。
+- 有非首现单章生平检查点的实体在百科卡片名字旁与实体面板标题旁显示「重要人物」牌匾标签（`has_bio`，独立资产 `template/entity-tag-bio.svg` + HTML 文本叠字），首现起常显、不随进度隐藏。
 - 简介卡片：有生平检查点的实体 / 地点 / 概念，设 `ch₁ = first_ch` 首现检查点、`chₙ` 为最后一个非首现单章窗口的生平检查点：进度 `c < chₙ` 时简介取 ≤cutoff 的最后一条 `summary`（从首现章起即非空，首现到下一检查点之间显示首现章简介；老数据缺首现检查点时仍为空串）；`c ≥ chₙ` 且存在 profile 完整版时改显示 `profile-apply` 写入的完整版 `desc`，没有 profile 则保持最后一条概要；只有首现检查点（无生平检查点）时不放行完整版。其余无检查点条目显示各自 `desc` 并标「简介含全书信息」。首现简介来自分析期 `out/briefs-NN.json`，后置 `brief.py` 不再写首现检查点。
 - 点击实体打开右侧档案面板：有可见检查点时显示「生平」区——细线时间轴 + 每段检查点的小号灰字实际章区间（`window` 与角色 `first_ch` / `last_ch` 的交集），概要按 `；` 拆成短段落；单检查点角色不显示时间轴节点，只显示章区间小标与段落。**不渲染关系 / 境界流水，不渲染原文 `quote`**；原有「境界轨迹 / 关系 / 相关伏笔」分区保持独立（由三区折叠管理）。无可见检查点的实体不插入生平区；地点 / 概念不扩展生平时间轴，只在各自卡片 / 档案描述位显示首现简介。
 - link 形态自动写 `atlas-web/entity_briefs.js` 并按视图懒加载（搜索直达未加载视图时按需拉取）；单文件形态内嵌 `entity_briefs`。Python `project.py`（`filter_data`）与页面 `cutForReader` 都把检查点按 `ch <= cutoff` 截断、只在 `c ≥ chₙ` 时放行该实体的 profile 记录，并按三档规则回写 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`），拖动进度滑块时即时重算，不显示未来生平；`c < chₙ` 的冻结副本不含完整版简介文本。

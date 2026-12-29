@@ -94,7 +94,7 @@
 
 - 印文用 HTML `<span class="ent-tag-bio-text">` 叠在牌面上，`textContent` 写入、`font-family: var(--serif)`、米金字色，随字数自动居中，不依赖 SVG 坐标系；改字不碰背景资产。
 - 浮雕感用 CSS `text-shadow`（亮边 + 暗影）实现，不用 SVG 滤镜：背景 SVG 独立成文件后滤镜定义对 HTML 文本不可达。
-- 尺寸适配：原始 134×46（约 2.9:1）用于实体面板标题（2026-12-29 用户反馈过大，面板牌匾缩为 76×26 / 15px，见 `design/template/20261229-bio-tag-size.active.md`）；百科卡片名字旁等比缩放（约 48–60px 宽），背景图用 `width:100%; height:100%` 自适应，文字尺寸用 `em` 跟随，避免缩小后印文糊掉。
+- 尺寸适配：原始 134×46（约 2.9:1）用于实体面板标题（2026-12-29 文案改为「重要人物」后，面板牌匾 92×32 / 14px、卡片 58×20 / 9px，见 `design/template/20261229-bio-tag-label.active.md`；此前的 76×26 方案见 `design/template/20261229-bio-tag-size.active.md`）；百科卡片名字旁等比缩放，背景图用 `width:100%; height:100%` 自适应，文字尺寸用 `em` 跟随，避免缩小后印文糊掉。
 - 配套样式放 `entitybriefs.feature.css`（牌匾背景的 `__ASSET__` 引用由本方案写入，资产由静态资产方案提供），不改基础 CSS 文件顺序。
 
 - **README 例外登记**：已在 `template/README.md:123` 登记「生平牌匾风格族」受控例外（强调级仅生平使用海棠委角朱砂牌匾，辅助级沿用同族米金细线与宋体但透明底细线），避免后续误改。

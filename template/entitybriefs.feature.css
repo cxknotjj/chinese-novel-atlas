@@ -39,26 +39,26 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 76px;
-  height: 26px;
+  width: 92px;
+  height: 32px;
   vertical-align: middle;
   background: url("__ASSET__:template/entity-tag-bio.svg") center / 100% 100% no-repeat;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
 }
 .ent-tag-bio-text {
   font-family: var(--serif);
   font-size: 1em;
   font-weight: 600;
-  letter-spacing: .14em;
-  text-indent: .14em;
+  letter-spacing: .08em;
+  text-indent: .08em;
   color: var(--paper-2);
   text-shadow: 0 1px 0 rgba(255, 244, 214, .4), 0 -1px 1px rgba(46, 8, 5, .55);
   white-space: nowrap;
 }
 #wiki .card .n .ent-tag-bio {
-  width: 52px;
-  height: 18px;
-  font-size: 10px;
+  width: 58px;
+  height: 20px;
+  font-size: 9px;
   margin-left: 2px;
 }
