@@ -175,7 +175,7 @@ class LintCollectionsTest(unittest.TestCase):
     def test_valid_batch_passes(self):
         batch = {"entities": [
             {"id": "e1", "name": "甲虫", "type": "creature", "collection": ["gu"],
-             "attrs": {"品阶": "一阶", "等级": "二阶", "宿主": "路人", "身份": "蛊师"}},
+             "attrs": {"品阶": "一阶", "等级": "二阶", "宿主": "路人"}},
         ]}
         errs, warns = self._check(batch, normalize(decl_fixture()))
         self.assertEqual(errs, [])
@@ -186,7 +186,7 @@ class LintCollectionsTest(unittest.TestCase):
             {"id": "e1", "name": "甲虫", "type": "creature", "collection": ["nope"]},
             {"id": "e2", "name": "乙虫", "type": "character", "collection": ["gu"], "attrs": {}},
             {"id": "e3", "name": "丙虫", "type": "creature", "collection": ["gu"],
-             "attrs": {"品阶": "九阶", "数量": "三", "宿主": "路人", "多写": "x"}},
+             "attrs": {"品阶": "九阶", "数量": "三", "宿主": "路人", "多写": "x", "身份": "蛊师"}},
             {"id": "e4", "name": "丁虫", "type": "creature", "collection": "gu"},
         ]}
         errs, warns = self._check(batch, normalize(decl_fixture()))
@@ -198,7 +198,7 @@ class LintCollectionsTest(unittest.TestCase):
         self.assertIn("collection 应为字符串数组", text)
         self.assertTrue(any("缺少图鉴「蛊虫」的必填字段" in w for w in warns), warns)
         self.assertTrue(any("多写" in w for w in warns), warns)
-        self.assertFalse(any("身份" in w for w in warns), "通用键不应报未声明")
+        self.assertTrue(any("身份" in w for w in warns), "图鉴未声明字段只报 warning")
 
     def test_tag_without_declaration_is_error(self):
         batch = {"entities": [{"id": "e1", "name": "甲虫", "type": "creature", "collection": ["gu"]}]}

@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .batches import batch_index, batch_range
-from .collections import GENERIC_ATTR_KEYS
+from .collections import LAYOUT_ATTR_KEYS
 
 RULES_FILE = "attrs.rules.txt"
 LEGACY_RULES_FILE = "attrs.rules.json"
@@ -110,20 +110,20 @@ def removed_keys(rules):
 
 
 def declared_keys(rules):
-    """封闭词表允许写的全部键（规范键 + 临时键 + 通用键）；lint 用来判未声明。"""
+    """封闭词表允许写的全部键（规范键 + 临时键 + 布局开关）；lint 用来判未声明。"""
     if not rules:
         return set()
     keys = set(rules.get("canon", [])) | set(rules.get("transient", []))
-    return keys | set(GENERIC_ATTR_KEYS)
+    return keys | set(LAYOUT_ATTR_KEYS)
 
 
-def clean_attrs(attrs, rules, *, generic_keys=GENERIC_ATTR_KEYS):
+def clean_attrs(attrs, rules, *, layout_keys=LAYOUT_ATTR_KEYS):
     """按封闭词表剔除临时键与未声明键；无规则时返回浅拷贝。"""
     if not isinstance(attrs, dict):
         return {}
     if not rules:
         return dict(attrs)
-    allowed = set(rules.get("canon", [])) | set(rules.get("transient", [])) | set(generic_keys)
+    allowed = set(rules.get("canon", [])) | set(rules.get("transient", [])) | set(layout_keys)
     removed = removed_keys(rules)
     return {k: v for k, v in attrs.items()
             if isinstance(k, str) and k in allowed and k not in removed}

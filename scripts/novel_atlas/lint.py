@@ -12,7 +12,7 @@ import re
 from .attrs_rules import declared_keys as _attr_declared_keys
 from .book import CONFIDENCE_RANK
 from .batches import batch_range
-from .collections import GENERIC_ATTR_KEYS, field_value
+from .collections import field_value
 from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, MENTION_CONFIDENCES, MENTION_MATCHES,
@@ -238,7 +238,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 if not tags:
                     continue
                 attrs = item.get("attrs") if isinstance(item.get("attrs"), dict) else {}
-                allowed_keys = set(GENERIC_ATTR_KEYS)
+                allowed_keys = set()
                 names = []
                 for cid in dict.fromkeys(tags):
                     c = cols.get(cid)

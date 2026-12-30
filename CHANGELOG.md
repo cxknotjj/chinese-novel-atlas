@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.54.0 — 2026-12-30
+
+**常见属性种子清单；拆分布局开关并取消内容暗键。**
+
+- 新增 `skills/novel-atlas/references/attrs.rules.seed.txt`（`# attrs-rules/1` 格式，20 键：`[canon]` 18 + `[transient]` 2）；analyze 第 2.6 步动作固化为「复制种子 → 删掉本书不适用键 → 增补本书专有键 → 落盘 `<书>/attrs.rules.txt`」。
+- 删除 `collections.py::GENERIC_ATTR_KEYS`，内容属性不再有暗键：书级 `attrs.rules.txt` 是唯一真相，`catalog.py` 列出的即全部可用内容键。`mainStamp` / `extent` 拆出为 `LAYOUT_ATTR_KEYS`（地图布局开关，始终允许、不受内容词表剔除、不属于内容属性词表）；`attrs_rules.py::declared_keys` / `clean_attrs` 改为按布局开关允许与保留（`clean_attrs(attrs, rules, *, layout_keys=LAYOUT_ATTR_KEYS)`）。
+- 图鉴条目字段校验（`lint.py`、`validate/collections.py`）允许键起点改为空集，只允许图鉴声明字段与其 aliases，非声明字段仍报 `collection_attrs_undeclared` warning。
+- 契约收紧迁移：已有 `attrs.rules.txt` 的书若写了原 `GENERIC_ATTR_KEYS` 内容键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地`）而未声明，升级后 `lint_batch.py` 报 `attrs_key_undeclared` error 并阻断 merge；把这些键显式补进书级规则或归一即可。无规则书行为不变。
+- 样例书 `output/凡人修仙传`：3 处地点 `所属势力` 按 `places/derive.py::OWNER_KEYS` 核对为正式契约键，在 `attrs.rules.txt` 显式声明；`lint_batch.py --all` 0 error、重跑 `merge.py` / `validate.py` 通过、`catalog.py` 列出全部可用内容键。方案见 `design/scripts/20261230-attrs-rules-seed.active.md`。
+
 ## 4.53.0 — 2026-12-30
 
 **首现简介完整性校验：缺失首现 brief 报 error（bug #96 关闭）。**

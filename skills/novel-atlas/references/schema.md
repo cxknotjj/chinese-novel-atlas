@@ -723,7 +723,8 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 - `[canon]`：规范键，一行一个（稳定属性，进入 `attrs` 与按章快照）。
 - `[transient]`：临时键，一行一个（允许写，merge 时从 `attrs` 与快照中移除）。
-- 词表不含别名 / 废弃 / strict 语义：写了词表外的键，`lint_batch.py` 直接报 `attrs_key_undeclared`（error）并阻断 merge；merge 也会剔除未声明键。通用键（`GENERIC_ATTR_KEYS`：`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` 等）始终允许，可不列进词表。
+- 词表不含别名 / 废弃 / strict 语义：写了词表外的键，`lint_batch.py` 直接报 `attrs_key_undeclared`（error）并阻断 merge；merge 也会剔除未声明键。内容属性没有暗键，词表即全部可用内容键；`mainStamp` / `extent` 是地图布局开关（`LAYOUT_ATTR_KEYS`），始终允许且不受词表剔除，不写进词表。
+- 常见属性种子：`references/attrs.rules.seed.txt`（`# attrs-rules/1` 格式）；第 2.6 步复制为书级 `attrs.rules.txt`，删掉本书不适用键、增补本书专有键后落盘。
 - 解析报错带行号（首行不对、未知节、重复节/键、跨节重复键、`=` 别名写法等）；旧 `attrs.rules.json` 不再读取，若书里只有旧文件会报错提示迁移。
 - 建立时机：analyze 第 2.6 步（抽取之前，整本只做一次），按本书设定起草小词表，一个概念只定一个名字，不从批次观察 dump 键；新键只能由父 agent / 人改规则文件登记。详见 `references/analyze.md`。
 - merge 阶段：批次实体 `attrs` 进入 `absorb()` 前剔除临时键与未声明键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。

@@ -8,9 +8,8 @@
 
 from __future__ import annotations
 
-from novel_atlas.collections import (GENERIC_ATTR_KEYS, declaration_problems,
-                                     field_value, normalize, read_declaration,
-                                     read_request, snapshot)
+from novel_atlas.collections import (declaration_problems, field_value, normalize,
+                                     read_declaration, read_request, snapshot)
 from novel_atlas.names import norm
 
 
@@ -72,7 +71,7 @@ def check_collections(data, report, book=None):
             if not tags:
                 continue
             attrs = e.get("attrs") if isinstance(e.get("attrs"), dict) else {}
-            allowed_keys = set(GENERIC_ATTR_KEYS)
+            allowed_keys = set()
             names = []
             for cid in dict.fromkeys(tags):
                 c = by_id.get(cid)

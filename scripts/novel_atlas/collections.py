@@ -33,12 +33,8 @@ FIELD_TYPES = ("text", "enum", "number")
 ORIGINS = ("user", "suggested")
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 
-# 通用 attrs 键：不属于任何图鉴声明，也不算「未声明键」。
-# 这些键由既有流程写入或读取（修为 / 势力归属 / 身份 / 状态 / 地图布局开关等）。
-GENERIC_ATTR_KEYS = frozenset({
-    "修为", "所属", "所属势力", "身份", "状态", "结局", "生死", "驻地",
-    "mainStamp", "extent",
-})
+# 地图布局开关：不是内容属性，始终允许且不受内容词表剔除。
+LAYOUT_ATTR_KEYS = frozenset({"mainStamp", "extent"})
 
 
 def _read_json(path: Path):

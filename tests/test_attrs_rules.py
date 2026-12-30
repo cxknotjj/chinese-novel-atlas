@@ -23,6 +23,7 @@ import _bootstrap  # noqa: E402,F401
 from novel_atlas.attrs_rules import (attach_attrs_by_ch, clean_attrs,  # noqa: E402
                                      derive_attrs_by_ch, load_rules, parse_rules_text,
                                      suggest_candidates)
+from novel_atlas.collections import LAYOUT_ATTR_KEYS  # noqa: E402
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from novel_atlas.lint import check  # noqa: E402
 
@@ -147,12 +148,30 @@ class CleanAttrsTest(unittest.TestCase):
         got = clean_attrs({"身份": "甲", "外观": "白衣", "宗门": "某宗"}, rules_fixture())
         self.assertEqual(got, {"身份": "甲"})
 
-    def test_generic_keys_allowed(self):
-        got = clean_attrs({"所属": "某地", "修为": "炼气"}, rules_fixture())
-        self.assertEqual(got, {"所属": "某地", "修为": "炼气"})
+    def test_layout_keys_allowed_but_content_keys_require_declaration(self):
+        got = clean_attrs({"mainStamp": True, "extent": 12,
+                           "所属": "某地", "修为": "炼气"}, rules_fixture())
+        self.assertEqual(got, {"mainStamp": True, "extent": 12, "修为": "炼气"})
 
     def test_generic_transient_removed(self):
         self.assertEqual(clean_attrs({"状态": "伤"}, rules_fixture()), {})
+
+
+class SeedRulesTest(unittest.TestCase):
+    SEED = ROOT / "skills" / "novel-atlas" / "references" / "attrs.rules.seed.txt"
+
+    def test_seed_parses_twenty_unique_keys_without_layout_overlap(self):
+        rules, problems = parse_rules_text(self.SEED.read_text(encoding="utf-8"))
+        self.assertEqual(problems, [])
+        keys = rules["canon"] + rules["transient"]
+        self.assertEqual(len(keys), 20)
+        self.assertEqual(len(set(keys)), 20)
+        self.assertFalse(set(keys) & set(LAYOUT_ATTR_KEYS))
+
+    def test_generic_attr_keys_removed_and_layout_keys_kept(self):
+        import novel_atlas.collections as collections
+        self.assertFalse(hasattr(collections, "GENERIC_ATTR_KEYS"))
+        self.assertEqual(LAYOUT_ATTR_KEYS, frozenset({"mainStamp", "extent"}))
 
 
 class DeriveSnapshotTest(unittest.TestCase):
@@ -242,12 +261,17 @@ class LintTest(unittest.TestCase):
         self.assertEqual(warns, [])
         self.assertTrue(any("外观" in e and "attrs.rules.txt" in e for e in errs), errs)
 
-    def test_declared_transient_and_generic_do_not_error(self):
+    def test_declared_transient_and_layout_do_not_error(self):
         errs, warns = check(self._batch({"身份": "甲", "门派": "某宗", "状态": "伤",
-                                        "所属": "某地"}), {},
+                                        "mainStamp": True, "extent": 12}), {},
                             None, attrs_rules=rules_fixture())
         self.assertEqual(errs, [])
         self.assertEqual(warns, [])
+
+    def test_undeclared_generic_content_key_is_error(self):
+        errs, _ = check(self._batch({"所属": "某地"}), {}, None,
+                        attrs_rules=rules_fixture())
+        self.assertTrue(any("所属" in e and "attrs.rules.txt" in e for e in errs), errs)
 
     def test_no_rules_no_error(self):
         errs, warns = check(self._batch({"外观": "白衣"}), {}, None)
