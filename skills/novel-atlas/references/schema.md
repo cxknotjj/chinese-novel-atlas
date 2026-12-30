@@ -707,31 +707,27 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 
 ## attrs.rules.txt 与 attrs_by_ch（可选）
 
-书根 `attrs.rules.txt`（首行 `# attrs-rules/1`）声明实体属性键的治理规则，防止自由 `attrs` 键越积越多。纯文本行格式，空行与 `#` 注释忽略，节可省略：
+书根 `attrs.rules.txt`（首行 `# attrs-rules/1`）是一份**封闭词表**：有规则文件时实体 `attrs` 只能写词表里的键，用来防止自由 `attrs` 键与同义键越积越多。纯文本行格式，空行与 `#` 注释忽略，节可省略：
 
 ```
 # attrs-rules/1
 [canon]
-门派 = 宗门, 宗派
-修为 = 境界、道行
 身份
+所属
+修为
+功法
 [transient]
 状态
 处境
-伤势 = 受伤
-[drop]
-旧键
-[strict]
-true
 ```
 
-- `[canon]`：规范键一行一个；`key = alias1, alias2` 声明别名（分隔符 `,` / `，` / `、`），merge 前把别名归一到 `key`（如 `宗门→门派`、`境界→修为`）。不带别名的行即 `kind: "stable"` 规范键。
-- `[transient]`：临时状态键；裸键进临时键黑名单（合并时移除），带 `= 别名` 的行是 `kind: "transient"` 的规范键（别名一并归一并移除）。
-- `[drop]`：废弃键，合并时从 `attrs` 与快照中剔除；不支持别名。
-- `[strict]`：`true` / `false`（缺省 false）；true 时未声明的键也剔除，否则保留（向后兼容），仅 `lint_batch.py` 对未声明键报 `attrs_key_undeclared`（warning）。
-- 解析报错带行号（未知节、重复节/键、空键/空别名、`drop` 带别名、`[strict]` 非布尔等）；旧 `attrs.rules.json` 不再读取，若书里只有旧文件会报错提示迁移。
-- merge 阶段：批次实体 `attrs` 进入 `absorb()` 前按 `canon` 归一并剔除临时/废弃键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
-- 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无声明书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有声明时把「属性键约定」（别名归一与临时键名单）附在「已登场实体目录」末尾。
+- `[canon]`：规范键，一行一个（稳定属性，进入 `attrs` 与按章快照）。
+- `[transient]`：临时键，一行一个（允许写，merge 时从 `attrs` 与快照中移除）。
+- 词表不含别名 / 废弃 / strict 语义：写了词表外的键，`lint_batch.py` 直接报 `attrs_key_undeclared`（error）并阻断 merge；merge 也会剔除未声明键。通用键（`GENERIC_ATTR_KEYS`：`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地` 等）始终允许，可不列进词表。
+- 解析报错带行号（首行不对、未知节、重复节/键、跨节重复键、`=` 别名写法等）；旧 `attrs.rules.json` 不再读取，若书里只有旧文件会报错提示迁移。
+- 建立时机：analyze 第 2.6 步（抽取之前，整本只做一次），按本书设定起草小词表，一个概念只定一个名字，不从批次观察 dump 键；新键只能由父 agent / 人改规则文件登记。详见 `references/analyze.md`。
+- merge 阶段：批次实体 `attrs` 进入 `absorb()` 前剔除临时键与未声明键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
+- 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无规则书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有规则文件时把「属性键约定」（规范键全量列表 + 临时键列表）附在「已登场实体目录」末尾。
 
 ***
 

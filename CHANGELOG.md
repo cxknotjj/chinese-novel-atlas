@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.52.0 — 2026-12-30
+
+**属性键规则收敛为封闭词表：只留 `[canon]` + `[transient]`，未声明键报 error，抽取前必建规则。**
+
+- `attrs.rules.txt` 格式收口：删除别名（`key = alias`）、`[drop]`、`[strict]` 语法与语义，只保留 `[canon]`（规范键）与 `[transient]`（可写、merge 移除）两节一行一键；有规则文件即封闭词表，`clean_attrs` 剔除临时键与未声明键；删除 `build_alias_map` / `validate_rules` / `KINDS`，解析报错带行号（未知节含旧 `[drop]`/`[strict]`、重复节/键/跨节重复、`=` 别名写法等）。
+- 未声明键从 warning 升为 error：`lint_batch.py` 报 `attrs_key_undeclared` error（`diagnostics.py` 等级改 `LEVEL_ERROR`），`merge.py` 合并前复查拒绝合并；`attrs_key_undeclared` 文案改为提示改用已有规范键或由父 agent 在规则文件登记新键。
+- 规则建立时机改为 analyze 第 2.6 步（必做，抽取之前整本一次）：按本书设定起草小词表、一个概念只定一个名字、不从批次观察 dump 键、子 agent 不得改规则文件；`catalog.py` 属性键约定改为列出全部规范键 + 临时键，供抽取时选用。同步 `analyze.md`、`schema.md`、`batch_template.md`、`功能文档.md`、`error-codes.md`（生成块）。
+- 样例书 `output/凡人修仙传` 重做规则并清理旧批次：规范键 475 → 46、临时键 11、规则文本 1,684 → 216 chars；212 个批次清理同义/长尾键（属性条目 5,602 → 5,380，丢弃 91 个长尾旧键），`lint_batch --all` 0 error、`merge` 重建 atlas、`validate` 通过；旧批次备份 `.tmp/old-attrs-batches/`。
+- 方案见 `design/scripts/20261230-attrs-rules-closed-vocab.active.md`；`bug.md` #90（catalog 不列规范键）随 `catalog.py` 列出全量词表关闭。
+
 ## 4.51.0 — 2026-12-30
 
 **属性键规则改为纯文本行格式 `attrs.rules.txt`，不再读取旧 `attrs.rules.json`。**

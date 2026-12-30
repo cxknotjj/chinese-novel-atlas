@@ -1,53 +1,34 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/attrs_rules.py 生成，请勿手改。
-"""声明式属性键治理：书级 attrs.rules.txt 的解析、归一、剔除与按章快照。
+"""声明式属性键治理：书级 attrs.rules.txt 的解析、剔除与按章快照。
 
 attrs 是自由键值对象，merge 的 absorb() 只增不删，导致同义键/临时状态键长期堆积。
-把规则落在书根 `attrs.rules.txt`（首行 `# attrs-rules/1`），merge 前按声明归一/剔除、
-merge 后派生 `attrs_by_ch`，重跑可复现；无声明书行为完全不变。
+把规则落在书根 `attrs.rules.txt`（首行 `# attrs-rules/1`），它是一份**封闭词表**：
+有规则文件时 attrs 只能写词表里的键，merge 前剔除未声明键与临时键、merge 后派生
+`attrs_by_ch`，重跑可复现；无规则书的书行为完全不变。
 
 文本行格式（空行与 `#` 注释忽略，节可省略）：
 
-- `[canon]`：规范键一行一个，`key = alias1, alias2` 声明别名；`kind` 为 stable。
-- `[transient]`：临时键；裸键进临时键黑名单，`key = alias` 为 `kind=transient` 的规范键。
-- `[drop]`：彻底废弃键（不支持别名）。
-- `[strict]`：`true` / `false`，缺省 false；true 时未声明键也剔除。
+- `[canon]`：规范键一行一个（稳定属性，进入 attrs 与按章快照）。
+- `[transient]`：临时键一行一个（允许写，merge 时移除，不进全书 attrs）。
 """
 
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from .batches import batch_index, batch_range
 from .collections import GENERIC_ATTR_KEYS
-from .names import norm
 
 RULES_FILE = "attrs.rules.txt"
 LEGACY_RULES_FILE = "attrs.rules.json"
 RULES_SCHEMA = "attrs-rules/1"
 HEADER_LINE = f"# {RULES_SCHEMA}"
-SECTIONS = ("canon", "transient", "drop", "strict")
-KINDS = ("stable", "transient")
-_ALIAS_SEP = re.compile(r"[,，、]")
-
-
-def _split_entry(line):
-    """拆 `key = alias1, alias2`；返回 `(key, aliases, error)`，error 为 `缺少键名` / `别名不能为空`。"""
-    left, _, right = line.partition("=")
-    key = left.strip()
-    if not key:
-        return None, None, "缺少键名"
-    if not right.strip():
-        return key, None, "别名不能为空"
-    aliases = [a.strip() for a in _ALIAS_SEP.split(right.strip())]
-    if any(not a for a in aliases):
-        return key, None, "别名不能为空"
-    return key, aliases, None
+SECTIONS = ("canon", "transient")
 
 
 def parse_rules_text(text):
-    """解析文本规则，返回 `(rules, problems)`；problems 每条带 `第 N 行：`。"""
+    """解析封闭词表文本，返回 `(rules, problems)`；problems 每条带 `第 N 行：`。"""
     lines = text.splitlines()
     first_idx = next((i for i, ln in enumerate(lines) if ln.strip()), None)
     if first_idx is None or lines[first_idx].strip() != HEADER_LINE:
@@ -57,19 +38,19 @@ def parse_rules_text(text):
     problems = []
     canon = []
     transient = []
-    drop = []
-    strict = False
     seen_keys = set()
     seen_sections = set()
-    strict_lines = 0
     section = None
 
-    def dup(key, lineno):
+    def add_key(key, lineno, bucket):
+        if "=" in key:
+            problems.append(f"第 {lineno} 行：不支持别名，一行只写一个键名")
+            return
         if key in seen_keys:
             problems.append(f"第 {lineno} 行：键「{key}」重复")
-            return True
+            return
         seen_keys.add(key)
-        return False
+        bucket.append(key)
 
     for idx in range(first_idx + 1, len(lines)):
         lineno = idx + 1
@@ -92,51 +73,7 @@ def parse_rules_text(text):
         if section is None:
             problems.append(f"第 {lineno} 行：内容不在任何节内")
             continue
-        if section == "canon":
-            if "=" in raw:
-                key, aliases, err = _split_entry(raw)
-                if err:
-                    problems.append(f"第 {lineno} 行：{err}")
-                    continue
-                if dup(key, lineno):
-                    continue
-                canon.append({"key": key, "aliases": aliases, "kind": "stable"})
-            else:
-                key = raw
-                if dup(key, lineno):
-                    continue
-                canon.append({"key": key, "kind": "stable"})
-        elif section == "transient":
-            if "=" in raw:
-                key, aliases, err = _split_entry(raw)
-                if err:
-                    problems.append(f"第 {lineno} 行：{err}")
-                    continue
-                if dup(key, lineno):
-                    continue
-                canon.append({"key": key, "aliases": aliases, "kind": "transient"})
-            else:
-                key = raw
-                if dup(key, lineno):
-                    continue
-                transient.append(key)
-        elif section == "drop":
-            if "=" in raw:
-                problems.append(f"第 {lineno} 行：drop 不支持别名")
-                continue
-            key = raw
-            if dup(key, lineno):
-                continue
-            drop.append(key)
-        elif section == "strict":
-            strict_lines += 1
-            if strict_lines > 1:
-                problems.append(f"第 {lineno} 行：[strict] 只能写一行")
-                continue
-            if raw not in ("true", "false"):
-                problems.append(f"第 {lineno} 行：[strict] 只能写 true / false")
-                continue
-            strict = raw == "true"
+        add_key(raw, lineno, canon if section == "canon" else transient)
 
     if problems:
         return None, problems
@@ -144,48 +81,7 @@ def parse_rules_text(text):
         "schema": RULES_SCHEMA,
         "canon": canon,
         "transient": transient,
-        "drop": drop,
-        "strict": strict,
     }, []
-
-
-def validate_rules(data) -> list[str]:
-    """返回声明文件的问题列表；空列表表示合法。"""
-    problems = []
-    if not isinstance(data, dict):
-        return ["顶层应为 JSON 对象"]
-    if data.get("schema") != RULES_SCHEMA:
-        problems.append(f"schema 应为 {RULES_SCHEMA}，实际 {data.get('schema')!r}")
-    canon = data.get("canon", [])
-    if not isinstance(canon, list):
-        problems.append("canon 应为数组")
-    else:
-        seen = set()
-        for i, entry in enumerate(canon):
-            if not isinstance(entry, dict):
-                problems.append(f"canon[{i}] 应为对象")
-                continue
-            key = entry.get("key")
-            if not isinstance(key, str) or not key.strip():
-                problems.append(f"canon[{i}].key 应为非空字符串")
-                continue
-            if key in seen:
-                problems.append(f"canon[{i}].key「{key}」重复")
-            seen.add(key)
-            kind = entry.get("kind", "stable")
-            if kind not in KINDS:
-                problems.append(f"canon[{i}].kind 应为 stable / transient，实际 {kind!r}")
-            aliases = entry.get("aliases", [])
-            if not isinstance(aliases, list) or any(
-                    not isinstance(a, str) or not a.strip() for a in aliases):
-                problems.append(f"canon[{i}].aliases 应为非空字符串数组")
-    for field in ("transient", "drop"):
-        val = data.get(field, [])
-        if not isinstance(val, list) or any(not isinstance(x, str) or not x.strip() for x in val):
-            problems.append(f"{field} 应为非空字符串数组")
-    if "strict" in data and not isinstance(data["strict"], bool):
-        problems.append("strict 应为布尔值")
-    return problems
 
 
 def load_rules(root):
@@ -204,77 +100,34 @@ def load_rules(root):
     rules, problems = parse_rules_text(text)
     if problems:
         raise SystemExit(f"{RULES_FILE} 声明有问题：\n  - " + "\n  - ".join(problems))
-    problems = validate_rules(rules)
-    if problems:
-        raise SystemExit(f"{RULES_FILE} 声明有问题：\n  - " + "\n  - ".join(problems))
     return rules
 
 
-def build_alias_map(rules):
-    """别名 → 规范键；规范键自身也映射到自身。"""
-    if not rules:
-        return {}
-    amap = {}
-    for entry in rules.get("canon", []):
-        key = entry["key"]
-        amap[key] = key
-        for a in entry.get("aliases", []):
-            amap.setdefault(a, key)
-    return amap
-
-
 def removed_keys(rules):
-    """应从 attrs 移除的键集合（transient + drop + kind=transient 的规范键及其别名）。"""
+    """merge 时应从 attrs 移除的键集合（临时键）。"""
     if not rules:
         return set()
-    out = set(rules.get("transient", [])) | set(rules.get("drop", []))
-    for entry in rules.get("canon", []):
-        if entry.get("kind", "stable") == "transient":
-            out.add(entry["key"])
-            out.update(entry.get("aliases", []))
-    return out
+    return set(rules.get("transient", []))
 
 
 def declared_keys(rules):
-    """声明过的全部键（规范键 + 别名 + transient/drop + 通用键）；lint 用来判「未声明」。"""
+    """封闭词表允许写的全部键（规范键 + 临时键 + 通用键）；lint 用来判未声明。"""
     if not rules:
         return set()
-    keys = set(build_alias_map(rules)) | set(GENERIC_ATTR_KEYS)
-    keys |= set(rules.get("transient", [])) | set(rules.get("drop", []))
-    return keys
+    keys = set(rules.get("canon", [])) | set(rules.get("transient", []))
+    return keys | set(GENERIC_ATTR_KEYS)
 
 
-def clean_attrs(attrs, rules, *, generic_keys=GENERIC_ATTR_KEYS, strict=False):
-    """按声明归一键、移除 transient/drop（strict 时移除未声明键）。
-
-    返回新 dict，不改动入参。同键撞到多个别名时规范键优先（与图鉴别名归一
-    一致）；跨批次的「最新值覆盖旧值」由 merge 的 absorb 顺序保证。无声明时返回浅拷贝。
-    """
+def clean_attrs(attrs, rules, *, generic_keys=GENERIC_ATTR_KEYS):
+    """按封闭词表剔除临时键与未声明键；无规则时返回浅拷贝。"""
     if not isinstance(attrs, dict):
         return {}
     if not rules:
         return dict(attrs)
-    amap = build_alias_map(rules)
+    allowed = set(rules.get("canon", [])) | set(rules.get("transient", [])) | set(generic_keys)
     removed = removed_keys(rules)
-    declared = declared_keys(rules)
-    is_strict = strict or bool(rules.get("strict", False))
-    out = {}
-    aliases = []
-    for k, v in attrs.items():
-        if not isinstance(k, str) or k in removed:
-            continue
-        if is_strict and k not in declared:
-            continue
-        canon = amap.get(k, k)
-        if canon in removed:
-            continue
-        if canon != k:
-            aliases.append((canon, v))
-            continue
-        out[canon] = v
-    for canon, v in aliases:
-        out.setdefault(canon, v)
-    return out
+    return {k: v for k, v in attrs.items()
+            if isinstance(k, str) and k in allowed and k not in removed}
 
 
 def clean_batches(batches, rules):

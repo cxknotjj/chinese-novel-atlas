@@ -192,23 +192,17 @@ def _fixed_lines(data):
 
 
 def _attrs_rules_lines(data):
-    """书根有 attrs.rules.txt 时附一段属性键约定（只列别名与临时键，不铺全部规范键）。"""
+    """书根有 attrs.rules.txt 时列出封闭词表（规范键 + 临时键），供抽取时选用。"""
     rules = data.get("rules")
     if not rules:
         return []
-    aliases = []
-    for c in rules.get("canon") or []:
-        for a in c.get("aliases") or []:
-            aliases.append(f"{a}→{c['key']}")
+    canon = list(rules.get("canon") or [])
     transient = list(rules.get("transient") or [])
-    for c in rules.get("canon") or []:
-        if c.get("kind") == "transient":
-            transient.append(c["key"])
-    lines = ["属性键约定（attrs.rules.txt）：只写已有规范键，不要临时造新键"]
-    if aliases:
-        lines.append("  别名归一：" + "；".join(aliases[:30]))
+    lines = ["属性键约定（attrs.rules.txt）：attrs 只能写下列规范键，未声明的键 lint 报错"]
+    if canon:
+        lines.append("  规范键：" + "、".join(canon))
     if transient:
-        lines.append("  不写临时键（merge 会移除）：" + "、".join(transient[:30]))
+        lines.append("  临时键（可写，merge 会移除）：" + "、".join(transient))
     return lines
 
 

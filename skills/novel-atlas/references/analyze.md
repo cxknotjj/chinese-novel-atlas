@@ -192,11 +192,36 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 - 声明写好后，后续每批 `catalog.py` 会多输出一节「本书图鉴」，填进 `batch_template.md` 的 `{{COLLECTIONS}}`；`lint_batch.py` 会按声明校验 `collection` 标签与字段。
 - 已有书想补图鉴：可改相关批次重跑，或直接在 `collections.json` 的 `assign` 写 `{图鉴 id: [条目 id 或正名, ...]}`（merge 读回，优先于批次标签），再按 `merge → validate → build` 重跑。
 
+### 第 2.6 步 · 属性键规则（必做，抽取之前，整本只做一次）
+
+实体 `attrs` 是自由键值对象，必须先用一份**封闭词表**把允许写的属性键定死，否则各批各造同义键（宗门 / 门派 / 势力、当前修为 / 真实修为 / 修为），merge 后无法收敛。在写任何批次之前，按本书设定起草 `<书>/attrs.rules.txt`（UTF-8，首行 `# attrs-rules/1`）：
+
+```
+# attrs-rules/1
+[canon]
+身份
+所属
+修为
+功法
+...
+[transient]
+状态
+处境
+...
+```
+
+- `[canon]`：稳定属性键，一行一个；`[transient]`：只属于某段剧情的临时状态键（允许写，merge 时移除，不进全书 attrs）。通用键（`修为` / `所属` / `所属势力` / `身份` / `状态` / `结局` / `生死` / `驻地`）始终允许，可不列。
+- **一个概念只定一个名字**：从本书设定（境界体系、图鉴字段、种族 / 势力 / 器物等）出发，选最常用的词作规范键，不要同时收「门派 / 宗门 / 势力」「品级 / 品阶 / 等阶」这类同义词；只收会跨多个实体复用的稳定属性，一次性的长尾描述不要进词表。
+- **不从批次观察里 dump 键**：规则是抽取的输入约束，不是事后归档；先定词表再抽。词表保持小（几十个），每个键短而明确。
+- 写好后，每批 `catalog.py` 的「属性键约定」会列出全部规范键与临时键；抽取时 `attrs` 只能写这些键——写了词表外的键，`lint_batch.py` 直接报 `attrs_key_undeclared` error，`merge.py` 拒绝合并。
+- **新键准入**：确实缺概念时由父 agent / 人改规则文件（先查重：同值集、近义、子串，可用 `novel_atlas.attrs_rules.suggest_candidates` 辅助）再继续，子 agent 不得自行加键。
+- 已有书补规则：同样先按新口径写词表，再用一次性脚本清理旧批次里的同义 / 未声明键后重跑 `merge.py`。
+
 ### 第 3 步 · 原生分批抽取
 
 由执行 agent 直接抽取（父 agent 自己写，或按下面的并行抽批分派给子 agent），不调用外部模型 API。
 
-- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / level（节头列出 L1 根节点）、概念 id / kind / 正名 / 别名、未回收伏笔、境界体系与本书图鉴声明；把输出的六节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空），后续批次必须复用这些 id，概念的同义别称写 `aliases`。未触发截断的书不省略条目；长书一旦触发截断，紧凑目录按目标批次相关性排序并显式标出省略条数，同时写出 `catalog-full.md`（与 `catalog.md` 共享 `catalog-hash`）——紧凑目录里查不到的名字/地点/概念/伏笔，必须 grep 这份全量索引后再沿用 id，不要另起新 id。`--before batch-XX` 本身指明目标批次，默认按每批 10 章推导章号窗口；串行续写或重写后期批次可用 `--for-batch` / `--chapters 41-50` 覆盖，`--max-chars` 调整紧凑目录预算。长书要并行时，先串行写第 1 批；之后每次补位派发前由父 agent 按目标批次重取目录，见下方「并行抽批」
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / level（节头列出 L1 根节点）、概念 id / kind / 正名 / 别名、未回收伏笔、境界体系与本书图鉴声明；把输出的六节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空；有 `attrs.rules.txt` 时实体目录末尾还会列出「属性键约定」词表，`attrs` 只能写其中的规范键或临时键），后续批次必须复用这些 id，概念的同义别称写 `aliases`。未触发截断的书不省略条目；长书一旦触发截断，紧凑目录按目标批次相关性排序并显式标出省略条数，同时写出 `catalog-full.md`（与 `catalog.md` 共享 `catalog-hash`）——紧凑目录里查不到的名字/地点/概念/伏笔，必须 grep 这份全量索引后再沿用 id，不要另起新 id。`--before batch-XX` 本身指明目标批次，默认按每批 10 章推导章号窗口；串行续写或重写后期批次可用 `--for-batch` / `--chapters 41-50` 覆盖，`--max-chars` 调整紧凑目录预算。长书要并行时，先串行写第 1 批；之后每次补位派发前由父 agent 按目标批次重取目录，见下方「并行抽批」
 - 每批 10 章：优先一次 Read 本批合并原文 `<书目录>/chapters-batch/batch-NN.txt`（`chunk.py` 已按每批 10 章拼好，没有该文件时再逐章读 `chapters/ch-XXXX.txt`，四位补零）。合并原文里的 `===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 仍按单章内非空正文行从 1 数起（与 `chapters/` 单章文件完全一致），`quote` 只摘正文、不带分隔行。按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到；`briefs-NN` / `mentions-NN` 同理），错误必须当场修，非零退出码表示不可用；`--batch` 只查本批、只报本批问题，给子 agent 自检用；所有批次写完后由父 agent 用 `--all` 归口（`--all` 只给父 agent 用，校验 `batch-*.json`、`mentions-*.json` 与 `briefs-*.json`）。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；剧透词（伏笔 `content`、实体 `desc`、首现简介 `summary`）与 `power_history` 的 `note` 境界名同 `realm` id 对不上也在批次阶段给 warning/error，不等 merge 后 validate；批次残留 `desc` 报 `batch_desc_residual` warning。`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做正名/别名归并与 id 重映射；**地点 id** 可留空（`merge` 按规范地名确定性派生，同名跨批同 id），也可以照抄 `{{PLACES}}` 里的首次 id，但不要自造 slug 或 `p_new_001` 这类流水号——自造 id 撞车时 `lint_batch.py --all` 会报「地点 id 冲突」error，merge 会拒绝合并（详见 `batch_template.md`）；**伏笔 id** 同样可留空（`merge` 按 `content` 确定性派生），回收时照抄 `{{OPEN_FORESHADOWS}}` 里的 id，或留空靠内容相似度并回原条目

@@ -92,8 +92,8 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
     给了就按声明校验 collection 标签与图鉴字段。
     realms 是书根 realms.json（没有就 None）：给了就校验 power_history 的
     note 里写的境界名与 realm id 是否对得上。
-    attrs_rules 是书根 attrs.rules.txt（没有就 None）：给了就校验实体 attrs
-    键是否在声明的规范键/别名/通用键/临时键名单里。
+    attrs_rules 是书根 attrs.rules.txt（没有就 None）：给了就按封闭词表校验实体
+    attrs，写了词表外的键直接报 error。
     """
     attr_declared = _attr_declared_keys(attrs_rules) if attrs_rules else None
     has_catalog = known is not None
@@ -179,10 +179,10 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                     if isinstance(obj, dict):
                         for k in obj:
                             if k not in attr_declared:
-                                warn("attrs_key_undeclared",
-                                     f"实体 {ident or item.get('name') or '?'} 的 attrs "
-                                     f"键「{k}」未在 attrs.rules.txt 声明；"
-                                     "确认不是拼写错，或补进声明")
+                                err("attrs_key_undeclared",
+                                    f"实体 {ident or item.get('name') or '?'} 的 attrs "
+                                    f"键「{k}」不在 attrs.rules.txt 的规范键/临时键里；"
+                                    "改用已有规范键，或由父 agent 在规则文件里登记新键")
 
     # 引用解析的唯一出处：本批索引 + 目录索引（本批优先）。
     local = EntityIndex.from_batches([("", batch)])

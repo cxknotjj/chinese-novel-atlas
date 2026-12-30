@@ -123,7 +123,8 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         print(f"读入图鉴声明 {len(declaration['collections'])} 个（collections.json）")
     rules = load_rules(root)
     if rules:
-        print(f"读入属性键声明（{rules.get('schema')}）：规范键 {len(rules.get('canon') or [])} 个")
+        print(f"读入属性键词表（{rules.get('schema')}）：规范键 {len(rules.get('canon') or [])} 个 / "
+              f"临时键 {len(rules.get('transient') or [])} 个")
 
     # 合并前复查每批：lint_batch 的 error 直接拒绝合并（--allow-lint-errors 才放行）。
     # 只报 error，warning 不拦。跨批检查不随 --allow-lint-errors 放行。
@@ -200,7 +201,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if overrides:
         print(f"读入归并覆盖 {ov_path.name}")
 
-    # 属性键声明：在批次进入 absorb() 前归一同义键、剔除临时/废弃键，
+    # 属性键词表：在批次进入 absorb() 前剔除临时键与未声明键，
     # 之后的「同键新值覆盖旧值」按批次顺序自然得到最新值。
     if rules:
         batches = clean_batches(batches, rules)
