@@ -582,7 +582,13 @@ class MapEntryContractTest(unittest.TestCase):
             self.assertIn("project", info.stdout)
             levels = run_map("--book", str(FICTIONAL), "levels", cwd=td)
             self.assertEqual(levels.returncode, 0, levels.stdout + levels.stderr)
-            self.assertEqual(json.loads(levels.stdout)["global"], "M1")
+            self.assertIn("全局", levels.stdout)
+            self.assertIn("M1", levels.stdout)
+            with self.assertRaises(json.JSONDecodeError):
+                json.loads(levels.stdout)
+            levels_json = run_map("--book", str(FICTIONAL), "levels", "--json", cwd=td)
+            self.assertEqual(levels_json.returncode, 0, levels_json.stderr)
+            self.assertEqual(json.loads(levels_json.stdout)["levels"]["global"], "M1")
 
     def test_every_book_subcommand_requires_book(self):
         for sub in self.BOOK_SUBS:
@@ -615,6 +621,27 @@ class MapEntryContractTest(unittest.TestCase):
                     self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                     self.assertIn("map_layout", proc.stdout + proc.stderr)
             self.assertEqual(snapshot(book), before)
+
+
+class LevelsOutputTest(unittest.TestCase):
+    """levels 默认输出人读摘要；--json 才输出统一外壳。"""
+
+    def test_default_output_is_human_readable(self):
+        proc = run_map("--book", str(FICTIONAL), "levels")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("全局", proc.stdout)
+        self.assertIn("M1", proc.stdout)
+        self.assertIn("层", proc.stdout)
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(proc.stdout)
+
+    def test_json_output_carries_envelope_and_levels(self):
+        proc = run_map("--book", str(FICTIONAL), "levels", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        doc = json.loads(proc.stdout)
+        self.assertEqual(doc["command"], "atlas_map levels")
+        self.assertEqual(doc["levels"]["global"], "M1")
+        self.assertIn("layers", doc["levels"])
 
 
 class MapJsonEnvelopeTest(unittest.TestCase):

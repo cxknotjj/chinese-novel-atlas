@@ -61,6 +61,20 @@ def print_audit(report: dict) -> None:
     print(f"  {'结果':<13} {'通过' if not report['errors'] else '失败'} · 警告 {len(report['warnings'])} / 错误 {len(report['errors'])}")
 
 
+def print_levels(levels: dict) -> None:
+    print(f"  {'全局':<6} {levels.get('global', '—')}  {levels.get('reason', '')}".rstrip())
+    if "time_slices" in levels:
+        print(f"  {'切片':<6} {levels['time_slices']}")
+    layers = levels.get("layers") or []
+    if not layers:
+        print(f"  {'层':<6} 无")
+    for layer in layers:
+        name = layer.get("name") or layer.get("id") or "—"
+        lid = layer.get("id") or ""
+        suffix = f"（{lid}）" if lid and lid != name else ""
+        print(f"  {'层':<6} {name}{suffix}  {layer.get('level', '—')} · 方向/距离约束 {layer.get('direction_constraints', 0)}")
+
+
 def run_python(root: Path, script: str, extra: list[str], quiet: bool = False) -> None:
     """跑项目根下的另一个入口。quiet 时收起它的输出：--json 模式下 stdout 只能有一个 JSON。"""
     path = root / script
@@ -168,7 +182,7 @@ def cmd_levels(args) -> None:
     if args.json:
         emit_json("atlas_map levels", book, 0, levels=levels)
     else:
-        print(json.dumps(levels, ensure_ascii=False, indent=2))
+        print_levels(levels)
 
 
 def cmd_skeleton(args) -> None:

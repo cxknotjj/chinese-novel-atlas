@@ -127,6 +127,8 @@ python "<SKILL_DIR>/scripts/atlas_map.py" regen --book "<书目录>" --seed <种
 python "<SKILL_DIR>/scripts/atlas_map.py" levels --book "<书目录>"
 ```
 
+默认输出人读摘要（全局等级与原因、时态切片数、每层名称 / 等级 / 方向距离约束数）；需要机器解析时加 `--json`，分级结果在统一外壳的 `levels` 字段里。
+
 | 等级 | 条件 | 渲染行为 |
 |---|---|---|
 | **M0** | 没有地点，或只有地点索引、没有坐标/地图级别 | 只给地点列表；不画假地图 |
