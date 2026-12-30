@@ -696,7 +696,7 @@
       if (r.verified === false) tags.push(`待确认${r.origin ? ' · ' + r.origin : ''}`);
       rn.textContent = r.name + (tags.length ? `（${tags.join(' · ')}）` : '');
       step.querySelector('.rs').innerHTML =
-        `${st.length ? `${st.length} 个小阶` : '无细分'}${seen ? `<br>${seen} 条记录` : ''}`;
+        `${st.length ? `${st.length} 个小阶` : '无细分'}<br>${seen ? `${seen} 条记录` : '&nbsp;'}`;
       const barHost = step.querySelector('.rbar');
       if (st.length) {
         st.forEach((s, j) => {
