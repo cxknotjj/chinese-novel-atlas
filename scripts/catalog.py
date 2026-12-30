@@ -191,7 +191,7 @@ def _fixed_lines(data):
 
 
 def _attrs_rules_lines(data):
-    """书根有 attrs.rules.json 时附一段属性键约定（只列别名与临时键，不铺全部规范键）。"""
+    """书根有 attrs.rules.txt 时附一段属性键约定（只列别名与临时键，不铺全部规范键）。"""
     rules = data.get("rules")
     if not rules:
         return []
@@ -203,7 +203,7 @@ def _attrs_rules_lines(data):
     for c in rules.get("canon") or []:
         if c.get("kind") == "transient":
             transient.append(c["key"])
-    lines = ["属性键约定（attrs.rules.json）：只写已有规范键，不要临时造新键"]
+    lines = ["属性键约定（attrs.rules.txt）：只写已有规范键，不要临时造新键"]
     if aliases:
         lines.append("  别名归一：" + "；".join(aliases[:30]))
     if transient:

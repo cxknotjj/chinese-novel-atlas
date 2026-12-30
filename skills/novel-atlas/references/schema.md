@@ -705,13 +705,31 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
   - 存量书没有 `out/briefs-NN.json` 时，merge 保留既有批次 `desc` 合并；新式批次（同批号有 `briefs-NN.json`）里残留的 `desc` 在 merge 时清理。
 
-## attrs.rules.json 与 attrs_by_ch（可选）
+## attrs.rules.txt 与 attrs_by_ch（可选）
 
-书根 `attrs.rules.json`（schema `attrs-rules/1`）声明实体属性键的治理规则，防止自由 `attrs` 键越积越多：
+书根 `attrs.rules.txt`（首行 `# attrs-rules/1`）声明实体属性键的治理规则，防止自由 `attrs` 键越积越多。纯文本行格式，空行与 `#` 注释忽略，节可省略：
 
-- `canon`：规范键列表，每项 `{key, aliases, kind}`；`aliases` 在 merge 前归一到 `key`（如 `宗门→门派`、`境界→修为`）；`kind` 为 `stable`（稳定属性）或 `transient`（临时状态，合并时移除）。
-- `transient` / `drop`：临时状态键 / 废弃键，merge 时从 `attrs` 与快照中剔除。
-- `strict`（默认 false）：true 时未声明的键也剔除；否则保留（向后兼容），仅 `lint_batch.py` 对未声明键报 `attrs_key_undeclared`（warning）。
+```
+# attrs-rules/1
+[canon]
+门派 = 宗门, 宗派
+修为 = 境界、道行
+身份
+[transient]
+状态
+处境
+伤势 = 受伤
+[drop]
+旧键
+[strict]
+true
+```
+
+- `[canon]`：规范键一行一个；`key = alias1, alias2` 声明别名（分隔符 `,` / `，` / `、`），merge 前把别名归一到 `key`（如 `宗门→门派`、`境界→修为`）。不带别名的行即 `kind: "stable"` 规范键。
+- `[transient]`：临时状态键；裸键进临时键黑名单（合并时移除），带 `= 别名` 的行是 `kind: "transient"` 的规范键（别名一并归一并移除）。
+- `[drop]`：废弃键，合并时从 `attrs` 与快照中剔除；不支持别名。
+- `[strict]`：`true` / `false`（缺省 false）；true 时未声明的键也剔除，否则保留（向后兼容），仅 `lint_batch.py` 对未声明键报 `attrs_key_undeclared`（warning）。
+- 解析报错带行号（未知节、重复节/键、空键/空别名、`drop` 带别名、`[strict]` 非布尔等）；旧 `attrs.rules.json` 不再读取，若书里只有旧文件会报错提示迁移。
 - merge 阶段：批次实体 `attrs` 进入 `absorb()` 前按 `canon` 归一并剔除临时/废弃键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
 - 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无声明书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有声明时把「属性键约定」（别名归一与临时键名单）附在「已登场实体目录」末尾。
 

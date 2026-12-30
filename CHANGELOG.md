@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.51.0 — 2026-12-30
+
+**属性键规则改为纯文本行格式 `attrs.rules.txt`，不再读取旧 `attrs.rules.json`。**
+
+- `attrs_rules.py`：`RULES_FILE = "attrs.rules.txt"`，新增 `parse_rules_text(text)` 返回 `(rules, problems)`；文本首行 `# attrs-rules/1`，分节 `[canon]` / `[transient]` / `[drop]` / `[strict]`，`key = alias1, alias2`（分隔符 `,` / `，` / `、`），`[transient]` 带 `=` 的行为 `kind=transient` 规范键；解析后仍组装原规则 dict，下游归一/剔除/快照/lint/catalog 逻辑不变。解析报错带「第 N 行」，`load_rules` 汇总退出。
+- 旧格式不兼容：书里只有 `attrs.rules.json` 时 `load_rules` 直接报错提示转换或删除，不静默丢规则。
+- 文案与文档同步到 `attrs.rules.txt`：`catalog.py` 属性键约定头、`diagnostics.py` / `lint.py` / `merge/pipeline.py` 提示、`batch_template.md`、`schema.md`（新格式示例与字段说明）、`error-codes.md`、`功能文档.md`。
+- 样例书 `output/凡人修仙传` 规则迁移为 `attrs.rules.txt`（475 规范键 + 11 临时键 + 2 别名，15,181 → 1,684 chars），解析结果与旧 JSON 逐项等价比对通过；旧文件备份到 `.tmp/old-attrs-rules/`。
+
 ## 4.50.0 — 2026-12-29
 
 **地图标记简化：下线 `atlas.markers`，符号改由 `places[].type` 推导，`nodes[].marker` 仅保留 `none`；地点 overrides 支持人工 `type`。**

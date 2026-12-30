@@ -1,19 +1,21 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/attrs_rules.py 生成，请勿手改。
-"""声明式属性键治理：书级 attrs.rules.json 的解析、归一、剔除与按章快照。
+"""声明式属性键治理：书级 attrs.rules.txt 的解析、归一、剔除与按章快照。
 
 attrs 是自由键值对象，merge 的 absorb() 只增不删，导致同义键/临时状态键长期堆积。
-把规则落在书根 `attrs.rules.json`（schema `attrs-rules/1`），merge 前按声明归一/剔除、
+把规则落在书根 `attrs.rules.txt`（首行 `# attrs-rules/1`），merge 前按声明归一/剔除、
 merge 后派生 `attrs_by_ch`，重跑可复现；无声明书行为完全不变。
 
-- `canon`：规范键声明，每项 `{key, aliases, kind}`；`kind` 为 stable/transient。
-- `transient`：临时状态键黑名单（某章区间的当下状态，不该进全书视角 attrs）。
-- `drop`：彻底废弃键（不进任何输出）。
-- `strict`：true 时未声明键也剔除（默认 false，保留以兼容既有自由字段）。
+文本行格式（空行与 `#` 注释忽略，节可省略）：
+
+- `[canon]`：规范键一行一个，`key = alias1, alias2` 声明别名；`kind` 为 stable。
+- `[transient]`：临时键；裸键进临时键黑名单，`key = alias` 为 `kind=transient` 的规范键。
+- `[drop]`：彻底废弃键（不支持别名）。
+- `[strict]`：`true` / `false`，缺省 false；true 时未声明键也剔除。
 """
 
 from __future__ import annotations
 
-import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -21,16 +23,130 @@ from .batches import batch_index, batch_range
 from .collections import GENERIC_ATTR_KEYS
 from .names import norm
 
-RULES_FILE = "attrs.rules.json"
+RULES_FILE = "attrs.rules.txt"
+LEGACY_RULES_FILE = "attrs.rules.json"
 RULES_SCHEMA = "attrs-rules/1"
+HEADER_LINE = f"# {RULES_SCHEMA}"
+SECTIONS = ("canon", "transient", "drop", "strict")
 KINDS = ("stable", "transient")
+_ALIAS_SEP = re.compile(r"[,，、]")
 
 
-def _read_json(path: Path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        raise SystemExit(f"{path} 读不出来（{e}）。先修好或移走这个文件，再重跑")
+def _split_entry(line):
+    """拆 `key = alias1, alias2`；返回 `(key, aliases, error)`，error 为 `缺少键名` / `别名不能为空`。"""
+    left, _, right = line.partition("=")
+    key = left.strip()
+    if not key:
+        return None, None, "缺少键名"
+    if not right.strip():
+        return key, None, "别名不能为空"
+    aliases = [a.strip() for a in _ALIAS_SEP.split(right.strip())]
+    if any(not a for a in aliases):
+        return key, None, "别名不能为空"
+    return key, aliases, None
+
+
+def parse_rules_text(text):
+    """解析文本规则，返回 `(rules, problems)`；problems 每条带 `第 N 行：`。"""
+    lines = text.splitlines()
+    first_idx = next((i for i, ln in enumerate(lines) if ln.strip()), None)
+    if first_idx is None or lines[first_idx].strip() != HEADER_LINE:
+        n = 1 if first_idx is None else first_idx + 1
+        return None, [f"第 {n} 行：首行应为 {HEADER_LINE}"]
+
+    problems = []
+    canon = []
+    transient = []
+    drop = []
+    strict = False
+    seen_keys = set()
+    seen_sections = set()
+    strict_lines = 0
+    section = None
+
+    def dup(key, lineno):
+        if key in seen_keys:
+            problems.append(f"第 {lineno} 行：键「{key}」重复")
+            return True
+        seen_keys.add(key)
+        return False
+
+    for idx in range(first_idx + 1, len(lines)):
+        lineno = idx + 1
+        raw = lines[idx].strip()
+        if not raw or raw.startswith("#"):
+            continue
+        if raw.startswith("["):
+            name = raw[1:-1].strip() if raw.endswith("]") else raw[1:].strip()
+            if name not in SECTIONS:
+                problems.append(f"第 {lineno} 行：未知节 [{name}]")
+                section = None
+                continue
+            if name in seen_sections:
+                problems.append(f"第 {lineno} 行：节 [{name}] 重复")
+                section = None
+                continue
+            seen_sections.add(name)
+            section = name
+            continue
+        if section is None:
+            problems.append(f"第 {lineno} 行：内容不在任何节内")
+            continue
+        if section == "canon":
+            if "=" in raw:
+                key, aliases, err = _split_entry(raw)
+                if err:
+                    problems.append(f"第 {lineno} 行：{err}")
+                    continue
+                if dup(key, lineno):
+                    continue
+                canon.append({"key": key, "aliases": aliases, "kind": "stable"})
+            else:
+                key = raw
+                if dup(key, lineno):
+                    continue
+                canon.append({"key": key, "kind": "stable"})
+        elif section == "transient":
+            if "=" in raw:
+                key, aliases, err = _split_entry(raw)
+                if err:
+                    problems.append(f"第 {lineno} 行：{err}")
+                    continue
+                if dup(key, lineno):
+                    continue
+                canon.append({"key": key, "aliases": aliases, "kind": "transient"})
+            else:
+                key = raw
+                if dup(key, lineno):
+                    continue
+                transient.append(key)
+        elif section == "drop":
+            if "=" in raw:
+                problems.append(f"第 {lineno} 行：drop 不支持别名")
+                continue
+            key = raw
+            if dup(key, lineno):
+                continue
+            drop.append(key)
+        elif section == "strict":
+            strict_lines += 1
+            if strict_lines > 1:
+                problems.append(f"第 {lineno} 行：[strict] 只能写一行")
+                continue
+            if raw not in ("true", "false"):
+                problems.append(f"第 {lineno} 行：[strict] 只能写 true / false")
+                continue
+            strict = raw == "true"
+
+    if problems:
+        return None, problems
+    return {
+        "schema": RULES_SCHEMA,
+        "canon": canon,
+        "transient": transient,
+        "drop": drop,
+        "strict": strict,
+    }, []
 
 
 def validate_rules(data) -> list[str]:
@@ -73,15 +189,25 @@ def validate_rules(data) -> list[str]:
 
 
 def load_rules(root):
-    """读 `<书>/attrs.rules.json`；不存在返回 None，坏文件直接停。"""
-    p = Path(root) / RULES_FILE
+    """读 `<书>/attrs.rules.txt`；不存在返回 None，只有旧 json 或文本有坏行直接停。"""
+    root = Path(root)
+    p = root / RULES_FILE
     if not p.is_file():
+        if (root / LEGACY_RULES_FILE).is_file():
+            raise SystemExit(
+                f"发现旧的 {LEGACY_RULES_FILE}：规则文件已改为 {RULES_FILE}，请转换或删除旧文件")
         return None
-    data = _read_json(p)
-    problems = validate_rules(data)
+    try:
+        text = p.read_text(encoding="utf-8")
+    except OSError as e:
+        raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑")
+    rules, problems = parse_rules_text(text)
     if problems:
         raise SystemExit(f"{RULES_FILE} 声明有问题：\n  - " + "\n  - ".join(problems))
-    return data
+    problems = validate_rules(rules)
+    if problems:
+        raise SystemExit(f"{RULES_FILE} 声明有问题：\n  - " + "\n  - ".join(problems))
+    return rules
 
 
 def build_alias_map(rules):

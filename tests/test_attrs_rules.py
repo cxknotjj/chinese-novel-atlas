@@ -1,7 +1,7 @@
-"""attrs.rules.json 声明式属性治理：键归一、临时键剔除、attrs_by_ch 快照与 merge/lint 回归。
+"""attrs.rules.txt 声明式属性治理：文本解析、键归一、临时键剔除、attrs_by_ch 快照与 merge/lint 回归。
 
-覆盖：声明校验、clean_attrs 归一/剔除/严格模式、按章快照同键覆盖、lint 未声明键提示、
-merge 端到端（有声明归一与快照、无声明行为不变、重跑字节一致）、cutoff 按进度投影。
+覆盖：文本格式解析与报错、声明校验、clean_attrs 归一/剔除/严格模式、按章快照同键覆盖、
+lint 未声明键提示、merge 端到端（有声明归一与快照、无声明行为不变、重跑字节一致）、cutoff 按进度投影。
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.attrs_rules import (attach_attrs_by_ch, clean_attrs,  # noqa: E402
-                                     derive_attrs_by_ch, load_rules,
+                                     derive_attrs_by_ch, load_rules, parse_rules_text,
                                      suggest_candidates, validate_rules)
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from novel_atlas.lint import check  # noqa: E402
@@ -41,7 +41,81 @@ def rules_fixture():
         ],
         "transient": ["状态", "处境"],
         "drop": [],
+        "strict": False,
     }
+
+
+def rules_text():
+    return (
+        "# attrs-rules/1\n"
+        "[canon]\n"
+        "门派 = 宗门\n"
+        "修为 = 境界\n"
+        "身份\n"
+        "[transient]\n"
+        "状态\n"
+        "处境\n"
+    )
+
+
+class ParseRulesTextTest(unittest.TestCase):
+    def test_full_text_parses_to_rule_dict(self):
+        text = (
+            "# attrs-rules/1\n"
+            "# 注释行\n"
+            "\n"
+            "[canon]\n"
+            "门派 = 宗门, 宗派\n"
+            "修为 = 境界、道行\n"
+            "身份\n"
+            "[transient]\n"
+            "状态\n"
+            "伤势 = 受伤\n"
+            "[drop]\n"
+            "旧键\n"
+            "[strict]\n"
+            "true\n"
+        )
+        got, problems = parse_rules_text(text)
+        self.assertEqual(problems, [])
+        self.assertEqual(got, {
+            "schema": "attrs-rules/1",
+            "canon": [
+                {"key": "门派", "aliases": ["宗门", "宗派"], "kind": "stable"},
+                {"key": "修为", "aliases": ["境界", "道行"], "kind": "stable"},
+                {"key": "身份", "kind": "stable"},
+                {"key": "伤势", "aliases": ["受伤"], "kind": "transient"},
+            ],
+            "transient": ["状态"],
+            "drop": ["旧键"],
+            "strict": True,
+        })
+
+    def test_minimal_text_matches_fixture(self):
+        got, problems = parse_rules_text(rules_text())
+        self.assertEqual(problems, [])
+        self.assertEqual(got, rules_fixture())
+
+    def test_problem_lines_are_reported(self):
+        cases = [
+            ("[canon]\n身份\n", "首行"),
+            ("# attrs-rules/2\n[canon]\n身份\n", "首行"),
+            ("# attrs-rules/1\n身份\n", "不在任何节"),
+            ("# attrs-rules/1\n[foo]\n身份\n", "未知节"),
+            ("# attrs-rules/1\n[canon]\n身份\n[canon]\n门派\n", "重复"),
+            ("# attrs-rules/1\n[canon]\n身份\n身份\n", "重复"),
+            ("# attrs-rules/1\n[canon]\n= 宗门\n", "缺少键名"),
+            ("# attrs-rules/1\n[canon]\n门派 = \n", "别名不能为空"),
+            ("# attrs-rules/1\n[canon]\n门派 = 宗门,\n", "别名不能为空"),
+            ("# attrs-rules/1\n[drop]\n旧键 = 别\n", "不支持别名"),
+            ("# attrs-rules/1\n[strict]\nyes\n", "true / false"),
+            ("# attrs-rules/1\n[strict]\ntrue\nfalse\n", "只能写一行"),
+        ]
+        for text, keyword in cases:
+            with self.subTest(text=text):
+                _, problems = parse_rules_text(text)
+                self.assertTrue(any(keyword in p for p in problems), problems)
+                self.assertTrue(any("第 " in p for p in problems), problems)
 
 
 class ValidateRulesTest(unittest.TestCase):
@@ -71,6 +145,29 @@ class ValidateRulesTest(unittest.TestCase):
     def test_load_rules_absent_returns_none(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(load_rules(Path(tmp)))
+
+    def test_load_rules_reads_text_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "attrs.rules.txt").write_text(rules_text(), encoding="utf-8")
+            self.assertEqual(load_rules(Path(tmp)), rules_fixture())
+
+    def test_load_rules_rejects_bad_text_with_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "attrs.rules.txt").write_text(
+                "# attrs-rules/1\n[canon]\n身份\n身份\n", encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                load_rules(Path(tmp))
+            self.assertIn("第 4 行", str(ctx.exception))
+
+    def test_load_rules_rejects_legacy_json_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "attrs.rules.json").write_text(
+                json.dumps(rules_fixture(), ensure_ascii=False), encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                load_rules(Path(tmp))
+            msg = str(ctx.exception)
+            self.assertIn("attrs.rules.json", msg)
+            self.assertIn("attrs.rules.txt", msg)
 
 
 class CleanAttrsTest(unittest.TestCase):
@@ -188,7 +285,7 @@ class LintTest(unittest.TestCase):
         errs, warns = check(self._batch({"身份": "甲", "外观": "白衣"}), {},
                             None, attrs_rules=rules_fixture())
         self.assertEqual(errs, [])
-        self.assertTrue(any("外观" in w and "attrs.rules.json" in w for w in warns), warns)
+        self.assertTrue(any("外观" in w and "attrs.rules.txt" in w for w in warns), warns)
 
     def test_declared_alias_transient_and_generic_do_not_warn(self):
         errs, warns = check(self._batch({"身份": "甲", "宗门": "某宗", "状态": "伤",
@@ -238,8 +335,7 @@ class MergeE2ETest(unittest.TestCase):
         (out / "batch-01.json").write_text(json.dumps(b1, ensure_ascii=False), encoding="utf-8")
         (out / "batch-02.json").write_text(json.dumps(b2, ensure_ascii=False), encoding="utf-8")
         if rules:
-            (root / "attrs.rules.json").write_text(
-                json.dumps(rules_fixture(), ensure_ascii=False, indent=2), encoding="utf-8")
+            (root / "attrs.rules.txt").write_text(rules_text(), encoding="utf-8")
 
     def test_merge_applies_rules_and_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:

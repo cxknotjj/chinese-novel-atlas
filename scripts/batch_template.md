@@ -22,7 +22,7 @@
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
 7. **简介与属性按进度分层**：分析期批次**不再写 `desc`**；本批首次登场的条目把首现简介写进同批号 `out/briefs-NN.json`（依据本批 10 章内已知信息，`ch = first_ch`、`window = [first_ch, first_ch]`、≤100 字）；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成并写入实体 `desc`（≤150 字）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
-9. **`attrs` 键按声明写**：有 `attrs.rules.json` 时只写规范键或别名；临时状态键会被 merge 移除。
+9. **`attrs` 键按声明写**：有 `attrs.rules.txt` 时只写规范键或别名；临时状态键会被 merge 移除。
 
 ## 本书已确认的境界体系（权威；只能在给定 id 上填 power_history，不得新建或修改境界）
 

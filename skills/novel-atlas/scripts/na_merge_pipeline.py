@@ -225,7 +225,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if rules:
         n_snap = attach_attrs_by_ch(ents, snap_batches, rules, id_map, name_map)
         if n_snap:
-            print(f"  按章属性快照 {n_snap} 个实体（attrs.rules.json）")
+            print(f"  按章属性快照 {n_snap} 个实体（attrs.rules.txt）")
     rels = merge_relations(batches, index)
     # 伏笔先合并：章节的 new_foreshadows 要用它的「旧 id → 最终 id」映射。
     fores, foreshadow_map = merge_foreshadows(
