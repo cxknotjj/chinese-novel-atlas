@@ -1,28 +1,7 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/validate/realms.py 生成，请勿手改。
-"""境界体系：first_ch 分组、attrs.修为 自洽、规则5 可比域、规则6 战力时间线。"""
+"""境界体系：attrs.修为 自洽、规则5 可比域、规则6 战力时间线。"""
 
 from __future__ import annotations
-
-
-def check_first_ch_groups(data, report):
-    """同一章里出现 ≥3 个境界共享 first_ch，通常是「本界共分炼气/筑基/…」
-    这类体系总述句，不是覆盖错误；逐个告警只会刷屏。汇总成一条即可。
-    """
-    realm_groups = {}
-    for r in data.get("realms") or []:
-        fc = r.get("first_ch")
-        if not isinstance(fc, int):
-            continue
-        realm_groups.setdefault(fc, []).append(str(r.get("name") or r.get("id") or ""))
-    for fc, names in sorted(realm_groups.items()):
-        if len(names) < 2:
-            continue
-        if len(names) >= 3:
-            report.warn("字段", f"{len(names)} 个境界同为 first_ch={fc}（{('、'.join(names[:4]))}…），"
-                                "多半是境界体系总述句；若为误填请逐个核对")
-        else:
-            report.warn("字段", f"境界 {names[1]} 与 {names[0]} "
-                                f"同为 first_ch={fc}，检查首现章是否被后期信息覆盖")
 
 
 def check_attrs_realm(data, report):

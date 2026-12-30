@@ -24,7 +24,7 @@ ORDER = [
     "schema.check_top", "schema.check_ids",
     "refs.check_relation_refs", "refs.check_place_refs",
     "places.check_levels", "places.check_first_ch",
-    "realms.check_first_ch_groups", "refs.check_entity_parents",
+    "refs.check_entity_parents",
     "realms.check_attrs_realm", "schema.check_group_attrs",
     "schema.check_relation_enums", "schema.check_ranges",
     "realms.check_families", "realms.check_power_timeline",

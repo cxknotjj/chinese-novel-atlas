@@ -140,7 +140,7 @@ class EntityParentClosureTest(unittest.TestCase):
 
 
 class RealmFirstChapterTest(unittest.TestCase):
-    def test_three_realms_same_ch_summarized(self):
+    def test_shared_first_ch_no_longer_warns(self):
         data = {
             "meta": {"title": "测试", "chapters": 10, "chars": 1000,
                      "coverage": {"chapters_done": 10}},
@@ -158,12 +158,7 @@ class RealmFirstChapterTest(unittest.TestCase):
         rep = Report()
         validate(data, rep)
         warns = [w[1] if isinstance(w, tuple) else w for w in rep.warnings]
-        realm_warns = [w for w in warns if "first_ch" in str(w) and "境界" not in str(w) or
-                       (isinstance(w, str) and "个境界同为" in w)]
-        # 只应有一条汇总，不是三条逐条告警
-        summary = [w for w in warns if "个境界同为 first_ch=1" in str(w)]
-        self.assertEqual(len(summary), 1, rep.warnings)
-        self.assertFalse(any("境界 筑基 与 炼气 同为" in w for w in warns), rep.warnings)
+        self.assertFalse(any("first_ch" in str(w) for w in warns), rep.warnings)
 
 
 if __name__ == "__main__":

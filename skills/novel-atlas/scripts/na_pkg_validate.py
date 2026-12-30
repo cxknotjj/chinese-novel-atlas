@@ -31,7 +31,6 @@ def validate(data, report, chunk_meta=None, book=None):
     # 地理类型与地点首现章
     places.check_levels(data, report, index)
     places.check_first_ch(data, report, index)
-    realms.check_first_ch_groups(data, report)
     refs.check_entity_parents(data, report, index)
     # 境界轨迹与阵营字段自洽
     realms.check_attrs_realm(data, report)

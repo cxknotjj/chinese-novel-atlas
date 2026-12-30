@@ -110,7 +110,7 @@ def test_validate_warns_first_ch():
     validate(data, rep)
     msgs = " ".join(m for _, m in rep.warnings)
     assert p["id"] in msgs and "first_ch" in msgs
-    assert "同为 first_ch" in msgs
+    assert "同为 first_ch" not in msgs
 
 
 def test_anomaly_disabled_reason():
