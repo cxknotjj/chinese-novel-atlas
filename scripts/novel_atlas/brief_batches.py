@@ -87,3 +87,42 @@ def collect_brief_entries(batches, upto: int | None = None) -> list[dict]:
                     if isinstance(fc_new, int) and (not isinstance(fc_old, int) or fc_new < fc_old):
                         old["first_ch"] = fc_new
     return list(by_id.values())
+
+
+def group_brief_targets(entries):
+    """去重条目列表按 `first_ch` 归批：`{批号: [entry, ...]}`。"""
+    from .batches import batch_of_chapter
+
+    out: dict[int, list[dict]] = {}
+    for entry in entries or []:
+        fc = entry.get("first_ch")
+        if not isinstance(fc, int) or isinstance(fc, bool) or fc <= 0:
+            continue
+        out.setdefault(batch_of_chapter(fc), []).append(entry)
+    for items in out.values():
+        items.sort(key=lambda e: (e.get("first_ch") or 0, str(e.get("id"))))
+    return out
+
+
+def brief_targets(batches):
+    """全书去重条目按 `first_ch` 归批：`{批号: [entry, ...]}`（entry 带 id/name/first_ch/_domain）。"""
+    return group_brief_targets(collect_brief_entries(batches))
+
+
+def brief_targets_for(entries, batch_index):
+    """单批的首现简介目标条目（`entries` 为 collect_brief_entries 的结果）。"""
+    return list(group_brief_targets(entries).get(batch_index, []))
+
+
+def is_legacy_brief_book(batches, has_briefs):
+    """无任何 briefs-NN.json 且批次仍有残留 desc 的存量书：跳过首现简介完整性校验。"""
+    if has_briefs:
+        return False
+    for _name, batch in batches or []:
+        if not isinstance(batch, dict):
+            continue
+        for key in ("entities", "places", "concepts"):
+            for item in batch.get(key) or []:
+                if isinstance(item, dict) and item.get("desc"):
+                    return True
+    return False

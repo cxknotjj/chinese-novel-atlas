@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.53.0 — 2026-12-30
+
+**首现简介完整性校验：缺失首现 brief 报 error（bug #96 关闭）。**
+
+- 新增 `brief_targets` / `brief_targets_for` / `group_brief_targets`（`brief_batches.py`）：全书去重后的 entities / places / concepts 按 `first_ch` 归批（`batch_of_chapter`），得到每批必须覆盖的首现条目；新增 `is_legacy_brief_book`：整本书无任何 `briefs-NN.json` 且批次仍有残留 `desc` 视为 legacy，跳过完整性校验。
+- `lint.py::check_brief_batch`：条目解析改用全书 `entries`（去掉 `upto` 限制，老书“后写条目、早 first_ch”可在首现章段批次补写首现简介）；新增覆盖校验，本批目标条目缺检查点报 `brief_missing_checkpoint`（error，聚合文案列前 5 条 + 总数）；新增 `check_brief_missing` 处理整份 `briefs-NN.json` 缺失；`diagnostics.py` 登记新错误码并同步 `error-codes.md`。
+- 拦截入口：`lint_batch.py --batch briefs-NN`、`--all`（含无 briefs 文件的批次）、`merge.py` 合并前复查一致报 error / 拒绝合并；`--batch batch-NN` 不变。
+- 文档同步 `brief.md` §1.5、`analyze.md` 第 3 步、`schema.md` 首现简介批次生成块（`contracts.py`）；`bug.md` #96 移除。
+- 方案见 `design/scripts/20261230-brief-completeness.active.md`。
+
 ## 4.52.0 — 2026-12-30
 
 **属性键规则收敛为封闭词表：只留 `[canon]` + `[transient]`，未声明键报 error，抽取前必建规则。**

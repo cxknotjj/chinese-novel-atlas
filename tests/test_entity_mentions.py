@@ -298,6 +298,9 @@ class MentionCliAndMergeTest(unittest.TestCase):
         }
         (out / "batch-01.json").write_text(json.dumps(b1, ensure_ascii=False), encoding="utf-8")
         derived = entity_id("甲修", "character")
+        (out / "briefs-01.json").write_text(json.dumps({"briefs": [
+            {"entity": derived, "ch": 1, "window": [1, 1], "summary": "甲修初登场"},
+        ]}, ensure_ascii=False), encoding="utf-8")
         (out / "mentions-01.json").write_text(json.dumps({"mentions": [
             {"entity": "甲修", "match": "name", "coords": ["ch1:p1"]},
             {"entity": derived, "match": "name", "coords": ["ch1:p1"]},

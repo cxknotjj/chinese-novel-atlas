@@ -43,10 +43,11 @@ from novel_atlas.book import (add_book, add_json, batch_file, book_of,  # noqa: 
 from novel_atlas.attrs_rules import load_rules  # noqa: E402
 from novel_atlas.batches import batch_index, load_batches  # noqa: E402
 from novel_atlas.brief_batches import (brief_batch_files, brief_batch_index,  # noqa: E402
-                                       collect_brief_entries)
+                                       brief_targets, collect_brief_entries,
+                                       is_legacy_brief_book)
 from novel_atlas.collections import load_declaration  # noqa: E402
-from novel_atlas.lint import (check, check_brief_batch, check_cross_batch,  # noqa: E402
-                              check_mentions)
+from novel_atlas.lint import (check, check_brief_batch, check_brief_missing,  # noqa: E402
+                              check_cross_batch, check_mentions)
 from novel_atlas.mentions import mention_batch_files, mention_batch_index  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 
@@ -175,18 +176,33 @@ def main():
 
         # 分析期首现简介批次 briefs-NN.json：与主批次同批号，引用三类域。
         known_all = EntityIndex.from_batches(pairs, include_domains=True)
-        for bnum, bpath in brief_batch_files(book / "out"):
+        all_entries = collect_brief_entries(pairs)
+        bfiles = brief_batch_files(book / "out")
+        seen_bnums = set()
+        for bnum, bpath in bfiles:
+            seen_bnums.add(bnum)
             doc = read_json(bpath)
-            entries = collect_brief_entries(pairs, upto=bnum)
             records = []
             errs, warns = check_brief_batch(doc, meta, chapters_dir, records,
-                                            known=known_all, entries=entries,
+                                            known=known_all, entries=all_entries,
                                             batch_index=bnum)
             if errs:
                 log.append(bpath.stem, bpath, records)
             all_errors.extend(f"{bpath.name}: {e}" for e in errs)
             all_warnings.extend(f"{bpath.name}: {w}" for w in warns)
             rows.append({"batch": bpath.name, "errors": len(errs), "warnings": len(warns)})
+        # 本批有首现条目但整份 briefs-NN.json 缺失：非 legacy 书直接报 error。
+        if not is_legacy_brief_book(pairs, bool(bfiles)):
+            for bnum, targets in sorted(brief_targets(pairs).items()):
+                if bnum in seen_bnums or not targets:
+                    continue
+                records = []
+                errs = check_brief_missing(all_entries, bnum, records)
+                if errs:
+                    fname = f"briefs-{bnum:02d}.json"
+                    log.append(fname[:-5], None, records)
+                    all_errors.extend(f"{fname}: {e}" for e in errs)
+                    rows.append({"batch": fname, "errors": len(errs), "warnings": 0})
 
         # 跨批一致性：单批都合法、合起来才暴露的问题（id 撞车、parent 悬空）。
         cross_errors, cross_warnings = check_cross_batch(pairs)
@@ -234,7 +250,7 @@ def main():
         mode = "mention"
     elif bnum is not None:
         known_all = EntityIndex.from_batches(pairs, include_domains=True)
-        entries = collect_brief_entries(pairs, upto=bnum)
+        entries = collect_brief_entries(pairs)
         errors, warnings = check_brief_batch(batch, meta, chapters_dir, records,
                                              known=known_all, entries=entries,
                                              batch_index=bnum)

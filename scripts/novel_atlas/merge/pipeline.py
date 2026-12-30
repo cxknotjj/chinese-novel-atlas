@@ -19,12 +19,14 @@ from pathlib import Path
 from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
 from ..batches import batch_index, batch_sort_key, load_batches
 from ..book import read_meta
-from ..brief_batches import collect_brief_entries, read_brief_docs
+from ..brief_batches import (brief_targets, collect_brief_entries,  # noqa: E402
+                             is_legacy_brief_book, read_brief_docs)
 from ..briefs import (STORE_FILENAME, apply_profiles_to_entities,
                       remap_profiles_for_merge, serialize_brief_store,
                       split_brief_store)
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
 from ..lint import (check as _lint_check, check_brief_batch as _briefs_lint,
+                    check_brief_missing as _briefs_missing_lint,
                     check_cross_batch as _cross_check,
                     check_mentions as _mentions_lint)
 from ..mentions import read_mention_docs
@@ -167,15 +169,23 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             problems.append((f"mentions-{mnum}.json", errs))
 
     # 首现简介批次 briefs-NN.json：与主批次同套 lint 规则，有 error 拒绝合并。
-    if brief_docs:
-        known_all = EntityIndex.from_batches(batches, include_domains=True)
-        for bnum, bname, bdoc in brief_docs:
-            entries = collect_brief_entries(batches, upto=bnum)
-            errs, _ = _briefs_lint(
-                bdoc, cm, chapters_dir if chapters_dir.is_dir() else None, None,
-                known=known_all, entries=entries, batch_index=bnum)
+    # 本批有首现条目但整份 briefs-NN.json 缺失时同样报 error（legacy 书除外）。
+    brief_nums = {num for num, _name, _doc in brief_docs}
+    known_all = EntityIndex.from_batches(batches, include_domains=True)
+    all_entries = collect_brief_entries(batches)
+    for bnum, bname, bdoc in brief_docs:
+        errs, _ = _briefs_lint(
+            bdoc, cm, chapters_dir if chapters_dir.is_dir() else None, None,
+            known=known_all, entries=all_entries, batch_index=bnum)
+        if errs:
+            problems.append((bname, errs))
+    if not is_legacy_brief_book(batches, bool(brief_docs)):
+        for bnum, targets in sorted(brief_targets(batches).items()):
+            if bnum in brief_nums or not targets:
+                continue
+            errs = _briefs_missing_lint(all_entries, bnum)
             if errs:
-                problems.append((bname, errs))
+                problems.append((f"briefs-{bnum:02d}.json", errs))
     if problems:
         if allow_lint_errors:
             print(f"批次复查：{len(problems)} 个批次有 lint error，"

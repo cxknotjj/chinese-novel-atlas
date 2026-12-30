@@ -870,7 +870,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 ### 首现简介批次 `out/briefs-NN.json`（与 batch-NN 同批号同一步产出）
 
 顶层为 `{"briefs": [...]}`。只为本批首次登场的 entities / places / concepts 各写一条
-首现检查点（`ch == first_ch`、`window == [ch, ch]`）；同名跨域可写 `entity:` / `place:` / `concept:` 前缀；分析期批次不写 `desc`。
+首现检查点（`ch == first_ch`、`window == [ch, ch]`）；每批 `first_ch` 落在本批章段的条目必须全覆盖，缺条目或整份文件缺失 lint 报 `brief_missing_checkpoint` error、merge 拒绝合并；同名跨域可写 `entity:` / `place:` / `concept:` 前缀；分析期批次不写 `desc`。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |

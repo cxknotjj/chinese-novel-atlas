@@ -24,6 +24,7 @@ from .places_taxonomy import type_level as place_type_level
 from .refs import ENTITY_FORMS, EntityIndex, resolve_value, spec_for
 from .spoilers import first_spoiler_mark
 from .briefs.core import CP_KEYS, CP_REQUIRED
+from .brief_batches import brief_targets_for
 
 CONFIDENCE_LEVELS = set(CONFIDENCE_RANK)
 ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -771,6 +772,29 @@ def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=N
     return result()
 
 
+def _missing_brief_msg(targets, batch_index, *, file_missing):
+    shown = targets[:5]
+    names = "、".join(f"{t.get('name') or t['id']}({t['id']})" for t in shown)
+    more = f" 等 {len(targets)} 条" if len(targets) > 5 else ""
+    if file_missing:
+        head = f"out/briefs-{batch_index:02d}.json 不存在，缺 {len(targets)} 条首现简介："
+    else:
+        head = f"本批首现条目缺少首现简介 {len(targets)} 条（写进 out/briefs-{batch_index:02d}.json）："
+    return head + names + more
+
+
+def check_brief_missing(entries, batch_index, records=None):
+    """本批有首现目标但整份 briefs-NN.json 缺失时的完整性报错。"""
+    report = Report()
+    targets = brief_targets_for(entries or [], batch_index)
+    if targets:
+        report.err("brief_missing_checkpoint",
+                   _missing_brief_msg(targets, batch_index, file_missing=True))
+    if records is not None:
+        records.extend(report.records())
+    return report.messages(LEVEL_ERROR)
+
+
 def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries=None,
                       batch_index=None):
     """校验分析期首现简介批次 `out/briefs-NN.json`（与主批次同批号同一步产出）。
@@ -778,7 +802,9 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
     - 顶层 `{"briefs": [...]}`，每条只含检查点字段（不接受 desc / quote 等）；
     - entity 引用三类域（entities / places / concepts）的 id 或唯一正名；
     - `ch == first_ch` 且落在本批章段内，`window == [ch, ch]`；
-    - summary 非空、≤100 字、无回收期措辞；coords 只写 ≤ ch 的段落号或省略。
+    - summary 非空、≤100 字、无回收期措辞；coords 只写 ≤ ch 的段落号或省略；
+    - 完整性：`entries`（全书去重条目）中 `first_ch` 落在本批章段内的条目必须都有检查点，
+      缺条目报 `brief_missing_checkpoint`。
     返回 (errors, warnings)。
     """
     report = Report()
@@ -802,6 +828,7 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
             info_by_id[str(entry["id"])] = entry
     rng = batch_range(batch_index) if isinstance(batch_index, int) and batch_index > 0 else None
     seen: set[tuple[str, int]] = set()
+    covered: set[tuple[str, int]] = set()
     for bi, item in enumerate(doc["briefs"]):
         where = f"briefs[{bi}]"
         if not isinstance(item, dict):
@@ -834,11 +861,7 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
         if ch_ok and rng is not None and not (rng[0] <= ch <= rng[1]):
             err("brief_out_of_batch",
                 f"{where} 的 ch={ch} 不在 batch-{batch_index} 章段 {rng[0]}–{rng[1]} 内")
-        if eid and info is None:
-            err("brief_not_first_ch",
-                f"{where} 的 entity={raw_entity!r} 不在截至 batch-{batch_index} 的批次条目里，"
-                "无法确认首次登场")
-        elif ch_ok and info is not None:
+        if ch_ok and info is not None:
             first_ch = info.get("first_ch")
             if not (isinstance(first_ch, int) and not isinstance(first_ch, bool) and first_ch > 0):
                 err("brief_not_first_ch",
@@ -846,6 +869,8 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
             elif ch != first_ch:
                 err("brief_not_first_ch",
                     f"{where} 的 ch={ch} 不等于 {info.get('name') or eid} 的 first_ch={first_ch}")
+            elif eid:
+                covered.add((eid, ch))
 
         summary = item.get("summary")
         if not isinstance(summary, str) or not summary.strip():
@@ -877,6 +902,13 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
                 err("brief_duplicate_checkpoint",
                     f"{where} 与输入中另一首现检查点重复：{eid}")
             seen.add(key)
+
+    if isinstance(batch_index, int) and batch_index > 0:
+        missing = [t for t in brief_targets_for(entries or [], batch_index)
+                   if (str(t["id"]), t["first_ch"]) not in covered]
+        if missing:
+            err("brief_missing_checkpoint",
+                _missing_brief_msg(missing, batch_index, file_missing=False))
     return result()
 
 

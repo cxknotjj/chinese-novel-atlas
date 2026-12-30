@@ -120,7 +120,7 @@ class BriefBatchLintTest(unittest.TestCase):
     def test_batch_range_and_future_entry_checks(self):
         _, _, codes = self.check_doc({"briefs": [brief("e_jia", 1)]}, batch_index=2)
         self.assertIn("brief_out_of_batch", codes)
-        # 条目来自本批之后：brief-01 不能替后面批次才登场的条目写首现简介
+        # 条目来自本批之后：brief-01 不能替 first_ch 不在本批章段的条目写首现简介
         batches = [("batch-01.json", fixture_batch()),
                    ("batch-02.json", {"entities": [
                        {"id": "e_late", "name": "乙修", "type": "character",
@@ -129,10 +129,46 @@ class BriefBatchLintTest(unittest.TestCase):
         records = []
         errs, _ = check_brief_batch(
             {"briefs": [brief("e_late", 12, window=[12, 12])]}, {}, None, records,
-            known=known, entries=collect_brief_entries(batches, upto=1), batch_index=1)
+            known=known, entries=collect_brief_entries(batches), batch_index=1)
         self.assertTrue(errs)
-        self.assertIn("brief_not_first_ch", {r["code"] for r in records})
-        self.assertIn("brief_out_of_batch", {r["code"] for r in records})
+        codes = {r["code"] for r in records}
+        self.assertIn("brief_out_of_batch", codes)
+        self.assertIn("brief_missing_checkpoint", codes)
+
+    def test_late_recorded_entry_can_get_brief_in_first_ch_batch(self):
+        # 老书常见：条目在后面的批次才写进批次文件，但 first_ch 在更早章段
+        batches = [("batch-01.json", {"entities": [], "places": [], "concepts": []}),
+                   ("batch-02.json", {"entities": [
+                       {"id": "e_late", "name": "乙修", "type": "character",
+                        "first_ch": 5}]})]
+        known = EntityIndex.from_batches(batches, include_domains=True)
+        entries = collect_brief_entries(batches)
+        records = []
+        errs, _ = check_brief_batch(
+            {"briefs": [brief("e_late", 5, window=[5, 5])]}, {}, None, records,
+            known=known, entries=entries, batch_index=1)
+        self.assertEqual(errs, [], errs)
+        self.assertEqual(records, [])
+
+    def test_missing_checkpoints_reported(self):
+        _, _, codes = self.check_doc({"briefs": [brief("e_jia", 1)]})
+        self.assertIn("brief_missing_checkpoint", codes)
+        errs, warns, _ = self.check_doc({"briefs": [brief("e_jia", 1)]})
+        self.assertTrue(any("甲山" in e and "c_gong" in e for e in errs), errs)
+
+    def test_no_targets_no_missing_error(self):
+        # batch_index=2（11–20 章）没有 first_ch 落在该段的条目
+        _, _, codes = self.check_doc({"briefs": []}, batch_index=2)
+        self.assertEqual(codes, set())
+
+    def test_missing_brief_file_reports_error(self):
+        from novel_atlas.lint import check_brief_missing
+        _, entries = fixture_index()
+        records = []
+        errs = check_brief_missing(entries, 1, records)
+        self.assertTrue(any("briefs-01.json 不存在" in e for e in errs), errs)
+        self.assertIn("brief_missing_checkpoint", {r["code"] for r in records})
+        self.assertEqual(check_brief_missing(entries, 2), [])
 
     def test_batch_desc_residual_warns(self):
         batch = fixture_batch()
@@ -381,6 +417,47 @@ class AnalysisBriefMergeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, out)
         self.assertIn("briefs-01.json", out)
         self.assertNotIn("briefs-1.json", out)
+
+    def test_lint_batch_briefs_reports_missing_entry(self):
+        book = self.root / "partial"
+        book.mkdir()
+        write_book(book, with_briefs=True)
+        path = book / "out" / "briefs-01.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["briefs"] = [x for x in doc["briefs"] if x["entity"] != "c_gong"]
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        r = run_cli("lint_batch.py", "--book", str(book), "--batch", "briefs-01", "--no-log")
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("缺少首现简介", out)
+        self.assertIn("甲功", out)
+
+    def test_lint_all_reports_missing_briefs_file(self):
+        book = self.root / "nobriefs"
+        book.mkdir()
+        write_book(book, with_briefs=False, residual_desc=False)
+        r = run_cli("lint_batch.py", "--book", str(book), "--all", "--no-log")
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("briefs-01.json 不存在", out)
+        self.assertIn("3 条首现简介", out)
+
+    def test_lint_all_legacy_book_without_briefs_passes(self):
+        book = self.root / "legacy_lint"
+        book.mkdir()
+        write_book(book, with_briefs=False, residual_desc=True)
+        r = run_cli("lint_batch.py", "--book", str(book), "--all", "--no-log")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_merge_rejects_missing_briefs_file(self):
+        book = self.root / "missing"
+        book.mkdir()
+        write_book(book, with_briefs=False, residual_desc=False)
+        r = run_cli("merge.py", "--book", str(book), "--json")
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("briefs-01.json", out)
+        self.assertFalse((book / "atlas").exists())
 
     def test_validate_rejects_checkpoint_beyond_chapter_total(self):
         book = self.root / "range"

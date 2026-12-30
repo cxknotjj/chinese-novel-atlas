@@ -294,7 +294,8 @@ class BriefApplyAndCliTest(unittest.TestCase):
         write_atlas(self.book, self.data)
         (self.book / "out").mkdir()
         b1 = {
-            "entities": [{"id": "e_jia", "name": "甲修", "type": "character", "first_ch": 1}],
+            "entities": [{"id": "e_jia", "name": "甲修", "type": "character",
+                          "first_ch": 1, "desc": "旧全书简介"}],
             "chapters": [{"ch": i, "summary": "摘要"} for i in range(1, 11)],
             "relations": [], "places": [], "concepts": [], "foreshadows": [], "realms": [],
         }

@@ -52,7 +52,8 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 - `window` 固定 `[ch, ch]`；`summary` 依据首现批次 10 章内已知信息，非空且 ≤100 字，不得含回收期措辞；`coords` 只写 ≤ `ch` 的段落号或省略。
 - 分析期批次（`batch-NN.json` 的 entities / places / concepts）**不写 `desc`**；残留 `desc` 在 lint 报 `batch_desc_residual` warning，在新式批次（同批号有 `briefs-NN.json`）merge 时清理。
 - 校验：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch briefs-01`（或 `--all`）。`merge.py` 合并前用同一套规则复查，并按实体 `id_map`、地点规范名、概念 `(kind, 正名)` 映射到最终 id 后与书根已有检查点按 `(entity, ch)` 合并，保留已有 profile 记录，写回书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`。
-- 存量书没有 `out/briefs-NN.json` 时，merge 保留既有批次 `desc` 合并与已有书根检查点，产物不变。
+- **完整性**：每个批次 `batch-NN` 章段 `[(NN-1)*10+1, NN*10]` 内首次登场的条目（全书去重后按 `first_ch` 归批）都必须在同批号 `briefs-NN.json` 有首现检查点；缺条目或整份文件缺失，`lint_batch.py`（`--batch briefs-NN` / `--all`）与 `merge.py` 合并前复查都报 `brief_missing_checkpoint` error，merge 拒绝合并。老书里“后面批次才写进批次文件、但 `first_ch` 在更早章段”的条目，可补写在 `first_ch` 所属批次的 `briefs-NN.json` 里。
+- 存量书兼容：整本书没有任何 `briefs-NN.json` 且批次里仍有残留 `desc` → 视为 legacy，跳过完整性校验、保留既有批次 `desc` 合并；一旦书里出现任一 `briefs-NN.json`，或批次没有残留 `desc`（新式书），即启用严格完整性校验。
 
 ## 2. 目标角色名单：`bio_targets.json`
 

@@ -129,6 +129,7 @@ CODES = {
     "brief_coord_invalid": (LEVEL_ERROR, "首现简介 coords 不是合法 chN:pM 段落号"),
     "brief_future_coord": (LEVEL_ERROR, "首现简介 coords 超过首现章"),
     "brief_duplicate_checkpoint": (LEVEL_ERROR, "首现简介批次内同实体重复"),
+    "brief_missing_checkpoint": (LEVEL_ERROR, "本批首次登场条目缺少首现简介"),
 }
 
 
