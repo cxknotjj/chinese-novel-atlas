@@ -2415,6 +2415,37 @@
     font-weight: 400;
   }
 
+  /* 受控例外 · 重要牌匾（强调级，实体 important === true 时按类型显示「重要人物/势力/器物/妖兽」）：
+     牌面为独立 SVG 资产，印文用 HTML 文本节点叠加，改字不碰资产；辅助级徽标见上方 .spoiler-badge。 */
+  .ent-tag-bio {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 92px;
+    height: 32px;
+    vertical-align: middle;
+    background: url("assets/template/entity-tag-bio.svg") center / 100% 100% no-repeat;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .ent-tag-bio-text {
+    font-family: var(--serif);
+    font-size: 1em;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-indent: .08em;
+    color: var(--paper-2);
+    text-shadow: 0 1px 0 rgba(255, 244, 214, .4), 0 -1px 1px rgba(46, 8, 5, .55);
+    white-space: nowrap;
+  }
+  #wiki .card .n .ent-tag-bio {
+    width: 58px;
+    height: 20px;
+    font-size: 9px;
+    margin-left: 2px;
+  }
+
   /* ---------- 响应式 ---------- */
   @media (max-width: 1500px) {
     .stats .book, .stats .entities { display: none; }
@@ -3254,37 +3285,6 @@
   color: var(--ink);
 }
 .ent-brief-stage-sum + .ent-brief-stage-sum { margin-top: 6px; }
-
-/* 系统派生标签 · 生平牌匾（强调级，仅 has_bio 使用）：牌面为独立 SVG 资产，
-   印文用 HTML 文本节点叠加，改字不碰资产；辅助级徽标样式见基础 CSS。 */
-.ent-tag-bio {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 92px;
-  height: 32px;
-  vertical-align: middle;
-  background: url("assets/template/entity-tag-bio.svg") center / 100% 100% no-repeat;
-  font-size: 14px;
-  line-height: 1;
-}
-.ent-tag-bio-text {
-  font-family: var(--serif);
-  font-size: 1em;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-indent: .08em;
-  color: var(--paper-2);
-  text-shadow: 0 1px 0 rgba(255, 244, 214, .4), 0 -1px 1px rgba(46, 8, 5, .55);
-  white-space: nowrap;
-}
-#wiki .card .n .ent-tag-bio {
-  width: 58px;
-  height: 20px;
-  font-size: 9px;
-  margin-left: 2px;
-}
 /* 可选功能：整页淡水墨背景（仅 build.py --bg-image 传入图片时注入）。
    白底图用正片叠底融进纸面，固定层压在最底、不拦交互；内容容器抬到它上面。
    图片占位由 build.py 替换为 data URI 或 assets/ 相对路径。 */
@@ -5169,38 +5169,18 @@ body::before {
       slot: 'name',
       cls: 'ent-tag-bio',
       inner: 'ent-tag-bio-text',
-      match(item, ctx) {
-        return item && ctx && ctx.bioLastCh && ctx.bioLastCh.has(item.id) ? '重要人物' : null;
+      match(item) {
+        if (!item || item.important !== true) return null;
+        return '重要' + (TYPE_NAME[item.type] || '人物');
       },
-      title: '有生平时间轴与完整介绍',
+      title: '重要角色（important 标记）',
     },
   ];
 
-  /* 有生平的实体：存在非首现单章窗口的生平检查点，与 86-entitybriefs.feature.js 的
-     briefProjection().lastCh 同口径；从全书检查点算，首现起常显、不受 cutoff 影响。 */
-  function bioLastChSet(briefs) {
-    const out = new Set();
-    (briefs || []).forEach(cp => {
-      if (!cp || typeof cp.entity !== 'string' || typeof cp.ch !== 'number') return;
-      const win = cp.window;
-      const firstOnly = Array.isArray(win) && win.length === 2 && win[0] === win[1];
-      if (!firstOnly) out.add(cp.entity);
-    });
-    return out;
-  }
-
-  let bioLastChCache = { briefs: null, set: new Set() };
-  function bioLastChForReader() {
-    const briefs = (FULL_D && FULL_D.entity_briefs) || null;
-    if (bioLastChCache.briefs !== briefs) {
-      bioLastChCache = { briefs, set: bioLastChSet(briefs) };
-    }
-    return bioLastChCache.set;
-  }
-
-  /* 随阅读进度变化的事实（cutoff / 生平检查点集合）集中在这里现取；规则 match(item, ctx) 为纯函数。 */
+  /* 规则 match(item, ctx) 只读实体自身字段（如 item.important）；ctx 保留随阅读进度变化的
+     事实入口，供以后依赖 cutoff 的派生标签直接取用。 */
   function entityTagCtx() {
-    return { cutoff: CURRENT_CH, bioLastCh: bioLastChForReader() };
+    return { cutoff: CURRENT_CH };
   }
 
   /* 按槽位全量重算：每次渲染现取现建，不增量追加，避免进度切换后残留重复。 */

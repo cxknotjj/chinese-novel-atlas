@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.59.0 — 2026-12-31
+
+**「重要人物」牌匾改由实体 `important === true` 驱动（按实体类型显示重要人物 / 重要势力 / 重要器物 / 重要妖兽），牌匾样式迁入基础 CSS。**
+
+- `template/05-entity-tags.js`：`has_bio` 规则触发条件由「`entity_briefs` 存在非首现单章生平检查点」改为 `item.important === true`；文字按 `TYPE_NAME` 拼 `重要` + 类型名（character 重要人物 / org 重要势力 / item 重要器物 / creature 重要妖兽，未知类型回退重要人物）；`title` 由「有生平时间轴与完整介绍」改为「重要角色（important 标记）」。删除不再有消费方的 `bioLastChSet` / `bioLastChForReader` / 缓存与 `entityTagCtx().bioLastCh`；`entityTagCtx()` 保留返回 `{ cutoff }`，`buildEntityTagNodes(item, ctx, slot)` 签名与各调用点不动。
+- **牌匾样式基础化**：`.ent-tag-bio` / `.ent-tag-bio-text` / `#wiki .card .n .ent-tag-bio`（含 `__ASSET__:template/entity-tag-bio.svg` 引用）从 `template/entitybriefs.feature.css` 原样迁入基础 `template/83-theme-chrome.css`；`entitybriefs.feature.css` 仅剩生平时间轴样式。牌匾不再依赖 `entity_briefs` 功能注入，无 `entity_briefs` 的书也会带牌匾 CSS 与 SVG 资产（页面输出与引入前不再逐字节一致）。
+- **显示效果**：牌匾仍显示在百科卡片名字旁与实体面板标题旁（`name` 槽），不随阅读进度隐藏。真实书覆盖由旧生平检查点集合扩为 `important` 集合：凡人 10→15、蛊真人 9→23、遮天 0→9（无旧牌匾实体丢失）。
+- **文档与测试**：`references/{brief,schema,web-contract}.md`、`template/README.md`、`docs/ARCHITECTURE.md`、`docs/功能文档.md` 改口为 `important === true` 同源；`tests/test_entity_tags.py` 改为按 `important` 四类文字断言、删除 `bioLastChSet` 旧测试并断言牌匾样式在基础 CSS、`entitybriefs.feature.css` 不再含 `.ent-tag-bio`；`demo/index.html` 与 `output/凡人修仙传/index.html` 重建。方案见 `design/template/20261231-important-tag-by-important.active.md`。
+
 ## 4.58.0 — 2026-12-31
 
 **重要角色复核表（`brief.py targets --review`）降噪：首现前倒挂红旗、正名泛称沉底、共享别名剔除。**

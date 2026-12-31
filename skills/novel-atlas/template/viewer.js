@@ -1038,38 +1038,18 @@
       slot: 'name',
       cls: 'ent-tag-bio',
       inner: 'ent-tag-bio-text',
-      match(item, ctx) {
-        return item && ctx && ctx.bioLastCh && ctx.bioLastCh.has(item.id) ? '重要人物' : null;
+      match(item) {
+        if (!item || item.important !== true) return null;
+        return '重要' + (TYPE_NAME[item.type] || '人物');
       },
-      title: '有生平时间轴与完整介绍',
+      title: '重要角色（important 标记）',
     },
   ];
 
-  /* 有生平的实体：存在非首现单章窗口的生平检查点，与 86-entitybriefs.feature.js 的
-     briefProjection().lastCh 同口径；从全书检查点算，首现起常显、不受 cutoff 影响。 */
-  function bioLastChSet(briefs) {
-    const out = new Set();
-    (briefs || []).forEach(cp => {
-      if (!cp || typeof cp.entity !== 'string' || typeof cp.ch !== 'number') return;
-      const win = cp.window;
-      const firstOnly = Array.isArray(win) && win.length === 2 && win[0] === win[1];
-      if (!firstOnly) out.add(cp.entity);
-    });
-    return out;
-  }
-
-  let bioLastChCache = { briefs: null, set: new Set() };
-  function bioLastChForReader() {
-    const briefs = (FULL_D && FULL_D.entity_briefs) || null;
-    if (bioLastChCache.briefs !== briefs) {
-      bioLastChCache = { briefs, set: bioLastChSet(briefs) };
-    }
-    return bioLastChCache.set;
-  }
-
-  /* 随阅读进度变化的事实（cutoff / 生平检查点集合）集中在这里现取；规则 match(item, ctx) 为纯函数。 */
+  /* 规则 match(item, ctx) 只读实体自身字段（如 item.important）；ctx 保留随阅读进度变化的
+     事实入口，供以后依赖 cutoff 的派生标签直接取用。 */
   function entityTagCtx() {
-    return { cutoff: CURRENT_CH, bioLastCh: bioLastChForReader() };
+    return { cutoff: CURRENT_CH };
   }
 
   /* 按槽位全量重算：每次渲染现取现建，不增量追加，避免进度切换后残留重复。 */

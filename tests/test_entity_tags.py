@@ -4,6 +4,7 @@
 只提供 createElement 的极简替身），锁住：
 - 现有两项派生徽标（text_safety / geo_status）的标签名、class、文本、title
   与收编前 textSafetyBadge / ownerBadgeNodes 的散点实现等价；
+- 重要牌匾（id: has_bio）由实体 important === true 驱动，文字按 TYPE_NAME 分型；
 - 按槽位取标签、未命中返回空数组、规则为纯函数不改输入。
 """
 
@@ -20,7 +21,7 @@ TEMPLATE = ROOT / "template"
 
 _PRELUDE = r"""
   let CURRENT_CH = 50;
-  const FULL_D = { entity_briefs: null };
+  const TYPE_NAME = { character: '人物', org: '势力', item: '器物', creature: '妖兽' };
   const document = {
     createElement(tag) {
       return {
@@ -36,7 +37,6 @@ _RUNNER = r"""
 const CASES = __CASES__;
 const out = CASES.map(c => {
   const ctx = c.ctx ? Object.assign({}, c.ctx) : entityTagCtx();
-  if (c.bio) ctx.bioLastCh = new Set(c.bio);
   const nodes = buildEntityTagNodes(c.item, ctx, c.slot);
   return {
     itemAfter: c.item,
@@ -52,10 +52,6 @@ const out = CASES.map(c => {
 process.stdout.write(JSON.stringify(out));
 """
 
-_BIO_RUNNER = r"""
-const BRIEFS = __BRIEFS__;
-process.stdout.write(JSON.stringify(BRIEFS.map(b => [...bioLastChSet(b)])));
-"""
 
 
 def run_tags(cases):
@@ -68,16 +64,6 @@ def run_tags(cases):
         raise AssertionError(f"05-entity-tags.js 执行失败：\n{proc.stderr}")
     return json.loads(proc.stdout)
 
-
-def run_bio_sets(lists):
-    src = MODULE.read_text(encoding="utf-8")
-    script = (_PRELUDE + src + "\n" + _BIO_RUNNER.replace(
-        "__BRIEFS__", json.dumps(lists, ensure_ascii=False)))
-    proc = subprocess.run([NODE, "-"], input=script, text=True,
-                          capture_output=True, encoding="utf-8")
-    if proc.returncode != 0:
-        raise AssertionError(f"bioLastChSet 执行失败：\n{proc.stderr}")
-    return json.loads(proc.stdout)
 
 
 @unittest.skipIf(NODE is None, "没有 node：无法执行标签规则纯函数")
@@ -127,43 +113,34 @@ class EntityTagRulesTest(unittest.TestCase):
         for row in run_tags(cases):
             self.assertEqual(row["nodes"], [])
 
-    def test_has_bio_renders_plaque_with_html_text_node(self):
+    def test_important_renders_typed_plaque_with_html_text_node(self):
         cases = [
-            {"item": {"id": "e1"}, "bio": ["e1"], "slot": "name"},
-            {"item": {"id": "e2"}, "bio": ["e1"], "slot": "name"},
-            {"item": {"id": "e1"}, "ctx": {"cutoff": 10}, "slot": "name"},
-            {"item": {"id": "e1"}, "bio": ["e1"], "slot": "desc"},
-            {"item": None, "bio": ["e1"], "slot": "name"},
+            {"item": {"id": "e1", "type": "character", "important": True}, "slot": "name"},
+            {"item": {"id": "e2", "type": "org", "important": True}, "slot": "name"},
+            {"item": {"id": "e3", "type": "item", "important": True}, "slot": "name"},
+            {"item": {"id": "e4", "type": "creature", "important": True}, "slot": "name"},
+            {"item": {"id": "e5", "type": "character", "important": False}, "slot": "name"},
+            {"item": {"id": "e6", "type": "character"}, "slot": "name"},
+            {"item": {"id": "e7", "type": "character", "important": "true"}, "slot": "name"},
+            {"item": {"id": "e8", "type": "character", "important": True}, "slot": "desc"},
+            {"item": None, "slot": "name"},
+            {"item": {"id": "e9", "type": "unknown", "important": True}, "slot": "name"},
         ]
         got = run_tags(cases)
-        self.assertEqual(got[0]["nodes"], [{
-            "tag": "SPAN", "cls": "ent-tag-bio", "text": "", "title": "有生平时间轴与完整介绍",
-            "inner": [{"tag": "SPAN", "cls": "ent-tag-bio-text", "text": "重要人物"}],
-        }])
-        self.assertEqual(got[1]["nodes"], [])
-        self.assertEqual(got[2]["nodes"], [])
-        self.assertEqual(got[3]["nodes"], [])
-        self.assertEqual(got[4]["nodes"], [])
-
-    def test_bio_last_ch_set_matches_brief_projection_rule(self):
-        sets = run_bio_sets([
-            [],
-            [{"entity": "e1", "ch": 50, "window": [11, 50], "summary": "x"}],
-            [{"entity": "e2", "ch": 5, "window": [5, 5], "summary": "首现"}],
-            [{"entity": "e3", "desc": "完整版 profile 记录"}],
-            [None, {"entity": "e4"}, {"entity": "e5", "ch": 20, "window": [1, 20]},
-             {"entity": "e5", "ch": 70, "window": [21, 70]},
-             {"entity": "e6", "ch": 30, "window": [30, 30]},
-             {"entity": "e7", "ch": 80, "window": [31, 80]},
-             {"entity": "e8", "ch": 10}],
-        ])
-        self.assertEqual(sets, [[], ["e1"], [], [], ["e5", "e7", "e8"]])
+        for i, text in enumerate(("重要人物", "重要势力", "重要器物", "重要妖兽")):
+            self.assertEqual(got[i]["nodes"], [{
+                "tag": "SPAN", "cls": "ent-tag-bio", "text": "", "title": "重要角色（important 标记）",
+                "inner": [{"tag": "SPAN", "cls": "ent-tag-bio-text", "text": text}],
+            }], text)
+        for i in range(4, 9):
+            self.assertEqual(got[i]["nodes"], [], f"case {i} 不应出牌匾")
+        self.assertEqual(got[9]["nodes"][0]["inner"][0]["text"], "重要人物", "未知类型回退重要人物")
 
     def test_rules_do_not_mutate_input(self):
         cases = [
             {"item": {"id": "e1", "_text_safety": {"desc": "hidden"}}, "slot": "desc"},
             {"item": {"roots": [{"id": "o1"}], "disputed": True}, "slot": "geo-badges"},
-            {"item": {"id": "e9"}, "bio": ["e9"], "slot": "name"},
+            {"item": {"id": "e9", "type": "character", "important": True}, "slot": "name"},
         ]
         for case, row in zip(cases, run_tags(cases)):
             self.assertEqual(row["itemAfter"], case["item"])
@@ -203,16 +180,18 @@ class EntityTagMechanismSourceTest(unittest.TestCase):
         panel = (TEMPLATE / "20-graph-interaction.js").read_text(encoding="utf-8")
         self.assertIn("buildEntityTagNodes(e, entityTagCtx(), 'name')", panel)
 
-    def test_bio_plaque_asset_and_feature_css_wired(self):
+    def test_plaque_asset_and_base_css_wired(self):
         svg = TEMPLATE / "entity-tag-bio.svg"
-        self.assertTrue(svg.is_file(), "缺少生平牌匾独立资产 template/entity-tag-bio.svg")
+        self.assertTrue(svg.is_file(), "缺少牌匾独立资产 template/entity-tag-bio.svg")
         text = svg.read_text(encoding="utf-8")
         self.assertIn('viewBox="0 0 134 46"', text)
         self.assertFalse("<text" in text, "牌匾资产不应含 <text>，印文走 HTML 文本节点")
         self.assertFalse("ir-emboss" in text, "牌匾资产不应保留 ir-emboss 文字滤镜")
-        css = (TEMPLATE / "entitybriefs.feature.css").read_text(encoding="utf-8")
-        self.assertIn('__ASSET__:template/entity-tag-bio.svg', css)
-        self.assertIn(".ent-tag-bio-text", css)
+        base_css = (TEMPLATE / "83-theme-chrome.css").read_text(encoding="utf-8")
+        self.assertIn('__ASSET__:template/entity-tag-bio.svg', base_css)
+        self.assertIn(".ent-tag-bio-text", base_css)
+        feature_css = (TEMPLATE / "entitybriefs.feature.css").read_text(encoding="utf-8")
+        self.assertNotIn(".ent-tag-bio", feature_css, "牌匾样式应只在基础 CSS，不留在可选功能样式")
 
 
 if __name__ == "__main__":

@@ -92,3 +92,34 @@
     font-weight: 400;
   }
 
+  /* 受控例外 · 重要牌匾（强调级，实体 important === true 时按类型显示「重要人物/势力/器物/妖兽」）：
+     牌面为独立 SVG 资产，印文用 HTML 文本节点叠加，改字不碰资产；辅助级徽标见上方 .spoiler-badge。 */
+  .ent-tag-bio {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 92px;
+    height: 32px;
+    vertical-align: middle;
+    background: url("__ASSET__:template/entity-tag-bio.svg") center / 100% 100% no-repeat;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .ent-tag-bio-text {
+    font-family: var(--serif);
+    font-size: 1em;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-indent: .08em;
+    color: var(--paper-2);
+    text-shadow: 0 1px 0 rgba(255, 244, 214, .4), 0 -1px 1px rgba(46, 8, 5, .55);
+    white-space: nowrap;
+  }
+  #wiki .card .n .ent-tag-bio {
+    width: 58px;
+    height: 20px;
+    font-size: 9px;
+    margin-left: 2px;
+  }
+

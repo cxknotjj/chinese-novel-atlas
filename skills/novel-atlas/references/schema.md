@@ -368,7 +368,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `id`                         | string          | ✓      | `e_` 前缀，小写+下划线                            |
 | `name`                       | string          | ✓      | 正名                                        |
 | `type`                       | enum            | ✓      | `character` / `org` / `item` / `creature` |
-| `important`                  | bool            | — | 是否重要（四类 `entities` 均可标）：`true` = 主角 / 核心配角 / 关键势力、器物或异兽；缺省等价 `false`；分析期抽取 agent 判定，merge 任一为真即真，只在为真时保留该字段；与「重要人物」牌匾（`has_bio`，按生平检查点派生）不是同一概念 |
+| `important`                  | bool            | — | 是否重要（四类 `entities` 均可标）：`true` = 主角 / 核心配角 / 关键势力、器物或异兽；缺省等价 `false`；分析期抽取 agent 判定，merge 任一为真即真，只在为真时保留该字段；页面重要牌匾（`has_bio`）由该字段驱动，按实体类型显示「重要人物 / 重要势力 / 重要器物 / 重要妖兽」 |
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
