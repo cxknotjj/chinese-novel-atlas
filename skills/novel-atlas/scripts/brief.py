@@ -2,7 +2,7 @@
 # 由 scripts/sync_skills.py 从 scripts/brief.py 生成，请勿手改。
 """brief.py — 按阅读进度生成人物生平检查点与人物档案（离线证据包 + 校验写回）。
 
-五个子命令（`--book` / `--json` 在子命令前后都可写）：
+六个子命令（`--book` / `--json` 在子命令前后都可写）：
 - `pack`：确定性产出滚动证据包（上一检查点摘要/状态 + 窗口内提及段落原文 + 结构化事件），
   不调 LLM；超 `--budget-chars` 自动降级为全窗章摘要 + 关键段落。
 - `apply`：校验 50 章窗口检查点 JSON 数组（拒绝单章首现检查点——首现检查点只由分析期
@@ -15,6 +15,8 @@
 - `profile-apply`：校验人物档案 JSON 数组（`{entity, desc, briefs?}`，character、
   desc ≤150 字、可选生平检查点、无剧透词），原子写回书根
   `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`（实体 desc 与检查点切片）。
+- `targets`：按 atlas 实体的 `important: true` 筛选 character，写入书根 `bio_targets.json`
+  （`--from-important`；0 个目标时报错且不覆盖已有名单）。
 
 用法：
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" pack --entity "<实体>" --up-to 50
@@ -22,6 +24,7 @@
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" show --entity "<实体>" --cutoff 120
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" profile-pack --entity "<角色>" --out profile.json
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" profile-apply --in profiles.json
+    python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" targets --from-important
 """
 
 from __future__ import annotations
@@ -36,8 +39,8 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json, read_json  # noqa: E402
 from novel_atlas.briefs import (TARGETS_FILENAME, apply_briefs,  # noqa: E402
                                apply_profiles, build_pack, build_profile_pack,
-                               find_brief_at, load_target_ids, read_bio_targets,
-                               resolve_character_refs, write_bio_targets)
+                               find_brief_at, important_target_ids, load_target_ids,
+                               read_bio_targets, resolve_character_refs, write_bio_targets)
 from novel_atlas.store import ALL_DOMAINS, atomic_write_text, load_atlas  # noqa: E402
 
 
@@ -56,7 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(ap, required=False)
     add_json(ap)
     sub = ap.add_subparsers(
-        dest="mode", metavar="{pack,apply,show,profile-pack,profile-apply}", required=True)
+        dest="mode", metavar="{pack,apply,show,profile-pack,profile-apply,targets}",
+        required=True)
 
     p_pack = sub.add_parser("pack", help="输出受字符预算约束的滚动证据包（不调 LLM）")
     p_pack.add_argument("--entity", required=True, help="实体 id、派生 id 或唯一正名")
@@ -106,6 +110,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_book(p_profile_apply, hidden=True)
     add_json(p_profile_apply, hidden=True)
     p_profile_apply.set_defaults(needs_book=True)
+
+    p_targets = sub.add_parser(
+        "targets", help="按 atlas 实体的 important 标记筛选目标角色并写入书根 bio_targets.json")
+    p_targets.add_argument("--from-important", action="store_true", dest="from_important",
+                           required=True,
+                           help="取 atlas/entities.json 里 important=true 的 character 实体")
+    add_book(p_targets, hidden=True)
+    add_json(p_targets, hidden=True)
+    p_targets.set_defaults(needs_book=True)
     return ap
 
 
@@ -233,6 +246,27 @@ def main() -> int:
                 print(f"人物档案写回 {n} 个 → {book / 'entity_briefs.json'}"
                       "（profile + 检查点）与 atlas/（desc / entity_briefs）")
         return code
+
+    if args.mode == "targets":
+        data = load_atlas(book, ALL_DOMAINS)
+        ids = important_target_ids(data)
+        if not ids:
+            msg = "atlas 中没有 important=true 的 character 实体；未写 bio_targets.json"
+            if args.json:
+                emit_json(command, book, 1, errors=[msg])
+                return 1
+            print(f"  ✗ {msg}")
+            return 1
+        write_bio_targets(book, ids)
+        if args.json:
+            emit_json(command, book, 0, targets=ids, count=len(ids))
+            return 0
+        names = {e.get("id"): e.get("name") for e in data.get("entities") or []
+                 if isinstance(e, dict)}
+        print(f"目标角色 {len(ids)} 个 → {book / TARGETS_FILENAME}")
+        for eid in ids:
+            print(f"  {names.get(eid) or eid}（{eid}）")
+        return 0
 
     data = load_atlas(book, ALL_DOMAINS)
     try:

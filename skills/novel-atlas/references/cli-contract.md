@@ -169,6 +169,12 @@
 |---|---|---|---|---|
 | `--in` | 字符串 | — | 是 | 人物档案 JSON 数组文件路径 |
 
+##### `brief.py targets`
+
+| 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--from-important` | 开关 | `false` | 是 | 取 atlas/entities.json 里 important=true 的 character 实体 |
+
 #### `build.py`
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |

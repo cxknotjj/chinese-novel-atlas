@@ -2,6 +2,15 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.55.0 — 2026-12-31
+
+**分析期实体重要度 `important`；merge 任一为真；`brief.py targets --from-important` 筛目标角色。**
+
+- 批次契约 `entities` 新增可选布尔字段 `important`（`contracts.py` 单一源，同步 `schema.md` 批次输入/输出字段表与 `batch_template.md`）：四类 entities（character / org / item / creature）均可标，缺省等价 `false`；`lint.py` 对非布尔值报 `entity_important_invalid` error，`validate/schema.py` 同样校验输出；`analyze.md` 第 3 步给出判定口径（主角 / 核心配角 / 关键势力、器物或异兽写 `true`，龙套与一次性道具省略）。
+- `merge/record.py::absorb` 取并集（任一记录为 `true` 即 `true`，`false` 不覆盖 `true`），`build_head` 只在为真时保留字段；老书与全 `false` 的书 `atlas/entities.json` 产物不变。
+- `brief.py` 新增子命令 `targets --from-important`：从 `atlas/entities.json` 筛 `important: true` 的 character 写入书根 `bio_targets.json`（覆盖写，`--json` 返回 `targets` / `count`）；0 个目标退出码 1 且不覆盖已有名单。纯函数 `briefs/core.py::important_target_ids`。
+- 与 4.53.0 首现简介完整性无关（`important` 不是豁免理由）；不改「重要人物」牌匾（`has_bio`）。方案见 `design/scripts/20261231-entity-importance.active.md`。
+
 ## 4.54.0 — 2026-12-30
 
 **常见属性种子清单；拆分布局开关并取消内容暗键。**

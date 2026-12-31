@@ -181,6 +181,9 @@ def check_enums_and_lengths(data, report):
             continue
         if e.get("type") not in ENTITY_TYPES:
             report.err("枚举", f"实体 {e.get('id')} type 越界：{e.get('type')}")
+        if "important" in e and not isinstance(e.get("important"), bool):
+            report.err("字段", f"实体 {e.get('name')} 的 important 应为布尔值："
+                              f"{e.get('important')!r}")
         if not e.get("group"):
             report.err("字段", f"实体 {e.get('name')} 缺少 group")
         if "aliases" not in e:

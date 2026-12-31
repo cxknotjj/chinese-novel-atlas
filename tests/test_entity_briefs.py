@@ -20,8 +20,8 @@ sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 
 from novel_atlas.briefs import (apply_briefs, apply_profiles, build_pack,  # noqa: E402
-                                build_profile_pack, validate_checkpoints,
-                                validate_profiles)
+                                build_profile_pack, important_target_ids,
+                                validate_checkpoints, validate_profiles)
 from novel_atlas.cutoff import filter_data  # noqa: E402
 from novel_atlas.store import (ALL_DOMAINS, check_atlas, load_atlas,  # noqa: E402
                                read_slice, write_atlas)
@@ -643,6 +643,57 @@ class BriefApplyAndCliTest(unittest.TestCase):
         self.assertIn("desc", pack["entity"])
         other = build_profile_pack(data, "乙修")
         self.assertEqual(other["briefs"], [])
+
+
+class ImportantTargetsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.book = Path(self.tmp.name) / "book"
+        self.book.mkdir(parents=True)
+        data = make_sample_data(10)
+        data["entities"] = [
+            {"id": "e_jia", "name": "甲修", "type": "character", "group": "甲盟",
+             "aliases": [], "first_ch": 1, "important": True},
+            {"id": "e_yi", "name": "乙修", "type": "character", "group": "甲盟",
+             "aliases": [], "first_ch": 2, "important": False},
+            {"id": "e_bing", "name": "丙修", "type": "character", "group": "甲盟",
+             "aliases": [], "first_ch": 3},
+            {"id": "e_zong", "name": "甲宗", "type": "org", "group": "甲盟",
+             "aliases": [], "first_ch": 1, "important": True},
+        ]
+        data["relations"] = []
+        data["chapters"] = [{"ch": i, "summary": f"第{i}章摘要", "battles": []}
+                            for i in range(1, 11)]
+        data["entity_mentions"] = []
+        data["realms"] = [{"id": "r_jing", "name": "甲境", "first_ch": 1}]
+        write_atlas(self.book, data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_important_target_ids_only_character_true(self):
+        data = load_atlas(self.book, ALL_DOMAINS)
+        self.assertEqual(important_target_ids(data), ["e_jia"])
+
+    def test_targets_cli_writes_and_keeps_file_on_zero(self):
+        r = run_cli("brief.py", "--book", str(self.book), "targets",
+                    "--from-important", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        doc = json.loads(r.stdout)
+        self.assertEqual(doc["targets"], ["e_jia"])
+        self.assertEqual(doc["count"], 1)
+        written = json.loads((self.book / "bio_targets.json").read_text(encoding="utf-8"))
+        self.assertEqual(written, {"schema": "bio-targets/1", "entities": ["e_jia"]})
+
+        # 0 个目标：退出 1，且不覆盖已有名单
+        data = load_atlas(self.book, ALL_DOMAINS)
+        for e in data["entities"]:
+            e.pop("important", None)
+        write_atlas(self.book, data)
+        before = (self.book / "bio_targets.json").read_bytes()
+        r2 = run_cli("brief.py", "--book", str(self.book), "targets", "--from-important")
+        self.assertEqual(r2.returncode, 1, r2.stdout + r2.stderr)
+        self.assertEqual((self.book / "bio_targets.json").read_bytes(), before)
 
 
 if __name__ == "__main__":

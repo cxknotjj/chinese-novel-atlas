@@ -362,6 +362,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `id`                         | string          | ✓      | `e_` 前缀，小写+下划线                            |
 | `name`                       | string          | ✓      | 正名                                        |
 | `type`                       | enum            | ✓      | `character` / `org` / `item` / `creature` |
+| `important`                  | bool            | — | 是否重要（四类 `entities` 均可标）：`true` = 主角 / 核心配角 / 关键势力、器物或异兽；缺省等价 `false`；分析期抽取 agent 判定，merge 任一为真即真，只在为真时保留该字段；与「重要人物」牌匾（`has_bio`，按生平检查点派生）不是同一概念 |
 | `group`                      | string          | ✓      | 阵营，决定节点颜色，建议 ≤ 10 种                       |
 | `parent`                     | string          | — | **上级势力**（宗门下的分宗、分宗下的堂口），构成势力树             |
 | `aliases`                    | string\[]       | ✓      | 别名（称号、外号、尊称），可为空                          |
@@ -747,6 +748,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `id` | str | — | 留空则按 name + type 派生；同名不同人才手写 |
 | `name` | str | ✓ | 正名 |
 | `type` | enum | ✓ | character / org / item / creature |
+| `important` | bool | — | 是否重要：true = 主角 / 核心配角 / 关键势力、器物或异兽；缺省等价 false；merge 任一为真即真 |
 | `group` | str | — | 阵营；空按「其他」 |
 | `parent` | str \| null | — | 势力树的上级实体 id |
 | `aliases` | list[str] | — | 专称；职务、泛称不要写 |

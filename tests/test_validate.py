@@ -84,6 +84,15 @@ class ContractTest(unittest.TestCase):
         report = self.check(self.sample)
         self.assertEqual(report.errors, [], f"样例数据校验失败：{report.errors[:3]}")
 
+    def test_entity_important_must_be_bool(self):
+        data = copy.deepcopy(self.sample)
+        data["entities"][0]["important"] = "yes"
+        report = self.check(data)
+        self.assertTrue(any("important" in msg for _, msg in report.errors),
+                        f"没有拒绝非布尔 important：{report.errors[:5]}")
+        data["entities"][0]["important"] = True
+        self.assertEqual(self.check(data).errors, [])
+
     def test_battle_legacy_s_t_rejected(self):
         data = copy.deepcopy(self.sample)
         chapter = data["chapters"][0]

@@ -37,6 +37,8 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "id": FieldSpec("str", False, "留空则按 name + type 派生；同名不同人才手写"),
         "name": FieldSpec("str", True, "正名"),
         "type": FieldSpec("enum", True, "character / org / item / creature"),
+        "important": FieldSpec("bool", False, "是否重要：true = 主角 / 核心配角 / 关键势力、器物或异兽；"
+                                              "缺省等价 false；merge 任一为真即真"),
         "group": FieldSpec("str", False, "阵营；空按「其他」"),
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
         "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),

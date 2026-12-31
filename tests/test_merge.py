@@ -736,3 +736,41 @@ class SelfBattleCleanupTest(unittest.TestCase):
         self.assertEqual(dropped, 1)
         self.assertEqual(chaps[0]["battles"], [{"a": "e_a", "b": "e_b"}])
         self.assertEqual(chaps[1]["battles"], [])
+
+
+class ImportantMergeTest(unittest.TestCase):
+    def test_any_true_wins_and_false_is_omitted(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "group": "某宗",
+                 "aliases": [], "first_ch": 1, "important": False},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_a2", "name": "甲", "type": "character", "group": "某宗",
+                 "aliases": [], "first_ch": 5, "important": True},
+            ]}),
+            ("batch-03.json", {"entities": [
+                {"id": "e_b", "name": "乙", "type": "character", "group": "某宗",
+                 "aliases": [], "first_ch": 2, "important": False},
+            ]}),
+        ]
+        ents, _, _ = merge_entities(batches)
+        by_name = {e["name"]: e for e in ents}
+        self.assertIs(by_name["甲"].get("important"), True)
+        self.assertNotIn("important", by_name["乙"])
+
+    def test_important_survives_alias_cluster(self):
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character", "group": "某宗",
+                 "aliases": ["甲老魔"], "first_ch": 1},
+            ]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_b", "name": "甲老魔", "type": "character", "group": "某宗",
+                 "first_ch": 8, "important": True},
+            ]}),
+        ]
+        ents, _, _ = merge_entities(
+            batches, name_freqs=make_freqs(**{"甲": 1000, "甲老魔": 2}))
+        self.assertEqual(len(ents), 1)
+        self.assertIs(ents[0].get("important"), True)

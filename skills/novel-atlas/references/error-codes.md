@@ -17,6 +17,7 @@
 - `id_placeholder`（error）：id 是 e_new_001 / e_1 这类占位写法
 - `id_duplicate`（error）：同一批次里 id 重复
 - `entity_type_invalid`（error）：实体 type 越界
+- `entity_important_invalid`（error）：实体 important 应为布尔值
 - `entity_name_ambiguous`（error）：同名不同类型，引用写正名指不清
 - `entity_desc_too_long`（warning）：实体简介超过 150 字
 - `entity_desc_spoiler`（warning）：实体 desc 含剧透词

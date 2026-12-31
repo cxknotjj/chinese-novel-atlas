@@ -74,6 +74,9 @@ def absorb(cur, e, source="", takeover=True):
     for p in (e.get("power_history") or []):
         if isinstance(p.get("ch"), int) and p not in cur.setdefault("power_history", []):
             cur["power_history"].append(p)
+    if e.get("important") is True:
+        # 重要度取并集：同一实体任一批标了 true 就是重要，后面的漏标 / false 不抹掉。
+        cur["important"] = True
     if e.get("parent") and not cur.get("parent"):
         cur["parent"] = e["parent"]
     cur.setdefault("_groups", Counter())[e.get("group") or "其他"] += 1
@@ -192,4 +195,7 @@ def build_head(pool, members, head_i):
     head["aliases"] = [a for a in dict.fromkeys(
         x for x in all_names if x and norm(x) != norm(head["name"]))]
     head["power_history"] = sort_history(head.get("power_history", []))
+    # 输出端只在为真时保留 important（省略等价 false），老书与全 false 的书产物不变。
+    if head.get("important") is not True:
+        head.pop("important", None)
     return head

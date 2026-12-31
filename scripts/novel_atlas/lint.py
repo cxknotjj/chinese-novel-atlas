@@ -159,6 +159,10 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                     name_index.setdefault(nkey, set()).add(eid)
                 if item.get("type") not in ENTITY_TYPES:
                     err("entity_type_invalid", f"实体 {ident} 的 type 越界：{item.get('type')}")
+                if "important" in item and not isinstance(item.get("important"), bool):
+                    err("entity_important_invalid",
+                        f"实体 {eid or item.get('name') or '?'} 的 important 应为布尔值"
+                        f"（true / false）：{item.get('important')!r}")
                 if len(item.get("desc") or "") > 150:
                     warn("entity_desc_too_long", f"实体 {ident} 简介超过 150 字")
                 hit = first_spoiler_mark(item.get("desc"))

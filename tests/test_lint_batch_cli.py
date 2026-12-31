@@ -76,6 +76,24 @@ class LintBatchScopeTest(unittest.TestCase):
             self.assertEqual(doc["mode"], "batch")
             self.assertNotIn("cross", doc)
 
+    def test_important_must_be_bool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_book(tmp)
+            batch = good_batch()
+            batch["entities"][0]["important"] = "yes"
+            (root / "out" / "batch-01.json").write_text(
+                json.dumps(batch, ensure_ascii=False), encoding="utf-8")
+            proc = run("lint_batch.py", "--book", str(root), "--batch", "batch-01", "--json")
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            doc = json.loads(proc.stdout[proc.stdout.index("{"):])
+            self.assertTrue(any("important 应为布尔值" in e for e in doc["errors"]),
+                            doc["errors"])
+            batch["entities"][0]["important"] = True
+            (root / "out" / "batch-01.json").write_text(
+                json.dumps(batch, ensure_ascii=False), encoding="utf-8")
+            proc2 = run("lint_batch.py", "--book", str(root), "--batch", "batch-01")
+            self.assertEqual(proc2.returncode, 0, proc2.stdout + proc2.stderr)
+
     def test_all_mode_reports_single_and_cross_batch_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.make_book(tmp)

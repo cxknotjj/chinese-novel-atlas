@@ -2,7 +2,7 @@
 
 - 先取目录：`python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，输出六节依次填下方 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（无 `collections.json` 时图鉴为空）。目录 id 是 merge 将采用的规范 id，后续沿用；同命令写出 `catalog-full.md`，紧凑目录省略条目时会标条数，**查不到就 grep 全量索引**并沿用其中 id。
 - 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已合并 10 章，一次 Read；没有则逐章读 `chapters/ch-XXXX.txt`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
-- 只写一个**单行** JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀、不要缩进、不要换行、不要多余空白（下面的输出结构示例已压成单行，勿照抄换行）。
+- 只写一个**单行** JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀、不要缩进、不要换行、不要多余空白（示例已压单行，勿照抄换行）。
 
 ## 常见错（实测反复出现，写前先看）
 
@@ -20,7 +20,7 @@
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
-7. **简介与属性按进度分层**：分析期批次**不再写 `desc`**；本批首次登场的条目把首现简介写进同批号 `out/briefs-NN.json`（依据本批 10 章内已知信息，`ch = first_ch`、`window = [first_ch, first_ch]`、≤100 字）；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成并写入实体 `desc`（≤150 字）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
+7. **简介与属性按进度分层**：分析期批次**不再写 `desc`**；本批首次登场的条目把首现简介写进同批号 `out/briefs-NN.json`（细则见文末）；完整版人物介绍由后置可选 `brief.py profile-*` 步骤生成并写入实体 `desc`（≤150 字）；`attrs` 按进度展示用 `attrs_by_ch`；`lore` 配 `lore_by_ch` 按章裁掉。
 8. **目录查不到先查全量索引**：紧凑目录没有某个正名、别名、地点或伏笔时，先在 `catalog-full.md`（与 `catalog.md` 同 `catalog-hash`）按名字或 id 搜索，命中就沿用 id；地点 id 与伏笔 id 没有自动重映射，不能凭空新编。
 9. **`attrs` 键按词表写**：只写目录「属性键约定」列出的键，未声明键 lint 报 error；临时键 merge 移除。
 
@@ -63,17 +63,17 @@
 
 ## 输出结构
 
-（单行示例：实际输出也必须是一行，不要缩进、不要换行。）
+（单行示例：实际输出也必须一行、不缩进不换行。）
 
 ```json
-{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","group":"阵营","parent":null,"aliases":["别名"],"collection":[],"first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","first_ch":1,"attrs":{"所属":"东域"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_by_ch":{}}]}
+{"entities":[{"id":null,"name":"正名","type":"character|org|item|creature","important":true,"group":"阵营","parent":null,"aliases":["别名"],"collection":[],"first_ch":1,"last_ch":null,"attrs":{"身份":"后期身份"},"lore":{},"lore_by_ch":{},"power_history":[{"ch":9,"realm":"r_lianqi","stage":"一层","note":"…"}],"ranks":[]}],"relations":[{"s":"e_a","t":"e_b","type":"kinship|marriage|romance|service|mentorship|alliance|conflict|social","label":"师徒","weight":0.9,"first_ch":5,"confidence":"high","evidence":[{"coordinate":"ch05:p3","quote":"≤120字原文，逐字摘录，不含换行"}]}],"chapters":[{"ch":1,"title":"章名","words":2400,"volume":"v1","summary":"≤80字","hook":"≤30字","hook_type":"悬念|反转|冲突|危机|爽点|无","emotion":"爽|压抑|紧张|温情|悲|平","tension":0.6,"new_entities":["e_xxx"],"battles":[]}],"foreshadows":[{"id":null,"content":"≤50字","plant_ch":12,"plant_evidence":{"coordinate":"ch12:p8","quote":"≤120字原文，逐字摘录，不含换行"},"payoff_ch":null,"payoff_evidence":null,"status":"planted","thread":"身世之谜","importance":0.85,"confidence":"medium","keywords":["稀有专名1","稀有专名2"],"evergreen":false,"note":"…"}],"realms":[],"places":[{"name":"示例宗","parent":"示例域","level":3,"branch":"continent","type":"sect","first_ch":1,"attrs":{"所属":"东域"}}],"concepts":[{"id":"c_xxx","kind":"worldview|golden_finger|technique|item_grade|organization_rule|prophecy","name":"签到系统","aliases":["别名"],"first_ch":1,"rules":["…"],"limits":["…"],"collection":[],"attrs":{"示例字段":"值"},"attrs_by_ch":{}}]}
 ```
 
 补充要求：
 
 - `foreshadows.keywords` 可选：1–3 个只在少数章节出现的**稀有专名**（物名/地名/术语，排除主角名）；`mentions.py` 按描述里出现的实体名重算并**覆盖**它，手填只作参考；想让伏笔被追踪到，`content` 至少写进一个实体名。
 - `foreshadows.content` 只写 `plant_ch` 时读者可见的信息（如「令牌上刻着一个丙字」）；「后来 / 后被 / 最终 / 结局」等回收期口吻会被 `lint_batch.py` 与 `validate.py` 报「剧透」（页面按 `plant_ch` 截断、不改写文本），真相写 `note`（不渲染）。`power_history[].note` 的境界名要与同条 `realm` 的 id 对上，否则 `lint_batch.py` 提示核对。`evergreen: true` 表示长期世界设定，不计超期。
-- `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`places` 收宗门/城池/山川/秘境等可复用地点；`concepts` 按 kind 收：`technique` 功法/技能（如九转玄功）、`item_grade` 品阶体系（如黄玄地天、凡品灵品仙品）、`organization_rule` 组织制度（如宗门贡献点制度）、`worldview` 世界规则（如灵气复苏）、`golden_finger` 金手指、`prophecy` 预言。**目录里已有的概念沿用其 id 与正名**，同义别称写进 `aliases`（merge 会在同 kind 内按正名/别名并簇）；两表别整批空着。
+- `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`important` 标是否重要：主角/核心配角/关键势力、器物或异兽写 `true`，龙套省略。`places` 收宗门/城池/山川/秘境等可复用地点；`concepts` 按 kind 收：`technique` 功法/技能（如九转玄功）、`item_grade` 品阶体系（如黄玄地天、凡品灵品仙品）、`organization_rule` 组织制度（如宗门贡献点制度）、`worldview` 世界规则（如灵气复苏）、`golden_finger` 金手指、`prophecy` 预言。**目录里已有的概念沿用其 id 与正名**，同义别称写进 `aliases`（merge 会在同 kind 内按正名/别名并簇）；两表别整批空着。
 - **`places[].level` / `branch` 必须写**（`level` 1–4、`branch` `continent`/`ocean`/`realm`，口径见 `references/place-taxonomy.md`）：merge 不生成、不推导，漏了地点志退化、地图掉骨架。`parent` 只写地点 id 或地名（不写 `e_` 实体 id），先找地理上级（山/谷/城/宗门驻地）；势力可同时是 `entities` 的组织与 `places` 的驻地节点，子地点挂驻地，别只写 `attrs.所属` 就留 `parent:null`（会被兜底成 L1）。
 - **`places[].type` 判断语义类型**（可选）：`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`，决定地图自动配图从哪类素材里挑图；L1 不写（由 `branch` 表达），拿不准留空，merge 后可由 `places.py write` 按名称与显式配图回填。
 - **`places[].id` 可留空**：缺 id 由 merge 按规范地名确定性派生（同名同 id，跨批不漂移）；也可照抄目录首次 id，但**不要自造 slug** 或 `p_new_001` 流水号（`lint_batch.py --all` 报「地点 id 冲突」，merge 拒绝合并）。

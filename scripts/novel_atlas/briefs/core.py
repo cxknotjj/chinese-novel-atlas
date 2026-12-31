@@ -105,6 +105,17 @@ def write_bio_targets(book, refs) -> None:
                       encoding="utf-8", newline="\n")
 
 
+def important_target_ids(data: dict) -> list[str]:
+    """atlas 中 important 为 true 的 character 实体 id，按 atlas 顺序。"""
+    out = []
+    for e in data.get("entities") or []:
+        if not isinstance(e, dict) or e.get("type") != "character":
+            continue
+        if e.get("important") is True and e.get("id"):
+            out.append(str(e["id"]))
+    return out
+
+
 def resolve_character_refs(data: dict, refs) -> tuple[list[str], list[str]]:
     """把目标角色引用解析为 character 实体 id；返回 (ids, errors)。"""
     ents = data.get("entities") or []

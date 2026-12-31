@@ -66,6 +66,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 - `entities` 写人物 id、派生 id 或唯一正名；非 character / 解析不到的目标会被拒绝。
 - 文件不存在时不限制目标（兼容已有书）；文件存在时 `brief.py pack/apply` 与 `profile-pack/profile-apply` 只接受名单内角色。
 - `profile-pack` 可用 `--entity <角色>` 重复指定，或用 `--entities 甲,乙`；`--save-targets` 把本次目标写入 `bio_targets.json`。不传 `--entity`/`--entities` 时读取书根 `bio_targets.json`，不默认全量。
+- **按分析期标记筛名单**：`python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" targets --from-important` 读取 `atlas/entities.json`，把 `important: true` 的 `character` 按 atlas 顺序写入书根 `bio_targets.json`（覆盖写；`--json` 返回 `targets` 与 `count`）。筛出 0 个目标时退出码 1、不覆盖已有名单。`important` 由分析期抽取 agent 判定（四类 `entities` 都可标，`targets` 只筛 `character`），与页面「重要人物」牌匾（`has_bio`，按生平检查点派生）不是同一概念。
 
 ## 3. 生平检查点：`brief.py pack / apply / show`
 
