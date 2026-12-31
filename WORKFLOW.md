@@ -270,12 +270,6 @@ python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 - **脚本输出**：`catalog-batch-NN.md`、`catalog-batch-NN-full.md`、`out/failures.jsonl`、`chapters-batch/batch-NN.txt`
 - **脚本文件**：`scripts/catalog.py`、`scripts/lint_batch.py`、`scripts/failures.py`、`scripts/chunk.py`
 
-|   |   |
-| - | - |
-
-|   |   |
-| - | - |
-
 ## 可选 · `failures.py list|export`
 
 查看或导出 `out/failures.jsonl` 里的批次失败明细与错误码分布。
@@ -336,12 +330,6 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 - **模型输出**：写 overrides
 - **脚本输出**：`atlas/*.json`、`atlas/manifest.json`、`merge-log.json`
 - **脚本文件**：`scripts/merge.py`
-
-|   |   |   |
-| - | - | - |
-
-|   |   |   |
-| - | - | - |
 
 ## 可选 · `slices.py list|check|read`
 
@@ -543,12 +531,6 @@ python "<SKILL_DIR>/scripts/build.py" --book "output/{书名}"
 **验收**：打印「输出 …（… KB，单文件内嵌）」，双击 `index.html` 能打开、九个视图都有内容。
 
 **可选**：`--delivery assets`（数据内嵌、素材走 assets/）或 `link`（数据切 `atlas-web/*.js`，站点部署）；`--with-anomalies` 注入疑点索引；`--strict`。
-
-|   |   |
-| - | - |
-
-|   |   |
-| - | - |
 
 ## 可选 · `--delivery assets|link`
 
@@ -777,12 +759,6 @@ python "<SKILL_DIR>/scripts/audit.py" --book "output/{书名}" mark --id an_xxx 
 - **脚本输出**：`anomalies.json`
 - **脚本文件**：`scripts/anomalies.py`
 
-|   |   |   |
-| - | - | - |
-
-|   |   |   |
-| - | - | - |
-
 ## 可选 · `audit.py stats|list|show`
 
 查看疑点统计、筛选清单或单条详情，不改数据。
@@ -840,12 +816,6 @@ python "<SKILL_DIR>/scripts/export.py" --book "output/{书名}" --format all
 五种格式：`single`（轻量静态 HTML，无地图/交互）、`md`（设定集贴笔记）、`csv`（角色表）、`fs`（伏笔清单，考据回收率）、`site`（多页静态站，每人一页可搜索）。`--out` 改输出目录（默认 `<book>/export/`）。
 
 **主产物是 `build.py` 的 `index.html`**（九视图+地图+进度条），不是 export single。伏笔状态现算；CSV 处理逗号引号、UTF-8 BOM；每个导出物带 meta（书名/作者/题材/平台/章数/时间）。**不导出章节原文**（只留坐标和 ≤120 字证据片段）。
-
-|   |   |   |   |   |
-| - | - | - | - | - |
-
-|   |   |   |   |   |
-| - | - | - | - | - |
 
 ## 可选 · `--format single|md|csv|fs|site`
 
