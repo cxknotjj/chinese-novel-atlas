@@ -2,6 +2,21 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.60.0 — 2026-12-31
+
+**扩充泛称别名判定（`names.py` 的 `is_generic_alias`）：补上称谓/姓氏+称谓、衣着外貌+人物、排行亲属、身份词、器物兽类「修饰+类别」五类，止住共享别名触发的 `shared_alias` 误并。**
+
+- `scripts/novel_atlas/names.py`：
+  - 新增 `GENERIC_TITLE_SUFFIXES` + `GENERIC_COMPOUND_SURNAMES` + `_is_title_address`：单字前缀（姓或名首字）+ 称谓/「某」（如 白师妹、金兄、青道友、风某）与复姓表（欧阳/慕容/上官…）+ 称谓判泛称；两字以上名字/尊号 + 称谓（如 血光大人、宝花大人、天澜道友）仍按专称保留。
+  - 新增 `GENERIC_RANK_RE`：排行/亲属称谓（二哥、七叔、四师母、大小姐、少爷…）判泛称。
+  - 扩充 `_APPEARANCE` / `_ROLE` 词表：青袍、灰袍、紫袍、宫装、吊眉、驼背、中年、美妇、老妪、童子、女童、怪物、长老等组合（宫装女子、紫袍大汉、吊眉汉子、中年儒生…）。
+  - `GENERIC_ALIAS_EXTRA` 补身份词：宫主、少门主、老魔、童子、女童、老妪、侏儒、本妃、仙子、大少、圣祖化身、美妇、少年、婆婆。
+  - 新增 `GENERIC_OBJECT_RE`：保守修饰词表（颜色/材质/大小/数量/形态）+ 类别词表（珠/圆珠/剑/符箓/傀儡/灯/古灯/尺/细链/山峰/蟒/蛇/蜘蛛/猿/雕/麒麟/巨蟹/熊/尸/怪物/影…）判器物兽类泛称（雷珠、巨蟒、古灯、银色傀儡、黑色山峰、金猿、迷你麒麟…），不做任意字通配以免误伤独有宝物正名。
+- **效果**：真实书副本重跑 `merge.py` 验证，凡人 `shared_alias` 合并由 140 条降至 10 条，实体数 1956 → 2086；白果儿与白梦馨、白瑶怡 9 人合体、青元子 5 人、金青 5 人、元刹 3 人等误并全部拆开；`血光`（血光/血光圣祖/血光圣祖化身）靠保留的 `血光大人` 专称仍正确合并。蛊真人、遮天无 `shared_alias` 变化。
+- **lint 口径**：不豁免；存量批次复跑 `lint_batch.py` 会新增 `mention_generic_alias` error（凡人副本 116 条）与 `entity_alias_generic` warning，需按新口径修批次；`merge.py` 在存在 lint error 时仍默认拒绝，需先修批次或显式 `--allow-lint-errors`。
+- **文档与测试**：`references/analyze.md`、`references/schema.md`、`scripts/batch_template.md` 更新泛称示例；`tests/test_merge.py` 的 `GenericAliasTest` 迁移并新增各形态泛称/专称与「共享 `甲师妹` 不并簇、共享 `甲光大人` 仍并簇」复现；`sync_skills.py` 生成副本；方案见 `design/scripts/20261231-expand-generic-alias-rules.active.md`。
+- **未做**：不改 `merge/cluster.py` 的 `shared_alias` 自动并簇机制；不重跑 `output/` 原书与 `demo/`；`chapters/` 与 `out/` 存量批次未清洗（残留 `天澜道友`、`宝花大人`、`血光大人`、`灰色小剑符箓`、`人面蛟`、`月天`、`绿肤韩立`、`圣蟹` 等 10 条 `shared_alias` 合并）。
+
 ## 4.59.0 — 2026-12-31
 
 **「重要人物」牌匾改由实体 `important === true` 驱动（按实体类型显示重要人物 / 重要势力 / 重要器物 / 重要妖兽），牌匾样式迁入基础 CSS。**

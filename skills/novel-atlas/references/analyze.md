@@ -226,7 +226,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
   - **反例（不标）**：一次性出场、只在他人台词中被提到、纯背景称号/传说、同族批量路人、`aliases` 里混了多个人名的误并复合实体。
   - **命名约定**：`name` 用读者最熟悉的称呼（常用尊号/外号优先于冷僻本名），本名、化名、尊号进 `aliases`（只写专称，泛称不写）；这样全书复核按「正名 + 清洗后别名」合计统计才不会漏掉「正名用本名、正文多称尊号」的角色。
   - **合并与用途**：同一实体多批出现时 `merge` 取「任一为真」（`false` 不覆盖 `true`，书级 `merge_overrides.json` 的 `important` 白名单也并入 true），输出只在为真时保留字段。用途是 merge 后经 `brief.py targets --review` 全书复核、按需 `--approve` 补标，再由 `brief.py targets --from-important` 筛 `character` 写书根 `bio_targets.json`（复核与补标完整流程见 `references/brief.md` §2）；**与首现简介完整性无关**——`important` 为 `false` 或省略的条目照样要写 `out/briefs-NN.json`，也改变不了 `brief_missing_checkpoint` 的判定
-- **`aliases` 只写专称，不写泛称**：能专指这个角色才写（本名、尊号、专属外号，如「清虚公子」「红莲魔尊」）；身份、职务、外貌、类别泛称（道友、前辈、大人、少主、公子、长老、巨汉、白衣少女、文姓青年、李氏、地灵…）不指向具体的人，写进别名会污染 `aliases` 展示与提及频次统计；拿不准不写（宁缺毋滥）。`lint_batch.py` 报 `entity_alias_generic` warning 时逐条核对：是泛称就删，确为原文专称可保留（词表可能误伤）
+- **`aliases` 只写专称，不写泛称**：能专指这个角色才写（本名、尊号、专属外号，如「清虚公子」「红莲魔尊」）；身份、职务、外貌、类别泛称（道友、前辈、大人、少主、公子、长老、师兄、金兄、白师妹、欧阳道友、二哥、七叔、巨汉、白衣少女、宫装女子、文姓青年、李氏、宫主、童子、雷珠、巨蟒、地灵…）不指向具体的人，写进别名会污染 `aliases` 展示与提及频次统计；拿不准不写（宁缺毋滥）。`lint_batch.py` 报 `entity_alias_generic` warning 时逐条核对：是泛称就删，确为原文专称可保留（词表可能误伤）
 - **可选提及伴生文件 `out/mentions-NN.json`**：若要做按阅读进度生平，在同一批分析上下文中顺带产出 `out/mentions-NN.json`（只记 `character` 人物实体；字段与规则见 `scripts/batch_template.md` 末尾与 `references/brief.md`），写完用 `python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch mentions-NN` 自检；主批次 `batch-NN.json` 不加字段。不给也能正常 merge 与出页面
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
 - 写到批次文件后丢弃原文，**不要一次把整本书塞进上下文**
@@ -291,7 +291,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 
 **别名撞上他人正名时不并簇。** 某个实体的 `aliases` 里出现另一个实体的正名（A 的别名写着 B 的正名）时，merge 不再靠 `desc` 里是否点名 owner 判断别名桶，也不允许借别名↔别名分支或同批共现绕过冲突。默认保守：目标有独立记载（`attrs` / `power_history` / `lore` / `collection`、不含化名/外号/绰号等自述词的 `desc`，或自身是关系端点）、双方同批出现或已 `split`、目标全文提及频次与 owner 主名接近（不低于 owner 主名的 1/10）时，只记冲突、两条保持独立：终端打印前几条，`merge-log.json` 的 `summary.alias_name_conflicts` 给总数、`alias_conflicts` 给全部明细（含 `reason`：`cooccur` / `independent` / `frequency_ratio` / `not_bucket`，以及 `owner_mentions` / `target_mentions` / `cooccur_chapters` 诊断字段）。确实是同一个人的，在 `merge_overrides.json` 的 `merge` 里显式写一对即可并簇（记录 `reason: whitelist`）；仅无独立记载的纯称呼占位桶、无同批共现、且目标正名全文提及频次明显低于 owner 主名（`< 1/10`）时，才按别名桶证据自动并簇（`reason: alias_bucket_evidence`）。
 
-**外貌类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」这种「修饰 + 人称」的复合写法不该成为把两个人连起来的边：两个无关角色各自都有「巨汉」作别名时，会在别名层串成一条链被一起合并。这类写法默认视为泛称，不参与别名并簇。
+**外貌/称谓/器物类泛称不进别名索引。** 「巨汉」「黑脸汉子」「锦衣中年修士」「宫装女子」这种「衣着外貌修饰 + 人称」，单字前缀或复姓 + 称谓（白师妹、金兄、青道友、欧阳道友、徐某），排行亲属（二哥、七叔、四师母），身份词（宫主、童子、老妪、侏儒），以及器物兽类的「修饰 + 类别」（雷珠、巨蟒、银色傀儡、古灯）都不指向具体人；两个无关角色或器物各自都有这类别名时，会在别名层串成一条链被一起合并，所以默认视为泛称、不参与别名并簇。两字以上名字/尊号 + 称谓（如「清虚大人」）仍按专称处理。
 
 书目录下若有可选的 `spatial.json`（`meta` / `places` / `spatial_relations`，及可选 `map_layout`，字段见 `references/schema-spatial.md`），merge 会把其中 atlas 没有的地点 id 追加进 `places`（已存在则报冲突并跳过），`spatial_relations` 与 `map_layout` 原样写进 atlas 的 spatial 切片并校验引用的地点 id；没有该文件时，spatial 切片的 `spatial_relations` 为 `[]`，`map_layout` 缺失则 2D 回退拓扑。
 

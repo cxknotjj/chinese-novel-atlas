@@ -326,9 +326,46 @@ class GenericAliasTest(unittest.TestCase):
                   "本侯", "侍妾"):
             self.assertTrue(is_generic_alias(a), a)
 
+    def test_title_address_aliases_are_generic(self):
+        # 单字前缀（姓或名首字）+ 称谓 / 「某」、复姓 + 称谓：不指向具体人
+        for a in ("甲师兄", "甲长老", "甲道友", "甲师妹", "甲某", "欧阳道友"):
+            self.assertTrue(is_generic_alias(a), a)
+
+    def test_descriptor_rank_identity_and_object_aliases_are_generic(self):
+        for a in ("宫装女子", "紫袍大汉", "灰袍老者", "吊眉汉子", "中年儒生",
+                  "二哥", "七叔", "四师母", "大小姐",
+                  "宫主", "童子", "老妪", "侏儒", "本妃",
+                  "雷珠", "巨蟒", "古灯", "银色傀儡", "黑色山峰", "金猿", "迷你麒麟", "白蜘蛛"):
+            self.assertTrue(is_generic_alias(a), a)
+
     def test_proper_nickname_is_personal(self):
-        for a in ("甲师兄", "甲长老", "甲道友", "甲老魔", "阿丙", "甲号"):
+        # 两字以上名字/尊号 + 称谓（如 甲光大人）、以及普通昵称仍是专称，不进泛称
+        for a in ("甲老魔", "甲光大人", "甲澜道友", "阿丙", "甲号"):
             self.assertFalse(is_generic_alias(a), a)
+
+    def test_shared_title_alias_does_not_merge_two_people(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲儿", "type": "character", "group": "甲宗",
+             "aliases": ["甲师妹"], "first_ch": 10, "desc": "甲宗弟子"},
+        ]}), ("batch-02.json", {"entities": [
+            {"id": "e_b", "name": "乙馨", "type": "character", "group": "乙宫",
+             "aliases": ["甲师妹"], "first_ch": 300, "desc": "乙宫长老"},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["alias_merges"], 0)
+
+    def test_shared_named_address_still_merges(self):
+        batches = [("batch-01.json", {"entities": [
+            {"id": "e_a", "name": "甲光", "type": "character",
+             "aliases": ["甲光大人"], "first_ch": 10, "desc": "甲"},
+        ]}), ("batch-02.json", {"entities": [
+            {"id": "e_b", "name": "甲光老祖", "type": "character",
+             "aliases": ["甲光大人"], "first_ch": 20, "desc": "乙"},
+        ]})]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
+        self.assertEqual(log["summary"]["alias_merges"], 1)
 
     def test_shared_role_alias_does_not_merge_two_people(self):
         batches = [("batch-01.json", {"entities": [

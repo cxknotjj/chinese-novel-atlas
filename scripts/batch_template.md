@@ -11,7 +11,7 @@
 3. `relations` 的 `s` / `t` 与 `chapters[].new_entities` 只能写 `entities`；**地点（寨、城、山…）和 concepts 不是实体**，不能当关系端点或写进 `new_entities`；`new_foreshadows` 只写本批 `foreshadows` 的 id。
 4. `evidence[].quote` 逐字摘该段原文（≤120 字、无换行），不改写不概括；`chN:pM` 的 `pM` 是这句话所在段（按单章非空正文行数）。
 5. 地点 `id` 不自造 slug / 流水号：留空由 merge 按规范地名派生，或沿用目录首次 id。
-6. `aliases` 只写专称（本名、尊号、专属外号，如「清虚公子」）；身份、职务、外貌、类别泛称（道友、公子、长老、巨汉、白衣少女、李氏、地灵…）不写，拿不准不写；lint 报 `entity_alias_generic` 时是泛称就删。
+6. `aliases` 只写专称（本名、尊号、专属外号，如「清虚公子」）；身份、职务、外貌、类别泛称（道友、公子、长老、金兄、白师妹、巨汉、白衣少女、李氏、雷珠、地灵…）不写，拿不准不写；lint 报 `entity_alias_generic` 时是泛称就删。
 
 ## 硬规则
 
