@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.58.0 — 2026-12-31
+
+**重要角色复核表（`brief.py targets --review`）降噪：首现前倒挂红旗、正名泛称沉底、共享别名剔除。**
+
+- `novel_atlas/briefs/importance.py`：
+  - `counting_names(entity, primary_norms, shared_norms=None)` 新增可选 `shared_norms`（默认 `None` 保持旧调用语义），非正名别名若同时被 ≥2 个 character 的计入名称共享则剔除并记 `excluded_aliases` 的 `撞别名` 原因；新增红旗 `别名撞他人别名被剔除`。
+  - 新增红旗 `正名是泛称/单字`（正名命中 `is_generic_alias`）：正名仍计入统计，但候选用 `bad_primary` 为第一排序位沉底（在 `--top` 截断前生效，`marked` 保持 atlas 顺序）。
+  - 新增红旗 `首现前命中倒挂`：`first_ch > 1` 时行内新增 `pre_chapters`（并集出现章中 `< first_ch` 的章数），`pre_chapters ≥ 10` 且 ≥ 该行 `chapters` 的 50% 即打旗；章数/提及口径不变、不硬截断（避免误杀传说尊号提前提及）。
+  - 不扩 `names.py` 泛称词表，不改 `--approve` / `--from-important` / merge 吸收的既有契约，`--review` 仍全程只读不写书目录。
+- 文档：`references/brief.md` 的 `--review` 口径段同步计入清洗规则、`pre_chapters` 指标、排序沉底与三条新红旗；`sync_skills.py` 生成 `na_briefs_importance.py` 等副本。
+- 测试：`tests/test_important_review.py` 新增 `ReviewSignalCalibrationTest`（首现前倒挂阈值、正名泛称沉底与截断前生效、共享别名剔除与旧调用兼容、同名正名不误剔、marked 顺序保持，全用虚构代号）；三本真实书只读回归与打包重装验证。方案见 `design/scripts/20261231-important-review-signal.active.md`。
+
 ## 4.57.0 — 2026-12-31
 
 **重要角色 `important` 补成全书复核闭环：分析期可执行判据、书级只读复核表（`targets --review`）与书级补标入口（`targets --approve` + `merge_overrides.json`）。**

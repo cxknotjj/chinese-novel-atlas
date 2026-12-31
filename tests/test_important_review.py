@@ -149,6 +149,110 @@ class ReviewImportantPureTest(unittest.TestCase):
         self.assertEqual(out["candidates"][0]["id"], "e_spread", "无正文时按 degree/checkpoints 排第一（degree=2 最高且非 e_main）")
 
 
+class ReviewSignalCalibrationTest(unittest.TestCase):
+    """4.58.0 降噪：首现前倒挂、正名泛称沉底、共享别名剔除。"""
+
+    def _review(self, entities, texts, top=50):
+        freqs = freq_for(texts, entities)
+        return review_important(entities, [], [], None, freqs, top)
+
+    def test_pre_first_inversion_flag_thresholds(self):
+        # 首现 20、总出现 30 章 → 首现前 19 章（≥10 且 ≥50%）触发
+        ents = [{"id": "e_pre", "name": "甲名", "type": "character", "aliases": [], "first_ch": 20}]
+        out = self._review(ents, {ch: "甲名" for ch in range(1, 31)})
+        row = out["candidates"][0]
+        self.assertEqual(row["chapters"], 30)
+        self.assertEqual(row["pre_chapters"], 19)
+        self.assertIn("首现前命中倒挂", row["flags"])
+
+        # 首现 10（首现前固定 9 章 < PRE_FIRST_MIN=10）不触发
+        ents9 = [{"id": "e_nine", "name": "甲名", "type": "character", "aliases": [], "first_ch": 10}]
+        out9 = self._review(ents9, {ch: "甲名" for ch in range(1, 31)})
+        self.assertEqual(out9["candidates"][0]["pre_chapters"], 9)
+        self.assertNotIn("首现前命中倒挂", out9["candidates"][0]["flags"])
+
+        # 比例不足 50% 不触发：首现 20、总出现 39 章 → 首现前 19/39 = 48.7%
+        out_ratio = self._review(ents, {ch: "甲名" for ch in range(1, 40)})
+        row_r = out_ratio["candidates"][0]
+        self.assertEqual((row_r["chapters"], row_r["pre_chapters"]), (39, 19))
+        self.assertNotIn("首现前命中倒挂", row_r["flags"])
+
+        # 首现 1 或缺 first_ch 不触发
+        for ent in (
+            {"id": "e_one", "name": "甲名", "type": "character", "aliases": [], "first_ch": 1},
+            {"id": "e_none", "name": "甲名", "type": "character", "aliases": []},
+        ):
+            got = self._review([ent], {ch: "甲名" for ch in range(1, 31)})["candidates"][0]
+            self.assertEqual(got["pre_chapters"], 0)
+            self.assertNotIn("首现前命中倒挂", got["flags"])
+
+    def test_primary_generic_flagged_and_sunk_before_top_truncation(self):
+        ents = [
+            {"id": "e_long", "name": "长老", "type": "character", "aliases": [], "first_ch": 1},
+            {"id": "e_green", "name": "绿", "type": "character", "aliases": [], "first_ch": 1},
+            {"id": "e_good", "name": "丙明", "type": "character", "aliases": [], "first_ch": 1},
+        ]
+        texts = {ch: "长老 绿 丙明" for ch in range(1, 21)}
+        out = self._review(ents, texts, top=10)
+        rows = {r["id"]: r for r in out["candidates"]}
+        self.assertIn("正名是泛称/单字", rows["e_long"]["flags"])
+        self.assertIn("正名是泛称/单字", rows["e_green"]["flags"])
+        self.assertNotIn("正名是泛称/单字", rows["e_good"]["flags"])
+        # 章数/提及完全相同时，正常正名排前，泛称/单字沉底
+        self.assertEqual(out["candidates"][0]["id"], "e_good")
+        self.assertEqual({r["id"] for r in out["candidates"][1:]}, {"e_long", "e_green"})
+        # 沉底在 top 截断前生效
+        out1 = self._review(ents, texts, top=1)
+        self.assertEqual([r["id"] for r in out1["candidates"]], ["e_good"])
+
+    def test_shared_alias_excluded_from_all_owners_and_flagged(self):
+        ents = [
+            {"id": "e_x", "name": "甲大", "type": "character", "aliases": ["同号"]},
+            {"id": "e_y", "name": "乙二", "type": "character", "aliases": ["同号"]},
+            {"id": "e_z", "name": "丙三", "type": "character", "aliases": ["同号"]},
+            {"id": "e_u", "name": "丁四", "type": "character", "aliases": ["丁专"]},
+        ]
+        texts = {1: "甲大 同号。乙二 同号。丙三 同号。丁四 丁专。同号。"}
+        out = self._review(ents, texts, top=10)
+        rows = {r["id"]: r for r in out["candidates"]}
+        for eid in ("e_x", "e_y", "e_z"):
+            row = rows[eid]
+            ex = {x["alias"]: x["reason"] for x in row["excluded_aliases"]}
+            self.assertEqual(ex.get("同号"), "撞别名")
+            self.assertIn("别名撞他人别名被剔除", row["flags"])
+            self.assertEqual(row["mentions"], 1, "共享别名不得再计入任何一方")
+        self.assertEqual(rows["e_u"]["mentions"], 2)
+        self.assertNotIn("别名撞他人别名被剔除", rows["e_u"]["flags"])
+        # 兼容旧两参调用：不传 shared_norms 时同号仍保留
+        kept, excluded = counting_names(
+            {"name": "甲大", "aliases": ["同号"]}, {norm("甲大"), norm("乙二"), norm("丙三")})
+        self.assertEqual(kept, ["甲大", "同号"])
+        self.assertEqual(excluded, [])
+        kept2, excluded2 = counting_names(
+            {"name": "甲大", "aliases": ["同号"]}, {norm("甲大"), norm("乙二")}, {norm("同号")})
+        self.assertEqual(kept2, ["甲大"])
+        self.assertEqual(excluded2, [{"alias": "同号", "reason": "撞别名"}])
+
+    def test_shared_primary_names_not_treated_as_shared_alias(self):
+        ents = [
+            {"id": "e_1", "name": "同正", "type": "character", "aliases": []},
+            {"id": "e_2", "name": "同正", "type": "character", "aliases": []},
+        ]
+        out = self._review(ents, {1: "同正 同正"}, top=10)
+        for row in out["candidates"]:
+            self.assertEqual(row["mentions"], 2)
+            self.assertNotIn("别名撞他人别名被剔除", row["flags"])
+
+    def test_marked_keeps_atlas_order_even_with_generic_primary(self):
+        ents = [
+            {"id": "e_first", "name": "长老", "type": "character", "first_ch": 1, "important": True},
+            {"id": "e_second", "name": "甲主", "type": "character", "first_ch": 1, "important": True},
+        ]
+        out = self._review(ents, {1: "长老 甲主"}, top=10)
+        self.assertEqual([r["id"] for r in out["marked"]], ["e_first", "e_second"])
+        self.assertIn("正名是泛称/单字", out["marked"][0]["flags"])
+
+
 class MergeImportantOverrideTest(unittest.TestCase):
     def batches(self):
         return [("batch-01.json", {
