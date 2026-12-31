@@ -8,3 +8,5 @@ from .core import (STORE_FILENAME, TARGETS_FILENAME, TARGETS_SCHEMA,  # noqa: F4
                    remap_profiles_for_merge, resolve_character_refs,
                    serialize_brief_store, split_brief_store, validate_checkpoints,
                    validate_profiles, write_bio_targets)
+from .importance import (counting_names, format_review_markdown,  # noqa: F401,E402
+                       review_important)

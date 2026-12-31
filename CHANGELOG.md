@@ -2,6 +2,26 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.57.0 — 2026-12-31
+
+**重要角色 `important` 补成全书复核闭环：分析期可执行判据、书级只读复核表（`targets --review`）与书级补标入口（`targets --approve` + `merge_overrides.json`）。**
+
+### 抽取与分析
+
+- **`important` 抽取口径细化**：`references/analyze.md` 的 `important` 条目扩为可执行短清单（判定三问：主线受损 / 关键势力器物异兽 / 跨篇章独立线；只看本批 10 章窗口边界——结尾露一面或拿不准的不标、留待 merge 后复核，因为 merge 只并集不撤回；常见误标反例；`name` 优先用读者熟悉的称呼、本名与尊号进 `aliases`）。源文件 `scripts/batch_template.md` 的 `important` 一句话同步改写（保持 ≤14250 字节门禁并留有余量，副本由 `sync_skills.py` 生成）。不扩充 `names.py` 泛称词表、不清存量别名（分析期泛称提示与目录过滤已在 4.56.0 落地）。
+
+### `brief.py targets` 三模式
+
+- **互斥必选三模式**：`targets` 参数改为 `add_mutually_exclusive_group(required=True)`：`--from-important`（现有写 `bio_targets.json` 行为完全不变，0 目标退出 1 不覆盖）、`--review`（只读书级复核表）、`--approve REFS`（写书级 important override）。新增 `--top N`（默认 30，仅与 `--review` 同用；非正整数或与非 `--review` 模式同用时退出码 2）。
+- **书级复核统计（`novel_atlas/briefs/importance.py`）**：纯函数模块，由 `briefs/__init__.py` 导出，CLI 只做参数、读盘与输出。复用 `merge.frequency` 的 `read_chapter_texts` 与 Aho-Corasick `count_name_mentions`（与 merge 全文提及同口径，不调 LLM）。`counting_names` 过滤词表泛称、归一长度 <2、撞其他实体正名的别名并静默去重，返回计入名称与带原因（泛称/过短/撞正名）的 `excluded_aliases`；`review_important` 汇总 `mentions`（次数和）与 `chapters`（出现章集合**并集**大小）、`degree`（关系端点次数）、`checkpoints`、`has_desc`、`top_names`（贡献前 3），输出 `marked`（`important is true` 的 character，保持 atlas 顺序）与 `candidates`（其余 character 按出现章数 → 提及次数 → 关系度 → 检查点数 → id 排序取前 `top_n`；无 `chapters/` 正文时 `chapters_available=false`、频次与章数为 0，自然退化为按关系度/检查点排序）。六种提示红旗（不自动判 true）：`泛称别名被剔除`、`别名撞他人正名被剔除`、`别名主导`（单别名 ≥80% 提及）、`多别名/多合并 id`（≥6 别名或 ≥3 合并 id）、`同名跨类`、`无关系`。人读输出两张 Markdown 表，`--json` 输出结构化结果；全程只读不写书目录。
+- **补标入口（`targets --approve`）**：用 `resolve_character_refs` 把逗号分隔的 id/派生 id/唯一正名解析为 character id（支持中英文逗号）；任一解析失败、非 character、名单为空、`merge_overrides.json` 损坏或其 `important` 非法时退出码 1 且不写任何文件。通过后用 `atomic_write_text` 原子写回（`indent=2`），去重并入 `important` 列表且原样保留 `merge`/`split`/`canonical` 等其它键，幂等不重写。输出新增/已有数量并提示重跑 `merge.py` 生效（不自动跑 merge/build）。
+
+### merge 吸收 `important` override
+
+- `merge/overrides.py` 新增 `important_ids(overrides)`（非空时校验字符串数组，否则 `SystemExit` 快速失败）；`merge/entities.py` 的 `merge_entities` 开头先校验，在最终 `out` id 确定后把命中 `important` 白名单的实体置 `important: true`（与批次 true 并集、只 true 输出），对未在最终输出出现的 override id 在 `merge_log["summary"]["important_override_missing"]` 记缺失数量、顶层 `merge_log["important_override_missing"]` 记缺失 id 列表并终端提示。**仅当配置了非空 `important` override 时写入上述键**——未写该 override 的老书 `entities` 与 `merge-log.json` 保持逐字节不变；`merge/pipeline.py` 零改动。
+- **文档与测试**：同步 `references/analyze.md`、`brief.md`、`schema.md` 与 `sync_docs.py` 生成的 `cli-contract.md`；新增 `tests/test_important_review.py`（12 个纯函数与 CLI/merge 闭环测试，全用虚构代号）；方案见 `design/scripts/20261231-important-review.active.md`。
+
+
 ## 4.56.0 — 2026-12-31
 
 **分析期不写泛称别名：模板 / 流程口径、warning 文案与目录过滤。**

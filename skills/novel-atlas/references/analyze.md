@@ -220,7 +220,12 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - **`places[].type` 写地点语义类型**（`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`）：决定地图自动配图与节点几何符号从哪类素材 / 形状里挑；L1 不写（由 `branch` 表达），拿不准留空，merge 后由 `places.py write` 按显式配图素材与地名规则回填；仍看不出、但能归入 10 类之一的地点，可由 agent 回原文判断后写进 `place_levels.overrides.json` 的 `type`（见第 7 步）
 - **分析期不写 `desc`，首现简介写 `out/briefs-NN.json`**：主批次 `entities` / `places` / `concepts` 不再写 `desc`（残留报 warning 并在新式批次 merge 时清理）；本批首次登场的三类条目各写一条首现检查点到 `out/briefs-NN.json`（`ch == first_ch`、`window == [ch, ch]`、`summary` ≤100 字且依据首现批次 10 章内已知信息、`coords ≤ ch` 或省略；同名跨域写 `entity:`/`place:`/`concept:` 前缀），**本批 `first_ch` 落在章段内的条目必须全覆盖**——缺条目或整份 `briefs-NN.json` 缺失，`lint_batch.py` 报 `brief_missing_checkpoint` error、`merge.py` 拒绝合并；用 `lint_batch.py --batch briefs-NN` 自检，merge 自动汇总进 `entity_briefs`。**完整版人物 `desc` 是可选后置步骤**：需要时用 `brief.py profile-pack / profile-apply` 按书根 `bio_targets.json` 目标角色生成（身份定位 + 3–5 件代表事迹 + 末句角色评价，含标点 ≤150 字，避开「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期措辞；角色评价必须依据角色实际行为与阵营定性，如实写其善恶，不套拔高式空话；详见 `references/brief.md`）
-- **实体重要度 `important`（可选布尔）**：对 `entities` 四类（character / org / item / creature）都判——`true` = 主角、核心配角、对主线有持续影响的关键势力 / 器物 / 异兽；龙套、纯背景称谓、一次性道具不写（缺省等价 `false`），拿不准不写。只写布尔 `true` / `false`，别的值 `lint_batch.py` 报 `entity_important_invalid` error。同一实体多批出现时 `merge` 取「任一为真」（`false` 不覆盖 `true`），输出只在为真时保留字段。用途是 `brief.py targets --from-important` 筛 `character` 写书根 `bio_targets.json`；**与首现简介完整性无关**——`important` 为 `false` 或省略的条目照样要写 `out/briefs-NN.json`，也改变不了 `brief_missing_checkpoint` 的判定
+- **实体重要度 `important`（可选布尔）**：对 `entities` 四类（character / org / item / creature）都判，只写布尔 `true` / `false`（缺省等价 `false`），别的值 `lint_batch.py` 报 `entity_important_invalid` error。判定与窗口边界：
+  - **判定三问（满足任一即可标 `true`）**：① 主角或贯穿主线的核心同行者/对手，去掉该角色主线明显受损；② 对主线有持续影响的关键势力、关键器物、关键异兽；③ 跨多个篇章反复出场、有独立故事线或推动主线转折（③在本批只能看出苗头时按下一条窗口边界处理）。
+  - **10 章窗口边界**：只看本批 10 章。本批内明确是主角/核心班底的照常标；只在结尾露一面、像伏笔大人物但本批没有实际戏份的**不标**，留给 merge 后的书级复核；不要在早期批次凭印象把不熟角色标 `true`（merge 只并集不撤回，误标无法靠后续 `false` 洗掉）。
+  - **反例（不标）**：一次性出场、只在他人台词中被提到、纯背景称号/传说、同族批量路人、`aliases` 里混了多个人名的误并复合实体。
+  - **命名约定**：`name` 用读者最熟悉的称呼（常用尊号/外号优先于冷僻本名），本名、化名、尊号进 `aliases`（只写专称，泛称不写）；这样全书复核按「正名 + 清洗后别名」合计统计才不会漏掉「正名用本名、正文多称尊号」的角色。
+  - **合并与用途**：同一实体多批出现时 `merge` 取「任一为真」（`false` 不覆盖 `true`，书级 `merge_overrides.json` 的 `important` 白名单也并入 true），输出只在为真时保留字段。用途是 merge 后经 `brief.py targets --review` 全书复核、按需 `--approve` 补标，再由 `brief.py targets --from-important` 筛 `character` 写书根 `bio_targets.json`（复核与补标完整流程见 `references/brief.md` §2）；**与首现简介完整性无关**——`important` 为 `false` 或省略的条目照样要写 `out/briefs-NN.json`，也改变不了 `brief_missing_checkpoint` 的判定
 - **`aliases` 只写专称，不写泛称**：能专指这个角色才写（本名、尊号、专属外号，如「清虚公子」「红莲魔尊」）；身份、职务、外貌、类别泛称（道友、前辈、大人、少主、公子、长老、巨汉、白衣少女、文姓青年、李氏、地灵…）不指向具体的人，写进别名会污染 `aliases` 展示与提及频次统计；拿不准不写（宁缺毋滥）。`lint_batch.py` 报 `entity_alias_generic` warning 时逐条核对：是泛称就删，确为原文专称可保留（词表可能误伤）
 - **可选提及伴生文件 `out/mentions-NN.json`**：若要做按阅读进度生平，在同一批分析上下文中顺带产出 `out/mentions-NN.json`（只记 `character` 人物实体；字段与规则见 `scripts/batch_template.md` 末尾与 `references/brief.md`），写完用 `python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch mentions-NN` 自检；主批次 `batch-NN.json` 不加字段。不给也能正常 merge 与出页面
 - 已存在且章号完全对得上的批次直接跳过，支持断点续跑
@@ -275,10 +280,14 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 误并/漏并可写书目录下的 `merge_overrides.json`（merge 先读）：
 
 ```json
-{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"}}
+{"merge":[["e_a","e_b"]],"split":{"e_x":["e_y"]},"canonical":{"e_cluster":"e_wanted"},"important":["e_hero"]}
 ```
 
+四个键都可省：`merge` / `split` / `canonical` 管归并，`important` 是书级重要度补标白名单（最终实体 id 数组，merge 时与批次 `important: true` 取并集且只 `true` 输出，可用 `brief.py targets --approve` 自动并入而不用手改）。若 `important` 里的 id 在本次 merge 最终实体中不存在（如归并变化换了 id），merge 仍完成并在终端提示、`merge-log.json` 的 `summary.important_override_missing` 记数量、顶层 `important_override_missing` 记缺失 id 列表，按正名重新 `--approve` 即可修正；`important` 不是字符串数组时 merge 直接报错退出、不产出。
+
 主记录默认按「正文全文提及频次高 > 首现章早 > 出现批次早」选（无 `chapters/` 正文时退回批次摘要命中数），`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
+
+**merge 后书级 `important` 复核（可选，建议长书执行）**：逐批抽取只看 10 章，漏标尊号错位角色、误标露面角色都靠这一步兜底——跑 `brief.py --book "output/{书名}" targets --review`（只读，不改动书目录）拿到「已标重要角色（带红旗）」和「未标候选 Top N」两张表，agent 结合全书视角核对别名贡献构成与红旗（必要时问用户），确认要补的角色后跑 `brief.py targets --approve "角色A,角色B"` 写入 `merge_overrides.json` 的 `important`，**重跑一次 `merge.py`** 生效；之后要生成人物生平时再跑 `brief.py targets --from-important` 写 `bio_targets.json`。
 
 **别名撞上他人正名时不并簇。** 某个实体的 `aliases` 里出现另一个实体的正名（A 的别名写着 B 的正名）时，merge 不再靠 `desc` 里是否点名 owner 判断别名桶，也不允许借别名↔别名分支或同批共现绕过冲突。默认保守：目标有独立记载（`attrs` / `power_history` / `lore` / `collection`、不含化名/外号/绰号等自述词的 `desc`，或自身是关系端点）、双方同批出现或已 `split`、目标全文提及频次与 owner 主名接近（不低于 owner 主名的 1/10）时，只记冲突、两条保持独立：终端打印前几条，`merge-log.json` 的 `summary.alias_name_conflicts` 给总数、`alias_conflicts` 给全部明细（含 `reason`：`cooccur` / `independent` / `frequency_ratio` / `not_bucket`，以及 `owner_mentions` / `target_mentions` / `cooccur_chapters` 诊断字段）。确实是同一个人的，在 `merge_overrides.json` 的 `merge` 里显式写一对即可并簇（记录 `reason: whitelist`）；仅无独立记载的纯称呼占位桶、无同批共现、且目标正名全文提及频次明显低于 owner 主名（`< 1/10`）时，才按别名桶证据自动并簇（`reason: alias_bucket_evidence`）。
 

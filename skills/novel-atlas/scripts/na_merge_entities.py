@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from ..names import norm
 from .cluster import UnionFind, alias_stage, build_pool, split_failures
-from .overrides import canonical_map, merge_pairs, split_map
+from .overrides import canonical_map, important_ids, merge_pairs, split_map
 from .record import build_head, collect_realm_vals, pick_head
 
 CONFLICT_REASON_TEXT = {
@@ -40,8 +40,10 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
       merge     [[id, id], ...]      强制并簇
       split     {id: [id, ...]}      阻止这两组 id 并簇
       canonical {cluster_id: id}     指定簇的主记录
+      important [id, ...]           书级复核补标白名单（与批次 true 并集，只 true 输出）
     """
     overrides = overrides or {}
+    imp_list = important_ids(overrides)
     pool, name_merges = build_pool(batches)
 
     relation_refs = set()
@@ -185,6 +187,20 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
         "split_failures": split_failed,
         "realm_conflicts": realm_conflicts,
     }
+    if imp_list:
+        imp_set = set(imp_list)
+        out_ids = {e["id"] for e in out}
+        for e in out:
+            if e["id"] in imp_set:
+                e["important"] = True
+        missing_imp = sorted(imp_set - out_ids)
+        merge_log["summary"]["important_override_missing"] = len(missing_imp)
+        merge_log["important_override_missing"] = missing_imp
+        if missing_imp:
+            print(f"  important override 未命中 {len(missing_imp)} 个最终实体 id："
+                  f"{', '.join(missing_imp[:10])}（归并结果中不存在；请按正名重跑 "
+                  f"brief.py targets --approve 更新名单）")
+
     if with_names:
         return out, id_map, name_map, merge_log
     return out, id_map, merge_log

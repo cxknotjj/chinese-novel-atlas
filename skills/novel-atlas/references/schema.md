@@ -337,6 +337,12 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 - **同批同名不同类型**时正名指不清，`lint_batch` 报 `entity_name_ambiguous`；
   把正名写全，确属两个不同实体就按上面「手写可区分 id」处理。
 
+`merge_overrides.json` 除 `merge` / `split` / `canonical` 外还支持可选键 `important`（`string[]`，最终实体 id 数组）：
+重要度补标白名单。`merge` 时与批次记录已有的 `important: true` 取并集（只把命中最终 id 的输出实体标为 `true`，
+不输出 `false`）；非字符串数组时报错退出且不写产物。若 `important` 内 id 不在本次 merge 最终实体中，
+`merge-log.json` 的 `summary.important_override_missing` 记缺失数、顶层 `important_override_missing` 记缺失 id 列表
+（未配置非空 `important` 时不写这两个键）；可用 `brief.py targets --approve` 原子写入该键（见 `references/brief.md` §2）。
+
 ```json
 {
   "id": "e_linyun",

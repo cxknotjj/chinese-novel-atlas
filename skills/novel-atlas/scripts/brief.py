@@ -15,8 +15,11 @@
 - `profile-apply`：校验人物档案 JSON 数组（`{entity, desc, briefs?}`，character、
   desc ≤150 字、可选生平检查点、无剧透词），原子写回书根
   `entity_briefs.json`（profile 记录 + 合并后的检查点）与 `atlas/`（实体 desc 与检查点切片）。
-- `targets`：按 atlas 实体的 `important: true` 筛选 character，写入书根 `bio_targets.json`
-  （`--from-important`；0 个目标时报错且不覆盖已有名单）。
+- `targets`：目标角色名单三模式（互斥必选）：
+  `--review` 只读输出书级重要度复核表（已标角色 + 未标候选 Top N 及红旗，不改文件）；
+  `--approve` 把确认的重要角色（id/正名，逗号分隔）并入 `merge_overrides.json` 的
+  `important` 白名单（保留其它键，重跑 `merge.py` 生效）；`--from-important` 按 atlas
+  的 `important: true` 筛选 character 写入书根 `bio_targets.json`（0 目标报错不覆盖）。
 
 用法：
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" pack --entity "<实体>" --up-to 50
@@ -25,12 +28,15 @@
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" profile-pack --entity "<角色>" --out profile.json
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" profile-apply --in profiles.json
     python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" targets --from-important
+    python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" targets --review --top 30
+    python "<SKILL_DIR>/scripts/brief.py" --book "output/某书" targets --approve "<角色A,角色B>"
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -39,8 +45,12 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json, read_json  # noqa: E402
 from novel_atlas.briefs import (TARGETS_FILENAME, apply_briefs,  # noqa: E402
                                apply_profiles, build_pack, build_profile_pack,
-                               find_brief_at, important_target_ids, load_target_ids,
-                               read_bio_targets, resolve_character_refs, write_bio_targets)
+                               find_brief_at, format_review_markdown,
+                               important_target_ids, load_target_ids,
+                               read_bio_targets, resolve_character_refs, review_important,
+                               write_bio_targets)
+from novel_atlas.merge.frequency import count_name_mentions, read_chapter_texts  # noqa: E402
+from novel_atlas.merge.overrides import important_ids  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, atomic_write_text, load_atlas  # noqa: E402
 
 
@@ -112,10 +122,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_profile_apply.set_defaults(needs_book=True)
 
     p_targets = sub.add_parser(
-        "targets", help="按 atlas 实体的 important 标记筛选目标角色并写入书根 bio_targets.json")
-    p_targets.add_argument("--from-important", action="store_true", dest="from_important",
-                           required=True,
-                           help="取 atlas/entities.json 里 important=true 的 character 实体")
+        "targets", help="目标角色名单管理：--review 书级复核表（只读）、--approve 写 important 覆盖、--from-important 写 bio_targets.json")
+    t_modes = p_targets.add_mutually_exclusive_group(required=True)
+    t_modes.add_argument("--from-important", action="store_true", dest="from_important",
+                         help="取 atlas/entities.json 里 important=true 的 character 实体写入 bio_targets.json")
+    t_modes.add_argument("--review", action="store_true",
+                         help="只读输出书级 important 复核表（已标角色与未标候选 Top N 及红旗），不写书目录文件")
+    t_modes.add_argument("--approve", default=None, metavar="REFS",
+                         help="把确认的重要角色（id/派生id/唯一正名，逗号分隔）并入 merge_overrides.json 的 important（重跑 merge 生效）")
+    p_targets.add_argument("--top", type=int, default=30,
+                           help="--review 未标候选角色数量上限（默认 30，仅与 --review 同用）")
     add_book(p_targets, hidden=True)
     add_json(p_targets, hidden=True)
     p_targets.set_defaults(needs_book=True)
@@ -131,6 +147,10 @@ def main() -> int:
         ap.error("--up-to、--window、--budget-chars 都必须是正整数")
     if args.mode == "show" and args.cutoff is not None and args.cutoff < 1:
         ap.error("--cutoff 必须是正整数")
+    if args.mode == "targets" and args.top != 30 and not args.review:
+        ap.error("--top 只能与 --review 一起使用")
+    if args.mode == "targets" and args.review and args.top < 1:
+        ap.error("--top 必须是正整数")
 
     book = book_of(args.book)
     command = f"brief {args.mode}"
@@ -249,6 +269,77 @@ def main() -> int:
 
     if args.mode == "targets":
         data = load_atlas(book, ALL_DOMAINS)
+        if args.review:
+            merge_log = read_json(book / "merge-log.json", default={})
+            if not isinstance(merge_log, dict):
+                merge_log = {}
+            chapters_dir = book / "chapters"
+            chapter_texts = read_chapter_texts(chapters_dir) if chapters_dir.is_dir() else {}
+            name_freqs = None
+            if chapter_texts:
+                names = set()
+                for e in data.get("entities") or []:
+                    if isinstance(e, dict) and e.get("type") == "character":
+                        if isinstance(e.get("name"), str):
+                            names.add(e["name"])
+                        names.update(a for a in (e.get("aliases") or []) if isinstance(a, str))
+                name_freqs = count_name_mentions(chapter_texts, names)
+            result = review_important(
+                data.get("entities") or [], data.get("relations") or [],
+                data.get("entity_briefs") or [], merge_log, name_freqs, args.top)
+            if args.json:
+                emit_json(command, book, 0, **result)
+                return 0
+            print(format_review_markdown(result))
+            return 0
+        if args.approve is not None:
+            refs = [x.strip() for x in re.split(r"[,，]", args.approve) if x and x.strip()]
+            if not refs:
+                msg = "--approve 名单为空（逗号分隔的角色正名或 id）"
+                if args.json:
+                    emit_json(command, book, 1, errors=[msg])
+                else:
+                    print(f"  ✗ {msg}")
+                return 1
+            ids, errors = resolve_character_refs(data, refs)
+            if errors:
+                if args.json:
+                    emit_json(command, book, 1, errors=errors)
+                else:
+                    print("  ✗ 重要角色名单解析失败，未写 merge_overrides.json：")
+                    for err in errors:
+                        print(f"    - {err}")
+                return 1
+            ov_path = book / "merge_overrides.json"
+            try:
+                ov = read_json(ov_path, default={})
+                if not isinstance(ov, dict):
+                    raise SystemExit(f"{ov_path} 必须是 JSON 对象")
+                cur = important_ids(ov)
+            except SystemExit as e:
+                msg = str(e)
+                if args.json:
+                    emit_json(command, book, 1, errors=[msg])
+                else:
+                    print(f"  ✗ {msg}（未写 merge_overrides.json）")
+                return 1
+            added = [i for i in ids if i not in cur]
+            new_list = cur + added
+            if ov.get("important") != new_list:
+                ov["important"] = new_list
+                atomic_write_text(
+                    ov_path, json.dumps(ov, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
+            if args.json:
+                emit_json(command, book, 0, added=added, existing_count=len(ids) - len(added),
+                          total=len(new_list), ids=new_list, output=str(ov_path),
+                          note="需重跑 merge.py 后 important 标记生效")
+                return 0
+            print(f"important override：新增 {len(added)} 个、已存在 {len(ids) - len(added)} 个"
+                  f"（名单共 {len(new_list)} 个）→ {ov_path}")
+            print(f"  需重跑 merge.py --book \"{book}\" 使 important 生效；"
+                  f"之后可用 brief.py targets --from-important 生成 bio_targets.json")
+            return 0
         ids = important_target_ids(data)
         if not ids:
             msg = "atlas 中没有 important=true 的 character 实体；未写 bio_targets.json"

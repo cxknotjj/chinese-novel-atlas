@@ -173,7 +173,10 @@
 
 | 参数 | 类型 / 取值 | 默认 | 必填 | 说明 |
 |---|---|---|---|---|
-| `--from-important` | 开关 | `false` | 是 | 取 atlas/entities.json 里 important=true 的 character 实体 |
+| `--from-important` | 开关 | `false` | — | 取 atlas/entities.json 里 important=true 的 character 实体写入 bio_targets.json |
+| `--review` | 开关 | `false` | — | 只读输出书级 important 复核表（已标角色与未标候选 Top N 及红旗），不写书目录文件 |
+| `--approve` | 字符串 | — | — | 把确认的重要角色（id/派生id/唯一正名，逗号分隔）并入 merge_overrides.json 的 important（重跑 merge 生效） |
+| `--top` | 整数 | `30` | — | --review 未标候选角色数量上限（默认 30，仅与 --review 同用） |
 
 #### `build.py`
 

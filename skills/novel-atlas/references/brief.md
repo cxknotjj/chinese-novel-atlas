@@ -68,6 +68,20 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 - `profile-pack` 可用 `--entity <角色>` 重复指定，或用 `--entities 甲,乙`；`--save-targets` 把本次目标写入 `bio_targets.json`。不传 `--entity`/`--entities` 时读取书根 `bio_targets.json`，不默认全量。
 - **按分析期标记筛名单**：`python "<SKILL_DIR>/scripts/brief.py" --book "output/{书名}" targets --from-important` 读取 `atlas/entities.json`，把 `important: true` 的 `character` 按 atlas 顺序写入书根 `bio_targets.json`（覆盖写；`--json` 返回 `targets` 与 `count`）。筛出 0 个目标时退出码 1、不覆盖已有名单。`important` 由分析期抽取 agent 判定（四类 `entities` 都可标，`targets` 只筛 `character`），与页面「重要人物」牌匾（`has_bio`，按生平检查点派生）不是同一概念。
 
+`targets` 的三种模式**互斥必选其一**（`--from-important` / `--review` / `--approve`），都不改变 `bio_targets.json` 的 schema；另加 `--top N`（默认 30，仅与 `--review` 同用）：
+
+- **`targets --from-important`（写 `bio_targets.json`）**：行为如上，读取 atlas 里 `important: true` 的 `character` 写 `bio_targets.json`；0 目标退出 1 且不覆盖已有名单。
+- **`targets --review [--top N]`（只读书级复核表，不写任何文件）**：merge 之后在全书视角复核 `important`。读取 `atlas/entities.json`、`atlas/relations.json`、`atlas/entity_briefs.json`、书根 `merge-log.json` 与 `chapters/ch-*.txt` 正文，复用与 merge 相同的 Aho-Corasick 全文统计（不调 LLM）：
+  - **计入名称与清洗**：正名 + 清洗后别名合计。别名剔除规则：命中 `is_generic_alias` 的泛称（标记 `reason: 泛称`）、归一后长度 < 2（`过短`）、归一后撞上其他实体正名（`撞正名`，避免与正名实体双算）；与正名相同或重复的别名静默去重。被剔除项及原因在 `excluded_aliases` 展示。
+  - **指标与排序**：`mentions` 为各计入名称提及次数之和，`chapters` 为各计入名称出现章集合**并集**的大小（同一章本名与尊号同现只算 1 章），另有 `degree`（关系端点次数）、`checkpoints`（生平检查点数）、`has_desc`、`top_names`（贡献前 3 名称及次数 `[{"name","count"}]`）。`marked` 为 atlas 中 `important is true` 的 `character`（保持 atlas 顺序，非 character 的 `important` 不进此表）；`candidates` 为其余 `character` 按**出现章数降序 → 提及次数降序 → 关系度降序 → 检查点数降序**排序取前 `--top N`。没有 `chapters/` 正文时 `chapters_available: false`、频次与章数记 0，自然按关系度/检查点排序并在输出注明。
+  - **红旗 `flags`（仅提示，不自动改标）**：`泛称别名被剔除`、`别名撞他人正名被剔除`、`别名主导`（单一别名贡献 ≥80% 总提及，常提示「地灵」这类尚未进词表的类别词别名，提示核对 `top_names` 构成）、`多别名/多合并 id`（aliases ≥6 或 merge-log 合并 id ≥3，提示核对复合实体误并）、`同名跨类`、`无关系`（`degree=0`）。
+  - **输出**：默认输出「已标重要角色（N）」与「未标候选 Top N」两段 Markdown 表及口径/下一步提示；`--json` 返回 `{ok, mode:"review", marked, candidates, top, chapters_available, total_unmarked, ...}`。全程只读，不碰 `bio_targets.json`、`merge_overrides.json` 或 `atlas/`。
+- **`targets --approve "角色A,角色B"`（写书级 important override）**：把确认补标的重要角色写进书根 `merge_overrides.json` 的新键 `important`（字符串数组，最终实体 id 白名单）。
+  - 名单用逗号分隔（中英文逗号均可），每项用 `resolve_character_refs` 解析为 **character** 实体 id（可写 id、派生 id 或唯一正名；解析不到、有歧义或不是 character 时**退出码 1，不写 `merge_overrides.json` 任何字节**）。
+  - 写回为原子替换：新 id 去重并入已有 `important` 列表（保持已有顺序），原有 `merge` / `split` / `canonical` 及其它键原样保留；全部 id 已存在时不重写文件（幂等）。`--json` 返回 `{added, existing_count, total, ids, output, note}`。
+  - **`--approve` 不自动跑 merge/build**：写完必须重跑 `python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"`，`merge` 才把 override 的 `important: true` 与批次 `true` 取并集写进 `atlas/entities.json`（override 里若有 id 在最终 merge 实体中不存在，会在 `merge-log.json` 记 `important_override_missing` 并终端提示，按正名重跑 `--approve` 修正）。若要撤回某个补标，从 `merge_overrides.json` 的 `important` 删掉对应 id 再重跑 `merge.py`（分析期批次本身标了 `true` 的仍保留，这是既定并集契约）。
+- **完整复核闭环**：`merge.py` → `brief.py targets --review`（agent 看两张表与红旗做全书复核，拿不准的问用户）→ `brief.py targets --approve "确认补标的角色"` → 重跑 `merge.py` → `validate.py` / `build.py` → 需要生成生平与人物档案时 `brief.py targets --from-important` 写 `bio_targets.json` 再走 `pack` / `profile-pack`。`important` 与页面「重要人物」牌匾（`has_bio`，按生平检查点派生）不是同一概念。
+
 ## 3. 生平检查点：`brief.py pack / apply / show`
 
 首现检查点（`window = [first_ch, first_ch]`）已由分析期 `out/briefs-NN.json` 产出；本入口只负责此后每 50 章一个检查点（窗口大小 `--window` 可调，默认 50），**拒绝新增单章窗口**（`brief_first_checkpoint_reserved`）。固定循环：**`pack` → agent 只读证据包写检查点 JSON 数组 → `apply` 校验写回**。父 agent 可按目标角色分派子 agent 并行跑各自负责角色，由父 agent 单点 `apply`。
