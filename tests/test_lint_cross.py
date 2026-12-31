@@ -267,11 +267,13 @@ class MergeGateTest(unittest.TestCase):
 
 
 class EntityCrossBatchTest(unittest.TestCase):
-    def test_entity_id_with_two_names_is_error(self):
+    def test_entity_id_with_two_names_warns(self):
+        """跨批同 id 多正名：同 id 视为同一实体链接，merge 并簇选主正名，只提示不拦。"""
         pairs = [("b1", {"entities": [{"id": "e_shared", "name": "甲", "type": "character"}]}),
                  ("b2", {"entities": [{"id": "e_shared", "name": "乙", "type": "character"}]})]
-        errors, _ = check_cross_batch(pairs)
-        self.assertTrue(any("实体 id 冲突" in e and "e_shared" in e for e in errors))
+        errors, warnings = check_cross_batch(pairs)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("实体 id" in w and "e_shared" in w for w in warnings))
 
     def test_entity_name_with_two_ids_warns(self):
         pairs = [("b1", {"entities": [{"id": "e_a", "name": "甲", "type": "character"}]}),

@@ -3,18 +3,24 @@
 
 四个阶段：
 1. 按 (正名, 类型) 归并（含新实体的确定性 id 派生）；
-2. 按别名做 union-find 并簇（受 merge_overrides 的 merge / split 约束）；
-3. 每簇选主记录、合成输出记录、分配全局唯一 id；
+2. 同身份链接（同有效 id / `same_as`）与按别名的 union-find 并簇
+   （受 merge_overrides 的 merge / split 约束）；
+3. 每簇选主记录、合成输出记录、分配全局唯一 id（hex 派生 id 跟最终正名重派）；
 4. 建 id_map / name_map，写 merge-log。
 """
 
+import re
 from collections import Counter
 from datetime import datetime, timezone
 
-from ..names import norm
-from .cluster import UnionFind, alias_stage, build_pool, split_failures
+from ..names import entity_id, norm
+from .cluster import (UnionFind, alias_stage, build_pool, identity_stage,
+                      split_failures)
 from .overrides import canonical_map, important_ids, merge_pairs, split_map
 from .record import build_head, collect_realm_vals, pick_head
+
+# entity_id 的形态（e_ + 8 位小写 hex）；手写可读 id（e_hanli）不匹配，永不重派。
+HEX_DERIVED_RE = re.compile(r"^e_[0-9a-f]{8}$")
 
 CONFLICT_REASON_TEXT = {
     "cooccur": "同批出现或已 split",
@@ -63,6 +69,8 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
     pairs = merge_pairs(overrides)
     uf = UnionFind(pool, split_map(overrides))
     uf.apply_merge_pairs(pairs)
+    (same_id_merges, same_id_conflicts,
+     same_as_merges, same_as_conflicts) = identity_stage(uf, batches)
     merged_alias, alias_merges, alias_conflicts = alias_stage(
         uf, pairs, name_freqs=name_freqs, relation_refs=relation_refs)
 
@@ -76,6 +84,8 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
 
     out, id_map, clusters_log = [], {}, []
     name_map: dict[str, str | None] = {}
+    id_realign = []
+    used_ids: set[str] = set()
     # id_map 两遍写入：先让「final 就是本簇 id」的簇占位，其余 id 再补。
     # 否则同名两条派生 id 相同时，后写的那条（加了 _2）会把基 id 覆盖成自己。
     pending_ids: list[tuple[str, set[str]]] = []
@@ -88,14 +98,28 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
         head.pop("_groups", None)
         head.pop("_freq", None)
         sources = sorted(head.pop("_sources", set()))
-        # 全局 id 唯一：主记录沿用最早那批的 id，冲突时加后缀
+        # 全局 id 唯一：主记录沿用最早那批的 id，冲突时加后缀。hex 派生 id 若
+        # 与最终正名算出的 id 不符（占位名的派生 id 被真名沿用、旧哈希），按最终
+        # 正名重派；旧 id 仍在 ids 里，经 id_map 落到新 id。
         base = head.get("id") or f"e_{len(out) + 1:03d}"
+        old_base = base
+        if HEX_DERIVED_RE.match(base):
+            derived = entity_id(head.get("name"), head.get("type") or "character")
+            if derived != base:
+                base = derived
         final, n = base, 2
-        while any(x["id"] == final for x in out):
+        while final in used_ids:
             final = f"{base}_{n}"
             n += 1
+        used_ids.add(final)
+        if old_base != final:
+            # 重派腾出的旧 id 不能再被后来者拿走：旧 id 查询必须落到新 id。
+            used_ids.add(old_base)
+        if base != old_base:
+            id_realign.append({"old": old_base, "new": final,
+                               "name": head.get("name")})
         head["id"] = final
-        pending_ids.append((final, ids | {base}))
+        pending_ids.append((final, ids | {old_base, base}))
         # 正名 → 最终 id：引用可以写正名（作者算不出 sha1）；同一正名落到两个
         # 不同的簇时记为歧义（None），宁可解析不出来也不静默挑一个。
         for m in members:
@@ -133,6 +157,15 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
             })
         out.append(head)
 
+    if same_id_merges or same_as_merges:
+        print(f"  同身份链接归并 {len(same_id_merges) + len(same_as_merges)} 组"
+              f"（同 id {len(same_id_merges)} / same_as {len(same_as_merges)}）")
+    if same_id_conflicts or same_as_conflicts:
+        print(f"  同身份链接未生效 {len(same_id_conflicts) + len(same_as_conflicts)} 处"
+              f"（同 id {len(same_id_conflicts)} / same_as {len(same_as_conflicts)}；"
+              f"同批共现、split 或目标不可解析，明细见 merge-log.json）")
+    if id_realign:
+        print(f"  派生 id 按最终正名重派 {len(id_realign)} 个（旧 id 可经 id_map 查到新 id）")
     if merged_alias:
         print(f"  别名归并 {merged_alias} 组（同一实体在不同批次用了不同名字）")
     if alias_conflicts:
@@ -174,6 +207,10 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
             "output_entities": len(out),
             "merged_clusters": len(clusters_log),
             "name_merges": len(name_merges),
+            "same_id_merges": len(same_id_merges),
+            "same_id_conflicts": len(same_id_conflicts),
+            "same_as_merges": len(same_as_merges),
+            "same_as_conflicts": len(same_as_conflicts),
             "alias_merges": len(alias_merges),
             "alias_name_conflicts": len(alias_conflicts),
             "split_ineffective": len(split_failed),
@@ -182,11 +219,19 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
         },
         "clusters": clusters_log,
         "name_merges": name_merges,
+        "same_id_merges": same_id_merges,
+        "same_id_conflicts": same_id_conflicts,
+        "same_as_merges": same_as_merges,
+        "same_as_conflicts": same_as_conflicts,
         "alias_merges": alias_merges,
         "alias_conflicts": alias_conflicts,
         "split_failures": split_failed,
         "realm_conflicts": realm_conflicts,
     }
+    if id_realign:
+        # 仅在发生时写：没有重派的书 merge-log 不多出空键，产物字节稳定。
+        merge_log["id_realign"] = id_realign
+        merge_log["summary"]["id_realign"] = len(id_realign)
     if imp_list:
         imp_set = set(imp_list)
         out_ids = {e["id"] for e in out}

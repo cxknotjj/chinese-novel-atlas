@@ -36,8 +36,9 @@ class BatchTemplateDocTest(unittest.TestCase):
 
     def test_template_is_trimmed(self):
         size = len(TEMPLATE.read_bytes())
-        # 4.37.0 加提及伴生文件、4.47.0 加首现简介伴生文件 briefs-NN.json 的精简规则
-        self.assertLessEqual(size, 14250, f"batch_template.md 又变长了：{size} 字节")
+        # 4.37.0 加提及伴生文件、4.47.0 加首现简介伴生文件 briefs-NN.json 的精简规则、
+        # 4.61.0 加 same_as 同身份声明
+        self.assertLessEqual(size, 14500, f"batch_template.md 又变长了：{size} 字节")
         text = TEMPLATE.read_text(encoding="utf-8")
         for placeholder in ("{{REALMS}}", "{{CATALOG}}", "{{PLACES}}", "{{CONCEPTS}}",
                             "{{OPEN_FORESHADOWS}}", "{{COLLECTIONS}}",

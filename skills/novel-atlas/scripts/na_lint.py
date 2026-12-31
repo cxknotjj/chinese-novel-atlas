@@ -330,6 +330,66 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 keys.add(key)
                 prev = ch
 
+    def _same_as():
+        """same_as 指向早期/目录已有实体 id：同一实体的身份声明。
+
+        - 非字符串或目录里解析不到实体 → same_as_unknown（error）；
+        - 指向自身或本批实体 → same_as_self_or_same_batch（error）；
+        - 两端实体类型不一致 → same_as_type_conflict（error）；
+        - 记录显式 id 与 same_as 指向不同实体、或同批多条记录争同一目标 →
+          same_as_conflict（error）。
+        """
+        local_ent = {}
+        for e in batch.get("entities") or []:
+            if not isinstance(e, dict):
+                continue
+            eid = str(e["id"]) if e.get("id") else entity_id(e.get("name"), e.get("type"))
+            local_ent[eid] = e
+        known_ids = set(known.ids) | set(known.derived_ids) if has_catalog else set()
+        known_types = (known.types or {}) if has_catalog else {}
+        claims: dict[str, list[str]] = {}
+        for e in batch.get("entities") or []:
+            if not isinstance(e, dict) or e.get("same_as") is None:
+                continue
+            eid = str(e["id"]) if e.get("id") else entity_id(e.get("name"), e.get("type"))
+            label = f"实体 {e.get('name') or '?'}（{eid}）"
+            raw = e.get("same_as")
+            if not isinstance(raw, str) or not raw.strip():
+                err("same_as_unknown",
+                    f"{label} 的 same_as 应为早期/目录已有实体的 id 字符串：{raw!r}")
+                continue
+            target = raw.strip()
+            if target == eid or target in local_ent:
+                err("same_as_self_or_same_batch",
+                    f"{label} 的 same_as={target} 指向自身或本批实体："
+                    "same_as 只能指向此前批次/目录里已有的实体 id")
+                continue
+            target_type = known_types.get(target)
+            if target not in known_ids or target_type is None:
+                err("same_as_unknown",
+                    f"{label} 的 same_as={target} 在目录里找不到对应的实体 id；"
+                    "写成目录已登记的旧实体 id，或先写 name 留空 id 让 merge 派生")
+                continue
+            own_type = e.get("type") or "character"
+            if own_type != target_type:
+                err("same_as_type_conflict",
+                    f"{label}（type={own_type}）的 same_as={target} 指向的实体类型是 "
+                    f"{target_type}；same_as 两端实体类型必须一致")
+                continue
+            claims.setdefault(target, []).append(eid)
+            explicit = e.get("id")
+            if (explicit and str(explicit) != target
+                    and (str(explicit) in known_ids or str(explicit) in local_ent)):
+                err("same_as_conflict",
+                    f"{label} 的 same_as 与显式 id 冲突：同时写了 id={explicit} 与 "
+                    f"same_as={target}（指向不同实体）；沿用旧实体 id 就删 same_as，"
+                    "写真名新实体就留空 id 只写 same_as")
+        for target, eids in sorted(claims.items()):
+            if len(eids) > 1:
+                err("same_as_conflict",
+                    f"same_as 冲突：本批有 {len(eids)} 个实体（{'、'.join(sorted(eids))}）"
+                    f"都指向 {target}；同一批里只能有一个实体继承该旧实体")
+
 
     def _relations():
         for r in batch.get("relations") or []:
@@ -579,6 +639,7 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                          f"但 realm={rid}（{own_name}）：确认境界 id 与备注是否对应")
 
     _entities()
+    _same_as()
     _power_realm_notes()
     _relations()
     _concepts()
@@ -1045,14 +1106,15 @@ def check_cross_batch(pairs):
                 f"（{'、'.join(sorted(ids))}）；合并只保留先出现的那个（子地点引用会自动重映射），"
                 "建议统一成首次的 id")
 
-    # 5) 实体 id 与正名要一一对应。单批看不出来：同一 id 在 A 批叫「方源」、
-    # 在 B 批叫「方正」，两批都自洽，merge 后属性会张冠李戴。
+    # 5) 实体同 id 多正名：同 id 是「同一实体」的显式链接（老写法沿用旧实体 id，
+    #    新写法用 same_as），merge 会并簇并由 pick_head 选非泛称正名为主、其余进
+    #    aliases 后重派派生 id。因此只提示不拦；同批同 id 由单批 id_duplicate 拦住。
     for eid, names in sorted(entity_names.items()):
         if len(names) > 1:
             shown = "、".join(sorted(names)[:6]) + ("…" if len(names) > 6 else "")
-            report.err("cross_batch",
-                f"实体 id 冲突：{eid} 被 {len(names)} 个正名共用（{shown}）；"
-                "一个 id 只能对应一个实体，改批次里重复的 id 再合并")
+            report.warn("cross_batch",
+                f"实体 id {eid} 被 {len(names)} 个正名共用（{shown}）；"
+                "同 id 视为同一实体，merge 会并簇并选主正名，确认确属同一人")
     for key, ids in sorted(entity_name_ids.items()):
         if len(ids) > 1:
             shown = entity_name_display.get(key, key[0])

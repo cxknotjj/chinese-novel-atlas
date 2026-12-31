@@ -37,6 +37,9 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "id": FieldSpec("str", False, "留空则按 name + type 派生；同名不同人才手写"),
         "name": FieldSpec("str", True, "正名"),
         "type": FieldSpec("enum", True, "character / org / item / creature"),
+        "same_as": FieldSpec("str", False, "同一实体的旧 id：得知占位称呼（如泛称式正名）的真名时，"
+                                            "name 写真名、id 留空、same_as 写目录里的旧实体 id；"
+                                            "merge 视为同一实体并簇，派生 id 落到最终正名"),
         "important": FieldSpec("bool", False, "是否重要：true = 主角 / 核心配角 / 关键势力、器物或异兽；"
                                               "缺省等价 false；merge 任一为真即真"),
         "group": FieldSpec("str", False, "阵营；空按「其他」"),

@@ -320,8 +320,16 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/<书名>" check realms.jso
 **禁止 `e_new_001`、`e_001` 这类占位 id**——多个实体会共用它，merge 无从判断
 指谁，`lint_batch` 直接报错（真实事故：14 个实体共用 `e_new_001`，跨批检查拒绝合并）。
 
-id 是**不透明句柄**：改名不改 id（用 `aliases`），也从 id 反推名字之外的含义。
-合并时主记录的选取靠「提及频次 > 首现章 > 批次序」，与 id 字面无关。
+id 是**不透明句柄**：手写可读 id 改名不改（用 `aliases`），也从 id 反推名字之外的含义。
+合并时主记录的选取靠「非泛称正名优先 > 提及频次 > 首现章 > 批次序」（簇内正名全是泛称
+或全非泛称时第一键打平，退化为后三键），与 id 字面无关。
+
+**同身份与派生 id 重派**：早批用占位称呼当正名、`id` 留空派生出的 hex 派生 id，后批
+知道真名后有两种写法都算同一实体——沿用该旧 id，或 `name` 写真名、`id` 留空、`same_as`
+写旧实体 id（同有效 id / `same_as` 都并簇，受 `split` 与同批共现约束；同批两条记录争
+同一旧实体、显式 id 与 `same_as` 指向不同对象都报 error）。输出时 8 位 hex 派生 id 若
+`!= entity_id(最终正名, type)` 一律按最终正名重派，旧 id 保留在 `id_map`（`merge-log.json`
+的 `id_realign` 记录明细）；手写可读 id 永不重派。
 
 **为什么是 hash 而不是名字**：id 要满足 `^[a-z0-9_]+$`（`lint_batch` 直接校验），
 还要出现在 `merge_overrides.json` 的 merge/split 白名单和关系端点里当 join 键；
@@ -754,6 +762,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `id` | str | — | 留空则按 name + type 派生；同名不同人才手写 |
 | `name` | str | ✓ | 正名 |
 | `type` | enum | ✓ | character / org / item / creature |
+| `same_as` | str | — | 同一实体的旧 id：得知占位称呼（如泛称式正名）的真名时，name 写真名、id 留空、same_as 写目录里的旧实体 id；merge 视为同一实体并簇，派生 id 落到最终正名 |
 | `important` | bool | — | 是否重要：true = 主角 / 核心配角 / 关键势力、器物或异兽；缺省等价 false；merge 任一为真即真 |
 | `group` | str | — | 阵营；空按「其他」 |
 | `parent` | str \| null | — | 势力树的上级实体 id |

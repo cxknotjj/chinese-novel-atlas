@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from ..names import norm
+from ..names import is_generic_alias, norm
 from .frequency import freq_count
 
 # desc 里出现这些自述词时仍可能是别名占位桶；不含则视为独立记载（保守）。
@@ -133,18 +133,30 @@ def has_independent_record(rec, relation_refs=None):
     return False
 
 
-def pick_head(pool, members, canonical, name_freqs=None):
-    """主记录：全文提及频次高 > 首现章早 > 批次靠前；merge_overrides.json 可覆盖。
+def _placeholder_primary(name):
+    """正名是两字以上的泛称（占位称呼）时选主记录要让它靠后。
 
-    `name_freqs` 缺省时退回批次摘要命中数 `_freq` 兜底。
+    `is_generic_alias` 对单字名也返回 True——那是别名并簇的保守口径（短名当
+    别名太易撞），单字作正名（主角单字名）不是占位称呼，不降级。
+    """
+    n = norm(name or "")
+    return len(n) >= 2 and is_generic_alias(n)
+
+
+def pick_head(pool, members, canonical, name_freqs=None):
+    """主记录：非泛称正名优先 > 全文提及频次高 > 首现章早 > 批次靠前。
+
+    簇内全是泛称正名（或全是非泛称）时第一键打平，退化为原规则。
+    `name_freqs` 缺省时退回批次摘要命中数 `_freq` 兜底；merge_overrides.json 可覆盖。
     """
     def rank(i):
         rec = pool[i]
+        gen = 1 if _placeholder_primary(rec.get("name")) else 0
         fc = rec.get("first_ch")
         fc_key = fc if isinstance(fc, int) else 10 ** 9
         if name_freqs is not None:
-            return (-freq_count(name_freqs, rec.get("name")), fc_key, i)
-        return (-rec.get("_freq", 0), fc_key, i)
+            return (gen, -freq_count(name_freqs, rec.get("name")), fc_key, i)
+        return (gen, -rec.get("_freq", 0), fc_key, i)
 
     head_i = min(members, key=rank)
     for cluster_id, wanted in (canonical or {}).items():

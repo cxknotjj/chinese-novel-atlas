@@ -22,6 +22,10 @@
 - `entity_desc_too_long`（warning）：实体简介超过 150 字
 - `entity_desc_spoiler`（warning）：实体 desc 含剧透词
 - `entity_alias_generic`（warning）：别名是职务/泛称，merge 不会用它并簇
+- `same_as_unknown`（error）：实体 same_as 不是字符串或指向目录里找不到的实体 id
+- `same_as_self_or_same_batch`（error）：实体 same_as 指向自身或本批实体
+- `same_as_type_conflict`（error）：实体 same_as 两端实体类型不一致
+- `same_as_conflict`（error）：实体 same_as 与显式 id 冲突，或同批多实体争同一目标
 - `power_history_not_object`（error）：power_history 含非对象条目
 - `power_history_ch_invalid`（error）：power_history 章号不是整数
 - `power_history_realm_missing`（error）：power_history 缺少境界

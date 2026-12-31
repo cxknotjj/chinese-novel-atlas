@@ -1,8 +1,8 @@
-"""实体的分簇：按 (正名, 类型) 先并，再按别名做 union-find 并簇。
+"""实体的分簇：按 (正名, 类型) 先并，再按同身份链接与别名做 union-find 并簇。
 
 并簇的边界都收在这里：同名同类型视为同一实体、`X氏` 泛名按 group 分开、
-共享别名的实体并簇、别名恰是别人正名时按独立记载/共现/全文提及频次判定、
-同批同现过的簇不再并。
+同有效 id / `same_as` 声明的同一实体并簇、共享别名的实体并簇、别名恰是别人
+正名时按独立记载/共现/全文提及频次判定、同批同现过的簇不再并。
 """
 
 from collections import Counter
@@ -36,6 +36,8 @@ def build_pool(batches):
             if not name:
                 continue
             e = dict(e)
+            # same_as 是给 merge 的身份声明，不随池记录进产物（链接在 identity_stage 读原始批次）。
+            e.pop("same_as", None)
             # 新实体可以不写 id：按 name + type 派生，同一实体在同一本书里
             # 永远得到同一个 id，不必依赖抽取端的记忆或运气。
             if not e.get("id"):
@@ -73,10 +75,16 @@ class UnionFind:
         self.ids = [{e.get("id")} - {None} | set(e.get("_ids") or set()) for e in pool]
         self.cooccur_blocks = 0
         self.id_to_idx = {}
+        # 同一 id 可能落在多条池记录（`X氏` 按 group 拆开、早批占位名派生 id 被
+        # 后批真名沿用）：id_to_idx 后写覆盖只留最后一个，identity_stage 需要全量。
+        self.id_to_indices = {}
         for i, e in enumerate(pool):
             for ident in (e.get("id"), *(e.get("_ids") or set())):
                 if ident:
                     self.id_to_idx[ident] = i
+                    idxs = self.id_to_indices.setdefault(ident, [])
+                    if i not in idxs:
+                        idxs.append(i)
 
     def find(self, x):
         while self.parent[x] != x:
@@ -147,6 +155,116 @@ def _canonical_evidence(uf, owner_idx, target_idx, name_freqs, relation_refs):
     if target_mentions >= owner_mentions * ALIAS_BUCKET_MAX_FREQ_RATIO:
         return False, "frequency_ratio"
     return True, None
+
+
+def identity_stage(uf, batches):
+    """同身份链接并簇：同有效 id（池级）与 `same_as`（记录级）。
+
+    两条路径都是「这两条记录是同一实体」的显式声明：早批用占位称呼当正名
+    并留空 id（派生一个 hex id），后批知道真名后沿用该 id 或写 `same_as` 指向它。
+    按普通 union 走（受 split 与同批共现约束，不 force）；目标不可解析、类型不符、
+    记录自身显式 id 与 `same_as` 指向不同对象、被拦下时记入冲突列表，不静默并。
+
+    返回 (same_id_merges, same_id_conflicts, same_as_merges, same_as_conflicts)。
+    """
+    pool = uf.pool
+    same_id_merges, same_id_conflicts = [], []
+
+    for ident, idxs in uf.id_to_indices.items():
+        if len(idxs) < 2:
+            continue
+        base = idxs[0]
+        for other in idxs[1:]:
+            if uf.find(base) == uf.find(other):
+                continue
+            if (pool[base].get("type") or "character") != (pool[other].get("type") or "character"):
+                # 同 id 跨类型（如蛊虫同时被收成 creature 与 item）：类型不同的两条
+                # 记录不是「同一实体的两个正名」，保守不并、记冲突，沿用原 _2 后缀。
+                same_id_conflicts.append({
+                    "id": ident, "name": pool[other].get("name"),
+                    "other_name": pool[base].get("name"), "reason": "type_mismatch",
+                })
+                continue
+            reason = None
+            if _split_blocked(uf, base, other):
+                reason = "split"
+            elif uf.sources[uf.find(base)] & uf.sources[uf.find(other)]:
+                reason = "cooccur"
+            if reason:
+                same_id_conflicts.append({
+                    "id": ident, "name": pool[other].get("name"),
+                    "other_name": pool[base].get("name"), "reason": reason,
+                })
+                continue
+            if uf.union(base, other):
+                same_id_merges.append({
+                    "id": ident, "merged_name": pool[other].get("name"),
+                    "merged_id": pool[other].get("id"),
+                    "target_name": pool[base].get("name"),
+                    "target_id": pool[base].get("id"),
+                    "reason": "same_id",
+                })
+
+    same_as_merges, same_as_conflicts = [], []
+    for _source, b in batches or []:
+        if not isinstance(b, dict):
+            continue
+        for r in b.get("entities") or []:
+            if not isinstance(r, dict) or "same_as" not in r:
+                continue
+            name = r.get("name") or ""
+            if not norm(name):
+                continue
+            sid = r.get("id") or entity_id(name, r.get("type"))
+            si = uf.id_to_idx.get(sid)
+            if si is None:
+                continue
+            target = r.get("same_as")
+            conflict = {"source_id": sid, "source_name": name, "target_id": None,
+                        "target_name": None}
+            if not isinstance(target, str) or not target.strip():
+                conflict.update(target_id=target if isinstance(target, str) else None,
+                                reason="invalid")
+                same_as_conflicts.append(conflict)
+                continue
+            target = target.strip()
+            if target == sid:
+                conflict.update(target_id=target, reason="self")
+                same_as_conflicts.append(conflict)
+                continue
+            ti = uf.id_to_idx.get(target)
+            if ti is None:
+                conflict.update(target_id=target, reason="unknown")
+                same_as_conflicts.append(conflict)
+                continue
+            conflict.update(target_id=target, target_name=pool[ti].get("name"))
+            if (pool[si].get("type") or "character") != (pool[ti].get("type") or "character"):
+                conflict["reason"] = "type_mismatch"
+                same_as_conflicts.append(conflict)
+                continue
+            explicit = r.get("id")
+            if explicit and explicit != target and uf.id_to_idx.get(explicit) != ti:
+                conflict["reason"] = "id_mismatch"
+                same_as_conflicts.append(conflict)
+                continue
+            if uf.find(si) == uf.find(ti):
+                continue
+            if _split_blocked(uf, si, ti):
+                conflict["reason"] = "split"
+                same_as_conflicts.append(conflict)
+                continue
+            if uf.sources[uf.find(si)] & uf.sources[uf.find(ti)]:
+                conflict["reason"] = "cooccur"
+                same_as_conflicts.append(conflict)
+                continue
+            if uf.union(si, ti):
+                same_as_merges.append({
+                    "source_id": sid, "source_name": name,
+                    "target_id": target, "target_name": pool[ti].get("name"),
+                    "reason": "same_as",
+                })
+
+    return same_id_merges, same_id_conflicts, same_as_merges, same_as_conflicts
 
 
 def alias_stage(uf, merge_pairs, name_freqs=None, relation_refs=None):

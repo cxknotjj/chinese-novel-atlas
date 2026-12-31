@@ -2,6 +2,20 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.61.0 — 2026-12-31
+
+**实体同身份链接（批次新键 `same_as` + 同有效 id 兼容）与派生 id 对齐最终正名：占位名派生 id 被真名沿用造成的 `_2` 双实体并回一条。**
+
+- `scripts/novel_atlas/merge/cluster.py`：
+  - `UnionFind` 新增 `id_to_indices`（同 id 可能落在多条池记录：`X氏` 按 group 拆开、早批占位名派生 id 被后批真名沿用）；`build_pool` 剥掉 `same_as`，身份声明不进产物。
+  - 新增 `identity_stage(uf, batches)`：同有效 id（池级）与 `same_as`（记录级，允许链式传递）都按普通 union 并簇（受 `split` 与同批共现约束，不 force）；目标不可解析、类型不符、记录显式 id 与 `same_as` 指向不同对象、被同批共现 / `split` 拦下时记入 `same_id_conflicts` / `same_as_conflicts`。
+- `scripts/novel_atlas/merge/record.py`：`pick_head` 排序键前置「非泛称正名优先」——两字及以上且 `is_generic_alias` 判泛称的占位称呼降级（单字正名不降级）；簇内正名全是泛称或全非泛称时第一键打平，退化为原规则（频次 > 首现 > 批次序）。
+- `scripts/novel_atlas/merge/entities.py`：输出时 8 位 hex 派生 id 若 `!= entity_id(最终正名, type)` 一律按最终正名重派（手写可读 id 不动），旧 id 保留在 `id_map`、重派腾出的旧 id 不被后来实体复用；重派清单写 `merge-log.json` 的 `id_realign`（仅非空时写）；`merge-log` 增 `same_id_merges` / `same_id_conflicts` / `same_as_merges` / `same_as_conflicts` 与对应 `summary` 计数。
+- `scripts/novel_atlas/lint.py` + `diagnostics.py`：新错误码 `same_as_unknown`（非字符串或目录找不到实体）、`same_as_self_or_same_batch`（指向自身或本批实体）、`same_as_type_conflict`（两端类型不一致）、`same_as_conflict`（显式 id 与 `same_as` 指向不同实体 / 同批多实体争同一旧实体）；跨批 `check_cross_batch` 的「实体 id 被多个正名共用」由 error 改 warning（同 id 视为同实体链接，同批同 id 仍由 `id_duplicate` 拦住）。
+- **契约与文档**：批次实体字段表增 `same_as`（`contracts.py` → `schema.md` 生成块）；`references/schema.md` 补同身份与派生 id 重派段与 `pick_head` 口径；`references/analyze.md`、`scripts/batch_template.md`（第 2 条 id 规则改写两层；字节门禁 14250 → 14500）同步；`references/error-codes.md` 重生成。
+- **测试**：新增 `tests/test_merge_identity.py`（27 例：同有效 id、同 id 跨类型不并、`same_as` 链式、未知/类型/split/同批冲突、显式 id 与 `same_as` 不一致、`pick_head` 非泛称优先与单字不降级 / 全泛称退化、hex id 重派与 `id_map` / 旧 id 不复用、lint 四码）；`tests/test_lint_cross.py` 同 id 多正名改 warning 断言。方案见 `design/scripts/20261231-entity-same-as-id.active.md`。
+- **真实书验证**（`.tmp/merge-verify-461` 副本，原书 `output/` 未动）：凡人 2086→2082（同 id 5 组：严氏、黑凤族妖女→筱虹、许仙子→许芊羽、血痣青年→陇东、涂道友→涂咬；4 个 hex 派生 id 重派；主正名另变 2 个：程长老→程天坤、血蛟→血毒）；蛊真人 2252→2251（商家太上大长老→商无界；7 个 hex id 重派含 6 个旧哈希实体；25 处同 id 跨类型不并记 `type_mismatch`）；遮天 75 不变；三本 `validate.py` 通过、关系/briefs 0 悬空、`catalog --before batch-176` 每条真名单一实体无 `_2`。
+
 ## 4.60.0 — 2026-12-31
 
 **扩充泛称别名判定（`names.py` 的 `is_generic_alias`）：补上称谓/姓氏+称谓、衣着外貌+人物、排行亲属、身份词、器物兽类「修饰+类别」五类，止住共享别名触发的 `shared_alias` 误并。**
