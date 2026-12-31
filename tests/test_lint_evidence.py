@@ -123,12 +123,12 @@ class LintGenericAliasTest(unittest.TestCase):
     def test_role_alias_is_warned(self):
         errors, warnings = check(self.batch(["大长老"]), {}, None)
         self.assertEqual(errors, [], errors)
-        self.assertTrue(any("职务/泛称" in w for w in warnings), warnings)
+        self.assertTrue(any("泛称不要写进 aliases" in w for w in warnings), warnings)
 
     def test_proper_alias_is_quiet(self):
         errors, warnings = check(self.batch(["甲老魔"]), {}, None)
         self.assertEqual(errors, [], errors)
-        self.assertFalse(any("职务/泛称" in w for w in warnings), warnings)
+        self.assertFalse(any("泛称不要写进 aliases" in w for w in warnings), warnings)
 
 
 if __name__ == "__main__":

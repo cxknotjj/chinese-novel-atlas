@@ -94,6 +94,22 @@ class LintBatchScopeTest(unittest.TestCase):
             proc2 = run("lint_batch.py", "--book", str(root), "--batch", "batch-01")
             self.assertEqual(proc2.returncode, 0, proc2.stdout + proc2.stderr)
 
+    def test_generic_alias_is_warning_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_book(tmp)
+            batch = good_batch()
+            batch["entities"][0]["aliases"] = ["甲老魔", "公子"]
+            (root / "out" / "batch-01.json").write_text(
+                json.dumps(batch, ensure_ascii=False), encoding="utf-8")
+            proc = run("lint_batch.py", "--book", str(root), "--batch", "batch-01", "--json")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            doc = json.loads(proc.stdout[proc.stdout.index("{"):])
+            self.assertEqual(doc["errors"], [])
+            warns = [w for w in doc["warnings"] if "确为原文专称可保留" in w]
+            self.assertEqual(len(warns), 1, doc["warnings"])
+            self.assertIn("别名「公子」", warns[0])
+            self.assertNotIn("甲老魔", "".join(doc["warnings"]))
+
     def test_all_mode_reports_single_and_cross_batch_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.make_book(tmp)

@@ -171,14 +171,15 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                          f"实体 {ident or item.get('name') or '?'} 的 desc 含「{hit}」；"
                          "有生平的实体简介由生平概要替代，没有生平时会原样展示全书视角说明，"
                          "改成登场时可见的信息")
-                # 职务/称谓不是这个人的名字：两个不同角色都可能被叫「大长老」，
-                # 共用它归并会把两个人并成一条，属性随之张冠李戴。抽取阶段就提醒。
+                # 职务/称谓/外貌描述不是这个人的名字：不指向具体的人，写进 aliases
+                # 会污染展示与提及频次统计。抽取阶段就提醒（词表可能误伤专称，只报 warning）。
                 for alias in item.get("aliases") or []:
                     if is_generic_alias(alias):
                         warn("entity_alias_generic",
-                             f"实体 {ident} 的别名「{alias}」是职务/泛称，不指向具体的人："
-                             "merge 不会用它并簇，不同角色共用时会被并成一个人。"
-                             "只保留原文里的专称")
+                             f"实体 {ident or item.get('name') or '?'} 的别名「{alias}」"
+                             "像身份 / 职务 / 外貌 / 类别泛称，不指向具体的人："
+                             "泛称不要写进 aliases（会污染展示与提及频次统计）；"
+                             "确为原文专称可保留")
                 if attr_declared is not None:
                     obj = item.get("attrs")
                     if isinstance(obj, dict):

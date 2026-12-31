@@ -41,7 +41,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
                                               "缺省等价 false；merge 任一为真即真"),
         "group": FieldSpec("str", False, "阵营；空按「其他」"),
         "parent": FieldSpec("str | null", False, "势力树的上级实体 id"),
-        "aliases": FieldSpec("list[str]", False, "专称；职务、泛称不要写"),
+        "aliases": FieldSpec("list[str]", False, "专称（本名 / 尊号 / 专属外号）；身份、职务、外貌、类别泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
         "attrs": FieldSpec("object", False, "属性"),
         "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),

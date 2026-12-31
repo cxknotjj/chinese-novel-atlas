@@ -37,6 +37,7 @@ from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import PENDING_FILE, collect_pending  # noqa: E402
+from novel_atlas.names import is_generic_alias  # noqa: E402
 
 # 旧上限只用于未截断书的 legacy 输出；任何一次实际截断都会切换到预算模式。
 MAX_ENTITIES = 200
@@ -259,8 +260,13 @@ def _collections_lines(data):
     return lines
 
 
+def _entity_aliases(e):
+    """目录展示的别名：过滤泛称，避免旧批次写进去的泛称别名被后续批次照抄。"""
+    return [str(a) for a in (e.get("aliases") or []) if not is_generic_alias(a)]
+
+
 def _entity_line(e, alias_limit=None):
-    aliases = list(e.get("aliases") or [])
+    aliases = _entity_aliases(e)
     if alias_limit is not None:
         aliases = aliases[:alias_limit]
     return f"{e.get('name')}｜{e.get('type')}｜{'、'.join(aliases) or '-'}｜{e.get('id')}"
@@ -363,7 +369,7 @@ def _budget_body(data, window, max_chars):
         shown_ents = ents[:ent_n]
         for e in shown_ents:
             lines.append(_entity_line(e, alias_n))
-        missing_alias = sum(max(0, len(e.get("aliases") or []) - alias_n)
+        missing_alias = sum(max(0, len(_entity_aliases(e)) - alias_n)
                             for e in shown_ents)
         if missing_alias:
             lines.append(f"…别名省略 {missing_alias} 个；完整见 catalog-full.md")
@@ -454,7 +460,7 @@ def _full_body(data):
 
 def _legacy_truncated(data):
     return (len(data["ents"]) > MAX_ENTITIES
-            or any(len(e.get("aliases") or []) > MAX_ALIASES for e in data["ents"])
+            or any(len(_entity_aliases(e)) > MAX_ALIASES for e in data["ents"])
             or len(data["places"]) > MAX_PLACES
             or len(data["concepts"]) > MAX_CONCEPTS
             or len(data["open_fores"]) > MAX_FORESHADOWS

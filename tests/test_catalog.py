@@ -278,6 +278,32 @@ class CatalogBudgetTest(unittest.TestCase):
                 self.assertTrue((Path(cwd) / "catalog-full.md").is_file())
 
 
+class CatalogGenericAliasFilterTest(unittest.TestCase):
+    def test_generic_aliases_hidden_and_proper_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "out"
+            out.mkdir()
+            b1 = {
+                "entities": [{"id": "e_a", "name": "甲修", "type": "character",
+                              "aliases": ["甲老魔", "公子", "白衣少女", "清虚公子"],
+                              "first_ch": 1}],
+                "relations": [], "chapters": [], "places": [], "foreshadows": [],
+            }
+            (out / "batch-01.json").write_text(
+                json.dumps(b1, ensure_ascii=False), encoding="utf-8")
+            text, _, _ = catalog.build(root, "batch-02")
+            line = next(ln for ln in text.splitlines() if ln.startswith("甲修｜"))
+            self.assertEqual(line, "甲修｜character｜甲老魔、清虚公子｜e_a")
+            self.assertNotIn("白衣少女", text)
+
+    def test_truncation_check_uses_filtered_aliases(self):
+        data = {"ents": [{"id": "e_a", "name": "甲", "type": "character",
+                          "aliases": ["甲老魔", "甲跑跑", "公子", "白衣少女"]}],
+                "places": [], "concepts": [], "open_fores": []}
+        self.assertFalse(catalog._legacy_truncated(data))
+
+
 class ParallelDispatchDocTest(unittest.TestCase):
     def test_dispatch_rules_are_documented(self):
         """委派规则只在 analyze.md 一份；SKILL.md 只指路。"""

@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.56.0 — 2026-12-31
+
+**分析期不写泛称别名：模板 / 流程口径、warning 文案与目录过滤。**
+
+- `scripts/batch_template.md` 常见错新增第 6 条：`aliases` 只写专称（本名、尊号、专属外号，如「清虚公子」）；身份、职务、外貌、类别泛称（道友、公子、长老、巨汉、白衣少女、李氏、地灵…）不写，拿不准不写；lint 报 `entity_alias_generic` 时是泛称就删。为过 14250 字节门禁替换式压缩同文件旧措辞（最终 14140 字节）。
+- `analyze.md` 第 3 步与 `schema.md` 的 `aliases` 说明同步同一口径；`contracts.py` 的 `entities.aliases` 说明改为「专称（本名 / 尊号 / 专属外号）；身份、职务、外貌、类别泛称不要写」并经 `sync_docs.py --write` 更新生成块。
+- `lint.py` 的 `entity_alias_generic` 保持 warning（词表可能误伤专称，不升 error、不阻断 merge），文案改为「像身份 / 职务 / 外貌 / 类别泛称，不指向具体的人：泛称不要写进 aliases（会污染展示与提及频次统计）；确为原文专称可保留」。
+- `catalog.py` 实体目录（紧凑 / 全量 / legacy）渲染时过滤泛称别名，避免旧批次泛称别名经目录传染后续批次；省略计数与截断判断同口径。
+- 不改 `names.is_generic_alias` 词表、不清理存量别名、不把 warning 记入 `failures.jsonl`（避免 hints 上下文膨胀）。方案见 `design/scripts/20261231-generic-alias-analysis.active.md`。
+
 ## 4.55.0 — 2026-12-31
 
 **分析期实体重要度 `important`；merge 任一为真；`brief.py targets --from-important` 筛目标角色。**

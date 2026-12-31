@@ -53,6 +53,11 @@ class BatchTemplateDocTest(unittest.TestCase):
         self.assertIn("不算段落、不是正文", text)
         self.assertIn("quote` 只摘正文、不带分隔行", text)
 
+    def test_alias_rule_in_template(self):
+        text = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("`aliases` 只写专称", text)
+        self.assertIn("entity_alias_generic", text)
+
     def test_single_line_json_rule_and_example(self):
         text = TEMPLATE.read_text(encoding="utf-8")
         line = next(ln for ln in text.splitlines() if "out/batch-XX.json" in ln)
