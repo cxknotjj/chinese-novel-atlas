@@ -1,4 +1,4 @@
-"""实体面板「境界轨迹 / 关系 / 相关伏笔」按阈值折叠的结构与契约测试。
+"""实体面板「境界轨迹 / 关系 / 相关伏笔 / 生平」按阈值折叠的结构与契约测试。
 
 同时检查仓库源 template/ 与同步副本 skills/novel-atlas/template/，断言错误码与边界，
 不锁中文文案。阈值边界覆盖 <= limit 展开、limit + 1 折叠。
@@ -57,14 +57,26 @@ class EntityPanelFoldsTest(unittest.TestCase):
                 self.assertNotIn("open", tpl)
                 self.assertNotIn('style="margin-top:18px"', tpl)
 
-                # 阈值单点常量：> 5 / > 8 / > 5 才折叠
+                # 阈值单点常量：> 5 / > 8 / > 5 / > 5 才折叠
                 self.assertIn("ENT_FOLD_LIMITS", js)
-                m = re.search(r"ENT_FOLD_LIMITS\s*=\s*\{\s*power:\s*(\d+),\s*relations:\s*(\d+),\s*foreshadows:\s*(\d+)\s*\}", js)
+                m = re.search(
+                    r"ENT_FOLD_LIMITS\s*=\s*\{\s*power:\s*(\d+),\s*relations:\s*(\d+),"
+                    r"\s*foreshadows:\s*(\d+),\s*briefs:\s*(\d+)\s*\}", js)
                 self.assertIsNotNone(m, f"{rel} ENT_FOLD_LIMITS 常量缺失")
-                self.assertEqual((int(m.group(1)), int(m.group(2)), int(m.group(3))), (5, 8, 5))
+                self.assertEqual(tuple(int(x) for x in m.groups()), (5, 8, 5, 5))
                 self.assertRegex(js, r"\bopen\s*=\s*n\s*<=\s*ENT_FOLD_LIMITS",
                                  f"{rel} 未按阈值设置 details.open")
                 self.assertIn("data-ent-fold", js)
+
+                # 生平（可选功能）沿用同一套 .ent-fold 折叠样式与阈值表
+                if (base / "86-entitybriefs.feature.js").is_file():
+                    feat = (base / "86-entitybriefs.feature.js").read_text(encoding="utf-8")
+                    self.assertIn("ent-fold ent-brief-section", feat)
+                    self.assertIn("dataset.entFold = 'briefs'", feat)
+                    self.assertIn("ent-fold-sum", feat)
+                    self.assertIn("ent-fold-n", feat)
+                    self.assertIn("ENT_FOLD_LIMITS.briefs", feat)
+                    self.assertRegex(feat, r"\bopen\s*=", f"{rel} 生平折叠未按阈值设置 open")
 
                 # CSS 两态与主题变量
                 self.assertIn(".ent-fold > summary::before", css)
@@ -82,7 +94,7 @@ class EntityPanelFoldsTest(unittest.TestCase):
 
     def test_threshold_function_boundaries(self):
         """用节点模拟 ENT_FOLD_LIMITS 规则，锁定 <= limit 展开、limit + 1 折叠。"""
-        limits = {"power": 5, "relations": 8, "foreshadows": 5}
+        limits = {"power": 5, "relations": 8, "foreshadows": 5, "briefs": 5}
         for key, limit in limits.items():
             for count in (0, 1, limit - 1, limit, limit + 1, limit + 2):
                 opened = count <= limit

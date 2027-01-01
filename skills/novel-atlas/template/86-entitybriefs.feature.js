@@ -92,8 +92,13 @@
       && typeof cp.ch === 'number').sort((a, b) => a.ch - b.ch);
     if (!cps.length) return;  // 无生平概要：保留原有「境界轨迹 + 关系」
 
-    const section = briefEl('section', 'ent-brief-section');
-    section.append(briefEl('div', 'sec-title ent-brief-title', '生平'));
+    const section = briefEl('details', 'ent-fold ent-brief-section');
+    section.dataset.entFold = 'briefs';
+    const sum = briefEl('summary', 'ent-fold-sum');
+    sum.append(briefEl('span', 'ent-fold-title', '生平'));
+    sum.append(briefEl('span', 'ent-fold-n', `· ${cps.length} 条`));
+    section.append(sum);
+    section.open = cps.length <= ENT_FOLD_LIMITS.briefs;
 
     const tl = briefEl('div', cps.length > 1 ? 'ent-brief-tl' : 'ent-brief-tl ent-brief-tl-single');
     cps.forEach(cp => {
