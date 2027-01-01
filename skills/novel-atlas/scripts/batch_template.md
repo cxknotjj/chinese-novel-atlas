@@ -4,20 +4,11 @@
 - 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已合并 10 章，一次 Read；没有则逐章读 `chapters/`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
 - 只写一个**单行** JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀、不要缩进、不要换行、不要多余空白（示例已压单行，勿照抄换行）。
 
-## 常见错（实测反复出现，写前先看）
-
-1. `concepts` 每条必须显式写 `id`（`c_<slug>`）；`entities`、`places`、`foreshadows` 可留空由 merge 派生（伏笔按 `content` 派生，不同内容不会撞同一 id）。
-2. `battles` 的 `a` / `b` 只能是 `character`，妖兽 / 器物 / 地点都不行。
-3. `relations` 的 `s` / `t` 与 `chapters[].new_entities` 只能写 `entities`；**地点（寨、城、山…）和 concepts 不是实体**，不能当关系端点或写进 `new_entities`；`new_foreshadows` 只写本批 `foreshadows` 的 id。
-4. `evidence[].quote` 逐字摘该段原文（≤120 字、无换行），不改写不概括；`chN:pM` 的 `pM` 是这句话所在段（按单章非空正文行数）。
-5. 地点 `id` 不自造 slug / 流水号：留空由 merge 按规范地名派生，或沿用目录首次 id。
-6. `aliases` 只写专称（本名、尊号、专属外号，如「清虚公子」）；身份、职务、外貌、类别泛称（道友、公子、长老、金兄、白师妹、巨汉、白衣少女、李氏、雷珠、地灵…）不写，拿不准不写；lint 报 `entity_alias_generic` 时是泛称就删。
-
 ## 硬规则
 
 1. **宁缺毋滥**：原文没写的关系、身份、境界不要猜，抽不到就留空数组。
-2. **id 规则**：目录已有实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生；**同名不再自动合并**。**得知占位称呼的真名**：`name` 写真名、`id` 留空、`same_as` 写目录里的旧 id（旧称呼写 `aliases`）。**泛称正名**（长老/弟子/外观/姓氏+称谓等）首次可留空；目录已有同名同类型时，同一人必须沿用其 id 或写 `same_as`，不同人必须手写可区分 id（lint 报 `generic_name_id_required`）。同名确是两人（如两个「白姓妇人」）手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 briefs 的 summary 写明区别；「姓氏+氏」分属不同 group 时必须手写。**禁止 `e_new_001` / `e_001` 占位 id**。`concepts` 的 id 必须显式写；`places`、伏笔 id 可留空（伏笔 merge 按 `content` 派生 `f_`+哈希，手写 slug 或沿用目录 id 保留）。
-3. **关系两端与 `new_entities` 只能是实体**：`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批**显式写了 id** 的伏笔（id 留空派生的不写，可省略）。字段范围见 `references/schema.md`「批次输入」。
+2. **id 规则**：目录已有实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生；**同名不再自动合并**。**得知占位称呼的真名**：`name` 写真名、`id` 留空、`same_as` 写目录里的旧 id（旧称呼写 `aliases`）。**泛称正名**（长老/弟子/外观/姓氏+称谓等）首次可留空；目录已有同名同类型时，同一人必须沿用其 id 或写 `same_as`，不同人必须手写可区分 id（lint 报 `generic_name_id_required`）。同名确是两人（如两个「白姓妇人」）手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 briefs 的 summary 写明区别；「姓氏+氏」分属不同 group 时必须手写。**禁止 `e_new_001` / `e_001` 占位 id**。`concepts` 每条必须显式写 `id`（`c_<slug>`）；`entities`、`places`、`foreshadows` 可留空由 merge 派生（伏笔按 `content` 派生 `f_`+哈希；手写 slug 或沿用目录 id 保留）。
+3. **关系两端与 `new_entities` 只能是实体**：地点（寨、城、山…）和 concepts 不是实体，不能当关系端点或写进 `new_entities`；`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批**显式写了 id** 的伏笔（id 留空派生的不写，可省略）。字段范围见 `references/schema.md`「批次输入」。
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。
 6. **`first_ch` 取文本首次出现章**（名字或别名首次在原文出现），不是建立条目章 / 详写章；后期信息只写 `attrs` / `lore`，不得抬高 `first_ch`；父级地点 `first_ch` 不得晚于子级。
@@ -48,7 +39,7 @@
 
 {{OPEN_FORESHADOWS}}
 
-- 本批**回收**其中某条：输出同一条 `foreshadows`（照抄目录 id），填 `payoff_ch` 与 `payoff_evidence`（`{"coordinate":"ch87:p3","quote":"原文片段"}`）——漏了整条线索永远「未回收」。新伏笔的 `id` 可留空（merge 按 `content` 派生，不同内容不会撞同一 id）；同一伏笔换措辞可由内容相似度并回首次条目，别把两条不同内容的伏笔写成同一个显式 id。
+- 本批**回收**其中某条：输出同一条 `foreshadows`（照抄目录 id），填 `payoff_ch` 与 `payoff_evidence`（`{"coordinate":"ch87:p3","quote":"原文片段"}`）。新伏笔的 `id` 可留空；同一伏笔换措辞可由内容相似度并回首次条目，别把两条不同内容的伏笔写成同一个显式 id。
 - **目录里查不到的回收伏笔写「待归并记录」**：原文明确回收、但紧凑目录与 `catalog-full.md` 都查不到时照样记回收：`id` 用本批唯一的临时 id（如 `f_pending_07_01`），`content` 按**埋设时读者可见的原文措辞**（≤50 字，不写回收期真相），`plant_ch` / `plant_evidence` 用本批可定位坐标作临时值，`payoff_ch` / `payoff_evidence` 写真实回收章与原文；不要把临时 id 写进 `chapters[].new_foreshadows`。merge 按内容相似度并回原条目、转移 `payoff_ch`，临时 id 由 `id_map` 改写。
 
 ## 本书图鉴（按声明收条目与字段；没有声明时本节为空）
@@ -73,16 +64,17 @@
 补充要求：
 
 - `foreshadows.keywords` 可选：1–3 个只在少数章节出现的**稀有专名**（物名/地名/术语，排除主角名）；`mentions.py` 按描述里出现的实体名重算并**覆盖**它，手填只作参考；想让伏笔被追踪到，`content` 至少写进一个实体名。
-- `foreshadows.content` 只写 `plant_ch` 时读者可见的信息（如「令牌上刻着一个丙字」）；「后来 / 后被 / 最终 / 结局」等回收期口吻会被 `lint_batch.py` 与 `validate.py` 报「剧透」（页面按 `plant_ch` 截断），真相写 `note`（不渲染）。`power_history[].note` 的境界名要与同条 `realm` 的 id 对上，否则 `lint_batch.py` 提示核对。`evergreen: true` 表示长期世界设定，不计超期。
+- `foreshadows.content` 只写 `plant_ch` 时读者可见的信息（如「令牌上刻着一个丙字」）；「后来 / 后被 / 最终 / 结局」等回收期口吻会被 `lint_batch.py` 与 `validate.py` 报「剧透」，真相写 `note`（不渲染）。`power_history[].note` 的境界名要与同条 `realm` 的 id 对上，否则 `lint_batch.py` 提示核对。`evergreen: true` 表示长期世界设定，不计超期。
 - `entities` 只收本批**首次登场**或**信息有实质更新**的；`item` 只收推动剧情的关键器物（功法、技能归 `concepts`）。`important`：主角/核心班底或关键势力/器物/异兽写 `true`，本批拿不准的不标（留待 merge 后复核），龙套省略。`places` 收宗门/城池/山川/秘境等可复用地点；`concepts` 按 kind 收：`technique` 功法/技能（如九转玄功）、`item_grade` 品阶体系（如黄玄地天、凡品灵品仙品）、`organization_rule` 组织制度（如宗门贡献点制度）、`worldview` 世界规则（如灵气复苏）、`golden_finger` 金手指、`prophecy` 预言。**目录里已有的概念沿用其 id 与正名**，同义别称写进 `aliases`（merge 会在同 kind 内按正名/别名并簇）；两表别整批空着。
-- **`places[].level` / `branch` 必须写**（`level` 1–4、`branch` `continent`/`ocean`/`realm`，口径见 `references/place-taxonomy.md`）：merge 不生成、不推导，漏了地点志退化、地图掉骨架。`parent` 只写地点 id 或地名（不写 `e_` 实体 id），先找地理上级（山/谷/城/宗门驻地）；势力可同时是 `entities` 的组织与 `places` 的驻地节点，子地点挂驻地，别只写 `attrs.所属` 就留 `parent:null`（会被兜底成 L1）。
+- `aliases` 只写专称（本名、尊号、专属外号，如「清虚公子」）；身份、职务、外貌、类别泛称（道友、公子、长老、金兄、白师妹、巨汉、白衣少女、李氏、雷珠、地灵…）不写，拿不准不写；lint 报 `entity_alias_generic` 时是泛称就删。
+- **`places[].level` / `branch` 必须写**（`level` 1–4、`branch` `continent`/`ocean`/`realm`，口径见 `references/place-taxonomy.md`）：merge 不生成、不推导。`parent` 只写地点 id 或地名（不写 `e_` 实体 id），先找地理上级（山/谷/城/宗门驻地）；势力可同时是 `entities` 的组织与 `places` 的驻地节点，子地点挂驻地，别只写 `attrs.所属` 就留 `parent:null`（会被兜底成 L1）。
 - **`places[].type` 判断语义类型**（可选）：`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`，决定地图自动配图；L1 不写（由 `branch` 表达），拿不准不写此键，merge 后可由 `places.py write` 按名称与显式配图回填。
 - **`places[].id` 可留空**：缺 id 由 merge 按规范地名确定性派生（同名同 id，跨批不漂移）；也可照抄目录首次 id，但**不要自造 slug** 或 `p_new_001` 流水号（`lint_batch.py --all` 报「地点 id 冲突」，merge 拒绝合并）。
 - `relations[].confidence` / `foreshadows[].confidence`：`high`/`medium`/`low`，缺省 `medium`；不影响校验，只决定是否进人工复核队列；枚举写错打 error，合并取**最差**一档。
-- `relations[].evidence` 必填非空：`{"coordinate":"chN[:pM]","quote":"…"}`；`quote` 逐字摘该段原文（≤120 字、无换行）；**`pM` 是这句话所在段**，写错会判错并挡住 merge。
+- `relations[].evidence` 必填非空：`{"coordinate":"chN[:pM]","quote":"…"}`；`evidence[].quote` 逐字摘该段原文（≤120 字、无换行），不改写不概括；**`pM` 是这句话所在段**，写错会判错并挡住 merge。
 - **关系无向**：`s`/`t` 顺序不影响，merge 按「无序实体对 + `type`」去重；补证据再写一条同 `type`（证据取并集）。**类型按语义选**：`kinship` 血缘宗族、`marriage` 夫妻/道侣、`romance` 爱慕、`service` 主仆/效忠、`mentorship` 师徒、`alliance` 结盟、`conflict` 敌对、`social` 同门/一般往来；上下关系优先 `service`/`mentorship`，单次交易不算 `alliance`，已明确敌意不算 `social`；拿不准标 `confidence: low`。
 - **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、「似有所图」都算；每批收尾回看「说了但没做」「提到但没解释」的句子。
-- `battles` 的 `gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
+- `battles` 的 `a` / `b` 只能是 `character`，妖兽 / 器物 / 地点都不行；`gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted`/`paid`，最终由 merge 重算。
 - **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成生平用，与 `batch-NN` 同批号同一步产出）：顶层 `{"mentions":[...]}`，**只记录 `character` 人物实体**，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批 10 章内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。
 - **首现简介伴生文件 `out/briefs-NN.json`**（与 `batch-NN` 同批号同一步产出）：顶层 `{"briefs":[...]}`，只为本批首次登场的 entities/places/concepts 各写 `{entity, ch, window:[ch,ch], summary, coords?}`：`ch == first_ch` 且在本批章段、`summary` 依据本批 10 章已知信息、≤100 字且无回收期措辞、`coords ≤ ch` 或省略；同名跨域写 `entity:名字`/`place:名字`/`concept:名字`；分析期不写 `desc`。用 `lint_batch.py --batch briefs-NN` 校验，merge 汇总进 `entity_briefs`。

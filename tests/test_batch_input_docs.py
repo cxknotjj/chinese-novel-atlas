@@ -1,4 +1,4 @@
-"""单批抽取输入优化的文档口径：模板常见错与精简、合并原文读法、失败回灌、单行 JSON。"""
+"""单批抽取输入优化的文档口径：模板精简、合并原文读法、失败回灌、单行 JSON。"""
 
 import json
 import re
@@ -20,9 +20,10 @@ def delegation_section():
 
 
 class BatchTemplateDocTest(unittest.TestCase):
-    def test_common_errors_block_covers_real_failures(self):
+    def test_rules_from_real_failures_stay_in_template(self):
+        # 2027-01-01 起模板不再有单独的「常见错」一节：这些规则只在硬规则 / 补充要求各说一遍
         text = TEMPLATE.read_text(encoding="utf-8")
-        self.assertIn("## 常见错", text)
+        self.assertNotIn("## 常见错", text)
         # concepts 必须显式 id（batch-01 的 id_missing ×8 根因）；entities/places/foreshadows 可留空派生
         self.assertIn("`concepts` 每条必须显式写 `id`", text)
         # battles 只写人物（batch-17）
@@ -37,8 +38,9 @@ class BatchTemplateDocTest(unittest.TestCase):
     def test_template_is_trimmed(self):
         size = len(TEMPLATE.read_bytes())
         # 4.37.0 加提及伴生文件、4.47.0 加首现简介伴生文件 briefs-NN.json 的精简规则、
-        # 4.61.0 加 same_as 同身份声明、4.62.0 加泛称正名跨批 id 规则
-        self.assertLessEqual(size, 14500, f"batch_template.md 又变长了：{size} 字节")
+        # 4.61.0 加 same_as 同身份声明、4.62.0 加泛称正名跨批 id 规则；
+        # 2027-01-01 删掉「常见错」里与后文重复的规则后降回
+        self.assertLessEqual(size, 13750, f"batch_template.md 又变长了：{size} 字节")
         text = TEMPLATE.read_text(encoding="utf-8")
         for placeholder in ("{{REALMS}}", "{{CATALOG}}", "{{PLACES}}", "{{CONCEPTS}}",
                             "{{OPEN_FORESHADOWS}}", "{{COLLECTIONS}}",
