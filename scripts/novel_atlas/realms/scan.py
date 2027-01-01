@@ -93,6 +93,7 @@ def harvest_a(chapters):
             # 小境界句先认出来：它列的是「某一级内部的层级」，不是整条链。
             # 让同一句再走定义句分支，就会把「初阶、中阶」当成两个大境界。
             stage_m = FRAMES["stage"].search(sent) or FRAMES["stage_named"].search(sent)
+            items, n = [], None
             if re.search(META, sent) and stage_m is None:
                 items = enum_items(sent)
                 if len(items) >= 2:
@@ -114,8 +115,9 @@ def harvest_a(chapters):
                         bump(stats, x, ch, "enum", sent, coordinate)
                     for a, b in zip(items, items[1:]):
                         add_edge(edges, a, b, 3, sent, coordinate, "enum")
+            # 数量对得上条目数的是整条链（「分为 A、B、C、D 四个境界」），不是某一级的小境界。
             sm = FRAMES["stage"].search(sent)
-            if sm is None and STAGE_TAIL_RE.search(sent) and re.search(META, sent):
+            if sm is None and n != len(items) and STAGE_TAIL_RE.search(sent) and re.search(META, sent):
                 sm = STAGE_ANY_RE.search(sent)
             raw_list, target = None, None
             if sm is not None:

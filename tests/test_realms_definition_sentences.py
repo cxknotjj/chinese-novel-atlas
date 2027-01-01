@@ -94,6 +94,14 @@ class FamilyNameTest(unittest.TestCase):
         got = chains(scan(*thrice("术士一共有九大境界，从下到上，分别是一转、二转、三转。")))
         self.assertEqual(got, {"默认": ["一转", "二转", "三转"]})
 
+    def test_a_list_in_subject_position_has_no_family_name(self):
+        # 「A、B、C 这三大境界」：主语就是列表本身，没有可比域的名字。
+        for sentence in ("引气、筑基、金丹三大境界，乃是修行的根基。",
+                         "引气、筑基、金丹这三大境界，乃是修行的根基。"):
+            with self.subTest(sentence=sentence):
+                got = chains(scan(sentence))
+                self.assertEqual(got, {"默认": ["引气", "筑基", "金丹"]})
+
     def test_direction_phrase_in_front_of_the_verb_is_not_the_subject(self):
         got = chains(scan(*thrice("术士的修为从下到上分别是一转、二转、三转。")))
         self.assertEqual(got, {"术士": ["一转", "二转", "三转"]})
@@ -197,6 +205,60 @@ class NoQuantifierDefinitionTest(unittest.TestCase):
         self.assertEqual(enum_items("境界包括引气、筑基、金丹"), [])
 
 
+class DirectionPhraseTest(unittest.TestCase):
+    """bug.md #98：「境界从低到高依次是 A、B、C」——方位短语夹在元词和动词之间。"""
+
+    FORMS = ("境界从低到高依次是引气、筑基、金丹",
+             "修炼境界由低到高分别是引气、筑基、金丹",
+             "境界从低到高分为引气、筑基、金丹")
+
+    def test_direction_phrase_between_meta_word_and_verb_is_recalled(self):
+        from novel_atlas.realms.frames import enum_items
+        for sentence in self.FORMS:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(enum_items(sentence), ["引气", "筑基", "金丹"])
+
+    def test_direction_phrase_chain_still_needs_repeated_mentions(self):
+        # 没有数量声明，证据门槛照旧：只写一次不采信。
+        sentence = "境界从低到高依次是引气、筑基、金丹。"
+        self.assertEqual(scan(sentence)["realms"], [])
+        got = chains(scan(*thrice(sentence)))
+        self.assertEqual(list(got.values()), [["引气", "筑基", "金丹"]])
+
+
+class TailCountTest(unittest.TestCase):
+    """bug.md #98：数量写在列表尾巴上（「…、元婴四层」），单次出现即采信。"""
+
+    FORMS = {
+        "裸单位": "境界分为炼气、筑基、金丹、元婴四层。",
+        "带主语": "修行境界分为炼气、筑基、金丹、元婴四层。",
+        "修为": "修士的修为分为炼气、筑基、金丹、元婴四层。",
+        "数量在句中": "老人叮嘱他，修行境界分为炼气、筑基、金丹、元婴四层，不可躁进。",
+        "四个境界": "修行境界分为炼气、筑基、金丹、元婴四个境界。",
+        "四大境界": "修行境界分为炼气、筑基、金丹、元婴四大境界。",
+        "四个层次": "修行境界分为炼气、筑基、金丹、元婴四个层次。",
+        "四个等级": "修行境界分为炼气、筑基、金丹、元婴四个等级。",
+        "带这": "修行境界分为炼气、筑基、金丹、元婴这四个境界。",
+        "带等": "修行境界分为炼气、筑基、金丹、元婴等四层。",
+    }
+    CHAIN = ["炼气", "筑基", "金丹", "元婴"]
+
+    def test_every_form_yields_the_chain_from_a_single_mention(self):
+        for form, sentence in self.FORMS.items():
+            with self.subTest(form=form):
+                got = chains(scan(sentence))
+                self.assertEqual(list(got.values()), [self.CHAIN])
+
+    def test_counted_chain_is_not_attached_as_stages(self):
+        # 「…四个境界」的尾巴以前会被当成某一级的小境界，整条链挂到第一级上。
+        for sentence in ("修行境界分为炼气、筑基、金丹、元婴四个境界。",
+                         "修行境界共分四个境界：炼气、筑基、金丹、元婴。",
+                         "修行境界分为炼气、筑基、金丹、元婴五个等级。"):
+            with self.subTest(sentence=sentence):
+                realms = scan(sentence)["realms"]
+                self.assertEqual([r["stages"] for r in realms], [[]] * len(realms))
+
+
 class CountPhraseTest(unittest.TestCase):
     """bug.md #42：共分/分为 N 层的数量声明取到 count，单次出现即可免检。"""
 
@@ -212,6 +274,24 @@ class CountPhraseTest(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertEqual(count_value(sentence),
                                  9 if "九转" in sentence else 3)
+
+    def test_count_value_reads_a_trailing_count(self):
+        from novel_atlas.realms.frames import count_value
+        for sentence, expected in (
+                ("境界分为炼气、筑基、金丹、元婴四层", 4),
+                ("炼气、筑基、金丹、元婴这四大境界，乃是修行的根基", 4),
+                ("境界分为炼气、筑基、金丹、元婴等四层", 4),
+                ("境界分为炼气、筑基、金丹、元婴四个阶段", 4),
+                # 小境界句的数量不是整条链的
+                ("境界分为炼气、筑基、金丹，金丹又分初期、中期、后期三个阶段", None),
+                # 「八重层次」是层级称呼，不是数量
+                ("其中，甲术、乙术有着八重层次，只有七重而已", None),
+                # 几个小句各带数量是分段列举，没有整条链的总数
+                ("下境界包括了炼气、筑基等五层，中境界有结丹、元婴三层", None),
+                ("门下弟子分为外门、内门、真传，各修三层功法，境界各有高低", None),
+                ("包括张三、李四等四人都只有筑基修为", None)):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(count_value(sentence), expected)
 
     def test_count_phrase_chain_from_a_single_mention(self):
         # 关键：不再依赖 thrice 三章兜底，count 与条目数相符即采信。

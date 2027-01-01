@@ -93,6 +93,10 @@ COUNT_VALUE_RE = re.compile(
     rf"(?:一共|共有|总共|合计|共)\s*有?\s*(?:划分|分)?\s*(?:为|成|作)?\s*({NUM})"
     rf"\s*(?:大|个|种)?{_COUNT_TAIL}"
     rf"|(?:划分|分)(?:为|成|作)\s*({NUM})\s*(?:大|个|种)?{_COUNT_TAIL}")
+# 数量写在顿号列表的尾巴上，而且是小句的结尾：「…、元婴四层」「…、彼岸这四大境界」。
+# 单位后面不再跟名词：「八转层次」是层级称呼，不是数量。
+TAIL_COUNT_RE = re.compile(
+    rf".*、.*(?:这|等)?\s*({NUM})\s*(?:大|个|种)?(?:{UNIT}|(?:小)?(?:境界|层次|等级|阶段))$")
 DIRECTION_PHRASE_RE = re.compile(
     r"^(?:依次|分别)$|(?:从|由)(?:低|高|下|上)到(?:高|低|上|下)$")
 
@@ -103,11 +107,23 @@ def count_value(sent):
         v = cn2int(m.group(1) or m.group(2))
         if v is not None:
             return v
-    return None
+    # 数量写在列表尾巴上。只认 enum_items 会处理的定义小句（含元词或枚举动词），
+    # 否则「金丹又分初期、中期、后期三个阶段」的小境界数量会被算到整条链上。
+    tails = []
+    for clause in re.split(r"[，。；]", sent):
+        m = TAIL_COUNT_RE.match(clause)
+        if m and (re.search(META, clause) or STRONG_ENUM_VERB_RE.search(clause)):
+            tails.append(cn2int(m.group(1)))
+    # 几个小句各带数量是分段列举（「下境界包括了 A、B 等五层，中境界有 D、E、F 三层」），
+    # 没有整条链的总数。
+    return tails[0] if len(tails) == 1 else None
 
 
 def family_subject(sent, end):
     """从定义句里取主语作可比域名。取不到返回空串，由分族逻辑命名为「默认」。"""
+    # 「A、B、C、D 这四大境界」：主语就是列表本身，没有可比域的名字
+    if "、" in sent[:end]:
+        return ""
     # 「…共分三层，分别是…」：动词前只剩一个逗号，主语就在逗号前的那个小句里
     head = re.split(r"[，,：:；;、]", sent[:end].rstrip("，,：:；;、"))[-1]
     head = COUNT_PHRASE_RE.sub("", head)
@@ -130,10 +146,11 @@ def looks_like_technique(items, subject=""):
 
 STRONG_ENUM_VERB_RE = re.compile(
     r"分为|划分为|分成|分作|分别是|依次是|依次为|从低到高|由低到高|从高到低|由高到低|包括|包含|共分")
-# 免量词的保守通道：元词在前、枚举动词在后。「境界分为 A、B、C」命中；
+# 免量词的保守通道：元词在前、枚举动词在后，中间可以夹一个方位短语
+# （「境界分为 A、B、C」「境界从低到高依次是 A、B、C」）。
 # 「包括张三、李四等人都只有筑基修为」动词在前、元词在句尾，不命中。
 META_ENUM_RE = re.compile(
-    r"(?:境界|修为)\s*(?:分为|划分为|分成|分作|依次是|分别是)")
+    r"(?:境界|修为)\s*(?:(?:从|由)(?:低到高|高到低)\s*)?(?:分为|划分为|分成|分作|依次是|分别是)")
 # 「数字 + 等级单位」：三层 / 五品 / 九转 / 三大阶段。等级列表后面几乎总跟着它；
 # 门派、帮会、宝物列表后面跟的是「七大派」「三件宝物」这类。
 LEVEL_QTY_RE = re.compile(
@@ -185,11 +202,12 @@ def enum_items(sent):
                 # 动词后面可能还有一个冒号（「分为：A」）
                 seg = re.split(r"[：:]", LIST_VERB_RE.split(seg)[-1])[-1]
             for piece in re.split(r"直至|直到|以至|一直到", seg):
-                piece = re.sub(r"等.*$", "", piece)
-                # 去掉「大乘三层」「结丹三个境界」这种尾巴，但保「一阶」：只有前面
-                # 还有 ≥2 个汉字时才剥，否则会把数词族本身剥成空串。
+                # 「等人」「等四层」从「等」起都是尾巴；「等级」是词，不算
+                piece = re.sub(r"等(?!级).*$", "", piece)
+                # 去掉「大乘三层」「结丹三个境界」「彼岸这四大境界」这种尾巴，但保「一阶」：
+                # 只有前面还有 ≥2 个汉字时才剥，否则会把数词族本身剥成空串。
                 m_tail = re.match(
-                    rf"^([\u4e00-\u9fa5]{{2,}}?)[一二三四五六七八九十百零〇\d]+"
+                    rf"^([\u4e00-\u9fa5]{{2,}}?)(?:这)?[一二三四五六七八九十百零〇\d]+"
                     rf"(?:大|个|种)?(?:层|级|阶|重|品|境|道|境界|阶段|层次|等级)$", piece)
                 if m_tail:
                     piece = m_tail.group(1)
