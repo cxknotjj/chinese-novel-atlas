@@ -7,6 +7,8 @@
 - 裁剪只动展示序号，不动 rank。
 """
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -19,7 +21,7 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import _bootstrap  # noqa: E402,F401
 import realms as R  # noqa: E402
-from novel_atlas.merge.realms import view_index  # noqa: E402
+from novel_atlas.merge.realms import PENDING_FILE, view_index  # noqa: E402
 
 
 def run(script, *args):
@@ -223,6 +225,39 @@ class OverridesTest(unittest.TestCase):
             run("realms.py", "--book", str(book), "synthesize")
             after = json.loads((book / "realms.json").read_text(encoding="utf-8"))
         self.assertNotIn(name, [r["name"] for r in after["realms"]])
+
+
+class ReviewListTest(unittest.TestCase):
+    """bug.md #101：review 的低置信候选只列还没有结论的名字。"""
+
+    @staticmethod
+    def low_confidence(book):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            R.review(book)
+        return [line.split()[1] for line in buf.getvalue().splitlines() if line.startswith("  - ")]
+
+    def test_candidates_with_a_conclusion_are_not_listed(self):
+        names = ["炼气", "筑基", "金丹", "元婴", "元婴期", "结丹", "散人"]
+        with tempfile.TemporaryDirectory() as tmp:
+            book = Path(tmp) / "book"
+            book.mkdir()
+            (book / R.SCAN_FILE).write_text(json.dumps({
+                "families": [], "realms": [], "excluded": [],
+                "candidates": [{"name": n, "confidence": 0.5, "first_ch": 1} for n in names]},
+                ensure_ascii=False), encoding="utf-8")
+            (book / R.OVERRIDES_FILE).write_text(json.dumps({
+                "schema": "realms-overrides/1",
+                "realms": [{"name": "炼气", "action": "add", "family": "修行", "rank": 1},
+                           {"name": "筑基", "action": "exclude"},
+                           {"name": "元婴", "action": "add", "family": "修行", "rank": 4,
+                            "aliases": ["元婴期"]}],
+                "excluded": [{"name": "金丹"}]}, ensure_ascii=False), encoding="utf-8")
+            (book / PENDING_FILE).write_text(json.dumps(
+                {"items": [{"name": "结丹", "status": "realm", "rank": 9, "seen": []}]},
+                ensure_ascii=False), encoding="utf-8")
+            # 不写 realms.json：有没有结论按 scan + overrides + 清单现场算，不看上一次 synthesize
+            self.assertEqual(self.low_confidence(book), ["散人"])
 
 
 class MigrateTest(unittest.TestCase):
