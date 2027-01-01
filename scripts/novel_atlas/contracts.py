@@ -34,7 +34,8 @@ class SectionSpec:
 
 BATCH_SECTIONS: dict[str, SectionSpec] = {
     "entities": SectionSpec("人物 / 势力 / 器物 / 异兽", {
-        "id": FieldSpec("str", False, "留空则按 name + type 派生；同名不同人才手写"),
+        "id": FieldSpec("str", False, "留空则按 name + type 派生；泛称正名跨批再现时必须沿用"
+                                       "目录 id / 写 same_as / 手写可区分 id，同名不同人必须手写"),
         "name": FieldSpec("str", True, "正名"),
         "type": FieldSpec("enum", True, "character / org / item / creature"),
         "same_as": FieldSpec("str", False, "同一实体的旧 id：得知占位称呼（如泛称式正名）的真名时，"

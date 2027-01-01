@@ -37,13 +37,14 @@ class PowerHistoryMergeTest(unittest.TestCase):
 
 class MergeEntitiesTest(unittest.TestCase):
     def test_name_and_alias_cluster_into_one_record(self):
+        """同一实体跨批沿用同一个显式 id，别名桶再按别名证据并进来。"""
         batches = [
             ("batch-01.json", {"entities": [
                 {"id": "e_han", "name": "甲", "type": "character", "group": "某宗",
                  "aliases": ["甲老魔"], "first_ch": 2, "desc": "少年"},
             ]}),
             ("batch-02.json", {"entities": [
-                {"id": "e_han2", "name": "甲", "type": "character", "group": "某宗",
+                {"id": "e_han", "name": "甲", "type": "character", "group": "某宗",
                  "aliases": ["甲跑跑"], "first_ch": 1, "desc": "山村少年，后入某宗"},
             ]}),
             ("batch-03.json", {"entities": [
@@ -59,9 +60,10 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(ents[0]["first_ch"], 1)
         self.assertEqual(ents[0]["desc"], "山村少年，后入某宗")
         self.assertIn("甲跑跑", ents[0]["aliases"])
-        self.assertEqual(id_map["e_han2"], "e_han")
+        self.assertEqual(id_map["e_han"], "e_han")
         self.assertEqual(id_map["e_old"], "e_han")
         self.assertEqual(log["summary"]["output_entities"], 1)
+        self.assertEqual(log["summary"]["same_id_merges"], 1)
         self.assertEqual(log["alias_merges"][0]["reason"], "alias_bucket_evidence")
 
     def test_group_follows_latest_batch(self):
@@ -71,10 +73,11 @@ class MergeEntitiesTest(unittest.TestCase):
                 {"id": "e_a", "name": "甲", "type": "character", "group": "旧宗",
                  "first_ch": 1}]}),
             ("batch-02.json", {"entities": [
-                {"id": "e_a2", "name": "甲", "type": "character", "group": "新宗",
+                {"id": "e_a", "name": "甲", "type": "character", "group": "新宗",
                  "first_ch": 1}]}),
         ]
         ents, _, _ = merge_entities(batches)
+        self.assertEqual(len(ents), 1)
         self.assertEqual(ents[0]["group"], "新宗")
 
     def test_generic_group_name_is_not_used_as_faction(self):
@@ -437,12 +440,14 @@ class RealmConflictTest(unittest.TestCase):
         self.assertEqual(values, {"元婴中期顶峰", "元婴后期"})
 
     def test_same_name_progression_is_not_a_conflict(self):
-        batches = [("batch-01.json", {"entities": [
-            {"id": "e_a", "name": "甲", "type": "character",
-             "first_ch": 10, "attrs": {"修为": "筑基初期"}},
-            {"id": "e_b", "name": "甲", "type": "character",
-             "first_ch": 90, "attrs": {"修为": "结丹初期"}},
-        ]})]
+        batches = [
+            ("batch-01.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character",
+                 "first_ch": 10, "attrs": {"修为": "筑基初期"}}]}),
+            ("batch-02.json", {"entities": [
+                {"id": "e_a", "name": "甲", "type": "character",
+                 "first_ch": 90, "attrs": {"修为": "结丹初期"}}]}),
+        ]
         ents, _, log = merge_entities(batches)
         self.assertEqual(len(ents), 1)
         self.assertEqual(log["summary"]["realm_conflicts"], 0)
@@ -451,15 +456,15 @@ class RealmConflictTest(unittest.TestCase):
 class SplitOverrideTest(unittest.TestCase):
     """split 没生效时要报出来，不能让人以为改完 overrides 就拆开了。"""
 
-    def test_same_name_split_is_reported(self):
+    def test_same_name_records_are_not_merged_by_name(self):
+        """同名同类型不再自动合并：两个显式 id 保持两条，split 自然生效。"""
         batches = [("batch-01.json", {"entities": [
             {"id": "e_a", "name": "甲", "type": "character", "group": "甲宗"},
             {"id": "e_b", "name": "甲", "type": "character", "group": "乙宗"},
         ]})]
         ents, _, log = merge_entities(batches, overrides={"split": {"e_a": ["e_b"]}})
-        self.assertEqual(len(ents), 1)
-        self.assertEqual(log["summary"]["split_ineffective"], 1)
-        self.assertEqual(log["split_failures"][0]["reason"], "same_name")
+        self.assertEqual(len(ents), 2)
+        self.assertEqual(log["summary"]["split_ineffective"], 0)
 
     def test_effective_split_is_quiet(self):
         batches = [("batch-01.json", {"entities": [

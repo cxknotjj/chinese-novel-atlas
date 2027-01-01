@@ -1,24 +1,30 @@
-"""实体的分簇：按 (正名, 类型) 先并，再按同身份链接与别名做 union-find 并簇。
+"""实体的分簇：每条实体记录独立入池，再按同身份链接与别名做 union-find 并簇。
 
-并簇的边界都收在这里：同名同类型视为同一实体、`X氏` 泛名按 group 分开、
-同有效 id / `same_as` 声明的同一实体并簇、共享别名的实体并簇、别名恰是别人
-正名时按独立记载/共现/全文提及频次判定、同批同现过的簇不再并。
+并簇的边界都收在这里：同名同类型**不**再自动视为同一实体（泛称正名会重复
+出现）；身份由同有效 id / `same_as` 声明的同一实体、共享别名、别名恰是别人
+正名时按独立记载/共现/全文提及频次判定、merge_overrides 的 merge/split 决定；
+泛称正名两边都留空 id 时按名字派生的同一个 hex id 不算身份证据，同批同现过的
+簇也不再并。
 """
 
 from collections import Counter
 
-from ..names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm
+from ..names import entity_id, is_generic_alias, norm
 from .frequency import freq_chapters, freq_count
-from .record import absorb, has_independent_record, new_record
+from .record import has_independent_record, new_record
 
 # 别名桶自动并簇要求：目标正名全文提及频次明显低于 owner 主名（< 1/10）。
 ALIAS_BUCKET_MAX_FREQ_RATIO = 0.1
 
 
 def build_pool(batches):
-    """第一级：按 (正名, 类型) 归并。返回 (pool, name_merges)。"""
-    pool, index = [], {}
-    name_merges = []
+    """建池：每条批次实体记录独立成一条池记录，并给留空 id 的记录派生 hex id。
+
+    同名同类型不再在这里合并（同名泛称可能指不同的人）。`_id_explicit` 记录
+    id 是批次里写明的还是按名字派生的：泛称正名两边都留空时派生出同一个 id，
+    identity_stage 据此判为撞车而不是身份声明。
+    """
+    pool = []
     for source, b in batches:
         hints = set()
         for r in b.get("relations", []):
@@ -38,28 +44,15 @@ def build_pool(batches):
             e = dict(e)
             # same_as 是给 merge 的身份声明，不随池记录进产物（链接在 identity_stage 读原始批次）。
             e.pop("same_as", None)
-            # 新实体可以不写 id：按 name + type 派生，同一实体在同一本书里
-            # 永远得到同一个 id，不必依赖抽取端的记忆或运气。
-            if not e.get("id"):
+            # 新实体可以不写 id：按 name + type 派生。它只是引用句柄，不构成身份证据——
+            # 泛称同名的两条记录各自留空会撞出同一个 id，是否并簇由 identity_stage 判。
+            explicit = bool(e.get("id"))
+            if not explicit:
                 e["id"] = entity_id(e.get("name"), e.get("type"))
+            e["_id_explicit"] = explicit
             e["_freq"] = summary_hits.get(e.get("id"), 0) + (1 if e.get("id") in hints else 0)
-            key = (name, e.get("type") or "character")
-            if key in index:
-                cur = pool[index[key]]
-                if GENERIC_NAME_RE.match(name) and (e.get("group") or "") != (cur.get("group") or ""):
-                    pool.append(new_record(e, source))       # 同名的“李氏”分属两府，各留各的
-                    index[key] = len(pool) - 1
-                    continue
-                name_merges.append({
-                    "name": e.get("name"), "type": e.get("type"),
-                    "kept_id": cur.get("id"), "merged_id": e.get("id"),
-                    "source": source
-                })
-                absorb(cur, e, source)
-            else:
-                index[key] = len(pool)
-                pool.append(new_record(e, source))
-    return pool, name_merges
+            pool.append(new_record(e, source))
+    return pool
 
 
 class UnionFind:
@@ -75,8 +68,9 @@ class UnionFind:
         self.ids = [{e.get("id")} - {None} | set(e.get("_ids") or set()) for e in pool]
         self.cooccur_blocks = 0
         self.id_to_idx = {}
-        # 同一 id 可能落在多条池记录（`X氏` 按 group 拆开、早批占位名派生 id 被
-        # 后批真名沿用）：id_to_idx 后写覆盖只留最后一个，identity_stage 需要全量。
+        # 同一 id 可能落在多条池记录（早批占位名派生 id 被后批真名沿用、同名泛称
+        # 派生撞车、同 id 跨类型）：id_to_idx 后写覆盖只留最后一个，identity_stage
+        # 需要全量。
         self.id_to_indices = {}
         for i, e in enumerate(pool):
             for ident in (e.get("id"), *(e.get("_ids") or set())):
@@ -162,6 +156,8 @@ def identity_stage(uf, batches):
 
     两条路径都是「这两条记录是同一实体」的显式声明：早批用占位称呼当正名
     并留空 id（派生一个 hex id），后批知道真名后沿用该 id 或写 `same_as` 指向它。
+    但泛称正名两边都留空 id 时，同 id 只是按名字派生的哈希撞车，不并簇
+    （`derived_collision`）；只要任一边显式写了 id（含沿用旧 id）仍并。
     按普通 union 走（受 split 与同批共现约束，不 force）；目标不可解析、类型不符、
     记录自身显式 id 与 `same_as` 指向不同对象、被拦下时记入冲突列表，不静默并。
 
@@ -173,37 +169,53 @@ def identity_stage(uf, batches):
     for ident, idxs in uf.id_to_indices.items():
         if len(idxs) < 2:
             continue
-        base = idxs[0]
-        for other in idxs[1:]:
-            if uf.find(base) == uf.find(other):
-                continue
-            if (pool[base].get("type") or "character") != (pool[other].get("type") or "character"):
-                # 同 id 跨类型（如蛊虫同时被收成 creature 与 item）：类型不同的两条
-                # 记录不是「同一实体的两个正名」，保守不并、记冲突，沿用原 _2 后缀。
+        by_type = {}
+        for i in idxs:
+            by_type.setdefault(pool[i].get("type") or "character", []).append(i)
+        if len(by_type) > 1:
+            # 同 id 跨类型（如蛊虫同时被收成 creature 与 item）：类型不同的记录不是
+            # 「同一实体的两个正名」，保守不并、记冲突，沿用原 _2 后缀；同类型内部
+            # 仍走下面的同 id 并簇（多条同类型记录不能因为跨类型冲突而不互相并）。
+            firsts = [members[0] for members in by_type.values()]
+            for other in firsts[1:]:
                 same_id_conflicts.append({
                     "id": ident, "name": pool[other].get("name"),
-                    "other_name": pool[base].get("name"), "reason": "type_mismatch",
+                    "other_name": pool[firsts[0]].get("name"), "reason": "type_mismatch",
                 })
+        for members in by_type.values():
+            if len(members) < 2:
                 continue
-            reason = None
-            if _split_blocked(uf, base, other):
-                reason = "split"
-            elif uf.sources[uf.find(base)] & uf.sources[uf.find(other)]:
-                reason = "cooccur"
-            if reason:
-                same_id_conflicts.append({
-                    "id": ident, "name": pool[other].get("name"),
-                    "other_name": pool[base].get("name"), "reason": reason,
-                })
-                continue
-            if uf.union(base, other):
-                same_id_merges.append({
-                    "id": ident, "merged_name": pool[other].get("name"),
-                    "merged_id": pool[other].get("id"),
-                    "target_name": pool[base].get("name"),
-                    "target_id": pool[base].get("id"),
-                    "reason": "same_id",
-                })
+            # 泛称正名且这些记录全都没写 id：这个 id 只是按同一个名字字符串各自派生的
+            # 哈希撞车，没有任何一方声明过「我们是同一人」，不能当身份证据。
+            derived_collision = (
+                all(is_generic_alias(norm(pool[i].get("name") or "")) for i in members)
+                and not any(pool[i].get("_id_explicit") for i in members)
+            )
+            base = members[0]
+            for other in members[1:]:
+                if uf.find(base) == uf.find(other):
+                    continue
+                reason = None
+                if _split_blocked(uf, base, other):
+                    reason = "split"
+                elif uf.sources[uf.find(base)] & uf.sources[uf.find(other)]:
+                    reason = "cooccur"
+                elif derived_collision:
+                    reason = "derived_collision"
+                if reason:
+                    same_id_conflicts.append({
+                        "id": ident, "name": pool[other].get("name"),
+                        "other_name": pool[base].get("name"), "reason": reason,
+                    })
+                    continue
+                if uf.union(base, other):
+                    same_id_merges.append({
+                        "id": ident, "merged_name": pool[other].get("name"),
+                        "merged_id": pool[other].get("id"),
+                        "target_name": pool[base].get("name"),
+                        "target_id": pool[base].get("id"),
+                        "reason": "same_id",
+                    })
 
     same_as_merges, same_as_conflicts = [], []
     for _source, b in batches or []:
@@ -389,8 +401,8 @@ def alias_stage(uf, merge_pairs, name_freqs=None, relation_refs=None):
 
 
 def split_failures(uf, raw_split):
-    """split 是「别把这两个并在一起」，但它拦不住构建阶段的同名合并，也可能被
-    间接路径绕开。这里按最终分簇复查一遍：还在一起就明确报出来。
+    """split 是「别把这两个并在一起」，它可能被别名/同身份路径间接绕开。
+    这里按最终分簇复查一遍：还在一起就明确报出来。
 
     入参是 merge_overrides.json 里原始的 `split`（单向写法），不是双向表——
     否则同一对会被从两头各查一次，报成两条。

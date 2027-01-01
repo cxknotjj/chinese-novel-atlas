@@ -142,11 +142,14 @@ class NewEntitiesMergeScopeTest(unittest.TestCase):
         self.assertEqual(chaps[0]["new_entities"], ["甲"])
 
     def test_local_id_is_remapped_to_final(self):
+        # 同一个人在两批用不同正名、共享非泛称别名并簇：本批 id 随 id_map 落到主记录 id。
         batches = [
-            ("batch-01", {"entities": [{"id": "e_a1", "name": "甲",
-                                        "type": "character", "first_ch": 1}]}),
+            ("batch-01", {"entities": [{"id": "e_a1", "name": "甲仙",
+                                        "type": "character", "aliases": ["甲老号"],
+                                        "first_ch": 1}]}),
             ("batch-02", {"entities": [{"id": "e_a2", "name": "甲",
-                                        "type": "character", "first_ch": 1}],
+                                        "type": "character", "aliases": ["甲老号"],
+                                        "first_ch": 1}],
                           "chapters": [_chapter(ch=2, new_entities=["e_a2"])]}),
         ]
         ents, _index, chaps = self._merge(batches)

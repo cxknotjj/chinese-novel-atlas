@@ -22,6 +22,7 @@
 - `entity_desc_too_long`（warning）：实体简介超过 150 字
 - `entity_desc_spoiler`（warning）：实体 desc 含剧透词
 - `entity_alias_generic`（warning）：别名是职务/泛称，merge 不会用它并簇
+- `generic_name_id_required`（error）：泛称正名跨批再现时必须沿用目录 id / 写 same_as / 手写可区分 id
 - `same_as_unknown`（error）：实体 same_as 不是字符串或指向目录里找不到的实体 id
 - `same_as_self_or_same_batch`（error）：实体 same_as 指向自身或本批实体
 - `same_as_type_conflict`（error）：实体 same_as 两端实体类型不一致

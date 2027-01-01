@@ -31,8 +31,8 @@ def absorb(cur, e, source="", takeover=True):
     """把 e 的信息补进 cur。
 
     `takeover=True`：同一个实体在不同批次的记录，后出现的批次更接近当前状态，
-    非空 desc / attrs / last_ch 覆盖旧值；`takeover=False`：别名并簇时吸收
-    其它簇成员，只补主记录缺失的字段，不拿别名/马甲的身份覆盖主记录。
+    非空 desc / attrs / last_ch / 当前所属覆盖旧值；`takeover=False`：别名并簇时
+    吸收其它簇成员，只补主记录缺失的字段，不拿别名/马甲的身份覆盖主记录。
     """
     e_desc = e.get("desc") or ""
     if takeover:
@@ -82,8 +82,8 @@ def absorb(cur, e, source="", takeover=True):
         cur["parent"] = e["parent"]
     cur.setdefault("_groups", Counter())[e.get("group") or "其他"] += 1
     _g = (e.get("group") or "").strip()
-    if _g and _g != "其他":
-        # 后出现的批次更接近「当前所属」；absorb 按批次顺序调用。
+    if takeover and _g and _g != "其他":
+        # 后出现的批次更接近「当前所属」；别名的马甲身份不改主记录的当前所属。
         cur["_last_group"] = _g
     cur["_freq"] = cur.get("_freq", 0) + e.get("_freq", 0)
     cur.setdefault("_ids", set()).update({e.get("id")} - {None})
@@ -171,9 +171,15 @@ def pick_head(pool, members, canonical, name_freqs=None):
 
 
 def collect_realm_vals(pool, members):
-    """簇内各成员自己的修为值：absorb 会就地改 head 的 attrs，之后再读拿不到原值。"""
+    """簇内**不同正名**成员各自的修为值：absorb 会就地改 head 的 attrs，之后再读拿不到原值。
+
+    同名记录是同一实体跨批次的复写，修为不同只是正常进阶，不算并存冲突；
+    只有跨正名并簇（别名/马甲）才可能是并错了人。
+    """
     realm_vals = {}
     if len(members) > 1:
+        if len({norm(pool[m].get("name") or "") for m in members}) < 2:
+            return realm_vals
         for m in members:
             rv = ((pool[m].get("attrs") or {}).get("修为") or "").strip()
             if rv:
@@ -188,18 +194,22 @@ def build_head(pool, members, head_i):
     head["_groups"] = Counter()
     head["_ids"] = set()
     head["_sources"] = set()
+    head_name = norm(head.get("name") or "")
     for i in members:
         rec = pool[i]
         head["_groups"].update(rec.get("_groups") or Counter())
         head["_ids"].update(rec.get("_ids") or set())
         head["_sources"].update(rec.get("_sources") or set())
         if i != head_i:
-            # absorb 只补字段，不覆盖主记录身份；频率在最后统一回写。
-            absorb(head, rec, "", takeover=False)
-    # group 表示「当前所属」：取主记录在构建阶段累计到的最后一次 group，
+            # 同名记录是同一实体在不同批次的复写：排在主记录之后的批次更接近
+            # 当前状态，覆盖 desc/attrs/last_ch/当前所属；更早的同名记录与别名
+            # 马甲成员只补缺，不覆盖主记录身份；频率在最后统一回写。
+            same_name = norm(rec.get("name") or "") == head_name
+            absorb(head, rec, "", takeover=same_name and i > head_i)
+    # group 表示「当前所属」：取主记录及后续同名批次累计到的最后一次 group，
     # 避免被并进来的别名实体（如「韩家老祖」的 group=韩家）覆盖；
     # 都没有时退回频次最高（角色早期阵营往往出现次数最多）。
-    head["group"] = pool[head_i].get("_last_group") \
+    head["group"] = head.get("_last_group") \
         or head["_groups"].most_common(1)[0][0]
     head.pop("_last_group", None)
     # 被合并掉的正名也要能搜到：全部成员正名 + 别名一起进 aliases。

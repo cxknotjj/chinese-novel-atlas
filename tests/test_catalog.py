@@ -37,7 +37,7 @@ def make_book(tmp):
         ],
     }
     b2 = {
-        "entities": [{"id": "e_han2", "name": "甲", "type": "character",
+        "entities": [{"id": "e_han", "name": "甲", "type": "character",
                       "aliases": ["甲跑跑"], "first_ch": 1}],
         "relations": [], "chapters": [],
         "places": [
@@ -63,7 +63,7 @@ class CatalogTest(unittest.TestCase):
             self.assertIn("甲｜character｜", text, text)
             self.assertIn("e_han", text, text)
             self.assertIn("甲老魔", text)
-            self.assertNotIn("e_han2｜", text, "重复批次里的别名 id 不该进目录")
+            self.assertNotIn("e_han2", text, "同名同类型沿用同一 id，不该出现第二个实体")
             self.assertIn("f_other", text)
             self.assertNotIn("f_pill", text, "已回收的伏笔不该列为未回收")
             self.assertIn("p_valley｜甲谷｜L2", text, "地点目录要给后续批次复用 id")
@@ -276,6 +276,54 @@ class CatalogBudgetTest(unittest.TestCase):
                 doc = json.loads(proc.stdout[proc.stdout.index("{"):])
                 self.assertEqual(doc["full_index"], "catalog-full.md")
                 self.assertTrue((Path(cwd) / "catalog-full.md").is_file())
+
+
+class CatalogSameNameTest(unittest.TestCase):
+    """同名同类型多条实体：行末补 所属·首现章 区分，唯一正名的行不受影响。"""
+
+    def _book(self, tmp):
+        root = Path(tmp)
+        out = root / "out"
+        out.mkdir()
+        b1 = {"entities": [
+            {"id": "e_lz_a", "name": "甲长老", "type": "character", "group": "甲宗",
+             "aliases": [], "first_ch": 10},
+            {"id": "e_xy", "name": "甲秀英", "type": "character", "group": "甲宗",
+             "aliases": [], "first_ch": 12},
+        ], "relations": [], "chapters": [], "places": [], "foreshadows": []}
+        b2 = {"entities": [
+            {"id": "e_lz_b", "name": "甲长老", "type": "character", "group": "乙宫",
+             "aliases": [], "first_ch": 60},
+        ], "relations": [], "chapters": [], "places": [], "foreshadows": []}
+        (out / "batch-01.json").write_text(json.dumps(b1, ensure_ascii=False), encoding="utf-8")
+        (out / "batch-02.json").write_text(json.dumps(b2, ensure_ascii=False), encoding="utf-8")
+        return root
+
+    def test_same_name_rows_get_group_and_first_ch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._book(tmp)
+            text, counts, _ = catalog.build(root, "batch-03")
+            self.assertEqual(counts["entities"], 3)
+            lines = text.splitlines()
+            self.assertIn("同名行末为 所属·首现章", text)
+            self.assertIn("甲长老｜character｜-｜e_lz_a｜甲宗·ch10", lines)
+            self.assertIn("甲长老｜character｜-｜e_lz_b｜乙宫·ch60", lines)
+            self.assertIn("甲秀英｜character｜-｜e_xy", lines)
+
+    def test_unique_names_keep_old_format_and_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "out"
+            out.mkdir()
+            b1 = {"entities": [
+                {"id": "e_xy", "name": "甲秀英", "type": "character", "group": "甲宗",
+                 "aliases": ["阿秀"], "first_ch": 12},
+            ], "relations": [], "chapters": [], "places": [], "foreshadows": []}
+            (out / "batch-01.json").write_text(json.dumps(b1, ensure_ascii=False), encoding="utf-8")
+            text, _, _ = catalog.build(root, "batch-02")
+            self.assertIn("## 已登场实体目录（正名｜类型｜别名｜id）", text)
+            self.assertIn("甲秀英｜character｜阿秀｜e_xy", text)
+            self.assertNotIn("同名行末为", text)
 
 
 class CatalogGenericAliasFilterTest(unittest.TestCase):

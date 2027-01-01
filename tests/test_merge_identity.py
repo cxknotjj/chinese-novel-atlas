@@ -71,6 +71,21 @@ class SameIdLinkTest(unittest.TestCase):
         self.assertEqual(log["summary"]["same_id_conflicts"], 1)
         self.assertEqual(log["same_id_conflicts"][0]["reason"], "type_mismatch")
 
+    def test_same_id_group_with_multiple_same_type_records_still_merge(self):
+        """同 id 跨类型组里，同类型的多条记录仍并成一条（不能只逐条跟首条比）。"""
+        batches = [
+            ("batch-01.json", batch([ent(id="e_gu", name="甲蛊", type="creature", first_ch=5)])),
+            ("batch-02.json", batch([ent(id="e_gu", name="甲蛊", type="item", first_ch=9)])),
+            ("batch-03.json", batch([ent(id="e_gu", name="甲蛊", type="item", first_ch=9,
+                                          attrs={"品阶": "一转"})])),
+        ]
+        ents, _, log = merge_entities(batches)
+        self.assertEqual(len(ents), 2)
+        self.assertEqual({e["type"] for e in ents}, {"creature", "item"})
+        self.assertEqual(log["summary"]["same_id_merges"], 1)
+        self.assertEqual(log["summary"]["same_id_conflicts"], 1)
+        self.assertEqual(log["same_id_conflicts"][0]["reason"], "type_mismatch")
+
     def test_placeholder_and_true_name_stay_one_without_generic_rule(self):
         """同名沿用 id 与泛称无关：非泛称的两个正名共享 id 也要并。"""
         old = "e_aaaa1111"

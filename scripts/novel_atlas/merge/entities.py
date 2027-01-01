@@ -1,9 +1,9 @@
 """实体归并：阶段编排。分簇在 cluster、单条记录在 record、覆盖在 overrides。
 
 四个阶段：
-1. 按 (正名, 类型) 归并（含新实体的确定性 id 派生）；
+1. 建池：每条批次实体记录独立入池（含缺 id 的确定性 hex 派生，同名不自动合并）；
 2. 同身份链接（同有效 id / `same_as`）与按别名的 union-find 并簇
-   （受 merge_overrides 的 merge / split 约束）；
+   （受 merge_overrides 的 merge / split 约束；泛称正名的派生 id 撞车不算身份）；
 3. 每簇选主记录、合成输出记录、分配全局唯一 id（hex 派生 id 跟最终正名重派）；
 4. 建 id_map / name_map，写 merge-log。
 """
@@ -31,7 +31,8 @@ CONFLICT_REASON_TEXT = {
 
 def merge_entities(batches, overrides=None, generated_at="", with_names=False,
                    name_freqs=None):
-    """按 (正名, 类型) 归并，再按别名做第二级归并。返回 (entities, id_map, merge_log)。
+    """实体归并与分簇：同身份链接（同有效 id / `same_as`）、别名证据与 override。
+    返回 (entities, id_map, merge_log)。
 
     `with_names=True` 时多返回 `name_map`（正名 → 最终 id，供引用解析用）。
     值为 None 表示该正名同时对应多个实体，不猜。
@@ -49,7 +50,7 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
     """
     overrides = overrides or {}
     imp_list = important_ids(overrides)
-    pool, name_merges = build_pool(batches)
+    pool = build_pool(batches)
 
     relation_refs = set()
     for _source, batch in batches or []:
@@ -96,6 +97,7 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
         ids = set(head.pop("_ids", set()))
         head.pop("_groups", None)
         head.pop("_freq", None)
+        head.pop("_id_explicit", None)
         sources = sorted(head.pop("_sources", set()))
         # 全局 id 唯一：主记录沿用最早那批的 id，冲突时加后缀。hex 派生 id 若
         # 与最终正名算出的 id 不符（占位名的派生 id 被真名沿用、旧哈希），按最终
@@ -162,7 +164,7 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
     if same_id_conflicts or same_as_conflicts:
         print(f"  同身份链接未生效 {len(same_id_conflicts) + len(same_as_conflicts)} 处"
               f"（同 id {len(same_id_conflicts)} / same_as {len(same_as_conflicts)}；"
-              f"同批共现、split 或目标不可解析，明细见 merge-log.json）")
+              f"同批共现、split、派生 id 撞车或目标不可解析，明细见 merge-log.json）")
     if id_realign:
         print(f"  派生 id 按最终正名重派 {len(id_realign)} 个（旧 id 可经 id_map 查到新 id）")
     if merged_alias:
@@ -205,7 +207,6 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
             "input_entities": sum(len(b.get("entities", [])) for _, b in batches),
             "output_entities": len(out),
             "merged_clusters": len(clusters_log),
-            "name_merges": len(name_merges),
             "same_id_merges": len(same_id_merges),
             "same_id_conflicts": len(same_id_conflicts),
             "same_as_merges": len(same_as_merges),
@@ -217,7 +218,6 @@ def merge_entities(batches, overrides=None, generated_at="", with_names=False,
             "cooccurrence_blocks": uf.cooccur_blocks,
         },
         "clusters": clusters_log,
-        "name_merges": name_merges,
         "same_id_merges": same_id_merges,
         "same_id_conflicts": same_id_conflicts,
         "same_as_merges": same_as_merges,

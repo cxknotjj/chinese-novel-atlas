@@ -2,6 +2,21 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.62.0 — 2027-01-01
+
+**泛称正名不再作为跨批身份依据：移除 `build_pool` 的同名自动合并，泛称正名的派生 id 撞车不算身份（`derived_collision`）。**
+
+- `scripts/novel_atlas/merge/cluster.py`：
+  - `build_pool` 不再按 `(正名, type)` 合并跨批记录（删除路径①与 `GENERIC_NAME_RE` 按 group 拆分特例），每条批次实体记录独立入池；留空 `id` 仍按 `name + type` 派生，池记录标 `_id_explicit` 记录 id 来源。
+  - `identity_stage` 同 id 先按 type 分组（跨类型仍记 `type_mismatch` 不并，同类型组内照常并簇）；同类型组内全是泛称正名且全都没写显式 id 时不并簇，记入 `same_id_conflicts` 的 `reason: derived_collision`；任一边显式写 id（含占位名→真名沿用旧 id）仍并簇；非泛称正名保留同名留空派生兜底。冲突按 `split` / `cooccur` / `derived_collision` 顺序判定。
+- `scripts/novel_atlas/merge/record.py`：`build_head` 对同名后续批次记录按批次顺序 `takeover` 覆盖 `desc` / `attrs` / `last_ch` / 当前所属（`absorb` 的 `_last_group` 只在 `takeover` 时更新），保持移除路径①前「后批覆盖前批」的字段语义；`collect_realm_vals` 只在簇内存在不同正名成员时统计，同名跨批进阶不算并存冲突。
+- `scripts/novel_atlas/merge/entities.py`：`merge-log.json` 去掉 `name_merges`（summary 与顶层）；输出记录清理 `_id_explicit`；同 id 合并全部经 `same_id_merges` 记录。
+- `scripts/novel_atlas/lint.py` + `diagnostics.py` + `lint_batch.py` + `merge/pipeline.py`：新错误码 `generic_name_id_required`——泛称正名、`id` 留空且无 `same_as`、而 `(正名, type)` 已在本批之前的批次（目录）出现时 error，提示沿用目录 id / 写 `same_as` / 手写可区分 id；新增 `entity_keys` / `add_entity_keys` 供 `--all`、`--batch` 与 merge 前逐批复查按批次顺序累计「目录已有同名」；跨批「同正名多个 id」提示改为「merge 不再按同名合并」并区分泛称正名。
+- `scripts/catalog.py`：同一 `(正名, type)` 有多条实体时，标题追加「同名行末为 所属·首现章」、重复实体行末补 `group·chNN`（如 `甲长老｜character｜-｜e_x｜甲宗·ch10`），唯一正名的行与标题不变。
+- **契约与文档**：`contracts.py` 的实体 `id` 说明补泛称规则（→ `schema.md` 生成块）；`scripts/batch_template.md` 第 2 条 id 规则补泛称三选一与「同名不再自动合并」（14490 字节，仍在 14500 门禁内）；`references/{schema,analyze}.md`、`references/error-codes.md`、`docs/功能文档.md` 同步。
+- **测试**：新增 `tests/test_merge_generic_identity.py`（15 例：泛称同名都留空不并 / 占位名沿用旧 id 与 `same_as` 仍并 / 任一边显式 id 仍并 / 非泛称同名留空仍并 / 同名不同显式 id 不并 / 共享别名仍并 / 同名同 id 后批覆盖字段 / lint `generic_name_id_required` 六种正反例）；`tests/test_merge.py`、`tests/test_catalog.py`、`tests/test_reference_contract.py` 迁移依赖同名合并的旧夹具；`test_catalog` 新增同名区分行测试。
+- **真实书验证**（清洗后的 `output/` 三本副本，原书 `output/` 未动）：凡人 2082→2094（9 组泛称误并拆开 + 叶家真灵世家 1 + 清洗未覆盖的同批同名对 吴风 / 霓裳仙子 2）、蛊真人 2251 不变、遮天 75 不变；三本 `validate.py` 通过（警告 38/151/2 与基线一致）、relations/briefs 0 悬空、`generic_name_id_required` 0 条、`catalog --before batch-176` 同名行带 `所属·首现章`。方案见 `design/scripts/20270101-generic-name-identity.active.md`。
+
 ## 4.61.0 — 2026-12-31
 
 **实体同身份链接（批次新键 `same_as` + 同有效 id 兼容）与派生 id 对齐最终正名：占位名派生 id 被真名沿用造成的 `_2` 双实体并回一条。**

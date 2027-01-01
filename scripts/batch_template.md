@@ -16,7 +16,7 @@
 ## 硬规则
 
 1. **宁缺毋滥**：原文没写的关系、身份、境界不要猜，抽不到就留空数组。
-2. **id 规则**：目录里已有的实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生，跨批同 id。**得知占位称呼的真名**时：`name` 写真名、`id` 留空、`same_as` 写目录里的旧实体 id（旧称呼写 `aliases`），merge 视为同一实体并簇，派生 id 落到真名。只有同名确是两人（如两个「白姓妇人」）才手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`），并在 `briefs-NN.json` 的 summary 写明区别；正名是「姓氏+氏」且分属不同 group 时必须手写可区分 id。**禁止 `e_new_001` / `e_001` 占位 id**（跨批检查直接拒绝）。`concepts` 的 id 必须显式写；`places` 可留空；伏笔 id 可留空（merge 按 `content` 派生 `f_` + 哈希，手写可读 slug 或沿用目录 id 则保留）。
+2. **id 规则**：目录已有实体沿用其 id；**新实体 `id` 留空**（`null` 或不写），merge 按 `正名 + type` 派生；**同名不再自动合并**。**得知占位称呼的真名**：`name` 写真名、`id` 留空、`same_as` 写目录里的旧 id（旧称呼写 `aliases`）。**泛称正名**（长老/弟子/外观/姓氏+称谓等）首次可留空；目录已有同名同类型时，同一人必须沿用其 id 或写 `same_as`，不同人必须手写可区分 id（lint 报 `generic_name_id_required`）。同名确是两人（如两个「白姓妇人」）手写可区分 id（`e_bai_furen_a` / `e_bai_furen_b`）并在 briefs 的 summary 写明区别；「姓氏+氏」分属不同 group 时必须手写。**禁止 `e_new_001` / `e_001` 占位 id**。`concepts` 的 id 必须显式写；`places`、伏笔 id 可留空（伏笔 merge 按 `content` 派生 `f_`+哈希，手写 slug 或沿用目录 id 保留）。
 3. **关系两端与 `new_entities` 只能是实体**：`s` / `t` 写实体 id 或正名（留空 id 的新实体只能写正名），别名不算数；`new_entities` 只登记本批首次登场的实体（前批登记过的不写）；`new_foreshadows` 只写本批**显式写了 id** 的伏笔（id 留空派生的不写，可省略）。字段范围见 `references/schema.md`「批次输入」。
 4. **逐章全量**：本批每章一条 `chapters`，章号与输入一致；摘要 ≤80 字、章末钩子 ≤30 字。
 5. 所有 `ch` / `first_ch` / `plant_ch` / `payoff_ch` 都是**全书章号**，不是批内序号。

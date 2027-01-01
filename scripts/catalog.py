@@ -22,6 +22,7 @@ import hashlib
 import io
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -36,7 +37,7 @@ from novel_atlas.merge.entities import merge_entities  # noqa: E402
 from novel_atlas.merge.foreshadows import merge_foreshadows  # noqa: E402
 from novel_atlas.merge.places import merge_places  # noqa: E402
 from novel_atlas.merge.realms import PENDING_FILE, collect_pending  # noqa: E402
-from novel_atlas.names import is_generic_alias  # noqa: E402
+from novel_atlas.names import is_generic_alias, norm  # noqa: E402
 
 # 旧上限只用于未截断书的 legacy 输出；任何一次实际截断都会切换到预算模式。
 MAX_ENTITIES = 200
@@ -264,11 +265,35 @@ def _entity_aliases(e):
     return [str(a) for a in (e.get("aliases") or []) if not is_generic_alias(a)]
 
 
-def _entity_line(e, alias_limit=None):
+def _dupe_keys(ents):
+    """同一 (正名, type) 出现多条实体的键：这些行要在末尾补 所属·首现章 区分。"""
+    counts = Counter((norm(e.get("name") or ""), e.get("type") or "character")
+                     for e in ents)
+    return {k for k, n in counts.items() if n > 1}
+
+
+def _entity_section_title(dupes):
+    title = "## 已登场实体目录（正名｜类型｜别名｜id"
+    if dupes:
+        title += "｜同名行末为 所属·首现章"
+    return title + "）"
+
+
+def _is_dupe(e, dupes):
+    return (norm(e.get("name") or ""), e.get("type") or "character") in dupes
+
+
+def _entity_line(e, alias_limit=None, dupe=False):
     aliases = _entity_aliases(e)
     if alias_limit is not None:
         aliases = aliases[:alias_limit]
-    return f"{e.get('name')}｜{e.get('type')}｜{'、'.join(aliases) or '-'}｜{e.get('id')}"
+    line = f"{e.get('name')}｜{e.get('type')}｜{'、'.join(aliases) or '-'}｜{e.get('id')}"
+    if dupe:
+        # 同名同类型多条实体：只靠名字指不清是谁，补上当前所属与首现章供后续批次认人
+        group = e.get("group") or "其他"
+        ch = e.get("first_ch")
+        line += f"｜{group}·ch{ch}" if isinstance(ch, int) else f"｜{group}"
+    return line
 
 
 def _place_line(p):
@@ -301,9 +326,10 @@ def _fore_line(f, content_limit=None):
 def _legacy_body(data):
     """legacy 路径：未触发上限截断的书不省略任何条目（概念目录与 L1 根节点行是后续新增）。"""
     lines = _fixed_lines(data)
-    lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
+    dupes = _dupe_keys(data["ents"])
+    lines.append(_entity_section_title(dupes))
     for e in data["ents"][:MAX_ENTITIES]:
-        lines.append(_entity_line(e, MAX_ALIASES))
+        lines.append(_entity_line(e, MAX_ALIASES, _is_dupe(e, dupes)))
     if len(data["ents"]) > MAX_ENTITIES:
         lines.append(f"…其余 {len(data['ents']) - MAX_ENTITIES} 条略；沿用已有 id，新实体可不写 id")
     if not data["ents"]:
@@ -361,13 +387,14 @@ def _budget_body(data, window, max_chars):
     concepts = _relevance(data["concepts"], window)
     alias_n, ent_n, concept_n = 3, len(ents), len(concepts)
     place_n, fore_n = len(places), len(fores)
+    dupes = _dupe_keys(data["ents"])
 
     def compose():
         lines = list(fixed)
-        lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
+        lines.append(_entity_section_title(dupes))
         shown_ents = ents[:ent_n]
         for e in shown_ents:
-            lines.append(_entity_line(e, alias_n))
+            lines.append(_entity_line(e, alias_n, _is_dupe(e, dupes)))
         missing_alias = sum(max(0, len(_entity_aliases(e)) - alias_n)
                             for e in shown_ents)
         if missing_alias:
@@ -433,9 +460,10 @@ def _budget_body(data, window, max_chars):
 
 def _full_body(data):
     lines = _fixed_lines(data)
-    lines.append("## 已登场实体目录（正名｜类型｜别名｜id）")
+    dupes = _dupe_keys(data["ents"])
+    lines.append(_entity_section_title(dupes))
     for e in data["ents"]:
-        lines.append(_entity_line(e, None))
+        lines.append(_entity_line(e, None, _is_dupe(e, dupes)))
     lines.extend(_attrs_rules_lines(data))
     lines.append("")
     lines.append("## 已登场地点目录（id｜名称｜level）")

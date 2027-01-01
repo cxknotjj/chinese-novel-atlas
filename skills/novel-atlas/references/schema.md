@@ -324,10 +324,18 @@ id 是**不透明句柄**：手写可读 id 改名不改（用 `aliases`），�
 合并时主记录的选取靠「非泛称正名优先 > 提及频次 > 首现章 > 批次序」（簇内正名全是泛称
 或全非泛称时第一键打平，退化为后三键），与 id 字面无关。
 
+**同名同类型不再自动合并**：正名不是身份证据。泛称正名（`is_generic_alias`：长老/弟子/
+外貌/姓氏+称谓等）跨批再现时，同一实体必须沿用目录 id 或写 `same_as`，不同实体必须手写
+可区分 id，否则 `lint_batch` 报 `generic_name_id_required`；目录里同名同类型多条实体时
+实体行末补 `所属·首现章`（如 `甲长老｜character｜…｜e_x｜甲宗·ch10`）供区分。
+
 **同身份与派生 id 重派**：早批用占位称呼当正名、`id` 留空派生出的 hex 派生 id，后批
 知道真名后有两种写法都算同一实体——沿用该旧 id，或 `name` 写真名、`id` 留空、`same_as`
 写旧实体 id（同有效 id / `same_as` 都并簇，受 `split` 与同批共现约束；同批两条记录争
-同一旧实体、显式 id 与 `same_as` 指向不同对象都报 error）。输出时 8 位 hex 派生 id 若
+同一旧实体、显式 id 与 `same_as` 指向不同对象都报 error）。**泛称正名两边都留空 id 时**，
+按名字派生的同一个 hex id 只是撞车、不算身份证据：同 id 组内全是泛称且全无显式 id 时不并簇
+（`merge-log.json` 的 `same_id_conflicts` 记 `reason: derived_collision`）；只要任一边显式写了
+id（含沿用旧 id）仍并簇。非泛称正名的同名留空派生兜底保留。输出时 8 位 hex 派生 id 若
 `!= entity_id(最终正名, type)` 一律按最终正名重派，旧 id 保留在 `id_map`（`merge-log.json`
 的 `id_realign` 记录明细）；手写可读 id 永不重派。
 
@@ -759,7 +767,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `id` | str | — | 留空则按 name + type 派生；同名不同人才手写 |
+| `id` | str | — | 留空则按 name + type 派生；泛称正名跨批再现时必须沿用目录 id / 写 same_as / 手写可区分 id，同名不同人必须手写 |
 | `name` | str | ✓ | 正名 |
 | `type` | enum | ✓ | character / org / item / creature |
 | `same_as` | str | — | 同一实体的旧 id：得知占位称呼（如泛称式正名）的真名时，name 写真名、id 留空、same_as 写目录里的旧实体 id；merge 视为同一实体并簇，派生 id 落到最终正名 |

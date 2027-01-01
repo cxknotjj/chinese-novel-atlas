@@ -83,8 +83,35 @@ def _realm_index(realms):
 KnownRefs = EntityIndex
 
 
+def entity_keys(batch):
+    """本批实体的 (归一化正名, type) → 有效 id 集合。
+
+    按批次顺序累加它，就是后续批次的「目录」口径（正名 + 类型已出现过、
+    曾经用过的有效 id），供泛称正名的 id 规则判断目录里是否已有同名同类型。
+    """
+    keys = {}
+    if not isinstance(batch, dict):
+        return keys
+    for item in batch.get("entities") or []:
+        if not isinstance(item, dict):
+            continue
+        nk = norm(item.get("name") or "")
+        if not nk:
+            continue
+        eid = str(item["id"]) if item.get("id") else entity_id(item.get("name"), item.get("type"))
+        keys.setdefault((nk, item.get("type") or "character"), set()).add(eid)
+    return keys
+
+
+def add_entity_keys(seen, batch):
+    """把一批实体的 (归一化正名, type) → 有效 id 并入 seen；返回 seen。"""
+    for key, ids in entity_keys(batch).items():
+        seen.setdefault(key, set()).update(ids)
+    return seen
+
+
 def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
-          realms=None, attrs_rules=None):
+          realms=None, attrs_rules=None, prior_entities=None):
     """返回 (errors, warnings)；records 给定时顺带收集带错误码的明细。
 
     known 是 EntityIndex：目录里已有的实体 id、类型、唯一正名与歧义正名。
@@ -96,6 +123,8 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
     note 里写的境界名与 realm id 是否对得上。
     attrs_rules 是书根 attrs.rules.txt（没有就 None）：给了就按封闭词表校验实体
     attrs，写了词表外的键直接报 error。
+    prior_entities 是本批之前批次的 `entity_keys` 累加结果：给了就校验泛称正名
+    跨批再现（目录里已有同名同类型时，id 留空且无 same_as 报 generic_name_id_required）。
     """
     attr_declared = _attr_declared_keys(attrs_rules) if attrs_rules else None
     has_catalog = known is not None
@@ -181,6 +210,19 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                              "像身份 / 职务 / 外貌 / 类别泛称，不指向具体的人："
                              "泛称不要写进 aliases（会污染展示与提及频次统计）；"
                              "确为原文专称可保留")
+                # 泛称正名不能只靠名字当作身份：同名泛称再现时，derived id 只是按名字
+                # 哈希撞车，merge 不会再按同名合并。必须在写批次时把身份说清楚。
+                if prior_entities is not None:
+                    nk = norm(item.get("name") or "")
+                    typ = item.get("type") or "character"
+                    seen_ids = prior_entities.get((nk, typ)) if nk else None
+                    if (seen_ids and is_generic_alias(nk)
+                            and not item.get("id") and not item.get("same_as")):
+                        shown = "、".join(sorted(seen_ids)[:2])
+                        err("generic_name_id_required",
+                            f"实体「{item.get('name')}」（泛称正名）id 留空，但目录里已有"
+                            f"同名同类型实体（{shown}）：同一实体请沿用其 id 或写 same_as "
+                            "指向它；不同人请手写可区分 id（如 e_bai_furen_a）")
                 if attr_declared is not None:
                     obj = item.get("attrs")
                     if isinstance(obj, dict):
@@ -1119,10 +1161,12 @@ def check_cross_batch(pairs):
         if len(ids) > 1:
             shown = entity_name_display.get(key, key[0])
             kind = f"（{key[1]}）" if key[1] else ""
+            label = "泛称正名" if is_generic_alias(key[0]) else "实体"
             report.warn("cross_batch",
-                f"实体「{shown}」{kind}在不同批次用了 {len(ids)} 个 id"
-                f"（{'、'.join(sorted(ids))}）；merge 会按名字并簇，"
-                "建议统一成首次的 id，避免成员随批次顺序漂移")
+                f"{label}「{shown}」{kind}在不同批次用了 {len(ids)} 个 id"
+                f"（{'、'.join(sorted(ids))}）；merge 不再按同名合并，"
+                "同人请统一成同一个显式 id 或写 same_as，不同人保持各自 id")
+
 
     # 6) 子地点的 branch 必须与父级一致。跨批时父级可能在另一批，单批查不到；
     # 不一致会让地点志的 level 分支在 merge 后错位（validate.py 规则9）。

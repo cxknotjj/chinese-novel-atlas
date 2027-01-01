@@ -46,8 +46,9 @@ from novel_atlas.brief_batches import (brief_batch_files, brief_batch_index,  # 
                                        brief_targets, collect_brief_entries,
                                        is_legacy_brief_book)
 from novel_atlas.collections import load_declaration  # noqa: E402
-from novel_atlas.lint import (check, check_brief_batch, check_brief_missing,  # noqa: E402
-                              check_cross_batch, check_mentions)
+from novel_atlas.lint import (add_entity_keys, check, check_brief_batch,  # noqa: E402
+                              check_brief_missing, check_cross_batch,
+                              check_mentions)
 from novel_atlas.mentions import mention_batch_files, mention_batch_index  # noqa: E402
 from novel_atlas.refs import EntityIndex  # noqa: E402
 
@@ -147,11 +148,14 @@ def main():
         known = EntityIndex.from_batches(pairs)
         log = FailureLog(book, enabled=not args.no_log)
         all_errors, all_warnings, rows = [], [], []
+        prior_entities = {}   # 前面批次见过的 (正名, type) → 有效 id，泛称 id 规则用
         for name, batch in pairs:
             records = []
             errs, warns = check(batch, meta, chapters_dir, records, known=known,
                                 declaration=declaration, realms=realms,
-                                attrs_rules=attrs_rules)
+                                attrs_rules=attrs_rules,
+                                prior_entities=prior_entities)
+            add_entity_keys(prior_entities, batch)
             if errs:
                 # 台账里用不带扩展名的批次名，和 --batch batch-02 口径一致
                 batch_id = name[:-5] if name.endswith(".json") else name
@@ -256,9 +260,15 @@ def main():
                                              batch_index=bnum)
         mode = "brief"
     else:
+        prior_entities = {}
+        target_idx = batch_index(path.name) or 0
+        for n, b in pairs:
+            if (batch_index(n) or 0) < target_idx:
+                add_entity_keys(prior_entities, b)
         errors, warnings = check(batch, meta, chapters_dir, records, known=known,
                                  declaration=declaration, realms=realms,
-                                 attrs_rules=attrs_rules)
+                                 attrs_rules=attrs_rules,
+                                 prior_entities=prior_entities)
         mode = "batch"
     code = 1 if errors else 0
 

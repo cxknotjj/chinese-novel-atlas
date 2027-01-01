@@ -25,7 +25,8 @@ from ..briefs import (STORE_FILENAME, apply_profiles_to_entities,
                       remap_profiles_for_merge, serialize_brief_store,
                       split_brief_store)
 from ..collections import apply_declaration, load_declaration, snapshot as collections_snapshot
-from ..lint import (check as _lint_check, check_brief_batch as _briefs_lint,
+from ..lint import (add_entity_keys, check as _lint_check,
+                    check_brief_batch as _briefs_lint,
                     check_brief_missing as _briefs_missing_lint,
                     check_cross_batch as _cross_check,
                     check_mentions as _mentions_lint)
@@ -150,12 +151,15 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 字面 id，否则自检会比后面的端点解析更严。
     known = EntityIndex.from_batches(batches)
     problems = []
+    prior_entities = {}   # 前面批次见过的 (正名, type) → 有效 id，泛称 id 规则用
     for name, batch in batches:
         errs, _ = _lint_check(
             batch, cm, chapters_dir if chapters_dir.is_dir() else None,
-            None, known=known, declaration=declaration, attrs_rules=rules)
+            None, known=known, declaration=declaration, attrs_rules=rules,
+            prior_entities=prior_entities)
         if errs:
             problems.append((name, errs))
+        add_entity_keys(prior_entities, batch)
 
     # 提及批次 mentions-NN.json：缺失不阻塞合并；存在的走与 lint_batch 同一套复查。
     mention_docs = read_mention_docs(batch_dir)
