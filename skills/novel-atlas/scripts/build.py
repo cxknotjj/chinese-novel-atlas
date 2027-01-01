@@ -33,8 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
-from novel_atlas.book import (add_book, add_json, anomalies_file, book_of,  # noqa: E402
-                              emit_json, read_json)
+from novel_atlas.book import (add_book, add_json, anomalies_file, book_of, clear_meta_keys,  # noqa: E402
+                              emit_json, read_json, read_meta, write_meta)
 from novel_atlas.export.assets import (ASSET_RE, CSS_TAG, DATA_TAG, JS_TAG,  # noqa: E402
                                        ROOT, _inline_stats, asset_source,
                                        bg_image_url, inline_assets, inline_images,
@@ -59,9 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--with-anomalies", action="store_true",
                     help="注入 <book>/anomalies.json：首页疑点卡片与疑点视图有数据"
                          "（地图等级始终计算，不依赖此开关）")
-    ap.add_argument("--bg-image", default="", metavar="PATH",
-                    help="可选：整页淡水墨背景图（图片路径，图由使用者自备；默认关闭，"
-                         "不传则页面与包体积完全不变）")
+    ap.add_argument("--bg-image", default=None, metavar="PATH",
+                    help="可选：整页淡水墨背景图（图片路径，图由使用者自备）。"
+                         "构建成功后写回 meta.json 的 bg_image（书目录相对路径或绝对路径），"
+                         "之后重建不必再传；传空串清除该配置。不传则读 meta.bg_image，"
+                         "两者都没有时默认关闭，页面与包体积完全不变")
+    ap.add_argument("--no-bg-image", action="store_true",
+                    help="本次禁用整页背景图（即使 meta.json 配置了 bg_image 也不注入；"
+                         "不改动配置，要清除配置用 --bg-image \"\"）")
     ap.add_argument("--strict", action="store_true",
                     help="把校验警告也视为失败")
     ap.add_argument("--skip-validate", action="store_true",
@@ -72,11 +77,44 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(ap)
     return ap
 
+def resolve_bg_image(args, book):
+    """整页背景图三态解析：--no-bg-image 本次禁用；--bg-image 本次覆盖并写回 meta；
+    都没传时读 meta.json 的 bg_image（书目录相对路径或绝对路径）。
+
+    返回 (bg_src|None, 来源标签|None, pending|None)：pending 是页面成功写出后
+    要落盘的 meta 动作（("set", 值) / ("clear", 键)）——失败路径不污染配置。
+    """
+    if args.no_bg_image:
+        return None, None, None
+    if args.bg_image is not None:
+        if args.bg_image == "":
+            return None, None, ("clear", "bg_image")
+        p = Path(args.bg_image).expanduser()
+        if not p.is_file():
+            raise SystemExit(f"找不到背景图：{args.bg_image}")
+        rp = p.resolve()
+        try:
+            value = rp.relative_to(book.resolve()).as_posix()
+        except ValueError:
+            value = str(rp)
+        return rp, "--bg-image", ("set", value)
+    meta_bg = read_meta(book).get("bg_image")
+    if not meta_bg:
+        return None, None, None
+    p = Path(meta_bg).expanduser()
+    rp = p if p.is_absolute() else book / p
+    if not rp.is_file():
+        raise SystemExit(f"找不到背景图：{meta_bg}（meta.json 的 bg_image，"
+                         f"相对书目录 {book} 解析；要清除配置用 --bg-image \"\"）")
+    return rp.resolve(), "meta.json", None
+
+
 def main():
     ap = build_parser()
     args = ap.parse_args()
 
     book = book_of(args.book)
+    bg_src, bg_from, bg_pending = resolve_bg_image(args, book)
     data = AtlasStore(book, needs=ALL_DOMAINS).data
     # 流程要走完才出页面：atlas 必须由 merge 生成（缺了就由 AtlasStore 报错），
     # 且不能比批次旧——补了批次却没重跑 merge，页面就是半成品。
@@ -161,13 +199,13 @@ def main():
         print(f"素材    {len(used_assets)} 张随 {args.delivery} 形态外链到 assets/，"
               f"约 {size / 1024 / 1024:.2f} MB")
     # 可选功能模块：图鉴只在 atlas 有 collections 切片时注入；整页背景图只在
-    # 显式传 --bg-image 时注入。都不启用时页面输出与改动前逐字节一致。
+    # --bg-image 或 meta.bg_image 配置时注入。都不启用时页面输出与改动前逐字节一致。
     features = []
     if data.get("collections"):
         features.append("collections")
     if data.get("entity_briefs"):
         features.append("entitybriefs")
-    if args.bg_image:
+    if bg_src:
         features.append("bgimage")
     tpl = inline_assets(tpl, tpl_path, asset_mode, out_dir, features=tuple(features))
     if "collections" in features:
@@ -178,7 +216,7 @@ def main():
         if "__ATLAS_BG_IMAGE__" not in tpl:
             raise SystemExit("模板缺少 bgimage.feature.css（__ATLAS_BG_IMAGE__ 占位），无法启用 --bg-image")
         tpl = tpl.replace("__ATLAS_BG_IMAGE__",
-                          bg_image_url(args.bg_image, asset_mode, out_dir))
+                          bg_image_url(bg_src, asset_mode, out_dir))
 
     if DATA_TAG not in tpl:
         raise SystemExit(f"模板里找不到数据占位 {DATA_TAG}，请检查 {tpl_path}")
@@ -229,6 +267,14 @@ def main():
     with open(out_file, "w", encoding="utf-8", newline="\n") as f:
         f.write(html)
 
+    # 页面成功落盘后才写回背景配置：构建失败（缺图 / 校验失败）不会污染 meta.json
+    if bg_pending:
+        kind, value = bg_pending
+        if kind == "clear":
+            clear_meta_keys(book, [value])
+        else:
+            write_meta(book, {"bg_image": value})
+
     # 旧版本默认写 atlas.html；同一目录里留着它，用户会分不清哪份是最新的。
     # 只提示，不删——目录里可能有用户自己改过的文件。
     legacy = out_dir / "atlas.html"
@@ -265,8 +311,8 @@ def main():
         files = "、".join(f"{n}({b / 1024:.0f}KB)" for n, b in _inline_stats["files"])
         print(f"图片    内联 {_inline_stats['count']} 张 / 原始 {_inline_stats['bytes'] / 1024:.1f} KB"
               f"（base64 后约 {_inline_stats['bytes'] * 1.34 / 1024:.0f} KB）：{files}")
-    if args.bg_image:
-        print(f"背景    可选整页背景图已启用：{Path(args.bg_image).name}")
+    if bg_src:
+        print(f"背景    可选整页背景图已启用：{bg_src.name}（来源 {bg_from}）")
     print(f"内容    {data['meta']['title']} · {len(data.get('entities') or [])} 实体 · "
           f"{len(data.get('chapters') or [])} 章 · {len(data.get('foreshadows') or [])} 伏笔")
     if expired:

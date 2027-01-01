@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.63.0 — 2027-01-01
+
+**整页背景图配置持久化：`--bg-image` 构建成功后写回 `meta.json` 的 `bg_image`，重建不再漏传。**
+
+- `scripts/build.py`：`--bg-image` 语义三态（`default=None` 区分未传 / 传空串显式清空 / 非空覆盖）；新增 `--no-bg-image` 本次禁用；解析顺序 `--no-bg-image` > `--bg-image` > `meta.bg_image` > 无；`meta.bg_image` 认书目录相对路径或绝对路径，缺图在解析阶段报 `找不到背景图` 且不落产物；命令行传图构建成功后写回 `meta.bg_image`（可相对化到书目录时存 posix 相对路径，否则绝对路径），清空与写回在页面落盘后执行（构建失败不污染配置）；启用行打印来源（`meta.json` / `--bg-image`）。
+- `scripts/novel_atlas/book.py`：新增 `clear_meta_keys`（显式删除 meta 键，配合 `--bg-image ""`；`write_meta` 跳过空值的既有语义不动）。
+- 契约：未配置且未传参时页面输出逐字节不变；`--json` 输出不变；`skills/novel-atlas/references/cli-contract.md` 生成块随 default 变化重生成。
+- 文档与测试：`docs/功能文档.md`、`README.md` 同步；`tests/test_bg_image.py` 新增 `MetaBgImageTest` 8 例（meta 相对 / 绝对路径驱动、命令行覆盖并写回相对 / 绝对路径、`--no-bg-image` 禁用且不改配置、`--bg-image ""` 清键、meta 缺图失败不落产物、CLI 缺图不写 meta）。
+- 真实书迁移：凡人源图落 `output/凡人修仙传/bg.jpg`、`meta.bg_image="bg.jpg"`，`output/凡人修仙传/index.html`（single 内联）与 `demo/`（link 外链，产物同名 `bg-afcaf3f9c9c1.jpg` 无残留）按 meta 驱动重建；README 截图重拍。
+
 ## 4.62.0 — 2027-01-01
 
 **泛称正名不再作为跨批身份依据：移除 `build_pool` 的同名自动合并，泛称正名的派生 id 撞车不算身份（`derived_collision`）。**

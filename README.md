@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.62.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.63.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)
@@ -78,7 +78,7 @@
 - **境界**：顶部导航「角色境界轨迹 / 战斗记录」；境界阶梯、角色轨迹甘特图与战斗记录分页。
 - **伏笔**：章号轴（1 → 总章数）标出埋设、最近提及、回收位置与沉默区斜纹。
 - **图鉴（可选，自定义抽取对象）**：拆书时可指定自己最在意的类别（如「蛊虫」「妖兽」「帝兵」），由 agent 补全抽取口径、示例、字段与枚举写入 `collections.json`（也可预写 `collections.request.json` 列出类别）；页面按类别分 tab，支持按声明字段筛选、按首现章或字段排序、分页，并随阅读进度截断。不声明则只有默认固定类型、不产出此视图。
-- **自定义背景图**：构建时用 `--bg-image <图片>` 传入自定义图片。
+- **自定义背景图**：构建时用 `--bg-image <图片>` 传入自定义图片，构建成功后写回 `meta.json` 的 `bg_image`，之后重建不必再传（`--bg-image ""` 清除，`--no-bg-image` 本次禁用）。
 - **按进度生平与完整版人物介绍（可选、按目标角色）**：分析期产出 `character` 段落提及索引 `out/mentions-NN.json` 与三类域首现简介 `out/briefs-NN.json`（merge 汇总进 `entity_briefs` 首现检查点），主批次不写 `desc`；需要时按书根 `bio_targets.json` 目标角色运行 `brief.py`：`pack/apply` 只生成每 50 章的生平检查点（不再生成首现检查点），`profile-pack/profile-apply` 一次生成人物档案（完整版 `desc` 与可选一起写回的 50 章 `briefs` 检查点），覆盖 `entities[].desc`；实体 / 地点 / 概念「简介」在阅读进度下取最近一条生平概要，实体面板另有生平时间轴；未生成的书与角色保持原样（流程见 `references/brief.md`）。
 - **通用**：顶部跨视图搜索（人物 / 别名 / 地点 / 概念 / 伏笔，命中未来内容只提示解锁章）；结论可回到 `chN[:pM]` 原文；`?view=` / `?cutoff=` 地址可分享；阅读进度 `cutoff` 。
 
@@ -220,7 +220,7 @@ python scripts/build.py --book "output/我的书" --delivery link  # 站点：in
 - 默认单文件，数据与素材全内嵌，双击即开；顶部进度条按章截断。
 - 只分析了前 N 章也能出页面；首页会标明「档案覆盖到第 N 章」。
 - 疑点视图要数据时加 `--with-anomalies`（读同目录 `anomalies.json`）。
-- 可选整页淡水墨背景：构建时加 `--bg-image <图片路径>`（JPG / PNG / WebP / GIF / SVG，图由使用者自备，不随 skill 内置；默认关闭，不传则页面与包体积完全不变；single 形态内联为 data URI，assets / link 形态拷到 `assets/bg-<hash>.<ext>`）。启用后为固定层正片叠底、20% 不透明度、固定层靠右 46%（窄屏全宽），纵向取景 `center 4%`，并隐藏首页卷首水墨山形。
+- 可选整页淡水墨背景：构建时加 `--bg-image <图片路径>`（JPG / PNG / WebP / GIF / SVG，图由使用者自备，不随 skill 内置；single 形态内联为 data URI，assets / link 形态拷到 `assets/bg-<hash>.<ext>`），构建成功后写回书目录 `meta.json` 的 `bg_image`（书目录相对路径或绝对路径），之后重建默认沿用、不再漏传；`--bg-image ""` 清除配置、`--no-bg-image` 本次禁用，两者都没有时页面与包体积完全不变。启用后为固定层正片叠底、20% 不透明度、固定层靠右 46%（窄屏全宽），纵向取景 `center 4%`，并隐藏首页卷首水墨山形。
 - 要真正只发布前 N 章，用 `project.py --cutoff N` 生成冻结副本，再对副本跑 `build.py`——页面进度条只是浏览器内投影，完整数据仍在文件里。
 
 ### 5. 地图

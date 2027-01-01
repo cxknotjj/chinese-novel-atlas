@@ -256,6 +256,27 @@ def write_meta(book: Path, values: dict) -> Path:
     return p
 
 
+def clear_meta_keys(book: Path, keys) -> Path:
+    """从 meta.json 删除指定键；无变化且文件已存在时不写。
+
+    与 write_meta 的差异：write_meta 跳过空值（用于「命令行覆盖」语义），
+    本函数用于显式撤销某个持久配置（如 build.py --bg-image "" 清空背景图）。
+    """
+    p = meta_file(book)
+    doc = read_meta(book)
+    removed = [k for k in keys if k in doc]
+    for k in removed:
+        doc.pop(k, None)
+    if removed or not p.is_file():
+        doc.setdefault("schema_version", 1)
+        from datetime import datetime, timezone
+
+        doc["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        atomic_write_text(p, json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
+                          encoding="utf-8", newline="\n")
+    return p
+
+
 def resolve_profile(book: Path, overrides: dict) -> tuple[dict, dict]:
     """按「命令行 > meta.json > 默认」求出书身份。
 
