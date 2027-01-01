@@ -14,7 +14,9 @@ import _bootstrap  # noqa: E402,F401
 import _map_viewer_harness as harness  # noqa: E402
 from novel_atlas.enums import PLACE_TYPES  # noqa: E402
 from novel_atlas.lint import check as lint_check  # noqa: E402
-from novel_atlas.merge.places import merge_places  # noqa: E402
+from novel_atlas.merge.places import (PLACE_OVERRIDES, merge_places,  # noqa: E402
+                                      read_place_overrides)
+from novel_atlas.places.place_types import plan  # noqa: E402
 from novel_atlas.places_taxonomy import type_place  # noqa: E402
 from novel_atlas.store import write_atlas  # noqa: E402
 from novel_atlas.validate import build_index  # noqa: E402
@@ -110,6 +112,40 @@ class PlaceTypeContractTest(unittest.TestCase):
         self.assertIn("place_type_invalid", [r.get("code") for r in records], records)
         from novel_atlas.diagnostics import CODES
         self.assertIn("place_type_invalid", CODES)
+
+    def test_empty_string_type_is_rejected_where_the_batch_is_written(self):
+        # 「拿不准留空」被按字面写成 ""：不是「没写」。第一道闸门就要拦住并说明改法。
+        place = {"id": "p_a", "name": "甲", "level": 3, "branch": "continent", "type": ""}
+        records = []
+        errors, _warnings = lint_check({"places": [place]}, {}, None, records=records)
+        self.assertIn("place_type_invalid", [r.get("code") for r in records], records)
+        self.assertTrue(any("空串" in e and "不写这个键" in e for e in errors), errors)
+
+    def test_empty_string_type_is_shown_by_every_reader_that_rejects_it(self):
+        place = {"id": "p_a", "name": "甲", "level": 3, "branch": "continent", "type": ""}
+        rep = Report()
+        validate_places.check_levels({"places": [place]}, rep, build_index({"places": [place]}, {}))
+        self.assertTrue(any("空串" in msg for _rule, msg in rep.errors), rep.errors)
+        rows = plan([place], {}, {})
+        self.assertEqual([row[3] for row in rows], ["invalid"])
+        self.assertIn("空串", rows[0][2])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / PLACE_OVERRIDES).write_text(
+                json.dumps({"items": [{"id": "p_a", "type": ""}]}), encoding="utf-8")
+            with self.assertRaises(SystemExit) as raised:
+                read_place_overrides(tmp)
+            self.assertIn("空串", str(raised.exception))
+
+    def test_absent_or_null_type_means_not_written(self):
+        for extra in ({}, {"type": None}):
+            with self.subTest(extra=extra):
+                place = {"id": "p_b", "name": "乙", "level": 3, "branch": "continent", **extra}
+                errors, _warnings = lint_check({"places": [place]}, {}, None)
+                self.assertEqual([e for e in errors if "type" in e], [])
+                rep = Report()
+                validate_places.check_levels({"places": [place]}, rep,
+                                             build_index({"places": [place]}, {}))
+                self.assertEqual([msg for _rule, msg in rep.errors if "type" in msg], [])
 
 
 class PlaceTypesScriptTest(unittest.TestCase):

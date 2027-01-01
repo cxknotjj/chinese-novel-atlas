@@ -229,6 +229,11 @@ def render_codes_markdown() -> str:
     return "\n".join(lines)
 
 
+def shown_value(value):
+    """越界报错里回显取值：空串写成「空串」，否则原样——不然冒号后面什么都没有。"""
+    return "空串" if value == "" else value
+
+
 def chapter_of(message: str):
     """从文案里取第一个 chN 当章号，取不到就 None。
 

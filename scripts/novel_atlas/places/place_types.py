@@ -6,12 +6,13 @@
 3. 地名规则（`places_taxonomy.type_place`）：后缀优先、包含词兜底。
 
 L1 地点不写 `type`：它的 continent / ocean / realm 由 `branch` 表达，与素材
-语义类型不是一套枚举。拿不准的保持为空，前端会回退旧的名称正则配图。
+语义类型不是一套枚举。拿不准的不写这个键（空串算越界），前端会回退旧的名称正则配图。
 """
 
 from __future__ import annotations
 
 from ..book import read_json
+from ..diagnostics import shown_value
 from ..enums import PLACE_TYPES
 from ..map.context import find_project_root
 from ..places_taxonomy import type_place
@@ -56,7 +57,7 @@ def plan(places, map_layout, asset_place_types):
             if cur in PLACE_TYPES:
                 rows.append((p, cur, "已有 type", "keep"))
             else:
-                rows.append((p, cur, f"已有 type 越界：{cur}", "invalid"))
+                rows.append((p, cur, f"已有 type 越界：{shown_value(cur)}", "invalid"))
             continue
         if p.get("level") == 1:
             rows.append((p, None, "L1 由 branch 表达", "skip"))

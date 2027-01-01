@@ -538,11 +538,15 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 err("place_branch_invalid",
                     f"地点 {p.get('name') or p.get('id')} 的 branch 越界：{p['branch']}")
         # type 是可选字段，写错时才报错；L1 不写（由 branch 表达），缺省由 places.py 推断。
+        # 空串不算「没写」：模板说「拿不准留空」时有人按字面写 ""，当场拦住并说明改法（bug.md #99）。
         for p in batch.get("places") or []:
-            if (isinstance(p, dict) and p.get("type")
-                    and p["type"] not in PLACE_TYPES):
-                err("place_type_invalid",
-                    f"地点 {p.get('name') or p.get('id')} 的 type 越界：{p['type']}")
+            if not isinstance(p, dict) or p.get("type") is None:
+                continue
+            who = p.get("name") or p.get("id")
+            if p["type"] == "":
+                err("place_type_invalid", f"地点 {who} 的 type 是空串：拿不准就不写这个键")
+            elif p["type"] not in PLACE_TYPES:
+                err("place_type_invalid", f"地点 {who} 的 type 越界：{p['type']}")
         # 批内父级也在时，顺手把「子 branch == 父 branch」判掉；父级在别的批次时
         # 由 check_cross_batch 统一判。
         places = [p for p in batch.get("places") or [] if isinstance(p, dict)]

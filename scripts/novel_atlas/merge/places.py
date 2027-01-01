@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from ..diagnostics import shown_value
 from ..enums import PLACE_TYPES
 from ..names import norm, place_id
 from ..store import atomic_write_text
@@ -29,7 +30,7 @@ def read_place_overrides(root):
         raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑 merge")
     for it in items:
         if "type" in it and it["type"] not in PLACE_TYPES:
-            raise SystemExit(f"{p} 的 type 越界：{it['type']}（地点 {it['id']}）")
+            raise SystemExit(f"{p} 的 type 越界：{shown_value(it['type'])}（地点 {it['id']}）")
     return items
 
 
