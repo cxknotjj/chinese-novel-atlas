@@ -112,6 +112,12 @@ class LoadRulesTest(unittest.TestCase):
             (Path(tmp) / "attrs.rules.txt").write_text(rules_text(), encoding="utf-8")
             self.assertEqual(load_rules(Path(tmp)), rules_fixture())
 
+    def test_load_rules_tolerates_bom(self):
+        # Windows 记事本另存、PowerShell 默认写入的 UTF-8 带 BOM（bug.md #103）
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "attrs.rules.txt").write_text("\ufeff" + rules_text(), encoding="utf-8")
+            self.assertEqual(load_rules(Path(tmp)), rules_fixture())
+
     def test_load_rules_rejects_bad_text_with_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "attrs.rules.txt").write_text(

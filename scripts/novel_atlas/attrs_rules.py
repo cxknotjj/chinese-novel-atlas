@@ -93,7 +93,8 @@ def load_rules(root):
                 f"发现旧的 {LEGACY_RULES_FILE}：规则文件已改为 {RULES_FILE}，请转换或删除旧文件")
         return None
     try:
-        text = p.read_text(encoding="utf-8")
+        # 规则文件是人工编辑的：记事本另存、PowerShell 写入的 UTF-8 带 BOM，按 utf-8-sig 读
+        text = p.read_text(encoding="utf-8-sig")
     except OSError as e:
         raise SystemExit(f"{p} 读不出来（{e}）。先修好或移走这个文件，再重跑")
     rules, problems = parse_rules_text(text)
