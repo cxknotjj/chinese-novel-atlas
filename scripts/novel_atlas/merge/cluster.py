@@ -300,12 +300,18 @@ def alias_stage(uf, merge_pairs, name_freqs=None, relation_refs=None):
     whitelisted_logged = set()
 
     def merge_entry(alias, merged_rec, target_rec, reason):
+        # 两侧的 type / first_ch 是给 merge 后复核看的：隔了多少章、是不是同一类东西，
+        # 不用再回批次里翻（bug.md #97）。
         return {
             "alias": alias,
-            "merged_name": merged_rec.get("name"),
             "merged_id": merged_rec.get("id"),
-            "target_name": target_rec.get("name"),
+            "merged_name": merged_rec.get("name"),
+            "merged_type": merged_rec.get("type"),
+            "merged_first_ch": merged_rec.get("first_ch"),
             "target_id": target_rec.get("id"),
+            "target_name": target_rec.get("name"),
+            "target_type": target_rec.get("type"),
+            "target_first_ch": target_rec.get("first_ch"),
             "reason": reason,
         }
 

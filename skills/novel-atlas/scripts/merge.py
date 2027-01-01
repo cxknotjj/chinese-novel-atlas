@@ -7,6 +7,7 @@
 
 import argparse
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -140,9 +141,22 @@ def main():
     print("输出    atlas/（atlas 是唯一数据目录；不再生成 data.json）")
     print(f"切片    {atlas_path.name}/（明细见 manifest.json）")
 
+    # 自动别名并簇只有个位数，但一条误并会把两个角色并成一份，而且每次重跑都重现：
+    # 收尾报条数并指向日志，复核步骤见 analyze.md（bug.md #97）。
+    alias_merges = merge_log.get("alias_merges") or []
+    if alias_merges:
+        by_reason = Counter(m.get("reason") for m in alias_merges)
+        print(f"别名并簇 {len(alias_merges)} 条（"
+              + " · ".join(f"{reason} {by_reason[reason]}" for reason in sorted(by_reason))
+              + "）")
+
     if no_tax:
         print(f"提示    {len(no_tax)} 个地点缺 level / branch：先跑 "
               f"places.py --book {book} check 看清单，再 write 补能确定的")
+    if alias_merges:
+        print("提示    复核 merge-log.json 的 alias_merges：两侧 type / first_ch 差得远的、"
+              "别名像普通名词的回原文确认；确属误并写 merge_overrides.json 的 split，"
+              "白名单写错的删掉那一对，再重跑 merge")
     return 0
 
 

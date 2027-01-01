@@ -2,6 +2,16 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.64.0 — 2027-01-01
+
+**实体误并不加护栏，交给 merge 后复核：merge 收尾报别名并簇条数，`merge-log.json` 的并簇条目带两侧类型与首现章，复核步骤写进 analyze.md（bug #97）。**
+
+- `scripts/novel_atlas/merge/cluster.py`：`alias_merges` 每条新增 `merged_type` / `merged_first_ch` / `target_type` / `target_first_ch`（取池记录的 `type` / `first_ch`）。只增不改；`same_id_merges` / `same_as_merges` 条目不变。
+- `scripts/merge.py`：收尾在输出块后打印「别名并簇 N 条（按 `reason` 计数）」，再给一行复核提示——看 `alias_merges`，确属误并写 `merge_overrides.json` 的 `split`，白名单写错的删掉那一对，重跑 merge。没有别名并簇时不打印；`--json` 外壳不变。
+- `skills/novel-atlas/references/analyze.md`：新增「merge 后复核别名并簇（建议长书执行）」一段。
+- 决定：别名并簇不加类型 / 跨度护栏。真实误并两边同为 `character`，护栏拦不住；类型和跨度还会误伤改名、换形态的同一个角色。`shared_alias` 这一支仍只过 `split` 与同批共现两道闸。
+- 文档与测试：`tests/test_merge.py` 断言新字段；`tests/test_merge_io_contract.py` 新增 `AliasMergeReviewHintTest`（两批共用专称别名的最小书跑 CLI，断言终端行与日志字段）。
+
 ## 4.63.0 — 2027-01-01
 
 **整页背景图配置持久化：`--bg-image` 构建成功后写回 `meta.json` 的 `bg_image`，重建不再漏传。**

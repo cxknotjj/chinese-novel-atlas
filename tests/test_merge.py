@@ -65,6 +65,10 @@ class MergeEntitiesTest(unittest.TestCase):
         self.assertEqual(log["summary"]["output_entities"], 1)
         self.assertEqual(log["summary"]["same_id_merges"], 1)
         self.assertEqual(log["alias_merges"][0]["reason"], "alias_bucket_evidence")
+        # 复核用：条目带两侧的类型与首现章，不用回批次里翻（bug.md #97）
+        row = log["alias_merges"][0]
+        self.assertEqual((row["merged_type"], row["merged_first_ch"]), ("character", 2))
+        self.assertEqual((row["target_type"], row["target_first_ch"]), ("character", 8))
 
     def test_group_follows_latest_batch(self):
         """group 表示当前所属：取最后批次的值，不按早期高频值。"""

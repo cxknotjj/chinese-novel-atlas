@@ -168,5 +168,44 @@ class PlaceOverridesTest(unittest.TestCase):
             self.assertEqual(before, after)  # 推导结论跨 merge 不丢
 
 
+SHARED_ALIAS = "夜未央"
+
+
+def write_book_with_shared_alias(root):
+    """两批（第 1 章 / 第 11 章）各一个人物，共用一个专称别名 → 跨批 shared_alias 并簇。"""
+    book = Path(root) / "book"
+    (book / "chapters").mkdir(parents=True)
+    (book / "out").mkdir()
+    for eid, name, ch in (("e_jia", "甲珊", 1), ("e_yi", "乙珞", 11)):
+        (book / "chapters" / f"ch-{ch:04d}.txt").write_text("他在山中行走。\n", encoding="utf-8")
+    for n, (eid, name, ch) in enumerate((("e_jia", "甲珊", 1), ("e_yi", "乙珞", 11)), 1):
+        dump(book / "out" / f"batch-{n:02d}.json", {
+            "entities": [{"id": eid, "name": name, "type": "character",
+                          "aliases": [SHARED_ALIAS], "first_ch": ch, "attrs": {}}],
+            "relations": [], "foreshadows": [], "realms": [], "places": [],
+            "chapters": [{"ch": ch, "title": f"第{ch}章", "summary": "他行走。", "hook": ""}],
+        })
+        dump(book / "out" / f"briefs-{n:02d}.json", {"briefs": [
+            {"entity": eid, "ch": ch, "window": [ch, ch], "summary": "山中行走的修士。"}]})
+    return book
+
+
+class AliasMergeReviewHintTest(unittest.TestCase):
+    """bug.md #97：误并不加护栏，靠 merge 后复核——收尾报条数并指向日志，日志条目自带判断依据。"""
+
+    def test_merge_reports_alias_merges_and_logs_both_sides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            book = write_book_with_shared_alias(tmp)
+            done = run("merge.py", "--book", str(book))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("别名并簇 1 条", done.stdout)
+            self.assertIn("alias_merges", done.stdout)
+            log = json.loads((book / "merge-log.json").read_text(encoding="utf-8"))
+            row = log["alias_merges"][0]
+            self.assertEqual(row["reason"], "shared_alias")
+            self.assertEqual(sorted((row["merged_first_ch"], row["target_first_ch"])), [1, 11])
+            self.assertEqual((row["merged_type"], row["target_type"]), ("character", "character"))
+
+
 if __name__ == "__main__":
     unittest.main()
