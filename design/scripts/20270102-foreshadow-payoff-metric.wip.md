@@ -56,7 +56,7 @@
 
 1. 入口侧（已定）：不新增字段。`batch_template.md` 的伏笔入账说明改为只记「显式伏笔」：埋设时必须是有正文证据的具体线索/物件/预言/约定/疑点（`plant_evidence` 必填），且后文预期会解释或回扣；单章威胁、目标、计划、「似有所图」等普通未决状态不入 `foreshadows`，留在 `chapters.hook` / `summary`。`schema.md`、`analyze.md` 同步口径；存量书不回填。
 2. 指标侧（已定）：`compare.py` 保留 `paid_rate`（`status == paid` / 全部伏笔条目）为唯一回收率，不新增成熟口径或 thread 口径字段；`paid` / `planted` / `overdue` 三态与 `overdue_rate` 已表达「还热着」与「已凉掉」的差别（见第 3 节）。顺手把 `compare.md` 的公式行改成与实现一致（按 `status == paid`，不再写 `payoff_ch` 非空）。
-3. 复核侧（候选范围与方向已定，形态待补）：`merge` 后生成只读复核清单：收录全部 `overdue` 条目，每条标 `signals`——同 `thread` 内有 `paid` 条目 / `importance ≥ 0.8` / `last_mention_ch - plant_ch ≥ 50` 章——并按信号排序（demo 477 条 overdue 中三信号分别命中 38 / 74 / 280 条），由 `merge` 默认写入 `<书目录>/foreshadow-review.json`（每次重跑覆盖，不进 `atlas/`），终端只打印候选数；不自动改状态、不放宽 `foreshadows.py` 的合并阈值；人工确认后通过书目录级人工注记回写，重跑 `merge` 生效（注记文件、字段与动作下一轮定）。
+3. 复核侧（候选范围与方向已定，形态待补）：`merge` 后生成只读复核清单：收录全部 `overdue` 条目，每条标 `signals`——同 `thread` 内有 `paid` 条目 / `importance ≥ 0.8` / `last_mention_ch - plant_ch ≥ 50` 章——并按信号排序（demo 477 条 overdue 中三信号分别命中 38 / 74 / 280 条），由 `merge` 默认写入 `<书目录>/foreshadow-review.json`（每次重跑覆盖，不进 `atlas/`），终端只打印候选数；不自动改状态、不放宽 `foreshadows.py` 的合并阈值；人工确认后在书目录新建 `<书目录>/foreshadow_overrides.json`，按伏笔 id 记录「标为已回收」（含 `payoff_ch` 与证据），重跑 `merge` 时应用并重算状态，不改源批次；本轮只支持「标为已回收」，不支持合并重复条目（证据写法与非法注记的处理见关键决策待定项）。
 
 ### 关键决策
 
@@ -65,7 +65,9 @@
 | 范围拆分 | 单独立一份 WIP，与张力/钩子口径分开 | 可能触及 merge 与数据契约、决策链独立，不该被前两项进度绑住 | 与指标口径合一份（决策耦合、体量过大） |
 | 是否新增显式伏笔 / 普通悬念分类字段 | 不新增字段（方案 A）：只收窄 `batch_template.md` 入账说明，仅记有正文证据、后文预期解释/回扣的显式伏笔；普通威胁/目标/计划/单章悬念留在 `chapters.hook`/`summary`；存量书不回填 | 成本低、不动 schema/merge；批次模型可执行 | 方案 B（新增 `kind` 字段，需 schema 变更与重抽）；方案 C（不动入口，分母继续混入普通悬念） |
 | 回收率口径组合 | 只保留全量条目 `paid_rate`（`status == paid` / 全部条目）；不新增成熟口径，不加 thread 口径 | 完结书结尾仍开放的线就是未回收（烂尾或开放式收束），豁免等于替作者开脱；连载书写着开着是事实；未回收的「还热/已凉」三态与 `overdue_rate` 已表达，无需再揉一层新比率 | 成熟口径（末 20% 新埋 + 终章活跃剔除，2027-01-02 撤回）；thread 口径；直接改旧口径 |
-| 跨批复核形态与回写通道 | 方案 A：merge 后只读复核清单 + 书目录级人工注记回写，不自动放宽合并阈值（文件/字段待下一轮定） | 不自动误并并行伏笔；人工确认可追证 | B（只出清单）；C（自动放宽合并）；D（不做复核） |
+| 跨批复核形态与回写通道 | 方案 A：merge 后只读复核清单 + 书目录级人工注记回写，不自动放宽合并阈值 | 不自动误并并行伏笔；人工确认可追证 | B（只出清单）；C（自动放宽合并）；D（不做复核） |
+| 人工注记文件与动作 | 方案 A：新建 `<书目录>/foreshadow_overrides.json`，按伏笔 id 记录「标为已回收」（`payoff_ch` + 证据），`merge` 应用后重算状态；本轮仅此一种动作，不改源批次 | 与书根既有 overrides（`merge_overrides.json` / `place_levels.overrides.json` / `realms.overrides.json`）一致；批次是抽取产出、覆盖是人工层；重抽或重跑不丢人工结论 | B（同文件再加「合并重复条目到目标 id」，需引用重映射）；C（扩 `merge_overrides.json` 加段）；D（直接改源批次重跑） |
+| 注记证据写法与非法处理 | 待定（下一轮）：证据用 `payoff_p` 段号由 merge 回填 `{coordinate, quote}`，或直接写 `{coordinate, quote}`；注记非法（id 不存在、`payoff_ch ≤ plant_ch` 或超出已分析末章、段号越界、缺证据）时的处理 | 注记是人工受控数据，写错应尽早暴露 | — |
 | 复核候选范围 | 方案 A：全部 `overdue` 条目进清单，每条标 `signals`（同 thread 有 paid / `importance ≥ 0.8` / `last_mention_ch - plant_ch ≥ 50` 章）并按信号排序；merge 摘要只打候选数 | demo 477 条 overdue 中三信号分别命中 38 / 74 / 280；不漏单条目线索，又让高疑点排前 | B（仅高疑点子集约 80 条）；C（仅同 thread 有 paid，38 条）；D（全量纯列表无信号） |
 | 清单形态与位置 | 方案 A：`merge` 默认写 `<书目录>/foreshadow-review.json`（书根，每次重跑覆盖；JSON 机器可读；终端只打候选数） | 清单是 `merge` 派生物，跟着刷新不会过期；agent 可直接读；不进 `atlas/`（发布档案域）也不进 `out/`（批次输入） | B（独立脚本按需生成）；C（只进 merge-log / stdout）；D（只写人读 `.md`） |
 | 输出兼容性 | 不新增字段；`paid_rate` / `overdue_rate` 含义与数值口径不变 | 下游读旧字段不受影响 | 新增成熟口径字段 |
@@ -104,3 +106,4 @@
 - 2027-01-02：用户复盘后否决成熟口径（上面「新增成熟回收率」与其阈值选择两项决定一并作废）：分析对象通常是已完结的书，结尾仍开着的线就是未回收（烂尾或开放式收束），豁免等于替作者开脱；未完结的书挂着就是事实。且 `paid` / `planted` / `overdue` 三态与 `overdue_rate` 已表达「还热着」与「已凉掉」，无需新比率。最终：`paid_rate` 为唯一回收率，不新增字段、不设末章基准/20% 阈值；第一轮遗留问题 1（末章基准）随之取消，剩 2（复核候选范围）/ 3（清单形态）/ 4（注记文件与动作）待定。
 - 2027-01-02：复核候选范围选方案 A：全部 `overdue` 条目进清单，每条标 `signals`（同 thread 有 paid / `importance ≥ 0.8` / `last_mention_ch - plant_ch ≥ 50` 章）并按信号排序，merge 摘要只打候选数。B（仅高疑点子集）、C（仅同 thread 有 paid）、D（纯列表）被否。清单形态与注记文件/动作待定。
 - 2027-01-02：复核清单形态选方案 A：`merge` 默认写 `<书目录>/foreshadow-review.json`（书根、每次重跑覆盖、JSON 机器可读、终端只打候选数）；不进 `atlas/` 也不进 `out/`。B（独立脚本）、C（只进 merge-log / stdout）、D（只写 `.md`）被否。仅剩人工注记文件与动作待定。
+- 2027-01-02：人工注记文件与动作选方案 A：新建 `<书目录>/foreshadow_overrides.json`，按伏笔 id 记录「标为已回收」（`payoff_ch` + 证据），`merge` 应用后重算状态；本轮不支持「合并重复条目」，不改源批次，不扩 `merge_overrides.json`。B/C/D 被否。剩证据写法与非法注记处理待定（见关键决策表）。
