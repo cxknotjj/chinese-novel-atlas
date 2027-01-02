@@ -258,7 +258,7 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 
 **一次就够。** `merge.py` 会自己读第 2 步写的 `<book>/realms.json`，把体系注入并把 `power_history` 应用到实体上。
 
-`merge.py` 做四件事：同身份链接（同有效 id / `same_as`）与别名归并（同名同类型不再自动合并；别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`；泛称正名两边都留空 id 派生出同一个 hex id 的撞车不算身份，记 `derived_collision`）、关系重映射与去重、伏笔去重与 id 派生/唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。
+`merge.py` 做四件事：同身份链接（同有效 id / `same_as`）与别名归并（同名同类型不再自动合并；别名↔别名共用一个也并簇；被合并掉的正名进 `aliases`；泛称正名两边都留空 id 派生出同一个 hex id 的撞车不算身份，记 `derived_collision`）、关系重映射与去重、伏笔去重与 id 派生/唯一化、按派生规则重算 `status`。合并前会逐批复查 lint，有 error 直接拒绝；目录里若有 `mentions.json` / `spatial.json`，提及轨迹、地点和示意坐标也会一并并入。每次 merge 还会套用伏笔人工回收注记 `foreshadow_overrides.json`，并写出复核清单 `foreshadow-review.json`（见下）。
 
 **关系按无向去重。** 同一对实体 + 同一 `type`，不管谁写在 `s`、谁写在 `t`，都并成一条：`weight` 取最大、`confidence` 取最差、`first_ch` 取最小、`evidence` 取并集。批次各自独立抽取，同一件事换个语序写、或后续批次补一条新证据，都不会多出一条关系——所以抽取时不必纠结 `s` / `t` 的先后，把新证据挂上去就行。
 
@@ -286,6 +286,8 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 四个键都可省：`merge` / `split` / `canonical` 管归并，`important` 是书级重要度补标白名单（最终实体 id 数组，merge 时与批次 `important: true` 取并集且只 `true` 输出，可用 `brief.py targets --approve` 自动并入而不用手改）。若 `important` 里的 id 在本次 merge 最终实体中不存在（如归并变化换了 id），merge 仍完成并在终端提示、`merge-log.json` 的 `summary.important_override_missing` 记数量、顶层 `important_override_missing` 记缺失 id 列表，按正名重新 `--approve` 即可修正；`important` 不是字符串数组时 merge 直接报错退出、不产出。
 
 主记录默认按「正文全文提及频次高 > 首现章早 > 出现批次早」选（无 `chapters/` 正文时退回批次摘要命中数），`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
+
+**merge 后的伏笔复核（`foreshadow-review.json` → `foreshadow_overrides.json`）**：每次 merge 在书目录写 `foreshadow-review.json`，收录全部 `overdue` 伏笔（`id` / `content` / `plant_ch` / `last_mention_ch` / `thread` / `importance` / `keywords`），每条标 `signals`——`same_thread_paid`（同 `thread` 内有 `paid` 条目）、`high_importance`（`importance ≥ 0.8`）、`long_span`（`last_mention_ch - plant_ch ≥ 50` 章）——并按信号数排序；终端只打印候选数。发现某条其实已回收：回原文核对回收段，在书目录写 `foreshadow_overrides.json`（数组，每条 `{"id": "f_xxx", "payoff_ch": 30, "payoff_p": 2, "note": "可选"}`；`payoff_p` 是回收章内第几个非空正文行），重跑 `merge.py` 生效——merge 按 `chapters/` 原文回填 `payoff_evidence`（`coordinate` + 该段前 ≤120 字逐字前缀）并把该条派生为 `paid`，下次复核清单里不再出现。不改源批次、不直接改 `atlas/`。注记不合法（`id` 不在台账/重复、条目 `evergreen` 或已 `paid` / `dropped`、`payoff_ch ≤ plant_ch` 或超过已分析末章、`payoff_p` 越界、缺 `chapters/ch-XXXX.txt`、未知字段）时 merge 报错退出、不写 atlas。
 
 **merge 后书级 `important` 复核（可选，建议长书执行）**：逐批抽取只看本批章段，漏标尊号错位角色、误标露面角色都靠这一步兜底——跑 `brief.py --book "output/{书名}" targets --review`（只读，不改动书目录）拿到「已标重要角色（带红旗）」和「未标候选 Top N」两张表，agent 结合全书视角核对别名贡献构成与红旗（必要时问用户），确认要补的角色后跑 `brief.py targets --approve "角色A,角色B"` 写入 `merge_overrides.json` 的 `important`，**重跑一次 `merge.py`** 生效；之后要生成人物生平时再跑 `brief.py targets --from-important` 写 `bio_targets.json`。
 

@@ -5,6 +5,11 @@
 仍在模板里，修改规则时必须同步。
 """
 
+# 复核清单（foreshadow-review.json）的信号阈值：只用于给 overdue 条目排序提示，
+# 不参与状态派生，也不改变回收率/超期率。
+REVIEW_HIGH_IMPORTANCE = 0.8
+REVIEW_LONG_SPAN = 50
+
 
 def threshold(live, total):
     """阈值 = max(50, 已分析章数 × 0.15)；未分析时退回全书章数。"""

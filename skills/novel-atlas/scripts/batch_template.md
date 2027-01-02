@@ -79,7 +79,7 @@
 - `relations[].confidence` / `foreshadows[].confidence`：`high`/`medium`/`low`，缺省 `medium`；不影响校验，只决定是否进人工复核队列；枚举写错打 error，合并取**最差**一档。
 - `relations[].evidence` 必填非空：`{"coordinate":"chN[:pM]","quote":"…"}`；`evidence[].quote` 逐字摘该段原文（≤120 字、无换行），不改写不概括；**`pM` 是这句话所在段**，写错会判错并挡住 merge。
 - **关系无向**：`s`/`t` 顺序不影响，merge 按「无序实体对 + `type`」去重；补证据再写一条同 `type`（证据取并集）。**类型按语义选**：`kinship` 血缘宗族、`marriage` 夫妻/道侣、`romance` 爱慕、`service` 主仆/效忠、`mentorship` 师徒、`alliance` 结盟、`conflict` 敌对、`social` 同门/一般往来；上下关系优先 `service`/`mentorship`，单次交易不算 `alliance`，已明确敌意不算 `social`；拿不准标 `confidence: low`。
-- **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、「似有所图」都算；每批收尾回看「说了但没做」「提到但没解释」的句子。
+- **伏笔只收显式伏笔**：埋设时写明具体线索/物件/预言/约定/身份疑点、有 `plant_evidence` 且后文预期解释或回扣的才记；单章威胁、目标、计划、「似有所图」等普通未决状态不记（留在 `chapters.hook` / `summary`）。
 - `battles` 的 `a` / `b` 只能是 `character`，妖兽 / 器物 / 地点都不行；`gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted`/`paid`，最终由 merge 重算。
 - **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成生平用，与 `batch-NN` 同批号同一步产出）：顶层 `{"mentions":[...]}`，**只记录 `character` 人物实体**，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批章段内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。

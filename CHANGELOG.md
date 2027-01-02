@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.67.0 — 2027-01-02
+
+**伏笔入账收窄与跨批复核：模板只收显式伏笔；`merge` 写出 `foreshadow-review.json` 复核清单并支持 `foreshadow_overrides.json` 人工回收注记；`compare.md` 公式对齐实现（issue #4 其三）。**
+
+- `scripts/batch_template.md`：伏笔入账句从「承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、似有所图都算」收窄为只收显式伏笔——具体线索 / 物件 / 预言 / 约定 / 身份疑点，有 `plant_evidence` 且后文预期解释或回扣；单章威胁、目标、计划、普通未决状态留在 `chapters.hook` / `summary`。仅影响以后抽取，存量书不回填。
+- `scripts/novel_atlas/foreshadow_rules.py`：新增复核信号阈值常量 `REVIEW_HIGH_IMPORTANCE = 0.8`、`REVIEW_LONG_SPAN = 50`（只用于排序提示，不改状态派生与指标）。
+- `scripts/novel_atlas/merge/foreshadows.py`：新增 `ForeshadowOverrideError`、`read_foreshadow_overrides`、`apply_foreshadow_overrides`（人工回收注记：先全量校验再写入，按 `chapters/` 第 `payoff_p` 个非空段回填 `payoff_evidence: {coordinate, quote≤120字}`，与 `hook_p` 同口径）、`build_foreshadow_review` / `write_foreshadow_review`（只收 `overdue`，字段 `id` / `content` / `plant_ch` / `last_mention_ch` / `thread` / `importance` / `keywords` / `signals`；信号 `same_thread_paid` / `high_importance` / `long_span`；按信号数、`importance`、`last_mention_ch` 降序与 `id` 升序稳定排序）。
+- `scripts/novel_atlas/merge/pipeline.py` / `scripts/merge.py`：`apply_foreshadow_overrides` 在 `attach_mentions` 之后、`apply_status` 之前套用；`merge` 在 atlas 写成功后写 `<书目录>/foreshadow-review.json`（每次重写、LF、稳定），终端打印 `伏笔复核候选 N 条 → foreshadow-review.json`，`--json` 的 `stats` 增 `foreshadow_review` / `foreshadow_overrides`。无注记时 `atlas/`、`progress.json`、`merge-log.json` 逐字节不变。注记不合法（`id` 不存在/重复、条目 `evergreen` 或已 `paid`/`dropped`、`payoff_ch ≤ plant_ch` 或超已分析末章、`payoff_p` 越界、缺 `chapters/ch-XXXX.txt`、未知字段、非对象、非数组）→ `merge` 报错退出、不写 atlas、保留旧产物。
+- **文档对齐**：`compare.md` 回收率公式改为 `status == paid` / 全部伏笔条数（原写 `payoff_ch` 非空），补 `planted`（未超期）与 `overdue`（已超期）区别；`schema.md` 补入账口径与人工回收注记段；`analyze.md` 第 4 步补 merge 后伏笔复核流程；`WORKFLOW.md` 目录树、改哪里表、4a 输入/产物与新增可选 `foreshadow_overrides.json` 重跑小节；`skills/novel-atlas/` 副本同步。
+- **测试**：新增 `tests/test_foreshadow_review.py`（复核清单信号/排序/边界 3 例，注记合法与 19 种非法 3 例，merge 端到端 4 例，文档与模板对齐 3 例）。
+- **升级注意**：`foreshadow-review.json` 是书根新增的派生物，不进 `atlas/` 也不入库；旧书目录重跑 `merge` 即生成。`foreshadow_overrides.json` 默认不存在，不加注记行为与 4.66.0 一致。方案见 `design/scripts/20270102-foreshadow-payoff-metric.active.md`。
+
 ## 4.66.0 — 2027-01-02
 
 **张力锚点与钩子口径：`tension` 给五档锚点；钩子率统一为 `hook` 非空且 `hook_type` 非「无」五类枚举；新增批次 `hook_p` 段号，merge 按原文回填 `hook_evidence`（issue #4）。**

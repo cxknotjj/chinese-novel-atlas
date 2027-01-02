@@ -560,6 +560,10 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `confidence`      | enum        | — | `high` / `medium` / `low`，缺省按 `medium`；只用于分流人工复核，不参与门禁 |
 | `note`            | string      | — | 补充说明                                                   |
 
+**入账口径**：只收显式伏笔——埋设时是具体线索 / 物件 / 预言 / 约定 / 身份疑点，有 `plant_evidence` 原文证据，且后文预期解释或回扣；单章威胁、目标、计划、「似有所图」等普通未决状态不进台账（留在 `chapters.hook` / `summary`）。这是模板口径，存量书不回填。
+
+**人工回收注记**：确认漏回收时不要改 `atlas/` 或源批次，写书目录 `foreshadow_overrides.json`（数组，每条 `{"id", "payoff_ch", "payoff_p", "note"?}`，`payoff_p` 为回收章内第几个非空正文行），重跑 `merge.py` 由脚本按 `chapters/` 原文回填 `payoff_evidence` 并把该条派生为 `paid`；每次 `merge` 还会写复核清单 `foreshadow-review.json`（全部 `overdue` 条目，带线索信号），详见 `analyze.md` 第 4 步。
+
 **别把回收期写进 `content` / `desc` / 首现简介**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
 **不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
 读者在埋设章就会看到结局；`desc` 与首现检查点 `summary` 同理，写成全书视角且没有首现检查点时，
