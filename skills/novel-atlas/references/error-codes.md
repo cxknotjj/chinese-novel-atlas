@@ -46,6 +46,9 @@
 - `chapter_words_missing`（warning）：章节缺 words，无法与 chunk-meta 核对
 - `chapter_summary_too_long`（error）：章摘要超过 80 字
 - `chapter_hook_too_long`（error）：章末钩子超过 30 字
+- `chapter_hook_p_invalid`（error）：章 hook_p 不是合法段号（整数且不越界）
+- `chapter_hook_p_not_at_end`（warning）：章 hook_p 不在最后 3 段，确认是否章末钩子
+- `chapter_hook_p_orphan`（warning）：章 hook_p 存在但 hook / hook_type 未构成钩子
 - `chapter_tension_range`（error）：章 tension 越界
 - `chapter_hook_type_invalid`（error）：章 hook_type 越界
 - `chapter_emotion_invalid`（error）：章 emotion 越界

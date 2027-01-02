@@ -80,6 +80,16 @@ class BatchTemplateDocTest(unittest.TestCase):
         for key in ("entities", "relations", "chapters", "foreshadows",
                     "realms", "places", "concepts"):
             self.assertIn(key, parsed, f"输出结构示例缺少顶层键 {key}")
+        self.assertIn("hook_p", parsed["chapters"][0])
+
+    def test_tension_anchor_and_hook_rules_in_template(self):
+        text = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("## 逐章张力与钩子", text)
+        for anchor in ("0.1–0.2", "0.3–0.4", "0.5–0.6", "0.7–0.8", "0.9–1.0"):
+            self.assertIn(anchor, text)
+        self.assertIn("不算时 `hook`、`hook_type`、`hook_p` 都省略", text)
+        self.assertIn("`hook_p`", text)
+        self.assertIn("quote 由 merge 按原文回填", text)
 
 
 class AnalyzeDispatchDocTest(unittest.TestCase):

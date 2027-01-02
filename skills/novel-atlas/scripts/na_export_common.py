@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from ..foreshadow_rules import expected_status, threshold
+from ..hook_rules import hook_rate as _hook_rate
 
 TYPE_CN = {"character": "人物", "org": "势力", "item": "器物", "creature": "异兽"}
 REL_CN = {"kinship": "血亲", "marriage": "婚姻", "romance": "情感", "service": "从属",
@@ -79,8 +80,7 @@ def realm_line(e, d=None):
 
 
 def hook_rate(d):
-    chs = d.get("chapters") or []
-    return sum(1 for c in chs if c.get("hook")) / len(chs) if chs else 0
+    return _hook_rate(d.get("chapters") or [])
 
 
 def thrill_gap(d):

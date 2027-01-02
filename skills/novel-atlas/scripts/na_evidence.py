@@ -28,6 +28,17 @@ COORD_RE = re.compile(r"ch(\d+)(?::p(\d+))?")
 RULE = "证据"
 
 
+def read_chapter_lines(chapters_dir, ch):
+    """按非空行切段（与 seek.py 同一口径）：`chapters/ch-XXXX.txt` 的非空 strip 行。"""
+    if chapters_dir is None:
+        return []
+    f = Path(chapters_dir) / f"ch-{ch:04d}.txt"
+    if not f.exists():
+        return []
+    return [ln.strip() for ln in f.read_text(
+        encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+
+
 class EvidenceChecker:
     def __init__(self, report, *, chapters_total=None, chapters_dir=None):
         self.report = report
@@ -55,10 +66,7 @@ class EvidenceChecker:
         if self.chapters_dir is None:
             return []
         if ch not in self._line_cache:
-            f = self.chapter_file(ch)
-            self._line_cache[ch] = ([ln.strip() for ln in f.read_text(
-                encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-                if f.exists() else [])
+            self._line_cache[ch] = read_chapter_lines(self.chapters_dir, ch)
         return self._line_cache[ch]
 
     def chapter_text(self, ch):
@@ -187,3 +195,9 @@ class EvidenceChecker:
                     self.report.warn(RULE, f"伏笔 {f.get('id')} 的 {key} 指向 ch{got[0]}，"
                                            f"但 {ch_key}={declared}",
                                      "evidence_ch_mismatch")
+
+        for c in data.get("chapters") or []:
+            raw = c.get("hook_evidence")
+            if raw is None:
+                continue
+            self.check_evidence(f"章 {c.get('ch')} 的 hook_evidence", raw)

@@ -18,7 +18,8 @@ from .diagnostics import LEVEL_ERROR, LEVEL_WARNING, Report
 from .enums import (CONCEPT_KINDS, EMOTIONS, ENTITY_TYPES, GEO_BRANCHES,
                     HOOK_TYPES, MENTION_CONFIDENCES, MENTION_MATCHES,
                     PLACE_TYPES, RELATION_TYPES)
-from .evidence import EvidenceChecker
+from .evidence import EvidenceChecker, read_chapter_lines
+from .hook_rules import HOOK_ACTIVE_TYPES
 from .mentions import parse_para_coord
 from .names import GENERIC_NAME_RE, entity_id, is_generic_alias, norm, place_id
 from .places_taxonomy import type_level as place_type_level
@@ -492,6 +493,26 @@ def check(batch, meta, chapters_dir, records=None, known=None, declaration=None,
                 err("chapter_tension_range", f"ch{num} tension 越界：{ch['tension']}")
             if ch.get("hook_type") is not None and ch["hook_type"] not in HOOK_TYPES:
                 err("chapter_hook_type_invalid", f"ch{num} hook_type 越界：{ch['hook_type']}")
+            raw_p = ch.get("hook_p")
+            if raw_p is not None:
+                if isinstance(raw_p, bool) or not isinstance(raw_p, int):
+                    err("chapter_hook_p_invalid", f"ch{num} hook_p 不是整数：{raw_p!r}")
+                elif raw_p < 1:
+                    err("chapter_hook_p_invalid", f"ch{num} hook_p 必须 ≥1：{raw_p}")
+                elif chapters_dir and (chapters_dir / f"ch-{num:04d}.txt").exists():
+                    lines = read_chapter_lines(chapters_dir, num)
+                    if raw_p > len(lines):
+                        err("chapter_hook_p_invalid",
+                            f"ch{num} hook_p={raw_p} 超过本章段数 {len(lines)}")
+                    elif raw_p < len(lines) - 2:
+                        warn("chapter_hook_p_not_at_end",
+                             f"ch{num} hook_p={raw_p} 不在最后 3 段（共 {len(lines)} 段），"
+                             "确认是否章末钩子")
+                if (not str(ch.get("hook") or "").strip()
+                        or ch.get("hook_type") not in HOOK_ACTIVE_TYPES):
+                    warn("chapter_hook_p_orphan",
+                         f"ch{num} 写了 hook_p 但 hook / hook_type 未构成钩子"
+                         "（补全三字段或删掉 hook_p）")
             if ch.get("emotion") is not None and ch["emotion"] not in EMOTIONS:
                 err("chapter_emotion_invalid", f"ch{num} emotion 越界：{ch['emotion']}")
             for ref in ch.get("new_entities") or []:

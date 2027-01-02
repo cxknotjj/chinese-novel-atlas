@@ -1,10 +1,11 @@
 # 由 scripts/sync_skills.py 从 scripts/novel_atlas/merge/chapters.py 生成，请勿手改。
 """章节与卷：补全 chunk-meta 的字数/卷信息，只按已分析章节归卷。"""
 
+from ..evidence import read_chapter_lines
 from ..refs import EntityIndex, resolve_value
 
 
-def merge_chapters(batches, cm, index=None, foreshadow_map=None):
+def merge_chapters(batches, cm, index=None, foreshadow_map=None, chapters_dir=None):
     """章节以 chunk-meta 为准补 words / volume；摘要等取模型结果。
 
     `index` 是 `refs.EntityIndex`（合并后的最终口径，带旧 id → 最终 id 的重映射）：
@@ -56,6 +57,15 @@ def merge_chapters(batches, cm, index=None, foreshadow_map=None):
         if c.get("emotion") not in ("爽", "压抑", "紧张", "温情", "悲", "平"):
             c["emotion"] = "平"
         c["summary"] = (c.get("summary") or "").strip()[:80]
+        raw_p = c.pop("hook_p", None)
+        if (raw_p is not None and chapters_dir is not None
+                and isinstance(raw_p, int) and not isinstance(raw_p, bool)):
+            lines = read_chapter_lines(chapters_dir, ch)
+            if 1 <= raw_p <= len(lines):
+                c["hook_evidence"] = {
+                    "coordinate": f"ch{ch}:p{raw_p}",
+                    "quote": lines[raw_p - 1][:120],
+                }
         # 早期批次把战斗参战方写成 s/t，统一成合同里的 a/b
         for b in (c.get("battles") or []):
             if b.get("a") is None and b.get("s") is not None:

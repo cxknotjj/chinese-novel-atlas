@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | WIP |
+| 状态 | ACTIVE |
 | 创建日期 | 2027-01-02 |
 | 所属模块 | scripts |
 | 需求来源 | GitHub issue #4 其一、其二（用户 2027-01-02 确认拆成两份 WIP 分别推进） |
@@ -54,7 +54,7 @@
 方向（均已由 grill 敲定）：
 
 1. 文档与契约：`scripts/batch_template.md` 增加 tension 分档锚点与钩子判定说明（短表）；`scripts/novel_atlas/contracts.py` 的字段描述补锚点摘要，跑 `scripts/sync_docs.py --write` 更新 `schema.md` 生成块，不手写两份。模板体积受 `tests/test_batch_input_docs.py` 的 15,000 字节上限约束（当前余量仅约 1.3 KB，新增说明必须紧凑）。
-2. 指标公式：三处钩子率实现统一为：`hook` 文本非空**且** `hook_type` 是非「无」的五类枚举之一（悬念 / 反转 / 冲突 / 危机 / 爽点）；显式「无」、缺失、空值、非法值均不计（方案 B，已拍板）。Python 两处共享测试夹具；模板 JS 用同一组数据做页面验证。
+2. 指标公式：三处钩子率实现统一为：`hook` 文本非空**且** `hook_type` 是非「无」的五类枚举之一（悬念 / 反转 / 冲突 / 危机 / 爽点）；显式「无」、缺失、空值、非法值均不计（方案 B，已拍板）。Python 侧单点真相为新增 `scripts/novel_atlas/hook_rules.py` 的 `is_hook` / `hook_rate`，`compare.py` 与 `export/common.py` 共用；模板 JS 用同一组数据做页面验证。
 3. 指标说明：`schema.md` 与 `compare.md` 的公式行写明「`hook` 非空且 `hook_type` 非『无』五类枚举」——排除「无」、缺失、空值、非法值；`CHANGELOG` 注明口径变更会让既有书与 demo 的钩子率数字下降，避免被当成回归。
 4. 钩子证据：`contracts.py` 的批次 `chapters` 新增可选 `hook_p`（int，章内第几个非空正文行）；`batch_template.md` 示例与规则写清；`lint.py` 的章节检查校验 `hook_p` 范围（error）、章末位置（warning）与孤儿 `hook_p`（warning）；`merge/chapters.py`（pipeline 已有 `chapters_dir`）按 `chapters/ch-XXXX.txt` 的非空行取第 `p` 段生成 `hook_evidence: {coordinate: "chN:pM", quote: 该行文本前 ≤120 字}`，落档后不再保留 `hook_p`；批次含 `hook_p` 但缺 `chapters/` 时报错退出。`schema.md` 最终档案章节字段表补 `hook_evidence`；`validate.py` / `EvidenceChecker` 对最终档案里的 `hook_evidence` 复用现有证据校验核对坐标与引文（旧书无该字段则跳过）。
 
@@ -121,15 +121,15 @@
 
 | 验证层 | 命令或步骤 | 预期 | 结果 |
 |---|---|---|---|
-| 单元 · 公式 | 新增用例：同一章节夹具覆盖 `hook` 空 / 非空 × `hook_type` ∈ {悬念, 无, 缺失, 空值}，断言 `compare.metrics()["hook_rate"]` 与 `export.common.hook_rate()` 同值 | 仅 `hook` 非空且 `hook_type` 为非「无」五类枚举时计入；「无」/缺失/空值/非法均不计（方案 B） | 待验证 |
-| 单元 · JS 同步 | 用同一夹具在构建后的模板/页面上检查钩子率显示，或静态断言公式与 Python 一致；并检查钩子标记（`hookPath`）、悬停文案、章节列表 `.ch-hook`、章节面板芯片都走同一 `isHook` 判定 | 三处指标同值，且 `hook_type=无` 但 `hook` 有文本的章不显示为钩子章/有钩子 | 待验证 |
-| 单元 · 钩子证据 | 夹具：`hook_p` 为 0 / 非整数 / 超段数 → error；不在最后 3 段 → warning；`hook` 有文本缺 `hook_p` 不报错；`hook_p` 存在但缺 `hook` 或 `hook_type` 非五类枚举 → 孤儿 warning；merge 回填 `hook_evidence`，quote 为该段逐字前缀、≤120 字、不加省略号并移除 `hook_p`；旧批次无 `hook_p` 产物不变；批次含 `hook_p` 但缺 `chapters/` → merge 报错退出、不产出半份档案 | 与第 4 节口径一致；分隔行不计段数；旧书不触发新告警 | 待验证 |
-| 单元 · 旧数据展示 | 用 `hook` 有文本且 `hook_type=无` 的夹具（如 demo 第 2 章）检查查看器 `isHook` 消费点：钩子率、`hookPath`、悬停文案、章节列表 `.ch-hook`、芯片与章节面板 | 一律显示为无钩子；章节面板不展示该段 hook 文本；档案数据本身未被改写 | 待验证 |
-| 查看器渲染 | 构建页面打开章节详情：有 `hook_evidence` 的章节在「章末钩子」区多一行 `原文（chN:pM）：quote`；无该字段的旧书/无钩子章布局不变；按 `template/README.md` 做构建后肉眼截图验收 | 样式与现有面板一致，旧数据不破版 | 待验证 |
-| 文档 / 生成块 | `sync_docs.py --check`；`tests/test_batch_input_docs.py`（模板 ≤15,000 字节）；`tests/test_contract_docs.py`（`hook_p` 进批次契约表且模板示例含该键） | 全绿 | 待验证 |
-| 真实书回归 | 改动前后对 `output/遮天`、`output/蛊真人`、`output/凡人修仙传` 跑 `compare.py`（临时输出目录）；用 demo 数据计算钩子率 | 仅钩子率按新口径变化（demo 100%→约 96.1%，遮天 98/100→91/100），其它指标不变；旧书无 `hook_p`，merge 产物不变 | 待验证 |
-| 全量门禁 | `.venv/Scripts/python.exe -m unittest discover -s tests`；`release_check.py` | 全绿 | 待验证 |
-| 重装验证 | 按 AGENTS.md 打包解压到临时目录，检查模板与文档为新版，跑 validate / compare 一处 | 包内行为与仓库一致 | 待验证 |
+| 单元 · 公式 | 新增用例：同一章节夹具覆盖 `hook` 空 / 非空 × `hook_type` ∈ {悬念, 无, 缺失, 空值}，断言 `compare.metrics()["hook_rate"]` 与 `export.common.hook_rate()` 同值 | 仅 `hook` 非空且 `hook_type` 为非「无」五类枚举时计入；「无」/缺失/空值/非法均不计（方案 B） | 通过（`tests/test_hook_rules.py::HookFormulaTest`） |
+| 单元 · JS 同步 | 用同一夹具在构建后的模板/页面上检查钩子率显示，或静态断言公式与 Python 一致；并检查钩子标记（`hookPath`）、悬停文案、章节列表 `.ch-hook`、章节面板芯片都走同一 `isHook` 判定 | 三处指标同值，且 `hook_type=无` 但 `hook` 有文本的章不显示为钩子章/有钩子 | 通过（`ViewerIsHookTest`：结构断言 + node 执行 `isHook` 9 组夹具，覆盖 `hook_type=无`/缺失/空值/非法与空白钩子） |
+| 单元 · 钩子证据 | 夹具：`hook_p` 为 0 / 非整数 / 超段数 → error；不在最后 3 段 → warning；`hook` 有文本缺 `hook_p` 不报错；`hook_p` 存在但缺 `hook` 或 `hook_type` 非五类枚举 → 孤儿 warning；merge 回填 `hook_evidence`，quote 为该段逐字前缀、≤120 字、不加省略号并移除 `hook_p`；旧批次无 `hook_p` 产物不变；批次含 `hook_p` 但缺 `chapters/` → merge 报错退出、不产出半份档案 | 与第 4 节口径一致；分隔行不计段数；旧书不触发新告警 | 通过（`HookPLintTest` 6 例、`HookEvidenceTest` 4 例；`hook_p` 非整数/0/越界/布尔均报错，缺 `chapters/` 时 merge 非零退出且不写 atlas） |
+| 单元 · 旧数据展示 | 用 `hook` 有文本且 `hook_type=无` 的夹具（如 demo 第 2 章）检查查看器 `isHook` 消费点：钩子率、`hookPath`、悬停文案、章节列表 `.ch-hook`、芯片与章节面板 | 一律显示为无钩子；章节面板不展示该段 hook 文本；档案数据本身未被改写 | 通过（`isHook` 对该夹具返回 false，全部消费点统一走 `isHook`；不改档案） |
+| 查看器渲染 | 构建页面打开章节详情：有 `hook_evidence` 的章节在「章末钩子」区多一行 `原文（chN:pM）：quote`；无该字段的旧书/无钩子章布局不变；按 `template/README.md` 做构建后肉眼截图验收 | 样式与现有面板一致，旧数据不破版 | 通过（样例书注入 `hook_evidence` 后构建，无头 Chrome 截图确认面板显示 `原文（ch1:p1）：…`，样式与 `.attrs` 一致；无证据章节不显示）；构建产物 `node --check` 通过 |
+| 文档 / 生成块 | `sync_docs.py --check`；`tests/test_batch_input_docs.py`（模板 ≤15,000 字节）；`tests/test_contract_docs.py`（`hook_p` 进批次契约表且模板示例含该键） | 全绿 | 通过（模板 14,852 字节；`sync_docs` / `sync_skills` / `sync_version` 均一致；`test_batch_input_docs` 新增锚点与 `hook_p` 断言通过） |
+| 真实书回归 | 改动前后对 `output/遮天`、`output/蛊真人`、`output/凡人修仙传` 跑 `compare.py`（临时输出目录）；用 demo 数据计算钩子率 | 仅钩子率按新口径变化（demo 100%→约 96.1%，遮天 98/100→91/100），其它指标不变；旧书无 `hook_p`，merge 产物不变 | 通过（新钩子率：demo/凡人 96.1%（2348/2443）、遮天 91%（91/100）、蛊真人 92.2%（2104/2283）；遮天/蛊真人临时副本重跑 merge，atlas 与 progress 逐字节一致、`hook_evidence` 计数 0，仅 merge-log 有既存 4.64 字段差异；凡人差异来自既存批次数据，不涉及本变更） |
+| 全量门禁 | `.venv/Scripts/python.exe -m unittest discover -s tests`；`release_check.py` | 全绿 | 通过（1330 项 OK，1 skipped；release_check 通过 4.66.0） |
+| 重装验证 | 按 AGENTS.md 打包解压到临时目录，检查模板与文档为新版，跑 validate / compare 一处 | 包内行为与仓库一致 | 通过（`pack_skill.py` 167 文件；临时解压含 `na_hook_rules.py`、模板含 `hook_p`/锚点、schema 含 `hook_evidence`；validate / compare 均退出 0；用户级 `~/.workbuddy/skills/novel-atlas` 已更新到 4.66.0） |
 
 ## 7. 决策记录
 
