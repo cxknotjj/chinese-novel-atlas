@@ -40,6 +40,8 @@ output/{书名}/
 ├── out/batch-*.json     抽取批次
 ├── chunk-meta.json / realms.json / anomalies.json
 ├── place_levels.overrides.json  地点 level 的人工结论（优先级高于脚本推导）
+├── foreshadow-review.json  伏笔复核清单（merge 每次重写；overdue + 信号排序）
+├── foreshadow_overrides.json  伏笔人工回收注记（可选输入，merge 读取）
 └── index.html           单页地图集（build 产出）
 ```
 
@@ -51,6 +53,7 @@ output/{书名}/
 | 境界顺序、补境界、体系外境界结论                  | `realms.overrides.json`；清单里的结论写 `realms.pending.json`         |
 | 地点的 `level` / `branch` / `parent` | `place_levels.overrides.json`（先跑 `places.py audit` 看线索） |
 | 地图布局、地点与空间关系                      | 书目录 `spatial.json`（不是 `atlas/spatial.json`）                   |
+| 伏笔已回收但没连上（overdue 复核） | 先看 `foreshadow-review.json`，确认后写 `foreshadow_overrides.json`（不改批次、不改 `atlas/`） |
 | 人物、地点、伏笔的抽取内容                     | 对应的 `out/batch-XX.json`                                       |
 | 书名、作者、题材、平台、状态                    | `meta.json`                                                   |
 
@@ -300,14 +303,14 @@ python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" stats
 python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --platform 起点
 ```
 
-- **输入**：`out/batch-*.json`、`realms.json`、`meta.json`、`spatial.json`（可选）、`merge_overrides.json`（可选）、`collections.json`（可选）、`place_levels.overrides.json`（可选）
-- **产物**：`atlas/*.json` + `atlas/manifest.json`、`meta.json`（首次标注时落盘的书身份）
-- **中间文件 / 日志**：`merge-log.json`（归并明细/别名冲突）、`progress.json`（批次进度）、`realms.pending.json`（体系外境界待结论清单）
-- **模型输出**：`meta.json` 标注（首次可由命令行传入）；`merge_overrides.json`（可选，误并/漏并/主记录修正）
-- **脚本输出**：`atlas/*.json`、`atlas/manifest.json`、`merge-log.json`、`progress.json`、`realms.pending.json`
+- **输入**：`out/batch-*.json`、`realms.json`、`meta.json`、`spatial.json`（可选）、`merge_overrides.json`（可选）、`collections.json`（可选）、`place_levels.overrides.json`（可选）、`foreshadow_overrides.json`（可选）
+- **产物**：`atlas/*.json` + `atlas/manifest.json`、`meta.json`（首次标注时落盘的书身份）、`foreshadow-review.json`
+- **中间文件 / 日志**：`merge-log.json`（归并明细/别名冲突）、`progress.json`（批次进度）、`realms.pending.json`（体系外境界待结论清单）、`foreshadow-review.json`（伏笔复核清单）
+- **模型输出**：`meta.json` 标注（首次可由命令行传入）；`merge_overrides.json`（可选，误并/漏并/主记录修正）；`foreshadow_overrides.json`（可选，伏笔人工回收注记）
+- **脚本输出**：`atlas/*.json`、`atlas/manifest.json`、`merge-log.json`、`progress.json`、`realms.pending.json`、`foreshadow-review.json`
 - **脚本文件**：`scripts/merge.py`
 
-做四件事：正名+别名归并、关系重映射与无向去重、伏笔去重与 id 唯一化、`status` 重算。书身份（书名/作者/题材/平台/状态）第一次 merge 用命令行 `--genre` / `--platform` / `--status` 传入并落盘 `meta.json`，之后不再重复传。合并前逐批复查 lint，有 error 直接拒绝。**只写 `atlas/`**（按域切片 + manifest），不再生成 `data.json`。**验收**：输出打印「境界体系 N 级（来自 realms.json）」、章节覆盖率 100%（只拆部分章时按范围）；无「拒绝合并」。
+做四件事：正名+别名归并、关系重映射与无向去重、伏笔去重与 id 唯一化、`status` 重算。书身份（书名/作者/题材/平台/状态）第一次 merge 用命令行 `--genre` / `--platform` / `--status` 传入并落盘 `meta.json`，之后不再重复传。合并前逐批复查 lint，有 error 直接拒绝。**只写 `atlas/`**（按域切片 + manifest），不再生成 `data.json`。每次 merge 还会套用 `foreshadow_overrides.json` 的人工回收注记，并写出复核清单 `foreshadow-review.json`（全部 `overdue` 条目 + 信号排序，终端只报候选数）。**验收**：输出打印「境界体系 N 级（来自 realms.json）」、「伏笔复核候选 N 条 → foreshadow-review.json」、章节覆盖率 100%（只拆部分章时按范围）；无「拒绝合并」。
 
 ## 4b · 处理体系外境界与 overrides（模型/人 → 重跑）
 
@@ -330,6 +333,23 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}" --genre 仙侠 --
 - **模型输出**：写 overrides
 - **脚本输出**：`atlas/*.json`、`atlas/manifest.json`、`merge-log.json`
 - **脚本文件**：`scripts/merge.py`
+
+## 可选 · `foreshadow_overrides.json` 重跑（伏笔人工回收）
+
+merge 后在 `<书目录>/foreshadow-review.json` 复核 overdue 伏笔；确认某条其实已回收时，回原文核对回收段并写 `<书目录>/foreshadow_overrides.json`，重跑 merge 生效。
+
+```bash
+python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
+```
+
+- **输入**：书根 `foreshadow_overrides.json`（数组，每条 `{"id": "f_xxx", "payoff_ch": 30, "payoff_p": 2, "note": "可选"}`；`payoff_p` 为回收章内第几个非空正文行）、`chapters/` 原文、`foreshadow-review.json`
+- **产物**：更新后的 `atlas/`、更新后的 `foreshadow-review.json`
+- **中间文件 / 日志**：`foreshadow-review.json`（生效条目不再出现）
+- **模型输出**：`foreshadow_overrides.json`
+- **脚本输出**：`atlas/*.json`、`foreshadow-review.json`
+- **脚本文件**：`scripts/merge.py`
+
+merge 按 `chapters/ch-XXXX.txt` 第 `payoff_p` 个非空段回填 `payoff_evidence`（`coordinate` + 该段前 ≤120 字逐字前缀），再派生为 `paid`；只标「已回收」，不支持合并重复条目，不改源批次、不直接改 `atlas/`。注记不合法（`id` 不在台账/重复、条目 `evergreen` 或已 `paid` / `dropped`、`payoff_ch ≤ plant_ch` 或超过已分析末章、`payoff_p` 越界、缺原文、未知字段）时 merge 报错退出、不写 atlas。
 
 ## 可选 · `slices.py list|check|read`
 

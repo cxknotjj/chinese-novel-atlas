@@ -23,6 +23,7 @@ import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import book_of  # noqa: E402
 from novel_atlas.store import ALL_DOMAINS, AtlasStore  # noqa: E402
 from novel_atlas.foreshadow_rules import expected_status, threshold  # noqa: E402
+from novel_atlas.hook_rules import hook_rate as calc_hook_rate  # noqa: E402
 
 
 def foreshadow_status(f, live, thr):
@@ -35,7 +36,6 @@ def metrics(d):
     live = max((c.get("ch") or 0 for c in chs), default=0)
     thr = threshold(live, meta.get("chapters") or 0)
 
-    hook = sum(1 for c in chs if c.get("hook"))
     words = [c.get("words") or 0 for c in chs if c.get("words")]
     tension = [c.get("tension") for c in chs if isinstance(c.get("tension"), (int, float))]
     thrill = sorted(c["ch"] for c in chs if c.get("emotion") == "爽")
@@ -65,7 +65,7 @@ def metrics(d):
         "chapters_total": meta.get("chapters") or 0,
         "complete": len(chs) >= (meta.get("coverage") or {}).get("chapters_done", 0),
         "chars": meta.get("chars") or sum(words),
-        "hook_rate": hook / len(chs) if chs else None,
+        "hook_rate": calc_hook_rate(chs) if chs else None,
         "thrill_gap": statistics.median(gaps) if gaps else None,
         "avg_words": sum(words) / len(words) if words else None,
         "avg_tension": sum(tension) / len(tension) if tension else None,

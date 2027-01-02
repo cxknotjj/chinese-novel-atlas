@@ -41,7 +41,9 @@ from .cleanup import (drop_dangling_relations, drop_self_battles,
                       drop_unknown_chapter_refs, repair_entity_parents)
 from .concepts import merge_concepts, prune_concept_duplicates
 from .entities import merge_entities, normalize_groups
-from .foreshadows import apply_status, attach_mentions, merge_foreshadows
+from .foreshadows import (OVERRIDES_FILE, ForeshadowOverrideError,
+                          apply_foreshadow_overrides, apply_status,
+                          attach_mentions, merge_foreshadows)
 from .frequency import collect_candidate_names, count_name_mentions, read_chapter_texts
 from .places import apply_place_overrides, merge_places, read_place_overrides
 from .realms import (PENDING_FILE, apply_pending, apply_power_history, collect_pending,
@@ -112,6 +114,14 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         batch_dir = root / "out"
     batches = load_batches(batch_dir)
     print(f"读入 {len(batches)} 个批次（{batch_dir}）")
+    chapters_dir = root / "chapters"
+    has_hook_p = any(
+        isinstance(c, dict) and c.get("hook_p") is not None
+        for _name, b in batches for c in (b.get("chapters") or []))
+    if has_hook_p and not chapters_dir.is_dir():
+        print("含 hook_p 的批次需要 chapters/ 原文回填 hook_evidence，"
+              f"但找不到 {chapters_dir}；请保留 chapters/ 或删掉 hook_p 后重跑")
+        raise SystemExit(1)
     brief_docs = read_brief_docs(batch_dir)
     if brief_docs:
         print(f"读入 {len(brief_docs)} 个首现简介批次（{batch_dir}）")
@@ -143,7 +153,6 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
             print(f"  ✗ {e}")
         print("  按提示改批次后重跑；这些错误不能用 --allow-lint-errors 跳过。")
         raise SystemExit(1)
-    chapters_dir = root / "chapters"
     # 关系端点允许引用前面批次建立的实体（batch_template 的口径）：先汇总
     # 全部可引用 id/正名。留空 id 的派生 id 与唯一正名都要算进来，不能只收
     # 字面 id，否则自检会比后面的端点解析更严。
@@ -242,7 +251,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 伏笔先合并：章节的 new_foreshadows 要用它的「旧 id → 最终 id」映射。
     fores, foreshadow_map = merge_foreshadows(
         batches, taken_ids={e["id"] for e in ents}, with_map=True)
-    chaps = merge_chapters(batches, cm, index, foreshadow_map)
+    chaps = merge_chapters(batches, cm, index, foreshadow_map, chapters_dir)
     places = merge_places(
         batches,
         taken_ids={e["id"] for e in ents} | {f["id"] for f in fores},
@@ -430,6 +439,15 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     if n_m:
         print(f"  提及轨迹 {n_m} 条（来自 mentions.json）")
 
+    max_ch = max((c.get("ch") for c in chaps if isinstance(c.get("ch"), int)), default=0)
+    try:
+        n_overrides = apply_foreshadow_overrides(root, fores, chapters_dir, max_ch)
+    except ForeshadowOverrideError as e:
+        print(f"伏笔注记不合法：{e}；修正 {OVERRIDES_FILE} 后重跑（未写 atlas）")
+        raise SystemExit(1)
+    if n_overrides:
+        print(f"  人工回收注记 {n_overrides} 条（来自 {OVERRIDES_FILE}）")
+
     thr, changed = apply_status(data)
 
     # 指纹在所有数据组装完成后算一次，三处输出共用：同输入重复合并字节一致。
@@ -468,6 +486,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         "spatial_regions": len(map_layout.get("regions", [])) if map_layout else 0,
         "chars": data["meta"]["chars"],
         "status_changed": changed,
+        "foreshadow_overrides": n_overrides,
     }
     if declaration and declaration.get("collections"):
         stats["collections"] = len(declaration["collections"])

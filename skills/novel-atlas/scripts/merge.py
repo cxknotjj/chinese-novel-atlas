@@ -13,7 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
 from novel_atlas.book import add_book, add_json, book_of, emit_json, resolve_profile, write_meta  # noqa: E402
-from novel_atlas.merge.foreshadows import apply_status  # noqa: F401,E402  (mentions.py 兼容)
+from novel_atlas.merge.foreshadows import (REVIEW_FILE, apply_status,  # noqa: F401,E402
+                                           write_foreshadow_review)
 from novel_atlas.merge.pipeline import merge_book  # noqa: E402
 from novel_atlas.store import atomic_write_text, write_atlas  # noqa: E402
 
@@ -102,6 +103,9 @@ def main():
                                   encoding="utf-8", newline="\n")
         raise
 
+    review = write_foreshadow_review(book, data["foreshadows"])
+    stats["foreshadow_review"] = review["total"]
+
     # level / branch 不会由批次自动生成，也不会被 merge 推导；整片缺失时地点志
     # 与地图分层会静默退化，所以在合并出口就点出来。
     no_tax = [p for p in (data.get("places") or [])
@@ -126,6 +130,7 @@ def main():
           f"（覆盖 {stats['chapters_out'] / max(stats['chapters_total'], 1):.1%}）")
     print(f"伏笔    {stats['foreshadows_in']} → {stats['foreshadows_out']}（去重），"
           f"超期阈值 {stats['threshold']} 章")
+    print(f"伏笔复核候选 {stats['foreshadow_review']} 条 → {REVIEW_FILE}")
     print(f"境界    {stats['realms']}")
     print(f"地点    {stats['places']}　设定 {stats['concepts']}")
     if stats.get("collections"):

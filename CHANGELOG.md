@@ -2,6 +2,31 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.67.0 — 2027-01-02
+
+**伏笔入账收窄与跨批复核：模板只收显式伏笔；`merge` 写出 `foreshadow-review.json` 复核清单并支持 `foreshadow_overrides.json` 人工回收注记；`compare.md` 公式对齐实现（issue #4 其三）。**
+
+- `scripts/batch_template.md`：伏笔入账句从「承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、似有所图都算」收窄为只收显式伏笔——具体线索 / 物件 / 预言 / 约定 / 身份疑点，有 `plant_evidence` 且后文预期解释或回扣；单章威胁、目标、计划、普通未决状态留在 `chapters.hook` / `summary`。仅影响以后抽取，存量书不回填。
+- `scripts/novel_atlas/foreshadow_rules.py`：新增复核信号阈值常量 `REVIEW_HIGH_IMPORTANCE = 0.8`、`REVIEW_LONG_SPAN = 50`（只用于排序提示，不改状态派生与指标）。
+- `scripts/novel_atlas/merge/foreshadows.py`：新增 `ForeshadowOverrideError`、`read_foreshadow_overrides`、`apply_foreshadow_overrides`（人工回收注记：先全量校验再写入，按 `chapters/` 第 `payoff_p` 个非空段回填 `payoff_evidence: {coordinate, quote≤120字}`，与 `hook_p` 同口径）、`build_foreshadow_review` / `write_foreshadow_review`（只收 `overdue`，字段 `id` / `content` / `plant_ch` / `last_mention_ch` / `thread` / `importance` / `keywords` / `signals`；信号 `same_thread_paid` / `high_importance` / `long_span`；按信号数、`importance`、`last_mention_ch` 降序与 `id` 升序稳定排序）。
+- `scripts/novel_atlas/merge/pipeline.py` / `scripts/merge.py`：`apply_foreshadow_overrides` 在 `attach_mentions` 之后、`apply_status` 之前套用；`merge` 在 atlas 写成功后写 `<书目录>/foreshadow-review.json`（每次重写、LF、稳定），终端打印 `伏笔复核候选 N 条 → foreshadow-review.json`，`--json` 的 `stats` 增 `foreshadow_review` / `foreshadow_overrides`。无注记时 `atlas/`、`progress.json`、`merge-log.json` 逐字节不变。注记不合法（`id` 不存在/重复、条目 `evergreen` 或已 `paid`/`dropped`、`payoff_ch ≤ plant_ch` 或超已分析末章、`payoff_p` 越界、缺 `chapters/ch-XXXX.txt`、未知字段、非对象、非数组）→ `merge` 报错退出、不写 atlas、保留旧产物。
+- **文档对齐**：`compare.md` 回收率公式改为 `status == paid` / 全部伏笔条数（原写 `payoff_ch` 非空），补 `planted`（未超期）与 `overdue`（已超期）区别；`schema.md` 补入账口径与人工回收注记段；`analyze.md` 第 4 步补 merge 后伏笔复核流程；`WORKFLOW.md` 目录树、改哪里表、4a 输入/产物与新增可选 `foreshadow_overrides.json` 重跑小节；`skills/novel-atlas/` 副本同步。
+- **测试**：新增 `tests/test_foreshadow_review.py`（复核清单信号/排序/边界 3 例，注记合法与 19 种非法 3 例，merge 端到端 4 例，文档与模板对齐 3 例）。
+- **升级注意**：`foreshadow-review.json` 是书根新增的派生物，不进 `atlas/` 也不入库；旧书目录重跑 `merge` 即生成。`foreshadow_overrides.json` 默认不存在，不加注记行为与 4.66.0 一致。方案见 `design/scripts/20270102-foreshadow-payoff-metric.active.md`。
+
+## 4.66.0 — 2027-01-02
+
+**张力锚点与钩子口径：`tension` 给五档锚点；钩子率统一为 `hook` 非空且 `hook_type` 非「无」五类枚举；新增批次 `hook_p` 段号，merge 按原文回填 `hook_evidence`（issue #4）。**
+
+- `scripts/batch_template.md`：新增「逐章张力与钩子」——`tension` 五档语义锚点（0.1–0.2 松弛过渡 / 0.3–0.4 铺垫小摩擦 / 0.5–0.6 正面对抗 / 0.7–0.8 重大转折高危 / 0.9–1.0 高潮绝境，章内峰值、档内 0.05 微调）与交批前分布自检；章末钩子判定与写法；`hook_p` 段号写法（不算钩子时 `hook` / `hook_type` / `hook_p` 三字段都省略）。
+- `scripts/novel_atlas/contracts.py`：`chapters` 新增可选 `hook_p`（int，段号），更新 `hook` / `hook_type` / `tension` 描述；`scripts/sync_docs.py` 同步 `schema.md`（批次输入）与 `error-codes.md`。
+- **钩子率公式统一**：新增 `scripts/novel_atlas/hook_rules.py`（`is_hook` / `hook_rate`）作为 Python 侧唯一口径——`hook` 文本非空且 `hook_type` ∈ {悬念, 反转, 冲突, 危机, 爽点}；「无」、缺失、空值、非法值都不计。`compare.py`、`export/common.py` 改用该函数；`template/80-analysis.js` 新增 `isHook`，统一驱动钩子率、张力图钩子刻度、悬停「有钩子/无钩子」、章节明细 `.ch-hook`、钩子芯片与章节面板（旧数据 `hook_type=无` 但有文本的章一律显示为无钩子，档案文本不回写）。
+- **钩子证据**：`lint_batch` 新增 `chapter_hook_p_invalid`（error：非整数 / <1 / 超本章段数）、`chapter_hook_p_not_at_end`（warning：不在最后 3 段，留一格容差）、`chapter_hook_p_orphan`（warning：`hook_p` 存在但 `hook` 缺失/为空或 `hook_type` 非五类枚举）；未写 `hook_p` 不报错，旧书零新告警。`merge/chapters.py` 按 `chapters/ch-XXXX.txt` 非空行取第 `p` 段回填 `hook_evidence: {coordinate, quote≤120字}`（逐字前缀、不加省略号）并移除 `hook_p`；书目录缺 `chapters/` 但批次含 `hook_p` 时 `merge` 报错退出。`validate` 复用 `EvidenceChecker` 校验落档 `hook_evidence`。
+- **查看器**：章节详情面板「章末钩子」区在 `hook_evidence` 存在时多一行 `原文（chN:pM）：quote`；无证据/旧书不显示。
+- **文档**：`schema.md` 最终档案 `chapters` 表补 `hook_evidence` 与张力说明、钩子率公式行；`compare.md` 公式行同步；`analyze.md` 证据段说明 `hook_evidence` 由 `merge` 回填并按证据校验。
+- **测试**：新增 `tests/test_hook_rules.py`（公式、JS 同口径（node）、`hook_p` 校验、merge 回填、缺原文报错、`hook_evidence` 校验）；`tests/test_batch_input_docs.py` 增加模板锚点与 `hook_p` 断言；全量门禁见方案。
+- **升级注意**：钩子率口径变化会让既有书与 demo 的钩子率数字下降（demo 2443 章 100%→96.1%、遮天 98/100→91/100、蛊真人 2281/2283→2104/2283），这是口径修正不是回归；旧书无 `hook_p`，`merge` 产物不变，无需重抽；新增 `hook_p` 只影响以后重抽的书。方案见 `design/scripts/20270102-metric-extraction-guideline.active.md`。
+
 ## 4.65.0 — 2027-01-02
 
 **切批支持字数预算：`chunk.py` 新增 `--batch-chars` / `--batch-chapters`，默认仍是每批最多 10 章、不限字数；批界只落在章节边界（issue #3）。**

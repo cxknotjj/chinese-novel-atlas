@@ -73,10 +73,15 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "words": FieldSpec("int", True, "本章字数"),
         "volume": FieldSpec("str", False, "`v1` 形式"),
         "summary": FieldSpec("str", True, "≤80 字"),
-        "hook": FieldSpec("str", False, "章末钩子，≤30 字"),
-        "hook_type": FieldSpec("enum", False, "悬念 / 反转 / 冲突 / 危机 / 爽点 / 无"),
+        "hook": FieldSpec("str", False, "章末钩子，≤30 字；不算钩子时不写（连同 hook_type、hook_p）"),
+        "hook_type": FieldSpec("enum", False, "悬念 / 反转 / 冲突 / 危机 / 爽点 / 无；不算钩子时不写"),
+        "hook_p": FieldSpec("int", False, "钩子所在段号：本章第几个非空正文行（从 1 数）；不算钩子时不写；"
+                                           "merge 按原文回填 hook_evidence 并移除本字段"),
         "emotion": FieldSpec("enum", False, "爽 / 压抑 / 紧张 / 温情 / 悲 / 平"),
-        "tension": FieldSpec("number", False, "0–1"),
+        "tension": FieldSpec("number", False, "0–1；按五档锚点取章内峰值："
+                                             "0.1–0.2 松弛过渡 / 0.3–0.4 铺垫小摩擦 / "
+                                             "0.5–0.6 正面对抗 / 0.7–0.8 重大转折高危 / "
+                                             "0.9–1.0 高潮绝境"),
         "new_entities": FieldSpec("list[ref]", False, "本批首次登场，见下方「引用字段」"),
         "new_foreshadows": FieldSpec("list[ref]", False,
                                      "只写本批显式写了 id 的伏笔（id 留空派生的不写）"),

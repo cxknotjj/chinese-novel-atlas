@@ -36,12 +36,14 @@ class BatchTemplateDocTest(unittest.TestCase):
         self.assertNotIn("新条目不必自己起 id", text)
 
     def test_template_is_trimmed(self):
-        size = len(TEMPLATE.read_bytes())
+        text = TEMPLATE.read_text(encoding="utf-8")
+        size = len(text)
         # 4.37.0 加提及伴生文件、4.47.0 加首现简介伴生文件 briefs-NN.json 的精简规则、
         # 4.61.0 加 same_as 同身份声明、4.62.0 加泛称正名跨批 id 规则；
-        # 2027-01-01 删掉「常见错」里与后文重复的规则后，上限放到 15000 留余量
-        self.assertLessEqual(size, 15000, f"batch_template.md 又变长了：{size} 字节")
-        text = TEMPLATE.read_text(encoding="utf-8")
+        # 2027-01-01 删掉「常见错」里与后文重复的规则后，上限放到 15000 字节；
+        # 2027-01-02 改为按字符计（字节口径下中文 3 字节/字，与 token 成本偏差大），
+        # 上限提到 12000 字符（当前 8711 字符，约 14908 字节）
+        self.assertLessEqual(size, 12000, f"batch_template.md 又变长了：{size} 字符")
         for placeholder in ("{{REALMS}}", "{{CATALOG}}", "{{PLACES}}", "{{CONCEPTS}}",
                             "{{OPEN_FORESHADOWS}}", "{{COLLECTIONS}}",
                             "{{CH_START}}", "{{CH_END}}", "{{CHAPTERS}}"):
@@ -80,6 +82,16 @@ class BatchTemplateDocTest(unittest.TestCase):
         for key in ("entities", "relations", "chapters", "foreshadows",
                     "realms", "places", "concepts"):
             self.assertIn(key, parsed, f"输出结构示例缺少顶层键 {key}")
+        self.assertIn("hook_p", parsed["chapters"][0])
+
+    def test_tension_anchor_and_hook_rules_in_template(self):
+        text = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("## 逐章张力与钩子", text)
+        for anchor in ("0.1–0.2", "0.3–0.4", "0.5–0.6", "0.7–0.8", "0.9–1.0"):
+            self.assertIn(anchor, text)
+        self.assertIn("不算时 `hook`、`hook_type`、`hook_p` 都省略", text)
+        self.assertIn("`hook_p`", text)
+        self.assertIn("quote 由 merge 按原文回填", text)
 
 
 class AnalyzeDispatchDocTest(unittest.TestCase):

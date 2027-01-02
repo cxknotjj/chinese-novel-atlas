@@ -477,6 +477,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
   "summary": "林云穿越到青云宗杂役身上，激活签到系统……",
   "hook": "系统提示：七日內未签到，宿主将彻底死亡",
   "hook_type": "危机",
+  "hook_evidence": {"coordinate": "ch1:p12", "quote": "系统提示：七日內未签到，宿主将彻底死亡"},
   "emotion": "压抑",
   "tension": 0.6,
   "new_entities": ["e_linyun", "e_xitong"],
@@ -492,10 +493,11 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `words`           | int       | ✓      | 本章字数                         |
 | `volume`          | string    | — | 所属卷 id                       |
 | `summary`         | string    | ✓      | 摘要，**≤ 80 字**                |
-| `hook`            | string    | — | 章末钩子，**≤ 30 字**；无钩子留空        |
-| `hook_type`       | enum      | — | `悬念` `反转` `冲突` `危机` `爽点` `无` |
+| `hook`            | string    | — | 章末钩子，**≤ 30 字**；不算钩子时与 `hook_type` 一起省略 |
+| `hook_type`       | enum      | — | `悬念` `反转` `冲突` `危机` `爽点` `无`（不算钩子时省略；merge 落档归一为 `无`） |
+| `hook_evidence`   | object    | — | `{coordinate, quote}`：钩子所在段的原文证据，merge 按批次 `hook_p` 从 `chapters/` 回填，`quote` ≤120 字；旧书无此字段 |
 | `emotion`         | enum      | — | `爽` `压抑` `紧张` `温情` `悲` `平`   |
-| `tension`         | number    | ✓      | 0–1 情节强度                     |
+| `tension`         | number    | ✓      | 0–1 情节强度；锚点见 `scripts/batch_template.md`「逐章张力与钩子」 |
 | `new_entities`    | string\[] | — | 本章首次登场的实体                    |
 | `new_foreshadows` | string\[] | — | 本章埋下的新伏笔（只写本批显式写了 id 的；id 留空派生的不写这里） |
 | `battles`         | array     | — | 战斗记录，见下                      |
@@ -513,7 +515,7 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 
 | 指标    | 计算方式                   | 平台基准              |
 | ----- | ---------------------- | ----------------- |
-| 章末钩子率 | `hook` 非空章数 / 总章数      | 番茄 ≥ 80%，起点 ≥ 60% |
+| 章末钩子率 | `hook` 非空且 `hook_type` 为五类非「无」枚举（悬念/反转/冲突/危机/爽点）的章数 / 总章数；「无」/缺失/非法不计 | 番茄 ≥ 80%，起点 ≥ 60% |
 | 爽点间隔  | 相邻 `emotion=爽` 章号差的中位数 | 番茄 3 章，起点 10 章    |
 | 平均章字数 | `words` 均值             | 番茄 4000，起点 6000   |
 | 情绪曲线  | 按章号绘制 `emotion` 序列     | —                 |
@@ -557,6 +559,10 @@ hash 让「正名 + type」必然映射到同一个 id，不需要任何人记�
 | `importance`      | number      | ✓      | 0–1，影响告警优先级                                            |
 | `confidence`      | enum        | — | `high` / `medium` / `low`，缺省按 `medium`；只用于分流人工复核，不参与门禁 |
 | `note`            | string      | — | 补充说明                                                   |
+
+**入账口径**：只收显式伏笔——埋设时是具体线索 / 物件 / 预言 / 约定 / 身份疑点，有 `plant_evidence` 原文证据，且后文预期解释或回扣；单章威胁、目标、计划、「似有所图」等普通未决状态不进台账（留在 `chapters.hook` / `summary`）。这是模板口径，存量书不回填。
+
+**人工回收注记**：确认漏回收时不要改 `atlas/` 或源批次，写书目录 `foreshadow_overrides.json`（数组，每条 `{"id", "payoff_ch", "payoff_p", "note"?}`，`payoff_p` 为回收章内第几个非空正文行），重跑 `merge.py` 由脚本按 `chapters/` 原文回填 `payoff_evidence` 并把该条派生为 `paid`；每次 `merge` 还会写复核清单 `foreshadow-review.json`（全部 `overdue` 条目，带线索信号），详见 `analyze.md` 第 4 步。
 
 **别把回收期写进 `content` / `desc` / 首现简介**：page 只按 `plant_ch` / `first_ch` 截断整条记录，
 **不会改写文本**。所以 `content` 写成「后来做了阵眼」「最终揭开是…」这类回收期口吻，
@@ -807,10 +813,11 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `words` | int | ✓ | 本章字数 |
 | `volume` | str | — | `v1` 形式 |
 | `summary` | str | ✓ | ≤80 字 |
-| `hook` | str | — | 章末钩子，≤30 字 |
-| `hook_type` | enum | — | 悬念 / 反转 / 冲突 / 危机 / 爽点 / 无 |
+| `hook` | str | — | 章末钩子，≤30 字；不算钩子时不写（连同 hook_type、hook_p） |
+| `hook_type` | enum | — | 悬念 / 反转 / 冲突 / 危机 / 爽点 / 无；不算钩子时不写 |
+| `hook_p` | int | — | 钩子所在段号：本章第几个非空正文行（从 1 数）；不算钩子时不写；merge 按原文回填 hook_evidence 并移除本字段 |
 | `emotion` | enum | — | 爽 / 压抑 / 紧张 / 温情 / 悲 / 平 |
-| `tension` | number | — | 0–1 |
+| `tension` | number | — | 0–1；按五档锚点取章内峰值：0.1–0.2 松弛过渡 / 0.3–0.4 铺垫小摩擦 / 0.5–0.6 正面对抗 / 0.7–0.8 重大转折高危 / 0.9–1.0 高潮绝境 |
 | `new_entities` | list[ref] | — | 本批首次登场，见下方「引用字段」 |
 | `new_foreshadows` | list[ref] | — | 只写本批显式写了 id 的伏笔（id 留空派生的不写） |
 | `battles` | list[object] | — | `{a, b, result, gap, note}`；a/b 是人物，见下方「引用字段」 |

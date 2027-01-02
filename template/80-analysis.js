@@ -1,5 +1,10 @@
 /* Novel Atlas viewer · 版图、节奏、境界与伏笔
    职责：势力版图 / 章节节奏 / 境界表 / 伏笔 */
+  const HOOK_ACTIVE_TYPES = ['悬念', '反转', '冲突', '爽点', '危机'];
+  // 章末钩子唯一判定：与 novel_atlas/hook_rules.py 的 is_hook 同口径。
+  function isHook(c) {
+    return !!(c && String(c.hook || '').trim() && HOOK_ACTIVE_TYPES.includes(c.hook_type));
+  }
   /* ================= 势力版图 ================= */
   let powerOnlyOwned = false;
   let powerPage = 0;
@@ -309,7 +314,7 @@
       segEmo = emo; segFrom = c.ch; segTo = c.ch;
     });
     flushSeg();
-    const hookPath = compact ? '' : pts.filter(c => c.hook).map(c =>
+    const hookPath = compact ? '' : pts.filter(isHook).map(c =>
       `M${X(c.ch).toFixed(1)} ${(Y(0) + 11).toFixed(1)}V${(Y(0) + 17).toFixed(1)}`).join('');
     const dotEls = Object.keys(EMOTION_COLOR).map(emo => dotByEmo[emo]
       ? `<path class="rh-dot" d="${dotByEmo[emo]}" fill="${EMOTION_COLOR[emo]}" fill-opacity="0.9"/>` : '').join('');
@@ -391,7 +396,7 @@
       const title = document.createElement('b');
       title.textContent = `第 ${c.ch} 章${c.title ? ' · ' + c.title : ''}`;
       const meta = document.createElement('span');
-      meta.textContent = `张力 ${c.tension} · ${c.emotion || '—'}${c.hook ? ' · 有钩子' : ' · 无钩子'}`;
+      meta.textContent = `张力 ${c.tension} · ${c.emotion || '—'}${isHook(c) ? ' · 有钩子' : ' · 无钩子'}`;
       tip.replaceChildren(title, meta);
       tip.hidden = false;
       const wr = wrap.getBoundingClientRect();
@@ -452,7 +457,7 @@
   }
 
   function renderRhythm() {
-    const hookRate = CHAPTERS.length ? CHAPTERS.filter(c => c.hook).length / CHAPTERS.length : 0;
+    const hookRate = CHAPTERS.length ? CHAPTERS.filter(isHook).length / CHAPTERS.length : 0;
     const avgWords = CHAPTERS.length
       ? Math.round(CHAPTERS.reduce((a, c) => a + c.words, 0) / CHAPTERS.length) : 0;
     const shuang = CHAPTERS.filter(c => c.emotion === '爽').map(c => c.ch);
@@ -556,7 +561,7 @@
       row.dataset.ch = c.ch;
       row.querySelector('.ch-no').textContent = `第 ${c.ch} 章`;
       row.querySelector('.ch-title').textContent = c.title;
-      row.querySelector('.ch-hook').textContent = c.hook || '无钩子';
+      row.querySelector('.ch-hook').textContent = isHook(c) ? c.hook : '无钩子';
       const badge = row.querySelector('.ch-badge');
       badge.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
       badge.textContent = `${c.emotion} · ${c.tension}`;
@@ -599,15 +604,23 @@
     const emoChip = panelBody.querySelector('.chip-emotion');
     emoChip.style.color = EMOTION_INK[c.emotion] || CSS_VARS.ink3;
     emoChip.textContent = c.emotion;
-    if (c.hook_type) {
+    if (isHook(c)) {
       const chip = tplEl('tpl-chip');
       chip.textContent = `钩子：${c.hook_type}`;
       panelBody.querySelector('.chips').append(chip);
     }
     panelBody.querySelector('.ent-desc').textContent = c.summary;
     const hookSec = panelBody.querySelector('.chapter-hook');
-    if (c.hook) hookSec.querySelector('.attrs').textContent = c.hook;
-    else hookSec.remove();
+    if (isHook(c)) {
+      hookSec.querySelector('.attrs').textContent = c.hook;
+      const ev = c.hook_evidence;
+      if (ev && ev.quote) {
+        const evRow = document.createElement('div');
+        evRow.className = 'attrs hook-evidence';
+        evRow.textContent = `原文（${ev.coordinate || ''}）：${ev.quote}`;
+        hookSec.append(evRow);
+      }
+    } else hookSec.remove();
     const battleSec = panelBody.querySelector('.chapter-battles');
     if ((c.battles || []).length) {
       const list = battleSec.querySelector('.chapter-battle-list');
