@@ -44,7 +44,7 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 | 目标文件存在且是文本  | 提示支持的格式              |
 | 分析范围明确      | 全书，或指定前 N 章；长书先和用户确认 |
 
-**不需要 API key。** 先跑 `chunk.py` 拿到真实章数与字数，按每批 10 章报告批次数和分析范围；不要估算金额，也不要伪造固定耗时。
+**不需要 API key。** 先跑 `chunk.py` 拿到真实章数与字数，按每批默认最多 10 章（或用户要求的字数预算）报告批次数和分析范围；不要估算金额，也不要伪造固定耗时。
 
 **旧书迁移。** 只有 `data.json`、**没有** `out/batch-*.json` 的旧目录先跑 `python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" migrate`，转成 `atlas/` 并删除旧文件；之后所有命令只认 atlas。目录里已经有批次时不能迁移：`data.json` 只是上一次合并的快照，`migrate` 会拒绝并让你跑 `merge.py`（真要用快照覆盖加 `--force`）。`atlas/` 不存在时，`build.py` / `export.py` 不会出页面，而是按「有批次 → merge、只有 data.json → migrate、都没有 → 回第 1 步」告诉你下一步；`atlas/` 比批次旧时同样拒绝，先重跑 `merge.py`。
 
@@ -54,7 +54,7 @@ output/{书名}/project-N/        只看前 N 章的投影副本（project.py �
 python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路径>"
 ```
 
-纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `range` / `min_chars` / `forced_mode`，`range` 是 `--range` 原值、空表示未用，`forced_mode` 为空表示自动探测）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
+纯字符处理，零 LLM 调用。产出 `<书目录>/chapters/ch-0001.txt` … 和 `chunk-meta.json`（四位补零）。`chunk-meta.json` 的 `chunk_params` 记录本次分章的输入参数（`limit` / `range` / `min_chars` / `forced_mode` / `batch_chapters` / `batch_chars`：`range` 是 `--range` 原值、空表示未用，`forced_mode` 为空表示自动探测；`batch_chapters` 是每批章数上限，默认 10；`batch_chars` 是每批正文字数上限，默认 0 即不限）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文文件也要一致——否则章号漂移，已写批次的 `chN` 证据会对不上。**分章时若改过 `--batch-chapters` / `--batch-chars`，重切照抄 `chunk_params` 里的这两个值**：换参数等于全书重抽；设了字数预算时末批可能吃进新章，重切后末批要重抽。**长章书减小单批上下文**：默认每批最多 10 章、不限字数；单章约 9,000 字的书可在首次 `chunk.py` 就加 `--batch-chars 30000`（约 3 章一批）或 `--batch-chapters 5`，见到 `chunk.py` 的「N 个批次超过 80,000 字」警告也照此重切。`--batch-chars` 只决定一批装几个**整章**（章数上限仍由 `--batch-chapters` 管），批界不会切在章节中间；某章单章长于预算时独占一批并给出提示。注意 `detected_mode` 是探测结果、`forced_mode` 是输入，两者不要混。
 
 写证据坐标前先用 `seek.py show` 看带段号的正文：段落 = 非空行，空行不计；章节文件不含标题行，所以 `p1` 是正文第一段，不是标题。
 
@@ -70,7 +70,7 @@ python "<SKILL_DIR>/scripts/seek.py" --book "output/{书名}" show --ch 7 --char
 ```
 output/{书名}/
 ├── chapters/ch-0001.txt …   分章原文
-├── chapters-batch/batch-01.txt …  每批 10 章合并原文（chunk 派生，子 agent 一次 Read）
+├── chapters-batch/batch-01.txt …  按分批划分合并的整章原文（chunk 派生，子 agent 一次 Read）
 ├── chunk-meta.json          分章元信息
 ├── out/batch-01.json …      抽取批次
 ├── atlas/                   档案（merge 产出：按域切片 + manifest）
@@ -97,7 +97,7 @@ output/{书名}/
 python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" write
 ```
 
-**必须在分批抽取之前跑。** 10 章一批的视角看不到全书体系，各批各自编号，合并后必然错乱：实测某本书的前 100 章时，10 个批次里 9 个 `realms` 为空，剩下 1 个把某一级排成了最低境界。先有权威表，每批的 `power_history` 才有同一个 `realm` id 可用。
+**必须在分批抽取之前跑。** 单批只看本批章段，看不到全书体系，各批各自编号，合并后必然错乱：实测某本书的前 100 章时，10 个批次里 9 个 `realms` 为空，剩下 1 个把某一级排成了最低境界。先有权威表，每批的 `power_history` 才有同一个 `realm` id 可用。
 
 `write` 一次产出三层：
 
@@ -213,16 +213,16 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 
 由执行 agent 直接抽取（父 agent 自己写，或按下面的并行抽批分派给子 agent），不调用外部模型 API。
 
-- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / level（节头列出 L1 根节点）、概念 id / kind / 正名 / 别名、未回收伏笔、境界体系与本书图鉴声明；把输出的六节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空；有 `attrs.rules.txt` 时实体目录末尾还会列出「属性键约定」词表，`attrs` 只能写其中的规范键或临时键），后续批次必须复用这些 id，概念的同义别称写 `aliases`。未触发截断的书不省略条目；长书一旦触发截断，紧凑目录按目标批次相关性排序并显式标出省略条数，同时写出 `catalog-full.md`（与 `catalog.md` 共享 `catalog-hash`）——紧凑目录里查不到的名字/地点/概念/伏笔，必须 grep 这份全量索引后再沿用 id，不要另起新 id。`--before batch-XX` 本身指明目标批次，默认按每批 10 章推导章号窗口；串行续写或重写后期批次可用 `--for-batch` / `--chapters 41-50` 覆盖，`--max-chars` 调整紧凑目录预算。长书要并行时，先串行写第 1 批；之后每次补位派发前由父 agent 按目标批次重取目录，见下方「并行抽批」
-- 每批 10 章：优先一次 Read 本批合并原文 `<书目录>/chapters-batch/batch-NN.txt`（`chunk.py` 已按每批 10 章拼好，没有该文件时再逐章读 `chapters/ch-XXXX.txt`，四位补零）。合并原文里的 `===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 仍按单章内非空正文行从 1 数起（与 `chapters/` 单章文件完全一致），`quote` 只摘正文、不带分隔行。按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
+- **写每批之前先取权威目录**：`python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-XX --out catalog.md`（`catalog.md` 落在**当前工作目录**，不在书目录）。它从已写批次做 dry-run merge，给出 merge 将会采用的实体 id / 正名 / 别名、地点 id / 名称 / level（节头列出 L1 根节点）、概念 id / kind / 正名 / 别名、未回收伏笔、境界体系与本书图鉴声明；把输出的六节填进 `batch_template.md` 的 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`（没有 `collections.json` 时没有图鉴一节，`{{COLLECTIONS}}` 留空；有 `attrs.rules.txt` 时实体目录末尾还会列出「属性键约定」词表，`attrs` 只能写其中的规范键或临时键），后续批次必须复用这些 id，概念的同义别称写 `aliases`。未触发截断的书不省略条目；长书一旦触发截断，紧凑目录按目标批次相关性排序并显式标出省略条数，同时写出 `catalog-full.md`（与 `catalog.md` 共享 `catalog-hash`）——紧凑目录里查不到的名字/地点/概念/伏笔，必须 grep 这份全量索引后再沿用 id，不要另起新 id。`--before batch-XX` 本身指明目标批次，默认按 `chunk-meta.json` 的分批划分推导章号窗口（设了 `--batch-chars` 预算时窗口随划分走；`--before` 指到还没切出的批时没有窗口，可用 `--chapters` 显式给）；串行续写或重写后期批次可用 `--for-batch` / `--chapters 41-50` 覆盖，`--max-chars` 调整紧凑目录预算。长书要并行时，先串行写第 1 批；之后每次补位派发前由父 agent 按目标批次重取目录，见下方「并行抽批」
+- 按批读取：优先一次 Read 本批合并原文 `<书目录>/chapters-batch/batch-NN.txt`（`chunk.py` 已按分批划分拼好，没有该文件时再逐章读 `chapters/ch-XXXX.txt`，四位补零）。合并原文里的 `===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 仍按单章内非空正文行从 1 数起（与 `chapters/` 单章文件完全一致），`quote` 只摘正文、不带分隔行。按 `<SKILL_DIR>/scripts/batch_template.md` 的模板写成 `out/batch-XX.json`
 - 写完立刻自检：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch batch-XX`（批次名即可，章节目录与 `chunk-meta.json` 由书目录自动找到；`briefs-NN` / `mentions-NN` 同理），错误必须当场修，非零退出码表示不可用；`--batch` 只查本批、只报本批问题，给子 agent 自检用；所有批次写完后由父 agent 用 `--all` 归口（`--all` 只给父 agent 用，校验 `batch-*.json`、`mentions-*.json` 与 `briefs-*.json`）。`--all` 还会跑**跨批一致性**：一个地点 id 对应多个地名、id 跨表重名、`parent` 解析不到（都是 error），以及一个地名用了多个 id（warning）。这些错误 `merge.py` 也会强制拦下，且**不能用 `--allow-lint-errors` 跳过**——批次里不改，合并就过不去。证据坐标与 quote 也在这里查（与 `validate.py` 同一套规则），不用等合并后的校验；剧透词（伏笔 `content`、实体 `desc`、首现简介 `summary`）与 `power_history` 的 `note` 境界名同 `realm` id 对不上也在批次阶段给 warning/error，不等 merge 后 validate；批次残留 `desc` 报 `batch_desc_residual` warning。`merge.py` 合并前会再复查一遍，有 error 直接拒绝合并。失败会自动追加到 `out/failures.jsonl`（`--no-log` 关闭），用 `failures.py --book "output/{书名}" stats` 看错误码分布——同一错误码反复出现在多个批次，说明该改 `batch_template.md` 而不是逐批手修
 - 批次的实体 id 先按本批命名，合并阶段由 `merge.py` 做同身份链接/别名归并与 id 重映射：**同名同类型不再自动合并**——目录里已有同名泛称（长老/弟子/外观/姓氏+称谓等）时，同一实体必须沿用目录 id 或写 `same_as`，不同实体必须手写可区分 id（`lint_batch` 报 `generic_name_id_required`）；**得知占位称呼的真名**时 `name` 写真名、`id` 留空、`same_as` 写目录里的旧实体 id（`merge` 视为同一实体并簇，派生 id 落到最终正名，旧 id 仍可经 `id_map` 查到）；**地点 id** 可留空（`merge` 按规范地名确定性派生，同名跨批同 id），也可以照抄 `{{PLACES}}` 里的首次 id，但不要自造 slug 或 `p_new_001` 这类流水号——自造 id 撞车时 `lint_batch.py --all` 会报「地点 id 冲突」error，merge 会拒绝合并（详见 `batch_template.md`）；**伏笔 id** 同样可留空（`merge` 按 `content` 确定性派生），回收时照抄 `{{OPEN_FORESHADOWS}}` 里的 id，或留空靠内容相似度并回原条目
 - **`places` 必须带 `level`（1–4）与 `branch`（`continent` / `ocean` / `realm`）**，判定口径见 `references/place-taxonomy.md`。这两个字段 merge 不会生成、也不会推导：整批漏写，地点志会退化成平铺、地图分层只剩骨架，而 `validate.py` 只给一条聚合警告。`lint_batch.py` 会为每个缺字段的地点打 warning，当场补
 - **`places[].type` 写地点语义类型**（`city` / `town` / `village` / `market` / `sect` / `cave` / `pass` / `island` / `mountain` / `water`）：决定地图自动配图与节点几何符号从哪类素材 / 形状里挑；L1 不写（由 `branch` 表达）；拿不准就**不写这个键**（写 `""` 空串会被 `lint_batch.py` 报 `place_type_invalid`），merge 后由 `places.py write` 按显式配图素材与地名规则回填；仍看不出、但能归入 10 类之一的地点，可由 agent 回原文判断后写进 `place_levels.overrides.json` 的 `type`（见第 7 步）
-- **分析期不写 `desc`，首现简介写 `out/briefs-NN.json`**：主批次 `entities` / `places` / `concepts` 不再写 `desc`（残留报 warning 并在新式批次 merge 时清理）；本批首次登场的三类条目各写一条首现检查点到 `out/briefs-NN.json`（`ch == first_ch`、`window == [ch, ch]`、`summary` ≤100 字且依据首现批次 10 章内已知信息、`coords ≤ ch` 或省略；同名跨域写 `entity:`/`place:`/`concept:` 前缀），**本批 `first_ch` 落在章段内的条目必须全覆盖**——缺条目或整份 `briefs-NN.json` 缺失，`lint_batch.py` 报 `brief_missing_checkpoint` error、`merge.py` 拒绝合并；用 `lint_batch.py --batch briefs-NN` 自检，merge 自动汇总进 `entity_briefs`。**完整版人物 `desc` 是可选后置步骤**：需要时用 `brief.py profile-pack / profile-apply` 按书根 `bio_targets.json` 目标角色生成（身份定位 + 3–5 件代表事迹 + 末句角色评价，含标点 ≤150 字，避开「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期措辞；角色评价必须依据角色实际行为与阵营定性，如实写其善恶，不套拔高式空话；详见 `references/brief.md`）
+- **分析期不写 `desc`，首现简介写 `out/briefs-NN.json`**：主批次 `entities` / `places` / `concepts` 不再写 `desc`（残留报 warning 并在新式批次 merge 时清理）；本批首次登场的三类条目各写一条首现检查点到 `out/briefs-NN.json`（`ch == first_ch`、`window == [ch, ch]`、`summary` ≤100 字且依据首现批次原文内已知信息、`coords ≤ ch` 或省略；同名跨域写 `entity:`/`place:`/`concept:` 前缀），**本批 `first_ch` 落在章段内的条目必须全覆盖**——缺条目或整份 `briefs-NN.json` 缺失，`lint_batch.py` 报 `brief_missing_checkpoint` error、`merge.py` 拒绝合并；用 `lint_batch.py --batch briefs-NN` 自检，merge 自动汇总进 `entity_briefs`。**完整版人物 `desc` 是可选后置步骤**：需要时用 `brief.py profile-pack / profile-apply` 按书根 `bio_targets.json` 目标角色生成（身份定位 + 3–5 件代表事迹 + 末句角色评价，含标点 ≤150 字，避开「后来 / 后被 / 最终 / 结局 / 其实是 / 真相是」等回收期措辞；角色评价必须依据角色实际行为与阵营定性，如实写其善恶，不套拔高式空话；详见 `references/brief.md`）
 - **实体重要度 `important`（可选布尔）**：对 `entities` 四类（character / org / item / creature）都判，只写布尔 `true` / `false`（缺省等价 `false`），别的值 `lint_batch.py` 报 `entity_important_invalid` error。判定与窗口边界：
   - **判定三问（满足任一即可标 `true`）**：① 主角或贯穿主线的核心同行者/对手，去掉该角色主线明显受损；② 对主线有持续影响的关键势力、关键器物、关键异兽；③ 跨多个篇章反复出场、有独立故事线或推动主线转折（③在本批只能看出苗头时按下一条窗口边界处理）。
-  - **10 章窗口边界**：只看本批 10 章。本批内明确是主角/核心班底的照常标；只在结尾露一面、像伏笔大人物但本批没有实际戏份的**不标**，留给 merge 后的书级复核；不要在早期批次凭印象把不熟角色标 `true`（merge 只并集不撤回，误标无法靠后续 `false` 洗掉）。
+  - **本批原文窗口边界**：只看本批原文（默认最多 10 章，设了 `--batch-chars` 预算时章数更少）。本批内明确是主角/核心班底的照常标；只在结尾露一面、像伏笔大人物但本批没有实际戏份的**不标**，留给 merge 后的书级复核；不要在早期批次凭印象把不熟角色标 `true`（merge 只并集不撤回，误标无法靠后续 `false` 洗掉）。
   - **反例（不标）**：一次性出场、只在他人台词中被提到、纯背景称号/传说、同族批量路人、`aliases` 里混了多个人名的误并复合实体。
   - **命名约定**：`name` 用读者最熟悉的称呼（常用尊号/外号优先于冷僻本名），本名、化名、尊号进 `aliases`（只写专称，泛称不写）；这样全书复核按「正名 + 清洗后别名」合计统计才不会漏掉「正名用本名、正文多称尊号」的角色。
   - **合并与用途**：同一实体多批出现时 `merge` 取「任一为真」（`false` 不覆盖 `true`，书级 `merge_overrides.json` 的 `important` 白名单也并入 true），输出只在为真时保留字段。用途是 merge 后经 `brief.py targets --review` 全书复核、按需 `--approve` 补标，再由 `brief.py targets --from-important` 筛 `character` 写书根 `bio_targets.json`（复核与补标完整流程见 `references/brief.md` §2）；**与首现简介完整性无关**——`important` 为 `false` 或省略的条目照样要写 `out/briefs-NN.json`，也改变不了 `brief_missing_checkpoint` 的判定
@@ -235,7 +235,7 @@ python "<SKILL_DIR>/scripts/migrate_realms.py" --book "output/{书名}"
 
 **并行抽批：长书默认，短书串行**
 
-每批 10 章是**正确性边界**，不是并发边界。100 章 / 20 批以上时把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。只有一个批次时父 agent 自己写，不为委派而委派。
+批界只落在章节边界（默认每批最多 10 章，设了 `--batch-chars` 预算时按字数少装几章），是**正确性边界**，不是并发边界。100 章 / 20 批以上时把批次分给多个子 agent 并行抽取，产物与串行完全一致——实体 id 与别名由 merge 归并；地点 id 不会重映射，必须跨批唯一。只有一个批次时父 agent 自己写，不为委派而委派。
 
 - **先串行第 1 批再分发。** 第 1 批由父 agent 自己写并取权威目录（见上文「写每批之前先取权威目录」），之后其余批次才分派；否则各批各起一套 id，合并期全是别名冲突。
 - **每次派发前刷新目录。** 父 agent 按目标批次重跑 `python "<SKILL_DIR>/scripts/catalog.py" --book "output/{书名}" --before batch-NN --out catalog-batch-NN.md`，产出该批专属的 `catalog-batch-NN.md` 与 `catalog-batch-NN-full.md`（`catalog.py` 从 `--out` 文件名推导 `-full` 索引名），把这一对绝对路径写进任务。目录按批次版本化、不再共享可覆盖文件，避免并发刷新时前一个子 agent 手里的 `catalog-hash` 与文件对不上；子 agent 只读自己那一份。同时跑 `python "<SKILL_DIR>/scripts/failures.py" --book "output/{书名}" hints`：有输出就把这几行（前面批次 lint 犯过的错）附进任务，没有失败记录不用附。
@@ -287,7 +287,7 @@ python "<SKILL_DIR>/scripts/slices.py" --book "output/{书名}" read entities --
 
 主记录默认按「正文全文提及频次高 > 首现章早 > 出现批次早」选（无 `chapters/` 正文时退回批次摘要命中数），`canonical` 可覆盖。每次 merge 还会写 `progress.json`。
 
-**merge 后书级 `important` 复核（可选，建议长书执行）**：逐批抽取只看 10 章，漏标尊号错位角色、误标露面角色都靠这一步兜底——跑 `brief.py --book "output/{书名}" targets --review`（只读，不改动书目录）拿到「已标重要角色（带红旗）」和「未标候选 Top N」两张表，agent 结合全书视角核对别名贡献构成与红旗（必要时问用户），确认要补的角色后跑 `brief.py targets --approve "角色A,角色B"` 写入 `merge_overrides.json` 的 `important`，**重跑一次 `merge.py`** 生效；之后要生成人物生平时再跑 `brief.py targets --from-important` 写 `bio_targets.json`。
+**merge 后书级 `important` 复核（可选，建议长书执行）**：逐批抽取只看本批章段，漏标尊号错位角色、误标露面角色都靠这一步兜底——跑 `brief.py --book "output/{书名}" targets --review`（只读，不改动书目录）拿到「已标重要角色（带红旗）」和「未标候选 Top N」两张表，agent 结合全书视角核对别名贡献构成与红旗（必要时问用户），确认要补的角色后跑 `brief.py targets --approve "角色A,角色B"` 写入 `merge_overrides.json` 的 `important`，**重跑一次 `merge.py`** 生效；之后要生成人物生平时再跑 `brief.py targets --from-important` 写 `bio_targets.json`。
 
 **merge 后复核别名并簇（建议长书执行）**：脚本的别名并簇只拦 `split` 和同批共现，其余靠这一步兜底——类型、首现章这类信号拦不住真误并，还会误伤改名、换形态的同一个角色。merge 收尾会报「别名并簇 N 条」；打开 `merge-log.json` 的 `alias_merges`，每条带两侧的 `type` / `first_ch`。`reason` 为 `shared_alias` / `alias_bucket_evidence` 的是脚本自动并的，逐条看：两侧首现章差得远、别名像普通名词或动作描写（一道血光、一片黑鳞这类）的，用 `seek.py` 回原文确认。`whitelist` 的是以前写进 `merge_overrides.json` 的，抽查一遍。确属误并就在 `merge_overrides.json` 的 `split` 里写下这一对，白名单写错的把那一对从 `merge` 里删掉，然后重跑 merge——atlas 每次整目录重生成，直接改它没用；不写 `split`，这条误并每次重跑都会重现。
 
@@ -412,13 +412,13 @@ python "<SKILL_DIR>/scripts/project.py" --book "output/{书名}" --cutoff 50
 
 所有脚本用同一个 `--book "<书目录>"` 指书；`--out` 多数是**目录**，`catalog.py` 与 `failures.py export` 例外，写的是文件。`--out` 的解析口径全脚本统一：**给了相对路径按当前工作目录解析**，不按书目录；完全不传时才是书目录下的默认位置（`export` 的 `export/`、`project.py` 的 `project-N/` 等）。逐脚本的参数、默认值与子命令不在这里重复：看 `references/cli-contract.md`（由各脚本的参数定义生成）或 `脚本.py --help`。
 
-**批次边界与续跑不是脚本参数**：每批约 10 章、已完成批次跳过，属于执行 agent 的工作方式——读 `progress.json`（由 merge 生成）决定从哪批继续。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
+**批宽由 `chunk.py` 的参数定，续跑不是脚本参数**：默认每批最多 10 章，长章书用 `--batch-chars` / `--batch-chapters` 设定并写进 `chunk_params`（只属于 `chunk.py`，其他脚本不认识）；已完成批次跳过、读 `progress.json`（由 merge 生成）决定从哪批继续，属于执行 agent 的工作方式。预算模式下批号按保留下来的章从 1 顺序编，用 `--range` 从中间切时从 batch-01 起；默认模式按全书章号（`--range ch50-` 从 batch-05 起）。不要把不存在的 `--batch-size` / `--resume` 传给脚本，会报 `unrecognized arguments`。
 
 ***
 
 ## 硬性约束
 
-1. **不要把整本原文塞进上下文。** 抽取由执行 agent 按批（约 10 章）读取 `chapters/` 下的单章文件，写完批次 JSON 就丢弃原文。哪怕用户要求“你先读一遍整本”，也拒绝并解释：百万字读不进上下文，分批才可靠。
+1. **不要把整本原文塞进上下文。** 抽取由执行 agent 按批（本批章段）读取 `chapters/` 下的单章文件，写完批次 JSON 就丢弃原文。哪怕用户要求“你先读一遍整本”，也拒绝并解释：百万字读不进上下文，分批才可靠。
 2. **不要内嵌原文到产物。** `index.html` 只含结构化数据，原文用坐标引用（`ch03:p12`）。
 3. **不要跳过校验。** 数据不合法时 viewer 会崩，用户只会看到白屏。
 4. **不要自己编造人物关系。** 抽取不到就留空，宁可图谱稀疏，也不要幻觉。

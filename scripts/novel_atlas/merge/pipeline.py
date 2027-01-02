@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..attrs_rules import attach_attrs_by_ch, clean_batches, load_rules
-from ..batches import batch_index, batch_sort_key, load_batches
+from ..batches import batch_index, batch_sort_key, load_batches, plan_of
 from ..book import read_meta
 from ..brief_batches import (brief_targets, collect_brief_entries,  # noqa: E402
                              is_legacy_brief_book, read_brief_docs)
@@ -79,20 +79,17 @@ def _write_progress(root, batch_dir, batches, cm, stamp=""):
                 rng = None
         rows.append({"batch": f.stem, "ch_range": rng, "status": status,
                      "at": now if status == "done" else None})
-    # chunk-meta 里有全部章号时，把尚未写出的批次也列为 pending。
-    all_ch = [c.get("ch") for c in (cm.get("chapters") or [])
-              if isinstance(c.get("ch"), int)]
+    # chunk-meta 里有全部章号时，按同一分批划分把尚未写出的批次也列为 pending。
     covered = set()
     for row in rows:
         if row["ch_range"]:
             covered.update(range(row["ch_range"][0], row["ch_range"][1] + 1))
-    for start in range(0, len(all_ch), 10):
-        chunk = all_ch[start:start + 10]
-        if any(ch in covered for ch in chunk):
+    plan = plan_of(cm)
+    for idx, (start, end, _chars) in enumerate(plan.batches, 1):
+        if any(ch in covered for ch in range(start, end + 1)):
             continue
-        idx = start // 10 + 1
         rows.append({"batch": f"batch-{idx:02d}",
-                     "ch_range": [chunk[0], chunk[-1]], "status": "pending", "at": None})
+                     "ch_range": [start, end], "status": "pending", "at": None})
     rows.sort(key=lambda r: batch_sort_key(r["batch"]))
     (root / "progress.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -184,10 +181,10 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
         if errs:
             problems.append((bname, errs))
     if not is_legacy_brief_book(batches, bool(brief_docs)):
-        for bnum, targets in sorted(brief_targets(batches).items()):
+        for bnum, targets in sorted(brief_targets(batches, cm).items()):
             if bnum in brief_nums or not targets:
                 continue
-            errs = _briefs_missing_lint(all_entries, bnum)
+            errs = _briefs_missing_lint(all_entries, bnum, meta=cm)
             if errs:
                 problems.append((f"briefs-{bnum:02d}.json", errs))
     if problems:
@@ -237,7 +234,7 @@ def merge_book(root, *, out="", batches="", title="", author="", genre="未标�
     # 合并阶段的引用索引：旧 id → 最终 id，正名 → 最终 id（歧义不猜）。
     index = EntityIndex.from_name_map(id_map, name_map)
     if rules:
-        n_snap = attach_attrs_by_ch(ents, snap_batches, rules, id_map, name_map)
+        n_snap = attach_attrs_by_ch(ents, snap_batches, rules, id_map, name_map, meta=cm)
         if n_snap:
             print(f"  按章属性快照 {n_snap} 个实体（attrs.rules.txt）")
     rels = merge_relations(batches, index)

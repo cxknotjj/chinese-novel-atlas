@@ -1,7 +1,7 @@
 执行 agent 本地分批抽取用的批次模板：把本批连续的若干章原文变成可校验的 JSON。
 
 - 先取目录：`python "<SKILL_DIR>/scripts/catalog.py" --book "<书目录>" --before batch-XX --out catalog.md`，输出六节依次填下方 `{{REALMS}}` / `{{CATALOG}}` / `{{PLACES}}` / `{{CONCEPTS}}` / `{{OPEN_FORESHADOWS}}` / `{{COLLECTIONS}}`。目录 id 是 merge 将采用的规范 id，后续沿用；同命令写出 `catalog-full.md`；省略条目时标条数，**查不到就 grep 全量索引**并沿用 id。
-- 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已合并 10 章，一次 Read；没有则逐章读 `chapters/`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
+- 本批原文在 `chapters-batch/batch-NN.txt`（chunk 已按分批划分合并整章，一次 Read；没有则逐章读 `chapters/`）。`===== ch-XXXX · 标题 =====` 是分隔行，**不算段落、不是正文**；`pM` 按单章内非空正文行从 1 数，`quote` 只摘正文、不带分隔行。
 - 只写一个**单行** JSON 对象到 `out/batch-XX.json`：不要解释、不要 Markdown 代码块、不要前后缀、不要缩进、不要换行、不要多余空白（示例已压单行，勿照抄换行）。
 
 ## 硬规则
@@ -76,5 +76,5 @@
 - **伏笔不只「悬念」**：承诺、约定、赌约、交易条件、异象、威胁、给了没说用途的东西、「似有所图」都算；每批收尾回看「说了但没做」「提到但没解释」的句子。
 - `battles` 的 `a` / `b` 只能是 `character`，妖兽 / 器物 / 地点都不行；`gap` 仅在双方同体系（同 `family` 且 `power_kind=realm`）时填 `a` 减 `b` 的 `rank` 差，否则 `null` 且 `note` 写「不可比」。
 - 不写 `status` 以外的派生字段；`status` 先填 `planted`/`paid`，最终由 merge 重算。
-- **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成生平用，与 `batch-NN` 同批号同一步产出）：顶层 `{"mentions":[...]}`，**只记录 `character` 人物实体**，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批 10 章内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。
-- **首现简介伴生文件 `out/briefs-NN.json`**（与 `batch-NN` 同批号同一步产出）：顶层 `{"briefs":[...]}`，只为本批首次登场的 entities/places/concepts 各写 `{entity, ch, window:[ch,ch], summary, coords?}`：`ch == first_ch` 且在本批章段、`summary` 依据本批 10 章已知信息、≤100 字且无回收期措辞、`coords ≤ ch` 或省略；同名跨域写 `entity:名字`/`place:名字`/`concept:名字`；分析期不写 `desc`。用 `lint_batch.py --batch briefs-NN` 校验，merge 汇总进 `entity_briefs`。
+- **可选提及伴生文件 `out/mentions-NN.json`**（按阅读进度生成生平用，与 `batch-NN` 同批号同一步产出）：顶层 `{"mentions":[...]}`，**只记录 `character` 人物实体**，每条写 `entity`（id / 派生 id / 正名）、`match`（`name`/`alias`/`disguise`/`title`）、`coords`（段级 `chN:pM` 列表）或 `evidence`（`{coordinate, quote}`，`disguise`/`title` 必填）；泛称不标 `alias`，`name`/`alias` 段内须含截至本批已登记的正名或别名；坐标章号限本批章段内。用 `lint_batch.py --batch mentions-NN` 校验，细则见 `references/brief.md`。
+- **首现简介伴生文件 `out/briefs-NN.json`**（与 `batch-NN` 同批号同一步产出）：顶层 `{"briefs":[...]}`，只为本批首次登场的 entities/places/concepts 各写 `{entity, ch, window:[ch,ch], summary, coords?}`：`ch == first_ch` 且在本批章段、`summary` 依据本批原文已知信息、≤100 字且无回收期措辞、`coords ≤ ch` 或省略；同名跨域写 `entity:名字`/`place:名字`/`concept:名字`；分析期不写 `desc`。用 `lint_batch.py --batch briefs-NN` 校验，merge 汇总进 `entity_briefs`。

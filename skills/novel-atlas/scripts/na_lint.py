@@ -747,7 +747,7 @@ def check_mentions(doc, meta, chapters_dir, records=None, known=None, entities=N
     sub_rep = Report()
     checker = EvidenceChecker(sub_rep, chapters_total=chapters_total,
                               chapters_dir=chapters_dir)
-    rng = batch_range(batch_index) if isinstance(batch_index, int) and batch_index > 0 else None
+    rng = batch_range(batch_index, meta) if isinstance(batch_index, int) and batch_index > 0 else None
     skip_quote_codes = {"evidence_quote_not_found", "evidence_para_mismatch"}
 
     def flush_sub():
@@ -896,10 +896,10 @@ def _missing_brief_msg(targets, batch_index, *, file_missing):
     return head + names + more
 
 
-def check_brief_missing(entries, batch_index, records=None):
+def check_brief_missing(entries, batch_index, records=None, meta=None):
     """本批有首现目标但整份 briefs-NN.json 缺失时的完整性报错。"""
     report = Report()
-    targets = brief_targets_for(entries or [], batch_index)
+    targets = brief_targets_for(entries or [], batch_index, meta)
     if targets:
         report.err("brief_missing_checkpoint",
                    _missing_brief_msg(targets, batch_index, file_missing=True))
@@ -939,7 +939,7 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
     for entry in entries or []:
         if isinstance(entry, dict) and entry.get("id"):
             info_by_id[str(entry["id"])] = entry
-    rng = batch_range(batch_index) if isinstance(batch_index, int) and batch_index > 0 else None
+    rng = batch_range(batch_index, meta) if isinstance(batch_index, int) and batch_index > 0 else None
     seen: set[tuple[str, int]] = set()
     covered: set[tuple[str, int]] = set()
     for bi, item in enumerate(doc["briefs"]):
@@ -1017,7 +1017,7 @@ def check_brief_batch(doc, meta, chapters_dir, records=None, known=None, entries
             seen.add(key)
 
     if isinstance(batch_index, int) and batch_index > 0:
-        missing = [t for t in brief_targets_for(entries or [], batch_index)
+        missing = [t for t in brief_targets_for(entries or [], batch_index, meta)
                    if (str(t["id"]), t["first_ch"]) not in covered]
         if missing:
             err("brief_missing_checkpoint",

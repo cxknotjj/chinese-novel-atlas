@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from ..batches import batch_of_chapter
+from ..batches import BATCH_CHAPTERS, BATCH_CHARS_WARN, build_plan
 from ..book import emit_json, write_meta
 from ..store import atomic_write_text, replace_dir
 from .rules import fallback_split
@@ -22,6 +22,8 @@ CHUNK_PARAMS = (
     ("range", "chapter_range", ""),
     ("min_chars", "min_chars", 300),
     ("forced_mode", "mode", ""),
+    ("batch_chapters", "batch_chapters", BATCH_CHAPTERS),
+    ("batch_chars", "batch_chars", 0),
 )
 
 
@@ -101,21 +103,23 @@ def write_chapters(work_dir, chunks, front, min_chars):
     return records, total, skipped, dropped, ch_dir
 
 
-def write_batch_texts(work_dir, records):
-    """把每批 10 章原文合并成 chapters-batch/batch-NN.txt（供子 agent 一次 Read）。
+def write_batch_texts(work_dir, records, batch_chars=0,
+                      batch_chapters=BATCH_CHAPTERS):
+    """把每批原文合并成 chapters-batch/batch-NN.txt（供子 agent 一次 Read）。
 
     派生文件，不是原文真相：每章正文与 chapters/ch-XXXX.txt 逐字节一致（同样的
     平台换行），章前加 `===== ch-XXXX · 标题 =====` 分隔行——分隔行不算段落、
-    不是正文，pM 仍按单章内非空正文行计。按全书章号分组（batch_of_chapter），
-    与 catalog.py 的批次窗口同一口径。先写临时目录再原子替换整个 chapters-batch/，
-    重切不会留下旧批次文件。没有章节时不落盘、不动旧目录。返回写出的文件数。
+    不是正文，pM 仍按单章内非空正文行计。分批按 `build_plan`（与 catalog.py
+    的批次窗口同一口径）。先写临时目录再原子替换整个 chapters-batch/，重切不会
+    留下旧批次文件。没有章节时不落盘、不动旧目录。返回写出的文件数。
     """
     if not records:
         return 0
     ch_dir = Path(work_dir) / "chapters"
+    plan = build_plan(records, batch_chars, batch_chapters)
     groups = {}
     for r in records:
-        groups.setdefault(batch_of_chapter(r["ch"]), []).append(r)
+        groups.setdefault(plan.of_chapter(r["ch"]), []).append(r)
     tmp_dir = Path(work_dir) / f".chapters-batch.tmp.{os.getpid()}"
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
@@ -135,6 +139,39 @@ def write_batch_texts(work_dir, records):
             shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
     return len(groups)
+
+
+def max_batch_chars(records, batch_chars=0, batch_chapters=BATCH_CHAPTERS):
+    """按划分算最大批次正文；没有章节时为 0。"""
+    plan = build_plan(records, batch_chars, batch_chapters)
+    return max((chars for _start, _end, chars in plan.batches), default=0)
+
+
+def batch_warnings(records, batch_chars=0, batch_chapters=BATCH_CHAPTERS):
+    """分批告警：默认模式的超长警告、设预算后的单章超预算提示。"""
+    if not records:
+        return []
+    plan = build_plan(records, batch_chars, batch_chapters)
+    if batch_chars <= 0:
+        over = [chars for _start, _end, chars in plan.batches if chars > BATCH_CHARS_WARN]
+        if not over:
+            return []
+        return [
+            f"{len(over)} 个批次超过 {BATCH_CHARS_WARN:,} 字（最大 {max(over):,} 字）："
+            "抽取时容易超出模型上下文，可加 `--batch-chars 30000` 重切（批界仍在章节边界）"
+        ]
+    by_ch = {r["ch"]: r for r in records}
+    warns = []
+    for start, end, _chars in plan.batches:
+        if start != end:
+            continue
+        words = by_ch[start].get("words") or 0
+        if words > batch_chars:
+            warns.append(
+                f"ch {start} 单章 {words:,} 字，超过每批预算 {batch_chars:,}，"
+                "已独占一批（批界不切章）；原文章节识别有误可用 `--mode` 重切"
+            )
+    return warns
 
 
 def build_meta(ctx):
@@ -174,6 +211,11 @@ def emit_result(work_dir, meta):
         warns = [f"{meta['chapters_skipped']} 章短于 --min-chars {meta['_min']}，未写入 chapters/、"
                  f"也不会进入抽取（章号见 skipped_chapters）；原文确有短章就加 --min-chars 0 重跑"]
     code = 0 if recs else 1
+    params = meta.get("chunk_params") or {}
+    batch_chars = params.get("batch_chars", 0)
+    batch_chapters = params.get("batch_chapters", BATCH_CHAPTERS)
+    max_chars = max_batch_chars(recs, batch_chars, batch_chapters)
+    warns = warns + batch_warnings(recs, batch_chars, batch_chapters)
     emit_json("chunk", work_dir, code,
               status="needs_attention" if not recs else None,
               source=meta["source"], encoding=meta["encoding"],
@@ -186,8 +228,17 @@ def emit_result(work_dir, meta):
               total_chars=meta["total_chars"], volume_count=meta["volume_count"],
               has_front_matter=meta["has_front_matter"],
               renumbered_chapters=meta["renumbered_chapters"] or None,
+              batch_chars=batch_chars, max_batch_chars=max_chars,
               chapters=recs, warnings=warns or None)
     return code
+
+
+def _batch_text_note(batch_chars, batch_chapters, max_chars):
+    if batch_chars <= 0 and batch_chapters == BATCH_CHAPTERS:
+        return f"每批 {BATCH_CHAPTERS} 章合并"
+    if batch_chars <= 0:
+        return f"每批 ≤{batch_chapters} 章合并，最大 {max_chars:,} 字"
+    return f"每批 ≤{batch_chapters} 章且 ≤{batch_chars:,} 字合并，最大 {max_chars:,} 字"
 
 
 def print_report(ctx, meta, ch_dir):
@@ -198,6 +249,8 @@ def print_report(ctx, meta, ch_dir):
     min_chars = ctx["min_chars"]
     front = ctx["front"]
     name, desc = ctx["name"], ctx["desc"]
+    batch_chars, batch_chapters = ctx["batch_chars"], ctx["batch_chapters"]
+    batch_warns = batch_warnings(records, batch_chars, batch_chapters)
 
     if ctx["quiet"]:
         print(f"{name}\t{len(records)}\t{total}")
@@ -207,6 +260,8 @@ def print_report(ctx, meta, ch_dir):
         elif dropped:
             print(f"⚠ {skipped} 章短于 --min-chars {min_chars} 未写入，"
                   f"章号见 chunk-meta.json 的 skipped_chapters", file=sys.stderr)
+        for w in batch_warns:
+            print(f"⚠ {w}", file=sys.stderr)
         return
 
     print(f"编码        {ctx['enc']}")
@@ -232,7 +287,11 @@ def print_report(ctx, meta, ch_dir):
         print(f"前言        front-matter.txt（{len(re.sub(chr(92) + 's', '', front))} 字）")
     print(f"输出        {ch_dir}")
     if ctx.get("batch_texts"):
-        print(f"批次原文    {ctx['batch_texts']} 个（chapters-batch/batch-01.txt …，每批 10 章合并）")
+        mx = max_batch_chars(records, batch_chars, batch_chapters)
+        print(f"批次原文    {ctx['batch_texts']} 个（chapters-batch/batch-01.txt …，"
+              f"{_batch_text_note(batch_chars, batch_chapters, mx)}）")
+        for w in batch_warns:
+            print(f"⚠ {w}")
     if dropped and records:
         print()
         print(f"⚠ {skipped} 章不足 --min-chars {min_chars} 字，未写入 chapters/：")

@@ -198,11 +198,11 @@ def main():
             rows.append({"batch": bpath.name, "errors": len(errs), "warnings": len(warns)})
         # 本批有首现条目但整份 briefs-NN.json 缺失：非 legacy 书直接报 error。
         if not is_legacy_brief_book(pairs, bool(bfiles)):
-            for bnum, targets in sorted(brief_targets(pairs).items()):
+            for bnum, targets in sorted(brief_targets(pairs, meta).items()):
                 if bnum in seen_bnums or not targets:
                     continue
                 records = []
-                errs = check_brief_missing(all_entries, bnum, records)
+                errs = check_brief_missing(all_entries, bnum, records, meta)
                 if errs:
                     fname = f"briefs-{bnum:02d}.json"
                     log.append(fname[:-5], None, records)

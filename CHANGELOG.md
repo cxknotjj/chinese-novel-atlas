@@ -2,6 +2,18 @@
 
 本文件在**仓库根**，记录 `scripts/` 与 `skills/novel-atlas/` 的行为变更；安装包内不附带。
 
+## 4.65.0 — 2027-01-02
+
+**切批支持字数预算：`chunk.py` 新增 `--batch-chars` / `--batch-chapters`，默认仍是每批最多 10 章、不限字数；批界只落在章节边界（issue #3）。**
+
+- `scripts/novel_atlas/batches.py`：新增 `BATCH_CHARS_WARN = 80000`、`build_plan` / `plan_of` / `BatchPlan`——按 `chunk_params.batch_chapters`（默认 10）与 `batch_chars`（默认 0 不限）算分批划分；`batch_chars > 0` 时按章序整章贪心装批、单章超预算独占一批、批号从 1 顺序编，`= 0` 时按全书章号公式（`--range ch50-` 仍从 batch-05 起）；缺 `chunk_params` 或缺键按默认值。`batch_range` / `batch_of_chapter` 增可选 `meta`。
+- `scripts/chunk.py`：新增 `--batch-chars N`（每批正文非空白字符上限，默认 0，负数退出 2）与 `--batch-chapters N`（每批最多章数，默认 10，最小 1，否则退出 2）；两者登记进 `CHUNK_PARAMS`，默认 `chunk_params` 为六键。终端「批次原文」行按参数显示三种文案；默认模式有批次超过 80,000 字时给出警告并建议加 `--batch-chars`；设预算后某章正文长于批次预算独占一批时给出提示；两条都进 `--json` 的 `warnings`，`--json` 固定新增 `batch_chars`、`max_batch_chars`。
+- `scripts/novel_atlas/chunking/write.py`：`write_batch_texts` 按 `build_plan` 分组；不加参数时 `chapters/`、`chapters-batch/` 与本版前逐字节一致。
+- **读方接上同一划分**：`lint.py`（`check_mentions`、`check_brief_batch`、`check_brief_missing`）、`brief_batches.py`、`catalog.py::_window`（传 `book` 时读 `chunk-meta.json`，预算模式下不存在的批号无窗口）、`attrs_rules.py`（兜底章段）、`merge/pipeline.py`（待抽批次改用 `plan_of(cm)`，删除内联按位置切片；有 `--min-chars` 跳章的书 `progress.json` 与 `chapters-batch/` 同口径）。
+- **文档**：`analyze.md`、`brief.md`、`batch_template.md`、`WORKFLOW.md`、`README.md`、`docs/功能文档.md`、`docs/ARCHITECTURE.md`、`contracts.py` 的「每批 10 章」规则句改为不依赖固定批宽；`analyze.md` 补 `--batch-chars` / `--batch-chapters` 用法与扩章重切口径（照抄 `chunk_params`，换参数等于全书重抽）；`sync_docs.py --write` 更新 `schema.md`、`cli-contract.md` 生成块。
+- **测试**：`tests/test_batch_text.py` 新增划分纯函数、命令行分批/参数校验/续切前缀、两条警告共 14 例；新增 `tests/test_batch_plan_readers.py`（brief_batches / lint / catalog / attrs_rules / merge progress 契约 11 例 + 4 章小书按 2 章一批走完 `lint_batch --all` / `catalog` / `merge` 的端到端 1 例）；`test_chunk_legado.py` 默认与非默认 `chunk_params` 断言更新为六键。
+- **升级注意**：回退到旧版后，用过 `--batch-chars` 或改过 `--batch-chapters` 的书不能继续用（旧版固定按 10 章分组会与已写批次错位）；默认参数的书可直接回退。方案见 `design/scripts/20270102-chunk-char-budget-batches.active.md`。
+
 ## 4.64.0 — 2027-01-01
 
 **实体误并不加护栏，交给 merge 后复核：merge 收尾报别名并簇条数，`merge-log.json` 的并簇条目带两侧类型与首现章，复核步骤写进 analyze.md（bug #97）。**

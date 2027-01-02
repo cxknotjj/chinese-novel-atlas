@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .batches import batch_index, batch_range
+from .batches import batch_index, batch_range, plan_of
 from .collections import LAYOUT_ATTR_KEYS
 
 RULES_FILE = "attrs.rules.txt"
@@ -149,18 +149,20 @@ def clean_batches(batches, rules):
     return out
 
 
-def _batch_ch_range(name, batch):
+def _batch_ch_range(name, batch, plan=None):
     chapters = [c.get("ch") for c in (batch.get("chapters") or [])
                 if isinstance(c.get("ch"), int)]
     if chapters:
         return min(chapters), max(chapters)
     idx = batch_index(name)
     if idx is not None:
-        return batch_range(idx)
+        rng = plan.range(idx) if plan is not None else batch_range(idx)
+        if rng is not None:
+            return rng
     return None, None
 
 
-def derive_attrs_by_ch(batches, rules, id_resolver):
+def derive_attrs_by_ch(batches, rules, id_resolver, meta=None):
     """从批次序列派生 `{final_id: {str(ch): attrs_snapshot}}`。
 
     `batches` 为 `[(文件名, JSON 对象)]`，按传入顺序（批次序）处理。
@@ -170,10 +172,11 @@ def derive_attrs_by_ch(batches, rules, id_resolver):
     """
     if not rules:
         return {}
+    plan = plan_of(meta) if meta is not None else None
     known = defaultdict(dict)
     snaps = defaultdict(dict)
     for name, batch in batches:
-        bstart, bend = _batch_ch_range(name, batch)
+        bstart, bend = _batch_ch_range(name, batch, plan)
         for e in (batch.get("entities") or []):
             if not isinstance(e, dict):
                 continue
@@ -198,7 +201,7 @@ def derive_attrs_by_ch(batches, rules, id_resolver):
     return {eid: nodes for eid, nodes in snaps.items() if nodes}
 
 
-def attach_attrs_by_ch(ents, batches, rules, id_map, name_map):
+def attach_attrs_by_ch(ents, batches, rules, id_map, name_map, meta=None):
     """派生并挂到实体 `attrs_by_ch`，同时把 `attrs` 对齐为最新快照；返回实体数。"""
     if not rules:
         return 0
@@ -217,7 +220,7 @@ def attach_attrs_by_ch(ents, batches, rules, id_map, name_map):
             return index.resolve(nm)
         return None
 
-    snaps = derive_attrs_by_ch(batches, rules, resolver)
+    snaps = derive_attrs_by_ch(batches, rules, resolver, meta)
     count = 0
     for e in ents:
         nodes = snaps.get(e["id"])

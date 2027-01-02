@@ -722,7 +722,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - **`entity_mentions`**（list）：来自 `out/mentions-NN.json` 经 `merge.py` 聚合的段落级人物提及索引（**只含 character**），形如 `[{"entity": "e_xxx", "items": [{"match": "name", "confidence": "high", "coords": ["ch12:p3"]}]}]`；只存坐标与匹配类型，不存正文。覆盖批号记在 `meta.entity_mention_batches`。`entity` 已映射到 merge 最终实体 id。此域属 `store.NON_WEB_SLICES`，**不注入页面**；`project.py` 投影时坐标裁到 `ch <= cutoff`。
 - **`entity_briefs`**（list，atlas 切片含首现单章与 50 章检查点，按 `(entity, ch)` 排序，末尾附带 `{entity, desc}` profile 记录；`entity` 可指向 entities / places / concepts）：
   - `entity`（最终实体/地点/概念 id）、`ch`（窗口终点章）、`window`（`[from, to]`）；
-  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件）。首现检查点由分析期 `out/briefs-NN.json` 产出（`ch == first_ch`、`window == [ch, ch]`、≤100 字、依据首现批次 10 章内已知信息），经 `merge.py` 汇总；50 章检查点由 `brief.py apply` 写入。检查点都**不写入条目 `desc`**；投影时简介按进度三档取 ≤cutoff 的最后一条 `summary` 或越过最后检查点后的 profile 完整版，没有检查点的条目退回全书视角 `desc`；
+  - `summary`：该窗口内「经历了什么」的叙事概要（首现检查点只写首次登场时已知的信息；不含原文 `quote` / 结构化事件）。首现检查点由分析期 `out/briefs-NN.json` 产出（`ch == first_ch`、`window == [ch, ch]`、≤100 字、依据首现批次原文内已知信息），经 `merge.py` 汇总；50 章检查点由 `brief.py apply` 写入。检查点都**不写入条目 `desc`**；投影时简介按进度三档取 ≤cutoff 的最后一条 `summary` 或越过最后检查点后的 profile 完整版，没有检查点的条目退回全书视角 `desc`；
   - `coords`：可选，只存相关段落号 `chN:pM`（章号 ≤ `ch`），不存正文。
   - 书根 `<book>/entity_briefs.json` 为混合数组：检查点记录 + 人物档案 profile 记录 `{entity, desc}`（character，`desc` ≤150 字），由 `brief.py profile-apply` 写入；该命令还可同时接收 50 章 `briefs` 数组把检查点一起原子写回（单章首现检查点报 `brief_first_checkpoint_reserved`）。`merge.py` 读回书根，并按 `out/briefs-NN.json` 合并首现检查点（保留 profile 与已有检查点），检查点按 `id_map` / 地点规范名 / 概念 `(kind, 正名)` 重映射，profile 覆盖 `entities[].desc`，两者一起写回 `entity_briefs` 切片。`project.py`（`cutoff.py::filter_data`）与页面 `cutForReader` 把检查点按 `ch <= cutoff` 裁、只在 `c ≥ chₙ` 时放行该实体的 profile 记录，并按三档规则替换 entities / places / concepts 的 `desc`（`_text_safety.desc = "safe"`）；`c < chₙ` 的冻结副本不含完整版简介文本。
   - 书根可选 `bio_targets.json`（schema `bio-targets/1`，`entities` 数组）限定可生成生平/完整版介绍的目标角色；未建立时不限制。
@@ -750,7 +750,7 @@ silent = 当前章 - last_mention_ch  多久没管它   ← 判定用这个
 - 常见属性种子：`references/attrs.rules.seed.txt`（`# attrs-rules/1` 格式）；第 2.6 步复制为书级 `attrs.rules.txt`，删掉本书不适用键、增补本书专有键后落盘。
 - 解析报错带行号（首行不对、未知节、重复节/键、跨节重复键、`=` 别名写法等）；旧 `attrs.rules.json` 不再读取，若书里只有旧文件会报错提示迁移。
 - 建立时机：analyze 第 2.6 步（抽取之前，整本只做一次），按本书设定起草小词表，一个概念只定一个名字，不从批次观察 dump 键；新键只能由父 agent / 人改规则文件登记。详见 `references/analyze.md`。
-- merge 阶段：批次实体 `attrs` 进入 `absorb()` 前剔除临时键与未声明键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次区间（每批 10 章）下界近似，不是精确首现章。
+- merge 阶段：批次实体 `attrs` 进入 `absorb()` 前剔除临时键与未声明键；随后按批次顺序派生实体 `attrs_by_ch`（章号 → 该章可知的规范键快照，同键新值覆盖旧值），并把最终 `attrs` 对齐为最新快照。精度为批次章段下界近似，不是精确首现章。
 - 页面按进度展示复用既有 `attrs_by_ch` 机制：`cutoff.py::_text_at` 与前端 `textAt` 取 `<= cutoff` 最大章号的快照；无规则书时 merge 不写 `attrs_by_ch`、行为与产物不变。`catalog.py` 在有规则文件时把「属性键约定」（规范键全量列表 + 临时键列表）附在「已登场实体目录」末尾。
 
 ***
@@ -777,7 +777,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `aliases` | list[str] | — | 专称（本名 / 尊号 / 专属外号）；身份、职务、外貌、类别泛称不要写 |
 | `collection` | list[str] | — | 所属图鉴 id（可多个；见 catalog 的图鉴契约块） |
 | `attrs` | object | — | 属性 |
-| `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（批次 10 章粒度） |
+| `attrs_by_ch` | object | — | 章号 → 该章可知的属性快照（按批次粒度） |
 | `lore` | object | — | 后期补充，配合 lore_by_ch 按章裁掉 |
 | `lore_by_ch` | object | — | 章号 → 该章可知文本 |
 | `first_ch` | int | ✓ | 文本首次出现章，不是条目建立章 |
@@ -884,7 +884,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 ### 提及批次 `out/mentions-NN.json`（可选，与 batch-NN 同批号）
 
 顶层为 `{"mentions": [...]}`。只记录 character 人物实体；泛称不得标 `match: alias`；
-`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。
+`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批章段范围内。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -903,7 +903,7 @@ batch 是 merge 的输入，不是最终产物；字段语义与写作要求见 
 | `entity` | `ref` | ✓ | 实体 / 地点 / 概念引用；同名跨域写 `entity:名字` / `place:名字` / `concept:名字`，其余见下方「引用字段」的 `briefs[].entity` |
 | `ch` | `int` | ✓ | 等于该条目 first_ch，且落在本批章段内 |
 | `window` | `list[int]` | ✓ | 固定 `[ch, ch]`（单章首现检查点） |
-| `summary` | `str` | ✓ | 依据首现批次 10 章内已知信息，≤100 字，无回收期措辞 |
+| `summary` | `str` | ✓ | 依据首现批次原文内已知信息，≤100 字，无回收期措辞 |
 | `coords` | `list[str]` | — | 段级坐标 `chN:pM`，只写 ≤ ch 或省略 |
 
 <!-- END batch-contract -->
