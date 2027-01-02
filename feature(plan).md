@@ -4,5 +4,4 @@
 
 | 序号 | 功能标题 | 优先级 | 关联功能 | 详情 | 涉及的文件 | 决断结果 |
 | -- | ---- | --- | ---- | -- | ----- | --- |
-
-（暂无待实现功能；已完成项见 `design/` 下的 ACTIVE 方案与 git 历史。）
+| 6 | 报告层增加「主线伏笔地图」 | 中 | 伏笔台账（`foreshadows`）、拆书报告 / 对比输出 | 参考 Oh Story 拆文的定性「伏笔跨章表」：在全量伏笔台账之上，另给一张面向读者/写作者的主线伏笔地图，只挑跨章且重要的长线伏笔（候选口径：`payoff_ch` 或 `last_mention_ch` 比 `plant_ch` 晚若干章，结合已有 `importance` / `thread` 排序），列埋设章、回收章或最后提及章、状态（已回收/未回收等）、埋下什么悬念。定位是报告/展示层的可读摘要，不是新台账：不改抽取契约、不新增 `kind`/主线字段、不改变回收率分母，也不替代逐条复核。待定：由 `compare.py` / 报告导出 / 查看器哪一处产出；只收「跨 2 章以上主线」的具体判定与阈值（`importance` 阈值、`thread` 聚合还是跨度下限）；是否只给完整书；与 `paid_rate` / 成熟回收率的展示关系 | `scripts/compare.py`、`scripts/novel_atlas/export/`、`skills/novel-atlas/references/compare.md`、`template/80-analysis.js`（若在查看器展示）、`tests/` | 待定（未建方案；来源：伏笔回收口径 WIP 的复盘，2027-01-02 用户要求登记） |
