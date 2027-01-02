@@ -93,11 +93,11 @@
 | 钩子证据形态 | 模型只写 `hook_p`（int，章内段落号）；merge 按原文回填 `hook_evidence: {coordinate, quote}` 并去掉 `hook_p` | 不花输出 token，引文 100% 原文截取，无抄写/幻觉；最终档案沿用既有 `{coordinate, quote}` 证据形态 | 模型直接写 `{coordinate, quote}`（浪费输出、可能抄错）；拆成 `hook_coordinate` + `hook_quote` 两个顶层字段（异形，冗余） |
 | 回填引文长度 | 截断至 ≤120 字（取该段前 120 字） | 与现有证据 `quote` 上限一致，避免长段撑大 `chapters.json` | 整段全文（文件变大）；让模型概括（回到幻觉问题） |
 | 章末位置校验 | `hook_p` 越界/非整数为 error；不在最后 3 段为 warning；缺 `hook_p` 不强制 | 段号和总段数都在手，可客观检查「章末」；warning 不误伤横跨多段的收尾场景 | 不做位置校验（退回靠模型自觉）；位置不对直接 error（收尾场景跨多段会误杀） |
-| 查看器是否展示钩子证据 | 待 grill：在章节面板钩子区显示原文引文，或只写入档案不显示 | 展示能体现可溯源价值，但要改模板并做渲染验收 | — |
+| 查看器是否展示钩子证据 | 方案 A：展示。章节详情面板的「章末钩子」区显示 `原文（chN:pM）：quote`（按现有面板样式），无证据/旧书不显示 | 可溯源要能直接看到，产品价值才落地；改动仅限模板章节面板 | 方案 B（只写进档案不显示，界面无感知） |
 
 ## 5. 影响范围、风险与回滚
 
-- 影响：`scripts/batch_template.md`、`scripts/novel_atlas/contracts.py`、`scripts/novel_atlas/lint.py`、`scripts/novel_atlas/diagnostics.py`（新增 hook_p 码）、`scripts/novel_atlas/merge/chapters.py` 与 `merge/pipeline.py`（传入 `chapters_dir` 回填证据）、`scripts/compare.py`、`scripts/novel_atlas/export/common.py`、`template/80-analysis.js`（公式；若展示证据还含 `template/viewer.html` 与样式）、`skills/novel-atlas/references/schema.md`（生成块 + 最终档案章节字段表）、`skills/novel-atlas/references/compare.md`、相关测试、`CHANGELOG.md`、`VERSION`（按发布规则）。
+- 影响：`scripts/batch_template.md`、`scripts/novel_atlas/contracts.py`、`scripts/novel_atlas/lint.py`、`scripts/novel_atlas/diagnostics.py`（新增 hook_p 码）、`scripts/novel_atlas/merge/chapters.py` 与 `merge/pipeline.py`（传入 `chapters_dir` 回填证据）、`scripts/compare.py`、`scripts/novel_atlas/export/common.py`、`template/80-analysis.js`（公式钩子率 + 章节面板展示证据）、`template/viewer.html`（如需新节点/样式，按 `template/README.md` 约定）、`skills/novel-atlas/references/schema.md`（生成块 + 最终档案章节字段表）、`skills/novel-atlas/references/compare.md`、相关测试、`CHANGELOG.md`、`VERSION`（按发布规则）。
 - 保持不变：既有 schema 字段与类型不变（只新增可选 `hook_p` / `hook_evidence`）、`lint_batch` 既有错误码不变（只新增 hook_p 专用码）、存量数据的 tension 值、其它节奏/伏笔指标。
 - 主要风险：
   - 三处实现漂移 → 同一组章节夹具在 Python 两处与 JS 一处断言同值。
@@ -115,6 +115,7 @@
 | 单元 · 公式 | 新增用例：同一章节夹具覆盖 `hook` 空 / 非空 × `hook_type` ∈ {悬念, 无, 缺失, 空值}，断言 `compare.metrics()["hook_rate"]` 与 `export.common.hook_rate()` 同值 | 仅 `hook` 非空且 `hook_type` 为非「无」五类枚举时计入；「无」/缺失/空值/非法均不计（方案 B） | 待验证 |
 | 单元 · JS 同步 | 用同一夹具在构建后的模板/页面上检查钩子率显示，或静态断言公式与 Python 一致 | 三处同值 | 待验证 |
 | 单元 · 钩子证据 | 夹具：`hook_p` 为 0 / 非整数 / 超段数 → error；不在最后 3 段 → warning；`hook` 有文本缺 `hook_p` 不报错；merge 回填 `hook_evidence`，quote 为该段前 ≤120 字并移除 `hook_p`；旧批次无 `hook_p` 产物不变 | 与第 4 节口径一致；分隔行不计段数 | 待验证 |
+| 查看器渲染 | 构建页面打开章节详情：有 `hook_evidence` 的章节在「章末钩子」区多一行 `原文（chN:pM）：quote`；无该字段的旧书/无钩子章布局不变；按 `template/README.md` 做构建后肉眼截图验收 | 样式与现有面板一致，旧数据不破版 | 待验证 |
 | 文档 / 生成块 | `sync_docs.py --check`；`tests/test_batch_input_docs.py`（模板 ≤15,000 字节）；`tests/test_contract_docs.py`（`hook_p` 进批次契约表且模板示例含该键） | 全绿 | 待验证 |
 | 真实书回归 | 改动前后对 `output/遮天`、`output/蛊真人`、`output/凡人修仙传` 跑 `compare.py`（临时输出目录）；用 demo 数据计算钩子率 | 仅钩子率按新口径变化（demo 100%→约 96.1%，遮天 98/100→91/100），其它指标不变；旧书无 `hook_p`，merge 产物不变 | 待验证 |
 | 全量门禁 | `.venv/Scripts/python.exe -m unittest discover -s tests`；`release_check.py` | 全绿 | 待验证 |
@@ -130,4 +131,5 @@
 - 2027-01-02：用户选 B 作为缺省 `hook_type` 口径：钩子率分子要求 `hook` 非空且 `hook_type` 为非「无」五类枚举；缺失、空值、非法、「无」均不计。方案 A（缺省按有钩）被否。用户同时确认 tension 判定标准 1A。`hook` 非空但 type=无 是否加 lint 仍待定（第 4 节关键决策表）。
 - 2027-01-02：用户指出不算钩子时两字段可以不写；核实 `hook` / `hook_type` 在 contracts 均可选、`lint.py:488-493` 不要求必填、`merge/chapters.py:53-54` 落档时会把缺失的 `hook_type` 归一为「无」。采纳：模板规则写「不算钩子时两字段都省略」；落档后档案里仍是 `hook_type: "无"`（既有归一行为，不改 merge）。
 - 2027-01-02：用户选 A 作为 lint 提示方案：不为 `hook` 与 `hook_type` 不一致加 lint 校验/警告，只靠模板规范约束；方案 B（warning）与 C（error）被否。
-- 2027-01-02：用户追加需求：给 hook 增加章末段落证据。经讨论否决「模型直接写 {coordinate, quote}」（浪费输出 token、可能抄错）；确定由模型只写段落号、脚本按原文回填。用户定三点：① 字段用 `hook_p`（int，章内非空行段号），merge 落档生成 `hook_evidence` 并移除 `hook_p`；② 回填 quote 截断至 ≤120 字；③ 加校验：段号非法 error、不在最后 3 段 warning，缺失 `hook_p` 不强制。查看器是否展示该证据待定。
+- 2027-01-02：用户追加需求：给 hook 增加章末段落证据。经讨论否决「模型直接写 {coordinate, quote}」（浪费输出 token、可能抄错）；确定由模型只写段落号、脚本按原文回填。用户定三点：① 字段用 `hook_p`（int，章内非空行段号），merge 落档生成 `hook_evidence` 并移除 `hook_p`；② 回填 quote 截断至 ≤120 字；③ 加校验：段号非法 error、不在最后 3 段 warning，缺失 `hook_p` 不强制。查看器展示后续在下一轮敲定。
+- 2027-01-02：用户确认回填引文按 ≤120 字截断；查看器方案选 A：在章节面板钩子区展示原文证据（chN:pM + 引文）。
