@@ -1,4 +1,4 @@
-# 补张力锚点与钩子判定口径，钩子率排除 hook_type=「无」
+# 补张力锚点与钩子判定口径，钩子率排除「无」并给钩子加段落证据
 
 | 项 | 内容 |
 |---|---|
@@ -13,7 +13,7 @@
 >
 > issue #4 其二：钩子率 = `hook` 非空章数 / 总章数。样本 94/94 章 `hook` 非空，其中 2 章 `hook_type` 标的是「无」但 `hook` 文本非空，照样被算作有钩子；公开 Demo 里 2443 章样本钩子率同样是 100%。「什么程度算钩子、必须落在章末什么位置、普通『未完待续』算不算」都没有判定标准。建议：公式至少排除 `hook_type=无`；进一步可以给钩子加强度分级，或要求 hook 带章末坐标/引文证据，并明确「无钩子留空」的判定例子。
 
-补充：issue 来自 94 章、单章约 9,300 字样本的复核（与 issue #3 同一本书）。本仓库把 issue #4 拆为两份 WIP，本份处理抽取期的张力锚点与钩子口径（含钩子率公式），伏笔回收口径见 `design/scripts/20270102-foreshadow-payoff-metric.wip.md`。张力锚点与钩子口径已由 grill 敲定，待确认剩余非目标后进入编码。
+补充：issue 来自 94 章、单章约 9,300 字样本的复核（与 issue #3 同一本书）。本仓库把 issue #4 拆为两份 WIP，本份处理抽取期的张力锚点与钩子口径（含钩子率公式），伏笔回收口径见 `design/scripts/20270102-foreshadow-payoff-metric.wip.md`。张力锚点与钩子口径已由 grill 敲定；用户同日追加「给 hook 加章末段落证据（模型只写段号，脚本按原文回填引文）」需求，形态与校验已敲定，仅查看器是否展示待定。
 
 ## 2. 目标与边界
 
@@ -22,14 +22,15 @@
 - 在抽取模板与契约文档中给出 tension 的锚点分档与典型场景，让同一本书的曲线可解释、跨书可比。
 - 定义什么算章末钩子（判定标准与「无钩子」的处理），让 `hook` / `hook_type` 的填写规则一致。
 - 三处钩子率实现（`compare.py`、`export/common.py`、`template/80-analysis.js`）统一为同一公式：`hook` 非空且 `hook_type` 为非「无」五类枚举。
+- 为钩子加可溯源证据：模型只写章内段落号 `hook_p`（整数），落档时按 `chapters/` 原文回填 `hook_evidence: {coordinate, quote}`，`quote` 截断至 ≤120 字；`lint_batch` 校验段号合法与章末位置。
 - 指标表、字段说明与代码行为同源，不出现文档写一套、代码算另一套。
 
 **非目标**
 
 - 不把 tension 拆成冲突强度 / 悬念未决 / 情绪强度 / 推进速度四维子分（schema 扩展另立方案）。
 - 不改伏笔回收率、thread 口径与跨批复核（另一份 WIP）。
-- 不给 hook 新增章末坐标/引文证据字段，不做钩子强度分级。
-- 不新增或修改 `lint_batch` 的 hook 校验（`hook` 有文本但 `hook_type` 为「无」/缺失/非法只靠模板规范，不报 warning/error）。
+- 不做钩子强度分级。
+- 除 `hook_p` 段号与章末位置外，不新增其他 lint 校验：`hook` 有文本但 `hook_type` 为「无」/缺失/非法仍只靠模板规范；`hook` 有文本但没写 `hook_p` 也不强制报错。
 - 不回改存量书的 tension 分数，不重抽既有书。
 
 ## 3. 现状、根因与证据
@@ -52,6 +53,7 @@
 1. 文档与契约：`scripts/batch_template.md` 增加 tension 分档锚点与钩子判定说明（短表）；`scripts/novel_atlas/contracts.py` 的字段描述补锚点摘要，跑 `scripts/sync_docs.py --write` 更新 `schema.md` 生成块，不手写两份。模板体积受 `tests/test_batch_input_docs.py` 的 15,000 字节上限约束（当前 8,162）。
 2. 指标公式：三处钩子率实现统一为：`hook` 文本非空**且** `hook_type` 是非「无」的五类枚举之一（悬念 / 反转 / 冲突 / 危机 / 爽点）；显式「无」、缺失、空值、非法值均不计（方案 B，已拍板）。Python 两处共享测试夹具；模板 JS 用同一组数据做页面验证。
 3. 指标说明：`schema.md` 与 `compare.md` 的公式行写明排除「无」，`CHANGELOG` 注明口径变更会让既有书与 demo 的钩子率数字下降，避免被当成回归。
+4. 钩子证据：`contracts.py` 的批次 `chapters` 新增可选 `hook_p`（int，章内第几个非空正文行）；`batch_template.md` 示例与规则写清；`lint.py` 的章节检查校验 `hook_p` 范围（error）与章末位置（warning）；`merge/chapters.py`（pipeline 已有 `chapters_dir`）按 `chapters/ch-XXXX.txt` 的非空行取第 `p` 段生成 `hook_evidence: {coordinate: "chN:pM", quote: 段文本前 120 字}`，落档后不再保留 `hook_p`。`schema.md` 最终档案章节字段表补 `hook_evidence`。
 
 ### tension 锚点（已拍板，待写进模板与契约描述）
 
@@ -69,11 +71,13 @@
 
 分布自检（已拍板，采用方案 A，只写进模板、不加 lint 警告）：抽取 agent 写完本批 `chapters` 后回看 tension 分布——一批 10 章里若绝大多章 ≥0.7，或出现多章 ≥0.9，且不是连续大战/卷末高潮，就复核是不是把热闹、爽感、信息量当成了紧绷，修正后再提交；确认确为连续高潮则保留原分，不做机械分摊。
 
-### 钩子判定与钩子率（判定标准、公式、lint 均已拍板）
+### 钩子判定、钩子率与钩子证据（判定标准、公式、证据、校验均已拍板）
 
 判定标准（用户选 A；不算钩子的写法经用户确认改为省略两字段）：钩子必须落在本章最后 1–2 段或最后一个场景的收尾，留下让读者想点下一章的未决拉扯。算钩子：未解决的危机或威胁；突发反转、真相或身份揭露；新谜团或关键信息悬置；正面对抗被打断、胜负未出；刚做的决定带来迫近后果。不算钩子：本章矛盾已收束且收尾平静；纯总结、抒情、后记式收尾；只写「下一章将……」的预告旁白；日常寒暄或普通赶路结尾——此类 `hook` 与 `hook_type` 两个字段都省略不写（两字段均为可选，`merge/chapters.py:53-54` 落档时会把缺失的 `hook_type` 归一为「无」、lint 不要求必填）。写法：从章末原文概括、≤30 字、不写「欲知后事如何」类套话，章中段悬念不算章末钩子。
 
 钩子率公式（用户选 B）：`hook` 文本非空且 `hook_type` ∈ {悬念, 反转, 冲突, 危机, 爽点} 才计入分子；`hook_type` 为「无」、缺失、空值、非法值都按无钩处理。与现状的差异：demo 有 95 章 `hook` 非空但 `hook_type=无`，按此口径不再计入。
+
+钩子证据（已拍板，用户追加）：`chapters` 新增可选 `hook_p`（int，本章第几个非空正文行，从 1 数；不算钩子时同样省略）；模型不写引文。`lint_batch`：`hook_p` 不是整数 / <1 / 超过本章段数 → error；`hook_p` 不在最后 3 段（`p < 总段数 - 2`）→ warning「确认是否章末钩子」（最后场景跨多段时只提示不阻断）；`hook` 有文本但缺 `hook_p` 不报错。落档：`merge` 读 `chapters/ch-XXXX.txt` 的非空行（与 `EvidenceChecker.chapter_lines` 同口径），取第 `p` 段生成 `hook_evidence: {"coordinate": "chN:pM", "quote": 该段前 ≤120 字}`，并移除 `hook_p`；`quote` 由脚本从原文截取，不经过模型，无幻觉或抄写误差。旧书没有 `hook_p`，产物不变。
 
 ### 关键决策
 
@@ -85,17 +89,23 @@
 | tension 是否拆四维子分 | 待 grill；当前倾向不做 | 会牵动 schema / lint / merge / viewer / compare 全链路，且收益未证 | — |
 | 钩子判定标准 | 方案 A：限定章末最后 1–2 段/最后一个场景的收尾；列出五类算钩子的情形与四类不算的情形 | 章末位置与未决性有可观察标准，避免章章都填；与 issue 建议一致 | 方案 B（只认未解危机/新悬念）；方案 C（章末有疑问句就算，仍会饱和） |
 | 钩子率公式与缺省 type | 方案 B：必须同时满足 `hook` 非空且 `hook_type` ∈ {悬念, 反转, 冲突, 危机, 爽点}；「无」、缺失、空值、非法均不计 | 用户选 B：数据不一致时不再让「有文本无类型」蒙混计入；与 merge 把非法/缺失归一为「无」一致 | 方案 A（只排除显式「无」、缺省按有钩）；保留只判 `hook` 非空的旧公式 |
-| 是否加 lint 提示 | 方案 A：不加任何 lint 提示；`hook` 有文本但 `hook_type` 为「无」/缺失/非法只靠模板规范约束 | 与 tension 自检一致的轻量路线；存量 demo 与真实书有数百例，加 warning 噪音大且不能自动改数据 | 方案 B（warning，不阻断）；方案 C（error，拦截存量和归口） |
+| hook 文本与 `hook_type` 不一致是否加 lint | 方案 A：不为这种不一致加 lint 提示（只靠模板规范约束）；lint 只新增 `hook_p` 段号合法性（error）与章末位置（warning）校验 | 与 tension 自检一致的轻量路线；存量 demo 与真实书有数百例不一致，加 warning 噪音大且不能自动改数据 | 方案 B（对 hook/type 不一致加 warning，不阻断）；方案 C（error，拦截存量和归口） |
+| 钩子证据形态 | 模型只写 `hook_p`（int，章内段落号）；merge 按原文回填 `hook_evidence: {coordinate, quote}` 并去掉 `hook_p` | 不花输出 token，引文 100% 原文截取，无抄写/幻觉；最终档案沿用既有 `{coordinate, quote}` 证据形态 | 模型直接写 `{coordinate, quote}`（浪费输出、可能抄错）；拆成 `hook_coordinate` + `hook_quote` 两个顶层字段（异形，冗余） |
+| 回填引文长度 | 截断至 ≤120 字（取该段前 120 字） | 与现有证据 `quote` 上限一致，避免长段撑大 `chapters.json` | 整段全文（文件变大）；让模型概括（回到幻觉问题） |
+| 章末位置校验 | `hook_p` 越界/非整数为 error；不在最后 3 段为 warning；缺 `hook_p` 不强制 | 段号和总段数都在手，可客观检查「章末」；warning 不误伤横跨多段的收尾场景 | 不做位置校验（退回靠模型自觉）；位置不对直接 error（收尾场景跨多段会误杀） |
+| 查看器是否展示钩子证据 | 待 grill：在章节面板钩子区显示原文引文，或只写入档案不显示 | 展示能体现可溯源价值，但要改模板并做渲染验收 | — |
 
 ## 5. 影响范围、风险与回滚
 
-- 影响：`scripts/batch_template.md`、`scripts/novel_atlas/contracts.py`、`scripts/compare.py`、`scripts/novel_atlas/export/common.py`、`template/80-analysis.js`、`skills/novel-atlas/references/schema.md`（生成块）、`skills/novel-atlas/references/compare.md`、相关测试、`CHANGELOG.md`、`VERSION`（按发布规则）。
-- 保持不变：schema 字段集合与类型、`lint_batch` 既有错误码、存量数据的 tension 值、其它节奏/伏笔指标。
+- 影响：`scripts/batch_template.md`、`scripts/novel_atlas/contracts.py`、`scripts/novel_atlas/lint.py`、`scripts/novel_atlas/diagnostics.py`（新增 hook_p 码）、`scripts/novel_atlas/merge/chapters.py` 与 `merge/pipeline.py`（传入 `chapters_dir` 回填证据）、`scripts/compare.py`、`scripts/novel_atlas/export/common.py`、`template/80-analysis.js`（公式；若展示证据还含 `template/viewer.html` 与样式）、`skills/novel-atlas/references/schema.md`（生成块 + 最终档案章节字段表）、`skills/novel-atlas/references/compare.md`、相关测试、`CHANGELOG.md`、`VERSION`（按发布规则）。
+- 保持不变：既有 schema 字段与类型不变（只新增可选 `hook_p` / `hook_evidence`）、`lint_batch` 既有错误码不变（只新增 hook_p 专用码）、存量数据的 tension 值、其它节奏/伏笔指标。
 - 主要风险：
   - 三处实现漂移 → 同一组章节夹具在 Python 两处与 JS 一处断言同值。
   - 口径变更后既有书 / demo 钩子率下降被当成回归 → CHANGELOG 说明并在真实书回归里记录前后数字。
-  - 模板加锚点超 15,000 字节门禁 → 先算体积，锚点用紧凑表格。
+  - 模板加锚点与证据说明超 15,000 字节门禁 → 先算体积，锚点用紧凑表格。
   - 抽取端对锚点理解不一致 → 锚点配典型场景，实施后抽批看分布是否拉开。
+  - 段落计数口径漂移（`chapters/` 非空行 vs 批次合并文件含分隔行）→ merge 与 lint 共用非空行口径，测试覆盖分隔行不计段落。
+  - `hook_p` 越界或整段引文过长 → lint 报错、quote 截断到 ≤120 字，测试夹具涵盖边界。
 - 回滚：单提交回滚；无数据迁移，存量书产物不改。
 
 ## 6. 测试计划与结果
@@ -104,8 +114,9 @@
 |---|---|---|---|
 | 单元 · 公式 | 新增用例：同一章节夹具覆盖 `hook` 空 / 非空 × `hook_type` ∈ {悬念, 无, 缺失, 空值}，断言 `compare.metrics()["hook_rate"]` 与 `export.common.hook_rate()` 同值 | 仅 `hook` 非空且 `hook_type` 为非「无」五类枚举时计入；「无」/缺失/空值/非法均不计（方案 B） | 待验证 |
 | 单元 · JS 同步 | 用同一夹具在构建后的模板/页面上检查钩子率显示，或静态断言公式与 Python 一致 | 三处同值 | 待验证 |
-| 文档 / 生成块 | `sync_docs.py --check`；`tests/test_batch_input_docs.py`（模板 ≤15,000 字节） | 全绿 | 待验证 |
-| 真实书回归 | 改动前后对 `output/遮天`、`output/蛊真人`、`output/凡人修仙传` 跑 `compare.py`（临时输出目录）；用 demo 数据计算钩子率 | 仅钩子率按新口径变化（demo 100%→约 96.1%，遮天 98/100→91/100），其它指标不变 | 待验证 |
+| 单元 · 钩子证据 | 夹具：`hook_p` 为 0 / 非整数 / 超段数 → error；不在最后 3 段 → warning；`hook` 有文本缺 `hook_p` 不报错；merge 回填 `hook_evidence`，quote 为该段前 ≤120 字并移除 `hook_p`；旧批次无 `hook_p` 产物不变 | 与第 4 节口径一致；分隔行不计段数 | 待验证 |
+| 文档 / 生成块 | `sync_docs.py --check`；`tests/test_batch_input_docs.py`（模板 ≤15,000 字节）；`tests/test_contract_docs.py`（`hook_p` 进批次契约表且模板示例含该键） | 全绿 | 待验证 |
+| 真实书回归 | 改动前后对 `output/遮天`、`output/蛊真人`、`output/凡人修仙传` 跑 `compare.py`（临时输出目录）；用 demo 数据计算钩子率 | 仅钩子率按新口径变化（demo 100%→约 96.1%，遮天 98/100→91/100），其它指标不变；旧书无 `hook_p`，merge 产物不变 | 待验证 |
 | 全量门禁 | `.venv/Scripts/python.exe -m unittest discover -s tests`；`release_check.py` | 全绿 | 待验证 |
 | 重装验证 | 按 AGENTS.md 打包解压到临时目录，检查模板与文档为新版，跑 validate / compare 一处 | 包内行为与仓库一致 | 待验证 |
 
@@ -118,4 +129,5 @@
 - 2027-01-02：用户选 A 作为钩子判定标准：限定章末最后 1–2 段 / 最后一个场景收尾，列五类算钩子、四类不算的情形与写法要求，写入模板与契约文档。方案 B（更严）/ C（更宽）被否。
 - 2027-01-02：用户选 B 作为缺省 `hook_type` 口径：钩子率分子要求 `hook` 非空且 `hook_type` 为非「无」五类枚举；缺失、空值、非法、「无」均不计。方案 A（缺省按有钩）被否。用户同时确认 tension 判定标准 1A。`hook` 非空但 type=无 是否加 lint 仍待定（第 4 节关键决策表）。
 - 2027-01-02：用户指出不算钩子时两字段可以不写；核实 `hook` / `hook_type` 在 contracts 均可选、`lint.py:488-493` 不要求必填、`merge/chapters.py:53-54` 落档时会把缺失的 `hook_type` 归一为「无」。采纳：模板规则写「不算钩子时两字段都省略」；落档后档案里仍是 `hook_type: "无"`（既有归一行为，不改 merge）。
-- 2027-01-02：用户选 A 作为 lint 提示方案：不加任何 hook 相关 lint 校验/警告，`hook` 与 `hook_type` 不一致只靠模板规范约束；方案 B（warning）与 C（error）被否。钩子组决策全部敲定。
+- 2027-01-02：用户选 A 作为 lint 提示方案：不为 `hook` 与 `hook_type` 不一致加 lint 校验/警告，只靠模板规范约束；方案 B（warning）与 C（error）被否。
+- 2027-01-02：用户追加需求：给 hook 增加章末段落证据。经讨论否决「模型直接写 {coordinate, quote}」（浪费输出 token、可能抄错）；确定由模型只写段落号、脚本按原文回填。用户定三点：① 字段用 `hook_p`（int，章内非空行段号），merge 落档生成 `hook_evidence` 并移除 `hook_p`；② 回填 quote 截断至 ≤120 字；③ 加校验：段号非法 error、不在最后 3 段 warning，缺失 `hook_p` 不强制。查看器是否展示该证据待定。
