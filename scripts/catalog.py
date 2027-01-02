@@ -2,7 +2,7 @@
 """catalog.py — 从已写批次生成权威目录，填进 batch_template.md 的占位符。
 
 为什么需要它：batch_template.md 留了 {{REALMS}} / {{CATALOG}} / {{PLACES}} /
-{{CONCEPTS}} / {{OPEN_FORESHADOWS}}，但只有 realms 被 realms.py 自动化。长书每批 10 章、
+{{CONCEPTS}} / {{OPEN_FORESHADOWS}}，但只有 realms 被 realms.py 自动化。长书按批抽取、
 子 agent 并行时彼此不共享上下文，同名实体各起 id、地点换名另起 id、概念同义异名、
 伏笔漏填 payoff 是主要误差源。这里从**已经写出的批次**做一次 dry-run merge，拿到
 merge 将会采用的规范 id（实体、地点与概念）与未回收伏笔，输出可直接粘贴的紧凑块。
@@ -71,15 +71,19 @@ def _parse_chapters(text: str):
     return start, end
 
 
-def _window(before: str, for_batch: str = "", chapters: str = ""):
-    """目标批次章号窗口；`--before batch-NN` 本身就在指明即将写哪一批。"""
+def _window(before: str, for_batch: str = "", chapters: str = "", book=None):
+    """目标批次章号窗口；`--before batch-NN` 本身就在指明即将写哪一批。
+
+    传了 book 时按它 `chunk-meta.json` 的分批划分算（预算模式下批号不存在返回 None）。
+    """
     parsed = _parse_chapters(chapters)
     if parsed:
         return parsed
     index = batch_index(for_batch or before or "")
     if index <= 0:
         return None
-    return batch_range(index)
+    meta = read_json(Path(book) / "chunk-meta.json", {}) if book is not None else None
+    return batch_range(index, meta)
 
 
 def _relevance(items, window, key_name="first_ch"):
@@ -514,7 +518,7 @@ def _render(book: Path, before: str = "", *, max_chars=None, window=None, full=F
 def build(book: Path, before: str = "", *, max_chars=None, for_batch="", chapters=""):
     text, _, counts, notes, _ = _render(
         book, before, max_chars=max_chars,
-        window=_window(before, for_batch, chapters))
+        window=_window(before, for_batch, chapters, book=book))
     return text, counts, notes
 
 
@@ -522,7 +526,7 @@ def build_with_index(book: Path, before: str = "", *, max_chars=None,
                      for_batch="", chapters=""):
     text, full, counts, notes, _ = _render(
         book, before, max_chars=max_chars, full=True,
-        window=_window(before, for_batch, chapters))
+        window=_window(before, for_batch, chapters, book=book))
     return text, full, counts, notes
 
 
@@ -549,7 +553,7 @@ def main():
     ap = build_parser()
     args = ap.parse_args()
     book = book_of(args.book)
-    window = _window(args.before, args.for_batch, args.chapters)
+    window = _window(args.before, args.for_batch, args.chapters, book=book)
     text, full, counts, notes, budgeted = _render(
         book, args.before, max_chars=args.max_chars, window=window, full=True)
 

@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _bootstrap  # noqa: E402,F401  (支持扁平模块分发形态)
+from novel_atlas.batches import BATCH_CHAPTERS  # noqa: E402
 from novel_atlas.book import add_book, add_json  # noqa: E402
 from novel_atlas.chunking import (build_chunks, build_meta, emit_result,  # noqa: E402
                                   identify, load_lines, print_report, save_meta,
@@ -46,6 +47,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--min-chars", type=int, default=300,
                     help="少于这么多字的章直接丢弃（默认 300；短篇/样章用 0）")
     ap.add_argument("--mode", default="", help="强制指定模式名，跳过自动探测")
+    ap.add_argument("--batch-chars", type=int, default=0,
+                    help="每批正文最多多少非空白字符（默认 0 不限；长章书可设 20000–30000，批界不切章）")
+    ap.add_argument("--batch-chapters", type=int, default=BATCH_CHAPTERS,
+                    help=f"每批最多章数（默认 {BATCH_CHAPTERS}，最小 1）")
     ap.add_argument("--quiet", action="store_true", help="不打印逐章明细，只留最终统计")
     add_json(ap)
     return ap
@@ -54,6 +59,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main():
     ap = build_parser()
     args = ap.parse_args()
+    if args.batch_chars < 0:
+        ap.error("--batch-chars 不能为负数（0 表示不限字数）")
+    if args.batch_chapters < 1:
+        ap.error("--batch-chapters 必须 ≥ 1")
 
     lines, enc = load_lines(args.src)
     name, desc, hits, diag, used_fallback, absorbed = identify(lines, args.mode)
@@ -83,8 +92,9 @@ def main():
 
     records, total, skipped, dropped, ch_dir = write_chapters(
         work_dir, chunks, front, args.min_chars)
-    # 派生：每批 10 章合并成一个文件，子 agent 一次 Read 代替 10 次（不进 chunk-meta）
-    batch_texts = write_batch_texts(work_dir, records)
+    # 派生：按分批划分把每批原文合并成一个文件，子 agent 一次 Read（不进 chunk-meta）
+    batch_texts = write_batch_texts(work_dir, records,
+                                    args.batch_chars, args.batch_chapters)
     ctx = {
         "src": args.src, "enc": enc, "name": name, "desc": desc,
         "used_fallback": used_fallback, "diag": diag, "total_found": total_found,
@@ -93,6 +103,7 @@ def main():
         "front": front, "chunks": chunks, "quiet": args.quiet,
         "forced": bool(args.mode), "min_chars": args.min_chars,
         "limit": args.limit, "chapter_range": args.chapter_range, "mode": args.mode,
+        "batch_chars": args.batch_chars, "batch_chapters": args.batch_chapters,
         "batch_texts": batch_texts,
     }
     meta = build_meta(ctx)

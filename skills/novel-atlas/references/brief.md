@@ -15,7 +15,7 @@
 
 ## 1. 提及索引：`out/mentions-NN.json`
 
-与主批次 `out/batch-NN.json` 同批号（每批 10 章），字段契约见 `schema.md` 的「提及批次」表。**只记录 `type = character` 的人物实体**，非人物（org / item / creature）不记，`lint_batch.py` 报 `mention_entity_not_character`。最小示例：
+与主批次 `out/batch-NN.json` 同批号（同属一批章段），字段契约见 `schema.md` 的「提及批次」表。**只记录 `type = character` 的人物实体**，非人物（org / item / creature）不记，`lint_batch.py` 报 `mention_entity_not_character`。最小示例：
 
 ```json
 {"mentions":[{"entity":"e_xxx","match":"name","confidence":"high","coords":["ch12:p3"]},{"entity":"甲修","match":"disguise","confidence":"medium","evidence":[{"coordinate":"ch15:p2","quote":"化名所在的原文句子"}]}]}
@@ -25,7 +25,7 @@
 
 - `entity` 写人物实体 id、派生 id 或唯一正名（不能写别名当引用；merge 会按 `id_map` / 正名映射到最终实体 id）；必须是 character。
 - `match` 四选一：`name`（正名）、`alias`（专称别名）、`disguise`（化名）、`title`（称谓）；`confidence` 可省（`high` / `medium` / `low`，默认 `medium`）。
-- 坐标必须是带段号的 `chN:pM`（`p` 按单章非空正文行从 1 数，不含批次分隔行），章号落在本批 10 章内；只存坐标，不存正文。
+- 坐标必须是带段号的 `chN:pM`（`p` 按单章非空正文行从 1 数，不含批次分隔行），章号落在本批章段内；只存坐标，不存正文。
 - 泛称（如「公子」「大汉」这类职务/外貌泛称）不能标 `match: alias`：只能在有上下文线索时用 `evidence` 标 `disguise` / `title`。代词（他 / 此人）不进索引。
 - `name` / `alias` 的每个坐标段内必须出现截至本批已登记的正名或非泛称别名；后批才出现的称呼只在后批记（天然形成别名激活时间线）。
 - `disguise` / `title` 必须给非空 `evidence`，`quote` 逐字摘该段原文、≤120 字、无换行，且落在 `coordinate` 指向的那一段内。
@@ -48,8 +48,8 @@ python "<SKILL_DIR>/scripts/merge.py" --book "output/{书名}"
 {"briefs":[{"entity":"e_xxx","ch":12,"window":[12,12],"summary":"首现批次内的客观短介","coords":["ch12:p3"]}]}
 ```
 
-- `entity` 写实体 / 地点 / 概念的 id、派生 id 或唯一正名；同一名字跨域重名（如势力实体与驻地地点同名）时写域限定前缀 `entity:名字` / `place:名字` / `concept:名字`；`ch` 必须等于该条目的 `first_ch` 且落在本批 10 章区间内。
-- `window` 固定 `[ch, ch]`；`summary` 依据首现批次 10 章内已知信息，非空且 ≤100 字，不得含回收期措辞；`coords` 只写 ≤ `ch` 的段落号或省略。
+- `entity` 写实体 / 地点 / 概念的 id、派生 id 或唯一正名；同一名字跨域重名（如势力实体与驻地地点同名）时写域限定前缀 `entity:名字` / `place:名字` / `concept:名字`；`ch` 必须等于该条目的 `first_ch` 且落在本批章段内。
+- `window` 固定 `[ch, ch]`；`summary` 依据首现批次原文内已知信息，非空且 ≤100 字，不得含回收期措辞；`coords` 只写 ≤ `ch` 的段落号或省略。
 - 分析期批次（`batch-NN.json` 的 entities / places / concepts）**不写 `desc`**；残留 `desc` 在 lint 报 `batch_desc_residual` warning，在新式批次（同批号有 `briefs-NN.json`）merge 时清理。
 - 校验：`python "<SKILL_DIR>/scripts/lint_batch.py" --book "output/{书名}" --batch briefs-01`（或 `--all`）。`merge.py` 合并前用同一套规则复查，并按实体 `id_map`、地点规范名、概念 `(kind, 正名)` 映射到最终 id 后与书根已有检查点按 `(entity, ch)` 合并，保留已有 profile 记录，写回书根 `entity_briefs.json` 与 `atlas/entity_briefs.json`。
 - **完整性**：每个批次 `batch-NN` 章段 `[(NN-1)*10+1, NN*10]` 内首次登场的条目（全书去重后按 `first_ch` 归批）都必须在同批号 `briefs-NN.json` 有首现检查点；缺条目或整份文件缺失，`lint_batch.py`（`--batch briefs-NN` / `--all`）与 `merge.py` 合并前复查都报 `brief_missing_checkpoint` error，merge 拒绝合并。老书里“后面批次才写进批次文件、但 `first_ch` 在更早章段”的条目，可补写在 `first_ch` 所属批次的 `briefs-NN.json` 里。

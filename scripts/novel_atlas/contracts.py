@@ -48,7 +48,7 @@ BATCH_SECTIONS: dict[str, SectionSpec] = {
         "aliases": FieldSpec("list[str]", False, "专称（本名 / 尊号 / 专属外号）；身份、职务、外貌、类别泛称不要写"),
         "collection": FieldSpec("list[str]", False, "所属图鉴 id（可多个；见 catalog 的图鉴契约块）"),
         "attrs": FieldSpec("object", False, "属性"),
-        "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（批次 10 章粒度）"),
+        "attrs_by_ch": FieldSpec("object", False, "章号 → 该章可知的属性快照（按批次粒度）"),
         "lore": FieldSpec("object", False, "后期补充，配合 lore_by_ch 按章裁掉"),
         "lore_by_ch": FieldSpec("object", False, "章号 → 该章可知文本"),
         "first_ch": FieldSpec("int", True, "文本首次出现章，不是条目建立章"),
@@ -145,7 +145,7 @@ BRIEF_SECTION = SectionSpec("首现简介批次 `out/briefs-NN.json`（与 batch
         "其余见下方「引用字段」的 `briefs[].entity`"),
     "ch": FieldSpec("int", True, "等于该条目 first_ch，且落在本批章段内"),
     "window": FieldSpec("list[int]", True, "固定 `[ch, ch]`（单章首现检查点）"),
-    "summary": FieldSpec("str", True, "依据首现批次 10 章内已知信息，≤100 字，无回收期措辞"),
+    "summary": FieldSpec("str", True, "依据首现批次原文内已知信息，≤100 字，无回收期措辞"),
     "coords": FieldSpec("list[str]", False, "段级坐标 `chN:pM`，只写 ≤ ch 或省略"),
 })
 
@@ -198,7 +198,7 @@ def render_markdown() -> str:
     lines.append(f"### {MENTION_SECTION.title}")
     lines.append("")
     lines += ["顶层为 `{\"mentions\": [...]}`。只记录 character 人物实体；泛称不得标 `match: alias`；",
-              "`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批 10 章范围内。",
+              "`name` / `alias` 段落须含截至本批已登记的正名或非泛称别名；坐标章号须在本批章段范围内。",
               "",
               "| 字段 | 类型 | 必填 | 说明 |", "| --- | --- | --- | --- |"]
     for field, spec in MENTION_SECTION.fields.items():

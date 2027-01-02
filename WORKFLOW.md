@@ -67,7 +67,7 @@ output/{书名}/
 - **脚本输出**：无文件（stdout：`atlas_map.py info` 资产清单）
 - **脚本文件**：`scripts/atlas_map.py`
 
-确认三件事，任一不满足就停下问用户：Python 3.10+（只用标准库，无需 API key）、目标文件存在且是文本（.txt/.md/.epub）、分析范围明确（全书还是前 N 章；长书先确认）。先跑分章拿真实章数与字数，按每批约 10 章报告批次数，**不估算金额、不伪造耗时**。
+确认三件事，任一不满足就停下问用户：Python 3.10+（只用标准库，无需 API key）、目标文件存在且是文本（.txt/.md/.epub）、分析范围明确（全书还是前 N 章；长书先确认）。先跑分章拿真实章数与字数，按每批默认最多 10 章（或用户要求的字数预算）报告批次数，**不估算金额、不伪造耗时**。
 
 # 阶段 1 · 分章（必做）
 
@@ -75,7 +75,7 @@ output/{书名}/
 - **产物**：`chapters/ch-*.txt`、`chapters-batch/batch-*.txt`（供抽取读取）
 - **中间文件 / 日志**：`chunk-meta.json`（分章元信息、丢弃章清单、`chunk_params`）
 - **模型输出**：无
-- **脚本输出**：`chapters/ch-*.txt`、`chapters-batch/batch-*.txt`、`chunk-meta.json`（章节切分、每 10 章合并、章数/字数元信息）
+- **脚本输出**：`chapters/ch-*.txt`、`chapters-batch/batch-*.txt`、`chunk-meta.json`（章节切分、按分批划分合并、章数/字数元信息）
 - **脚本文件**：`scripts/chunk.py`
 
 ```bash
@@ -88,11 +88,11 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 **三种正常边界**（如实说明，不是故障）：不足 3 章或无章节标题走字数兜底；低于 `--min-chars`（默认 300）的章被直接丢弃（章号可能跳号，`chapters_found` 与 `chapters_written` 不等，**只要还有章节写出就退出 0**，短章样书加 `--min-chars 0`）。**一章都没写出不是正常边界：退出码 1**，先查章节标题识别或 `--min-chars`。
 
-**可选**：`--limit N`（前 N 章）/ `--range ch1-chN`（两者不能同时用）、`--min-chars`、`--mode <模式名>` 强制章节模式。`chunk-meta.json` 的 `chunk_params` 会记下这四个输入（`limit` / `range` / `min_chars` / `forced_mode`，`range` 是 `--range` 原值、空表示未用，空 `forced_mode` 表示自动探测）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文也要一致——否则章号漂移，已写批次的 `chN` 证据对不上。`detected_mode` 是探测结果，`forced_mode` 是输入，不要混。零章节失败不会清空已有的 `chapters/` 与 `chunk-meta.json`。
+**可选**：`--limit N`（前 N 章）/ `--range ch1-chN`（两者不能同时用）、`--min-chars`、`--mode <模式名>` 强制章节模式；分批另有 `--batch-chapters N`（每批最多章数，默认 10）与 `--batch-chars N`（每批正文最多非空白字符，默认 0 不限，长章书可设 30000）。`chunk-meta.json` 的 `chunk_params` 会记下这六个输入（`limit` / `range` / `min_chars` / `forced_mode` / `batch_chapters` / `batch_chars`，`range` 是 `--range` 原值、空表示未用，空 `forced_mode` 表示自动探测）：**扩章重切时先读它，按章段跑的照抄原 `range`，按前 N 章跑的照抄 `min_chars` 与 `forced_mode`、只把 `limit` 改成新的累计章数**（`--range` 与 `--limit` 不能同时用），原文也要一致——否则章号漂移，已写批次的 `chN` 证据对不上。**改过 `batch_chapters` / `batch_chars` 的也照抄**（换参数等于全书重抽；默认不设预算，有批次超过 80,000 字或某章长于预算时 `chunk.py` 会给提示）。`detected_mode` 是探测结果，`forced_mode` 是输入，不要混。零章节失败不会清空已有的 `chapters/` 与 `chunk-meta.json`。
 
-## 可选 · 扩章/重切参数（`--limit` / `--range` / `--min-chars` / `--mode`）
+## 可选 · 扩章/重切与分批参数（`--limit` / `--range` / `--min-chars` / `--mode` / `--batch-chapters` / `--batch-chars`）
 
-按前 N 章、章段或更低字数门槛重切原文，用于扩章续抽或短章样书。
+按前 N 章、章段、更低字数门槛或字数预算重切原文，用于扩章续抽、短章样书或长章书减小单批上下文；批界只落在章节边界。
 
 - **输入**：原文 + `chunk-meta.json` 的 `chunk_params`
 - **产物**：按新范围重切后的 `chapters/`、`chapters-batch/`
@@ -103,7 +103,7 @@ python "<SKILL_DIR>/scripts/chunk.py" --book "output/{书名}" --src "<文件路
 
 # 阶段 2 · 定境界体系（必做，整本只做一次，抽取之前）
 
-**必须在分批抽取之前**：10 章一批看不到全书体系，各批各自编号必然错乱。本阶段分三步：脚本扫描合成初稿 → 模型/人复核 overrides → 脚本重新合成并校验。
+**必须在分批抽取之前**：单批只看本批章段，看不到全书体系，各批各自编号必然错乱。本阶段分三步：脚本扫描合成初稿 → 模型/人复核 overrides → 脚本重新合成并校验。
 
 ## 2a · 扫描与合成初稿（脚本）
 
@@ -191,7 +191,7 @@ python "<SKILL_DIR>/scripts/realms.py" --book "output/{书名}" check realms.jso
 
 # 阶段 3 · 分批抽取 + 逐批自检（必做，最耗时）
 
-由执行 agent 直接抽取，不调外部 API。每批约 10 章，循环 3a → 3b → 3c；全部批次写完后做 3d 归口。
+由执行 agent 直接抽取，不调外部 API。默认每批最多 10 章（设了 `--batch-chars` 时按字数预算少装几章），循环 3a → 3b → 3c；全部批次写完后做 3d 归口。
 
 ## 3a · 取权威目录（脚本）
 

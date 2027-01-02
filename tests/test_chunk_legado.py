@@ -147,7 +147,8 @@ class ChunkParamsTest(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(meta_of(out)["chunk_params"],
-                             {"limit": 0, "range": "", "min_chars": 300, "forced_mode": ""})
+                             {"limit": 0, "range": "", "min_chars": 300, "forced_mode": "",
+                              "batch_chapters": 10, "batch_chars": 0})
 
     def test_non_default_params_are_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -158,7 +159,8 @@ class ChunkParamsTest(unittest.TestCase):
                                     "--mode", "toc_cn_sep"))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(meta_of(out)["chunk_params"],
-                             {"limit": 3, "range": "", "min_chars": 50, "forced_mode": "toc_cn_sep"})
+                             {"limit": 3, "range": "", "min_chars": 50, "forced_mode": "toc_cn_sep",
+                              "batch_chapters": 10, "batch_chars": 0})
 
     def test_range_is_recorded_for_reuse(self):
         with tempfile.TemporaryDirectory() as tmp:

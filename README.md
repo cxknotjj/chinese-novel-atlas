@@ -4,7 +4,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/cxknotjj/chinese-novel-atlas?style=social)](https://github.com/cxknotjj/chinese-novel-atlas)
 [![contract](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml/badge.svg)](https://github.com/cxknotjj/chinese-novel-atlas/actions/workflows/contract.yml)
-[![version](https://img.shields.io/badge/version-4.64.0-A6314A)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-4.65.0-A6314A)](CHANGELOG.md)
 [![downloads](https://img.shields.io/github/downloads/cxknotjj/chinese-novel-atlas/total?color=8A7254)](https://github.com/cxknotjj/chinese-novel-atlas/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3D6B7D)](https://www.python.org/)
 [![tests](https://img.shields.io/badge/tests-CI-5A7A5E)](https://github.com/cxknotjj/chinese-novel-atlas/actions)
@@ -42,7 +42,7 @@
 | 原文 | 2451 章 · 721 万字 |
 | 本次分析 | 已分析 2443 / 2451 章（占 99.7%） |
 | 产出 | 一份 `atlas/` 档案：按域切片的实体、关系、地点、伏笔、境界与概念，数量以实际抽取为准 |
-| 抽取方式 | 每批 10 章，分批抽取 → 合并校验 |
+| 抽取方式 | 默认每批最多 10 章（可设字数预算），分批抽取 → 合并校验 |
 
 | 人物图谱：1078 个角色按关系聚簇，点节点看档案 | 设定百科：1038 条设定速查 |
 |---|---|
@@ -176,13 +176,13 @@ python scripts/places.py --book "output/我的书" check   # 出图前的硬门�
 python scripts/build.py --book "output/我的书"
 ```
 
-每批 10 章，抽取结果写成批次 JSON，原文不进入最终档案。拆书默认委派子 Agent 抽批：100 章以上把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；只有一个批次或没有子 Agent 能力时串行即可。规则见 `skills/novel-atlas/SKILL.md`「拆书走委派」，细节见 `references/analyze.md` 第 3 步。
+默认每批最多 10 章；长章书可在 `chunk.py` 加 `--batch-chars 30000` 按字数预算少装几章（批界只落在章节边界，默认不设预算，有批次超过 80,000 字会提醒）。抽取结果写成批次 JSON，原文不进入最终档案。拆书默认委派子 Agent 抽批：100 章以上把批次分给多个子 Agent 并行抽取，父 Agent 只做分派、逐批验收和最终 merge——产物与串行一致，只是更快；只有一个批次或没有子 Agent 能力时串行即可。规则见 `skills/novel-atlas/SKILL.md`「拆书走委派」，细节见 `references/analyze.md` 第 3 步。
 
 **耗时实测**：
 
 | 项目 | 实测数据 |
 |---|---|
-| 单批规模 | 10 章（约 3 万字原文） |
+| 单批规模 | 默认最多 10 章（约 3 万字原文；长章书可加 `--batch-chars` 设字数预算） |
 | 模型 / 思考强度 | DeepSeek-V4.1-Flash / max |
 | 单批抽取耗时 | 5–8 分钟（4 批实测 299–488 秒，均值约 6 分钟） |
 | 其余脚本开销 | 秒级 |
